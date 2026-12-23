@@ -24,9 +24,12 @@ function project(result: string, actual: string) {
     const argumentsList = new TypeList();
     argumentsList.append(result === "T" ? concrete : types.argument(concrete, 0));
     const substitution = new Substitutions(null);
-    const image = substitution.apply(types, owner, template, argumentsList, reports, syntax.span(bindings.definition(owner)));
+    const site = syntax.span(bindings.definition(owner));
+    const environment = substitution.bind(types, owner, argumentsList, reports, site);
+    assert.ok(environment);
+    const image = substitution.project(types, environment, template, reports, site);
     assert.ok(image);
-    assert.equal(types.resultType(image).index(), concrete.index());
+    assert.equal(types.resultType(image).position, concrete.position);
     return { types, template, closed, image };
 }
 
@@ -35,7 +38,7 @@ test("closed empty result subtrees have exactly the explicitly written callable 
         const { types, template, closed, image } = project("T", value);
         assert.equal(types.resultBinding(template).count(), 1);
         assert.equal(types.resultBinding(image).count(), 0);
-        assert.equal(image.index(), closed.index());
+        assert.equal(image.position, closed.position);
     }
 });
 
@@ -45,7 +48,7 @@ test("stored grants and closure environments retain the input that supplies them
         const binding = types.resultBinding(image);
         assert.equal(binding.count(), 1);
         assert.equal(binding.at(0).parameter, 0);
-        assert.equal(image.index(), closed.index());
+        assert.equal(image.position, closed.position);
         const path = binding.at(0);
         if (value === "View") {
             assert.ok(path.shape.leaf());
@@ -65,8 +68,18 @@ test("substitution drops the empty field alone in a mixed result", () => {
     const remaining = types.resultBinding(image);
     assert.equal(original.count(), 2);
     assert.equal(remaining.count(), 1);
-    assert.equal(remaining.field(0, 0).index(), original.field(1, 0).index());
+    assert.equal(remaining.field(0, 0).position, original.field(1, 0).position);
     assert.equal(remaining.at(0).parameter, 0);
     assert.equal(remaining.at(0).access.read(), true);
-    assert.equal(image.index(), closed.index());
+    assert.equal(image.position, closed.position);
+});
+
+test("a nullable requirement keeps a shared origin only when its closed arm carries a loan", () => {
+    for (const value of ["int32", "View"]) {
+        const { reports } = resolved(classes + `
+            interface Source<T> { next(): T | null; }
+            class Counter implements Source<${value}> { next(): ${value} | null { return null; } }
+        `);
+        assert.equal(reports.errorCount(), 0, value);
+    }
 });

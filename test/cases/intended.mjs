@@ -1,0 +1,223 @@
+// Cases for which 0.2.0 gives another outcome on purpose: the name and the reason.
+const breaks = "0.2.0 joins the value of a return with the next line. The language refuses it since the change after 0.2.0.";
+const escapes = "0.2.0 accepts an unknown escape in a text. The language refuses it since the change after 0.2.0.";
+
+const brace = "0.2.0 reports FIELD01 and FINISH02 for the whole block. The place is the closing brace (high-level design, section 11).";
+const refused = "A refused readonly store leaves a field uninitialized on some paths. FIELD01 points at the closing brace, as in section 11 of the high-level design.";
+const first = "0.2.0 reports generic and ordinary functions together. Generic definitions are proved first (high-level design, section 11).";
+const types = "0.2.0 also reports ownership in a function with a type error (high-level design, section 11).";
+const depth = "0.2.0 has no ceiling for written nesting. The ceiling is 128 (high-level design, section 11).";
+const header = "0.2.0 also reports the hole at the break. The owner ends once, after the loop (high-level design, section 11).";
+const second = "0.2.0 reports only the conflict on x. The choice is made at run time, so both bases need protection. The unknown index on y can overlap y[0] (high-level design, section 11).";
+const hooks = "0.2.0 does not see that a hook at the end of a scope or an expression reads a loan (high-level design, section 11).";
+const backing = "0.2.0 relates the borrow on one arm. The related place is the declaration of the storage (high-level design, section 11).";
+const edges = "0.2.0 reports one owner for an edge of failure. Each owner is reported (high-level design, section 11).";
+const destination = "0.2.0 does not report the access that conflicts with the held destination (high-level design, section 11).";
+const exact = "0.2.0 takes each arithmetic operation as one that can fail (high-level design, section 11).";
+const kept = "0.2.0 forgets what a finalizer changed (high-level design, section 11).";
+const dead = "0.2.0 checks paths in code that no path reaches (high-level design, section 11).";
+const names = "0.2.0 relates the whole declaration or the use in the arrow. The related place is the name or the field that has no value (low-level design 06, section 10).";
+const overwritten = "0.2.0 relates the write itself. The related place is the declaration of the destination (high-level design, section 11).";
+const member = "0.2.0 relates the whole method or constructor. The related place is the field that has to be finished (high-level design, section 11).";
+const given = "0.2.0 names the receiver. The place is the value or the arrow that the method hands on (high-level design, section 11).";
+const passage = "0.2.0 names the local. The place is the whole use that needs the loan (high-level design, section 11).";
+const broken = "0.2.0 also reports the name whose value was refused (high-level design, section 11).";
+const each = "0.2.0 reports only the first type argument that relies on a method (high-level design, section 11).";
+const closed = "0.2.0 asks the generic method. A closed type is answered by its own methods (high-level design, section 11).";
+const reached = "0.2.0 also checks a body that mentions a refused declaration. It waits until that is corrected (high-level design, section 11).";
+const once = "0.2.0 reports what follows from a refused expression. It has one finding (high-level design, section 11).";
+const value = "0.2.0 does not check the value if the place may not be written (high-level design, section 11).";
+const applied = "0.2.0 refuses the generic body for every type. Only an application with an origin is refused (high-level design, section 11).";
+const parameter = "0.2.0 relates the name of a parameter of an arrow. It is the whole parameter (low-level design 06, section 10).";
+const contextual = "closures/contextual-calls:";
+const waiting = "concurrency/waiting:";
+const guards = "concurrency/guards:";
+const threads = "concurrency/threads:";
+const grouped = "0.2.0 includes the parentheses around an operand (high-level design, section 11).";
+const retention = "closures/retention:";
+const captures = "closures/captures:";
+const choices = "ownership/owned-choices:";
+const arms = "0.2.0 loses the value of a releasable arm that is moved out of a union (high-level design, section 11).";
+const part = "0.2.0 reports LOAN01 for a binding. It is ACCESS02 at the value, as for an argument (high-level design, section 11).";
+const lent = "0.2.0 accepts a closure that is lent for change but has no output for it (JS_OPERATION).";
+const fields = "classes/fields:constructor-completion-read-authority-visibility-";
+const branches = "functions/branches:constructor-field-order-read-permission-";
+const terminal = "ownership/terminal-ownership:";
+
+const numbered = (name, count, reason) => Array.from({ length: count }, (_, i) => [name + "-" + (i + 1), reason]);
+
+export const intended = new Map([
+    ["constants/comptime:immutable-statically-known-input-not-4", "A flow query used to change the related site. Both forms name the runtime input (high-level design, section 11)."],
+    ["unions/union:part-of-union-lent-for-change-2", part],
+    ...numbered("functions/return-expressions:split-return-rejected-at-expression", 19, breaks),
+    ...numbered("syntax/source-surfaces:unknown-escapes-have-exact-source", 3, escapes),
+    ...[fields + "2", fields + "4", branches + "4", branches + "7", "functions/loops:zero-iterations-continue-step-constructor-10",
+        terminal + "mandatory-owner-cannot-be-abandoned"].map(name => [name, brace]),
+    ...[fields + "5", fields + "7", fields + "12", "generics/capabilities:opt-authorizes-real-value-copy-2",
+        "generics/capabilities:opt-authorizes-real-value-copy-3"].map(name => [name, types]),
+    ...["classes/fields:schema-recursion-distinct-from-deep-12", "functions/branches:deep-chain-selections-uses-source",
+        "functions/calls:nested-calls-use-explicit-stacks-1", "functions/return-expressions:bounded-descent-source-order-union-1",
+        "generics/aliases:deeply-nested-applications-use-explicit", "generics/aliases:deep-shared-template-graphs-rebuild",
+        "generics/annotation-types:right-nested-signatures-resolve-on", "generics/type-constructors:deep-constructor-application-shares-each",
+        "modules/block-scopes:one-terminal-shared-by-deep", "modules/block-scopes:nested-scopes-see-contiguous-suffix",
+        "modules/locals:deep-block-checking-uses-bounded-1", "numbers/arithmetic:all-count-work-cuts-stop-2",
+        "syntax/groups:large-type-nesting-does-not", "limits/budgets:parentheses-of-a-type-129", "limits/budgets:blocks-129",
+        "limits/budgets:parentheses-of-a-value-129"].map(name => [name, depth]),
+    ["failure/constructors:readonly-field-stored-once-on-3", types],
+    ...[branches + "6", "functions/loops:zero-iterations-continue-step-constructor-11",
+        "failure/constructors:readonly-field-stored-once-on-6"].map(name => [name, refused]),
+    ...["failure/cleanup:hook-handles-every-error-body-4", "failure/paths:handler-counts-for-end-function-4"].map(name => [name, exact]),
+    ...["failure/facts:finalizer-changes-holds-afterwards-5", "failure/facts:finalizer-changes-holds-afterwards-7"].map(name => [name, kept]),
+    ...["failure/facts:code-no-path-reaches-says-1", "failure/constructors:readonly-field-stored-once-on-7"].map(name => [name, dead]),
+    ["failure/paths:nothing-follows-operand-never-returns-9", "0.2.0 also reports the missing result behind an operand that never returns (high-level design, section 11)."],
+    ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12].map(number => ["unions/moved-arms:moved-arm-keeps-its-value-" + number, arms]),
+    ["closures/captures:closure-sees-variable-not-copy-3", lent],
+    ["ownership/field-loops:outer-for-initializer-field-owners-5", header],
+    ...numbered("ownership/open-ownership:value-open-type-may-need", 3, brace),
+    ...["arrays/build:only-length-decided-at-specialization-7", "generics/transfer-bounds:generic-requirements-cannot-gain-new-1"].map(name => [name,
+        "An unfinished temporary points to the operation that filled it. 0.2.0 includes the statement terminator (high-level design, section 11)."]),
+    ["arrays/build:choice-indexing-protects-possible-bases-4", second],
+    ...["hook-reads-an-owner-that-ends-first", "replaced-loan-ends-first", "later-operand-meets-the-loan-of-a-temporary"]
+        .map(name => ["ownership/scope-ends:" + name, hooks]),
+    ["ownership/scope-ends:either-arm-of-a-choice-escapes", backing],
+    ...["two-owners-on-one-edge", "a-hole-and-an-owner-on-one-edge"].map(name => ["ownership/scope-ends:" + name, edges]),
+    ["ownership/scope-ends:value-moves-the-owner-of-the-destination", destination],
+    ...["object-with-identity-keeps-depends-1", "object-with-identity-keeps-depends-2", "object-with-identity-keeps-depends-5",
+        "object-with-identity-keeps-depends-8", "function-hands-demand-callers-1", "function-hands-demand-callers-2",
+        "function-hands-demand-callers-3", "function-hands-demand-callers-4", "function-value-keeps-result-does-1"]
+        .map(name => [retention + name, backing]),
+    ...["closures/callback-retention:task-int8-callback-cannot-detach", "closures/callback-retention:sequence-int8-callback-cannot-detach",
+        "loans/location-contracts:shorter-lived-backing-cannot-replace", "loans/location-contracts:shorter-lived-backing-cannot-replace-more"]
+        .map(name => [name, backing]),
+    ["closures/callback-retention:covering-only-one-field-owned",
+        "0.2.0 reports one of two arguments that a call cannot keep, and relates the borrow (high-level design, section 11)."],
+    [retention + "function-can-keep-view-only-1", "0.2.0 does not see that a function keeps an input it gets by read (high-level design, section 11)."],
+    ...["captured-variable-has-value-when-1", "captured-variable-has-value-when-2", "captured-variable-has-value-when-3",
+        "move-takes-every-used-variable-6", "move-takes-every-used-variable-7"].map(name => [captures + name, names]),
+    [captures + "move-takes-every-used-variable-8", types],
+    ["concurrency/resource-grants:repeatedly-callable-capture-cannot-transfer",
+        "0.2.0 names the body. A call changes the capture, and the type of the result does not say so (high-level design, section 11)."],
+    ...["concurrency/resource-grants:replacement-cannot-keep-guarded-storage", "closures/retention:mutex-keeps-content-1",
+        "concurrency/foreign-boundaries:retained-access-cannot-come-from-5", guards + "storage-shared-nothing-finish-lends-3"]
+        .map(name => [name, backing]),
+    ...["closures/callables:choice-functions-changes-if-one-2"].map(name =>
+        [name, "0.2.0 names the whole choice. The place is the arrow in it that changes a capture (low-level design 06, section 10)."]),
+    ...["concurrency/foreign-boundaries:binding-cannot-borrow-authority-from-more-more-more", guards + "operands-members-library-types-10",
+        guards + "operands-members-library-types-48", waiting + "what-caller-lends-task-sequence-8", waiting + "operand-await-values-task-14",
+        waiting + "stores-around-suspension-5"].map(name => [name, broken]),
+    ...[guards + "storage-shared-nothing-finish-lends-4", guards + "where-lock-may-taken-9", waiting + "owners-live-across-suspension-8",
+        waiting + "owners-live-across-suspension-9"].map(name =>
+        [name, "0.2.0 refuses the open value in the generic function. The place is the call that passes a loan (high-level design, section 11)."]),
+    [guards + "where-lock-may-taken-2", "0.2.0 reports only the first of two lock calls (high-level design, section 11)."],
+    [guards + "operands-members-library-types-3", "0.2.0 checks the move before the type of the operand (high-level design, section 11)."],
+    [guards + "operands-members-library-types-5", grouped],
+    ...[35, 36, 37, 38].map(number => [guards + "operands-members-library-types-" + number, brace]),
+    [guards + "operands-members-library-types-50",
+        "0.2.0 tries to move the payload out of the shared storage. The arrow takes the storage (high-level design, section 11)."],
+    ...[guards + "operands-members-library-types-30", threads + "methods-type-argument-relies-5", threads + "methods-call-through-bound-8",
+        threads + "methods-call-through-bound-9", threads + "each-type-argument-use-own-1"].map(name => [name, each]),
+    ...[guards + "names-library-program-8", threads + "methods-call-through-bound-1", threads + "methods-call-through-bound-2",
+        threads + "methods-call-through-bound-6"].map(name => [name, closed]),
+    [waiting + "what-caller-lends-task-sequence-2", "0.2.0 reports a generator once for a value that must be finished (high-level design, section 11)."],
+    [waiting + "what-caller-lends-task-sequence-3", "0.2.0 reports the loan of the input only at its declaration."],
+    [waiting + "loans-suspension-meets-2", types],
+    [waiting + "loans-suspension-meets-6", "0.2.0 names the await. The place is the assignment that needs the loan after it (high-level design, section 11)."],
+    ...[2, 3, 6].map(number => [waiting + "no-suspension-while-sequence-closed-" + number,
+        "0.2.0 does not follow a finalizer that a break leaves while a sequence is closed (high-level design, section 11)."]),
+    [waiting + "operand-await-values-task-22", "0.2.0 loses the result of a dropped task, also if it has to be finished (high-level design, section 11)."],
+    ...[waiting + "owners-live-across-suspension-7", waiting + "open-types-yielded-values-1"].map(name =>
+        [name, "0.2.0 reports that the open type may not be sendable. That follows only when the value may live there (high-level design, section 11)."]),
+    [waiting + "task-sequence-as-value-6", "0.2.0 accepts a yielded value that depends on the generator (high-level design, section 11)."],
+    ...[1, 2, 3, 4, 5].map(number => [waiting + "closing-task-sequence-can-fail-" + number,
+        "0.2.0 does not follow the path on which closing a task or a function value fails (high-level design, section 11)."]),
+    [waiting + "closing-task-sequence-can-fail-11", exact],
+    [waiting + "stores-around-suspension-6", passage],
+    [waiting + "stores-around-suspension-2", "0.2.0 refuses an object made from a temporary also if its loan is not used (high-level design, section 11)."],
+    ...["open-types-yielded-values-3", ...[1, 2, 3, 5, 8, 9].map(number => "yielded-value-checked-like-returned-" + number)].map(name =>
+        [waiting + name, "0.2.0 gives a yielded value its expected type only if it is an arrow (high-level design, section 11)."]),
+    ...["view-remains-borrowed-through-owned", "scoped-callback-may-not-forward"].map(name => ["concurrency/suspension:" + name, passage]),
+    ["concurrency/suspension:task-frame-cannot-retain-borrowed", broken],
+    ["classes/constructed-slots:late-local-annotations-construction-resume-2", broken],
+    ["classes/declared-operators:holds-its-target-7", brace],
+    ...[3, 6, 9, 12, 15].map(number => ["classes/operator-slots:all-five-operators-support-writing-" + number, grouped]),
+    ["classes/operator-slots:right-owned-row-product-keeps-2",
+        "0.2.0 reports the first operand that no declared operator takes. Each one is reported, as in a call (high-level design, section 11)."],
+    ["unions/conditional-flow:executed-whole-slot-grant-invalidates-6", types],
+    ["concurrency/suspension:captured-borrowed-input-prevents-arrow",
+        "0.2.0 reports the loan at the await and at the next use. The place is the use (high-level design, section 11)."],
+    ["ownership/terminal-ownership:mandatory-owner-cannot-be-captured", types],
+    ["ownership/owned-paths:preparing-same-owner-on-both", types],
+    [captures + "capture-whole-after-each-call-4", "0.2.0 names the whole body of the arrow. The place is the closing brace (high-level design, section 11)."],
+    [captures + "capture-whole-after-each-call-6", types],
+    [captures + "closure-without-move-cannot-take-2", "0.2.0 reports the hole at the end of the outer arrow. The place is the value that it cannot give (high-level design, section 11)."],
+    ["closures/callables:current-value-local-decides-8", "0.2.0 relates the arrow. The related place is the local that held it (low-level design 06, section 10)."],
+    ["closures/arrow-control:loop-rechecks-delayed-constant-demand-2", "0.2.0 also reports the name of an arrow that was refused (high-level design, section 11)."],
+    ["closures/arrow-grants:read-exclusive-grants-on-arrow-2", "0.2.0 relates the name of a parameter of an arrow and the whole parameter of a function. It is the whole parameter in both (low-level design 06, section 10)."],
+    ...["ownership/open-ownership:value-open-type-may-need-4", terminal + "mandatory-owner-cannot-be-overwritten",
+        "classes/hook-declarations:finish-method-cannot-replace-receiver-2", "classes/hook-declarations:finish-method-cannot-replace-receiver-3"]
+        .map(name => [name, overwritten]),
+    ...["terminal-receiver-must-discharge-nested-1", "terminal-receiver-must-discharge-nested-2",
+        "failed-construction-cannot-strand-installed"].map(name => [terminal + name, member]),
+    ...["active-drop-receiver-cannot-be-more-more", "active-drop-receiver-cannot-be-more-more-more"].map(name => [terminal + name, given]),
+    ...["prior-exclusive-grant-blocks-only-8", "prior-exclusive-grant-blocks-only-16", "inactive-call-still-checks-own-2",
+        "inactive-call-still-checks-own-3"].map(name => [choices + name, dead]),
+    ["ownership/nested-fields:nested-field-holes-reject-ancestor-3", "0.2.0 includes the name of the method. The place is the receiver with the hole (high-level design, section 11)."],
+    ...["lifetime-runs-through-all-arguments-4", "lifetime-runs-through-all-arguments-11"].map(name => ["loans/access:" + name, grouped]),
+    ...["arrays/factory:ordinary-integer-different-bound-missing-11", "classes/operator-slots:only-bound-compiler-table-introduces-2",
+        "generics/static-arguments:bound-names-compiler-declaration-open-2", "generics/static-arguments:bounds-value-namespace-ordinary-types-19",
+        "generics/transfer-bounds:unused-generic-body-gets-only-4", "generics/transfer-bounds:unused-generic-body-gets-only-5",
+        "unions/type-tests:pattern-spelling-does-not-confer-2", "syntax/recovery:independent-body-3", "syntax/recovery:independent-body-4"]
+        .map(name => [name, reached]),
+    ...["functions/calls:refusals-identify-actual-callee-arity-6",
+        ...[2, 3, 4].map(number => "generics/wildcards:recognition-follows-resolved-operation-through-" + number)].map(name => [name, once]),
+    ...[1, 2, 3].map(number => ["syntax/recovery:refused-write-" + number, value]),
+    ...[3, 6].map(number => ["functions/trial-effects:ability-mutate-does-not-break-" + number, parameter]),
+    ...[3, 4, 6].map(number => [contextual + "arrow-waits-" + number, applied]),
+    ...["constants/order:local-argument-5", "constants/results:aggregate-3", "constants/results:literal-operand-16", "syntax/names:call-of-name-4",
+        "classes/under-construction:object-as-value-2"].map(name => [name, once]),
+    ["syntax/names:call-of-name-3", "0.2.0 reports the type arguments. The place is the name that is no function (high-level design, section 11)."],
+    ["syntax/names:name-as-value-7", value],
+    ...["classes/under-construction:through-constructor-3", "unions/open-parts:changeable-part-8"].map(name => [name, overwritten]),
+    ...[1, 3, 4].map(number => ["interfaces/choices:behind-interface-" + number, edges]),
+    ...[1, 4, 5, 7, 8, 9].map(number => ["ownership/finish-edges:each-way-out-" + number, edges]),
+    ...[1, 2].map(number => ["ownership/finish-edges:generic-first-" + number, first]),
+    ["unions/open-parts:open-arm-6", first],
+    ...["open-arm-2", "changeable-part-1", "changeable-part-3"].map(name => ["unions/open-parts:" + name, types]),
+    ...[9, 11, 12].map(number => ["unions/open-parts:changeable-part-" + number,
+        "0.2.0 reports LOAN01. A changeable loan of only a part of a union is ACCESS02 (high-level design, section 11)."]),
+    ["numbers/bit-operands:bit-operand-20", "0.2.0 gives two literals the default type if a union is expected. An operation on bits hands on every expected type (high-level design, section 11)."],
+    ...[9, 10, 13, 18, 20, 22].map(number => ["loans/absent-arms:place-without-the-payload-" + number,
+        "0.2.0 reports LOAN02. A loan of the payload does not depend on a place without it (high-level design, section 11)."]),
+    ...[1, 2, 3, 4, 6, 8, 10, 11].map(number => ["closures/captures:finish-in-closure-" + number,
+        "0.2.0 also reports FINISH02. A value that cannot go into a closure is only ARROW02 (high-level design, section 11)."]),
+    ...["closures/captures:finish-in-closure-9", "closures/captures:closure-of-one-instance-2"].map(name => [name,
+        "0.2.0 refuses every closure of a template that takes a value of an unknown type. The instance decides (high-level design, section 11)."]),
+    ...[1, 2, 3, 4].map(number => ["ownership/open-ownership:finish-in-shared-storage-" + number,
+        "0.2.0 relates the payload or the object. The class that has to be finished is related (high-level design, section 11)."]),
+    ["interfaces/choices:interface-of-generic-class-3", "0.2.0 relates the interface. The class of the value is related (low-level design 05, section 6)."],
+    ["ownership/open-ownership:release-of-unknown-type-2", "0.2.0 loses a value if a release fails. That is refused (high-level design, section 11)."],
+    ["ownership/open-ownership:unfinished-result-4", "0.2.0 loses the result of a task. That is refused (high-level design, section 11)."],
+    ["ownership/open-ownership:unfinished-result-6", brace],
+    ["concurrency/suspension:temporary-waits-2", "0.2.0 accepts a loan of one of two temporaries. A temporary can wait only if exactly one operation makes the loan (low-level design 09, section 5)."],
+    ["concurrency/suspension:temporary-waits-3", "0.2.0 relates only the object. The related place is the whole operand that makes the loan (low-level design 09, section 5)."],
+    ...["tied-by-release-1", "tied-by-release-3"].map(name => [threads + name,
+        "0.2.0 relates the function that is called or captured. The related place is the declaration of what is released (low-level design 09, section 6)."]),
+    ...["function-across-await-4", "function-across-await-5"].map(name => [threads + name, broken]),
+    ...["loan-inside-input-1", "loan-inside-input-2"].map(name => [threads + name,
+        "0.2.0 reports SUSPEND03. A loan inside of an owned input does not refer to the frame, but it is not sendable (low-level design 09, section 6)."]),
+    [threads + "sequence-start-1", "0.2.0 accepts a function as the input of a sequence. The sequence can go to another thread with it (low-level design 09, section 6)."],
+    ["loans/absent-arms:arm-of-choice-1", hooks],
+    ["loans/loan-sources:behind-one-class-4", "0.2.0 accepts it. The third object of one class on a path stands for all below it (low-level design 03, section 5)."],
+    ["loans/loan-sources:payload-keeps-loan-1", backing],
+    ...[1, 2, 3].map(number => ["ownership/finish-edges:fails-while-waiting-" + number,
+        "0.2.0 does not follow the path on which closing a sequence fails (high-level design, section 11)."]),
+    ["ownership/finish-edges:finalizer-gives-up-result-1", "0.2.0 relates the value of the return. The related place is the whole return, which took the value (low-level design 03, section 3)."],
+    ...[1, 2, 3, 4].map(number => ["ownership/scope-ends:release-uses-loan-" + number,
+        "0.2.0 reports LOAN02 for the whole block. The place is the closing brace (high-level design, section 11)."]),
+    ["ownership/scope-ends:release-uses-loan-5", "0.2.0 accepts a returned closure whose release uses a loan of an input (high-level design, section 11)."],
+    ...[1, 3].map(number => ["ownership/scope-ends:needs-something-ended-" + number, hooks]),
+    [contextual + "arrow-waits-7", "0.2.0 names the later argument. Typed arguments come first, so the place is the arrow (low-level design 05, section 3)."],
+    [contextual + "arrow-waits-10", "0.2.0 relates only the application. The input that the value depends on is related too (high-level design, section 11)."],
+    [contextual + "arrow-waits-8", "0.2.0 reports CALL03. An arrow with a wrong number of parameters is ARROW01 in every call (high-level design, section 11)."],
+    ["functions/loops:nested-and-later-loops-6", "0.2.0 reports LOOP02. The call can fail inside of the try, so the write in the handler reaches the header whichever overload is chosen (low-level design 05, section 4)."],
+]);

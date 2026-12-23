@@ -1,0 +1,37 @@
+import { Block } from "../core/block.js";
+import { BreakExit, Choose, ContinueExit, Leave, Scope } from "../core/control.js";
+import type { LoopId } from "../core/marks.js";
+import { Origin, roleCondition, roleWritten } from "../core/origin.js";
+import { Error, type mut } from "../platform/core.js";
+import type { NodeId } from "../syntax/node.js";
+import type { TypedRows } from "../typing/body.js";
+import type { ExpressionId } from "../typing/expressions.js";
+import { predicate } from "./conditions.js";
+import { expression } from "./expressions.js";
+import type { Frame } from "./frame.js";
+
+// The written test runs at the start of each body, also after the step of a continue.
+export function guard(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, loop: LoopId): void {
+    const origin = new Origin(rows.expressions.at(id).node, roleCondition);
+    const scope = frame.builder.scope();
+    frame.begin(scope, loop);
+    const value = expression(frame, rows, id);
+    if (frame.stopped()) return;
+    const test = predicate(frame, rows, id, value);
+    if (test !== null) {
+        frame.arm();
+        frame.emit(origin, new Leave(new BreakExit(loop)));
+        const exit = frame.end();
+        frame.emit(origin, new Choose(test, new Block(0, 0), exit));
+    }
+    const block = frame.end();
+    frame.emit(origin, new Scope(scope, block));
+}
+
+export function jump(frame: mut<Frame>, node: NodeId, breaking: boolean): void {
+    const loop = frame.loop();
+    if (loop === null) throw new Error("Jump outside checked loop");
+    const origin = new Origin(node, roleWritten);
+    if (breaking) frame.emit(origin, new Leave(new BreakExit(loop)));
+    else frame.emit(origin, new Leave(new ContinueExit(loop)));
+}

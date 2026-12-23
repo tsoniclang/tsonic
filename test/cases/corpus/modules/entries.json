@@ -1,0 +1,53 @@
+{
+  "rules": [
+    {
+      "rule": "an application has one exported function main without a result",
+      "cases": [
+        {
+          "name": "empty-module",
+          "source": "",
+          "refused": [{ "code": "ENTRY01", "at": "", "start": 0, "end": 0 }]
+        },
+        {
+          "name": "private-main",
+          "source": "function main(): void {}",
+          "refused": [{ "code": "ENTRY01", "at": "main", "start": 9, "end": 13 }]
+        },
+        {
+          "name": "other-export-only",
+          "source": "export function helper(): void {}",
+          "refused": [{ "code": "ENTRY01", "at": "", "start": 33, "end": 33 }]
+        },
+        {
+          "name": "private-helper-before-main",
+          "source": "function helper(): void {} export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "two-functions-main",
+          "source": "function main(): void {} export function main(): void {}",
+          "refused": [{ "code": "BIND01", "at": "main", "start": 41, "end": 45, "related": [{ "at": "main", "start": 9, "end": 13 }] }]
+        },
+        {
+          "name": "main-without-body",
+          "source": "export function main(): void;",
+          "refused": [{ "code": "SYN04", "at": ";", "start": 28, "end": 29, "related": [{ "at": "main", "start": 16, "end": 20 }] }]
+        },
+        {
+          "name": "main-with-a-result",
+          "source": "export function main(): boolean {}",
+          "refused": [
+            { "code": "ENTRY02", "at": "boolean", "start": 24, "end": 31, "expected": "Void", "actual": "Boolean" },
+            { "code": "BODY01", "at": "}", "start": 33, "end": 34, "expected": "Boolean", "actual": "Fallthrough", "related": [{ "at": "boolean", "start": 24, "end": 31 }] }
+          ]
+        },
+        {
+          "name": "diagnostic-that-does-not-fit",
+          "source": "export function main(): boolean {}",
+          "limits": { "diagnostics": 0 },
+          "limited": { "dimension": "diagnostics", "used": 0, "requested": "1" }
+        }
+      ]
+    }
+  ]
+}

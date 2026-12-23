@@ -1,0 +1,417 @@
+# 7. Evaluation
+
+[Design index](README.md) · [Compiler stages](../HLD.md) · [Core and Program](00-core-and-program.md) · [Rules of required evaluation](../GENERICS.md#mandatory-evaluation)
+
+This file describes the interpreter: it runs one closed, verified body and gives a constant or the reason why there is none. Section 12 describes the driver around it: constants, fragments and the order of requests.
+
+## 1. Files
+
+| File | Owns | Excludes |
+| --- | --- | --- |
+| evaluate/account | `Account`: steps, frames and bytes, used and allowed | diagnostics |
+| evaluate/value | the unions `Value` and `Location`, `Cell` | storage |
+| evaluate/source | the interface `Source`: what the interpreter reads about the program. The interface `ConstantRows`: where constants go. | making an instance |
+| evaluate/memory | objects, their cells, filled arrays | meaning of a type |
+| evaluate/constants | constant to value, copy of a value, zero value of a type | |
+| evaluate/outcome | the union `Outcome`, `Trail` | |
+| evaluate/result | the result of an evaluation as constants | |
+| evaluate/frame | `Frame`: one running body with its slots | control |
+| evaluate/flags | for each body, which flags an edge changes and which flags belong to a scope. The flags of the running bodies. | |
+| evaluate/activity | the unions `Activity` and `Goal`, `Departure` | |
+| evaluate/machine | `Machine`: what an evaluation keeps while it waits | running it |
+| evaluate/location | the step from a place to its location, and reading and writing there | |
+| evaluate/transfer | `Move`, `Copy`, `Borrow`, `Write` | releases |
+| evaluate/compute | `Arithmetic` to `Test` | arithmetic itself, which is in `types` |
+| evaluate/build | `Begin` to `Widen` | |
+| evaluate/call | targets, entering and leaving a frame | |
+| evaluate/release | release steps, hooks and parts | deciding what is released |
+| evaluate/control | blocks, scopes, loops, protected regions, and a departure on its way | |
+| evaluate/run | the loop, what an operation needs, the result | |
+
+A file imports only files above it.
+
+## 2. Position in the compiler
+
+The interpreter reads `core`, `types` and `Source`. It knows no syntax, no spans, no reports and no driver.
+
+    export interface Source {
+        request(): borrow<Verified, this>;                        // the body to evaluate
+        ready(instance: InstanceId): boolean;
+        instance(id: InstanceId): borrow<Instance, this>;
+        closure(id: ClosureId): borrow<Closure, this>;
+        constant(id: ModuleConstantId): ConstantId | null;        // null: not evaluated yet
+        value(id: ConstantId): Constant;
+        layout(type: TypeId): ClassLayout | null;
+        cleanup(type: TypeId): Cleanup | null;
+        delivery(id: DeliveryId): Delivery;
+        field(run: Run<Field>, position: uint32): Field;
+        part(run: Run<CleanupPart>, position: uint32): CleanupPart;
+        component(run: Run<Constant>, position: uint32): ConstantId;
+        change(run: Run<ChangedElement>, position: uint32): ChangedElement;
+        target(delivery: Delivery, position: uint32): InstanceId;
+        types(): borrow<Types, this>;
+    }
+
+`run(machine: mut<Machine>, source: Source, account: mut<Account>): Outcome` runs until it has a result or needs something:
+
+| Outcome | Meaning | The driver |
+| --- | --- | --- |
+| `Produced(value: Cell, type)` | the body returned | makes a constant, section 6 |
+| `NeededInstance(id)`, `NeededConstant(id)` | a call or a read has reached something that is not ready. The machine stays as it is before this operation, and nothing is charged for it. | provides it and calls `run` again, or reports CONST02 if it waits for this request |
+| `Prohibited(trail)` | an operation that may not run in the compiler | CONST03 |
+| `Escaped(fault, trail)` | an error left the body. `fault` is one of the faults of `types/operators`, or `faultThrow`. | CONST04 |
+| `Refused(dimension, requested, trail)` | the account does not have enough | a limit |
+
+So the interpreter calls nobody. A request inside a request is a second machine, and the driver has the list of machines that wait. No recursion of the host is involved, and no loan into the program is kept while the program grows.
+
+A `trail` is a list of origins: the operation, then the calls that led to it, from the inside out. The driver finds the spans. A hook is called by the operation whose edge releases the value.
+
+## 3. Values and storage
+
+    type Value = Scalar | TextValue | ObjectId | FunctionValue | ShownValue | ErrorValue | Location;
+
+    class Cell { value: Value | null; arm: TypeId | null; }
+
+| Value | Contents |
+| --- | --- |
+| `Scalar` | number, truth value, index, absence |
+| `TextValue` | the text |
+| `ObjectId` | an object of a class, an array |
+| `FunctionValue` | instance, closure or external function, and the environment object or null |
+| `ShownValue` | an interface value: delivery, the location of the object, and whether it owns the object |
+| `ErrorValue` | the fault, and the trail of the first time it was thrown, or null before that |
+| `Location` | a loan |
+
+A **cell** holds a value or is empty. If its type is a union, `arm` names the active arm. The value itself has no wrapper, so a loan of the payload is a loan of the same cell, and narrowing costs nothing. `Widen` sets the arm. If it converts from one union to another, the active arm must be one of the destination. Otherwise this is a fault of the compiler. For a loan this is the arm of what it refers to.
+
+**Everything that can be lent is a cell of an object.** An object is a list of cells: the fields of a class, the elements of an array, the slots of a frame, the captures of a closure, or one cell for the object that an interface value owns. A `Location` is an object and a position. A module constant is not copied to be read. So `Location` is the union of
+- `CellPlace(object, position)`,
+- `ConstantPlace(constant)`, a part of a module constant,
+- `ZeroPlace(type)`, an element of a module constant that is not listed because it is zero.
+
+`Widen` can work on a loan: a `Circle` that was lent is passed as `Circle | null`. Then the cell that holds the loan has the arm, and whoever follows the loan sees the referent with this arm. A cell that holds a location has no other use for its arm.
+
+An interface value that does not own its object is a loan already. `TargetStep` on it stays where it is, and a `Borrow` through it gives the same interface value again.
+
+A place is resolved step by step:
+
+| Step | Result |
+| --- | --- |
+| root slot | a cell of the frame, or of the environment for a capture |
+| root module constant | its constant |
+| `FieldStep`, `ElementStep` | the cell holds an object: its cell at this position |
+| `ArmStep` | the same cell. The arm must be the one named. |
+| `TargetStep` | the cell holds a location: that location. An interface value: the same cell. |
+| `PayloadStep` | cannot occur: `Shared` and guards cannot be built here |
+
+**Filled arrays.** `ArrayFill` makes an object with a length, one zero value and no cells. A cell is made when an element is written for the first time. Reading an element without a cell gives the zero value, also through a loan, because a location names the element and not its cell. The zero value is 0, `false`, or absence for a type that includes it. No other type has one. So an array of a million zeros costs as much as an empty one.
+
+**Memory** is given back at once at the end of the evaluation. The number of bytes counts everything that was allocated, not what is in use, so a loop that allocates forever ends.
+
+**Checks.** Taking or releasing an empty cell, writing to a wrong arm, or an operation that `verify` should have refused is an error of the compiler and throws. The interpreter is thereby a test of `verify`: each body that runs shows that its release lists fit its control.
+
+## 4. Control
+
+The machine has one list of activities. The last one is running.
+
+| `Activity` | Waits for |
+| --- | --- |
+| `Steps(cursor)` | the next operation of a block. `Cursor` and what an operation contains come from `core/walk`. |
+| `InScope(mark, body)` | the end of a scope. The root scope of a body is one too, although no `Scope` operation has its mark. Only a departure ends it. |
+| `InChoice` | the end of the selected block |
+| `InLoop(loop, part)` | the end of body or step |
+| `InBody(protect)`, `InHandler(protect)` | the end of the body or the handler of a protected region |
+| `InFinalizer(protect, waiting)` | the end of the finalizer. `waiting` is the departure that continues after it, or null. |
+| `Draining(list, position, then, error)` | release steps. `then` is a departure, the `Write` that stores next, or the list around an `Either`. |
+| `Discarding(location, type, position)` | the hook, then the parts of one value |
+| `Elements(object, type, left)`, `Captures(environment, closure, left)` | the elements of an array, or what a closure owns, the last one first |
+| `Calling(result)` | the end of a called body |
+| `Hooked` | the end of a hook |
+| `Requested` | the end of the body that is evaluated |
+
+An activity that is the last one, and is not `Steps` or a list, sees that what was above it has ended normally. An operation with blocks is completed at that point, and the cursor below goes on. Control leaves the root block only through a `Leave`, so the end of the root block is a fault of the compiler. A called body and the requested one end by a departure as well.
+
+**A departure** is control on its way out: `Departure { edge, goal }`. The goal is the end of a scope, `ReturnExit` with the slot of the value, `BreakExit`, `ContinueExit`, or an error. While there is a departure, the machine takes the last activity from the list and asks what it means for it:
+
+| Activity | Effect |
+| --- | --- |
+| `InScope` | finds the exit of the scope for this edge and runs its releases. Then the departure goes on. |
+| `InLoop` | ends here if the goal is this loop |
+| `InBody` | an error goes to the handler, if there is one. Otherwise see the finalizer. |
+| `InBody`, `InHandler`, with a finalizer | an error is put into the `pending` slot, the departure waits, and the finalizer runs. If it ends normally, the departure goes on. If it leaves by itself, the exits of its `Leave` release what waited. |
+| `InFinalizer` | ends here. What waited is dropped. |
+| `Hooked` | section 5 |
+| `Calling` | a return puts the result into the slot of the call. An error leaves the call by its `failed` edge. |
+| `Requested` | the outcome `Produced` or `Escaped` |
+
+The machine never works out what to release. It looks for the row `(scope, edge)`, and a missing row means an empty list. After an error in a release the row for the way `released` is used where the first edge has none, as described in section 5 of [Core and Program](00-core-and-program.md).
+
+**Flags.** Before a body with flags runs for the first time, `flags` makes two tables from its facts: the changes by operation, and the flags by scope. Each frame has the state of its flags. The flags of a scope get the value of their field `start` when control enters it, in each round of a loop. It is true for an owned input, which no operation fills. An edge changes flags when control goes over it: before the releases on this edge, and for `released` when the error takes over. A change with `unless` needs the state before the operation. A flag that is named there has no such change itself, so the changes with `unless` come first and see the old state.
+
+**Order.** An operation reads its operands when it runs. Inputs of a call are taken from left to right. The callee of a `ValueTarget` is read and not taken: a function value can be called again.
+
+**A constant where a loan for reading is expected** becomes a loan of this constant. Nothing is made or copied. The content decides: of the input slot of the called body, of the slot or field that a `Write` stores into, of the result of a `Widen`, and the access of an `InterfaceBuild`. The value of a capture always comes from an operation before.
+
+## 5. Releases
+
+`Draining` runs a list of `ReleaseStep` in order. `Either` selects a list. A `Release` that is `plain` or whose condition is false does nothing. Otherwise its place is resolved and `Discarding` begins.
+
+`Discarding` follows the `Cleanup` of the type: the hook gets a loan of the whole value, then the parts in their order. A part that is an arm counts only if it is active. A function value releases the captures it owns, the last one first. An interface value releases the object it owns, by its own class. The cell is empty afterwards. It keeps its arm, also after a `Move`: a payload that is replaced leaves the union with its arm, and the place of the new payload is found by it.
+
+An error in a release does not end the list. The rest runs, and then the departure goes on with the new error in place of its goal. The previous value of a `Write` is released before the new one is stored; if that fails, the new value is stored nevertheless.
+
+## 6. Constants
+
+`constants` makes values from constants, and `result` makes constants from a value.
+
+    constantOf<R extends ConstantRows>(memory: Memory, rows: mut<R>, account: mut<Account>, result: Produced): ConstantId | Prohibited | Refused
+
+`ConstantRows` adds a constant, a changed element and the runs of both to the rows of the program. It also answers about types, layouts and cleanups, because a driver cannot lend the same rows as `Source` while they change. The trail of these outcomes is empty, because no operation is running. The host stack is not used, however deep the value is.
+
+- **To a constant.** Scalars, texts, absence, arrays and objects of value classes. A union is an aggregate with the active payload. Anything else gives `Prohibited`: a function value, an interface value, a loan, an error, an object of a `@reference` class, an object with a hook.
+- An array becomes a `FilledConstant` with the elements that are not zero, or an aggregate if at most half its elements are zero ([Core and Program](00-core-and-program.md), section 7). How the array was made does not matter.
+- **From a constant.** An operand that is a constant and is taken becomes a value. An aggregate gets new objects.
+- **Copy** makes new objects for everything inside. Texts, functions without an owned capture and loans are the same value again.
+
+## 7. What may not run
+
+`Prohibited` with the origin of the operation: a call of an external function, a call of a body that is a task or a sequence, `Start`, `Await`, `Yield`, and every built-in operation except creating an `Error`. The restriction counts when such an operation is reached, not when it is written.
+
+## 8. Costs
+
+| Action | Steps | Bytes | Frames |
+| --- | ---: | ---: | ---: |
+| start an operation | 1 | | |
+| start a release step, a hook, a part, an element, or a capture that is owned | 1 | | |
+| start a further round of a loop | 1 | | |
+| enter a body | | 64 + 16 for each slot | 1 |
+| make an object, an environment | | 32 + 16 for each cell | |
+| make a filled array | | 48 | |
+| give an element of it a cell | | 32 | |
+| copy a value, make it from a constant, or make a constant of it | 1 for each cell of its objects | as for making these objects | |
+| keep the trail of an error | | 32 + 8 for each origin | |
+
+The amount is taken before the action. Copying a number, a text or a loan costs nothing beyond the operation. A round is counted because a loop without operations would never end otherwise. The trail of an outcome is free: the evaluation is over. A frame is given back when its body ends, and all frames of a machine when it has an outcome that is not `NeededInstance` or `NeededConstant`. Steps and bytes are not given back. A machine with such an outcome does not run again. All requests of a project share one account, and the frames of machines that wait count.
+
+These numbers differ from version 0.2.0, which charged for syntax nodes. The limits and their names are the same.
+
+## 9. Requirements for other files
+
+1. Layouts, signatures, function rows and deliveries describe closed bodies and are read here. They are in `core`, because `program` comes after `evaluate`.
+2. `FilledConstant` in `core/constant`. Without it a large zero array would need a constant for each element, in the compiler and in the output.
+3. The driver makes the diagnostics and the limits from `Outcome`. `diagnostics` knows nothing about an evaluation but its limits.
+
+## 10. Rules
+
+| Rule | Where |
+| --- | --- |
+| CONST02 | driver, from `NeededInstance` and `NeededConstant` |
+| CONST03 | `Prohibited` |
+| CONST04 | `Escaped`: `ZeroDivisor`, `Overflow`, `ShiftRange`, `Bounds`, `ConversionRange`, `Throw` |
+| evaluationSteps, evaluationFrames, evaluationBytes | `Refused` |
+
+## 11. Tests
+
+Bodies are written by hand, as for the backend, so the tests do not wait for lowering. These files of `test/evaluate` write them:
+
+| File | Writes |
+| --- | --- |
+| `builder.tsonic.ts` | `Builder`: the rows of a program and the lists that the next row takes |
+| `types.tsonic.ts` | types, classes and their cleanup |
+| `bodies.tsonic.ts` | `Draft`: one body, its slots and places |
+| `operations.tsonic.ts` | operations, their blocks, loops, suspension, computations, calls and builds |
+| `releases.tsonic.ts` | scopes and protected regions, and the facts of verify for a body that verify does not know yet |
+| `functions.tsonic.ts` | functions, instances, closures and deliveries |
+| `constants.tsonic.ts` | constants |
+| `checked.tsonic.ts` | the facts from verify |
+| `session.tsonic.ts` | one evaluation with its answers |
+
+The tests:
+- Every operation, each with its smallest body: result, fault, cost.
+- Exact limits: with one unit less than needed the outcome is `Refused`, with the exact number it is not, and the trail is right.
+- `NeededInstance` and `NeededConstant`, then `run` again: the same result and the same cost as if everything had been ready.
+- Releases: order, hooks, replaced values, finalizers that leave, errors in a release.
+- **Two implementations.** The random bodies of the JavaScript backend are written so that they put their events into an array. Each body runs here and as emitted JavaScript, and results, events and faults are compared.
+
+## 12. Driver
+
+The compiler owns the order of requests. A declaration may be needed before the signatures that use its value can be checked. The call to `finishDomains` comes after the last answer and validation. The assertion against pending tasks stays in signatures.
+
+| Owner | Responsibility |
+| --- | --- |
+| program/dependencies | The steps of the driver, the path of the active steps with their sites, and the locations of a cycle |
+| program/needs | What a range of source needs before its types can be checked, in source order |
+| program/prerequisites | Run the steps, submit each answer once, give up what is only useful, report a cycle and propagate the original failure |
+| typing/fragment | Check an initializer with its declared expectation or infer a result, then check its transfer to a result slot |
+| program/fragments | Verify one early request with everything that it can reach, and run it |
+| program/private | The numbered roots of one private group: module constants, explicit operands and at most one question about a body |
+| program/evaluation | Read the verified rows on behalf of the machine |
+| program/outcomes | Translate the value, budget refusal or failure and its origins into the caller's vocabulary |
+
+### Scalar facts
+
+`typing/known.Known.constant` supplies a static input, shift count or index only when all constituents are closed and the selected path produced a scalar. A literal, static parameter, module constant or explicit answer is closed. Check both arms and every operand of built-in operations for eligibility. Follow only immutable scalar owners through their initializers, including in an enclosing body. For example, `true || input` proves a branch even through a local, but a runtime input anywhere in it prevents static use. A fault on a disabled edge leaves a closed result intact. A reached fault supplies no scalar.
+
+### Prerequisites
+
+Each task has a cursor in signatures. Follow the pending edge with an explicit stack, charging before following an edge. A binder domain may precede the declaration that uses it. A dependency on a header gets the finished task id. A dependency on a constant gets a term of the exact declared or inferred type. The driver keys the answer by the original declaration through imports and re-exports. Only signatures can advance or finish a cursor. A failed prerequisite supplies the same failure to its dependants. Continue with independent requests until a limit stops the run.
+
+The driver takes a view of the completed records while other records wait. The view that `HeaderTasks.view()` gives has the type `origins<Headers, this>`, so nothing can change the tasks while a view is in use. A delayed annotation can resume within a completed record in either phase. Only the global `publish` path can hand the finished program builder a view after storage closes. It must first obtain the records used by the request. A view has the lifetime of one request and never crosses an update to the headers. The global publication boundary remains closed until all headers have passed validation, domains and storage. An inferred declaration gets its type once. An answer used as a static argument must have the required domain. A use of the same constant in an ordinary expression sees its original value and type.
+
+### Fragments
+
+Check the expression in its declaration context, using the declared type as an expectation if present. Form an ordinary owned return. A request uses a private zero-input signature and has no source-visible callable name. The private group reserves the request first, then follows calls. Each request reserves its reachable callees before evaluation. Verification includes both arms of a branch even when evaluation takes only one. The machine reads module values on demand, and a read of a missing value returns `NeededConstant`. A call whose instance is still missing returns `NeededInstance`. The driver supplies the row before resuming the same machine. Reuse the body queue, effect solver, verifier, retention solver and row writer. The request does not spend a published instance slot. Code used only during evaluation contributes no public entries, constants, layouts or functions. Only a verified request can reach the interpreter.
+
+Read all storage through the same `Source` interface. Share one evaluation account across the project. The result of a scalar request keeps its exact bits. Use the constant writer for structured data. A second request for a type on its active inference path is CONST01. A read of an unfinished value on its active evaluation path is CONST02. A typed dependency can provide a type before its value is demanded. An operation that the compiler cannot run is CONST03. An escaping error is CONST04 with the operation, call chain and requesting site. A limit has its own report and publishes no partial result.
+
+
+### Sharing across requests and publication
+
+One project owns one set of private rows and one account. Adding a request reserves only the new body and the callees whose keys are missing. A second call of the same closed application reads the same verified code. A declaration owns one typed source and one set of findings, even if it occurs in a request and in the program. A failed check is terminal for that source. Independent sources still run.
+
+The entry graph fixes public ids in first-use order. Private ids can differ because an initializer may have reached a helper earlier. The same verified body can be taken over directly only if every referenced instance, closure, constant and layout has the same id. Otherwise publish the reachable rows with their references relocated through the instance remapping walk. Keep the existing proof and its findings. Never publish a private request, expose an unused helper, or select a call again.
+
+### Module declarations
+
+| Owner | Responsibility |
+| --- | --- |
+| program/initializers | Number constants in declaration order and keep their checked sources |
+| program/constants | Keep active machines and follow the module reads they reach |
+| program/values | Write materialized values and publish the result rows without private operands |
+
+Give every declaration its key before typing a request. A module read has the declared type, read access and the name of the declaration. An inferred type depends on the types missing at the reads in its expression. A declared type ends an inference path. Record every edge of a cycle in order. A completed header input supplies its stored term without executing again.
+
+Reserve all checked expressions of the ordinary module group before translating the first one. Called helpers then follow the requests in the same queue. One instance can serve any number of initializers. The program and the private group share the sources and generic templates. Their instance numbers remain separate. Write each result in dependency order. Use the operation at which the machine waited as the related site. An aborted request releases its active frames, leaving cumulative work and allocation charged. Publish the final values in declaration order. A scalar known during subsequent checking also keeps its module identity for access and lowering.
+
+A named static argument in the initializer, like one in a signature, needs the value before selection. A required expression within an initializer is checked in the same compile-time context. Runtime reads still wait for the operation. In a call to a reading parameter, widening a literal to a union first yields a new owned slot. Apply the selected grant to that slot. This keeps the callee's place valid for both a direct call and a call through a function value.
+
+For a direct call with one declaration, names already knows which binder each explicit argument occupies. Retain that association when collecting a static dependency, even if a type of the same name is in scope. An overload retains the choice until the candidate is tried. For each explicit argument that can name a module constant, inspect the binders of overloads with matching runtime count and enough type parameters. If any matching binder is static, request the value once at that argument. Keep the type binding. Only the trial of the static binder consumes the value and decides its domain. Record the dependency by argument site, so a nested early request follows the same edge as the initial collection. A cycle requested through a helper is diagnosed on the requesting declaration, with every call and read on the cycle in execution order.
+
+A header input can be the first use of a generic function. Build a proof group starting with that declaration, following newly selected generic declarations through their ordinary helpers as well. Reserve a representative for each declaration, including a recursive call whose arguments differ from the first use. The group's application ids, closure ids and constants travel with its proof. Keep a project index from declarations to these groups. A later request uses the existing proof with its own closed arguments. Once headers are published, seed the remaining group with all as yet unchecked generic definitions. Every group uses the same cache of typed sources.
+
+### Explicit operands inside a module
+
+| Owner | Responsibility |
+| --- | --- |
+| program/requests | Keep the selected operands in order, assign positions following the module declarations and associate each position with a private root |
+
+A checked operand retains its core binding, expression id, first row and written call. Its enclosing expression reads the answer. Number the selected requests after all module declarations. Reserve their zero-input roots before the first callee. The instance table assigns a private id without interning the declaration as a function. Only the declaration prefix can be published.
+
+A read suspends the containing machine and starts the operand through the same driver as a module read. Resume with the completed constant. After processing the declarations, drain any unvisited requests in selection order. Keep a reached fault on the original request with the ordinary operation trail. Omit the synthetic read from that trail. An independently forced operand owns its own site. The same rule applies to a module serving a header input.
+
+### Ordinary functions
+
+| Owner | Responsibility |
+| --- | --- |
+| program/sources | Keep the selected source of a helper and find the ordinary declarations with explicit requests |
+
+Names records a declaration when a value use resolves to the core operation. A shadowing declaration does not register. Check the marked functions once, after signature completion. Retain only their selected rows. An ordinary function supplies the empty substitution. Reserve its requests in the same private group as the initializers. In a function, a free local can supply an immutable closed scalar. Record the origin of an ineligible initializer for CONST03. A request cannot borrow an ordinary call's inputs or storage.
+
+Reserve each operand's callees only in the private graph. When collecting a runtime body, skip the entire selected range below each outer request. Runtime lowering consumes the completed answer at the written site. A request in an unused function must complete but contributes no public rows. When a module calls the function, the private code reads the request through its private position. Use the same result in the published body.
+
+| Owner | Responsibility |
+| --- | --- |
+| program/answers | Associate a selected operation with its private read or its completed value |
+| typing/requests | Walk the typed range of a request, excluding nested operands, and check the free locals |
+
+### Bounds after evaluation
+
+| Owner | Responsibility |
+| --- | --- |
+| program/bounds | Supply only completed answers to pending static scalar checks for a selected body |
+| typing/bounds | Apply one shift and fixed-index rule during selection and after a pending operand becomes known |
+
+Walk selected operations once in their original order when a count or index may depend on an answer. Read the machine's completed scalars by module position or the request's source site. Use the recorded eligibility, lexical initializer identity and scalar operations. Do not select another expression, replay a call or assume a value for a missing answer. Check even a disabled occurrence. A bad count or index is a source finding, including when the machine first encounters it as a fault. A later explicit request can read a previously requested scalar through an immutable alias using its existing private slot.
+
+### Independent failures
+
+A failed source blocks the declarations waiting on its type. Mark those declarations once, discard their unfinished cursors and continue in declaration order. A declared type can still be read without demanding its failed value. A machine that reaches the failed value stops without another finding.
+
+When typing has already refused the project, keep the complete diagnostics and all charges. Use the existing view of a completed prerequisite to check the other private roots. Record the count of findings at the start of private verification. Only a group with no additional finding can run. The failed project cannot publish its headers, constants or bodies. Stop immediately on a limit.
+
+A refused declaration does not hide what is wrong elsewhere. `program/intact` computes once, after the stage that failed, which declarations can be relied on. A declaration is **intact** if
+
+- its header is published,
+- no finding lies in it, except in its body,
+- every declaration that it mentions outside of its body is intact, and
+- for a class or an interface, all its members are intact.
+
+The initializer of a module constant belongs to the declaration, because its type or value can depend on it. A type name that no declaration was found for counts like a mention of a refused one. The result is the largest set with these properties: start with the declarations that have a finding or no header, then follow the mentions backwards. Declarations are in the order of the source, and members follow their class. So a finding lies in the last declaration that starts at or before it, or in the class of this declaration, or in none. A binary search finds that one, and each step is one unit of work.
+
+`program/remaining` then checks the types of each body that has not been checked, whose own header is published, that has no finding from the names, and that together with its header and its class mentions only intact declarations. A module initializer follows the same rule before it gets a request. A body that is not checked says nothing, also not that it was left out. For example, in
+
+```ts
+function wrong(): Missing { … }          // BIND02
+function user(): int32 { wrong(); return true; }   // not checked
+function other(): int32 { return true; } // BODY02
+```
+
+only `user` waits until `wrong` is right. The rule needs no special case in typing: whatever a checked body asks for exists. Only the types are checked. Ownership, failure and loans need the code of callees, so their findings come when every declaration is right. If a function that an initializer calls is not intact, the remaining initializers are not evaluated.
+
+### Free places in a required operand
+
+A private root can have capture slots and no environment. A selected operand may refer to parameters, mutable places or enclosing locals whose initializers do not establish a closed scalar. For these, allocate one capture per original region. Keep the declaration, region, type and mode solely for verification. No runtime storage or input is supplied. A closed scalar or a completed request instead supplies its own constant. The ordinary grant and ownership checks include every branch of the operand. A private root has no call target. Its capture demands have no caller that could transfer them to an enclosing function.
+
+Only a reached operation needs a value. For a place rooted at a capture slot, check for an environment before touching the slot, including a copy, move, write, borrow or projection. A closure has its own environment. Reading a missing capture, including while building an inner closure, produces the request's ordinary CONST03 trail. A disabled use needs no storage. The frame already retains its environment. Ordinary operations need no test of the frame's code identity.
+
+| Owner | Responsibility |
+| --- | --- |
+| lowering/required | Determine the original regions of the private operand's free places and supply the verification captures |
+
+A nested arrow belongs to the private operand that creates it. Restrict both arrow numbering and body collection to the same selected expression range used for its calls. An inner arrow captures a free place through the normal transfer operations of the containing private root. These transfers themselves require storage if reached.
+
+Record the instance identity of each explicit request when reserving its answer. Only this single-use body has no caller and no second invocation. Its verification explores both edges of a constant test so a skipped operation must still respect the rules for grants. The machine chooses the edge when it executes the test. A failed private verification ends compilation. Only a successful pass may reuse the body queue.
+
+### Requests discovered during proof
+
+A proof starts from the selected functions. It can discover additional operand bodies after it has numbered some callees. Record the result type of each private fragment at reservation. Form its owned, zero-input signature when the group forms contracts in id order. Such a signature promises no origin from a caller. This holds also for a request written in a constructor. A source declaration identifies the owner and supplies locations. Its ordinary signature and loan promises belong only to calls.
+
+Keep the expression id with its checked source. Index each private template by that expression's written node and each ordinary template by declaration. Reserve the same ranges of shared constants, closures and conversions for either kind of body. Never designate an operand as the representative of its owner's calls.
+
+### Locations of failed applications
+
+Number the operands of a single application consecutively. Use the first position to distinguish its answers when checking deferred bounds in the original typed rows. Check each application once, with its own results, and attach the call that selected it to any finding. The same written operand can have a valid count in one instance and an invalid count in another.
+
+A wait for an explicit answer contributes no source operation to the diagnostic trail. Keep the real call frames and module reads. If the cycle closes on an applied operand, name that operand and the selecting call. A failure in a module read by a generic request belongs to that producer. A failure in the applied operand itself names the written request and relates the selecting call. An explicit operand of a module initializer belongs to that module declaration.
+
+### Values before bodies
+
+A value can decide how a body is checked: whether a statement is reached, whether a local has a value, which type an application has. Therefore the driver gives a body the scalar values that it can have before it checks the body. The result does not depend on who calls the body first.
+
+One work list runs the whole order, before the headers are closed and after it. Each step has a site. Its needs come from the source range of the body or initializer, before its types are checked:
+
+| In the range | Needed first | If it cannot be had |
+| --- | --- | --- |
+| A static argument that names a module constant | Its value | A finding |
+| A static argument that names an immutable local | The value of the initializer of the local | KIND03 at the argument, or the finding of a cycle or a fault |
+| A module constant without a written type | Its type | A finding |
+| In a test: a module constant | Its value | The body is checked without it |
+| In a test: an immutable local, or a `comptime` operand | Its value | The body is checked without it |
+
+A **test** is the condition of `if`, a loop or `? :`, and the left operand of `&&` and `||`. Every other read of a module constant takes the value when the code runs, so it needs only the type.
+
+A question about a local or an operand is checked by itself, as an initializer would be: the expression in the context of its function, with the written type as the expectation. Another immutable local in it is a question of its own, and has to be answered first. Anything else from the function (a parameter, `this`, a `let`, a binder) leaves the question without an answer, and says nothing. The body is checked afterwards with the answers at hand, by the node of the declaration or the call. An operand with an answer is not run again, because its own check covered its grants and its limits.
+
+**What a request can reach.** Before a request runs, the sources of the functions that it calls are checked, and their calls followed, whether execution gets there or not. The same holds for the initializers of the module constants that it reads. If the source of an initializer cannot be checked yet, because it needs something that is being checked now, the constant stays outside the group. Only when the machine reads it does this become a cycle. For example,
+
+```ts
+const out: uint32 = width<x>();
+const x: uint32 = true ? 3 : out;      // accepted: 3
+const y: uint32 = false ? 3 : out;     // with width<y>() CONST02
+```
+
+**Giving up.** A step is *useful* if its result only improves the check: the values for tests, and the initializers that a request may read. When a step needs a source that is being checked, the innermost useful step above that source is given up, with everything that was begun for it. If every step in between is necessary, this is a cycle: CONST01 if each asks for a type, otherwise CONST02. Findings of a question that is only useful are dropped, and the ordinary request reports them.
+
+**Answers that are not scalar.** An object, an array, a text or an absent value of a `comptime` operand in a function becomes a constant of the program, like the value of a module constant. The operand then reads this constant. If a path begins at the operand, as in `comptime(new P(3)).n`, a temporary holds a loan of the constant, and the path begins there. The type of the operand has to be implicitly copyable, so each evaluation gives its own value. A scalar answer is written into the code.
+
+**Bounds in functions that run.** Before the machine runs a function that is not generic, the shift widths and indexes in it are checked with the answers at hand. A finding there, for example NUM04, ends the evaluation without a finding for the constant.
+
+**The locations of a cycle.** The path keeps the site of each active step. The first location is the declaration that is reached again. The related locations are the sites after its first entry, then the calls of the machine from the outside in, through the read that closes the cycle. The declaration of an initializer with a static argument is active while the argument is evaluated. A direct call that waits for a header contributes the whole call, a use as a value its own name.
+
+**Order.** Before the headers are closed: header tasks, static arguments, then the types of all initializers in declaration order. After it: what the initializers can reach, the functions with explicit requests, and generic definitions. A failed initializer marks the initializers on its path, and the others continue. The remaining constants run together in one group, as described above. A body that is checked after a refusal, and whose test reads a constant without a value, says nothing.
+
+### Requests in arrows, and trials
+
+An arrow can contain requests, like its function. Its operands belong to the declaration around it, in the order of their nodes, and are lowered from the rows of the arrow.
+
+The trial of an arrow for an overload does not use the answers of requests, since the choice of a declaration would otherwise depend on code that runs. In a trial such a test is open. The end of the body then counts as reached only if it is reached for all outcomes of the open tests. `typing/endings` decides this: for each statement it computes the set of the possible ways out, where one way out is a subset of *goes on*, `break`, `continue` and *fails*. An open test gives the union of the sets of both arms, an ordinary test combines each pair. The end is avoidable if some subset does not go on. The arrow of the chosen declaration is then checked with the answers, and gets BODY01 if its end is reached.

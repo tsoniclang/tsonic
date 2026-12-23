@@ -1,0 +1,541 @@
+{
+  "rules": [
+    {
+      "rule": "the bound names a compiler declaration; an open read has a domain and a binder, not a guessed value",
+      "cases": [
+        {
+          "name": "bound-names-compiler-declaration-open-1",
+          "source": "import type {comptime as fixed, uint32 as size} from \"tsonic/core\";export function width<N extends fixed<size>>():size{return N;}export function main(): void {}",
+          "prelude": false,
+          "accepted": true
+        },
+        {
+          "name": "bound-names-compiler-declaration-open-2",
+          "source": "type comptime<T>=T;function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+          "refused": [
+            { "code": "KIND01", "at": "comptime<uint32>", "start": 44, "end": 60, "related": [] }
+          ]
+        },
+        {
+          "name": "bound-names-compiler-declaration-open-3",
+          "source": [
+            "type uint32=boolean;function width<N extends comptime<uint32>>():uint32{return N;}const flag=width<true>();export function main(): void {}",
+            "export function readFlag():boolean{return flag;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readFlag"],
+          "calls": [{ "call": "readFlag", "gives": true }]
+        },
+        {
+          "name": "bound-names-compiler-declaration-open-4",
+          "source": "type uint32=boolean;function width<N extends comptime<uint32>>():uint32{return N;}const number=width<1>();export function main(): void {}",
+          "refused": [
+            { "code": "KIND03", "at": "1", "start": 101, "end": 102, "related": [{ "at": "N extends comptime<uint32>", "start": 35, "end": 61 }] }
+          ]
+        },
+        {
+          "name": "bound-names-compiler-declaration-open-5",
+          "source": "type uint32=string;function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+          "refused": [{ "code": "KIND01", "at": "comptime<uint32>", "start": 44, "end": 60 }]
+        }
+      ]
+    },
+    {
+      "rule": "equal normalized statics share an entry, while different values retain different read contexts",
+      "cases": [
+        {
+          "name": "equal-normalized-statics-share-entry",
+          "source": [
+            "const first=width<4>();const second=width<8>();const again=width<0x4>();function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+            "export function readFirst():uint32{return first;}",
+            "export function readSecond():uint32{return second;}",
+            "export function readAgain():uint32{return again;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readFirst", "readSecond", "readAgain"],
+          "calls": [
+            { "call": "readFirst", "gives": 4 },
+            { "call": "readSecond", "gives": 8 },
+            { "call": "readAgain", "gives": 4 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "literal fitting is exact for signed and unsigned integer domains, including both 64-bit boundaries",
+      "cases": [
+        {
+          "name": "literal-fitting-exact-for-signed-1",
+          "source": [
+            "const value=pick<0>();function pick<N extends comptime<uint8>>():uint8{return N;}export function main(): void {}",
+            "export function readValue():uint8{return value;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readValue"],
+          "calls": [{ "call": "readValue", "gives": 0 }]
+        },
+        {
+          "name": "literal-fitting-exact-for-signed-2",
+          "source": [
+            "const value=pick<255>();function pick<N extends comptime<uint8>>():uint8{return N;}export function main(): void {}",
+            "export function readValue():uint8{return value;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readValue"],
+          "calls": [{ "call": "readValue", "gives": 255 }]
+        },
+        {
+          "name": "literal-fitting-exact-for-signed-3",
+          "source": "const value=pick<-1>();function pick<N extends comptime<uint8>>():uint8{return N;}export function main(): void {}",
+          "refused": [
+            { "code": "KIND03", "at": "-1", "start": 17, "end": 19, "related": [{ "at": "N extends comptime<uint8>", "start": 37, "end": 62 }] }
+          ]
+        },
+        {
+          "name": "literal-fitting-exact-for-signed-4",
+          "source": "const value=pick<256>();function pick<N extends comptime<uint8>>():uint8{return N;}export function main(): void {}",
+          "refused": [
+            { "code": "KIND03", "at": "256", "start": 17, "end": 20, "related": [{ "at": "N extends comptime<uint8>", "start": 38, "end": 63 }] }
+          ]
+        },
+        {
+          "name": "literal-fitting-exact-for-signed-5",
+          "source": [
+            "const value=pick<-128>();function pick<N extends comptime<int8>>():int8{return N;}export function main(): void {}",
+            "export function readValue():int8{return value;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readValue"],
+          "calls": [{ "call": "readValue", "gives": -128 }]
+        },
+        {
+          "name": "literal-fitting-exact-for-signed-6",
+          "source": [
+            "const value=pick<127>();function pick<N extends comptime<int8>>():int8{return N;}export function main(): void {}",
+            "export function readValue():int8{return value;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readValue"],
+          "calls": [{ "call": "readValue", "gives": 127 }]
+        },
+        {
+          "name": "literal-fitting-exact-for-signed-7",
+          "source": "const value=pick<-129>();function pick<N extends comptime<int8>>():int8{return N;}export function main(): void {}",
+          "refused": [
+            { "code": "KIND03", "at": "-129", "start": 17, "end": 21, "related": [{ "at": "N extends comptime<int8>", "start": 39, "end": 63 }] }
+          ]
+        },
+        {
+          "name": "literal-fitting-exact-for-signed-8",
+          "source": "const value=pick<128>();function pick<N extends comptime<int8>>():int8{return N;}export function main(): void {}",
+          "refused": [
+            { "code": "KIND03", "at": "128", "start": 17, "end": 20, "related": [{ "at": "N extends comptime<int8>", "start": 38, "end": 62 }] }
+          ]
+        },
+        {
+          "name": "literal-fitting-exact-for-signed-9",
+          "source": "const value=pick<0>();function pick<N extends comptime<uint16>>():uint16{return N;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "literal-fitting-exact-for-signed-10",
+          "source": "const value=pick<65535>();function pick<N extends comptime<uint16>>():uint16{return N;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "literal-fitting-exact-for-signed-11",
+          "source": "const value=pick<-1>();function pick<N extends comptime<uint16>>():uint16{return N;}export function main(): void {}",
+          "refused": [
+            { "code": "KIND03", "at": "-1", "start": 17, "end": 19, "related": [{ "at": "N extends comptime<uint16>", "start": 37, "end": 63 }] }
+          ]
+        },
+        {
+          "name": "literal-fitting-exact-for-signed-12",
+          "source": "const value=pick<65536>();function pick<N extends comptime<uint16>>():uint16{return N;}export function main(): void {}",
+          "refused": [
+            { "code": "KIND03", "at": "65536", "start": 17, "end": 22, "related": [{ "at": "N extends comptime<uint16>", "start": 40, "end": 66 }] }
+          ]
+        },
+        {
+          "name": "literal-fitting-exact-for-signed-13",
+          "source": "const value=pick<-32768>();function pick<N extends comptime<int16>>():int16{return N;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "literal-fitting-exact-for-signed-14",
+          "source": "const value=pick<32767>();function pick<N extends comptime<int16>>():int16{return N;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "literal-fitting-exact-for-signed-15",
+          "source": "const value=pick<-32769>();function pick<N extends comptime<int16>>():int16{return N;}export function main(): void {}",
+          "refused": [
+            { "code": "KIND03", "at": "-32769", "start": 17, "end": 23, "related": [{ "at": "N extends comptime<int16>", "start": 41, "end": 66 }] }
+          ]
+        },
+        {
+          "name": "literal-fitting-exact-for-signed-16",
+          "source": "const value=pick<32768>();function pick<N extends comptime<int16>>():int16{return N;}export function main(): void {}",
+          "refused": [
+            { "code": "KIND03", "at": "32768", "start": 17, "end": 22, "related": [{ "at": "N extends comptime<int16>", "start": 40, "end": 65 }] }
+          ]
+        },
+        {
+          "name": "literal-fitting-exact-for-signed-17",
+          "source": "const value=pick<0>();function pick<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "literal-fitting-exact-for-signed-18",
+          "source": "const value=pick<4294967295>();function pick<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "literal-fitting-exact-for-signed-19",
+          "source": "const value=pick<-1>();function pick<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+          "refused": [
+            { "code": "KIND03", "at": "-1", "start": 17, "end": 19, "related": [{ "at": "N extends comptime<uint32>", "start": 37, "end": 63 }] }
+          ]
+        },
+        {
+          "name": "literal-fitting-exact-for-signed-20",
+          "source": "const value=pick<4294967296>();function pick<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+          "refused": [
+            { "code": "KIND03", "at": "4294967296", "start": 17, "end": 27, "related": [{ "at": "N extends comptime<uint32>", "start": 45, "end": 71 }] }
+          ]
+        },
+        {
+          "name": "literal-fitting-exact-for-signed-21",
+          "source": "const value=pick<-2147483648>();function pick<N extends comptime<int32>>():int32{return N;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "literal-fitting-exact-for-signed-22",
+          "source": "const value=pick<2147483647>();function pick<N extends comptime<int32>>():int32{return N;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "literal-fitting-exact-for-signed-23",
+          "source": "const value=pick<-2147483649>();function pick<N extends comptime<int32>>():int32{return N;}export function main(): void {}",
+          "refused": [
+            { "code": "KIND03", "at": "-2147483649", "start": 17, "end": 28, "related": [{ "at": "N extends comptime<int32>", "start": 46, "end": 71 }] }
+          ]
+        },
+        {
+          "name": "literal-fitting-exact-for-signed-24",
+          "source": "const value=pick<2147483648>();function pick<N extends comptime<int32>>():int32{return N;}export function main(): void {}",
+          "refused": [
+            { "code": "KIND03", "at": "2147483648", "start": 17, "end": 27, "related": [{ "at": "N extends comptime<int32>", "start": 45, "end": 70 }] }
+          ]
+        },
+        {
+          "name": "literal-fitting-exact-for-signed-25",
+          "source": "const value=pick<0>();function pick<N extends comptime<uint64>>():uint64{return N;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "literal-fitting-exact-for-signed-26",
+          "source": "const value=pick<18446744073709551615>();function pick<N extends comptime<uint64>>():uint64{return N;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "literal-fitting-exact-for-signed-27",
+          "source": "const value=pick<-1>();function pick<N extends comptime<uint64>>():uint64{return N;}export function main(): void {}",
+          "refused": [
+            { "code": "KIND03", "at": "-1", "start": 17, "end": 19, "related": [{ "at": "N extends comptime<uint64>", "start": 37, "end": 63 }] }
+          ]
+        },
+        {
+          "name": "literal-fitting-exact-for-signed-28",
+          "source": "const value=pick<18446744073709551616>();function pick<N extends comptime<uint64>>():uint64{return N;}export function main(): void {}",
+          "refused": [
+            { "code": "KIND03", "at": "18446744073709551616", "start": 17, "end": 37, "related": [{ "at": "N extends comptime<uint64>", "start": 55, "end": 81 }] }
+          ]
+        },
+        {
+          "name": "literal-fitting-exact-for-signed-29",
+          "source": "const value=pick<-9223372036854775808>();function pick<N extends comptime<int64>>():int64{return N;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "literal-fitting-exact-for-signed-30",
+          "source": "const value=pick<9223372036854775807>();function pick<N extends comptime<int64>>():int64{return N;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "literal-fitting-exact-for-signed-31",
+          "source": "const value=pick<-9223372036854775809>();function pick<N extends comptime<int64>>():int64{return N;}export function main(): void {}",
+          "refused": [
+            { "code": "KIND03", "at": "-9223372036854775809", "start": 17, "end": 37, "related": [{ "at": "N extends comptime<int64>", "start": 55, "end": 80 }] }
+          ]
+        },
+        {
+          "name": "literal-fitting-exact-for-signed-32",
+          "source": "const value=pick<9223372036854775808>();function pick<N extends comptime<int64>>():int64{return N;}export function main(): void {}",
+          "refused": [
+            { "code": "KIND03", "at": "9223372036854775808", "start": 17, "end": 36, "related": [{ "at": "N extends comptime<int64>", "start": 54, "end": 79 }] }
+          ]
+        },
+        {
+          "name": "literal-fitting-exact-for-signed-33",
+          "source": "const value=pick<- /* comment */ 0x10>();function pick<N extends comptime<int32>>():int32{return N;}export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "static kind participates in selection; a boolean never denotes an integer or an ordinary type",
+      "cases": [
+        {
+          "name": "static-kind-participates-selection-boolean-1",
+          "source": [
+            "const a=pick<false>();const b=pick<0>();const c=pick<true>();function pick<B extends comptime<boolean>>():boolean{return comptime(!B);}function pick<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+            "export function readA():boolean{return a;}",
+            "export function readB():uint32{return b;}",
+            "export function readC():boolean{return c;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readA", "readB", "readC"],
+          "calls": [
+            { "call": "readA", "gives": true },
+            { "call": "readB", "gives": 0 },
+            { "call": "readC", "gives": false }
+          ]
+        },
+        {
+          "name": "static-kind-participates-selection-boolean-2",
+          "source": [
+            "const a=pick<false>();const b=pick<0>();const c=pick<true>();function pick<N extends comptime<uint32>>():uint32{return N;}function pick<B extends comptime<boolean>>():boolean{return comptime(!B);}export function main(): void {}",
+            "export function readA():boolean{return a;}",
+            "export function readB():uint32{return b;}",
+            "export function readC():boolean{return c;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readA", "readB", "readC"],
+          "calls": [
+            { "call": "readA", "gives": true },
+            { "call": "readB", "gives": 0 },
+            { "call": "readC", "gives": false }
+          ]
+        },
+        {
+          "name": "static-kind-participates-selection-boolean-3",
+          "source": "const out=pick<1>();function pick<B extends comptime<boolean>>():boolean{return comptime(!B);}export function main(): void {}",
+          "refused": [
+            { "code": "KIND03", "at": "1", "start": 15, "end": 16, "related": [{ "at": "B extends comptime<boolean>", "start": 34, "end": 61 }] }
+          ]
+        },
+        {
+          "name": "static-kind-participates-selection-boolean-4",
+          "source": "const out=pick<false>();function pick<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+          "refused": [
+            { "code": "KIND03", "at": "false", "start": 15, "end": 20, "related": [{ "at": "N extends comptime<uint32>", "start": 38, "end": 64 }] }
+          ]
+        },
+        {
+          "name": "static-kind-participates-selection-boolean-5",
+          "source": "const out=pick<3>();function pick<N extends comptime<uint32>>():uint32{return N;}function pick<N extends comptime<uint64>>():uint64{return N;}export function main(): void {}",
+          "refused": [
+            { "code": "CALL04", "at": "pick<3>()", "start": 10, "end": 19, "related": [{ "at": "pick", "start": 90, "end": 94 }] }
+          ]
+        },
+        {
+          "name": "static-kind-participates-selection-boolean-6",
+          "source": "function pick<N extends comptime<uint32>>():uint32{return N;}function pick<M extends comptime<uint32>>():uint32{return M;}export function main(): void {}",
+          "refused": [{ "code": "BIND01", "at": "pick", "start": 70, "end": 74, "related": [{ "at": "pick", "start": 9, "end": 13 }] }]
+        },
+        {
+          "name": "static-kind-participates-selection-boolean-7",
+          "source": "function id<T>():void{}function f():void{id<1>();}export function main(): void {}",
+          "refused": [{ "code": "KIND03", "at": "1", "start": 44, "end": 45, "related": [{ "at": "T", "start": 12, "end": 13 }] }]
+        },
+        {
+          "name": "static-kind-participates-selection-boolean-8",
+          "source": "const out=width<uint32>();function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+          "refused": [
+            { "code": "KIND03", "at": "uint32", "start": 16, "end": 22, "related": [{ "at": "N extends comptime<uint32>", "start": 41, "end": 67 }] }
+          ]
+        },
+        {
+          "name": "static-kind-participates-selection-boolean-9",
+          "source": "const out=width();function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
+          "refused": [
+            { "code": "CALL06", "at": "width()", "start": 10, "end": 17, "related": [{ "at": "N extends comptime<uint32>", "start": 33, "end": 59 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the same static term flows through aliases, inferred shapes, member receivers and explicit forwarding",
+      "cases": [
+        {
+          "name": "same-static-term-flows-through-1",
+          "source": "class Dim<N extends comptime<uint32>>{}type Shape<N extends comptime<uint32>>=Dim<N>;function merge<N extends comptime<uint32>>(left:Shape<N>,right:Dim<N>):uint32{return width<N>();}function width<N extends comptime<uint32>>():uint32{return N;}export function run():uint32{return merge(new Dim<2>(),new Dim<0x2>());}export function main(): void {}",
+          "library": true,
+          "accepted": ["run", "main"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
+          "name": "same-static-term-flows-through-2",
+          "source": "class Dim<N extends comptime<uint32>>{}type Shape<N extends comptime<uint32>>=Dim<N>;function merge<N extends comptime<uint32>>(left:Shape<N>,right:Dim<N>):uint32{return width<N>();}function width<N extends comptime<uint32>>():uint32{return N;}function run():uint32{return merge(new Dim<2>(),new Dim<3>());}export function main(): void {}",
+          "refused": [
+            { "code": "CALL06", "at": "new Dim<3>()", "start": 292, "end": 304, "related": [{ "at": "right:Dim<N>", "start": 142, "end": 154 }] }
+          ]
+        },
+        {
+          "name": "same-static-term-flows-through-3",
+          "source": "class Cell<N extends comptime<int8>>{width():int8{return N;}}function read(c:Cell<-1>):int8{return c.width();}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "same-static-term-flows-through-4",
+          "source": "class Cell<N extends comptime<int8>>{static width():int8{return N;}}export function main(): void {}",
+          "refused": [{ "code": "BIND04", "at": "N", "start": 64, "end": 65 }]
+        },
+        {
+          "name": "static-argument-of-the-receiver",
+          "source": [
+            "class Cell<N extends comptime<int8>>{width():int8{return N;}}",
+            "export function run():int8{return new Cell<-1>().width();}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": -1 }]
+        }
+      ]
+    },
+    {
+      "rule": "bounds, value namespace, ordinary types and higher kinds do not admit value lookalikes",
+      "cases": [
+        {
+          "name": "bounds-value-namespace-ordinary-types-1",
+          "source": "function f<N extends comptime>():void{}export function main(): void {}",
+          "refused": [{ "code": "KIND01", "at": "comptime", "start": 21, "end": 29 }]
+        },
+        {
+          "name": "bounds-value-namespace-ordinary-types-2",
+          "source": "function f<N extends comptime<string>>():void{}export function main(): void {}",
+          "refused": [{ "code": "KIND01", "at": "comptime<string>", "start": 21, "end": 37 }]
+        },
+        {
+          "name": "bounds-value-namespace-ordinary-types-3",
+          "source": "function f<N extends comptime<float32>>():void{}export function main(): void {}",
+          "refused": [{ "code": "KIND01", "at": "comptime<float32>", "start": 21, "end": 38 }]
+        },
+        {
+          "name": "bounds-value-namespace-ordinary-types-4",
+          "source": "function f<N extends comptime<uint32,int32>>():void{}export function main(): void {}",
+          "refused": [{ "code": "KIND01", "at": "comptime<uint32,int32>", "start": 21, "end": 43 }]
+        },
+        {
+          "name": "bounds-value-namespace-ordinary-types-5",
+          "source": "function f<N extends comptime<boolean>&Copyable>():void{}export function main(): void {}",
+          "refused": [{ "code": "KIND01", "at": "comptime<boolean>", "start": 21, "end": 38 }]
+        },
+        {
+          "name": "bounds-value-namespace-ordinary-types-6",
+          "source": "function f<N extends comptime<1>>():void{}export function main(): void {}",
+          "refused": [{ "code": "KIND01", "at": "comptime<1>", "start": 21, "end": 32 }]
+        },
+        {
+          "name": "bounds-value-namespace-ordinary-types-7",
+          "source": "function width<N extends comptime<uint32>>(N:uint32):uint32{return N;}export function main(): void {}",
+          "refused": [{ "code": "BIND01", "at": "N", "start": 43, "end": 44, "related": [{ "at": "N", "start": 15, "end": 16 }] }]
+        },
+        {
+          "name": "bounds-value-namespace-ordinary-types-8",
+          "source": "function width<N extends comptime<uint32>>():uint32{const N=uint32(0);return N;}export function main(): void {}",
+          "refused": [{ "code": "BIND01", "at": "N", "start": 58, "end": 59, "related": [{ "at": "N", "start": 15, "end": 16 }] }]
+        },
+        {
+          "name": "bounds-value-namespace-ordinary-types-9",
+          "source": "function width<N extends comptime<uint32>>():uint32{N=0;return N;}export function main(): void {}",
+          "refused": [{ "code": "LOCAL02", "at": "N", "start": 52, "end": 53, "related": [{ "at": "N", "start": 15, "end": 16 }] }]
+        },
+        {
+          "name": "bounds-value-namespace-ordinary-types-10",
+          "source": "function width<N extends comptime<uint32>>(v:N):uint32{return N;}export function main(): void {}",
+          "refused": [{ "code": "KIND03", "at": "N", "start": 45, "end": 46, "related": [{ "at": "N", "start": 15, "end": 16 }] }]
+        },
+        {
+          "name": "bounds-value-namespace-ordinary-types-11",
+          "source": "function width<N extends comptime<uint32>>():uint32{is<N>(N);return N;}export function main(): void {}",
+          "refused": [{ "code": "KIND03", "at": "N", "start": 55, "end": 56, "related": [{ "at": "N", "start": 15, "end": 16 }] }]
+        },
+        {
+          "name": "bounds-value-namespace-ordinary-types-12",
+          "source": "class Dim<N extends comptime<uint32>>{}type Bad=Dim<uint32>;export function main(): void {}",
+          "refused": [
+            { "code": "KIND03", "at": "uint32", "start": 52, "end": 58, "related": [{ "at": "N extends comptime<uint32>", "start": 10, "end": 36 }] }
+          ]
+        },
+        {
+          "name": "bounds-value-namespace-ordinary-types-13",
+          "source": "class Dim<N extends comptime<uint32>>{}type Use<F extends typefn<1>>=F<uint32>;type Bad=Use<Dim>;export function main(): void {}",
+          "refused": [
+            { "code": "KIND02", "at": "Dim", "start": 92, "end": 95, "related": [{ "at": "F extends typefn<1>", "start": 48, "end": 67 }] }
+          ]
+        },
+        {
+          "name": "bounds-value-namespace-ordinary-types-14",
+          "source": "class Dim<N extends comptime<uint32>>{}type Bad<N extends comptime<int32>>=Dim<N>;export function main(): void {}",
+          "refused": [
+            { "code": "KIND03", "at": "N", "start": 79, "end": 80, "related": [{ "at": "N extends comptime<uint32>", "start": 10, "end": 36 }] }
+          ]
+        },
+        {
+          "name": "bounds-value-namespace-ordinary-types-15",
+          "source": "function width<N extends comptime<uint32>>():uint32{{const N=3;N;}return N;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "bounds-value-namespace-ordinary-types-16",
+          "source": "interface Count<N extends comptime<uint32>>{}class Good implements Count<4>{}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "bounds-value-namespace-ordinary-types-17",
+          "source": "interface Count<N extends comptime<uint32>>{}class Good implements Count<false>{}export function main(): void {}",
+          "refused": [
+            { "code": "KIND03", "at": "false", "start": 73, "end": 78, "related": [{ "at": "N extends comptime<uint32>", "start": 16, "end": 42 }] }
+          ]
+        },
+        {
+          "name": "bounds-value-namespace-ordinary-types-18",
+          "source": "interface Sized{size<N extends comptime<uint32>>():uint32;}class Item implements Sized{size<M extends comptime<uint32>>():uint32{return M;}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "bounds-value-namespace-ordinary-types-19",
+          "source": "interface Sized{size<N extends comptime<uint32>>():uint32;}class Item implements Sized{size<M extends comptime<int32>>():uint32{return M;}}export function main(): void {}",
+          "refused": [
+            { "code": "IMPL02", "at": "size", "start": 87, "end": 91, "related": [{ "at": "size", "start": 16, "end": 20 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "closed shifts and reusable runtime calls consult static slots but not runtime arguments",
+      "cases": [
+        {
+          "name": "closed-shifts-reusable-runtime-calls-1",
+          "source": "function run():int32{return scale<32>(1);}function scale<N extends comptime<uint32>>(v:int32):int32{return v<<N;}export function main(): void {}",
+          "refused": [
+            { "code": "NUM04", "at": "N", "start": 110, "end": 111, "related": [{ "at": "v", "start": 107, "end": 108 }, { "at": "scale<32>(1)", "start": 28, "end": 40 }] }
+          ]
+        },
+        {
+          "name": "closed-shifts-reusable-runtime-calls-2",
+          "source": [
+            "const result=scale<3>(1)+scale<0x3>(2)+scale<1>(3);function scale<N extends comptime<uint32>>(v:int32):int32{return v<<N;}export function main(): void {}",
+            "export function readResult():int32{return result;}"
+          ],
+          "library": true,
+          "cuts": ["instances", "work"],
+          "accepted": ["main", "readResult"],
+          "calls": [{ "call": "readResult", "gives": 30 }]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "rules": [
+    {
+      "rule": "typed named constants choose their exact static domain while bare literals tie and false chooses bool",
+      "cases": [
+        {
+          "name": "typed-named-constants-choose-their-1",
+          "source": [
+            "const signed:int32=1;const unsigned:uint32=1;const flag:boolean=false;const first=choose<signed>();const second=choose<unsigned>();const third=choose<flag>();const fourth=choose<false>();function choose<Signed extends comptime<int32>>():uint32{return uint32(1);}function choose<Unsigned extends comptime<uint32>>():uint32{return uint32(2);}function choose<Flag extends comptime<boolean>>():uint32{return uint32(3);}export function main(): void {}",
+            "export function readFirst():uint32{return first;}",
+            "export function readSecond():uint32{return second;}",
+            "export function readThird():uint32{return third;}",
+            "export function readFourth():uint32{return fourth;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readFirst", "readSecond", "readThird", "readFourth"],
+          "calls": [
+            { "call": "readFirst", "gives": 1 },
+            { "call": "readSecond", "gives": 2 },
+            { "call": "readThird", "gives": 3 },
+            { "call": "readFourth", "gives": 3 }
+          ]
+        },
+        {
+          "name": "typed-named-constants-choose-their-2",
+          "source": "const bad=choose<1>();function choose<Signed extends comptime<int32>>():uint32{return uint32(1);}function choose<Unsigned extends comptime<uint32>>():uint32{return uint32(2);}function choose<Flag extends comptime<boolean>>():uint32{return uint32(3);}export function main(): void {}",
+          "refused": [
+            { "code": "CALL04", "at": "choose<1>()", "start": 10, "end": 21, "related": [{ "at": "choose", "start": 106, "end": 112 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an ordinary string overload is selected independently of declaration order",
+      "cases": [
+        {
+          "name": "ordinary-string-overload-selected-independently-1",
+          "source": [
+            "const picked=choose(\"tag\");function choose<Signed extends comptime<int32>>():uint32{return uint32(1);}function choose<Unsigned extends comptime<uint32>>():uint32{return uint32(2);}function choose<Flag extends comptime<boolean>>():uint32{return uint32(3);}function choose(label:string):uint32{return uint32(4);}export function main(): void {}",
+            "export function readPicked():uint32{return picked;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readPicked"],
+          "calls": [{ "call": "readPicked", "gives": 4 }]
+        },
+        {
+          "name": "ordinary-string-overload-selected-independently-2",
+          "source": [
+            "const picked=choose(\"tag\");function choose(label:string):uint32{return uint32(4);}function choose<Signed extends comptime<int32>>():uint32{return uint32(1);}function choose<Unsigned extends comptime<uint32>>():uint32{return uint32(2);}function choose<Flag extends comptime<boolean>>():uint32{return uint32(3);}export function main(): void {}",
+            "export function readPicked():uint32{return picked;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readPicked"],
+          "calls": [{ "call": "readPicked", "gives": 4 }]
+        }
+      ]
+    }
+  ]
+}

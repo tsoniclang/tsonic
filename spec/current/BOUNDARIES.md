@@ -126,5 +126,5 @@ executes arbitrary provider code to infer trust during compilation.
   extension. No runtime discovery, native library downloader, marshalling
   framework, generated unsafe pointer casts or automatic platform fallback.
 
-See [Study](STUDY.md) for the actual local boundary probes and
-[Testing](TESTING.md) for the required adverse cases.
+See the [study](STUDY.md) for local probes of boundaries and the
+[required observations](TESTING.md) for the adverse cases.

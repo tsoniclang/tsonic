@@ -1,0 +1,43 @@
+import { Id } from "../base/id.js";
+import type { Body } from "../core/body.js";
+import type { ClosureBuild } from "../core/build.js";
+import type { Call } from "../core/call.js";
+import type { OperationId } from "../core/operation.js";
+import { CaptureSlot, type Slot, type SlotId } from "../core/slot.js";
+import { issueARROW02, issueFINISH02 } from "../diagnostics/codes.js";
+import { is, type mut, type uint32 } from "../platform/core.js";
+import { Misuse } from "./journal.js";
+import type { Records } from "./records.js";
+
+// A value that somebody has to finish is put where nobody can.
+
+// A closure has no point where it finishes what it owns.
+export function refused(records: Records, body: Body, slot: SlotId): boolean {
+    const row = body.rows.slots.at(slot);
+    return row.content.owned() && records.evidence.obliged(row.type) !== null;
+}
+
+// Nothing can be moved out of shared storage.
+export function stored(records: mut<Records>, body: Body, row: Call, operation: OperationId): void {
+    const result = row.result;
+    if (result === null || !records.evidence.stores(row.target)) return;
+    const definition = records.evidence.obliged(body.rows.slots.at(result).type);
+    const site = records.span(operation);
+    if (definition !== null) records.blame(new Misuse(issueFINISH02, site, definition));
+}
+
+export function enclosed(records: mut<Records>, body: Body, row: ClosureBuild): void {
+    for (let position: uint32 = 0; position < row.captures.count; position += 1) {
+        const capture = body.rows.captures.at(body.rows.pool.at(row.captures, position));
+        const root = body.rows.places.at(capture.source).root;
+        const value = capture.value;
+        if (!is<Id<Slot>>(root) || !is<Id<Slot>>(value) || !refused(records, body, value)) continue;
+        const source = body.rows.slots.at(root);
+        // The arrow around this one has the finding.
+        if (is<CaptureSlot>(source.role)) continue;
+        const name = source.name;
+        const related = name === null ? null : records.evidence.declaration(name.origin);
+        const site = records.evidence.span(capture.use);
+        records.blame(new Misuse(issueARROW02, site, related));
+    }
+}

@@ -1,0 +1,108 @@
+import type { Id } from "../base/id.js";
+import type { ConstantId } from "../core/constant.js";
+import type { ClosureId, DeliveryId, ExternalId, InstanceId } from "../core/key.js";
+import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
+import type { Fault } from "../types/operators.js";
+import type { TypeId } from "../types/type-rows.js";
+import type { Scalar } from "../types/value.js";
+
+// Names an object: cells that can be lent one by one.
+export class ObjectMark implements ImplicitlyCopyable {
+    constructor() {}
+}
+
+export type ObjectId = Id<ObjectMark>;
+
+// Names the trail of an error.
+export class TrailMark implements ImplicitlyCopyable {
+    constructor() {}
+}
+
+export type TrailId = Id<TrailMark>;
+
+export class CellPlace implements ImplicitlyCopyable {
+    readonly object: ObjectId;
+    readonly position: uint32;
+
+    constructor(object: ObjectId, position: uint32) {
+        this.object = object;
+        this.position = position;
+    }
+}
+
+// A module constant, or a part of it.
+export class ConstantPlace implements ImplicitlyCopyable {
+    readonly constant: ConstantId;
+
+    constructor(constant: ConstantId) { this.constant = constant; }
+}
+
+// An element of a module constant that the constant does not list.
+export class ZeroPlace implements ImplicitlyCopyable {
+    readonly type: TypeId;
+
+    constructor(type: TypeId) { this.type = type; }
+}
+
+export type Location = CellPlace | ConstantPlace | ZeroPlace;
+
+export class TextValue implements ImplicitlyCopyable {
+    readonly text: string;
+
+    constructor(text: string) { this.text = text; }
+}
+
+export class FunctionValue implements ImplicitlyCopyable {
+    readonly target: InstanceId | ClosureId | ExternalId;
+    // The captures of a closure, in their order.
+    readonly environment: ObjectId | null;
+
+    constructor(target: InstanceId | ClosureId | ExternalId, environment: ObjectId | null) {
+        this.target = target;
+        this.environment = environment;
+    }
+}
+
+// A value of a class that is seen through an interface. If it does not own the value, it is a loan.
+export class ShownValue implements ImplicitlyCopyable {
+    readonly delivery: DeliveryId;
+    readonly inside: Location;
+    readonly owner: boolean;
+
+    constructor(delivery: DeliveryId, inside: Location, owner: boolean) {
+        this.delivery = delivery;
+        this.inside = inside;
+        this.owner = owner;
+    }
+}
+
+export class ErrorValue implements ImplicitlyCopyable {
+    readonly fault: Fault;
+    // Where it was thrown for the first time.
+    readonly trail: TrailId | null;
+
+    constructor(fault: Fault, trail: TrailId | null) {
+        this.fault = fault;
+        this.trail = trail;
+    }
+}
+
+export type Value = Scalar | TextValue | ObjectId | FunctionValue | ShownValue | ErrorValue | Location;
+
+// `arm` is the active arm if the type is a union. With a loan it is the arm as which the referent is seen.
+export class Cell implements ImplicitlyCopyable {
+    readonly value: Value | null;
+    readonly arm: TypeId | null;
+
+    constructor(value: Value | null, arm: TypeId | null) {
+        this.value = value;
+        this.arm = arm;
+    }
+}
+
+export const emptyCell = new Cell(null, null);
+
+// Without the value. The arm stays, because another payload can be written to the same place.
+export function emptied(cell: Cell): Cell { return new Cell(null, cell.arm); }
+
+export function plainCell(value: Value): Cell { return new Cell(value, null); }

@@ -1,134 +1,121 @@
 # How the compiler uses Tsonic
 
-[Compiler guide](../README.md) / [Build it](rebuild.md) / [Verification by case](verification.md)
+[Documentation](../README.md) / [Rebuilding](rebuild.md) / [Design](../../spec/current/HLD.md)
 
-The compiler checks its own source. The same [type arguments](../handbook/README.md),
-ownership checks and required cleanup that apply to an application also
-apply to the compiler. These examples follow one operation from storage
-to a public read.
+The compiler is a Tsonic program. The released compiler, version 0.2.0, checks and compiles it, so its source follows the ownership and type rules of that version. This page shows which features of the language the source uses, and for what. Section 2 of the [high-level design](../../spec/current/HLD.md) lists the folders, and the [low-level design](../../spec/current/lld/README.md) lists the files.
 
-## One column, two operation kinds
+## Stages
 
-A `break` and a `continue` both need a jump destination. The checker stores
-a common header for each operation and puts additional data in a column
-for the appropriate payload type. Two columns can each have a row zero.
-A row number alone cannot identify a payload.
+| Stage | Folder | Result |
+| --- | --- | --- |
+| Read | `syntax` | the tree of each module |
+| Resolve | `names` | what each name refers to |
+| Declare | `types`, `signatures` | the types of all declarations |
+| Type | `typing` | the meaning of each expression in one body |
+| Lower | `lowering`, `core` | the operations of the body, in the order in which they run |
+| Verify | `flow`, `verify` | the ownership rules hold, and each release has its place |
+| Close | `instances`, `evaluate`, `program` | functions with their type arguments, and constants |
 
-[The kind declarations](../../src/check/action-kinds.ts) give both the
-typed tags and the compile-time bounds a single source of truth.
+`project` takes the input and runs the stages. `public` gives the result to a caller in JavaScript. A backend reads the closed program.
 
-```ts
-export const codeBreak: uint32 = 5;
-export const actBreak = new ActionKind(codeBreak);
-export const codeContinue: uint32 = 6;
-export const actContinue = new ActionKind(codeContinue);
-```
+A file imports only from its own folder and from the folders before it in the list of the design. `test/architecture` checks this. The rules are in `rules.ts` there, and a backend checks its own folders with them.
 
-[Column](../../src/check/action-columns.ts) takes one type and two
-compile-time unsigned integers. Here is its storage and selection logic,
-with the other methods omitted.
+## An id knows its table
+
+All rows are in tables, and a row refers to another one by its position. The type of the row is part of the type of the id. This is [`Id`](../../src/base/id.ts):
 
 ```ts
-class Column<Value, First extends comptime<uint32>, Last extends comptime<uint32>> {
-    private rows: List<Value> | null;
-
-    constructor() { this.rows = null; }
-
-    accepts(kind: ActionKind): boolean {
-        return kind.inRange(First, Last);
-    }
+export class Id<Row> implements ImplicitlyCopyable {
+    readonly position: uint32;
+    constructor(position: uint32) { this.position = position; }
+    same(other: Id<Row>): boolean { return this.position === other.position; }
 }
 ```
 
-[Actions](../../src/check/operations.ts) creates the column with
-`new Column<Jump, codeBreak, codeContinue>()`. The generated check uses
-the literal endpoints 5 and 6. The only field in the generated column is
-`rows`. A third kind with code 7 fails the inclusive range check.
+`Id<Slot>` and `Id<Place>` hold the same number and are different types, so the position of a slot cannot be used in the table of places. The type argument has no field and costs nothing in the output.
 
-| Step | What the checker does |
+[`Arena`](../../src/base/arena.ts) gives a new id to each row that it stores. [`Table`](../../src/base/table.ts) holds further facts about rows of an arena. Its `at` lends the row and its `edit` lends it for change, both for as long as the table is lent:
+
+```ts
+at(key: Id<Key>): borrow<Value, this> { return rowAt(this.facts, key.position); }
+edit(this: mut<Table<Key, Value>>, key: Id<Key>): mut<Value, this> { return editRow(this.facts, key.position); }
+```
+
+## A union for each kind of row
+
+The operations of a body are a union of classes, in groups:
+
+```ts
+export type Operation = Transfer | Compute | Build | Call | Control;
+```
+
+`is<T>` selects one of them. A function that has to handle all of them ends with a call that accepts only the rest. This is from [`core/walk`](../../src/core/walk.ts):
+
+```ts
+export function control(operation: Operation): Scope | Choose | Loop | Protect | Leave | Sequential {
+    if (is<Scope>(operation)) return operation;
+    if (is<Choose>(operation)) return operation;
+    if (is<Loop>(operation)) return operation;
+    if (is<Protect>(operation)) return operation;
+    if (is<Leave>(operation)) return operation;
+    return ordinary(operation);
+}
+```
+
+The parameter of `ordinary` is a union without these five. If the language gets another operation with blocks, this line has a type error until the function handles it.
+
+A set of names without data is a class with a label and one constant for each name, for example `localSlot`, `temporarySlot` and `resultSlot` in [`core/slot`](../../src/core/slot.ts). `same` compares the labels.
+
+## Absence is a value
+
+A function that may find nothing returns a type with `null`, and the caller has to test it. Position 0 is an ordinary row, so nothing depends on whether a number is zero:
+
+```ts
+get(key: Id<K>): Id<V> | null {
+    const slot = this.slots.lookup(key.position, 0);
+    if (slot === null) return null;
+    return rowAt(this.values, slot);
+}
+```
+
+## One walk, several rules
+
+Typing and verification ask what holds at a point of a body. [`Facts<K, V>`](../../src/flow/facts.ts) stores this for keys of any type. It writes each change to a log. To check the second arm of a branch it goes back to the state before the first one with `undo(mark)`, and it does not copy the state.
+
+[`Forward<K, V>`](../../src/verify/forward.ts) walks over a body in the order in which it runs, with its branches, loops, handlers and finalizers. What an operation does to the facts is decided by an implementation of the interface [`Rule<K, V>`](../../src/verify/rule.ts):
+
+| Rule | Facts |
 | --- | --- |
-| Prepare | Check the kind and allocate the typed list on its first write. |
-| Record | Append the jump payload, remember the kind in the undo history and put the row position in the header. |
-| Read | Validate the header kind against the column and borrow the selected row. A write requires a separate mutable grant. |
-| Rewind | Pop history back to the trial mark, removing each last payload from its original column. Earlier positions stay valid. |
+| `verify/ownership` | which places hold a value, and what each exit has to release |
+| `verify/loans` | which loans each slot holds, and which of them are broken |
+| `verify/suspension` | which values live across an `await` or a `yield` |
 
-Across 47 columns this removes 94 endpoint fields per owner. There are
-115 operation kinds. Several share a payload shape and some have no
-payload. The [storage test](../../test/check/trial-storage.test.ts)
-checks a projection at the right row in the wrong column, then grows
-and rewinds 4,096 rows three times.
+A rule does not look for the next operation, and the walk does not know what a rule means.
 
-## Look up a name once the index is proved
+## Ownership of a result
 
-A successful check creates [three name tables](../../src/checked/use-kinds.ts)
-for 130 syntax forms, 115 operations and 45 header roles. The tables live
-on the published program. Looking up a syntax name follows this path.
+Each stage gives its result away with `move` and keeps nothing of it. A parameter that keeps a value is `owned`, one that changes a value of the caller is `mut`, and any other one reads. So a signature says who may change a table:
 
 ```ts
-const index = Fin.from<130>(form.ordinal());
-if (index === null) throw new Error("Unknown syntax form");
-return this.forms[index];
+append(this: mut<Table<Key, Value>>, value: owned<Value>): void { appendRow(this.facts, move(value)); }
 ```
 
-A `Fin<130>` is a valid index for `FixedArray<string, 130>`. The emitted
-JavaScript checks the upper bound once and reads the element directly.
-The [inventory check](../../test/architecture/seed.test.ts) independently
-matches every declared ordinal to its public spelling.
+A trial of an overload uses the same mechanism as a branch. It works on the rows and facts of the body, and what it added is removed if the overload is not chosen.
 
-The [primitive type cache](../../src/types/formation.ts) uses the same
-pattern with 15 unsigned slots. Zero means the slot is vacant. A stored
-value of one denotes type ID zero. Collections whose sizes depend on
-the input still grow dynamically.
+No cleanup method is needed in the source. All of its storage ends with its owner.
 
-## Read the right answer
+## Limits
 
-[Outcome](../../src/checked/outcome.ts) owns one of four result types.
-The checker narrows the stored answer before it lends out a payload.
+The input sets limits for the size of the source, the work of the analysis and the evaluation of constants. Each part charges for the rows that it visits, before the visit or directly after it. If a limit is reached, the check ends with this limit as its result and without findings. So the cost is bounded for every input, and the unit of each charge is part of the design.
 
-```ts
-type Answer = CheckedProgram | Diagnostics | InputIssues | LimitIssue;
-```
+## Work that belongs to the host
 
-For instance, `is<CheckedProgram>(answer)` selects the accepted case.
-An attempt to read a program from a rejected outcome throws. The private
-receiver check happens before narrowing. A valid handle from another
-program still fails the [authority check](../../src/checked/references.ts).
+Text, bytes, exact arithmetic and growing lists come from modules whose names begin with `platform/`. Most of them have no file in `src`: they consist of declarations, and each function is an external operation with a contract. The contract says whether it can fail, what it changes and what it keeps, and the checks of the callers rely on it. [`bootstrap/declarations.mjs`](../../bootstrap/declarations.mjs) has the declarations and contracts, and [`bootstrap/node.mjs`](../../bootstrap/node.mjs) the implementations for Node.
 
-Reference validation returns `uint32 | ReferenceIssue`. A successful
-lookup returns a number directly. A position of zero works because the
-caller tests `is<ReferenceIssue>(result)` instead of relying on truthiness.
+## The interface
 
-## What happens on a failed preview
+[`index.ts`](../../src/index.ts) exports functions that a caller in JavaScript uses to describe a project, check it and read the result. The result has one of four forms: a program, findings, a mistake in the input, or a limit that was reached. The [frontend API](frontend.md) describes them.
 
-The checker may visit arguments while considering an overload.
-[Argument preview](../../src/check/argument-preview.ts) enters preview
-mode, walks the arguments and restores established places when needed.
-A `finally` block leaves preview mode on both success and failure. The
-caller still decides whether to rewind changes and settle diagnostics.
+## A new file
 
-## When a constant can be shared
-
-Suppose a method returns `this.code === other.code`. A compiler that
-builds a record for every use of a constant can allocate a fresh object
-for each comparison. The JS target can instead emit a private constant
-once per module. The following is the shape of the generated code.
-
-```js
-const comparisonTag = { code: 42 };
-function matches(receiver, other) {
-    return receiver.code === other.code;
-}
-function check(value) {
-    return matches(value, comparisonTag);
-}
-```
-
-The target checks a direct call with one read argument and a complete
-method body consisting of a field equality or inequality. The record
-must be implicitly copyable, with readonly scalar fields and no cleanup
-obligation. Returning a constant to a caller or passing it through a
-provider takes the ordinary path. A JavaScript caller changing a returned
-object cannot change later comparisons.
-
-See [the measurements](verification.md#costs) and the
-[rebuild procedure](rebuild.md#starting-compiler).
+A file is added to the design first, in the table of its part. Then it gets an entry in [`bootstrap/sources.mjs`](../../bootstrap/sources.mjs), which is the input of the build, and in the [inventory of the tests](../../test/architecture/inventory.ts). `node scripts/build.mjs` compiles the source, and `npm test` runs all tests. The [rebuild guide](rebuild.md) describes the starting compiler.

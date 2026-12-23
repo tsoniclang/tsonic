@@ -1,0 +1,133 @@
+import { Id } from "../../src/base/id.js";
+import { IdList } from "../../src/base/id-list.js";
+import type { Body } from "../../src/core/body.js";
+import type { Target } from "../../src/core/call.js";
+import { type Constant, type ConstantId, ScalarConstant } from "../../src/core/constant.js";
+import type { BodyId, ExternalId, InstanceId, InstanceKey } from "../../src/core/key.js";
+import type { Field } from "../../src/core/layout.js";
+import type { OperationRow } from "../../src/core/operation.js";
+import type { Origin } from "../../src/core/origin.js";
+import type { Verified } from "../../src/core/verified.js";
+import { Counter } from "../../src/diagnostics/counter.js";
+import { budgetWork } from "../../src/diagnostics/dimensions.js";
+import { Reports } from "../../src/diagnostics/reports.js";
+import { type borrow, Error, is, move, type owned, type uint32 } from "../../src/platform/core.js";
+import type { ProgramRows } from "../../src/program/program.js";
+import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from "../../src/source/limits.js";
+import { ModuleKey } from "../../src/source/project.js";
+import { Span } from "../../src/source/span.js";
+import type { Input, TypeId } from "../../src/types/type-rows.js";
+import { solve, Summaries } from "../../src/verify/effects.js";
+import { type Duty, dutyNothing, dutyPlain, dutyRelease, type Evidence, type LoanPosition,
+    type OriginPromise } from "../../src/verify/evidence.js";
+import { Handover } from "../../src/verify/handover.js";
+import { Demands, instanceOwner } from "../../src/verify/demands.js";
+import { Threads } from "../../src/verify/threads.js";
+import { verify } from "../../src/verify/verify.js";
+
+class Answers implements Evidence {
+    private readonly rows: borrow<ProgramRows, rows>;
+
+    constructor(rows: ProgramRows) { this.rows = rows; }
+
+    span(origin: Origin): Span { return new Span(new ModuleKey("app", "a"), origin.node.position, origin.node.position); }
+    singleUseRoot(): boolean { return false; }
+
+    truth(constant: ConstantId): boolean | null {
+        const row: Constant = this.rows.constants.at(constant);
+        return is<ScalarConstant>(row) && row.value.bits.low === 1;
+    }
+    index(constant: ConstantId): uint32 | null {
+        const row: Constant = this.rows.constants.at(constant);
+        if (!is<ScalarConstant>(row)) throw new Error("The index is not a number");
+        return row.value.bits.low;
+    }
+    filled(origin: Origin): Span { return this.span(origin); }
+    place(origin: Origin): Span { return this.span(origin); }
+    root(origin: Origin): Span { return this.span(origin); }
+    member(origin: Origin, depth: uint32): Span { return this.span(origin); }
+    method(origin: Origin): Span | null { return null; }
+    declaration(name: Origin): Span { return this.span(name); }
+    terminal(): boolean { return false; }
+    hook(): boolean { return false; }
+    routine(): Span { throw new Error("The body has no declaration"); }
+    replaces(target: Target, input: uint32): boolean { return false; }
+    // Nothing here waits, and no release can fail as far as these bodies are checked.
+    keeps(target: Target, input: uint32): boolean { return false; }
+    suspends(): boolean { return false; }
+    settles(type: TypeId): boolean { return true; }
+    mayFail(external: ExternalId): boolean { return true; }
+    independent(external: ExternalId): boolean { return true; }
+    supplied(constant: ConstantId): InstanceId | ExternalId | null { return null; }
+    obliged(type: TypeId): Span | null { return null; }
+    stores(target: Target): boolean { return false; }
+    unreliable(type: TypeId): boolean { return false; }
+    conceals(type: TypeId): boolean { return false; }
+    hooks(type: TypeId): IdList<InstanceKey> { return new IdList<InstanceKey>(); }
+    guard(type: TypeId): boolean { return false; }
+    sendable(type: TypeId): boolean { return true; }
+    reliances(type: TypeId): IdList<InstanceKey> { return new IdList<InstanceKey>(); }
+
+    // The objects of a test hold loans of one list, and all write to it. The source language refuses that, so these loans
+    // are not named here.
+    loanCount(type: TypeId): uint32 { return 0; }
+    loan(type: TypeId, position: uint32): LoanPosition { throw new Error("The type has no loans"); }
+    loanField(type: TypeId, position: uint32, depth: uint32): uint32 { throw new Error("The type has no loans"); }
+    promiseCount(target: Target | null, callee: TypeId | null): uint32 { return 0; }
+    promise(target: Target | null, callee: TypeId | null, position: uint32): OriginPromise { throw new Error("The call has no origins"); }
+    reference(type: TypeId): boolean { return false; }
+    inputCount(type: TypeId): uint32 { throw new Error("The type is not a function"); }
+    input(type: TypeId, position: uint32): Input { throw new Error("The type is not a function"); }
+    parameter(body: BodyId | ExternalId, position: uint32): Span { throw new Error("The body has no declaration"); }
+    returns(target: Target, callee: TypeId | null): boolean { return true; }
+    ownPromiseCount(): uint32 { return 0; }
+    ownPromise(position: uint32): OriginPromise { throw new Error("The body has no origins"); }
+
+    // Only a class has storage that has to be given back here. The type of everything else with an owner has a cleanup.
+    duty(type: TypeId): Duty {
+        if (this.rows.cleanup(type) !== null) return dutyRelease;
+        return this.rows.classLayout(type) === null ? dutyNothing : dutyPlain;
+    }
+    armCount(type: TypeId): uint32 { return 0; }
+    arm(type: TypeId, position: uint32): TypeId { return type; }
+    fieldCount(type: TypeId): uint32 {
+        const layout = this.rows.classLayout(type);
+        return layout === null ? 0 : layout.fields.count;
+    }
+    field(type: TypeId, position: uint32): Field {
+        const layout = this.rows.classLayout(type);
+        if (layout === null) throw new Error("The type has no fields");
+        return this.rows.fields.at(this.rows.pool.at(layout.fields, position));
+    }
+}
+
+// Whether something in the body can fail.
+function failing(code: Verified): boolean {
+    for (let position: uint32 = 0; position < code.facts.operations.count(); position += 1) {
+        if (code.facts.operations.at(new Id<OperationRow>(position)).fails) return true;
+    }
+    return false;
+}
+
+// The code of a finding, for a test whose body is wrong.
+function refusal(reports: Reports): string { return reports.latestCode().name; }
+
+// The facts that verify finds. A function can call one that is written later. Such a call may fail.
+export function checked(body: owned<Body>, rows: ProgramRows): Verified {
+    const most: uint32 = 0xffff_ffff;
+    const limits = new ProjectLimits(new SourceLimits(most, most, most, most), new AnalysisLimits(128, most, most),
+        new EvaluationLimits(most, most, most));
+    let reports = new Reports(limits, new Counter(budgetWork, most));
+    let summaries = new Summaries(rows.instances.count() + 64);
+    const known = rows.instances.count();
+    for (let instance: uint32 = 0; instance < known + 64; instance += 1) {
+        summaries.declare(true, false);
+        if (instance >= known || failing(rows.instances.at(new Id<InstanceKey>(instance)).code)) summaries.fail(new Id<InstanceKey>(instance));
+    }
+    let demands = new Demands();
+    let threads = new Threads();
+    let handover = new Handover(instanceOwner(new Id<InstanceKey>(known)), demands, threads, null);
+    const verified = verify(move(body), solve(move(summaries)), new Answers(rows), handover, reports);
+    if (verified === null) throw new Error(refusal(reports));
+    return move(verified);
+}

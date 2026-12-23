@@ -1,7 +1,5 @@
-import { type ImplicitlyCopyable, isUint32, type uint32 } from "./core.js";
+import type { ImplicitlyCopyable, uint32 } from "./core.js";
 import { scalarAt, sliceUnits, startsAt, unitLength } from "./strings.js";
-
-export { compareText, validLabel } from "./strings.js";
 
 export class SourceText implements ImplicitlyCopyable {
     private readonly text: string;
@@ -32,7 +30,7 @@ export class SourceText implements ImplicitlyCopyable {
     }
 
     matches(start: uint32, end: uint32, expected: string): boolean {
-        return isUint32(start) && isUint32(end) && start <= end && end <= this.length
+        return start <= end && end <= this.length
             && end - start === unitLength(expected)
             && (start === this.length || this.scalarAt(start) !== null)
             && (end === this.length || this.scalarAt(end) !== null)

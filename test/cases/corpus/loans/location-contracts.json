@@ -1,0 +1,369 @@
+{
+  "rules": [
+    {
+      "rule": "the same optional parameter supplies a proven payload and then its entire slot",
+      "cases": [
+        {
+          "name": "same-optional-parameter-supplies-proven",
+          "source": [
+            "",
+            "function clear(v: mut<int32 | null>): void { v = null; }",
+            "function inc(v: mut<int32>): void { v += 1; }",
+            "function edit(v: mut<int32>): mut<int32> { return v; }",
+            "function update(v: mut<int32 | null>): void {",
+            "        if (v !== null) inc(v);",
+            "        clear(v);",
+            "    }export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "payload-and-slot-of-an-optional",
+          "source": [
+            "function clear(v:mut<int32|null>):void{v=null;}",
+            "function inc(v:mut<int32>):void{v+=1;}",
+            "function edit(v:mut<int32>):mut<int32>{return v;}",
+            "export function payload(start:int32|null):int32{let v=start;if(v!==null)inc(v);return v??-1;}",
+            "export function whole(start:int32|null):int32{let v=start;if(v!==null)inc(v);clear(v);return v??-1;}",
+            "export function returned():int32{let x:int32=5;inc(edit(x));return x;}"
+          ],
+          "library": true,
+          "accepted": ["payload", "whole", "returned"],
+          "calls": [
+            { "call": "payload", "with": [4], "gives": 5 },
+            { "call": "payload", "with": [null], "gives": -1 },
+            { "call": "whole", "with": [4], "gives": -1 },
+            { "call": "returned", "gives": 6 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a plain scalar is not an optional slot",
+      "cases": [
+        {
+          "name": "plain-scalar-not-optional-slot",
+          "source": [
+            "",
+            "function clear(v: mut<int32 | null>): void { v = null; }",
+            "function inc(v: mut<int32>): void { v += 1; }",
+            "function edit(v: mut<int32>): mut<int32> { return v; }",
+            "function f(x: mut<int32>): void { clear(x); }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ACCESS02", "at": "x", "start": 199, "end": 200, "related": [{ "at": "v: mut<int32 | null>", "start": 16, "end": 36 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a payload update requires a current proof",
+      "cases": [
+        {
+          "name": "payload-update-requires-current-proof",
+          "source": [
+            "",
+            "function clear(v: mut<int32 | null>): void { v = null; }",
+            "function inc(v: mut<int32>): void { v += 1; }",
+            "function edit(v: mut<int32>): mut<int32> { return v; }",
+            "function f(x: mut<int32 | null>): void { inc(x); }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CALL03", "at": "x", "start": 204, "end": 205, "related": [{ "at": "v: mut<int32>", "start": 71, "end": 84 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a returned payload grant prevents a whole-slot switch until its last use",
+      "cases": [
+        {
+          "name": "returned-payload-grant-prevents-whole",
+          "source": [
+            "",
+            "function clear(v: mut<int32 | null>): void { v = null; }",
+            "function inc(v: mut<int32>): void { v += 1; }",
+            "function edit(v: mut<int32>): mut<int32> { return v; }",
+            "function f(x: mut<int32 | null>): void {",
+            "        if (x === null) return;",
+            "        let child: mut<int32> = edit(x);",
+            "        clear(x);",
+            "        inc(child);",
+            "    }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOAN02", "at": "child", "start": 303, "end": 308, "related": [{ "at": "let child: mut<int32> = edit(x);", "start": 240, "end": 272 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a live reborrow suspends its parent",
+      "cases": [
+        {
+          "name": "live-reborrow-suspends-parent",
+          "source": [
+            "",
+            "function clear(v: mut<int32 | null>): void { v = null; }",
+            "function inc(v: mut<int32>): void { v += 1; }",
+            "function edit(v: mut<int32>): mut<int32> { return v; }",
+            "function f(x: mut<int32>): void {",
+            "        let parent: mut<int32> = edit(x);",
+            "        let child: mut<int32> = edit(parent);",
+            "        inc(parent);",
+            "        inc(child);",
+            "    }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOAN02", "at": "child", "start": 314, "end": 319, "related": [{ "at": "let child: mut<int32> = edit(parent);", "start": 243, "end": 280 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "two inputs cannot silently choose a mutable result origin",
+      "cases": [
+        {
+          "name": "two-inputs-cannot-silently-choose",
+          "source": "function f(a: mut<int32>, b: mut<int32>): mut<int32> { return a; }export function main(): void {}",
+          "refused": [{ "code": "ORIGIN01", "at": "mut<int32>", "start": 42, "end": 52 }]
+        }
+      ]
+    },
+    {
+      "rule": "a read input cannot supply a writable result",
+      "cases": [
+        {
+          "name": "read-input-cannot-supply-writable",
+          "source": "function f(a: int32): mut<int32, a> { return a; }export function main(): void {}",
+          "refused": [{ "code": "ORIGIN01", "at": "a", "start": 33, "end": 34 }]
+        }
+      ]
+    },
+    {
+      "rule": "the named backup is not permission to return another input",
+      "cases": [
+        {
+          "name": "named-backup-not-permission-return",
+          "source": "function f(a: mut<int32>, b: mut<int32>): mut<int32, a> { return b; }export function main(): void {}",
+          "refused": [
+            { "code": "ORIGIN02", "at": "b", "start": 65, "end": 66, "related": [{ "at": "b: mut<int32>", "start": 26, "end": 39 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a pending result keeps its backing live through finally",
+      "cases": [
+        {
+          "name": "pending-result-keeps-backing-live",
+          "source": "function f(a: mut<int32>): mut<int32> { try { return a; } finally { a = 0; } }export function main(): void {}",
+          "refused": [{ "code": "LOAN02", "at": "a", "start": 68, "end": 69, "related": [{ "at": "return a;", "start": 46, "end": 55 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "an exclusive capture cannot be erased into a read-call promise",
+      "cases": [
+        {
+          "name": "exclusive-capture-cannot-be-erased",
+          "source": "function read(f: () => void): void { f(); } function bad(): void { let x = 0; read(() => { x += 1; }); }export function main(): void {}",
+          "refused": [
+            { "code": "ARROW02", "at": "() => { x += 1; }", "start": 83, "end": 100, "related": [{ "at": "() => { x += 1; }", "start": 83, "end": 100 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a returned reader cannot borrow a local",
+      "cases": [
+        {
+          "name": "returned-reader-cannot-borrow-local",
+          "source": "function bad(a: int32): () => int32 { const x = a; return () => x; }export function main(): void {}",
+          "refused": [
+            { "code": "ORIGIN02", "at": "() => x", "start": 58, "end": 65, "related": [{ "at": "const x = a;", "start": 38, "end": 50 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a bad unchosen operand is still checked",
+      "cases": [
+        {
+          "name": "bad-unchosen-operand-still-checked",
+          "source": "function bad(): boolean { return false && missing(); }export function main(): void {}",
+          "refused": [{ "code": "BIND04", "at": "missing", "start": 42, "end": 49 }]
+        }
+      ]
+    },
+    {
+      "rule": "string coercion is not implicit",
+      "cases": [
+        {
+          "name": "string-coercion-not-implicit",
+          "source": "function bad(n: int32): string { return \"x\" + n; }export function main(): void {}",
+          "refused": [{ "code": "BODY03", "at": "\"x\"", "start": 40, "end": 43 }]
+        }
+      ]
+    },
+    {
+      "rule": "a fully initialized view can move through a wrapper and keep separate result providers",
+      "cases": [
+        {
+          "name": "fully-initialized-view-can-move",
+          "source": [
+            "",
+            "class View {",
+            "    x: borrow<int32, source>;",
+            "    constructor(source: int32) { this.x = source; }",
+            "}",
+            "class Stereo {",
+            "    left: borrow<int32, a>;",
+            "    right: borrow<int32, b>;",
+            "    constructor(a: int32, b: int32) { this.left = a; this.right = b; }",
+            "}",
+            "function identity(v: mut<View>): mut<View> { return v; }",
+            "",
+            "        class Wrap {",
+            "            part: View;",
+            "            constructor(v: owned<View>) { this.part = move(v); }",
+            "        }",
+            "        function wrap(x: int32): Wrap { const item = new View(x); return new Wrap(move(item)); }",
+            "        function pair(a: int32, b: int32): origins<Stereo, { left: a; right: b }> {",
+            "            return new Stereo(a, b);",
+            "        }",
+            "    export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "fields-of-moved-views",
+          "source": [
+            "class View{x:borrow<int32,source>;constructor(source:int32){this.x=source;}}",
+            "class Stereo{left:borrow<int32,a>;right:borrow<int32,b>;constructor(a:int32,b:int32){this.left=a;this.right=b;}}",
+            "class Wrap{part:View;constructor(v:owned<View>){this.part=move(v);}}",
+            "function wrap(x:int32):Wrap{const item=new View(x);return new Wrap(move(item));}",
+            "function pair(a:int32,b:int32):origins<Stereo,{left:a;right:b}>{return new Stereo(a,b);}",
+            "export function run(a:int32,b:int32):int32{const w=wrap(a);const p=pair(a,b);return w.part.x*100+p.left*10+p.right;}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [1, 2], "gives": 112 }]
+        }
+      ]
+    },
+    {
+      "rule": "two same-type providers cannot be reversed",
+      "cases": [
+        {
+          "name": "two-same-type-providers-cannot",
+          "source": [
+            "",
+            "class View {",
+            "    x: borrow<int32, source>;",
+            "    constructor(source: int32) { this.x = source; }",
+            "}",
+            "class Stereo {",
+            "    left: borrow<int32, a>;",
+            "    right: borrow<int32, b>;",
+            "    constructor(a: int32, b: int32) { this.left = a; this.right = b; }",
+            "}",
+            "function identity(v: mut<View>): mut<View> { return v; }",
+            "function pair(a: int32, b: int32): origins<Stereo, { left: a; right: b }> {",
+            "        return new Stereo(b, a);",
+            "    }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ORIGIN02", "at": "new Stereo(b, a)", "start": 391, "end": 407, "related": [{ "at": "b: int32", "start": 324, "end": 332 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an origin map cannot name a field outside the result",
+      "cases": [
+        {
+          "name": "origin-map-cannot-name-field",
+          "source": [
+            "",
+            "class View {",
+            "    x: borrow<int32, source>;",
+            "    constructor(source: int32) { this.x = source; }",
+            "}",
+            "class Stereo {",
+            "    left: borrow<int32, a>;",
+            "    right: borrow<int32, b>;",
+            "    constructor(a: int32, b: int32) { this.left = a; this.right = b; }",
+            "}",
+            "function identity(v: mut<View>): mut<View> { return v; }",
+            "function pair(a: int32, b: int32): origins<Stereo, { left: a; missing: b }> { return new Stereo(a, b); }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ORIGIN01", "at": "origins<Stereo, { left: a; missing: b }>", "start": 335, "end": 375 },
+            { "code": "ORIGIN01", "at": "missing", "start": 362, "end": 369 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "shorter-lived backing cannot replace caller storage through identity(v)",
+      "cases": [
+        {
+          "name": "shorter-lived-backing-cannot-replace",
+          "source": [
+            "",
+            "class View {",
+            "    x: borrow<int32, source>;",
+            "    constructor(source: int32) { this.x = source; }",
+            "}",
+            "class Stereo {",
+            "    left: borrow<int32, a>;",
+            "    right: borrow<int32, b>;",
+            "    constructor(a: int32, b: int32) { this.left = a; this.right = b; }",
+            "}",
+            "function identity(v: mut<View>): mut<View> { return v; }",
+            "function replace(v: mut<View>, n: int32): void {",
+            "            let local: int32 = 41;",
+            "            let dest: mut<View> = identity(v);",
+            "            dest = new View(local);",
+            "            const failure = 1 / n;",
+            "        }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ORIGIN02", "at": "new View(local)", "start": 450, "end": 465, "related": [{ "at": "let local: int32 = 41;", "start": 361, "end": 383 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "shorter-lived backing cannot replace caller storage through v",
+      "cases": [
+        {
+          "name": "shorter-lived-backing-cannot-replace-more",
+          "source": [
+            "",
+            "class View {",
+            "    x: borrow<int32, source>;",
+            "    constructor(source: int32) { this.x = source; }",
+            "}",
+            "class Stereo {",
+            "    left: borrow<int32, a>;",
+            "    right: borrow<int32, b>;",
+            "    constructor(a: int32, b: int32) { this.left = a; this.right = b; }",
+            "}",
+            "function identity(v: mut<View>): mut<View> { return v; }",
+            "function replace(v: mut<View>, n: int32): void {",
+            "            let local: int32 = 41;",
+            "            ",
+            "            v = new View(local);",
+            "            const failure = 1 / n;",
+            "        }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ORIGIN02", "at": "new View(local)", "start": 413, "end": 428, "related": [{ "at": "let local: int32 = 41;", "start": 361, "end": 383 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

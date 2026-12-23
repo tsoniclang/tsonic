@@ -1,0 +1,413 @@
+{
+  "rules": [
+    {
+      "rule": "right-owned row product keeps the called slot, original operand identities and source order",
+      "cases": [
+        {
+          "name": "right-owned-row-product-keeps-1",
+          "source": [
+            "class Row {",
+            "    left:int32;",
+            "    right:int32;",
+            "    constructor(left:int32,right:int32){this.left=left;this.right=right;}",
+            "}class Column {",
+            "    left:int32;",
+            "    right:int32;",
+            "    constructor(left:int32,right:int32){this.left=left;this.right=right;}",
+            "public static [operators.multiply](a:Row,b:Column):int32 {",
+            "    return a.left*b.left+a.right*b.right;",
+            "}}export function main():void{new Row(1,2)*new Column(3,4);}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "right-owned-row-product-keeps-2",
+          "source": [
+            "class Row {",
+            "    left:int32;",
+            "    right:int32;",
+            "    constructor(left:int32,right:int32){this.left=left;this.right=right;}",
+            "}class Column {",
+            "    left:int32;",
+            "    right:int32;",
+            "    constructor(left:int32,right:int32){this.left=left;this.right=right;}",
+            "public static [operators.multiply](a:Row,b:Column):int32 {",
+            "    return a.left*b.left+a.right*b.right;",
+            "}}export function main():void{new Column(3,4)*new Row(1,2);}"
+          ],
+          "refused": [
+            { "code": "CALL03", "at": "new Column(3,4)", "start": 373, "end": 388, "related": [{ "at": "a:Row", "start": 277, "end": 282 }] },
+            { "code": "CALL03", "at": "new Row(1,2)", "start": 389, "end": 401, "related": [{ "at": "b:Column", "start": 283, "end": 291 }] }
+          ]
+        },
+        {
+          "name": "right-owned-row-product-keeps-3",
+          "source": [
+            "class Row {",
+            "    left:int32;",
+            "    right:int32;",
+            "    constructor(left:int32,right:int32){this.left=left;this.right=right;}",
+            "}class Column {",
+            "    left:int32;",
+            "    right:int32;",
+            "    constructor(left:int32,right:int32){this.left=left;this.right=right;}",
+            "public static [operators.multiply](a:Row,b:Column):int32 {",
+            "    return a.left*b.left+a.right*b.right;",
+            "}}export function main():void{Column.multiply(new Row(1,2),new Column(3,4));}"
+          ],
+          "refused": [
+            { "code": "FIELD04", "at": "multiply", "start": 380, "end": 388, "related": [{ "at": "Column", "start": 126, "end": 132 }] }
+          ]
+        },
+        {
+          "name": "row-times-column",
+          "source": [
+            "class Row{left:int32;right:int32;constructor(left:int32,right:int32){this.left=left;this.right=right;}}",
+            "class Column{left:int32;right:int32;constructor(left:int32,right:int32){this.left=left;this.right=right;}public static [operators.multiply](a:Row,b:Column):int32{return a.left*b.left+a.right*b.right;}}",
+            "export function run():int32{return new Row(1,2)*new Column(3,4);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 11 }]
+        }
+      ]
+    },
+    {
+      "rule": "both owners compete, one shared owner enters once and normal names never join the slot",
+      "cases": [
+        {
+          "name": "both-owners-compete-one-shared-1",
+          "source": "class Left{static [operators.add](a:Left,b:Right):void{}}class Right{static [operators.add](a:Right,b:Left):void{}}export function main():void{new Left()+new Right();new Right()+new Left();}",
+          "accepted": true
+        },
+        {
+          "name": "both-owners-compete-one-shared-2",
+          "source": "class Left{static [operators.add](a:Left,b:Right):void{}}class Right{static [operators.add](a:Left,b:Right):void{}}export function main():void{new Left()+new Right();}",
+          "refused": [
+            { "code": "CALL04", "at": "new Left()+new Right()", "start": 143, "end": 165, "related": [{ "at": "add", "start": 87, "end": 90 }] }
+          ]
+        },
+        {
+          "name": "both-owners-compete-one-shared-3",
+          "source": "class Pair {static add():void{} static [operators.add](a:Pair,b:Pair):void{}}export function main():void{new Pair()+new Pair();Pair.add();}",
+          "accepted": true
+        },
+        {
+          "name": "both-owners-compete-one-shared-4",
+          "source": "class Left{static [operators.add](a:Left,b:Right):void{}static [operators.add](a:Left,b:Right):void{}}class Right{}export function main(): void {}",
+          "refused": [{ "code": "BIND01", "at": "add", "start": 74, "end": 77, "related": [{ "at": "add", "start": 29, "end": 32 }] }]
+        },
+        {
+          "name": "order-of-the-operands-selects",
+          "source": [
+            "class Left{static [operators.add](a:Left,b:Right):int32{return 1;}}",
+            "class Right{static [operators.add](a:Right,b:Left):int32{return 2;}}",
+            "export function run():int32{return (new Left()+new Right())*10+(new Right()+new Left());}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 12 }]
+        }
+      ]
+    },
+    {
+      "rule": "only a bound compiler table introduces a slot, with one participating class and two ordinary reads",
+      "cases": [
+        {
+          "name": "only-bound-compiler-table-introduces-1",
+          "source": "import {operators as ops, uint8} from \"tsonic/core\";class Cell { static [ops.add](a:Cell,b:uint8):Cell{return new Cell();} }export function main():void{new Cell()+0;}",
+          "prelude": false,
+          "accepted": true
+        },
+        {
+          "name": "only-bound-compiler-table-introduces-2",
+          "source": "class Cell { static [operators.add](a:Cell,b:uint8):Cell{return new Cell();} }export function main():void{new Cell()+0;}",
+          "prelude": false,
+          "refused": [
+            { "code": "BIND04", "at": "operators", "start": 21, "end": 30, "related": [] },
+            { "code": "BIND02", "at": "uint8", "start": 45, "end": 50, "related": [] }
+          ]
+        },
+        {
+          "name": "only-bound-compiler-table-introduces-3",
+          "source": "class operators{}class Cell { static [operators.add](a:Cell,b:uint8):Cell{return new Cell();} }export function main(): void {}",
+          "refused": [
+            { "code": "OP01", "at": "operators", "start": 38, "end": 47, "related": [{ "at": "operators", "start": 6, "end": 15 }] }
+          ]
+        },
+        {
+          "name": "only-bound-compiler-table-introduces-4",
+          "source": "class Cell { static [operators.power](a:Cell,b:uint8):Cell{return new Cell();} }export function main(): void {}",
+          "refused": [{ "code": "OP01", "at": "power", "start": 31, "end": 36, "related": [{ "at": "operators", "start": 21, "end": 30 }] }]
+        },
+        {
+          "name": "only-bound-compiler-table-introduces-5",
+          "source": "class Cell { private static [operators.add](a:Cell,b:uint8):Cell{return new Cell();} }export function main(): void {}",
+          "refused": [{ "code": "OP02", "at": "add", "start": 39, "end": 42, "related": [{ "at": "Cell", "start": 6, "end": 10 }] }]
+        },
+        {
+          "name": "only-bound-compiler-table-introduces-6",
+          "source": "class Cell { static [operators.add](a:mut<Cell>,b:uint8):Cell{return new Cell();} }export function main(): void {}",
+          "refused": [{ "code": "OP02", "at": "add", "start": 31, "end": 34, "related": [{ "at": "Cell", "start": 6, "end": 10 }] }]
+        },
+        {
+          "name": "only-bound-compiler-table-introduces-7",
+          "source": "class Cell { static [operators.add](a:Cell):Cell{return new Cell();} }export function main(): void {}",
+          "refused": [{ "code": "OP02", "at": "add", "start": 31, "end": 34, "related": [{ "at": "Cell", "start": 6, "end": 10 }] }]
+        },
+        {
+          "name": "only-bound-compiler-table-introduces-8",
+          "source": "class Cell { static [operators.add](a:int32,b:uint8):Cell{return new Cell();} }export function main(): void {}",
+          "refused": [{ "code": "OP03", "at": "add", "start": 31, "end": 34, "related": [{ "at": "Cell", "start": 6, "end": 10 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "literals wait for either operator owner and only the selected overload sets their domain",
+      "cases": [
+        {
+          "name": "literals-wait-for-either-operator-1",
+          "source": "class Cell { static [operators.add](a:Cell,b:uint8):Cell{return new Cell();} static [operators.add](a:Cell,b:boolean):void{}static [operators.add](a:int8,b:Cell):void{}}export function main():void{new Cell()+255;(-128)+new Cell();new Cell()+true;}",
+          "accepted": true
+        },
+        {
+          "name": "literals-wait-for-either-operator-2",
+          "source": "class Cell { static [operators.add](a:Cell,b:uint8):Cell{return new Cell();} static [operators.add](a:Cell,b:boolean):void{}static [operators.add](a:int8,b:Cell):void{}}export function main():void{new Cell()+256;(-128)+new Cell();new Cell()+true;}",
+          "refused": [{ "code": "CALL03", "at": "256", "start": 208, "end": 211, "related": [{ "at": "b:uint8", "start": 43, "end": 50 }] }]
+        },
+        {
+          "name": "literals-wait-for-either-operator-3",
+          "source": "class Cell { static [operators.add](a:Cell,b:uint8):Cell{return new Cell();} static [operators.add](a:Cell,b:boolean):void{}static [operators.add](a:int8,b:Cell):void{}}export function main():void{new Cell()+255;(-129)+new Cell();new Cell()+true;}",
+          "refused": [
+            { "code": "CALL03", "at": "(-129)", "start": 212, "end": 218, "related": [{ "at": "a:Cell", "start": 36, "end": 42 }] }
+          ]
+        },
+        {
+          "name": "selected-overload-of-a-literal",
+          "source": [
+            "class Cell{static [operators.add](a:Cell,b:uint8):int32{return int32(b);}static [operators.add](a:Cell,b:boolean):int32{return -1;}static [operators.add](a:int8,b:Cell):int32{return int32(a);}}",
+            "export function right():int32{return new Cell()+255;}",
+            "export function left():int32{return (-128)+new Cell();}",
+            "export function truth():int32{return new Cell()+true;}"
+          ],
+          "library": true,
+          "accepted": ["right", "left", "truth"],
+          "calls": [
+            { "call": "right", "gives": 255 },
+            { "call": "left", "gives": -128 },
+            { "call": "truth", "gives": -1 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "outer results cannot select a slot through a nested arithmetic expression on either side",
+      "cases": [
+        {
+          "name": "outer-results-cannot-select-slot-1",
+          "source": "class Cell{static [operators.add](value:Cell,part:uint8):uint8{return part;}}function run(value:Cell):uint8{return value+(1+2);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "outer-results-cannot-select-slot-2",
+          "source": "class Cell{static [operators.add](value:Cell,part:int32):boolean{return true;}static [operators.add](value:Cell,part:uint8):uint8{return part;}}function run(value:Cell):boolean{return value+(1+2);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "outer-results-cannot-select-slot-3",
+          "source": "class Cell{static [operators.add](value:Cell,part:int32):boolean{return true;}static [operators.add](value:Cell,part:uint8):uint8{return part;}}function run(value:Cell):uint8{return value+(1+2);}export function main(): void {}",
+          "refused": [
+            { "code": "BODY02", "at": "value+(1+2)", "start": 182, "end": 193, "related": [{ "at": "uint8", "start": 169, "end": 174 }] }
+          ]
+        },
+        {
+          "name": "outer-results-cannot-select-slot-4",
+          "source": "class Cell{static [operators.add](value:Cell,part:uint8):uint8{return part;}static [operators.add](value:Cell,part:int32):boolean{return true;}}function run(value:Cell):boolean{return value+(1+2);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "outer-results-cannot-select-slot-5",
+          "source": "class Cell{static [operators.add](value:Cell,part:uint8):uint8{return part;}static [operators.add](value:Cell,part:int32):boolean{return true;}}function run(value:Cell):uint8{return value+(1+2);}export function main(): void {}",
+          "refused": [
+            { "code": "BODY02", "at": "value+(1+2)", "start": 182, "end": 193, "related": [{ "at": "uint8", "start": 169, "end": 174 }] }
+          ]
+        },
+        {
+          "name": "outer-results-cannot-select-slot-6",
+          "source": "class Cell{static [operators.add](part:uint8,value:Cell):uint8{return part;}}function run(value:Cell):uint8{return (1+2)+value;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "outer-results-cannot-select-slot-7",
+          "source": "class Cell{static [operators.add](part:int32,value:Cell):boolean{return true;}static [operators.add](part:uint8,value:Cell):uint8{return part;}}function run(value:Cell):boolean{return (1+2)+value;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "outer-results-cannot-select-slot-8",
+          "source": "class Cell{static [operators.add](part:int32,value:Cell):boolean{return true;}static [operators.add](part:uint8,value:Cell):uint8{return part;}}function run(value:Cell):uint8{return (1+2)+value;}export function main(): void {}",
+          "refused": [
+            { "code": "BODY02", "at": "(1+2)+value", "start": 182, "end": 193, "related": [{ "at": "uint8", "start": 169, "end": 174 }] }
+          ]
+        },
+        {
+          "name": "outer-results-cannot-select-slot-9",
+          "source": "class Cell{static [operators.add](part:uint8,value:Cell):uint8{return part;}static [operators.add](part:int32,value:Cell):boolean{return true;}}function run(value:Cell):boolean{return (1+2)+value;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "outer-results-cannot-select-slot-10",
+          "source": "class Cell{static [operators.add](part:uint8,value:Cell):uint8{return part;}static [operators.add](part:int32,value:Cell):boolean{return true;}}function run(value:Cell):uint8{return (1+2)+value;}export function main(): void {}",
+          "refused": [
+            { "code": "BODY02", "at": "(1+2)+value", "start": 182, "end": 193, "related": [{ "at": "uint8", "start": 169, "end": 174 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "all five operators support writing back a real result into a single exclusive destination",
+      "cases": [
+        {
+          "name": "all-five-operators-support-writing-1",
+          "source": "class Cell { static [operators.add](a:Cell,b:uint8):Cell{return new Cell();} }export function main():void{let cell=new Cell();(cell)+=4;}",
+          "accepted": true
+        },
+        {
+          "name": "all-five-operators-support-writing-2",
+          "source": "class Cell { static [operators.add](a:Cell,b:uint8):boolean{return true;} }export function main():void{let cell=new Cell();(cell)+=4;}",
+          "refused": [
+            { "code": "BODY02", "at": "(cell)+=4", "start": 123, "end": 132, "related": [{ "at": "(cell)", "start": 123, "end": 129 }] }
+          ]
+        },
+        {
+          "name": "all-five-operators-support-writing-3",
+          "source": "class Cell { static [operators.add](a:Cell,b:Cell):Cell{return new Cell();} }export function main():void{let cell=new Cell();(cell)+=cell;}",
+          "refused": [
+            { "code": "ACCESS03", "at": "cell", "start": 133, "end": 137, "related": [{ "at": "cell", "start": 126, "end": 130 }] }
+          ]
+        },
+        {
+          "name": "all-five-operators-support-writing-4",
+          "source": "class Cell { static [operators.subtract](a:Cell,b:uint8):Cell{return new Cell();} }export function main():void{let cell=new Cell();(cell)-=4;}",
+          "accepted": true
+        },
+        {
+          "name": "all-five-operators-support-writing-5",
+          "source": "class Cell { static [operators.subtract](a:Cell,b:uint8):boolean{return true;} }export function main():void{let cell=new Cell();(cell)-=4;}",
+          "refused": [
+            { "code": "BODY02", "at": "(cell)-=4", "start": 128, "end": 137, "related": [{ "at": "(cell)", "start": 128, "end": 134 }] }
+          ]
+        },
+        {
+          "name": "all-five-operators-support-writing-6",
+          "source": "class Cell { static [operators.subtract](a:Cell,b:Cell):Cell{return new Cell();} }export function main():void{let cell=new Cell();(cell)-=cell;}",
+          "refused": [
+            { "code": "ACCESS03", "at": "cell", "start": 138, "end": 142, "related": [{ "at": "cell", "start": 131, "end": 135 }] }
+          ]
+        },
+        {
+          "name": "all-five-operators-support-writing-7",
+          "source": "class Cell { static [operators.multiply](a:Cell,b:uint8):Cell{return new Cell();} }export function main():void{let cell=new Cell();(cell)*=4;}",
+          "accepted": true
+        },
+        {
+          "name": "all-five-operators-support-writing-8",
+          "source": "class Cell { static [operators.multiply](a:Cell,b:uint8):boolean{return true;} }export function main():void{let cell=new Cell();(cell)*=4;}",
+          "refused": [
+            { "code": "BODY02", "at": "(cell)*=4", "start": 128, "end": 137, "related": [{ "at": "(cell)", "start": 128, "end": 134 }] }
+          ]
+        },
+        {
+          "name": "all-five-operators-support-writing-9",
+          "source": "class Cell { static [operators.multiply](a:Cell,b:Cell):Cell{return new Cell();} }export function main():void{let cell=new Cell();(cell)*=cell;}",
+          "refused": [
+            { "code": "ACCESS03", "at": "cell", "start": 138, "end": 142, "related": [{ "at": "cell", "start": 131, "end": 135 }] }
+          ]
+        },
+        {
+          "name": "all-five-operators-support-writing-10",
+          "source": "class Cell { static [operators.divide](a:Cell,b:uint8):Cell{return new Cell();} }export function main():void{let cell=new Cell();(cell)/=4;}",
+          "accepted": true
+        },
+        {
+          "name": "all-five-operators-support-writing-11",
+          "source": "class Cell { static [operators.divide](a:Cell,b:uint8):boolean{return true;} }export function main():void{let cell=new Cell();(cell)/=4;}",
+          "refused": [
+            { "code": "BODY02", "at": "(cell)/=4", "start": 126, "end": 135, "related": [{ "at": "(cell)", "start": 126, "end": 132 }] }
+          ]
+        },
+        {
+          "name": "all-five-operators-support-writing-12",
+          "source": "class Cell { static [operators.divide](a:Cell,b:Cell):Cell{return new Cell();} }export function main():void{let cell=new Cell();(cell)/=cell;}",
+          "refused": [
+            { "code": "ACCESS03", "at": "cell", "start": 136, "end": 140, "related": [{ "at": "cell", "start": 129, "end": 133 }] }
+          ]
+        },
+        {
+          "name": "all-five-operators-support-writing-13",
+          "source": "class Cell { static [operators.remainder](a:Cell,b:uint8):Cell{return new Cell();} }export function main():void{let cell=new Cell();(cell)%=4;}",
+          "accepted": true
+        },
+        {
+          "name": "all-five-operators-support-writing-14",
+          "source": "class Cell { static [operators.remainder](a:Cell,b:uint8):boolean{return true;} }export function main():void{let cell=new Cell();(cell)%=4;}",
+          "refused": [
+            { "code": "BODY02", "at": "(cell)%=4", "start": 129, "end": 138, "related": [{ "at": "(cell)", "start": 129, "end": 135 }] }
+          ]
+        },
+        {
+          "name": "all-five-operators-support-writing-15",
+          "source": "class Cell { static [operators.remainder](a:Cell,b:Cell):Cell{return new Cell();} }export function main():void{let cell=new Cell();(cell)%=cell;}",
+          "refused": [
+            { "code": "ACCESS03", "at": "cell", "start": 139, "end": 143, "related": [{ "at": "cell", "start": 132, "end": 136 }] }
+          ]
+        },
+        {
+          "name": "written-back-results",
+          "source": [
+            "class Cell{value:int32;constructor(value:int32){this.value=value;}static [operators.add](a:Cell,b:int32):Cell{return new Cell(a.value+b);}static [operators.subtract](a:Cell,b:int32):Cell{return new Cell(a.value-b);}static [operators.multiply](a:Cell,b:int32):Cell{return new Cell(a.value*b);}static [operators.divide](a:Cell,b:int32):Cell{return new Cell(a.value/b);}static [operators.remainder](a:Cell,b:int32):Cell{return new Cell(a.value%b);}}",
+            "export function run():int32{let cell=new Cell(5);cell+=4;cell*=6;cell-=3;cell/=2;cell%=7;return cell.value;}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 4 }]
+        }
+      ]
+    },
+    {
+      "rule": "an update that cannot return has no writeback edge and a user slot has no intrinsic overflow check",
+      "cases": [
+        {
+          "name": "update-that-cannot-return-has-1",
+          "source": "class Cell { static [operators.add](a:Cell,b:uint8):never{return stop();} }function stop():never{return stop();}function noExit():boolean{let value=new Cell();value+=1;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "update-that-cannot-return-has-2",
+          "source": "class Cell { static [operators.add](a:Cell,b:uint8):Cell{return new Cell();} }function noExit():boolean{let value=new Cell();value+=1;}export function main(): void {}",
+          "refused": [{ "code": "BODY01", "at": "}", "start": 134, "end": 135, "related": [{ "at": "boolean", "start": 96, "end": 103 }] }]
+        },
+        {
+          "name": "update-that-cannot-return-has-3",
+          "source": "class Cell { static [operators.add](a:Cell,b:uint8):Cell{return new Cell();} }export function main():void{checked(new Cell()+1);}",
+          "refused": [{ "code": "NUM03", "at": "checked(new Cell()+1)", "start": 106, "end": 127 }]
+        },
+        {
+          "name": "update-that-cannot-return-has-4",
+          "source": "class Cell { static [operators.add](a:Cell,b:uint8):Cell{return new Cell();} }export function main():void{checked(new Cell()+(1+1));}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "every work cut withholds the operator use, including each competing candidate and access replay",
+      "cases": [
+        {
+          "name": "work-cut-withholds-operator-use",
+          "source": "class Cell { static [operators.add](a:Cell,b:uint8):Cell{return new Cell();} static [operators.add](a:Cell,b:boolean):void{}}export function main():void{let cell=new Cell();cell+=4;}",
+          "cuts": ["work"],
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

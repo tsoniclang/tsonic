@@ -1,0 +1,504 @@
+{
+  "rules": [
+    {
+      "rule": "a module constant has the exact value of its initializer",
+      "cases": [
+        {
+          "name": "module-constants-publish-exact-scalar",
+          "source": [
+            "export const limit:uint64 = 18446744073709551615;",
+            "const negative: int32 = ((-2147483648))",
+            "const tiny:float32 = 1.401298464324817e-45;",
+            "const sign:float64 = -0.0;",
+            "const title = \"a\\u0062\";",
+            "const absent = null;",
+            "const count = limit + 1;",
+            "const ok = count === 0 && title === \"ab\";",
+            "const selected: int8 | string = int8(1);",
+            "const bounded = int8(127) + 1;",
+            "const maybe:int32|null = null;",
+            "const chosen = maybe ?? negative;export function main(): void {}",
+            "export function readLimit():uint64{return limit;}",
+            "export function readNegative():int32{return negative;}",
+            "export function readTiny():float32{return tiny;}",
+            "export function readSign():float64{return sign;}",
+            "export function readTitle():string{return title;}",
+            "export function readCount():uint64{return count;}",
+            "export function readOk():boolean{return ok;}",
+            "export function readBounded():int8{return bounded;}",
+            "export function readChosen():int32{return chosen;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readLimit", "readNegative", "readTiny", "readSign", "readTitle", "readCount", "readOk", "readBounded", "readChosen"],
+          "calls": [
+            { "call": "readLimit", "gives": { "integer": "18446744073709551615" } },
+            { "call": "readNegative", "gives": -2147483648 },
+            { "call": "readTiny", "gives": 1.401298464324817e-45 },
+            { "call": "readSign", "gives": { "float": "-0" } },
+            { "call": "readTitle", "gives": "ab" },
+            { "call": "readCount", "gives": { "integer": "0" } },
+            { "call": "readOk", "gives": true },
+            { "call": "readBounded", "gives": -128 },
+            { "call": "readChosen", "gives": -2147483648 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "constant binding is independent of order and shadowed reads keep their source owner",
+      "cases": [
+        {
+          "name": "constant-binding-independent-order-shadowed-1",
+          "source": [
+            "export function first():int32{return answer;}",
+            "export function second(answer:boolean):boolean{return answer;}",
+            "export function third():string{const answer=\"local\";return answer;}",
+            "const answer = twice + 2;",
+            "const twice = base * 2;",
+            "const base = 20;",
+            "const certainty=true;",
+            "export function fourth():int32{if(certainty)return answer;}export function main(): void {}"
+          ],
+          "library": true,
+          "accepted": ["first", "second", "third", "fourth", "main"],
+          "calls": [
+            { "call": "first", "gives": 42 },
+            { "call": "second", "with": [false], "gives": false },
+            { "call": "third", "gives": "local" },
+            { "call": "fourth", "gives": 42 }
+          ]
+        },
+        {
+          "name": "constant-binding-independent-order-shadowed-2",
+          "source": "const x=1; function change():void{x=1;}export function main(): void {}",
+          "refused": [{ "code": "LOCAL02", "at": "x", "start": 34, "end": 35, "related": [{ "at": "x", "start": 6, "end": 7 }] }]
+        },
+        {
+          "name": "constant-binding-independent-order-shadowed-3",
+          "source": "const x=1; function change():void{x+=1;}export function main(): void {}",
+          "refused": [{ "code": "LOCAL02", "at": "x", "start": 34, "end": 35, "related": [{ "at": "x", "start": 6, "end": 7 }] }]
+        },
+        {
+          "name": "constant-binding-independent-order-shadowed-4",
+          "source": "const x=1;function edit(v:mut<int32>):void{}function change():void{edit(x);}export function main(): void {}",
+          "refused": [
+            { "code": "ACCESS01", "at": "x", "start": 72, "end": 73, "related": [{ "at": "v:mut<int32>", "start": 24, "end": 36 }] }
+          ]
+        },
+        {
+          "name": "constant-binding-independent-order-shadowed-5",
+          "source": "const x=1;function take(v:int8):void{}function change():void{take(x);}export function main(): void {}",
+          "refused": [
+            { "code": "CALL03", "at": "x", "start": 66, "end": 67, "expected": "Int8", "actual": "Int32", "related": [{ "at": "v:int8", "start": 24, "end": 30 }] }
+          ]
+        },
+        {
+          "name": "constant-binding-independent-order-shadowed-6",
+          "source": "const x=1;const x=2;export function main(): void {}",
+          "refused": [{ "code": "BIND01", "at": "x", "start": 16, "end": 17, "related": [{ "at": "x", "start": 6, "end": 7 }] }]
+        },
+        {
+          "name": "constant-binding-independent-order-shadowed-7",
+          "source": "const x=1;function x():void{}export function main(): void {}",
+          "refused": [{ "code": "BIND01", "at": "x", "start": 19, "end": 20, "related": [{ "at": "x", "start": 6, "end": 7 }] }]
+        },
+        {
+          "name": "constant-binding-independent-order-shadowed-8",
+          "source": "function x():void{}const x=1;export function main(): void {}",
+          "refused": [{ "code": "BIND01", "at": "x", "start": 25, "end": 26, "related": [{ "at": "x", "start": 9, "end": 10 }] }]
+        },
+        {
+          "name": "constant-binding-independent-order-shadowed-9",
+          "source": "class x{}const x=1;export function main(): void {}",
+          "refused": [{ "code": "BIND01", "at": "x", "start": 15, "end": 16, "related": [{ "at": "x", "start": 6, "end": 7 }] }]
+        },
+        {
+          "name": "constant-binding-independent-order-shadowed-10",
+          "source": "const x=1;class x{}export function main(): void {}",
+          "refused": [{ "code": "BIND01", "at": "x", "start": 16, "end": 17, "related": [{ "at": "x", "start": 6, "end": 7 }] }]
+        },
+        {
+          "name": "constant-binding-independent-order-shadowed-11",
+          "source": "const missing;export function main(): void {}",
+          "refused": [{ "code": "SYN03", "at": ";", "start": 13, "end": 14 }]
+        },
+        {
+          "name": "constant-binding-independent-order-shadowed-12",
+          "source": "const missing:int32;export function main(): void {}",
+          "refused": [{ "code": "SYN03", "at": ";", "start": 19, "end": 20 }]
+        },
+        {
+          "name": "constant-binding-independent-order-shadowed-13",
+          "source": "let wrong=1;export function main(): void {}",
+          "refused": [{ "code": "SYN06", "at": "let", "start": 0, "end": 3 }]
+        },
+        {
+          "name": "constant-binding-independent-order-shadowed-14",
+          "source": "const x=1 const y=2;export function main(): void {}",
+          "refused": [{ "code": "SYN03", "at": "const", "start": 10, "end": 15 }]
+        }
+      ]
+    },
+    {
+      "rule": "re-exporting a constant in a module cycle keeps both immediate source and declaration identity",
+      "cases": [
+        {
+          "name": "re-exporting-constant-module-cycle-1",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { size as bound } from \"./relay.js\"; export const base=20; const twice=bound*2;export function main(): void {}",
+                "export function readTwice():int32{return twice;}"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "relay",
+              "logical": "relay.ts",
+              "path": "src/relay.ts",
+              "text": "export { length as size } from \"./sizes.js\";"
+            },
+            {
+              "instance": "app",
+              "module": "sizes",
+              "logical": "sizes.ts",
+              "path": "src/sizes.ts",
+              "text": "import { base } from \"./entry.js\"; export const length=base+1;"
+            }
+          ],
+          "library": true,
+          "accepted": ["main", "readTwice"],
+          "calls": [{ "call": "readTwice", "gives": 42 }]
+        },
+        {
+          "name": "re-exporting-constant-module-cycle-2",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "sizes",
+              "logical": "sizes.ts",
+              "path": "src/sizes.ts",
+              "text": "import { base } from \"./entry.js\"; export const length=base+1;"
+            },
+            {
+              "instance": "app",
+              "module": "relay",
+              "logical": "relay.ts",
+              "path": "src/relay.ts",
+              "text": "export { length as size } from \"./sizes.js\";"
+            },
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "import { size as bound } from \"./relay.js\"; export const base=20; const twice=bound*2;export function main(): void {}"
+            }
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a cross-module value cycle retains every qualified read regardless of input order",
+      "cases": [
+        {
+          "name": "cross-module-value-cycle-retains-1",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "import { other } from \"./owner.js\"; export const local:boolean = other;export function main(): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "owner",
+              "logical": "owner.ts",
+              "path": "src/owner.ts",
+              "text": "import { local } from \"./entry.js\"; export const other:boolean = local;"
+            }
+          ],
+          "refused": [
+            { "code": "CONST02", "at": "local", "start": 49, "end": 54, "related": [{ "at": "other", "start": 65, "end": 70 }, { "module": ["app", "owner"], "at": "local", "start": 65, "end": 70 }] }
+          ]
+        },
+        {
+          "name": "cross-module-value-cycle-retains-2",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "owner",
+              "logical": "owner.ts",
+              "path": "src/owner.ts",
+              "text": "import { local } from \"./entry.js\"; export const other:boolean = local;"
+            },
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "import { other } from \"./owner.js\"; export const local:boolean = other;export function main(): void {}"
+            }
+          ],
+          "refused": [
+            { "code": "CONST02", "at": "local", "start": 49, "end": 54, "related": [{ "at": "other", "start": 65, "end": 70 }, { "module": ["app", "owner"], "at": "local", "start": 65, "end": 70 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "type-only and missing exports diagnose the original constant, not the local alias",
+      "cases": [
+        {
+          "name": "type-only-missing-exports-diagnose-1",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "import type {visible as v} from \"./owner.js\";export function main(): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "owner",
+              "logical": "owner.ts",
+              "path": "src/owner.ts",
+              "text": "export const visible=1;"
+            }
+          ],
+          "refused": [
+            { "code": "LINK05", "at": "visible", "start": 13, "end": 20, "related": [{ "module": ["app", "owner"], "at": "visible", "start": 13, "end": 20 }] }
+          ]
+        },
+        {
+          "name": "type-only-missing-exports-diagnose-2",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "import {visible as v} from \"./owner.js\";export function main(): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "owner",
+              "logical": "owner.ts",
+              "path": "src/owner.ts",
+              "text": "const visible=1;"
+            }
+          ],
+          "refused": [
+            { "code": "LINK03", "at": "visible", "start": 8, "end": 15, "related": [{ "module": ["app", "owner"], "at": "visible", "start": 6, "end": 13 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a demand cycle is not a syntactic reference cycle; failures retain the reached dependency chain",
+      "cases": [
+        {
+          "name": "demand-cycle-not-syntactic-reference-1",
+          "source": [
+            "const left:boolean = true || right;",
+            "const right = left;",
+            "const tail:boolean = false && tail;",
+            "const choice:int32 = true ? 5 : choice;",
+            "const safe = false ? 1 / 0 : 42;",
+            "const lazy=true || helper();function helper():boolean{return false;}export function main(): void {}",
+            "export function readLeft():boolean{return left;}",
+            "export function readRight():boolean{return right;}",
+            "export function readTail():boolean{return tail;}",
+            "export function readChoice():int32{return choice;}",
+            "export function readSafe():int32{return safe;}",
+            "export function readLazy():boolean{return lazy;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readLeft", "readRight", "readTail", "readChoice", "readSafe", "readLazy"],
+          "calls": [
+            { "call": "readLeft", "gives": true },
+            { "call": "readRight", "gives": true },
+            { "call": "readTail", "gives": false },
+            { "call": "readChoice", "gives": 5 },
+            { "call": "readSafe", "gives": 42 },
+            { "call": "readLazy", "gives": true }
+          ]
+        },
+        {
+          "name": "demand-cycle-not-syntactic-reference-2",
+          "source": "const first=second;const second=third;const third=first;export function main(): void {}",
+          "refused": [
+            { "code": "CONST01", "at": "first", "start": 6, "end": 11, "related": [{ "at": "second", "start": 12, "end": 18 }, { "at": "third", "start": 32, "end": 37 }, { "at": "first", "start": 50, "end": 55 }] }
+          ]
+        },
+        {
+          "name": "demand-cycle-not-syntactic-reference-3",
+          "source": "const first:boolean=second;const second:boolean=third;const third:boolean=first;export function main(): void {}",
+          "refused": [
+            { "code": "CONST02", "at": "first", "start": 6, "end": 11, "related": [{ "at": "second", "start": 20, "end": 26 }, { "at": "third", "start": 48, "end": 53 }, { "at": "first", "start": 74, "end": 79 }] }
+          ]
+        },
+        {
+          "name": "demand-cycle-not-syntactic-reference-4",
+          "source": "const stop=false&&missing;export function main(): void {}",
+          "refused": [{ "code": "BIND04", "at": "missing", "start": 18, "end": 25 }]
+        },
+        {
+          "name": "demand-cycle-not-syntactic-reference-5",
+          "source": "const stop=true||1;export function main(): void {}",
+          "refused": [{ "code": "BODY03", "at": "1", "start": 17, "end": 18 }]
+        },
+        {
+          "name": "demand-cycle-not-syntactic-reference-6",
+          "source": "const stop=true?false:0;export function main(): void {}",
+          "refused": [{ "code": "BODY03", "at": "0", "start": 22, "end": 23, "related": [{ "at": "false", "start": 16, "end": 21 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "faults are required only on executed paths, do not duplicate on references and do not mask independent errors",
+      "cases": [
+        {
+          "name": "faults-required-only-on-executed-1",
+          "source": "const first=second;const second=third;const third=7/0;const other=checked(2147483647+1);const unknownName=missing;const bad=int32(1.0/0.0);const more=third;export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "first", "start": 6, "end": 11, "actual": "ZeroDivisor", "related": [{ "at": "second", "start": 12, "end": 18 }, { "at": "third", "start": 32, "end": 37 }, { "at": "7/0", "start": 50, "end": 53 }] },
+            { "code": "CONST04", "at": "other", "start": 60, "end": 65, "actual": "Overflow", "related": [{ "at": "2147483647+1", "start": 74, "end": 86 }] },
+            { "code": "BIND04", "at": "missing", "start": 106, "end": 113 },
+            { "code": "CONST04", "at": "bad", "start": 120, "end": 123, "actual": "ConversionRange", "related": [{ "at": "int32(1.0/0.0)", "start": 124, "end": 138 }] }
+          ]
+        },
+        {
+          "name": "faults-required-only-on-executed-2",
+          "source": "function runtime():int32{return 7/0;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "faults-required-only-on-executed-3",
+          "source": "const q: int32 = false;export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "false", "start": 17, "end": 22, "related": [{ "at": "int32", "start": 9, "end": 14 }] }]
+        },
+        {
+          "name": "faults-required-only-on-executed-4",
+          "source": "const q = main();export function main(): void {}",
+          "refused": [{ "code": "LOCAL03", "at": "main()", "start": 10, "end": 16, "related": [{ "at": "q", "start": 6, "end": 7 }] }]
+        },
+        {
+          "name": "faults-required-only-on-executed-5",
+          "source": "const q = main;export function main(): void {}",
+          "refused": [{ "code": "CONST03", "at": "q", "start": 6, "end": 7, "related": [{ "at": "main", "start": 10, "end": 14 }] }]
+        },
+        {
+          "name": "faults-required-only-on-executed-6",
+          "source": "const x: int32 = missing;const y=x;const z=y;const w=absent;export function main(): void {}",
+          "refused": [
+            { "code": "BIND04", "at": "missing", "start": 17, "end": 24 },
+            { "code": "BIND04", "at": "absent", "start": 53, "end": 59 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "module constants participate in the same static shift rule as immutable local expressions",
+      "cases": [
+        {
+          "name": "module-constants-participate-same-static-1",
+          "source": "const count:uint32=32;function demo(n:int32):int32{return n<<count;}export function main(): void {}",
+          "refused": [
+            { "code": "NUM04", "at": "count", "start": 61, "end": 66, "actual": 32, "related": [{ "at": "n", "start": 58, "end": 59 }] }
+          ]
+        },
+        {
+          "name": "module-constants-participate-same-static-2",
+          "source": "const shifted = 1 << amount;const amount:uint32 = 16+16;export function main(): void {}",
+          "refused": [
+            { "code": "NUM04", "at": "amount", "start": 21, "end": 27, "actual": 32, "related": [{ "at": "1", "start": 16, "end": 17 }] }
+          ]
+        },
+        {
+          "name": "module-constants-participate-same-static-3",
+          "source": "const test = false ? 1 << count : 0;const count:uint32 = 32;export function main(): void {}",
+          "refused": [
+            { "code": "NUM04", "at": "count", "start": 26, "end": 31, "actual": 32, "related": [{ "at": "1", "start": 21, "end": 22 }] }
+          ]
+        },
+        {
+          "name": "module-constants-participate-same-static-4",
+          "source": "const test = 1 << (true ? uint32(32):uint32(0));export function main(): void {}",
+          "refused": [
+            { "code": "NUM04", "at": "(true ? uint32(32):uint32(0))", "start": 18, "end": 47, "actual": 32, "related": [{ "at": "1", "start": 13, "end": 14 }] }
+          ]
+        },
+        {
+          "name": "module-constants-participate-same-static-5",
+          "source": "const n:uint32=31; const shifted=1<<n;export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "module-constants-participate-same-static-6",
+          "source": "const test = 1 << other();function other():uint32{return 32;}export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "test", "start": 6, "end": 10, "actual": "ShiftRange", "related": [{ "at": "1 << other()", "start": 13, "end": 25 }] }
+          ]
+        },
+        {
+          "name": "module-constants-participate-same-static-7",
+          "source": "const test = 1 << (true ? uint32(32):other());function other():uint32{return 32;}export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "test", "start": 6, "end": 10, "actual": "ShiftRange", "related": [{ "at": "1 << (true ? uint32(32):other())", "start": 13, "end": 45 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the declaration context never spends an instance and constant evaluation observes exact work and diagnostic cuts",
+      "cases": [
+        {
+          "name": "declaration-context-never-spends-instance-1",
+          "source": "const answer=more+1; const more=41;export function main(): void {}",
+          "cuts": ["work"],
+          "accepted": true
+        },
+        {
+          "name": "declaration-context-never-spends-instance-2",
+          "source": "const x:boolean=y;const y:boolean=x;export function main(): void {}",
+          "cuts": ["work"],
+          "refused": [
+            { "code": "CONST02", "at": "x", "start": 6, "end": 7, "related": [{ "at": "y", "start": 16, "end": 17 }, { "at": "x", "start": 34, "end": 35 }] }
+          ]
+        },
+        {
+          "name": "declaration-context-never-spends-instance-3",
+          "source": "const value:boolean=value;export function main(): void {}",
+          "limits": { "diagnostics": 0 },
+          "limited": { "dimension": "diagnostics", "used": 0, "requested": "1" }
+        }
+      ]
+    },
+    {
+      "rule": "a constant can depend on thousands of later constants",
+      "cases": [
+        {
+          "name": "deep-forward-chain-shares-actual",
+          "source": {
+            "parts": [
+              { "repeat": "const item{i}=item{i+1}+1;", "times": 5000 },
+              "const item5000=1;export function main(): void {}\nexport function readItem0():int32{return item0;}"
+            ]
+          },
+          "limits": { "evaluationFrames": 1000000 },
+          "library": true,
+          "accepted": ["main", "readItem0"],
+          "calls": [{ "call": "readItem0", "gives": 5001 }]
+        }
+      ]
+    }
+  ]
+}

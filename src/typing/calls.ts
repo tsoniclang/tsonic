@@ -1,0 +1,362 @@
+import { issueBODY05, issueCALL01, issueCALL02, issueCALL05, issueSIG03 } from "../diagnostics/codes.js";
+import { Finding } from "../diagnostics/finding.js";
+import type { Reports } from "../diagnostics/reports.js";
+import { CoreDeclaration } from "../names/core.js";
+import { type DeclarationId, spelling } from "../names/declaration.js";
+import { parameters } from "../names/inputs.js";
+import { libraryError, libraryFixedArray } from "../names/standard.js";
+import { BinderValue, ClassValue, Family, firstSource, LocalValue, ParameterValue, type ValueBinding } from "../names/symbol.js";
+import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { CallableHeader, ClassHeader } from "../signatures/publication.js";
+import type { Span } from "../source/span.js";
+import { type Child, Siblings } from "../syntax/children.js";
+import { Routine } from "../syntax/declaration.js";
+import { Call, Construct, Unary } from "../syntax/expression.js";
+import type { NodeId } from "../syntax/node.js";
+import { unaryGroupedExpression } from "../syntax/operation-roles.js";
+import type { Syntax } from "../syntax/tree.js";
+import { scalarDomain } from "../types/domains.js";
+import { typeName } from "../types/type-names.js";
+import { type TypeId } from "../types/type-rows.js";
+import { array, type Collection, factory } from "./arrays.js";
+import type { TypedRows } from "./body.js";
+import { FunctionValue, isFunction } from "./callables.js";
+import type { Context } from "./context.js";
+import { ScalarCall } from "./conversions.js";
+import { DefaultObject, type ExpressionId, Faulty, storeAtomic } from "./expressions.js";
+import { NewError } from "./errors.js";
+import { Destination } from "./findings.js";
+import { fitNumber, type WrittenNumber } from "./literals.js";
+import { Overloads } from "./overloads.js";
+import { accessible } from "./members.js";
+import { Pattern } from "./patterns.js";
+import { creates, type ResourceMember, ResourceUse } from "./resources.js";
+import { type Receiver, requiredHeader } from "./interfaces.js";
+import { Callee, constructed, PartialCall } from "./callee.js";
+import { declaredOwner, type Selected } from "./targets.js";
+import { Grant, Explicit } from "./transfers.js";
+
+// The name that a value was declared with, for what can only be called or constructed in another way.
+function named(context: Context, rows: TypedRows, value: ValueBinding): Span | null {
+    const syntax = context.bindings.syntax();
+    const owner = firstSource(value);
+    if (owner !== null) return syntax.span(context.bindings.nameNode(owner));
+    if (is<BinderValue>(value)) return syntax.span(syntax.child(value.site, 0));
+    if (is<LocalValue>(value)) return syntax.span(syntax.child(value.site, 0));
+    const local = is<ParameterValue>(value) ? rows.locals.resolve(value) : null;
+    return local === null ? null : syntax.span(syntax.child(rows.locals.at(local).site, 0));
+}
+
+export class DeclaredCall implements ImplicitlyCopyable {
+    readonly target: Selected;
+    readonly result: TypeId;
+    readonly receiver: ExpressionId | null;
+
+    constructor(target: Selected, result: TypeId, receiver: ExpressionId | null) {
+        this.result = result;
+        this.receiver = receiver;
+        this.target = target;
+    }
+
+    private parameter(context: Context, position: uint32): NodeId {
+        const syntax = context.bindings.syntax();
+        const definition = context.bindings.definition(this.target.declaration);
+        const inputs = parameters(syntax, definition);
+        if (inputs === null) throw new Error("Missing parameters for selected function");
+        return syntax.child(definition, inputs.first + position);
+    }
+
+    input(context: Context, position: uint32): Destination {
+        return Destination.parameter(context.headers.types().parameterType(this.target.header.signature, position),
+            this.parameter(context, position));
+    }
+
+    grant(context: Context, position: uint32): Grant {
+        const input = context.headers.types().input(this.target.header.signature, position);
+        return Grant.argument(input.access, input.type, this.parameter(context, position));
+    }
+
+    acceptsReceiver(context: Context, rows: TypedRows, reports: mut<Reports>): boolean {
+        const receiver = this.receiver;
+        if (receiver === null) return true;
+        const definition = context.bindings.definition(this.target.declaration);
+        const data = context.bindings.syntax().production(definition);
+        const mode = this.target.header.receiver;
+        if (!is<Routine>(data) || mode === null) throw new Error("Missing method receiver");
+        const written = data.parameters.receiver;
+        const site = written === null ? definition : written.of(definition);
+        const value = rows.expressions.at(receiver);
+        return Grant.argument(mode, value.type, site).accepts(context, rows, value, reports);
+    }
+}
+
+export class CheckedCall implements ImplicitlyCopyable {
+    constructor() {}
+}
+
+// The other names of the core are types, or are only meant for `new`.
+function called(value: CoreDeclaration): boolean {
+    return value.isComptimeOperation() || value.isPatternOperation() || value.isMoveOperation() || value.isCopyOperation()
+        || value.isScalar() || value.isOverflowScope();
+}
+
+export type Selection = Overloads | FunctionValue | PartialCall | Collection | NewError | ResourceUse | DeclaredCall | ScalarCall | CheckedCall
+    | Explicit | Pattern;
+
+export function ungroup(syntax: Syntax, site: NodeId): NodeId {
+    let node = site;
+    while (true) {
+        const data = syntax.production(node);
+        if (!is<Unary>(data) || !data.operator.same(unaryGroupedExpression)) return node;
+        node = data.operand.of(node);
+    }
+}
+
+export class Invocation implements ImplicitlyCopyable {
+    // The expression that has the result.
+    readonly node: NodeId;
+    // The call itself. It differs only inside of an `unsafe(…)`.
+    readonly call: NodeId;
+    readonly inputs: Siblings;
+    readonly supplied: Child | null;
+    readonly checked: boolean;
+    readonly expected: TypeId | null;
+
+    // An operator has only its operands.
+    constructor(node: NodeId, call: NodeId, data: Call | Construct | Siblings, checked: boolean, expected: TypeId | null) {
+        this.expected = expected;
+        this.node = node;
+        this.call = call;
+        if (is<Call>(data)) {
+            this.inputs = data.inputs;
+            this.supplied = data.typeArguments;
+        } else {
+            this.inputs = is<Siblings>(data) ? data : data.inputs;
+            this.supplied = null;
+        }
+        this.checked = checked;
+    }
+
+    acknowledged(): boolean { return !this.node.same(this.call); }
+
+    count(): uint32 {
+        return this.inputs.count;
+    }
+
+    argument(syntax: Syntax, position: uint32): NodeId {
+        return syntax.child(this.call, this.inputs.first + position);
+    }
+
+    private runtimeArity(syntax: Syntax, site: NodeId, expected: uint32, reports: mut<Reports>): boolean {
+        const count = this.count();
+        if (count !== expected) {
+            reports.report(Finding.difference(issueCALL02, syntax.span(this.call), syntax.span(site), expected, count));
+            return false;
+        }
+        return true;
+    }
+
+    arity(syntax: Syntax, site: NodeId, expected: uint32, reports: mut<Reports>): boolean {
+        return this.runtimeArity(syntax, site, expected, reports) && this.noTypeArguments(syntax, site, reports);
+    }
+
+    private noTypeArguments(syntax: Syntax, site: NodeId, reports: mut<Reports>): boolean {
+        const supplied = this.supplied;
+        if (supplied === null) return true;
+        const list = supplied.of(this.call);
+        reports.report(Finding.difference(issueSIG03, syntax.span(list), syntax.span(site), 0, syntax.childCount(list)));
+        return false;
+    }
+
+    declared(context: mut<Context>, id: DeclarationId, receiver: Receiver | null, constructed: TypeId | null,
+        reports: mut<Reports>): DeclaredCall | PartialCall | null {
+        const syntax = context.bindings.syntax();
+        const definition = context.bindings.definition(id);
+        const header = context.headers.at(id);
+        if (!is<CallableHeader>(header)) {
+            const type = context.headers.typeAt(definition);
+            if (type === null) throw new Error("Missing signature of a declaration");
+            reports.report(Finding.difference(issueCALL01, syntax.span(this.call), null, "Callable",
+                typeName(context.headers.types().kind(type))));
+            return null;
+        }
+        const count = context.headers.types().parameterCount(header.signature);
+        if (!this.runtimeArity(syntax, context.bindings.nameNode(id), count, reports)) return null;
+        const owner = receiver === null ? constructed ?? declaredOwner(context.bindings, context.headers, id) : receiver.type;
+        const bound = receiver === null ? null : receiver.requirement;
+        const supplied = this.supplied === null ? null : this.supplied.of(this.call);
+        const callee = bound === null ? new Callee(id, owner, header, null, supplied)
+            : new Callee(id, owner, requiredHeader(context, bound, header), bound.head, supplied);
+        const input = receiver === null ? null : receiver.id;
+        const selected = callee.select(context, this.call, input, reports);
+        if (selected === null || is<PartialCall>(selected)) return selected;
+        const result = constructed ?? context.headers.types().resultType(selected.header.signature);
+        return new DeclaredCall(selected, result, input);
+    }
+
+    // The callee is a value that has been evaluated.
+    through(context: Context, rows: TypedRows, callee: NodeId, id: ExpressionId, reports: mut<Reports>): FunctionValue | null {
+        const value = rows.expressions.at(id);
+        if (is<Faulty>(value.meaning)) return null;
+        const syntax = context.bindings.syntax();
+        const types = context.headers.types();
+        if (!isFunction(context, value.type)) {
+            reports.report(Finding.difference(issueCALL01, syntax.span(callee), null, "Callable", typeName(types.kind(value.type))));
+            return null;
+        }
+        if (!this.arity(syntax, callee, types.parameterCount(value.type), reports)) return null;
+        return new FunctionValue(id, value.type);
+    }
+
+    factory(context: mut<Context>, callee: NodeId, reports: mut<Reports>): Collection | null {
+        const syntax = context.bindings.syntax();
+        const list = this.supplied === null ? null : this.supplied.of(this.call);
+        if (this.count() !== 1) {
+            reports.report(Finding.difference(issueCALL02, syntax.span(this.call), syntax.span(callee), 1, this.count()));
+            return null;
+        }
+        return factory(context, this.call, callee, list, reports);
+    }
+
+    construct(context: mut<Context>, rows: TypedRows, data: Construct, reports: mut<Reports>): DeclaredCall | PartialCall | DefaultObject | Collection | NewError | ResourceUse | null {
+        const syntax = context.bindings.syntax();
+        const target = data.target.of(this.call);
+        const name = syntax.child(target, 0);
+        const value = context.bindings.requireValue(name, reports);
+        if (value === null) return null;
+        if (is<CoreDeclaration>(value) && value.isCollection()) {
+            if (value.denotes(libraryFixedArray)) return array(context, this.call, target, this.count(), reports);
+            reports.report(Finding.expectedName(issueCALL05, syntax.span(name), null, "Constructor", spelling(syntax, name)));
+            return null;
+        }
+        if (is<CoreDeclaration>(value) && value.denotes(libraryError)) return this.error(context, target, reports);
+        if (is<CoreDeclaration>(value) && creates(value)) return this.resource(context, target, value, reports);
+        if (!is<ClassValue>(value)) {
+            const related = named(context, rows, value);
+            reports.report(Finding.expectedName(issueCALL05, syntax.span(name), related, "Constructor", spelling(syntax, name)));
+            return null;
+        }
+        const header = context.headers.at(value.owner);
+        if (!is<ClassHeader>(header)) throw new Error("Missing class header");
+        const type = constructed(context, value.owner, header.type, target, reports);
+        if (type === null) return null;
+        const constructor = context.bindings.initializer(value.owner);
+        if (constructor !== null) {
+            if (!accessible(context, constructor, value.owner, name, reports)) return null;
+            return this.declared(context, constructor, null, type, reports);
+        }
+        if (!this.arity(context.bindings.syntax(), context.bindings.nameNode(value.owner), 0, reports)) return null;
+        return new DefaultObject(type);
+    }
+
+    private error(context: mut<Context>, target: NodeId, reports: mut<Reports>): NewError | null {
+        const syntax = context.bindings.syntax();
+        const types = syntax.childCount(target) - 1;
+        if (types !== 0) {
+            reports.report(Finding.difference(issueSIG03, syntax.span(target), null, 0, types));
+            return null;
+        }
+        if (!this.arity(syntax, target, 1, reports)) return null;
+        return NewError.select(context);
+    }
+
+    private resource(context: mut<Context>, target: NodeId, value: CoreDeclaration, reports: mut<Reports>): ResourceUse | null {
+        const syntax = context.bindings.syntax();
+        const types = syntax.childCount(target) - 1;
+        if (types !== 1) {
+            reports.report(Finding.difference(issueSIG03, syntax.span(target), null, 1, types));
+            return null;
+        }
+        if (!this.arity(syntax, target, 1, reports)) return null;
+        return ResourceUse.construct(context, target, value, reports);
+    }
+
+    // A member of a library type. Its type arguments come first, because the member has none.
+    member(context: mut<Context>, rows: TypedRows, callee: NodeId, target: ResourceMember, reports: mut<Reports>): ResourceUse | null {
+        const syntax = context.bindings.syntax();
+        const count: uint32 = target.operation.same(storeAtomic) ? 1 : 0;
+        if (!this.noTypeArguments(syntax, callee, reports) || !this.runtimeArity(syntax, callee, count, reports)) return null;
+        return ResourceUse.member(context, rows, target, reports);
+    }
+
+    select(context: mut<Context>, callee: NodeId, reports: mut<Reports>): Selection | null {
+        const syntax = context.bindings.syntax();
+        const name = ungroup(syntax, callee);
+        const value = context.bindings.requireValue(name, reports);
+        if (value === null) return null;
+        if (is<Family>(value)) {
+            if (value.count() !== 1) return new Overloads(value, null);
+            return this.declared(context, value.first, null, null, reports);
+        }
+        if (is<CoreDeclaration>(value)) {
+            if (!called(value)) {
+                if (reports.report(Finding.expected(issueBODY05, syntax.span(name), null, "Callable"))) {
+                    this.noTypeArguments(syntax, name, reports);
+                }
+                return null;
+            }
+            if (value.isPatternOperation()) {
+                if (this.count() !== 1) {
+                    this.arity(syntax, callee, 1, reports);
+                    return null;
+                }
+                const list = this.supplied;
+                return Pattern.select(context, callee, list === null ? null : list.of(this.call), reports);
+            }
+            if (value.isMoveOperation() || value.isCopyOperation()) {
+                if (!this.arity(syntax, callee, 1, reports)) return null;
+                return new Explicit(this.call, callee, this.argument(syntax, 0), value.isMoveOperation());
+            }
+            if (!this.arity(syntax, callee, 1, reports)) return null;
+            if (value.isOverflowScope()) return new CheckedCall();
+            return new ScalarCall(this.call, callee, scalarDomain(value), this.checked);
+        }
+        throw new Error("Expected a declared function");
+    }
+}
+
+// A number offered to a parameter is tried in that parameter's domain. On a miss the call explains the failure.
+export class LiteralInput implements ImplicitlyCopyable {
+    readonly node: NodeId;
+    readonly destination: Destination;
+    readonly number: WrittenNumber;
+
+    constructor(node: NodeId, destination: Destination, number: WrittenNumber) {
+        this.node = node;
+        this.destination = destination;
+        this.number = number;
+    }
+
+    fit(context: Context, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId | null {
+        const syntax = context.bindings.syntax();
+        const types = context.headers.types();
+        const mark = reports.beginTrial();
+        const value = fitNumber(syntax, types, this.node, this.destination.type, reports);
+        reports.discardTrial(mark);
+        if (reports.stopped()) return null;
+        if (value === null) {
+            this.destination.rejectLiteral(context, this.node, this.number.floating, reports);
+            return null;
+        }
+        return rows.expression(this.node, types.existingPrimitive(value.kind), value);
+    }
+}
+
+export function operatorSite(node: NodeId, checked: boolean): Invocation {
+    return new Invocation(node, node, new Siblings(0, 2), checked, null);
+}
+
+// An operator that a class declares. An operand is null while it waits for the choice.
+export class OperatorUse implements ImplicitlyCopyable {
+    readonly invocation: Invocation;
+    readonly overloads: Overloads;
+    readonly left: ExpressionId | null;
+    readonly right: ExpressionId | null;
+
+    constructor(invocation: Invocation, overloads: Overloads, left: ExpressionId | null, right: ExpressionId | null) {
+        this.invocation = invocation;
+        this.overloads = overloads;
+        this.left = left;
+        this.right = right;
+    }
+}

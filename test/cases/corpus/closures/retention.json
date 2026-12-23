@@ -1,0 +1,371 @@
+{
+  "rules": [
+    {
+      "rule": "what an object with an identity keeps depends on nothing",
+      "cases": [
+        {
+          "name": "object-with-identity-keeps-depends-1",
+          "source": [
+            "import { Copyable, move } from \"tsonic/core\";",
+            "class V implements Copyable { v: borrow<int32, x>; constructor(x: int32) { this.v = x; } }",
+            "@reference",
+            "class Box { i: V; constructor(i: owned<V>) { this.i = move(i); } }",
+            "function f(n: int32): void { new Box(new V(n)); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ORIGIN02", "at": "new V(n)", "start": 252, "end": 260, "related": [{ "at": "n: int32", "start": 226, "end": 234 }] }
+          ]
+        },
+        {
+          "name": "object-with-identity-keeps-depends-2",
+          "source": [
+            "import { Copyable, move } from \"tsonic/core\";",
+            "class V implements Copyable { v: borrow<int32, x>; constructor(x: int32) { this.v = x; } }",
+            "@reference",
+            "class Box { i: V; constructor(i: owned<V>) { this.i = move(i); } }",
+            "function f(): void { let n = 1; new Box(new V(n)); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ORIGIN02", "at": "new V(n)", "start": 255, "end": 263, "related": [{ "at": "let n = 1;", "start": 236, "end": 246 }] }
+          ]
+        },
+        {
+          "name": "object-with-identity-keeps-depends-3",
+          "source": [
+            "import { Copyable, move } from \"tsonic/core\";",
+            "class V implements Copyable { v: borrow<int32, x>; constructor(x: int32) { this.v = x; } }",
+            "@reference",
+            "class Box { i: V; constructor(i: owned<V>) { this.i = move(i); } }",
+            "function f(v: owned<V>): void { new Box(move(v)); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "object-with-identity-keeps-depends-4",
+          "source": [
+            "import { Copyable, copy, move } from \"tsonic/core\";",
+            "class V implements Copyable { v: borrow<int32, x>; constructor(x: int32) { this.v = x; } }",
+            "@reference",
+            "class Box { i: V; constructor(i: owned<V>) { this.i = move(i); } }",
+            "function f(v: V): void { new Box(copy(v)); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "object-with-identity-keeps-depends-5",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "@reference",
+            "class Keep { k: () => int32; constructor(k: owned<() => int32>) { this.k = move(k); } }",
+            "function f(): void { let n = 1; const q = new Keep(() => n); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ORIGIN02", "at": "() => n", "start": 186, "end": 193, "related": [{ "at": "let n = 1;", "start": 156, "end": 166 }] }
+          ]
+        },
+        {
+          "name": "object-with-identity-keeps-depends-6",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "@reference",
+            "class Keep { k: () => int32; constructor(k: owned<() => int32>) { this.k = move(k); } }",
+            "function f(): void { let n = 1; const q = new Keep(move(() => n)); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "object-with-identity-keeps-depends-7",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "@reference",
+            "class Keep { k: () => int32; constructor(k: owned<() => int32>) { this.k = move(k); } }",
+            "function f(k: owned<() => int32>): void { const q = new Keep(move(k)); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "object-with-identity-keeps-depends-8",
+          "source": [
+            "import { Copyable, move } from \"tsonic/core\";",
+            "class V implements Copyable { v: borrow<int32, x>; constructor(x: int32) { this.v = x; } }",
+            "@reference",
+            "class Box { i: V; constructor(i: owned<V>) { this.i = move(i); } }",
+            "function f(b: mut<Box>, n: int32): void { b.i = new V(n); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ORIGIN02", "at": "new V(n)", "start": 263, "end": 271, "related": [{ "at": "n: int32", "start": 239, "end": 247 }] }
+          ]
+        },
+        {
+          "name": "object-with-identity-keeps-depends-9",
+          "source": [
+            "import { Copyable, move } from \"tsonic/core\";",
+            "class V implements Copyable { v: borrow<int32, x>; constructor(x: int32) { this.v = x; } }",
+            "@reference",
+            "class Box { i: V; constructor(i: owned<V>) { this.i = move(i); } }",
+            "function f(b: mut<Box>, v: owned<V>): void { b.i = move(v); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a function hands the demand to its callers",
+      "cases": [
+        {
+          "name": "function-hands-demand-callers-1",
+          "source": [
+            "import { Copyable, copy, move } from \"tsonic/core\";",
+            "class V implements Copyable { v: borrow<int32, x>; constructor(x: int32) { this.v = x; } }",
+            "@reference",
+            "class Box { i: V; constructor(i: owned<V>) { this.i = move(i); } }",
+            "function store(v: owned<V>): V { new Box(copy(v)); return move(v); }",
+            "function f(n: int32): void { store(new V(n)); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ORIGIN02", "at": "new V(n)", "start": 325, "end": 333, "related": [{ "at": "n: int32", "start": 301, "end": 309 }] }
+          ]
+        },
+        {
+          "name": "function-hands-demand-callers-2",
+          "source": [
+            "import { Copyable, copy, move } from \"tsonic/core\";",
+            "class V implements Copyable { v: borrow<int32, x>; constructor(x: int32) { this.v = x; } }",
+            "@reference",
+            "class Box { i: V; constructor(i: owned<V>) { this.i = move(i); } }",
+            "function store(v: owned<V>): V { new Box(copy(v)); return move(v); }",
+            "function g(v: owned<V>): V { return store(move(v)); }",
+            "function f(n: int32): void { g(new V(n)); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ORIGIN02", "at": "new V(n)", "start": 375, "end": 383, "related": [{ "at": "n: int32", "start": 355, "end": 363 }] }
+          ]
+        },
+        {
+          "name": "function-hands-demand-callers-3",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "@reference",
+            "class Keep { k: () => int32; constructor(k: owned<() => int32>) { this.k = move(k); } }",
+            "function g(k: owned<() => int32>): void { const q = new Keep(move(k)); }",
+            "function f(n: int32): void { g(() => n); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ORIGIN02", "at": "() => n", "start": 239, "end": 246, "related": [{ "at": "n: int32", "start": 219, "end": 227 }] }
+          ]
+        },
+        {
+          "name": "function-hands-demand-callers-4",
+          "source": [
+            "import { Copyable, copy, move } from \"tsonic/core\";",
+            "class V implements Copyable { v: borrow<int32, x>; constructor(x: int32) { this.v = x; } }",
+            "@reference",
+            "class Box { i: V; constructor(i: owned<V>) { this.i = move(i); } }",
+            "function store(v: owned<V>): V { new Box(copy(v)); return move(v); }",
+            "function a(v: owned<V>, n: int32): origins<V, v> { if (n === 0) { return store(move(v)); } return b(move(v), n - 1); }",
+            "function b(v: owned<V>, n: int32): origins<V, v> { return a(move(v), n); }",
+            "function f(n: int32): void { b(new V(n), 3); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ORIGIN02", "at": "new V(n)", "start": 515, "end": 523, "related": [{ "at": "n: int32", "start": 495, "end": 503 }] }
+          ]
+        },
+        {
+          "name": "function-hands-demand-callers-5",
+          "source": [
+            "import { Copyable, move } from \"tsonic/core\";",
+            "class V implements Copyable { v: borrow<int32, x>; constructor(x: int32) { this.v = x; } }",
+            "function pass(v: owned<V>): V { return move(v); }",
+            "function f(n: int32): V { return pass(new V(n)); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a function can keep a view that it only reads",
+      "cases": [
+        {
+          "name": "function-can-keep-view-only-1",
+          "source": [
+            "import { Copyable, copy, move } from \"tsonic/core\";",
+            "class V implements Copyable { v: borrow<int32, x>; constructor(x: int32) { this.v = x; } }",
+            "@reference",
+            "class Box { i: V; constructor(i: owned<V>) { this.i = move(i); } }",
+            "function s(v: V): Box { return new Box(copy(v)); }",
+            "function f(): void { let n = 1; const v = new V(n); s(v); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ORIGIN02", "at": "v", "start": 326, "end": 327, "related": [{ "at": "let n = 1;", "start": 293, "end": 303 }] }
+          ]
+        },
+        {
+          "name": "function-can-keep-view-only-2",
+          "source": [
+            "import { Copyable, copy } from \"tsonic/core\";",
+            "class V implements Copyable { v: borrow<int32, x>; constructor(x: int32) { this.v = x; } }",
+            "function s(v: V): V { return copy(v); }",
+            "function f(n: int32): void { const v = new V(n); s(v); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a function value keeps what its result does not name",
+      "cases": [
+        {
+          "name": "function-value-keeps-result-does-1",
+          "source": [
+            "import { Copyable } from \"tsonic/core\";",
+            "class V implements Copyable { v: borrow<int32, x>; constructor(x: int32) { this.v = x; } }",
+            "function f(k: (v: owned<V>) => void, n: int32): void { k(new V(n)); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ORIGIN02", "at": "new V(n)", "start": 188, "end": 196, "related": [{ "at": "n: int32", "start": 168, "end": 176 }] }
+          ]
+        },
+        {
+          "name": "function-value-keeps-result-does-2",
+          "source": [
+            "import { Copyable } from \"tsonic/core\";",
+            "class V implements Copyable { v: borrow<int32, x>; constructor(x: int32) { this.v = x; } }",
+            "function f(k: (v: V) => void, n: int32): void { const v = new V(n); k(v); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "function-value-keeps-result-does-3",
+          "source": [
+            "import { Copyable } from \"tsonic/core\";",
+            "class V implements Copyable { v: borrow<int32, x>; constructor(x: int32) { this.v = x; } }",
+            "function f(k: (v: owned<V>) => V, n: int32): void { k(new V(n)); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "function-value-keeps-result-does-4",
+          "source": [
+            "function f(k: (n: owned<int32>) => void): void { k(1); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a function that keeps an input is not a function that returns it",
+      "cases": [
+        {
+          "name": "function-keeps-input-not-function-1",
+          "source": [
+            "import { Copyable, copy, move } from \"tsonic/core\";",
+            "class V implements Copyable { v: borrow<int32, x>; constructor(x: int32) { this.v = x; } }",
+            "@reference",
+            "class Box { i: V; constructor(i: owned<V>) { this.i = move(i); } }",
+            "function store(v: owned<V>): V { new Box(copy(v)); return move(v); }",
+            "function f(): void { const k: (v: owned<V>) => V = store; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ORIGIN02","at":"store","start":341,"end":346,"related":[{"at":"v: owned<V>","start":236,"end":247}]}
+          ]
+        },
+        {
+          "name": "function-keeps-input-not-function-2",
+          "source": [
+            "import { Copyable, move } from \"tsonic/core\";",
+            "class V implements Copyable { v: borrow<int32, x>; constructor(x: int32) { this.v = x; } }",
+            "function pass(v: owned<V>): V { return move(v); }",
+            "function f(): void { const k: (v: owned<V>) => V = pass; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "function-keeps-input-not-function-3",
+          "source": [
+            "import { Copyable, copy, move } from \"tsonic/core\";",
+            "class V implements Copyable { v: borrow<int32, x>; constructor(x: int32) { this.v = x; } }",
+            "@reference",
+            "class Box { i: V; constructor(i: owned<V>) { this.i = move(i); } }",
+            "function store(v: owned<V>): V { new Box(copy(v)); return move(v); }",
+            "function f(): void { const k: (v: owned<V>) => V = (v) => store(move(v)); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ORIGIN02","at":"(v) => store(move(v))","start":341,"end":362,"related":[{"at":"v","start":342,"end":343}]}
+          ]
+        },
+        {
+          "name": "function-keeps-input-not-function-4",
+          "source": [
+            "import { Copyable, move } from \"tsonic/core\";",
+            "class V implements Copyable { v: borrow<int32, x>; constructor(x: int32) { this.v = x; } }",
+            "function pass(v: owned<V>): V { return move(v); }",
+            "function f(): void { const k: (v: owned<V>) => V = (v) => pass(move(v)); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a mutex keeps its content",
+      "cases": [
+        {
+          "name": "mutex-keeps-content-1",
+          "source": [
+            "import { Copyable } from \"tsonic/core\";",
+            "import { Mutex } from \"tsonic/resources\";",
+            "class V implements Copyable { v: borrow<int32, x>; constructor(x: int32) { this.v = x; } }",
+            "function f(n: int32): void { new Mutex<V>(new V(n)); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ORIGIN02", "at": "new V(n)", "start": 215, "end": 223, "related": [{ "at": "n: int32", "start": 184, "end": 192 }] }
+          ]
+        },
+        {
+          "name": "mutex-keeps-content-2",
+          "source": [
+            "import { Copyable, move } from \"tsonic/core\";",
+            "import { Mutex } from \"tsonic/resources\";",
+            "class V implements Copyable { v: borrow<int32, x>; constructor(x: int32) { this.v = x; } }",
+            "function f(v: owned<V>): void { new Mutex<V>(move(v)); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "mutex-keeps-content-3",
+          "source": [
+            "import { Mutex } from \"tsonic/resources\";",
+            "function f(): void { new Mutex<int32>(1); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

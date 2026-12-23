@@ -1,0 +1,126 @@
+import { chargeCandidate } from "../diagnostics/dimensions.js";
+import type { Reports } from "../diagnostics/reports.js";
+import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, type List, rowAt, rowCount } from "../platform/list.js";
+import { CallableHeader } from "../signatures/publication.js";
+import type { NodeId } from "../syntax/node.js";
+import type { Span } from "../source/span.js";
+import { kindInterface, kindNominal, kindUnion, kindVariable } from "../types/domains.js";
+import type { TypeId } from "../types/type-rows.js";
+import type { TypedRows } from "./body.js";
+import type { Context } from "./context.js";
+import { type ExpressionId, Faulty, Shown, type TypedExpression } from "./expressions.js";
+import { Requirement } from "./targets.js";
+
+export class Receiver implements ImplicitlyCopyable {
+    readonly id: ExpressionId;
+    readonly type: TypeId;
+    readonly requirement: Requirement | null;
+
+    constructor(id: ExpressionId, type: TypeId, requirement: Requirement | null) {
+        this.requirement = requirement;
+        this.id = id;
+        this.type = type;
+    }
+}
+
+export class BoundFamily implements ImplicitlyCopyable {
+    private readonly id: ExpressionId;
+    private readonly type: TypeId;
+    private readonly first: uint32;
+    private readonly width: uint32;
+
+    constructor(id: ExpressionId, type: TypeId, first: uint32, width: uint32) {
+        this.id = id;
+        this.type = type;
+        this.first = first;
+        this.width = width;
+    }
+
+    count(): uint32 { return this.width; }
+
+    at(rows: List<Requirement>, index: uint32): Receiver {
+        return new Receiver(this.id, this.type, rowAt(rows, this.first + index));
+    }
+}
+
+// Keep the proving head even if two bounds project the same signature.
+export function requiredMembers(context: Context, receiver: Receiver, name: NodeId,
+    rows: mut<List<Requirement>>, reports: mut<Reports>): BoundFamily | null {
+    const type = receiver.type;
+    if (!context.headers.types().kind(type).same(kindVariable)) return null;
+    const first = rowCount(rows);
+    const count = context.headers.claimCount(type);
+    if (!reports.admitWork(chargeCandidate, count, context.bindings.syntax().span(name))) return null;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const bound = context.headers.claim(type, i);
+        const member = context.bindings.instanceMember(bound.environment.owner, name);
+        if (member === null) continue;
+        const signature = context.headers.requirement(bound.head, member);
+        if (signature === null) throw new Error("Missing projected interface requirement");
+        appendRow(rows, new Requirement(bound.head, member, signature));
+    }
+    const width = rowCount(rows) - first;
+    return width === 0 ? null : new BoundFamily(receiver.id, type, first, width);
+}
+
+export function requiredHeader(context: Context, requirement: Requirement, header: CallableHeader): CallableHeader {
+    const signature = requirement.signature;
+    return new CallableHeader(signature, header.receiver, context.headers.types().resultType(signature), null);
+}
+
+// The interface that a destination shows, and what proves it.
+class Fit implements ImplicitlyCopyable {
+    readonly seen: TypeId;
+    readonly head: NodeId;
+
+    constructor(seen: TypeId, head: NodeId) {
+        this.seen = seen;
+        this.head = head;
+    }
+}
+
+function concrete(context: Context, type: TypeId): boolean {
+    const kind = context.headers.types().kind(type);
+    return kind.same(kindNominal) || kind.same(kindVariable);
+}
+
+// The only interface of the destination that the type fits. Null if the destination has the type itself.
+function interfaceOf(context: mut<Context>, to: TypeId, from: TypeId, site: Span, reports: mut<Reports>): Fit | null {
+    if (!concrete(context, from)) return null;
+    const union = context.headers.types().kind(to).same(kindUnion);
+    const count: uint32 = union ? context.headers.types().alternativeCount(to) : 1;
+    let found: Fit | null = null;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const arm = union ? context.headers.types().alternative(to, i) : to;
+        if (arm.same(from)) return null;
+        if (!context.headers.types().kind(arm).same(kindInterface)) continue;
+        const head = context.headers.shows(from, arm, site, reports);
+        if (reports.stopped()) return null;
+        if (head === null) continue;
+        if (found !== null) return null;
+        found = new Fit(arm, head);
+    }
+    return found;
+}
+
+export function converts(context: mut<Context>, to: TypeId, from: TypeId, site: Span, reports: mut<Reports>): boolean {
+    return interfaceOf(context, to, from, site, reports) !== null;
+}
+
+// The value as this destination holds it. A value that is not converted keeps its row.
+export function shown(context: mut<Context>, rows: mut<TypedRows>, to: TypeId, id: ExpressionId, reports: mut<Reports>): ExpressionId {
+    const value: TypedExpression = rows.expressions.at(id);
+    if (is<Faulty>(value.meaning)) return id;
+    const site = context.bindings.syntax().span(value.node);
+    const fit = interfaceOf(context, to, value.type, site, reports);
+    return fit === null ? id : rows.expression(value.node, fit.seen, new Shown(id, fit.head));
+}
+
+// Whether an argument of a class says nothing about the parameter.
+export function silent(context: mut<Context>, to: TypeId, from: TypeId, site: Span, reports: mut<Reports>): boolean {
+    if (!concrete(context, from)) return false;
+    const types = context.headers.types();
+    if (types.kind(to).same(kindInterface)) return true;
+    return types.kind(to).same(kindUnion) && converts(context, to, from, site, reports);
+}

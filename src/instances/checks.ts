@@ -1,0 +1,136 @@
+import type { Arena } from "../base/arena.js";
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
+import type { BodyRows } from "../core/body.js";
+import { ArrayBuild } from "../core/build.js";
+import { Call } from "../core/call.js";
+import { type Constant } from "../core/constant.js";
+import { type ExternalId, ExternalKey } from "../core/key.js";
+import type { Origin } from "../core/origin.js";
+import { Arithmetic, Bound, Convert, Test, Unary } from "../core/compute.js";
+import type { OperationRow } from "../core/operation.js";
+import { issueCALL02, issueINDEX01, issueNUM04, issueUNSAFE03 } from "../diagnostics/codes.js";
+import { Finding } from "../diagnostics/finding.js";
+import type { Reports } from "../diagnostics/reports.js";
+import { appendRow, createList } from "../platform/list.js";
+import { Error, is, move, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import type { Span } from "../source/span.js";
+import type { Types } from "../types/formation.js";
+import { partition } from "../types/patterns.js";
+import type { TypeRow } from "../types/type-rows.js";
+import { type InvalidShift, Numbers } from "./numbers.js";
+import type { Relocation } from "./relocate.js";
+
+export class Locations implements ImplicitlyCopyable {
+    readonly primary: Span;
+    readonly related: Span;
+
+    constructor(primary: Span, related: Span) {
+        this.primary = primary;
+        this.related = related;
+    }
+}
+
+export interface Sites {
+    shift(origin: Origin): Locations;
+    index(origin: Origin): Locations;
+    array(origin: Origin): Span;
+    excludes(target: ExternalId, input: uint32): boolean;
+    input(origin: Origin, target: ExternalId, position: uint32): Locations;
+}
+
+export class Dimensions {
+    readonly constants: borrow<Arena<Constant>, constants>;
+    private readonly sites: borrow<Sites, sites>;
+    readonly site: Span;
+
+    constructor(constants: Arena<Constant>, sites: Sites, site: Span) {
+        this.constants = constants;
+        this.sites = sites;
+        this.site = site;
+    }
+
+    shift(count: InvalidShift, origin: Origin, reports: mut<Reports>): void {
+        const sites = this.sites.shift(origin);
+        reports.report(Finding.difference(issueNUM04, sites.primary, sites.related, count.width - 1, count.count));
+    }
+
+    bound(index: uint32, size: uint32, origin: Origin, reports: mut<Reports>): void {
+        const sites = this.sites.index(origin);
+        reports.report(Finding.difference(issueINDEX01, sites.primary, sites.related, size, index));
+    }
+
+    // A number that a contract excludes.
+    external(types: Types, map: Relocation, numbers: Numbers, row: OperationRow, reports: mut<Reports>): boolean {
+        const op = row.operation;
+        if (!is<Call>(op)) return true;
+        const target = op.target;
+        if (!is<Id<ExternalKey>>(target)) return true;
+        let valid = true;
+        for (let i: uint32 = 0; i < op.inputs.count; i += 1) {
+            if (!this.sites.excludes(target, i) || !numbers.least(types, map, op, i)) continue;
+            const sites = this.sites.input(row.origin, target, i);
+            reports.report(Finding.plain(issueUNSAFE03, sites.primary, sites.related));
+            valid = false;
+        }
+        return valid;
+    }
+
+    array(types: Types, map: Relocation, op: ArrayBuild, origin: Origin, reports: mut<Reports>): boolean {
+        if (!types.open(op.type)) return true;
+        const size = types.size(types.extent(map.type(op.type)));
+        if (size === null) throw new Error("Open array length");
+        if (size === op.elements.count) return true;
+        const site = this.sites.array(origin);
+        reports.report(Finding.difference(issueCALL02, site, null, size, op.elements.count));
+        return false;
+    }
+}
+
+// The open partition says what could match. Only the applied pattern decides what does match.
+export function checks(types: mut<Types>, rows: BodyRows, map: mut<Relocation>, dimensions: Dimensions,
+    reports: mut<Reports>): boolean {
+    const first = reports.findingCount();
+    const site = dimensions.site;
+    let valid = true;
+    let numbers = new Numbers(dimensions.constants, rows);
+    for (let i: uint32 = 0; i < rows.operations.count(); i += 1) {
+        if (reports.stopped()) return false;
+        const row = rows.operations.at(new Id<OperationRow>(i));
+        const op = row.operation;
+        if (is<Arithmetic>(op)) {
+            const issue = numbers.pair(types, map, op, i);
+            if (issue !== null) {
+                dimensions.shift(issue, row.origin, reports);
+                valid = false;
+            }
+        } else if (is<Unary | Convert>(op)) numbers.single(types, map, op, i);
+        else if (is<Bound>(op)) {
+            const index = numbers.value(types, map, op.index);
+            const size = numbers.value(types, map, op.length);
+            if (index === null || size === null) continue;
+            if (index.low < size.low) map.prove(i);
+            else {
+                dimensions.bound(index.low, size.low, row.origin, reports);
+                valid = false;
+            }
+        }
+        if (is<ArrayBuild>(op) && !dimensions.array(types, map, op, row.origin, reports)) valid = false;
+        if (!dimensions.external(types, map, numbers, row, reports)) valid = false;
+        if (!is<Test>(op)) continue;
+        const source = map.type(rows.places.at(op.place).type);
+        let arms = new IdList<TypeRow>();
+        for (let j: uint32 = 0; j < op.arms.count; j += 1) arms.append(map.type(rows.pool.at(op.arms, j)));
+        const pattern = arms.count() === 1 ? arms.at(0) : types.union(arms, reports, site);
+        if (pattern === null) return false;
+        const split = partition(types, source, pattern, reports, site);
+        if (split === null) return false;
+        map.matches.insert(op.result.position, 0, split.matched.position);
+    }
+    if (!valid && !reports.stopped()) {
+        let requests = createList<Span>();
+        appendRow(requests, site);
+        reports.attachRequests(first, move(requests));
+    }
+    return valid;
+}

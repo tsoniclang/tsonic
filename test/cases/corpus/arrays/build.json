@@ -1,0 +1,285 @@
+{
+  "rules": [
+    {
+      "rule": "empty and zero-filled fixed arrays use only their declared element rules",
+      "cases": [
+        {
+          "name": "empty-zero-filled-fixed-arrays",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function empty():void { new FixedArray<Fin<0>, 0>(); }function numbers():void { new FixedArray<uint32, 65536>(); }function flags():void { new FixedArray<boolean, 3>(); }function nullable():void { new FixedArray<int32 | null, 2>(); }export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "explicit construction returns the exact checked array to a typed function",
+      "cases": [
+        {
+          "name": "explicit-construction-returns-exact-checked",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function take(value:FixedArray<uint32, 2>):void {}function forward():void { take(new FixedArray<uint32, 2>(1, 4294967295)); }export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "fixed array construction refuses invalid defaults, counts, elements and calls",
+      "cases": [
+        {
+          "name": "fixed-array-construction-refuses-invalid-1",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function bad(value:int32):void{new FixedArray<Fin<4>,1>();}export function main(): void {}",
+          "refused": [
+            { "code": "CALL02", "at": "new FixedArray<Fin<4>,1>()", "start": 81, "end": 107, "related": [{ "at": "FixedArray<Fin<4>,1>", "start": 85, "end": 105 }] }
+          ]
+        },
+        {
+          "name": "fixed-array-construction-refuses-invalid-2",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function bad(value:int32):void{new FixedArray<Fin<0>,2>();}export function main(): void {}",
+          "refused": [
+            { "code": "CALL02", "at": "new FixedArray<Fin<0>,2>()", "start": 81, "end": 107, "related": [{ "at": "FixedArray<Fin<0>,2>", "start": 85, "end": 105 }] }
+          ]
+        },
+        {
+          "name": "fixed-array-construction-refuses-invalid-3",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function bad(value:int32):void{new FixedArray<uint32,2>(1);}export function main(): void {}",
+          "refused": [
+            { "code": "CALL02", "at": "new FixedArray<uint32,2>(1)", "start": 81, "end": 108, "related": [{ "at": "FixedArray<uint32,2>", "start": 85, "end": 105 }] }
+          ]
+        },
+        {
+          "name": "fixed-array-construction-refuses-invalid-4",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function bad(value:int32):void{new FixedArray<uint32,1>(1,2);}export function main(): void {}",
+          "refused": [
+            { "code": "CALL02", "at": "new FixedArray<uint32,1>(1,2)", "start": 81, "end": 110, "related": [{ "at": "FixedArray<uint32,1>", "start": 85, "end": 105 }] }
+          ]
+        },
+        {
+          "name": "fixed-array-construction-refuses-invalid-5",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function bad(value:int32):void{new FixedArray<uint32,0>(1);}export function main(): void {}",
+          "refused": [
+            { "code": "CALL02", "at": "new FixedArray<uint32,0>(1)", "start": 81, "end": 108, "related": [{ "at": "FixedArray<uint32,0>", "start": 85, "end": 105 }] }
+          ]
+        },
+        {
+          "name": "fixed-array-construction-refuses-invalid-6",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function bad(value:int32):void{new FixedArray<uint32,1>(value);}export function main(): void {}",
+          "refused": [
+            { "code": "CALL03", "at": "value", "start": 106, "end": 111, "related": [{ "at": "FixedArray<uint32,1>", "start": 85, "end": 105 }] }
+          ]
+        },
+        {
+          "name": "fixed-array-construction-refuses-invalid-7",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function bad(value:int32):void{new FixedArray<uint32,2>(1,-1);}export function main(): void {}",
+          "refused": [{ "code": "NUM01", "at": "-1", "start": 108, "end": 110 }]
+        },
+        {
+          "name": "fixed-array-construction-refuses-invalid-8",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function bad(value:int32):void{new FixedArray<void,0>();}export function main(): void {}",
+          "refused": [{ "code": "SIG01", "at": "void", "start": 96, "end": 100 }]
+        },
+        {
+          "name": "fixed-array-construction-refuses-invalid-9",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function bad(value:int32):void{new FixedArray<uint32>();}export function main(): void {}",
+          "refused": [{ "code": "SIG03", "at": "FixedArray<uint32>", "start": 85, "end": 103 }]
+        },
+        {
+          "name": "fixed-array-construction-refuses-invalid-10",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function bad(value:int32):void{new FixedArray<uint32,4294967296>();}export function main(): void {}",
+          "refused": [{ "code": "KIND03", "at": "4294967296", "start": 103, "end": 113 }]
+        },
+        {
+          "name": "fixed-array-construction-refuses-invalid-11",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function bad(value:int32):void{FixedArray<uint32,1>(1);}export function main(): void {}",
+          "refused": [
+            { "code": "BODY05", "at": "FixedArray", "start": 81, "end": 91 },
+            { "code": "SIG03", "at": "<uint32,1>", "start": 91, "end": 101, "related": [{ "at": "FixedArray", "start": 81, "end": 91 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "factory and array dimensions use the selected lexical value even beside a same-spelled type",
+      "cases": [
+        {
+          "name": "factory-array-dimensions-use-selected-1",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";type Width=boolean;function run():void{new FixedArray<Width,Width>(true,false);const local:uint32=2;new FixedArray<Fin<local>|null,local>(Fin.from<Width>(1),Fin.from<local>(2));}const Width:uint32=size();function size():uint32{return 2;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "factory-array-dimensions-use-selected-2",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function run(width:uint32):void{new FixedArray<boolean,width>();}export function main(): void {}",
+          "refused": [{ "code": "KIND03", "at": "width", "start": 105, "end": 110 }]
+        }
+      ]
+    },
+    {
+      "rule": "only length is decided at specialization; an open element supplies no copy or default",
+      "cases": [
+        {
+          "name": "only-length-decided-at-specialization-1",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function build<N extends comptime<uint32>>():void{new FixedArray<string,N>();}function run():void{build<0>();}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "only-length-decided-at-specialization-2",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function build<N extends comptime<uint32>>():void{new FixedArray<string,N>();}function run():void{build<1>();}export function main(): void {}",
+          "refused": [
+            { "code": "CALL02", "at": "new FixedArray<string,N>()", "start": 100, "end": 126, "expected": 1, "actual": 0, "related": [{ "at": "build<1>()", "start": 148, "end": 158 }] }
+          ]
+        },
+        {
+          "name": "only-length-decided-at-specialization-3",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function build<N extends comptime<uint32>>():void{new FixedArray<int32,N>(1,2);}function run():void{build<2>();}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "only-length-decided-at-specialization-4",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function build<N extends comptime<uint32>>():void{new FixedArray<int32,N>(1,2);}function run():void{build<0>();}export function main(): void {}",
+          "refused": [
+            { "code": "CALL02", "at": "new FixedArray<int32,N>(1,2)", "start": 100, "end": 128, "expected": 0, "actual": 2, "related": [{ "at": "build<0>()", "start": 150, "end": 160 }] }
+          ]
+        },
+        {
+          "name": "only-length-decided-at-specialization-5",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function build<N extends comptime<uint32>>():void{new FixedArray<uint32,N>(false);}export function main(): void {}",
+          "refused": [
+            { "code": "CALL03", "at": "false", "start": 125, "end": 130, "related": [{ "at": "FixedArray<uint32,N>", "start": 104, "end": 124 }] }
+          ]
+        },
+        {
+          "name": "only-length-decided-at-specialization-6",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function build<T,N extends comptime<uint32>>(value:T):void{new FixedArray<T,N>(value);}export function main(): void {}",
+          "refused": [
+            { "code": "BODY04", "at": "value", "start": 129, "end": 134, "related": [{ "at": "value:T", "start": 95, "end": 102 }] }
+          ]
+        },
+        {
+          "name": "only-length-decided-at-specialization-7",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function build<T,N extends comptime<uint32>>():void{new FixedArray<T,N>();}function run():void{build<string,0>();}export function main(): void {}",
+          "refused": [
+            { "code": "FINISH02", "at": "new FixedArray<T,N>()", "start": 102, "end": 123, "related": [{ "at": "new FixedArray<T,N>()", "start": 102, "end": 123 }] }
+          ]
+        },
+        {
+          "name": "only-length-decided-at-specialization-8",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function build<T,N extends comptime<uint32>>():FixedArray<T,N>{return new FixedArray<T,N>();}function run():void{build<string,0>();}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "only-length-decided-at-specialization-9",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function build<T,N extends comptime<uint32>>():FixedArray<T,N>{return new FixedArray<T,N>();}function run():void{build<int32,1>();}export function main(): void {}",
+          "refused": [
+            { "code": "CALL02", "at": "new FixedArray<T,N>()", "start": 120, "end": 141, "related": [{ "at": "build<int32,1>()", "start": 163, "end": 179 }] }
+          ]
+        },
+        {
+          "name": "only-length-decided-at-specialization-10",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function build<T,N extends comptime<uint32>>():FixedArray<T,N>{return new FixedArray<T,N>();}function run():void{build<void,0>();}export function main(): void {}",
+          "refused": [{ "code": "SIG01", "at": "void", "start": 169, "end": 173 }]
+        }
+      ]
+    },
+    {
+      "rule": "each explicit element transfers its value and respects an earlier exclusive argument",
+      "cases": [
+        {
+          "name": "each-explicit-element-transfers-value-1",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";class Item{}function build():void{let item=new Item();new FixedArray<Item,1>(move(item));}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-explicit-element-transfers-value-2",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";class Item{}function build():void{let item=new Item();new FixedArray<Item,1>(item);}export function main(): void {}",
+          "refused": [{ "code": "BODY04", "at": "item", "start": 127, "end": 131, "related": [{ "at": "item", "start": 88, "end": 92 }] }]
+        },
+        {
+          "name": "each-explicit-element-transfers-value-3",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function touch(first:mut<uint32>,second:FixedArray<uint32,1>):void{}function run(value:mut<uint32>):void{touch(value,new FixedArray<uint32,1>(1));}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-explicit-element-transfers-value-4",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function touch(first:mut<uint32>,second:FixedArray<uint32,1>):void{}function run(value:mut<uint32>):void{touch(value,new FixedArray<uint32,1>(value));}export function main(): void {}",
+          "refused": [
+            { "code": "ACCESS03", "at": "value", "start": 192, "end": 197, "related": [{ "at": "value", "start": 161, "end": 166 }] }
+          ]
+        },
+        {
+          "name": "zero-filled-and-explicit-elements",
+          "source": [
+            "import{FixedArray}from \"tsonic/collections\";",
+            "export function zeros(i:uint32):uint32{const a=new FixedArray<uint32,4>();return a[i];}",
+            "export function flags(i:uint32):boolean{const a=new FixedArray<boolean,3>();return a[i];}",
+            "export function given(i:uint32):uint32{const a=new FixedArray<uint32,2>(1,4294967295);return a[i];}"
+          ],
+          "library": true,
+          "accepted": ["zeros", "flags", "given"],
+          "calls": [
+            { "call": "zeros", "with": [3], "gives": 0 },
+            { "call": "zeros", "with": [4], "throws": "Bounds" },
+            { "call": "flags", "with": [2], "gives": false },
+            { "call": "given", "with": [0], "gives": 1 },
+            { "call": "given", "with": [1], "gives": 4294967295 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "array construction and a selected owning formal copy the element, never the array",
+      "cases": [
+        {
+          "name": "array-construction-selected-owning-formal-1",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function take(first:owned<int32>,next:mut<int32>):void{}function run(flag:boolean,a:mut<FixedArray<int32,2>>,b:mut<FixedArray<int32,2>>):void{take((flag?a:b)[0],a[0]);new FixedArray<int32,1>(a[0]);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "array-construction-selected-owning-formal-2",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";class Token{}function take(t:owned<Token>):void{}function run(a:FixedArray<Token,1>):void{take(a[0]);}export function main(): void {}",
+          "refused": [{ "code": "BODY04", "at": "a[0]", "start": 145, "end": 149, "related": [{ "at": "a", "start": 145, "end": 146 }] }]
+        },
+        {
+          "name": "array-construction-selected-owning-formal-3",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";class Token{}function take(t:owned<Token>):void{}function run(a:FixedArray<Token,1>):void{new FixedArray<Token,1>(a[0]);}export function main(): void {}",
+          "refused": [{ "code": "BODY04", "at": "a[0]", "start": 164, "end": 168, "related": [{ "at": "a", "start": 164, "end": 165 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "choice indexing protects the possible bases, then only the selected cell through return",
+      "cases": [
+        {
+          "name": "choice-indexing-protects-possible-bases-1",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function edit(v:mut<FixedArray<int32,2>>):uint32{return 0;}function take(first:int32,next:mut<int32>):void{}function run(flag:boolean,x:mut<FixedArray<int32,2>>,y:mut<FixedArray<int32,2>>):void{take((flag?x:y)[1],x[0]);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "choice-indexing-protects-possible-bases-2",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function edit(v:mut<FixedArray<int32,2>>):uint32{return 0;}function take(first:int32,next:mut<int32>):void{}function run(flag:boolean,x:mut<FixedArray<int32,2>>,y:mut<FixedArray<int32,2>>):void{take((false?x:y)[edit(x)],x[0]);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "choice-indexing-protects-possible-bases-3",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function edit(v:mut<FixedArray<int32,2>>):uint32{return 0;}function take(first:int32,next:mut<int32>):void{}function run(flag:boolean,x:mut<FixedArray<int32,2>>,y:mut<FixedArray<int32,2>>):void{take((flag?x:y)[0],x[0]);}export function main(): void {}",
+          "refused": [{ "code": "ACCESS03", "at": "x[0]", "start": 263, "end": 267, "related": [{ "at": "x", "start": 255, "end": 256 }] }]
+        },
+        {
+          "name": "choice-indexing-protects-possible-bases-4",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function edit(v:mut<FixedArray<int32,2>>):uint32{return 0;}function take(first:int32,next:mut<int32>):void{}function run(flag:boolean,x:mut<FixedArray<int32,2>>,y:mut<FixedArray<int32,2>>):void{take((flag?x:y)[edit(x)],y[0]);}export function main(): void {}",
+          "refused": [
+            { "code": "ACCESS03", "at": "x", "start": 265, "end": 266, "related": [{ "at": "x", "start": 255, "end": 256 }] },
+            { "code": "ACCESS03", "at": "y[0]", "start": 269, "end": 273, "related": [{ "at": "y", "start": 257, "end": 258 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an enormous zero-fill is a single operation; all lower work cuts remain terminal",
+      "cases": [
+        {
+          "name": "enormous-zero-fill-single-operation",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function sizes(input:uint32):void{new FixedArray<uint32,4294967295>();new FixedArray<Fin<4>|null,2>(Fin.from<4>(input),null);}export function main(): void {}",
+          "cuts": ["work"],
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

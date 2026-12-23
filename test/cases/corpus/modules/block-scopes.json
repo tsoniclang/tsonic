@@ -1,0 +1,94 @@
+{
+  "rules": [
+    {
+      "rule": "a later enclosing declaration is not a duplicate in an earlier nested block or loop",
+      "cases": [
+        {
+          "name": "later-enclosing-declaration-not-duplicate-1",
+          "source": [
+            "const answer=inspect<4>();function inspect<Count extends comptime<uint32>>():uint32 {",
+            "        let total:uint32=0;",
+            "        {",
+            "            {const Count:uint32=1;total+=Count;}",
+            "            for(let Count:uint32=1; Count<3; Count+=1){total+=Count;}",
+            "            const Count:uint32=2;",
+            "            total+=Count;",
+            "        }",
+            "        return total+Count;",
+            "    }export function main(): void {}",
+            "export function readAnswer():uint32{return answer;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readAnswer"],
+          "calls": [{ "call": "readAnswer", "gives": 10 }]
+        },
+        {
+          "name": "later-enclosing-declaration-not-duplicate-2",
+          "source": "function inspect():void{{const size=1;const size=2;}const size=3;}export function main(): void {}",
+          "refused": [{ "code": "BIND01", "at": "size", "start": 44, "end": 48, "related": [{ "at": "size", "start": 31, "end": 35 }] }]
+        },
+        {
+          "name": "later-enclosing-declaration-not-duplicate-3",
+          "source": "function inspect():void{{size;}const size=3;}export function main(): void {}",
+          "refused": [{ "code": "LOCAL01", "at": "size", "start": 25, "end": 29, "related": [{ "at": "size", "start": 37, "end": 41 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "two sibling lexical blocks have different fallthroughs, terminals and checked scope identities",
+      "cases": [
+        {
+          "name": "two-sibling-lexical-blocks-have",
+          "source": "function read(flag:boolean):void{{if(flag)return;} {return;} {false;}}export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "branches close before their enclosing block, and child blocks before the next branch",
+      "cases": [
+        {
+          "name": "branches-close-before-their-enclosing",
+          "source": "function choose(flag:boolean):void{{if(flag){{return;}}else{}}if(false){}else{{}}}export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a return in thousands of nested blocks stops with the depth",
+      "cases": [
+        {
+          "name": "one-terminal-shared-by-deep",
+          "source": {
+            "parts": [
+              "export function main():void",
+              { "repeat": "{", "times": 8001 },
+              "return;",
+              { "repeat": "}", "times": 8001 }
+            ]
+          },
+          "limits": { "depth": 1000000 },
+          "limited": { "dimension": "depth" }
+        }
+      ]
+    },
+    {
+      "rule": "returns in thousands of nested scopes stop with the depth",
+      "cases": [
+        {
+          "name": "nested-scopes-see-contiguous-suffix",
+          "source": {
+            "parts": [
+              "function choose(flag:boolean):void{",
+              { "repeat": "{if(flag)return;", "times": 2000 },
+              { "repeat": "}", "times": 2001 },
+              "export function main(): void {}"
+            ]
+          },
+          "limits": { "depth": 1000000 },
+          "limited": { "dimension": "depth" }
+        }
+      ]
+    }
+  ]
+}

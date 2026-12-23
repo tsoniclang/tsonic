@@ -1,0 +1,144 @@
+import { Arena } from "../base/arena.js";
+import type { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
+import { ArmStep, FieldStep, PayloadStep, Place, type PlaceId, type Step, TargetStep } from "../core/place.js";
+import type { Slot, SlotId } from "../core/slot.js";
+import { is, move, type ImplicitlyCopyable, type mut } from "../platform/core.js";
+import type { TypedRows } from "../typing/body.js";
+import { Building, Element, Payload, Present, Projection, View, type ExpressionId, Read } from "../typing/expressions.js";
+import { building } from "./construction.js";
+import type { Frame } from "./frame.js";
+
+// The slot of the closure that stands for this place. A view is a use of the place below it.
+function captured(frame: Frame, rows: TypedRows, id: ExpressionId): SlotId | null {
+    if (!frame.encloses() || is<View>(rows.expressions.at(id).meaning)) return null;
+    const region = rows.places.at(id);
+    return region === null ? null : frame.captured(region);
+}
+
+export function rootOf(frame: Frame, rows: TypedRows, leaf: ExpressionId): ExpressionId {
+    let current = leaf;
+    while (true) {
+        if (captured(frame, rows, current) !== null) return current;
+        const part = rows.expressions.at(current).meaning;
+        if (is<Projection>(part)) current = part.base;
+        else if (is<Element>(part)) current = part.base;
+        else if (is<View>(part)) current = part.base;
+        else if (is<Payload>(part)) current = part.base;
+        else return current;
+    }
+}
+
+export function indexed(frame: Frame, rows: TypedRows, leaf: ExpressionId): boolean {
+    let current = leaf;
+    while (true) {
+        if (captured(frame, rows, current) !== null) return false;
+        const part = rows.expressions.at(current).meaning;
+        if (is<Projection>(part)) current = part.base;
+        else if (is<View>(part)) current = part.base;
+        else if (is<Payload>(part)) current = part.base;
+        else return is<Element>(part);
+    }
+}
+
+export function named(frame: Frame, rows: TypedRows, root: ExpressionId): SlotId | null {
+    const own = captured(frame, rows, root);
+    if (own !== null) return own;
+    const value = rows.expressions.at(root).meaning;
+    if (is<Read>(value)) return frame.slot(value.local);
+    return is<Building>(value) ? building(frame) : null;
+}
+
+export function through(frame: mut<Frame>, slot: SlotId): PlaceId {
+    const row: Slot = frame.builder.rows.slots.at(slot);
+    if (row.content.owned()) return frame.builder.place(slot);
+    const step = frame.builder.rows.steps.add(new TargetStep(row.type));
+    const path = frame.builder.rows.pool.single(step);
+    return frame.builder.rows.places.add(new Place(slot, path, row.type));
+}
+
+// Within one segment the syntax points towards the root. Emit the steps in the other direction.
+function append(frame: mut<Frame>, rows: TypedRows, path: mut<IdList<Step>>, leaf: ExpressionId, cell: boolean): void {
+    const first = path.count();
+    let current = leaf;
+    while (captured(frame, rows, current) === null) {
+        const row = rows.expressions.at(current);
+        const part = row.meaning;
+        if (is<View>(part)) {
+            if (!frame.admit(row.node)) return;
+            if (part.payload) path.append(frame.builder.rows.steps.add(new ArmStep(row.type)));
+            current = part.base;
+            continue;
+        }
+        if (is<Payload>(part)) {
+            if (!frame.admit(row.node)) return;
+            path.append(frame.builder.rows.steps.add(new PayloadStep(row.type)));
+            current = part.base;
+            continue;
+        }
+        if (is<Element>(part)) {
+            path.append(frame.index(current));
+            current = part.base;
+            continue;
+        }
+        if (is<Present>(part)) {
+            if (part.payload) path.append(frame.builder.rows.steps.add(new ArmStep(row.type)));
+            break;
+        }
+        if (!is<Projection>(part)) break;
+        if (!frame.admit(row.node)) return;
+        if ((!cell || !current.same(leaf)) && !part.rights.content.owned()) {
+            path.append(frame.builder.rows.steps.add(new TargetStep(row.type)));
+        }
+        path.append(frame.builder.rows.steps.add(new FieldStep(part.position, row.type)));
+        current = part.base;
+    }
+    path.reverseFrom(first);
+}
+
+function start(frame: mut<Frame>, root: SlotId): IdList<Step> {
+    let path = new IdList<Step>();
+    const slot: Slot = frame.builder.rows.slots.at(root);
+    if (!slot.content.owned()) path.append(frame.builder.rows.steps.add(new TargetStep(slot.type)));
+    return move(path);
+}
+
+export function projected(frame: mut<Frame>, rows: TypedRows, leaf: ExpressionId, root: SlotId, cell: boolean): PlaceId {
+    const row = rows.expressions.at(leaf);
+    const view = row.meaning;
+    if (!is<Projection | View | Present | Element | Payload>(view) || captured(frame, rows, leaf) !== null) return through(frame, root);
+    let type = row.type;
+    if (is<View>(view) && !view.payload) type = rows.expressions.at(view.base).type;
+    if (is<Present>(view) && !view.payload) type = rows.expressions.at(view.source).type;
+    let path = start(frame, root);
+    append(frame, rows, path, leaf, cell);
+    const steps = frame.builder.rows.pool.run(path);
+    return frame.builder.rows.places.add(new Place(root, steps, type));
+}
+
+// A projection of a conditional applies to the selected arm. Both arms share the remaining steps.
+export class Segment implements ImplicitlyCopyable {
+    readonly leaf: ExpressionId;
+    readonly next: Id<Segment> | null;
+
+    constructor(leaf: ExpressionId, next: Id<Segment> | null) {
+        this.leaf = leaf;
+        this.next = next;
+    }
+
+    place(frame: mut<Frame>, rows: TypedRows, root: SlotId, segments: Arena<Segment>): PlaceId {
+        if (this.next === null) return projected(frame, rows, this.leaf, root, false);
+        let path = start(frame, root);
+        let leaf = this.leaf;
+        append(frame, rows, path, leaf, false);
+        let next: Id<Segment> | null = this.next;
+        while (next !== null && !frame.stopped()) {
+            const suffix: Segment = segments.at(next);
+            leaf = suffix.leaf;
+            append(frame, rows, path, leaf, false);
+            next = suffix.next;
+        }
+        const steps = frame.builder.rows.pool.run(path);
+        return frame.builder.rows.places.add(new Place(root, steps, rows.expressions.at(leaf).type));
+    }
+}

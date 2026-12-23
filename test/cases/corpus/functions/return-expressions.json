@@ -1,0 +1,727 @@
+{
+  "rules": [
+    {
+      "rule": "explicit bare return differs from falling through, even with no returned value",
+      "cases": [
+        {
+          "name": "explicit-bare-return-differs-from-1",
+          "source": "export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "explicit-bare-return-differs-from-2",
+          "source": "export function main(): void { return; }",
+          "accepted": true
+        },
+        {
+          "name": "explicit-bare-return-differs-from-3",
+          "source": "export function main(): void { return }",
+          "accepted": true
+        },
+        {
+          "name": "explicit-bare-return-differs-from-4",
+          "source": [
+            "export function main(): void { return",
+            " }"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "explicit-bare-return-differs-from-5",
+          "source": [
+            "export function main(): void { return/*",
+            "*/ }"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "explicit-bare-return-differs-from-6",
+          "source": [
+            "export function main(): void { return\r",
+            "; }"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a split return is rejected at the expression starter before binding or result checking",
+      "cases": [
+        {
+          "name": "split-return-rejected-at-expression-1",
+          "source": [
+            "function bad():void {return",
+            "true;}export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN12", "at": "true", "start": 28, "end": 32 }]
+        },
+        {
+          "name": "split-return-rejected-at-expression-2",
+          "source": "function bad():void {return\rfalse;}export function main(): void {}",
+          "refused": [{ "code": "SYN12", "at": "false", "start": 28, "end": 33 }]
+        },
+        {
+          "name": "split-return-rejected-at-expression-3",
+          "source": [
+            "function bad():void {return\r",
+            "value;}export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN12", "at": "value", "start": 29, "end": 34 }]
+        },
+        {
+          "name": "split-return-rejected-at-expression-4",
+          "source": "function bad():void {return f();}export function main(): void {}",
+          "refused": [{ "code": "SYN12", "at": "f", "start": 28, "end": 29 }]
+        },
+        {
+          "name": "split-return-rejected-at-expression-5",
+          "source": "function bad():void {return x = 1;}export function main(): void {}",
+          "refused": [{ "code": "SYN12", "at": "x", "start": 28, "end": 29 }]
+        },
+        {
+          "name": "split-return-rejected-at-expression-6",
+          "source": [
+            "function bad():void {return/*",
+            "*/(value);}export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN12", "at": "(", "start": 32, "end": 33 }]
+        },
+        {
+          "name": "split-return-rejected-at-expression-7",
+          "source": [
+            "function bad():void {return // reason",
+            "  using();}export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN12", "at": "using", "start": 40, "end": 45 }]
+        },
+        {
+          "name": "split-return-rejected-at-expression-8",
+          "source": [
+            "function bad():void {return",
+            "'word';}export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN12", "at": "'word'", "start": 28, "end": 34 }]
+        },
+        {
+          "name": "split-return-rejected-at-expression-9",
+          "source": [
+            "function bad():void {return",
+            "42;}export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN12", "at": "42", "start": 28, "end": 30 }]
+        },
+        {
+          "name": "split-return-rejected-at-expression-10",
+          "source": [
+            "function bad():void {return",
+            "1.25;}export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN12", "at": "1.25", "start": 28, "end": 32 }]
+        },
+        {
+          "name": "split-return-rejected-at-expression-11",
+          "source": [
+            "function bad():void {return",
+            "null;}export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN12", "at": "null", "start": 28, "end": 32 }]
+        },
+        {
+          "name": "split-return-rejected-at-expression-12",
+          "source": [
+            "function bad():void {return",
+            "this.x;}export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN12", "at": "this", "start": 28, "end": 32 }]
+        },
+        {
+          "name": "split-return-rejected-at-expression-13",
+          "source": [
+            "function bad():void {return",
+            "new Box();}export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN12", "at": "new", "start": 28, "end": 31 }]
+        },
+        {
+          "name": "split-return-rejected-at-expression-14",
+          "source": [
+            "function bad():void {return",
+            "await f();}export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN12", "at": "await", "start": 28, "end": 33 }]
+        },
+        {
+          "name": "split-return-rejected-at-expression-15",
+          "source": [
+            "function bad():void {return",
+            "!x;}export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN12", "at": "!", "start": 28, "end": 29 }]
+        },
+        {
+          "name": "split-return-rejected-at-expression-16",
+          "source": [
+            "function bad():void {return",
+            "~x;}export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN12", "at": "~", "start": 28, "end": 29 }]
+        },
+        {
+          "name": "split-return-rejected-at-expression-17",
+          "source": [
+            "function bad():void {return",
+            "+1;}export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN12", "at": "+", "start": 28, "end": 29 }]
+        },
+        {
+          "name": "split-return-rejected-at-expression-18",
+          "source": [
+            "function bad():void {return",
+            "-1;}export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN12", "at": "-", "start": 28, "end": 29 }]
+        },
+        {
+          "name": "split-return-rejected-at-expression-19",
+          "source": [
+            "function bad():boolean {return",
+            "true;}export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN12", "at": "true", "start": 31, "end": 35 }]
+        },
+        {
+          "name": "split-return-rejected-at-expression-20",
+          "source": [
+            "function bad():boolean {return",
+            "true;}export function main(): void {}"
+          ],
+          "limits": { "diagnostics": 0 },
+          "limited": { "dimension": "diagnostics", "used": 0, "requested": "1" }
+        }
+      ]
+    },
+    {
+      "rule": "a return expression started on the same line can continue after a line break",
+      "cases": [
+        {
+          "name": "return-expression-started-on-same-1",
+          "source": [
+            "function read(x:int32):int32 {return (",
+            "  x + 1",
+            ")",
+            "}export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "return-expression-started-on-same-2",
+          "source": [
+            "function read(x:int32):int32 {return x",
+            "  + 1",
+            "}export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "return-expression-started-on-same-3",
+          "source": [
+            "function read(x:int32):int32 {return /* same line */ x",
+            "}export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "precedence, left associativity, and short-circuit roles are available without source reparsing",
+      "cases": [
+        {
+          "name": "precedence-left-associativity-short-circuit",
+          "source": "export function decide(flag: boolean, text: string): boolean {return !flag === false !== true || flag && (text === 'a\\u{1F640}');}export function main(): void {}",
+          "library": true,
+          "accepted": ["decide", "main"],
+          "calls": [
+            { "call": "decide", "with": [false, "b"], "gives": true },
+            { "call": "decide", "with": [true, "b"], "gives": false },
+            { "call": "decide", "with": [true, "a🙀"], "gives": true }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a choice uses its real result context, resolves parameter shadowing and injects only declared alternatives",
+      "cases": [
+        {
+          "name": "choice-uses-real-result-context-1",
+          "source": "type Answer = null | string | boolean;export function pick(flag:boolean, other:boolean, undefined:string):Answer {return flag ? (undefined) : other ? false : null}export function main(): void {}",
+          "library": true,
+          "accepted": ["pick", "main"],
+          "calls": [
+            { "call": "pick", "with": [true, true, "given"], "gives": "given" },
+            { "call": "pick", "with": [false, true, "given"], "gives": false },
+            { "call": "pick", "with": [false, false, "given"], "gives": null }
+          ]
+        },
+        {
+          "name": "choice-uses-real-result-context-2",
+          "source": "function absent():null {return undefined}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "choice-uses-real-result-context-3",
+          "source": "function widen(input:string | boolean):Answer {return input}type Answer = null | string | boolean;function pick(flag:boolean, other:boolean, undefined:string):Answer {return flag ? (undefined) : other ? false : null}export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a bare function value names its real executable target, without pretending it was invoked",
+      "cases": [
+        {
+          "name": "bare-function-value-names-real-1",
+          "source": "function factory(): () => string { return undefined; }function undefined():string {return 'ok'}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "bare-function-value-names-real-2",
+          "source": "function f<T>():void {}function factory():()=>void {return f;}export function main(): void {}",
+          "refused": [{ "code": "BODY05", "at": "f", "start": 59, "end": 60, "related": [{ "at": "f", "start": 9, "end": 10 }] }]
+        },
+        {
+          "name": "bare-function-value-names-real-3",
+          "source": "function f():void {}function f(x:string):void {}function factory():()=>void {return f;}export function main(): void {}",
+          "refused": [{ "code": "BODY05", "at": "f", "start": 84, "end": 85, "related": [{ "at": "f", "start": 9, "end": 10 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "unreachable statements and unchosen operands are checked, not silently dropped",
+      "cases": [
+        {
+          "name": "unreachable-statements-unchosen-operands-checked-1",
+          "source": "function bad():void {return true;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "true", "start": 28, "end": 32, "related": [{ "at": "void", "start": 15, "end": 19 }] }]
+        },
+        {
+          "name": "unreachable-statements-unchosen-operands-checked-2",
+          "source": "function bad():boolean {return;}export function main(): void {}",
+          "refused": [
+            { "code": "BODY02", "at": "return;", "start": 24, "end": 31, "related": [{ "at": "boolean", "start": 15, "end": 22 }] }
+          ]
+        },
+        {
+          "name": "unreachable-statements-unchosen-operands-checked-3",
+          "source": "function bad():boolean {return false;return 'other';}export function main(): void {}",
+          "refused": [
+            { "code": "BODY02", "at": "'other'", "start": 44, "end": 51, "related": [{ "at": "boolean", "start": 15, "end": 22 }] }
+          ]
+        },
+        {
+          "name": "unreachable-statements-unchosen-operands-checked-4",
+          "source": "function bad():boolean {return false && missing;}export function main(): void {}",
+          "refused": [{ "code": "BIND04", "at": "missing", "start": 40, "end": 47 }]
+        },
+        {
+          "name": "unreachable-statements-unchosen-operands-checked-5",
+          "source": "function bad():boolean {return false && 'x';}export function main(): void {}",
+          "refused": [{ "code": "BODY03", "at": "'x'", "start": 40, "end": 43 }]
+        },
+        {
+          "name": "unreachable-statements-unchosen-operands-checked-6",
+          "source": "function bad():boolean {return true ? true : missing;}export function main(): void {}",
+          "refused": [{ "code": "BIND04", "at": "missing", "start": 45, "end": 52 }]
+        },
+        {
+          "name": "unreachable-statements-unchosen-operands-checked-7",
+          "source": "function bad():string {return null ? 'y' : 'n';}export function main(): void {}",
+          "refused": [{ "code": "BODY03", "at": "null", "start": 30, "end": 34 }]
+        },
+        {
+          "name": "unreachable-statements-unchosen-operands-checked-8",
+          "source": "function bad():boolean {return !'text';}export function main(): void {}",
+          "refused": [{ "code": "BODY03", "at": "'text'", "start": 32, "end": 38 }]
+        },
+        {
+          "name": "unreachable-statements-unchosen-operands-checked-9",
+          "source": "function bad():boolean {return 'x' === true;}export function main(): void {}",
+          "refused": [{ "code": "BODY03", "at": "true", "start": 39, "end": 43, "related": [{ "at": "'x'", "start": 31, "end": 34 }] }]
+        },
+        {
+          "name": "unreachable-statements-unchosen-operands-checked-10",
+          "source": "function bad():boolean {return true ? false : 's';}export function main(): void {}",
+          "refused": [{ "code": "BODY03", "at": "'s'", "start": 46, "end": 49, "related": [{ "at": "false", "start": 38, "end": 43 }] }]
+        },
+        {
+          "name": "unreachable-statements-unchosen-operands-checked-11",
+          "source": "function bad<T>(x:T):T {return (x);}export function main(): void {}",
+          "refused": [{ "code": "BODY04", "at": "x", "start": 32, "end": 33, "related": [{ "at": "x:T", "start": 16, "end": 19 }] }]
+        },
+        {
+          "name": "unreachable-statements-unchosen-operands-checked-12",
+          "source": "function bad(x: boolean | string):string {return x;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 49, "end": 50, "related": [{ "at": "string", "start": 34, "end": 40 }] }]
+        },
+        {
+          "name": "unreachable-statements-unchosen-operands-checked-13",
+          "source": "function bad(x:string):boolean {return x === 's' 'other';}export function main(): void {}",
+          "refused": [{ "code": "SYN03", "at": "'other'", "start": 49, "end": 56 }]
+        },
+        {
+          "name": "unreachable-statements-unchosen-operands-checked-14",
+          "source": "function bad():boolean {return !;}export function main(): void {}",
+          "refused": [{ "code": "SYN03", "at": ";", "start": 32, "end": 33 }]
+        },
+        {
+          "name": "unreachable-statements-unchosen-operands-checked-15",
+          "source": "function bad():boolean {return true ? false;}export function main(): void {}",
+          "refused": [{ "code": "SYN03", "at": ";", "start": 43, "end": 44 }]
+        },
+        {
+          "name": "unreachable-statements-unchosen-operands-checked-16",
+          "source": "function bad():boolean {return (true;}export function main(): void {}",
+          "refused": [{ "code": "SYN03", "at": ";", "start": 36, "end": 37 }]
+        },
+        {
+          "name": "unreachable-statements-unchosen-operands-checked-17",
+          "source": "function f():boolean {return missing || absent;}export function main(): void {}",
+          "refused": [
+            { "code": "BIND04", "at": "missing", "start": 29, "end": 36, "spelling": "missing" },
+            { "code": "BIND04", "at": "absent", "start": 40, "end": 46, "spelling": "absent" }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "bounded descent, source order and union expansion consume actual reachable budgets",
+      "cases": [
+        {
+          "name": "bounded-descent-source-order-union-1",
+          "source": {
+            "parts": [
+              "function f():boolean {return ",
+              { "repeat": "!(", "times": 8192 },
+              "false",
+              { "repeat": ")", "times": 8192 },
+              ";}export function main(): void {}"
+            ]
+          },
+          "limits": { "depth": 16384 },
+          "limited": { "dimension": "depth" }
+        },
+        {
+          "name": "bounded-descent-source-order-union-2",
+          "source": "function f():boolean {return !'unterminated",
+          "cuts": ["nodes"],
+          "refused": [{ "code": "SYN09", "at": "'unterminated", "start": 30, "end": 43 }]
+        },
+        {
+          "name": "bounded-descent-source-order-union-3",
+          "source": "export function widen(value:boolean|string):null|boolean|string {return value;}export function main(): void {}",
+          "library": true,
+          "cuts": ["work"],
+          "accepted": ["widen", "main"],
+          "calls": [
+            { "call": "widen", "with": [true], "gives": true },
+            { "call": "widen", "with": ["x"], "gives": "x" }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a return whose value ends the path returns nothing",
+      "cases": [
+        {
+          "name": "never-call",
+          "source": [
+            "import { type int32 } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function g(a: int32): int32 { if (a === 1) return no(a); return a; }",
+            "export function f(): int32 { return g(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 2 }]
+        },
+        {
+          "name": "never-call-caught",
+          "source": [
+            "import { type int32 } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function g(a: int32): int32 { try { return no(a); } catch (e) { return 7; } }",
+            "export function f(): int32 { return g(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 7 }]
+        },
+        {
+          "name": "never-call-in-finalizer",
+          "source": [
+            "import { type int32 } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function g(a: int32): int32 { try { try { return 1; } finally { if (a === 2) return no(a); } } catch (e) { return 8; } }",
+            "export function f(): int32 { return g(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 8 }]
+        },
+        {
+          "name": "choice-of-two-never-calls",
+          "source": [
+            "import { type int32 } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function g(a: int32): int32 { if (a === 1) return a === 1 ? no(1) : no(2); return a; }",
+            "export function f(): int32 { return g(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 2 }]
+        },
+        {
+          "name": "choice-with-one-never-call",
+          "source": [
+            "import { type int32 } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function g(a: int32): int32 { return a === 1 ? no(1) : a; }",
+            "export function f(): int32 { return g(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 2 }]
+        },
+        {
+          "name": "never-call-in-arrow",
+          "source": [
+            "import { type int32 } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function run(h: (x: int32) => int32): int32 { try { return h(1); } catch (e) { return 6; } }",
+            "function g(a: int32): int32 { return run((x: int32): int32 => no(x)); }",
+            "export function f(): int32 { return g(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 6 }]
+        },
+        {
+          "name": "never-call-in-never-function",
+          "source": [
+            "import { type int32 } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function twice(n: int32): never { return no(n); }",
+            "function g(a: int32): int32 { try { twice(a); } catch (e) { return 5; } }",
+            "export function f(): int32 { return g(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 5 }]
+        },
+        {
+          "name": "never-call-that-takes-an-owner",
+          "source": [
+            "import { type int32, type owned, move } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function stop(x: owned<A>): never { throw new Error(\"no\"); }",
+            "function g(a: int32): A { const x = new A(a); if (a === 1) return stop(move(x)); return new A(3); }",
+            "export function f(): int32 { return g(2).n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 3 }]
+        },
+        {
+          "name": "never-call-as-argument",
+          "source": [
+            "import { type int32 } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function h(a: int32): int32 { return a; }",
+            "function g(a: int32): int32 { if (a === 1) return h(no(1)); return a; }",
+            "export function f(): int32 { return g(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 2 }]
+        },
+        {
+          "name": "never-call-as-operand",
+          "source": [
+            "import { type int32 } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function g(a: int32): int32 { if (a === 1) return 1 + no(1); return a; }",
+            "export function f(): int32 { return g(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 2 }]
+        },
+        {
+          "name": "never-call-as-read-argument",
+          "source": [
+            "import { type int32 } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function h(a: A): int32 { return a.n; }",
+            "function g(a: int32): int32 { if (a === 1) return h(no(1)); return a; }",
+            "export function f(): int32 { return g(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 2 }]
+        },
+        {
+          "name": "never-call-inside-void-call",
+          "source": [
+            "import { type int32 } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function h(a: int32): int32 { return a; }",
+            "function v(a: int32): void { }",
+            "function w(a: int32): void { if (a === 1) return v(no(1)); return v(a); }",
+            "function g(a: int32): int32 { w(a); return a; }",
+            "export function f(): int32 { return g(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 2 }]
+        },
+        {
+          "name": "never-call-in-construction",
+          "source": [
+            "import { type int32, type owned, move } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function h(a: int32): int32 { return a; }",
+            "class B { readonly a: A; constructor(a: owned<A>) { this.a = move(a); } }",
+            "function k(a: int32): B { if (a === 1) return new B(new A(no(1))); return new B(new A(a)); }",
+            "function g(a: int32): int32 { return k(a).a.n; }",
+            "export function f(): int32 { return g(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 2 }]
+        },
+        {
+          "name": "never-call-with-nullable-result",
+          "source": [
+            "import { type int32 } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function h(a: int32): int32 { return a; }",
+            "function k(a: int32): int32 | null { if (a === 1) return h(no(1)); return a; }",
+            "function g(a: int32): int32 { return k(a) ?? 0; }",
+            "export function f(): int32 { return g(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 2 }]
+        },
+        {
+          "name": "ended-call-in-one-arm",
+          "source": [
+            "import { type int32 } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function h(a: int32): int32 { return a; }",
+            "function g(a: int32): int32 { return a === 1 ? h(no(1)) : a; }",
+            "export function f(): int32 { return g(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 2 }]
+        },
+        {
+          "name": "only-return-is-ended",
+          "source": [
+            "import { type int32 } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function h(a: int32): int32 { return a; }",
+            "function k(a: int32): int32 { return h(no(a)); }",
+            "function g(a: int32): int32 { try { return k(a); } catch (e) { return 9; } }",
+            "export function f(): int32 { return g(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 9 }]
+        },
+        {
+          "name": "never-call-after-short-circuit",
+          "source": [
+            "import { type int32 } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function h(a: int32): int32 { return a; }",
+            "function k(a: int32): boolean { return a === 1 && no(1); }",
+            "function g(a: int32): int32 { return k(a) ? 1 : a; }",
+            "export function f(): int32 { return g(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 2 }]
+        },
+        {
+          "name": "ended-return-in-loop",
+          "source": [
+            "import { type int32 } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function h(a: int32): int32 { return a; }",
+            "function g(a: int32): int32 { for (;;) { if (a === 1) return h(no(1)); return a; } }",
+            "export function f(): int32 { return g(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 2 }]
+        }
+      ]
+    },
+    {
+      "rule": "a return whose value never exists needs no loan",
+      "cases": [
+        {
+          "name": "never-call-with-loan-result",
+          "source": [
+            "import { type int32, type borrow } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function g(a: A): borrow<A, a> { if (a.n === 1) return no(a.n); return a; }",
+            "export function f(): int32 { return g(new A(4)).n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 4 }]
+        }
+      ]
+    }
+  ]
+}

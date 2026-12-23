@@ -1,0 +1,33 @@
+{
+  "rules": [
+    {
+      "rule": "open mutable field permits nonfailing operations before restoration",
+      "cases": [
+        {
+          "name": "open-mutable-field-permits-nonfailing",
+          "source": "class Pair {left:int32;right:int32;constructor(){this.left=1;this.right=2;}}function build(divisor:int32):Pair {let local=new Pair();const old=move(local.left);const total=local.right+old;const decimal=float64(local.right)/2.0;const constant=checked(1+2);const half=checked(local.right/2);const dynamic=old/2;const skipped=true?1:local.right/divisor;local.left=total+constant+half+dynamic;const risky=local.right/divisor;const used=risky+skipped+constant;return move(local);}export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "faulting operations through an open field report MOVE02 at the operation",
+      "cases": [
+        {
+          "name": "faulting-operations-through-open-field-1",
+          "source": "class Pair {left:int32;right:int32;constructor(){this.left=1;this.right=2;}}function build(divisor:int32):int32 {let local=new Pair();const old=move(local.left);const risky=local.right/divisor;local.left=old;return risky+local.left;}export function main(): void {}",
+          "refused": [
+            { "code": "MOVE02", "at": "local.right/divisor", "start": 173, "end": 192, "related": [{ "at": "left", "start": 12, "end": 16 }] }
+          ]
+        },
+        {
+          "name": "faulting-operations-through-open-field-2",
+          "source": "class Pair {left:int32;right:int32;constructor(){this.left=1;this.right=2;}}function build(value:int32):int32 {let local=new Pair();const old=move(local.left);const risky=checked(local.right+value);local.left=old;return risky+local.left;}export function main(): void {}",
+          "refused": [
+            { "code": "MOVE02", "at": "local.right+value", "start": 179, "end": 196, "related": [{ "at": "left", "start": 12, "end": 16 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

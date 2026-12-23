@@ -1,0 +1,114 @@
+{
+  "rules": [
+    {
+      "rule": "an Atomic type holds a boolean or an integer",
+      "cases": [
+        {
+          "name": "atomic-type-holds-boolean-integer-1",
+          "source": [
+            "import { Atomic } from \"tsonic/resources\";",
+            "import { type int32, type float32, type ImplicitlyCopyable, copy } from \"tsonic/core\";",
+            "function f(a: Atomic<boolean>, b: Atomic<int32>): void {}",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "atomic-type-holds-boolean-integer-2",
+          "source": [
+            "import { Atomic } from \"tsonic/resources\";",
+            "function f(a: Atomic<string>): void {}",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "RESOURCE01", "at": "string", "start": 64, "end": 70, "related": [{ "at": "Atomic", "start": 57, "end": 63 }] }
+          ]
+        },
+        {
+          "name": "atomic-type-holds-boolean-integer-3",
+          "source": [
+            "import { Atomic } from \"tsonic/resources\";",
+            "import { type int32, type float32, type ImplicitlyCopyable, copy } from \"tsonic/core\";",
+            "function f(a: Atomic<float32>): void {}",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "RESOURCE01", "at": "float32", "start": 151, "end": 158, "related": [{ "at": "Atomic", "start": 144, "end": 150 }] }
+          ]
+        },
+        {
+          "name": "atomic-type-holds-boolean-integer-4",
+          "source": [
+            "import { Atomic } from \"tsonic/resources\";",
+            "import { type int32, type float32, type ImplicitlyCopyable, copy } from \"tsonic/core\";",
+            "class P { v: int32; constructor(v: int32) { this.v = v; } }",
+            "function f(a: Atomic<P>): void {}",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "RESOURCE01", "at": "P", "start": 211, "end": 212, "related": [{ "at": "Atomic", "start": 204, "end": 210 }] }
+          ]
+        },
+        {
+          "name": "atomic-type-holds-boolean-integer-5",
+          "source": [
+            "import { Atomic } from \"tsonic/resources\";",
+            "function f<T>(a: Atomic<T>): void {}",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "RESOURCE01", "at": "T", "start": 67, "end": 68, "related": [{ "at": "Atomic", "start": 60, "end": 66 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "a constructed Atomic holds a boolean or an integer",
+      "cases": [
+        {
+          "name": "constructed-atomic-holds-boolean-integer-1",
+          "source": [
+            "import { Atomic } from \"tsonic/resources\";",
+            "function f(): void { const a = new Atomic<boolean>(true); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "constructed-atomic-holds-boolean-integer-2",
+          "source": [
+            "import { Atomic } from \"tsonic/resources\";",
+            "function f(): void { const a = new Atomic<string>(\"x\"); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "RESOURCE01", "at": "string", "start": 85, "end": 91, "related": [{ "at": "Atomic", "start": 78, "end": 84 }] }
+          ]
+        },
+        {
+          "name": "constructed-atomic-holds-boolean-integer-3",
+          "source": [
+            "import { Atomic } from \"tsonic/resources\";",
+            "import { type int32, type float32, type ImplicitlyCopyable, copy } from \"tsonic/core\";",
+            "class P { v: int32; constructor(v: int32) { this.v = v; } }",
+            "function f(): void { const a = new Atomic<P>(new P(1)); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "RESOURCE01", "at": "P", "start": 232, "end": 233, "related": [{ "at": "Atomic", "start": 225, "end": 231 }] }
+          ]
+        },
+        {
+          "name": "constructed-atomic-holds-boolean-integer-4",
+          "source": [
+            "import { Atomic } from \"tsonic/resources\";",
+            "import { type int32, type float32, type ImplicitlyCopyable, copy } from \"tsonic/core\";",
+            "function f<T extends ImplicitlyCopyable>(x: T): void { const a = new Atomic<T>(copy(x)); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "RESOURCE01", "at": "T", "start": 206, "end": 207, "related": [{ "at": "Atomic", "start": 199, "end": 205 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+import type { ImplicitlyCopyable } from "../platform/core.js";
+import type { EnvelopeField, InputCode, InvalidField, RowField } from "../platform/vocabulary.js";
+import type { ModuleKey } from "../source/project.js";
+import type { Budget } from "./dimensions.js";
+
+// The first thing that is wrong with a project. `key` is null if it is not about one module.
+export class InputIssue implements ImplicitlyCopyable {
+    readonly code: InputCode;
+    readonly field: InvalidField;
+    readonly key: ModuleKey | null;
+    // Only for a text that cannot be decoded: the path to show.
+    readonly path: string | null;
+
+    private constructor(code: InputCode, field: InvalidField, key: ModuleKey | null, path: string | null) {
+        this.code = code;
+        this.field = field;
+        this.key = key;
+        this.path = path;
+    }
+
+    static envelope(field: EnvelopeField): InputIssue { return new InputIssue("IN01", field, null, null); }
+    static limit(field: Budget): InputIssue { return new InputIssue("IN02", field.name, null, null); }
+    static row(field: RowField): InputIssue { return new InputIssue("IN03", field, null, null); }
+    static duplicate(key: ModuleKey): InputIssue { return new InputIssue("IN04", "key", key, null); }
+    static encoding(key: ModuleKey, path: string): InputIssue { return new InputIssue("IN05", "utf8", key, path); }
+    static missing(key: ModuleKey): InputIssue { return new InputIssue("IN06", "root", key, null); }
+    static repeatedRoot(key: ModuleKey): InputIssue { return new InputIssue("IN07", "root", key, null); }
+    static mapping(key: ModuleKey | null): InputIssue { return new InputIssue("IN08", "mappings", key, null); }
+    static external(key: ModuleKey): InputIssue { return new InputIssue("IN09", "external", key, null); }
+}

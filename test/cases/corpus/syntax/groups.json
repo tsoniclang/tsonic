@@ -1,0 +1,91 @@
+{
+  "rules": [
+    {
+      "rule": "a type can stand in parentheses",
+      "cases": [
+        {
+          "name": "source-reader-retains-type-group",
+          "source": "export function main(): ((void)) {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "nested groups count for the depth while they are open, and for the nodes always",
+      "cases": [
+        {
+          "name": "depth-active-nodes-cumulative-neither-1",
+          "source": "export function main(): ((void)) {}",
+          "cuts": ["depth"],
+          "accepted": true
+        },
+        {
+          "name": "depth-active-nodes-cumulative-neither-2",
+          "source": "export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "depth-active-nodes-cumulative-neither-3",
+          "source": [
+            "function helper(): ((void)) {}",
+            "export function main(): ((void)) {}"
+          ],
+          "cuts": ["nodes"],
+          "accepted": true
+        },
+        {
+          "name": "depth-active-nodes-cumulative-neither-4",
+          "source": "export function main(): (/*",
+          "cuts": ["nodes"],
+          "refused": [{ "code": "SYN01", "at": "/*", "start": 25, "end": 27 }]
+        },
+        {
+          "name": "depth-active-nodes-cumulative-neither-5",
+          "source": "export function main(): (/*",
+          "limits": { "diagnostics": 0 },
+          "limited": { "dimension": "diagnostics", "used": 0, "requested": "1" }
+        }
+      ]
+    },
+    {
+      "rule": "missing closer and invalid return retain exact sites; a malformed header cannot define a sibling",
+      "cases": [
+        {
+          "name": "missing-closer-invalid-return-retain-1",
+          "source": [
+            "function helper(): (void {}",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN03", "at": "{", "start": 25, "end": 26, "expected": "RParen", "actual": "LBrace" }]
+        },
+        {
+          "name": "missing-closer-invalid-return-retain-2",
+          "source": "export function main(): ((boolean)) {}",
+          "refused": [
+            { "code": "ENTRY02", "at": "((boolean))", "start": 24, "end": 35 },
+            { "code": "BODY01", "at": "}", "start": 37, "end": 38, "related": [{ "at": "((boolean))", "start": 24, "end": 35 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a type in thousands of parentheses stops with the depth",
+      "cases": [
+        {
+          "name": "large-type-nesting-does-not",
+          "source": {
+            "parts": [
+              "export function main(): ",
+              { "repeat": "(", "times": 32768 },
+              "void",
+              { "repeat": ")", "times": 32768 },
+              " {}"
+            ]
+          },
+          "limits": { "depth": 32768 },
+          "limited": { "dimension": "depth" }
+        }
+      ]
+    }
+  ]
+}

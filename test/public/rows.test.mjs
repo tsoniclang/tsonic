@@ -1,0 +1,28 @@
+import assert from "node:assert/strict";
+import { before, test } from "node:test";
+import { compileClient } from "../../bootstrap/client.mjs";
+
+let client;
+before(async () => { client = await compileClient("test/public/client.tsonic.ts"); });
+
+test("a limit shows the place and the requests that led there, from the last to the first", () => {
+    const check = client.nested();
+    assert.deepEqual([check.program, check.issue, check.diagnostics.length], [null, null, 0]);
+    const { trail, ...facts } = check.limit;
+    assert.deepEqual(facts, { kind: "budget", dimension: "evaluationSteps", used: 7, requested: 4n, ceiling: 8, operation: "constant" });
+    assert.deepEqual(trail.map(row => ({ ...row })), [
+        { instance: "app", module: "inner", start: 30, end: 31 },
+        { instance: "app", module: "middle", start: 20, end: 21 },
+        { instance: "app", module: "outer", start: 10, end: 11 },
+    ]);
+});
+
+test("each kind of detail has its facts, and null for the others", () => {
+    const none = { spelling: null, production: null, expected: null, actual: null };
+    const details = {
+        plain: {}, reference: { spelling: "name" }, expectedName: { spelling: "name", expected: "wanted" }, wanted: { expected: 3 },
+        difference: { expected: 1, actual: "found" }, fault: { actual: "Overflow" },
+        decorator: { spelling: "mark", production: "Decorator" }, unsupported: { production: "Statement", actual: "Word" },
+    };
+    for (const [name, facts] of Object.entries(details)) assert.deepEqual({ ...client[name]() }, { ...none, ...facts }, name);
+});

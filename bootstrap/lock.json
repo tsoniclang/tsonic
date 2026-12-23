@@ -14,5 +14,22 @@
   "entries": 63,
   "manifest": "12f3e26d0c82025f9ce25893beaa6224c9a1d2dc3245baba5eb2968042622b83",
   "providers": "572431a54f12312d6dcc4d5dd24182dc7feb917937321dcc5d305d9f143d6396",
-  "frontendContracts": "7966b2773dc36cd3f1890346826eddee4efd88ca42d48be9c8d5abde6cd57023"
+  "frontendContracts": "337c7463af79c4928c9d9d1f765d3ea5b73cc153f2e4a473cf3eddbcf53176b7",
+  "files": [
+    "platform/bits.js",
+    "platform/choice.js",
+    "platform/core.js",
+    "platform/identity.js",
+    "platform/ieee.js",
+    "platform/input.js",
+    "platform/names.js",
+    "platform/package.json",
+    "platform/private.js",
+    "platform/strings.js",
+    "platform/unicode.js",
+    "platform/wide.js",
+    "platform/words.js",
+    "platform.mjs",
+    "platform/format.js"
+  ]
 }

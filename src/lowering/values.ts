@@ -1,0 +1,34 @@
+import { Id } from "../base/id.js";
+import { AbsentConstant, type ConstantId, ScalarConstant, TextConstant } from "../core/constant.js";
+import { Origin } from "../core/origin.js";
+import type { Operand, Taken } from "../core/place.js";
+import { Slot, type SlotId } from "../core/slot.js";
+import { Write } from "../core/transfer.js";
+import { is, type mut } from "../platform/core.js";
+import { kindAbsence, kindNever, kindVoid } from "../types/domains.js";
+import { type TypeId } from "../types/type-rows.js";
+import type { Scalar } from "../types/value.js";
+import type { Frame } from "./frame.js";
+
+export function constant(frame: mut<Frame>, type: TypeId, value: Scalar | string): ConstantId {
+    if (is<string>(value)) return frame.constants.add(new TextConstant(value));
+    if (value.kind.same(kindAbsence)) return frame.constants.add(new AbsentConstant(type));
+    return frame.constants.add(new ScalarConstant(type, value));
+}
+
+export function resultOfExpression(frame: mut<Frame>, type: TypeId): SlotId | null {
+    const kind = frame.targets.kind(type);
+    if (kind.same(kindVoid) || kind.same(kindNever)) return null;
+    return frame.temporary(type);
+}
+
+export function operand(frame: mut<Frame>, value: Taken): Operand {
+    if (is<Id<Slot>>(value)) return frame.builder.place(value);
+    return value;
+}
+
+export function install(frame: mut<Frame>, origin: Origin, slot: SlotId | null, value: Taken | null): void {
+    if (slot === null || value === null) return;
+    const place = frame.builder.place(slot);
+    frame.emit(origin, new Write(place, value));
+}

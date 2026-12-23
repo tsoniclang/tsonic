@@ -1,0 +1,156 @@
+import { Id } from "../base/id.js";
+import { PairIndex } from "../base/pair-index.js";
+import { Table } from "../base/table.js";
+import type { Declaration, DeclarationId } from "../names/declaration.js";
+import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import type { ExternalSlot } from "../syntax/external-slot.js";
+import type { NodeId } from "../syntax/node.js";
+import type { ResultMode } from "../types/origins.js";
+import { type PassingMode, type TypeId, TypeRow } from "../types/type-rows.js";
+
+export class CallableHeader implements ImplicitlyCopyable {
+    readonly signature: TypeId;
+    readonly receiver: PassingMode | null;
+    readonly bodyResult: TypeId;
+    readonly external: ExternalSlot | null;
+
+    constructor(signature: TypeId, receiver: PassingMode | null, bodyResult: TypeId, external: ExternalSlot | null) {
+        this.signature = signature;
+        this.receiver = receiver;
+        this.bodyResult = bodyResult;
+        this.external = external;
+    }
+}
+
+export class ClassHeader implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly fields: uint32;
+    readonly reference: boolean;
+
+    constructor(type: TypeId, fields: uint32, reference: boolean) {
+        this.type = type;
+        this.fields = fields;
+        this.reference = reference;
+    }
+}
+
+export class InterfaceHeader implements ImplicitlyCopyable {
+    readonly self: TypeId;
+    readonly value: TypeId | null;
+
+    constructor(self: TypeId, value: TypeId | null) {
+        this.self = self;
+        this.value = value;
+    }
+}
+
+export class FieldHeader implements ImplicitlyCopyable {
+    readonly owner: DeclarationId;
+    readonly type: TypeId;
+    readonly access: ResultMode;
+
+    constructor(owner: DeclarationId, type: TypeId, access: ResultMode) {
+        this.owner = owner;
+        this.type = type;
+        this.access = access;
+    }
+}
+
+export class AliasHeader implements ImplicitlyCopyable {
+    readonly target: TypeId;
+
+    constructor(target: TypeId) { this.target = target; }
+}
+
+export class ConstantHeader implements ImplicitlyCopyable {
+    readonly type: TypeId;
+
+    constructor(type: TypeId) { this.type = type; }
+}
+
+export type Header = CallableHeader | ClassHeader | InterfaceHeader | FieldHeader | AliasHeader | ConstantHeader;
+
+export class Declarations {
+    private headers: Table<Declaration, Header | null>;
+    private terms: PairIndex;
+    private modules: PairIndex;
+    // The value of a local by its declaration, and of a request by its call.
+    private answers: PairIndex;
+    hooks: PairIndex;
+
+    constructor(count: uint32) {
+        this.headers = new Table<Declaration, Header | null>();
+        this.terms = new PairIndex();
+        this.modules = new PairIndex();
+        this.answers = new PairIndex();
+        this.hooks = new PairIndex();
+        for (let index: uint32 = 0; index < count; index += 1) this.headers.append(null);
+    }
+
+    count(): uint32 { return this.headers.count(); }
+    at(id: DeclarationId): Header | null { return this.headers.at(id); }
+
+    publish(this: mut<Declarations>, id: DeclarationId, header: Header): void {
+        if (this.at(id) !== null) throw new Error("Header already published");
+        this.headers.exchange(id, header);
+    }
+
+    number(this: mut<Declarations>, id: DeclarationId, position: uint32): void {
+        if (this.modules.insert(id.position, 0, position) !== null) throw new Error("Repeated constant declaration");
+    }
+
+    module(id: DeclarationId): uint32 | null { return this.modules.lookup(id.position, 0); }
+
+    term(id: DeclarationId): TypeId | null {
+        const position = this.terms.lookup(id.position, 0);
+        return position === null ? null : new Id<TypeRow>(position);
+    }
+
+    answer(this: mut<Declarations>, id: DeclarationId, term: TypeId): void {
+        if (this.terms.insert(id.position, 0, term.position) !== null) throw new Error("Repeated initializer");
+    }
+
+    learn(this: mut<Declarations>, node: NodeId, term: TypeId): void { this.answers.insert(node.position, 0, term.position); }
+
+    learned(node: NodeId): TypeId | null {
+        const position = this.answers.lookup(node.position, 0);
+        return position === null ? null : new Id<TypeRow>(position);
+    }
+
+    dropHook(id: DeclarationId): DeclarationId | null {
+        const hook = this.hooks.lookup(id.position, 0);
+        return hook === null ? null : new Id<Declaration>(hook);
+    }
+
+    requiresFinish(id: DeclarationId): boolean { return this.hooks.lookup(id.position, 1) !== null; }
+}
+
+// The conformance pass writes evidence once. The pending domain checks
+// stay with that pass and do not escape into the result.
+export class MemberEvidence {
+    private implementations: PairIndex;
+    private requirements: PairIndex;
+
+    constructor() {
+        this.implementations = new PairIndex();
+        this.requirements = new PairIndex();
+    }
+
+    implementation(head: NodeId, required: DeclarationId): DeclarationId | null {
+        const id = this.implementations.lookup(head.position, required.position);
+        return id === null ? null : new Id<Declaration>(id);
+    }
+
+    requirement(head: NodeId, required: DeclarationId): TypeId | null {
+        const id = this.requirements.lookup(head.position, required.position);
+        return id === null ? null : new Id<TypeRow>(id);
+    }
+
+    recordRequirement(this: mut<MemberEvidence>, head: NodeId, required: DeclarationId, signature: TypeId): void {
+        this.requirements.insert(head.position, required.position, signature.position);
+    }
+
+    implement(this: mut<MemberEvidence>, head: NodeId, required: DeclarationId, candidate: DeclarationId): void {
+        this.implementations.insert(head.position, required.position, candidate.position);
+    }
+}

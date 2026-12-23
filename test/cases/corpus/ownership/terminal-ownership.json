@@ -1,0 +1,291 @@
+{
+  "rules": [
+    {
+      "rule": "a mandatory owner cannot be abandoned",
+      "cases": [
+        {
+          "name": "mandatory-owner-cannot-be-abandoned",
+          "source": [
+            "",
+            "class Tx {",
+            "    read(): int32 { return 1; }",
+            "    @finish commit(this: owned<Tx>): void {}",
+            "    @finish rollback(this: owned<Tx>): void {}",
+            "}",
+            "function done(t: owned<Tx>, v: int32): void { move(t).commit(); }",
+            "function run(d: int32): void {const tx = new Tx();}export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 254, "end": 255, "related": [{ "at": "const tx = new Tx();", "start": 234, "end": 254 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a mandatory owner cannot be retried",
+      "cases": [
+        {
+          "name": "mandatory-owner-cannot-be-retried",
+          "source": [
+            "",
+            "class Tx {",
+            "    read(): int32 { return 1; }",
+            "    @finish commit(this: owned<Tx>): void {}",
+            "    @finish rollback(this: owned<Tx>): void {}",
+            "}",
+            "function done(t: owned<Tx>, v: int32): void { move(t).commit(); }",
+            "function run(d: int32): void {const tx = new Tx(); move(tx).commit(); move(tx).rollback();}export function main(): void {}"
+          ],
+          "refused": [{ "code": "LOCAL01", "at": "tx", "start": 279, "end": 281, "related": [{ "at": "tx", "start": 240, "end": 242 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "a mandatory owner cannot be overwritten",
+      "cases": [
+        {
+          "name": "mandatory-owner-cannot-be-overwritten",
+          "source": [
+            "",
+            "class Tx {",
+            "    read(): int32 { return 1; }",
+            "    @finish commit(this: owned<Tx>): void {}",
+            "    @finish rollback(this: owned<Tx>): void {}",
+            "}",
+            "function done(t: owned<Tx>, v: int32): void { move(t).commit(); }",
+            "function run(d: int32): void {let tx = new Tx(); tx = new Tx(); move(tx).commit();}export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FINISH02", "at": "tx = new Tx()", "start": 253, "end": 266, "related": [{ "at": "let tx = new Tx();", "start": 234, "end": 252 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a mandatory owner cannot be prepared before a fault",
+      "cases": [
+        {
+          "name": "mandatory-owner-cannot-be-prepared",
+          "source": [
+            "",
+            "class Tx {",
+            "    read(): int32 { return 1; }",
+            "    @finish commit(this: owned<Tx>): void {}",
+            "    @finish rollback(this: owned<Tx>): void {}",
+            "}",
+            "function done(t: owned<Tx>, v: int32): void { move(t).commit(); }",
+            "function run(d: int32): void {done(new Tx(), 1 / d);}export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FINISH02", "at": "1 / d", "start": 249, "end": 254, "related": [{ "at": "new Tx()", "start": 239, "end": 247 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a mandatory owner cannot be captured without a terminal path",
+      "cases": [
+        {
+          "name": "mandatory-owner-cannot-be-captured",
+          "source": [
+            "",
+            "class Tx {",
+            "    read(): int32 { return 1; }",
+            "    @finish commit(this: owned<Tx>): void {}",
+            "    @finish rollback(this: owned<Tx>): void {}",
+            "}",
+            "function done(t: owned<Tx>, v: int32): void { move(t).commit(); }",
+            "function run(d: int32): void {const tx = new Tx(); const f = move(() => tx.read());}export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ARROW01", "at": "() => tx.read()", "start": 270, "end": 285, "related": [] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a terminal receiver must discharge nested obligations before an error or normal exit",
+      "cases": [
+        {
+          "name": "terminal-receiver-must-discharge-nested-1",
+          "source": [
+            "",
+            "class Tx {",
+            "    read(): int32 { return 1; }",
+            "    @finish commit(this: owned<Tx>): void {}",
+            "    @finish rollback(this: owned<Tx>): void {}",
+            "}",
+            "function done(t: owned<Tx>, v: int32): void { move(t).commit(); }",
+            "",
+            "        class Group {",
+            "            tx: Tx;",
+            "            constructor() { this.tx = new Tx(); }",
+            "            @finish close(this: owned<Group>): void {  }",
+            "        }",
+            "    export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 352, "end": 353, "related": [{ "at": "tx", "start": 239, "end": 241 }] }
+          ]
+        },
+        {
+          "name": "terminal-receiver-must-discharge-nested-2",
+          "source": [
+            "",
+            "class Tx {",
+            "    read(): int32 { return 1; }",
+            "    @finish commit(this: owned<Tx>): void {}",
+            "    @finish rollback(this: owned<Tx>): void {}",
+            "}",
+            "function done(t: owned<Tx>, v: int32): void { move(t).commit(); }",
+            "",
+            "        class Group {",
+            "            tx: Tx;",
+            "            constructor() { this.tx = new Tx(); }",
+            "            @finish close(this: owned<Group>): void { const n = 1 / 0; move(this.tx).commit(); }",
+            "        }",
+            "    export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FINISH02", "at": "1 / 0", "start": 361, "end": 366, "related": [{ "at": "tx", "start": 239, "end": 241 }] }
+          ]
+        },
+        {
+          "name": "terminal-receiver-must-discharge-nested-3",
+          "source": [
+            "",
+            "class Tx {",
+            "    read(): int32 { return 1; }",
+            "    @finish commit(this: owned<Tx>): void {}",
+            "    @finish rollback(this: owned<Tx>): void {}",
+            "}",
+            "function done(t: owned<Tx>, v: int32): void { move(t).commit(); }",
+            "",
+            "        class Group {",
+            "            tx: Tx;",
+            "            constructor() { this.tx = new Tx(); }",
+            "            @finish close(this: owned<Group>): void { move(this.tx).commit(); }",
+            "        }",
+            "    export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "failed construction cannot strand an installed mandatory field",
+      "cases": [
+        {
+          "name": "failed-construction-cannot-strand-installed",
+          "source": [
+            "",
+            "class Tx {",
+            "    read(): int32 { return 1; }",
+            "    @finish commit(this: owned<Tx>): void {}",
+            "    @finish rollback(this: owned<Tx>): void {}",
+            "}",
+            "function done(t: owned<Tx>, v: int32): void { move(t).commit(); }",
+            "",
+            "        class Container {",
+            "            tx: Tx;",
+            "            n: int32;",
+            "            constructor(d: int32) { this.tx = new Tx(); this.n = 1 / d; }",
+            "            @finish close(this: owned<Container>): void { move(this.tx).rollback(); }",
+            "        }",
+            "    export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FINISH02", "at": "1 / d", "start": 338, "end": 343, "related": [{ "at": "tx", "start": 243, "end": 245 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the active drop receiver cannot be replaced by this = new Item();",
+      "cases": [
+        {
+          "name": "active-drop-receiver-cannot-be",
+          "source": [
+            "",
+            "            class Item {",
+            "                n: int32;",
+            "                constructor() { this.n = 1; }",
+            "                @drop release(this: mut<Item>): void { this = new Item(); }",
+            "            }",
+            "            function reborrow(x: mut<Item>): mut<Item> { return x; }",
+            "            function reset(x: mut<Item>): void { x = new Item(); }",
+            "        export function main(): void {}"
+          ],
+          "refused": [{ "code": "FIELD06", "at": "this", "start": 153, "end": 157 }]
+        }
+      ]
+    },
+    {
+      "rule": "the active drop receiver cannot be replaced by reset(this);",
+      "cases": [
+        {
+          "name": "active-drop-receiver-cannot-be-more",
+          "source": [
+            "",
+            "            class Item {",
+            "                n: int32;",
+            "                constructor() { this.n = 1; }",
+            "                @drop release(this: mut<Item>): void { reset(this); }",
+            "            }",
+            "            function reborrow(x: mut<Item>): mut<Item> { return x; }",
+            "            function reset(x: mut<Item>): void { x = new Item(); }",
+            "        export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "DROP03", "at": "this", "start": 159, "end": 163, "related": [{ "at": "@drop release(this: mut<Item>): void { r…", "start": 114, "end": 167 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the active drop receiver cannot be replaced by let other: mut<Item> = reborrow(this); reset(other);",
+      "cases": [
+        {
+          "name": "active-drop-receiver-cannot-be-more-more",
+          "source": [
+            "",
+            "            class Item {",
+            "                n: int32;",
+            "                constructor() { this.n = 1; }",
+            "                @drop release(this: mut<Item>): void { let other: mut<Item> = reborrow(this); reset(other); }",
+            "            }",
+            "            function reborrow(x: mut<Item>): mut<Item> { return x; }",
+            "            function reset(x: mut<Item>): void { x = new Item(); }",
+            "        export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "DROP03", "at": "other", "start": 198, "end": 203, "related": [{ "at": "@drop release(this: mut<Item>): void { l…", "start": 114, "end": 207 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the active drop receiver cannot be replaced by let callback = (): void => { reset(this); }; callback();",
+      "cases": [
+        {
+          "name": "active-drop-receiver-cannot-be-more-more-more",
+          "source": [
+            "",
+            "            class Item {",
+            "                n: int32;",
+            "                constructor() { this.n = 1; }",
+            "                @drop release(this: mut<Item>): void { let callback = (): void => { reset(this); }; callback(); }",
+            "            }",
+            "            function reborrow(x: mut<Item>): mut<Item> { return x; }",
+            "            function reset(x: mut<Item>): void { x = new Item(); }",
+            "        export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "DROP03", "at": "{ let callback = (): void => { reset(thi…", "start": 151, "end": 211, "related": [{ "at": "@drop release(this: mut<Item>): void { l…", "start": 114, "end": 211 }] },
+            { "code": "DROP03", "at": "(): void => { reset(this); }", "start": 168, "end": 196, "related": [{ "at": "@drop release(this: mut<Item>): void { l…", "start": 114, "end": 211 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

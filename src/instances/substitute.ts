@@ -1,0 +1,106 @@
+import { Id } from "../base/id.js";
+import { Body, BodyRows, Result } from "../core/body.js";
+import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, InterfaceBuild, Widen } from "../core/build.js";
+import { Call, EvaluationTarget } from "../core/call.js";
+import { Arithmetic, Bound, Compare, Convert, Not, Test, Unary } from "../core/compute.js";
+import { Await, Choose, Leave, ThrowExit, Yield } from "../core/control.js";
+import { LoopMark, ScopeMark } from "../core/marks.js";
+import { type Operation, OperationRow } from "../core/operation.js";
+import { ArmStep, ElementStep, FieldStep, PayloadStep, Place, type Step, type Taken, TargetStep } from "../core/place.js";
+import { Run } from "../core/run.js";
+import { ModuleConstantKey } from "../core/key.js";
+import { Slot } from "../core/slot.js";
+import { Copy, Write } from "../core/transfer.js";
+import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
+import type { Types } from "../types/formation.js";
+import { NumericConversion, NumericOperation } from "../types/operators.js";
+import { build, place, test, widen } from "./normalize.js";
+import type { Relocation } from "./relocate.js";
+
+function step(map: Relocation, row: Step): Step {
+    if (is<FieldStep>(row)) return new FieldStep(row.position, map.type(row.type));
+    if (is<ElementStep>(row)) return new ElementStep(map.taken(row.index), map.type(row.type));
+    if (is<ArmStep>(row)) return new ArmStep(map.type(row.type));
+    if (is<TargetStep>(row)) return new TargetStep(map.type(row.type));
+    return new PayloadStep(map.type(row.type));
+}
+
+function call(map: Relocation, op: Call, rows: mut<BodyRows>): Operation {
+    const target = op.target;
+    if (!is<EvaluationTarget>(target)) return new Call(op.result, map.target(target), op.inputs);
+    const value = map.answer(target);
+    const result = op.result;
+    if (result === null) throw new Error("A required expression must have a value");
+    const type = rows.slots.at(result).type;
+    const steps = new Run<Step>(0, 0);
+    if (is<Id<ModuleConstantKey>>(value)) return new Copy(result, rows.places.add(new Place(value, steps, type)), false);
+    return new Write(rows.places.add(new Place(result, steps, type)), value);
+}
+
+function operation(types: Types, map: Relocation, op: Operation, rows: mut<BodyRows>, position: uint32): Operation {
+    if (is<Write>(op)) return new Write(op.place, map.taken(op.value));
+    if (is<Call>(op)) return call(map, op, rows);
+    if (is<Arithmetic>(op)) {
+        const pair = new NumericOperation(op.operator, op.domain, op.policy);
+        return new Arithmetic(op.result, pair, map.operand(op.left), map.operand(op.right), map.fails(position, op.fails));
+    }
+    if (is<Unary>(op)) {
+        const unary = new NumericOperation(op.operator, op.domain, op.policy);
+        return new Unary(op.result, unary, map.operand(op.operand), map.fails(position, op.fails));
+    }
+    if (is<Compare>(op)) return new Compare(op.result, op.relation, op.subject, map.operand(op.left), map.operand(op.right));
+    if (is<Not>(op)) return new Not(op.result, map.operand(op.operand));
+    if (is<Convert>(op)) {
+        const conversion = new NumericConversion(op.from, op.to, op.policy);
+        return new Convert(op.result, conversion, map.operand(op.operand), map.fails(position, op.fails));
+    }
+    if (is<Bound>(op)) {
+        return new Bound(map.operand(op.index), map.operand(op.length), map.fails(position, op.fails));
+    }
+    if (is<Test>(op)) return test(types, map, op, rows.pool);
+    if (is<Begin>(op)) return new Begin(op.result, map.type(op.type));
+    if (is<ArrayBuild>(op)) return new ArrayBuild(op.result, map.type(op.type), op.elements);
+    if (is<ArrayFill>(op)) return new ArrayFill(op.result, map.type(op.type));
+    if (is<Widen>(op)) return widen(map, op, rows);
+    if (is<ClosureBuild>(op)) return new ClosureBuild(op.result, map.closure(op.body), op.captures);
+    if (is<InterfaceBuild>(op)) return build(map, op, rows);
+    if (is<Choose>(op)) return new Choose(map.operand(op.test), op.yes, op.no);
+    if (is<Leave>(op)) {
+        const exit = op.exit;
+        if (is<ThrowExit>(exit)) return new Leave(new ThrowExit(map.taken(exit.error)));
+    }
+    if (is<Await>(op)) return new Await(op.result, map.taken(op.task));
+    if (is<Yield>(op)) return new Yield(map.taken(op.value));
+    return op;
+}
+
+// Preserve every local id, including references from nested blocks. Verify will recompute exits and releases.
+export function substitute(types: Types, body: Body, map: Relocation): Body {
+    const rows: borrow<BodyRows> = body.rows;
+    let result = new BodyRows();
+    result.pool = rows.pool.copy();
+    for (let i: uint32 = 0; i < rows.slots.count(); i += 1) {
+        const slot = rows.slots.at(new Id<Slot>(i));
+        result.slots.add(new Slot(slot.role, map.type(slot.type), slot.content, slot.name, slot.scope));
+    }
+    for (let i: uint32 = 0; i < rows.steps.count(); i += 1) result.steps.add(step(map, rows.steps.at(new Id<Step>(i))));
+    for (let i: uint32 = 0; i < rows.places.count(); i += 1) {
+        const projected = place(map, rows.places.at(new Id<Place>(i)), result);
+        result.places.add(projected);
+    }
+    for (let i: uint32 = 0; i < rows.taken.count(); i += 1) result.taken.add(map.taken(rows.taken.at(new Id<Taken>(i))));
+    for (let i: uint32 = 0; i < rows.captures.count(); i += 1) {
+        const capture = rows.captures.at(new Id<Capture>(i));
+        result.captures.add(new Capture(map.taken(capture.value), capture.source, capture.use));
+    }
+    for (let i: uint32 = 0; i < rows.operations.count(); i += 1) {
+        const row = rows.operations.at(new Id<OperationRow>(i));
+        const closed = operation(types, map, row.operation, result, i);
+        result.operations.add(new OperationRow(row.origin, closed));
+    }
+    for (let i: uint32 = 0; i < rows.scopes.count(); i += 1) result.scopes.add(new ScopeMark());
+    for (let i: uint32 = 0; i < rows.loops.count(); i += 1) result.loops.add(new LoopMark());
+    const given = body.result;
+    const closed = given === null ? null : new Result(map.type(given.type), given.content);
+    return new Body(move(result), body.inputs, body.captures, closed, body.root);
+}

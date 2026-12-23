@@ -1,0 +1,93 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { portable } from "./inventory.ts";
+import * as rules from "./rules.ts";
+import { frontend } from "./structure.ts";
+
+const inspect = (file: string, source: string): string[] => rules.inspect(frontend, file, source);
+const checkStructure = (files: ReadonlyMap<string, string>): void => rules.checkStructure(frontend, files);
+
+test("front end layers own their data and depend only on earlier stages", () => {
+    const files = new Map<string, string>();
+    for (const path of portable) files.set(path, readFileSync("src/" + path, "utf8"));
+    checkStructure(files);
+});
+
+test("the structure check includes type-only dependencies and re-exports", () => {
+    assert.throws(() => inspect("syntax/a.ts", 'import type { T } from "../types/b.js";'), /imports/);
+    assert.throws(() => checkStructure(new Map([
+        ["base/a.ts", 'export { b } from "./b.js";'],
+        ["base/b.ts", 'import type { a } from "./a.js";'],
+    ])), /Import cycle/);
+});
+
+test("the limits count explicit inputs and the complete function", () => {
+    inspect("base/a.ts", "class A { f(this:mut<A>,a,b,c,d,e){} }");
+    assert.throws(() => inspect("base/a.ts", "function f(a,b,c,d,e,f){}"), /6 inputs/);
+    assert.throws(() => inspect("base/a.ts", "function f() {" + "\n".repeat(60) + "}"), /61 lines/);
+});
+
+test("reject raw discriminants while allowing a typed payload", () => {
+    for (const source of [
+        'type Operation = "Call" | "Read";',
+        'class TokenKind { private code: uint32; }',
+        'function read(kind:string) {}',
+        'if (use.kind() === "Move") {}',
+        'if (2 === input.tag) {}',
+        'enum Action { Call }',
+    ]) assert.throws(() => inspect("base/a.ts", source));
+    inspect("base/a.ts", "type Term = Literal | Call; class Literal { value:uint32; }");
+});
+
+test("terminal labels are unique and belong to the terminal vocabulary", () => {
+    const token = 'const plus = new Terminal("Plus");';
+    inspect("syntax/terminals.ts", token);
+    assert.throws(() => inspect("syntax/terminals.ts", token + 'const other = new Terminal("Plus");'), /Duplicate/);
+    assert.throws(() => inspect("syntax/scan.ts", token));
+});
+
+test("a new identity needs the row it indexes", () => {
+    assert.throws(() => inspect("names/symbol.ts", "class SymbolDomain {}"), /row type/);
+    assert.throws(() => inspect("base/id.ts", "class TypeDomain {}"), /row type/);
+});
+
+test("each syntax choice has a unique reader label", () => {
+    const labels = new Set<string>();
+    for (const name of ["leaves", "declaration-roles", "operation-roles", "precedence"]) {
+        const source = readFileSync("src/syntax/" + name + ".ts", "utf8");
+        for (const [, label] of source.matchAll(/export const \w+ = new \w+\("(\w+)"\);/g)) {
+            assert.ok(label && !labels.has(label), name + " repeats " + label);
+            labels.add(label);
+        }
+    }
+    assert.equal(labels.size, 103);
+});
+
+test("standard spellings and their public domain labels are unique", () => {
+    const first = 'const small = new NumericDomain("int8", "Int8");';
+    const source = "names/standard.ts";
+    inspect(source, first + 'const medium = new NumericDomain("int16", "Int16");');
+    for (const second of ['"int8", "Int16"', '"int16", "Int8"']) {
+        assert.throws(() => inspect(source, first + "const other = new NumericDomain(" + second + ");"), /Duplicate/);
+    }
+    const module = 'const core = new StandardModule("tsonic/core");';
+    assert.throws(() => inspect(source, module + module), /Duplicate/);
+    assert.throws(() => inspect("names/core.ts", module), /belongs to/);
+    assert.throws(() => inspect("names/core.ts", 'import { StandardModule } from "./standard.js";' + module), /belongs to/);
+    inspect("names/core.ts", 'import { StandardModule } from "../source/project.js";' + module);
+    inspect("names/core.ts", "class StandardModule { constructor(readonly name: string) {} }" + module);
+});
+
+test("signature dependencies run from validation through collection to formation", () => {
+    for (const [source, dependency] of [
+        ["applications", "contracts"], ["contracts", "annotations"], ["completed", "annotations"],
+        ["annotations", "ranges"], ["ranges", "named-types"], ["ranges", "requests"],
+        ["named-types", "kinds"], ["requests", "publication"],
+    ] as const) {
+        const file = (name: string) => "signatures/" + name + ".ts";
+        const reference = (name: string) => 'import type { Value } from "./' + name + '.js";';
+        inspect(file(source), reference(dependency));
+        assert.throws(() => inspect(file(dependency), reference(source)), /imports/);
+    }
+});

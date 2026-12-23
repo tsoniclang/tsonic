@@ -1,0 +1,177 @@
+{
+  "rules": [
+    {
+      "rule": "a private constructor is only for its class",
+      "cases": [
+        {
+          "name": "private-constructor-only-class-1",
+          "source": [
+            "class A { n: int32; private constructor(n: int32) { this.n = n; } static make(): A { return new A(4); } }",
+            "export function f(): int32 { return A.make().n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 4 }]
+        },
+        {
+          "name": "private-constructor-only-class-2",
+          "source": [
+            "class A { n: int32; private constructor(n: int32) { this.n = n; } static make(): A { return new A(4); } }",
+            "export function f(): int32 { return new A(4).n; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FIELD02", "at": "A", "start": 146, "end": 147, "related": [{ "at": "constructor", "start": 28, "end": 39 }] }
+          ]
+        },
+        {
+          "name": "private-constructor-only-class-3",
+          "source": [
+            "class A { n: int32; public constructor(n: int32) { this.n = n; } }",
+            "export function f(): int32 { return new A(4).n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 4 }]
+        }
+      ]
+    },
+    {
+      "rule": "a method can change its receiver in a constructor from the last field on",
+      "cases": [
+        {
+          "name": "changing-method-after-all-fields",
+          "source": [
+            "import { type int32, type mut } from \"tsonic/core\";",
+            "class A { n: int32; constructor(k: int32) { this.n = k; this.add(2); } add(this: mut<A>, by: int32): void { this.n += by; } }",
+            "export function f(): int32 { return new A(1).n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 3 }]
+        },
+        {
+          "name": "changing-method-before-last-field",
+          "source": [
+            "import { type int32, type mut } from \"tsonic/core\";",
+            "class A { n: int32; m: int32; constructor() { this.n = 1; this.add(2); this.m = 1; } add(this: mut<A>, by: int32): void { this.n += by; } }",
+            "export function f(): int32 { return new A().n; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "FIELD03", "at": "this.add", "start": 110, "end": 118, "related": [{ "at": "add", "start": 137, "end": 140 }] }]
+        },
+        {
+          "name": "changing-method-after-one-of-two-paths",
+          "source": [
+            "import { type int32, type mut } from \"tsonic/core\";",
+            "class A { n: int32; m: int32; constructor(b: boolean) { this.n = 1; if (b) { this.m = 2; } this.add(2); this.m = 3; } add(this: mut<A>, by: int32): void { this.n += by; } }",
+            "export function f(): int32 { return new A(true).n; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "FIELD03", "at": "this.add", "start": 143, "end": 151, "related": [{ "at": "add", "start": 170, "end": 173 }] }]
+        },
+        {
+          "name": "changing-method-on-both-paths",
+          "source": [
+            "import { type int32, type mut } from \"tsonic/core\";",
+            "class A { n: int32; m: int32; constructor(b: boolean) { this.n = 1; if (b) { this.m = 2; this.add(1); } else { this.m = 3; } this.add(2); } add(this: mut<A>, by: int32): void { this.n += by; } }",
+            "export function f(): int32 { return new A(true).n * 10 + new A(false).n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 43 }]
+        },
+        {
+          "name": "method-writes-frozen-field",
+          "source": [
+            "import { type int32, type mut } from \"tsonic/core\";",
+            "class A { readonly n: int32; constructor() { this.n = 1; this.add(2); } add(this: mut<A>, by: int32): void { this.n = by; } }",
+            "export function f(): int32 { return new A().n; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "FIELD06", "at": "this.n", "start": 161, "end": 167, "related": [{ "at": "n", "start": 71, "end": 72 }] }]
+        },
+        {
+          "name": "method-beside-frozen-field",
+          "source": [
+            "import { type int32, type mut } from \"tsonic/core\";",
+            "class A { readonly n: int32; m: int32; constructor() { this.n = 1; this.m = 1; this.add(2); } add(this: mut<A>, by: int32): void { this.m += this.n + by; } }",
+            "export function f(): int32 { return new A().m; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 4 }]
+        },
+        {
+          "name": "failing-method-caught-in-constructor",
+          "source": [
+            "import { type int32, type mut } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { n: int32; constructor() { this.n = 1; try { this.add(2); } catch (e) { this.n += 10; } } add(this: mut<A>, by: int32): void { this.n += by; throw new Error(\"x\"); } }",
+            "export function f(): int32 { return new A().n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 13 }]
+        },
+        {
+          "name": "failing-method-leaves-constructor",
+          "source": [
+            "import { type int32, type mut } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { n: int32; constructor() { this.n = 1; this.add(2); } add(this: mut<A>, by: int32): void { this.n += by; throw new Error(\"x\"); } }",
+            "export function f(): int32 { try { return new A().n; } catch (e) { return 5; } }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 5 }]
+        },
+        {
+          "name": "unfinished-object-as-exclusive-argument",
+          "source": [
+            "import { type int32, type mut } from \"tsonic/core\";",
+            "function change(a: mut<A>): void { a.n = 9; }",
+            "class A { n: int32; constructor() { this.n = 1; change(this); } }",
+            "export function f(): int32 { return new A().n; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "FIELD03", "at": "this", "start": 153, "end": 157 }]
+        },
+        {
+          "name": "unfinished-object-as-read-argument",
+          "source": [
+            "import { type int32 } from \"tsonic/core\";",
+            "function look(a: A): int32 { return a.n; }",
+            "class A { n: int32; constructor() { this.n = 1; this.n = look(this); } }",
+            "export function f(): int32 { return new A().n; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "FIELD03", "at": "this", "start": 147, "end": 151 }]
+        },
+        {
+          "name": "changing-method-in-loop",
+          "source": [
+            "import { type int32, type mut } from \"tsonic/core\";",
+            "class A { n: int32; constructor() { this.n = 1; for (let i: int32 = 0; i < 3; i += 1) this.add(i); } add(this: mut<A>, by: int32): void { this.n += by; } }",
+            "export function f(): int32 { return new A().n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 4 }]
+        },
+        {
+          "name": "method-replaces-owned-field",
+          "source": [
+            "import { type int32, type mut } from \"tsonic/core\";",
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class A { p: P; constructor() { this.p = new P(1); this.put(4); } put(this: mut<A>, n: int32): void { this.p = new P(n); } }",
+            "export function f(): int32 { return new A().p.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 4 }]
+        }
+      ]
+    }
+  ]
+}

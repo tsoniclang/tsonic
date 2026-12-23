@@ -1,0 +1,165 @@
+import { Arena } from "../base/arena.js";
+import { IdList } from "../base/id-list.js";
+import { Id } from "../base/id.js";
+import { Slot } from "../core/slot.js";
+import type { Block } from "../core/block.js";
+import type { Taken } from "../core/place.js";
+import { Error, is, type ImplicitlyCopyable, type mut } from "../platform/core.js";
+import { appendRow, type List, rowAt, rowCount } from "../platform/list.js";
+import { type PassingMode, type TypeId } from "../types/type-rows.js";
+import type { TypedRows } from "../typing/body.js";
+import { Element, Payload, Present, Projection, Transfer, Choice, type ExpressionId, type TypedExpression, View } from "../typing/expressions.js";
+import { Snapshot } from "./arrays.js";
+import { takePresent } from "./coalesce.js";
+import { ArrayPin, arrayPath } from "./pins.js";
+import { rootOf, Segment } from "./places.js";
+import { deliver, explicit, viewed } from "./transfers.js";
+import { Fork } from "./conditions.js";
+import type { Frame } from "./frame.js";
+import { widen } from "./unions.js";
+
+export class Visit implements ImplicitlyCopyable {
+    readonly id: ExpressionId;
+    readonly mode: PassingMode | null;
+
+    constructor(id: ExpressionId, mode: PassingMode | null) {
+        this.id = id;
+        this.mode = mode;
+    }
+}
+
+export class Finish implements ImplicitlyCopyable {
+    readonly visit: Visit;
+
+    constructor(visit: Visit) { this.visit = visit; }
+}
+
+export class Arm implements ImplicitlyCopyable {
+    readonly visit: Visit;
+    readonly fork: Fork;
+    readonly yes: Block | null;
+    readonly selection: Selection | null;
+
+    constructor(visit: Visit, fork: Fork, yes: Block | null, selection: Selection | null) {
+        this.selection = selection;
+        this.visit = visit;
+        this.fork = fork;
+        this.yes = yes;
+    }
+}
+
+export class Project implements ImplicitlyCopyable {
+    readonly visit: Visit;
+    readonly path: Segment;
+    readonly transfer: Transfer | null;
+
+    constructor(visit: Visit, path: Segment, transfer: Transfer | null) {
+        this.visit = visit;
+        this.path = path;
+        this.transfer = transfer;
+    }
+
+    finish(frame: mut<Frame>, rows: TypedRows, root: Taken | null, segments: Arena<Segment>): Taken | null {
+        if (!is<Id<Slot>>(root)) return root;
+        const place = this.path.place(frame, rows, root, segments);
+        const row = rows.expressions.at(this.path.leaf);
+        const node = row.node;
+        const stored = frame.builder.rows.places.at(place).type;
+        const transfer = this.transfer;
+        if (transfer !== null) {
+            const call = rows.expressions.at(this.visit.id).node;
+            const result = explicit(frame, call, place, transfer.moving);
+            const converted = widen(frame, row, stored, row.type, result);
+            return deliver(frame, call, converted, this.visit.mode);
+        }
+        const mode = this.visit.mode;
+        if (mode === null) throw new Error("A named place needs an access");
+        const form = row.meaning;
+        if (is<Present>(form) && form.temporary && mode.owned() && this.path.next === null) {
+            return takePresent(frame, row, place, stored);
+        }
+        // The rows of a path behind a choice do not say what each arm holds.
+        const input = viewed(frame, node, place, mode, this.path.next === null ? row.type : stored);
+        return this.path.next === null ? widen(frame, row, stored, row.type, input) : input;
+    }
+}
+
+export class Selection implements ImplicitlyCopyable {
+    readonly project: Project;
+    readonly suffix: Id<Segment>;
+    readonly choice: Choice;
+
+    constructor(project: Project, suffix: Id<Segment>, choice: Choice) {
+        this.project = project;
+        this.suffix = suffix;
+        this.choice = choice;
+    }
+}
+
+export class Computed implements ImplicitlyCopyable {
+    readonly project: Project;
+
+    constructor(project: Project) { this.project = project; }
+}
+
+export class ConvertInput implements ImplicitlyCopyable {
+    readonly input: ExpressionId;
+    readonly to: TypeId;
+
+    readonly mode: PassingMode;
+
+    constructor(input: ExpressionId, to: TypeId, mode: PassingMode) {
+        this.mode = mode;
+        this.input = input;
+        this.to = to;
+    }
+}
+
+export class IndexInput implements ImplicitlyCopyable {
+    readonly id: ExpressionId;
+    readonly element: Element;
+    private readonly pin: ArrayPin;
+
+    constructor(id: ExpressionId, element: Element, pin: ArrayPin) {
+        this.id = id;
+        this.element = element;
+        this.pin = pin;
+    }
+
+    begin(frame: mut<Frame>, rows: TypedRows, segments: Arena<Segment>, values: List<Taken | null>): Snapshot {
+        const root = rowAt(values, rowCount(values) - 1);
+        const hold = this.pin.hold(frame, rows, segments, root);
+        return new Snapshot(this.id, this.element, hold);
+    }
+}
+
+// A segment follows the selected branch of a choice. Schedule outer indices last.
+export function scheduleIndices(frame: Frame, rows: TypedRows, segments: mut<Arena<Segment>>, path: Segment, tasks: mut<List<Task>>): void {
+    let leaves = new IdList<TypedExpression>();
+    leaves.append(path.leaf);
+    let next = path.next;
+    while (next !== null) {
+        const part = segments.at(next);
+        leaves.append(part.leaf);
+        next = part.next;
+    }
+    while (leaves.count() !== 0) {
+        let current = leaves.pop();
+        const root = rootOf(frame, rows, current);
+        while (!current.same(root)) {
+            const row = rows.expressions.at(current);
+            const op = row.meaning;
+            if (is<Projection>(op)) current = op.base;
+            else if (is<View>(op)) current = op.base;
+            else if (is<Payload>(op)) current = op.base;
+            else if (is<Element>(op)) {
+                const prefix = arrayPath(rows, segments, leaves, op.base, op.index);
+                const site = leaves.count() === 0 ? row.node : rows.expressions.at(leaves.at(0)).node;
+                appendRow<Task>(tasks, new IndexInput(current, op, new ArrayPin(site, prefix)));
+                current = op.base;
+            } else break;
+        }
+    }
+}
+
+export type Task = IndexInput | Snapshot | ConvertInput | Visit | Finish | Arm | Project | Selection | Computed;

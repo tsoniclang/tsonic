@@ -1,11 +1,10 @@
 // Owner-only assertions use the indicated grants when compiled into Tsonic.
 // JavaScript drives the calls through their emitted entry conventions.
-import type { CheckedProgram, Diagnostics, InputIssue, LimitIssue, ModuleKey, ProjectLimits, ReferenceIssue, SourceProject, Span } from "../reader/client.mjs";
-import type { TokenKind, TypeKind, UseKind } from "../reader/vocabulary.js";
-import type { Authority, Credential, Choice, List } from "./providers.mjs";
-export { Accepted, CheckedProgram, Diagnostics, EvaluationLimits, InputIssue, LimitIssue, Location, ModuleKey, ModuleMapping, ProjectLimits, ProjectRoot, ReferenceIssue, Rejected, SourceInput, SourceProject, Span, checkSource } from "../reader/client.mjs";
-export type { TokenKind } from "../reader/vocabulary.js";
+import type { TokenKind, TypeKind } from "./vocabulary.js";
+import type { Choice, List } from "./providers.mjs";
+export type { TokenKind } from "./vocabulary.js";
 export * from "./constants.mjs";
+export * from "./headers.mjs";
 export * from "./providers.mjs";
 type uint32 = number;
 type int32 = number;
@@ -22,25 +21,104 @@ export type ExternalRules = { readonly owner: "ExternalRules" };
 export type LoanPath = { readonly owner: "LoanPath" };
 export type PassingMode = { readonly owner: "PassingMode" };
 export type ResultBindingId = { readonly owner: "ResultBindingId" };
-export type ScopeTableId = { readonly owner: "ScopeTableId" };
 export type ValueRequirements = { readonly owner: "ValueRequirements" };
 
-export class Action {
+export class SourceProject {
     private constructor(); private readonly brand: void;
-    readonly kind: ActionKind;
-    readonly position: uint32;
 }
-export class ActionKind {
+export class SourceLimits {
+    constructor(modules: uint32, bytes: uint32, nodes: uint32, diagnostics: uint32);
+    readonly modules: uint32;
+    readonly bytes: uint32;
+    readonly nodes: uint32;
+    readonly diagnostics: uint32;
+}
+export class AnalysisLimits {
+    constructor(depth: uint32, work: uint32, instances: uint32);
+    readonly depth: uint32;
+    readonly work: uint32;
+    readonly instances: uint32;
+}
+export class EvaluationLimits {
+    constructor(steps: uint32, frames: uint32, bytes: uint32);
+    readonly steps: uint32;
+    readonly frames: uint32;
+    readonly bytes: uint32;
+}
+export class ProjectLimits {
+    constructor(source: SourceLimits, analysis: AnalysisLimits, evaluation: EvaluationLimits);
+    readonly source: SourceLimits;
+    readonly analysis: AnalysisLimits;
+    readonly evaluation: EvaluationLimits;
+}
+export class ModuleKey {
+    constructor(instance: string, module: string);
+    readonly instance: string;
+    readonly module: string;
+    valid(): boolean;
+    compare(other: ModuleKey): int32;
+}
+export class Span {
     private constructor(); private readonly brand: void;
-    same(other: ActionKind): boolean;
+    key(): ModuleKey;
+    start(): uint32;
+    end(): uint32;
+    within(length: uint32): boolean;
 }
-export class Actions {
-    private readonly brand: void; constructor();
-    addStaticRead(this: mut<Actions>, type: TypeId, variable: TypeId): Action;
-    addNumericAction(this: mut<Actions>, type: TypeId, bits: NumericBits): Action;
-    mark(): uint32;
-    number: Column;
-    rewind(this: mut<Actions>, mark: uint32): void;
+export class InputIssue {
+    private constructor(); private readonly brand: void;
+    readonly code: string;
+    readonly field: string;
+    readonly key: ModuleKey | null;
+    readonly path: string | null;
+}
+export class Usage {
+    private constructor(); private readonly brand: void;
+    readonly dimension: { readonly name: string };
+    readonly used: uint32;
+    readonly ceiling: uint32;
+}
+export class LimitIssue {
+    private constructor(); private readonly brand: void;
+    readonly reason: string;
+    readonly usage: Usage;
+    readonly requested: ByteWidth;
+    readonly charge: Charge;
+}
+export interface SiteRow {
+    readonly instance: string;
+    readonly module: string;
+    readonly path: string;
+    readonly line: uint32;
+    readonly column: uint32;
+    readonly start: uint32;
+    readonly end: uint32;
+}
+export interface DiagnosticRow {
+    readonly code: string;
+    readonly site: SiteRow;
+    readonly spelling: string | null;
+    readonly production: string | null;
+    readonly expected: string | uint32 | null;
+    readonly actual: string | uint32 | null;
+    readonly related: readonly SiteRow[];
+}
+export interface TrailRow {
+    readonly instance: string | null;
+    readonly module: string | null;
+    readonly start: uint32 | null;
+    readonly end: uint32 | null;
+}
+export class Check {
+    private constructor(); private readonly brand: void;
+    readonly program: object | null;
+    readonly issue: { readonly code: string; readonly field: string; readonly instance: string | null; readonly module: string | null;
+        readonly path: string | null } | null;
+    readonly diagnostics: readonly DiagnosticRow[];
+    readonly limit: { readonly kind: string; readonly dimension: string; readonly used: uint32; readonly requested: ByteWidth;
+        readonly ceiling: uint32; readonly operation: string; readonly trail: readonly TrailRow[] } | null;
+    static invalid(issue: InputIssue): Check;
+    static limited(issue: LimitIssue): Check;
 }
 export class AdmittedProject {
     private constructor(); private readonly brand: void;
@@ -63,32 +141,17 @@ export class Bindings {
     declarationAt(position: uint32): DeclarationId;
     expressionValue(owner: DeclarationId, node: NodeId): ValueBinding | null;
     definition(id: DeclarationId): NodeId;
-    blockScope(id: DeclarationId): ScopeId;
-    blockNode(scope: ScopeId): NodeId;
     scopeOf(block: NodeId): ScopeId;
     scopeCount(): uint32;
-    ownerOf(scope: ScopeId): DeclarationId | null;
-    value(scope: ScopeId, node: NodeId): ValueBinding | null;
-    moduleScope(id: DeclarationId): ScopeId;
+    ownerOf(node: NodeId): DeclarationId | null;
+    value(node: NodeId): ValueBinding | null;
     nameNode(id: DeclarationId): NodeId;
     family(name: NameId): Family | null;
     overload(family: Family, position: uint32): DeclarationId;
-    exported(id: DeclarationId): boolean;
-    parameterPosition(scope: ScopeId, name: NameId): uint32 | null;
+    originParameter(signature: NodeId, name: NodeId): uint32 | null;
     initializer(owner: DeclarationId): DeclarationId | null;
     parent(id: DeclarationId): DeclarationId | null;
     instanceMember(owner: DeclarationId, site: NodeId): DeclarationId | null;
-}
-export class Bodies {
-    private constructor(); private readonly brand: void;
-    context(id: ContextId): CheckedContext;
-    scopes(id: owned<ScopeTableId>): borrow<CheckedScopes>;
-    entryFor(declaration: DeclarationId): EntryId | null;
-    entry(id: EntryId): CheckedBody;
-    contextFor(node: NodeId): ContextId | null;
-    count(): uint32;
-    contextOf(entry: EntryId): ContextId;
-    actionAt(node: owned<NodeId>): Action | null;
 }
 export class Calculation {
     private readonly brand: void;
@@ -101,40 +164,18 @@ export class Calculation {
 }
 export class Charge {
     private constructor(); private readonly brand: void;
-    static at(key: ModuleKey | null, span: Span | null, operation: Activity, requests: owned<List<Span> | null>, depth: uint32): Charge;
+    static inventory(): Charge;
+    static decode(key: ModuleKey): Charge;
+    static at(span: Span, operation: Activity): Charge;
     static diagnostic(code: DiagnosticCode, span: Span): Charge;
-    readonly span: Span | null;
-    readonly key: ModuleKey | null;
-}
-export class CheckedBody {
-    private constructor(); private readonly brand: void;
-    body(): NodeId;
-    callableType(): TypeId;
-    resultType(): TypeId;
-    declaration(): DeclarationId;
-}
-export class CheckedContext {
-    private constructor(); private readonly brand: void;
-    readonly inventory: ScopeTableId | null;
-}
-export class CheckedScopes {
-    private constructor(); private readonly brand: void;
-    exitPosition(scope: ScopeId): uint32 | null;
-    rangeAt(position: owned<uint32>): borrow<ScopeExits>;
-    exit(range: ScopeExits, position: uint32): Completion;
+    depth(): uint32;
+    operation(): string;
+    key(position: uint32): ModuleKey | null;
+    span(position: uint32): Span | null;
 }
 export class Closure {
     private readonly brand: void; constructor();
     discover(this: mut<Closure>, input: owned<AdmittedProject>, roots: Uint32Vector, paths: ModulePaths, positions: mut<Uint32Vector>, reports: mut<Reports>): Syntax | null;
-}
-export class Column {
-    private constructor(); private readonly brand: void;
-    get(action: owned<Action>): borrow<NumericAction>;
-}
-export class Completion {
-    private constructor(); private readonly brand: void;
-    readonly kind: ExitReason;
-    readonly source: NodeId;
 }
 export class Components {
     private readonly brand: void; constructor(syntax: Syntax, closure: Closure);
@@ -142,10 +183,6 @@ export class Components {
     start(group: uint32): uint32;
     end(group: uint32): uint32;
     file(position: uint32): uint32;
-}
-export class ContextId {
-    private constructor(); private readonly brand: void;
-    index(): uint32;
 }
 export class Counter {
     private readonly brand: void; constructor(dimension: Budget, ceiling: uint32);
@@ -156,16 +193,8 @@ export class Counter {
 }
 export class DeclarationId {
     private readonly brand: void;
-    index(): uint32;
+    readonly position: uint32;
     constructor(ordinal: uint32);
-}
-export class EntryId {
-    constructor(ordinal: uint32); private readonly brand: void;
-    index(): uint32;
-}
-export class ExitReason {
-    private constructor(); private readonly brand: void;
-    same(other: ExitReason): boolean;
 }
 export class Family {
     private constructor(); private readonly brand: void;
@@ -181,18 +210,6 @@ export class Finding {
     static entryResult(span: Span, actual: Kind): Finding;
     static duplicate(span: Span, first: Span): Finding;
 }
-export class Headers {
-    private constructor(); private readonly brand: void;
-    callableType(syntax: Syntax, id: DeclarationId): TypeId;
-    resultType(syntax: Syntax, id: DeclarationId): TypeId;
-    count(): uint32;
-    types(): borrow<Types>;
-    annotation(syntax: Syntax, id: DeclarationId): NodeId;
-    implementation(head: NodeId, requirement: DeclarationId): DeclarationId | null;
-    declaredType(syntax: Syntax, id: DeclarationId): TypeId;
-    resolved(syntax: Syntax, id: DeclarationId): boolean;
-    editTypes(this: mut<Headers>): borrow<Types>;
-}
 export class Kind {
     private constructor(); private readonly brand: void;
     same(other: Kind): boolean;
@@ -200,6 +217,7 @@ export class Kind {
 export class LineLookup {
     private constructor(); private readonly brand: void;
     ordinal(): uint32 | null;
+    column(): uint32 | null;
     scannedLimit(): uint32 | null;
 }
 export class Literal {
@@ -207,7 +225,7 @@ export class Literal {
 }
 export class ModuleId {
     private readonly brand: void; constructor(ordinal: uint32);
-    index(): uint32;
+    readonly position: uint32;
 }
 export class ModulePaths {
     private constructor(); private readonly brand: void;
@@ -215,15 +233,11 @@ export class ModulePaths {
 }
 export class NameId {
     private constructor(); private readonly brand: void;
-    index(): uint32;
+    readonly position: uint32;
 }
 export class NodeId {
     constructor(ordinal: uint32); private readonly brand: void;
-    index(): uint32;
-}
-export class NumericAction {
-    private constructor(); private readonly brand: void;
-    readonly bits: NumericBits;
+    readonly position: uint32;
 }
 export class NumericBits {
     private readonly brand: void; constructor(high: uint32, low: uint32);
@@ -277,35 +291,31 @@ export class ParsedFile {
     pathCount(): uint32;
     pathText(position: uint32): string;
 }
-export class PendingLiteral {
-    private readonly brand: void; constructor(floating: boolean);
-    read(this: mut<PendingLiteral>, syntax: Syntax, node: NodeId, reports: mut<Reports>): boolean;
-    rank(types: Types, destination: TypeId, reports: mut<Reports>, site: Span): uint32 | null;
-}
 export class Problems {
     private readonly brand: void; constructor();
     takeWork(this: owned<Problems>): Counter;
-    issue(this: owned<Problems>): Choice<InputIssue, LimitIssue>;
+    issue(this: owned<Problems>): Stop;
     stopped(): boolean;
     admitModules(this: mut<Problems>, limits: ProjectLimits, count: uint32): boolean;
     admitBytes(this: mut<Problems>, key: ModuleKey, count: ByteWidth): uint32 | null;
     capacity(this: mut<Problems>, key: ModuleKey, count: uint32): null;
     remainingBytes(): uint32;
 }
-export class References {
-    private readonly brand: void; constructor();
-    readonly node: Authority<NodeId>;
-}
 export class Reports {
     private readonly brand: void; constructor(limits: ProjectLimits, work: owned<Counter>);
     hasErrors(): boolean;
     errorCount(): uint32;
-    rejection(lines: Syntax): Diagnostics;
+    rejection(lines: Syntax): Check;
     stopped(): boolean;
     limit(this: owned<Reports>): LimitIssue;
     report(this: mut<Reports>, finding: owned<Finding>): boolean;
-    admitNodes(this: mut<Reports>, site: SyntaxCharge, count: uint32, span: Span): boolean;
+    admitNodes(this: mut<Reports>, site: Activity, count: uint32, span: Span): boolean;
     nodeCount(): uint32;
+}
+export class Stop {
+    private constructor(); private readonly brand: void;
+    readonly issue: InputIssue | null;
+    readonly limit: LimitIssue | null;
 }
 export class ResultBinding {
     private constructor(); private readonly brand: void;
@@ -321,28 +331,27 @@ export class ResultMode {
 export class Scanner {
     private readonly brand: void; constructor(key: owned<ModuleKey>, source: owned<SourceText>, cursor: mut<SourceCursor>);
     scan(this: mut<Scanner>, reports: mut<Reports>): boolean;
-    kind(): Token;
+    kind(): Terminal;
     start(): uint32;
     end(): uint32;
     stringValue(): string;
     position(): uint32;
     lineBefore(): boolean;
 }
-export class ScopeExits {
-    private constructor(); private readonly brand: void;
-    exitCount(): uint32;
-}
 export class ScopeId {
     private constructor(); private readonly brand: void;
-    index(): uint32;
+    readonly position: uint32;
+}
+export class CursorMark {
+    private constructor(); private readonly brand: void;
+    readonly bytes: uint32;
 }
 export class SourceCursor {
     private readonly brand: void; constructor(source: SourceText);
     read(this: mut<SourceCursor>): uint32 | null;
     lineAt(offset: uint32): LineLookup;
-    columnAt(offset: uint32): uint32 | null;
     position(): uint32;
-    bytePosition(): uint32;
+    mark(): CursorMark;
 }
 export class SourceText {
     private constructor(); private readonly brand: void;
@@ -353,57 +362,67 @@ export class SourceText {
     content(): string;
     slice(start: uint32, end: uint32): string | null;
 }
+export type Environment = { readonly owner: "Environment" };
 export class Substitutions {
     private readonly brand: void; constructor(obligations: owned<ValueRequirements | null>);
-    apply(this: mut<Substitutions>, types: mut<Types>, owner: DeclarationId, template: TypeId, actuals: TypeList, reports: mut<Reports>, site: Span): TypeId | null;
+    bind(this: mut<Substitutions>, types: mut<Types>, owner: DeclarationId, actuals: TypeList, reports: mut<Reports>, site: Span): Environment | null;
+    project(this: mut<Substitutions>, types: mut<Types>, environment: Environment, template: TypeId, reports: mut<Reports>, site: Span): TypeId | null;
 }
 export class Syntax {
     private readonly brand: void; constructor(sources: owned<List<ParsedFile>>);
-    body(definition: NodeId): NodeId;
     definition(position: uint32): NodeId;
     child(node: NodeId, position: uint32): NodeId;
-    argument(call: NodeId, slot: uint32): NodeId;
-    parameter(definition: NodeId, position: uint32): NodeId;
-    arrowBody(node: NodeId): NodeId;
-    constantValue(definition: NodeId): NodeId;
-    definitionCount(): uint32;
     spelling(node: NodeId): string;
-    definitionName(definition: NodeId): NodeId;
+    nameId(node: NodeId): NameId;
+    definitionName(node: NodeId): NodeId;
+    isExported(node: NodeId): boolean;
+    role(node: NodeId): string;
+    operator(node: NodeId): string;
+    leaf(node: NodeId): string;
+    body(node: NodeId): NodeId;
+    result(node: NodeId): NodeId;
+    parameterCount(node: NodeId): uint32;
+    parameter(node: NodeId, index: uint32): NodeId;
+    receiver(node: NodeId): NodeId | null;
+    arrowResult(node: NodeId): NodeId | null;
+    arrowBody(node: NodeId): NodeId;
+    localType(node: NodeId): NodeId | null;
+    typeArguments(node: NodeId): NodeId | null;
+    argumentCount(node: NodeId): uint32;
+    argument(node: NodeId, index: uint32): NodeId;
+    implementations(node: NodeId): NodeId | null;
+    constraintHead(node: NodeId): NodeId;
+    constantValue(node: NodeId): NodeId;
+    readonlyField(node: NodeId): boolean;
+    isModule(node: NodeId): boolean;
+    isBlock(node: NodeId): boolean;
+    isCall(node: NodeId): boolean;
+    isIndex(node: NodeId): boolean;
+    isMember(node: NodeId): boolean;
+    isArrow(node: NodeId): boolean;
+    isConditional(node: NodeId): boolean;
+    isReturn(node: NodeId): boolean;
+    isModuleConstant(node: NodeId): boolean;
+    isTypeApplication(node: NodeId): boolean;
+    isFunctionType(node: NodeId): boolean;
+    isUnionType(node: NodeId): boolean;
+    isBranch(node: NodeId): boolean;
+    isForLoop(node: NodeId): boolean;
+    definitionCount(): uint32;
     subtreeEnd(node: NodeId): uint32;
     count(): uint32;
     fileOf(node: owned<NodeId>): borrow<SyntaxFile>;
-    nameId(node: NodeId): NameId;
     file(position: owned<uint32>): borrow<SyntaxFile>;
     childCount(node: NodeId): uint32;
     span(node: NodeId): Span;
-    implementations(definition: NodeId): NodeId | null;
-    constraintHead(constraint: NodeId): NodeId;
-    kind(node: NodeId): SyntaxForm;
-    isExported(node: NodeId): boolean;
     definitionEnd(position: uint32): uint32;
-    readonlyField(field: NodeId): boolean;
-    typeArguments(call: NodeId): NodeId | null;
-    argumentCount(call: NodeId): uint32;
     containingDeclaration(position: uint32): uint32 | null;
-    receiver(definition: NodeId): NodeId | null;
-    parameterCount(definition: NodeId): uint32;
-    result(definition: NodeId): NodeId;
-    localType(node: NodeId): NodeId | null;
-    arrowResult(node: NodeId): NodeId | null;
-}
-export class SyntaxCharge {
-    private constructor(); private readonly brand: void;
-    readonly syntax: Activity;
 }
 export class SyntaxFile {
     private constructor(); private readonly brand: void;
     readonly parsed: ParsedFile;
     root(): NodeId;
     findName(text: string): NameId | null;
-}
-export class SyntaxForm {
-    private constructor(); private readonly brand: void;
-    same(other: SyntaxForm): boolean;
 }
 export class TextIndex {
     private readonly brand: void; constructor(limit: uint32);
@@ -412,13 +431,13 @@ export class TextIndex {
     key(index: uint32): string;
     count(): uint32;
 }
-export class Token {
+export class Terminal {
     private constructor(); private readonly brand: void;
-    same(other: Token): boolean;
+    same(other: Terminal): boolean;
 }
 export class TypeId {
     constructor(ordinal: uint32); private readonly brand: void;
-    index(): uint32;
+    readonly position: uint32;
 }
 export class TypeList {
     private readonly brand: void; constructor();
@@ -440,7 +459,6 @@ export class Types {
     ownedBinding(): ResultBindingId;
     parameterCount(id: TypeId): uint32;
     domain(id: TypeId): uint32;
-    hasMutableInput(id: TypeId): boolean;
     parameterAccess(id: TypeId, position: uint32): PassingMode;
     library(this: mut<Types>, kind: Kind, actuals: TypeList): TypeId;
     layouts: OriginLayouts;
@@ -450,8 +468,8 @@ export class Uint32Vector {
     count(): uint32;
     at(index: uint32): uint32;
     append(this: mut<Uint32Vector>, value: uint32): void;
+    extend(this: mut<Uint32Vector>, count: uint32): void;
     clear(this: mut<Uint32Vector>): void;
-    reserve(this: mut<Uint32Vector>, count: uint32): boolean;
 }
 export class UnitSource {
     private readonly brand: void; constructor(id: ModuleId, key: ModuleKey, logicalPath: string, diagnosticPath: string, text: SourceText, contracts: owned<List<ExternalRules> | null>);
@@ -469,24 +487,41 @@ export class ValueBinding {
     constant(): DeclarationId | null;
 }
 
+export function createProject(application: boolean, prelude: boolean): SourceProject;
+export function limitSource(project: mut<SourceProject>, modules: uint32, bytes: uint32, nodes: uint32, diagnostics: uint32): void;
+export function limitAnalysis(project: mut<SourceProject>, depth: uint32, work: uint32, instances: uint32): void;
+export function limitEvaluation(project: mut<SourceProject>, steps: uint32, frames: uint32, bytes: uint32): void;
+export function addModule(project: mut<SourceProject>, instance: string, module: string, bytes: owned<InputBytes>): void;
+export function nameModule(project: mut<SourceProject>, logical: string, diagnostic: string): void;
+export function addRoot(project: mut<SourceProject>, instance: string, module: string): void;
+export function mapModule(project: mut<SourceProject>, owner: string, specifier: string, instance: string, module: string): void;
+export function addContract(project: mut<SourceProject>, instance: string, module: string, revision: string, text: string): void;
+export function addOperation(project: mut<SourceProject>, start: uint32, mayFail: boolean, independent: boolean, reentrant: boolean): void;
+export function addParameter(project: mut<SourceProject>, normal: string, failure: string, retained: boolean, callback: string): void;
+export function requireCondition(project: mut<SourceProject>, condition: string, obligation: string | null): void;
+export function requireObligation(project: mut<SourceProject>, obligation: string): void;
 export function admit(project: SourceProject, problems: mut<Problems>): AdmittedProject | null;
 export function bindProject(syntax: owned<Syntax>, closure: Closure, prelude: boolean, reports: mut<Reports>): Bindings | null;
-export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): Bodies | null;
 export function comparison(operator: NumericOperator): boolean;
 export function decodeSource(bytes: InputBytes, byteLimit: uint32): Choice<SourceText, boolean>;
 export function encodeLiteral(value: Literal, negative: boolean, domain: NumericDomain): NumericBits | null;
-export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, headers: owned<Headers>, bodies: owned<Bodies>, selected: DeclarationId | null): CheckedProgram;
+export function exported(syntax: Syntax, node: NodeId): boolean;
 export function fits(start: uint32, width: uint32, length: uint32): boolean;
-export function unitRejection(reports: Reports, unit: owned<UnitSource>, cursor: owned<SourceCursor>): Diagnostics;
+export function unitRejection(reports: Reports, unit: owned<UnitSource>, cursor: owned<SourceCursor>): Check;
 export function newSpan(key: ModuleKey, start: uint32, end: uint32): Span;
 export function parseModule(unit: owned<UnitSource>, reports: mut<Reports>): ParsedFile | null;
+export class NumericOperation {
+    constructor(operator: NumericOperator, domain: NumericDomain, policy: ArithmeticPolicy);
+}
+export function arithmeticFails(operation: NumericOperation, left: NumericBits | null, right: NumericBits | null): boolean;
+export function unaryFails(operation: NumericOperation, operand: NumericBits | null): boolean;
+export class NumericConversion {
+    constructor(from: NumericDomain, to: NumericDomain, policy: ArithmeticPolicy);
+}
+export function conversionFails(conversion: NumericConversion, operand: NumericBits | null): boolean;
 export function policy(operator: NumericOperator, domain: NumericDomain, checked: boolean): ArithmeticPolicy;
 export function readLiteral(value: mut<Literal>, source: SourceText, span: Span): boolean;
-export function resolveHeaders(bindings: Bindings, reports: mut<Reports>): Headers | null;
-export function selectApplication(syntax: Syntax, file: SyntaxFile, bindings: Bindings, headers: Headers, reports: mut<Reports>): DeclarationId | null;
 export function selectRoots(input: AdmittedProject, issues: mut<Problems>): Uint32Vector | null;
 export function shift(operator: NumericOperator): boolean;
-export function tokenName(token: Token): TokenKind;
+export function tokenName(token: Terminal): TokenKind;
 export function typeName(kind: Kind): TypeKind;
-export function useKind(bodies: Bodies, site: NodeId, context: ContextId): UseKind | null;
-export function validate(authority: Authority<NodeId>, reference: Credential<NodeId>, count: uint32): uint32 | ReferenceIssue;

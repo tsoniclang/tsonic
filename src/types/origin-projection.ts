@@ -1,200 +1,150 @@
-import { chargeSubstitution } from "../model/charges.js";
-import { DeclarationList } from "../model/id-lists.js";
-import type { DeclarationId, TypeId } from "../model/ids.js";
-import type { Reports } from "../model/issues.js";
-import type { Span } from "../model/span.js";
-import { kindAbsence, kindApplication, kindBoolean, kindCallable, kindFixedArray, kindInterface,
-    kindNever, kindNominal, kindString, kindUnion, kindVariable, kindVoid } from "../model/type-kinds.js";
-import { move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Id } from "../base/id.js";
+import { type TypeId, type TypeRow, type ParameterList } from "./type-rows.js";
+import { type DeclarationList, type DeclarationId, type Declaration } from "../names/declaration.js";
+import { IdList } from "../base/id-list.js";
+import { PairIndex } from "../base/pair-index.js";
+import { chargeSubstitution } from "../diagnostics/dimensions.js";
+import type { Reports } from "../diagnostics/reports.js";
+import type { Span } from "../source/span.js";
+import { type Kind, kindAbsence, kindApplication, kindBoolean, kindCallable, kindFixedArray, kindInterface, kindNever,
+    kindNominal, kindString, kindUnion, kindVariable, kindVoid } from "./domains.js";
+import { move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
-import { editLast } from "../platform/stack.js";
+import { editLast } from "../base/stack.js";
 import type { Types } from "./formation.js";
-import { commonOrigin, valueMode, ResultBinding, type ResultBindingId, type OriginExtent, type ResultMode } from "./origins.js";
-import type { ParameterList } from "./type-rows.js";
+import { LoanPath, Provider, type OriginLayouts, commonOrigin, valueMode, ResultBinding, type ResultBindingId,
+    type OriginExtent } from "./origins.js";
 
-// The signature pass records declaration paths, never trial-local type IDs.
-// A slot is a class parameter whose eventual type supplies the suffix.
-export class LoanPath {
-    readonly fields: DeclarationList;
-    access: ResultMode;
-    shape: OriginExtent;
-    readonly slot: uint32 | null;
-
-    constructor(fields: owned<DeclarationList>, access: ResultMode, shape: OriginExtent, slot: uint32 | null) {
-        this.fields = move(fields);
-        this.slot = slot;
-        this.shape = shape;
-        this.access = access;
-    }
-
-    merge(this: mut<LoanPath>, fields: DeclarationList, access: ResultMode): boolean {
-        if (this.fields.count() !== fields.count()) return false;
-        for (let i: uint32 = 0; i < fields.count(); i += 1) {
-            if (this.fields.at(i).index() !== fields.at(i).index()) return false;
+// A missing projection is not evidence of an empty path.
+function project(types: Types, root: TypeId, fields: DeclarationList): TypeId | null {
+    let type = root;
+    let prefix: uint32 = 0;
+    for (let depth: uint32 = 0; depth < fields.count(); depth += 1) {
+        if (!types.kind(type).same(kindNominal)) return null;
+        const field = fields.at(depth);
+        const component = prefix === 0 ? types.layouts.components.lookup(type.position, field.position) : null;
+        if (component !== null) {
+            type = new Id<TypeRow>(component);
+            continue;
         }
-        if (access.mutable() || (access.read() && this.access.value())) {
-            this.access = access;
-            this.shape = commonOrigin;
-        }
-        return true;
+        const next = types.layouts.prefix(prefix, field);
+        if (next === null) return null;
+        prefix = next;
+        const slot = types.layouts.target(types.nominalOwner(type), prefix);
+        if (slot === null) continue;
+        if (slot >= types.argumentCount(type)) return null;
+        type = types.argument(type, slot);
+        prefix = 0;
     }
+    return prefix === 0 ? type : null;
 }
 
-export class OriginLayouts {
-    private emptyClasses: PairIndex;
-    private parents: PairIndex;
-    private classes: PairIndex;
-    private paths: List<List<LoanPath>>;
-    private prefixes: PairIndex;
-    private targets: PairIndex;
+function suffix(types: Types, type: TypeId, path: LoanPath): TypeId | null {
+    if (path.slot !== null) return types.argument(type, path.slot);
+    const actual = project(types, type, path.fields);
+    return actual !== null && actual.same(type) ? null : actual;
+}
 
-    constructor() {
-        this.emptyClasses = new PairIndex();
-        this.parents = new PairIndex();
-        this.classes = new PairIndex();
-        this.paths = createList<List<LoanPath>>();
-        this.prefixes = new PairIndex();
-        this.targets = new PairIndex();
-    }
-
-    empty(owner: DeclarationId): boolean { return this.emptyClasses.lookup(owner.index(), 0) !== null; }
-
-    markEmpty(this: mut<OriginLayouts>, owner: DeclarationId): void {
-        this.emptyClasses.insert(owner.index(), 0, 0);
-    }
-
-    field(this: mut<OriginLayouts>, field: DeclarationId, owner: DeclarationId): void {
-        this.parents.insert(field.index(), 0, owner.index());
-    }
-
-    belongs(field: DeclarationId, owner: DeclarationId): boolean {
-        const parent = this.parents.lookup(field.index(), 0);
-        return parent !== null && parent === owner.index();
-    }
-
-    record(this: mut<OriginLayouts>, owner: DeclarationId, paths: owned<List<LoanPath>>): void {
-        for (let i: uint32 = 0; i < rowCount(paths); i += 1) {
-            const path = rowAt(paths, i);
-            const slot = path.slot;
-            if (slot === null) continue;
-            let prefix: uint32 = 0;
-            for (let depth: uint32 = 0; depth < path.fields.count(); depth += 1) {
-                const next = this.prefixes.count() + 1;
-                prefix = this.prefixes.insert(prefix, path.fields.at(depth).index(), next) ?? next;
+// Expand one closed substitution in field order. Across an array or a
+// union the path is opaque, just as in the syntax walk. A missing class
+// layout or an unresolved family leaves the original term intact.
+// All loans of an opaque part share one path, so each type is expanded once there.
+export function expandOrigins(layouts: OriginLayouts, types: Types, root: TypeId, reports: mut<Reports>, site: Span): List<LoanPath> | null {
+    let result = createList<LoanPath>();
+    let pending = createList<Projection>();
+    let seen = new PairIndex();
+    let parts: uint32 = 0;
+    appendRow(pending, new Projection(root, null, 0, 0));
+    let fields = new IdList<Declaration>();
+    while (rowCount(pending) !== 0) {
+        const step = popRow(pending);
+        fields.truncate(step.depth);
+        let type = step.type;
+        const row = step.row;
+        let access = valueMode;
+        let shape = commonOrigin;
+        let leaf = false;
+        parts += 1;
+        if (row !== null) {
+            const path = layouts.path(types.nominalOwner(type), row);
+            if (!reports.admitWork(chargeSubstitution, path.fields.count(), site)) return null;
+            if (step.opaque === 0) {
+                for (let i: uint32 = 0; i < path.fields.count(); i += 1) fields.append(path.fields.at(i));
             }
-            this.targets.insert(owner.index(), prefix, slot);
-        }
-        this.classes.insert(owner.index(), 0, rowCount(this.paths));
-        appendRow(this.paths, move(paths));
-    }
-
-    // A missing projection is not evidence of an empty path.
-    project(types: Types, root: TypeId, binding: ResultBinding, row: uint32): TypeId | null {
-        let type = root;
-        let prefix: uint32 = 0;
-        for (let depth: uint32 = 0; depth < binding.at(row).fieldCount(); depth += 1) {
-            if (!types.kind(type).same(kindNominal)) return null;
-            const next = this.prefixes.lookup(prefix, binding.field(row, depth).index());
-            if (next === null) return null;
-            prefix = next;
-            const slot = this.targets.lookup(types.nominalOwner(type).index(), prefix);
-            if (slot === null) continue;
-            if (slot >= types.argumentCount(type)) return null;
-            type = types.argument(type, slot);
-            prefix = 0;
-        }
-        return prefix === 0 ? type : null;
-    }
-
-    // Expand one closed substitution in field order. Across an array or a
-    // union the path is opaque, just as in the syntax walk. A missing class
-    // layout or an unresolved family leaves the original term intact.
-    expand(types: Types, root: TypeId, reports: mut<Reports>, site: Span): List<LoanPath> | null {
-        if (types.open(root)) return null;
-        let result = createList<LoanPath>();
-        let pending = createList<Projection>();
-        appendRow(pending, new Projection(root, null, 0, false));
-        let fields = new DeclarationList();
-        while (rowCount(pending) !== 0) {
-            const step = popRow(pending);
-            fields.truncate(step.depth);
-            let type = step.type;
-            const row = step.row;
-            let access = valueMode;
-            let shape = commonOrigin;
-            let leaf = false;
-            if (row !== null) {
-                const table = this.classes.lookup(types.nominalOwner(type).index(), 0);
-                if (table === null) return null;
-                const path = rowAt(rowAt(this.paths, table), row);
-                if (!step.opaque) {
-                    if (!reports.admitWork(chargeSubstitution, path.fields.count(), site)) return null;
-                    for (let i: uint32 = 0; i < path.fields.count(); i += 1) fields.append(path.fields.at(i));
-                }
-                const slot = path.slot;
-                if (slot !== null) type = types.argument(type, slot);
-                else {
-                    if (path.shape.subtree()) return null;
-                    access = path.access;
-                    if (!step.opaque) shape = path.shape;
-                    leaf = true;
-                }
+            if (path.shape.subtree()) {
+                const actual = suffix(types, type, path);
+                if (actual === null) return null;
+                type = actual;
+            } else {
+                access = path.access;
+                if (step.opaque === 0) shape = path.shape;
+                leaf = true;
             }
-            if (!leaf) {
-                const kind = types.kind(type);
-                if (kind.numeric() || kind.same(kindAbsence) || kind.same(kindBoolean) || kind.same(kindString)
-                    || kind.same(kindVoid) || kind.same(kindNever)) continue;
-                // The written walk follows FixedArray elements. Fin and
-                // resource handles carry no paths from their type arguments.
-                if (kind.library() && !kind.same(kindFixedArray)) continue;
-                if (kind.same(kindFixedArray)) {
-                    if (!reports.admitWork(chargeSubstitution, 1, site)) return null;
-                    appendRow(pending, new Projection(types.argument(type, 0), null, fields.count(), true));
-                    continue;
-                }
-                if (kind.same(kindUnion) || kind.same(kindNominal)) {
-                    let count: uint32 = 0;
-                    if (kind.same(kindUnion)) count = types.alternativeCount(type);
-                    else {
-                        const owner = types.nominalOwner(type);
-                        if (this.empty(owner)) continue;
-                        const table = this.classes.lookup(owner.index(), 0);
-                        if (table === null) return null;
-                        count = rowCount(rowAt(this.paths, table));
-                    }
-                    if (!reports.admitWork(chargeSubstitution, count, site)) return null;
-                    for (let i = count; i > 0; i -= 1) {
-                        const next = kind.same(kindUnion)
-                            ? new Projection(types.alternative(type, i - 1), null, fields.count(), true)
-                            : new Projection(type, i - 1, fields.count(), step.opaque);
-                        appendRow(pending, next);
-                    }
-                    continue;
-                }
-                if (!kind.same(kindCallable) && !kind.same(kindInterface)) return null;
-            }
-            if (!reports.admitWork(chargeSubstitution, fields.count(), site)) return null;
-            if (step.opaque && rowCount(result) !== 0 && editLast(result).merge(fields, access)) continue;
-            let copy = new DeclarationList();
-            for (let i: uint32 = 0; i < fields.count(); i += 1) copy.append(fields.at(i));
-            appendRow(result, new LoanPath(move(copy), access, shape, null));
         }
-        return move(result);
+        if (!leaf) {
+            if (step.opaque !== 0 && seen.insert(step.opaque, type.position, 0) !== null) continue;
+            const kind = types.kind(type);
+            if (bare(kind)) continue;
+            if (kind.same(kindFixedArray)) {
+                if (!reports.admitWork(chargeSubstitution, 1, site)) return null;
+                appendRow(pending, new Projection(types.argument(type, 0), null, fields.count(), step.opaque === 0 ? parts : step.opaque));
+                continue;
+            }
+            if (kind.same(kindUnion) || kind.same(kindNominal)) {
+                const count = widthOf(layouts, types, type);
+                if (count === null) return null;
+                if (!reports.admitWork(chargeSubstitution, count, site)) return null;
+                const part = step.opaque === 0 && kind.same(kindUnion) ? parts : step.opaque;
+                const container = new Projection(type, null, fields.count(), part);
+                container.schedule(types, count, pending);
+                continue;
+            }
+            if (!kind.same(kindCallable) && !kind.same(kindInterface)) return null;
+        }
+        if (!reports.admitWork(chargeSubstitution, fields.count(), site)) return null;
+        if (step.opaque !== 0 && rowCount(result) !== 0 && editLast(result).merge(fields, access)) continue;
+        let copy = new IdList<Declaration>();
+        for (let i: uint32 = 0; i < fields.count(); i += 1) copy.append(fields.at(i));
+        appendRow(result, new LoanPath(move(copy), access, shape, null));
     }
+    return move(result);
+}
+
+// No loan is in a value of this kind, or none is known yet.
+function bare(kind: Kind): boolean {
+    if (kind.library()) return !kind.same(kindFixedArray);
+    return kind.numeric() || kind.same(kindAbsence) || kind.same(kindBoolean) || kind.same(kindString) || kind.same(kindVoid)
+        || kind.same(kindNever) || kind.same(kindVariable) || kind.same(kindApplication);
+}
+
+function widthOf(layouts: OriginLayouts, types: Types, type: TypeId): uint32 | null {
+    if (types.kind(type).same(kindUnion)) return types.alternativeCount(type);
+    const owner = types.nominalOwner(type);
+    return layouts.empty(owner) ? 0 : layouts.pathCount(owner);
 }
 
 class Projection implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly row: uint32 | null;
     readonly depth: uint32;
-    readonly opaque: boolean;
+    // The number of the opaque part below an array or a union, or zero.
+    readonly opaque: uint32;
 
-    constructor(type: TypeId, row: uint32 | null, depth: uint32, opaque: boolean) {
+    constructor(type: TypeId, row: uint32 | null, depth: uint32, opaque: uint32) {
         this.type = type;
         this.row = row;
         this.depth = depth;
         this.opaque = opaque;
+    }
+
+    schedule(types: Types, count: uint32, pending: mut<List<Projection>>): void {
+        const union = types.kind(this.type).same(kindUnion);
+        for (let i = count; i > 0; i -= 1) {
+            const next = union
+                ? new Projection(types.alternative(this.type, i - 1), null, this.depth, this.opaque)
+                : new Projection(this.type, i - 1, this.depth, this.opaque);
+            appendRow(pending, next);
+        }
     }
 }
 
@@ -218,10 +168,12 @@ export function inputDepth(types: Types, receiver: DeclarationId | null, fields:
 
 // Each path owns an ordered provider set. Expand the path first, then
 // repeat the whole set for each resulting leaf, including its input depth.
-function specialize(types: Types, parameters: ParameterList, result: TypeId, binding: ResultBinding,
+function specialize(types: Types, parameters: ParameterList, output: ResultProjection,
     reports: mut<Reports>, site: Span): ResultBinding | null {
+    const binding = types.resultBinding(output.signature);
+    const result = output.result;
     let retained = new ResultBinding(binding.access);
-    let fields = new DeclarationList();
+    let fields = new IdList<Declaration>();
     let start: uint32 = 0;
     let changed = false;
     if (!reports.admitWork(chargeSubstitution, binding.count(), site)) return null;
@@ -233,8 +185,8 @@ function specialize(types: Types, parameters: ParameterList, result: TypeId, bin
         if (!reports.admitWork(chargeSubstitution, width, site)) return null;
         fields.clear();
         for (let i: uint32 = 0; i < width; i += 1) fields.append(binding.field(start, i));
-        const actual = origin.access.value() && origin.shape.subtree() ? types.layouts.project(types, result, binding, start) : null;
-        const paths = actual === null ? null : types.layouts.expand(types, actual, reports, site);
+        const actual = origin.access.value() && (origin.shape.subtree() || origin.shape.common()) ? project(types, result, fields) : null;
+        const paths = actual === null || types.open(actual) ? null : expandOrigins(types.layouts, types, actual, reports, site);
         if (reports.stopped()) return null;
         if (paths !== null) changed = true;
         const count: uint32 = paths === null ? 1 : rowCount(paths);
@@ -259,7 +211,7 @@ function specialize(types: Types, parameters: ParameterList, result: TypeId, bin
                     depth = inputDepth(types, null, fields, shape, parameters.types().at(parameter));
                 }
                 if (!reports.admitWork(chargeSubstitution, fields.count(), site)) return null;
-                retained.append(first, fields, parameter, access, source.carried, shape, depth);
+                retained.append(first, fields, new Provider(parameter, source.carried, depth), access, shape);
             }
         }
         start = end;
@@ -268,11 +220,21 @@ function specialize(types: Types, parameters: ParameterList, result: TypeId, bin
     return move(retained);
 }
 
-export function projectedBinding(types: mut<Types>, signature: TypeId, parameters: ParameterList, result: TypeId,
+export class ResultProjection implements ImplicitlyCopyable {
+    readonly signature: TypeId;
+    readonly result: TypeId;
+
+    constructor(signature: TypeId, result: TypeId) {
+        this.signature = signature;
+        this.result = result;
+    }
+}
+
+export function projectedBinding(types: mut<Types>, output: ResultProjection, parameters: ParameterList,
     reports: mut<Reports>, site: Span): ResultBindingId | null {
-    const id = types.resultBindingId(signature);
-    if (id.index() === 0 || types.resultType(signature).index() === result.index() || !types.binding(id).access.value()) return id;
-    const projected = specialize(types, parameters, result, types.binding(id), reports, site);
+    const id = types.resultBindingId(output.signature);
+    if (!types.binding(id).needsProjection()) return id;
+    const projected = specialize(types, parameters, output, reports, site);
     if (reports.stopped()) return null;
     return projected === null ? id : types.internBinding(move(projected));
 }

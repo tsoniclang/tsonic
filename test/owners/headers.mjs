@@ -1,0 +1,20 @@
+// Only the checked caller narrows the alternatives. Node never reads a union tag.
+const queries = new Map([
+    ["numericTerm", "return types.constant(Scalar.number(domain, bits));"],
+    ["Pending.constant", "const need = view.input; return is<NeedConstant>(need) ? need.constant : null;"],
+    ["Pending.dependency", "const need = view.input; return is<NeedHeader>(need) ? need.header : null;"],
+    ["HeaderState.pending", "return is<Pending>(view) ? view : null;"],
+    ["HeaderState.finished", "return is<Finished>(view) ? ownerOf(view.header) : null;"],
+    ["HeaderState.failure", "return is<Failed>(view) ? view.site : null;"],
+    ["PrerequisiteAnswer.constant", "return new PrerequisiteAnswer(request, new ConstantAnswer(id, term));"],
+    ["PrerequisiteAnswer.dependency", "return new PrerequisiteAnswer(request, key);"],
+    ["Header.alias", "return is<AliasHeader>(view) ? view.target : null;"],
+    ["Header.callable", "return is<CallableHeader>(view) ? view.signature : null;"],
+    ["Header.constant", "return is<ConstantHeader>(view) ? view.type : null;"],
+    ["Header.field", "return is<FieldHeader>(view) ? view.type : null;"],
+    ["Header.aggregate", "return is<ClassHeader>(view) ? view.type : null;"],
+]);
+
+export function headerProbe({ owner, name }) {
+    return queries.get(owner ? owner + "." + name : name);
+}

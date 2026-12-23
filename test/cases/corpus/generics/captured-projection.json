@@ -1,0 +1,43 @@
+{
+  "rules": [
+    {
+      "rule": "the inferred and explicit type arguments of a call give its callback the same input type",
+      "cases": [
+        {
+          "name": "inferred-generic-closure",
+          "source": [
+            "function label<T>(value: T, bias: int32, project: (x: T) => int32): int32 {",
+            "    const step = (n: int32): int32 => n + bias;",
+            "    return step(project(value));",
+            "}",
+            "",
+            "export function f(which: int32): int32 {",
+            "    if (which === 0) return label(int32(5), 2, x => x);",
+            "    return label(true, 3, x => x ? 0 : 2);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [0], "gives": 7}, {"call": "f", "with": [1], "gives": 3}]
+        },
+        {
+          "name": "explicit-generic-closure",
+          "source": [
+            "function label<T>(value: T, bias: int32, project: (x: T) => int32): int32 {",
+            "    const step = (n: int32): int32 => n + bias;",
+            "    return step(project(value));",
+            "}",
+            "",
+            "export function f(which: int32): int32 {",
+            "    if (which === 0) return label<int32>(int32(5), 2, x => x);",
+            "    return label<boolean>(true, 3, x => x ? 0 : 2);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [0], "gives": 7}, {"call": "f", "with": [1], "gives": 3}]
+        }
+      ]
+    }
+  ]
+}

@@ -21,7 +21,7 @@ export async function frontend(read = path => readFile(new URL("../src/" + path,
     return { spec, files };
 }
 
-function contract(api, key, external) {
+export function contract(api, key, external) {
     if (!external) return null;
     const parameter = p => api.parameter(p.normalWrite, p.failureWrite, p.retained, p.callback, p.condition, p.obligation);
     const operation = op => api.operation(op.start, op.parameters.map(parameter), op.failure,
@@ -29,12 +29,10 @@ function contract(api, key, external) {
     return api.contract(key, external.revision, external.text, external.operations.map(operation));
 }
 
-const core = 'export type { borrow, owned, uint32, uint64 } from "tsonic/core";\nexport { move } from "tsonic/core";\n';
-
 export async function check(api, {spec, files}, options = {}) {
     const host = spec.packageInstance;
     const instance = options.instance ?? "@tsonic/host-input";
-    const inputs = [], roots = [], bridges = [], mappings = [];
+    const inputs = [], roots = [], mappings = [];
     function add(owner, path, bytes, external) {
         const key = api.moduleKey(owner, path);
         roots.push(key);
@@ -47,19 +45,16 @@ export async function check(api, {spec, files}, options = {}) {
             mappings.push(api.mapModule(instance, name, api.moduleKey(host, path)));
         }
         function unit(path, bytes, external) {
-            if (path === "compiler/input.ts" || options.bridges?.includes(path)) bridges.push(roots.length);
             if (path === options.target) target = roots.length;
             add(instance, path, bytes, external);
         }
-        map(host, "index.ts");
-        unit("compiler/input.ts", await readFile(new URL("input.ts", import.meta.url)));
-        unit("compiler/core.ts", Buffer.from(core));
         if (options.extend) await options.extend(unit, map);
         if (options.target && target === null) throw Error("Missing target root " + options.target);
     }
     const limits = api.projectLimits(4096, 67108864, 4000000, 10000, 512, 500000000, 100000, 10000000, 256, 33554432);
     const result = api.checkSource(api.library(roots, inputs, mappings, limits, false));
-    return { result, bridges, target, hostRoot: spec.roots.indexOf("index.ts") };
+    const hostRoot = spec.roots.indexOf("index.ts");
+    return { result, entryRoots: target === null ? [hostRoot] : [hostRoot, target], target, hostRoot };
 }
 
 export function describe(api, result) {

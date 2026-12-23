@@ -38,7 +38,9 @@ classify over/underflow against the requested format or report a resource error.
 - For two unresolved numeric literals use the common floating default if
   either is a floating spelling, otherwise the integer default. An enclosing
   known numeric result may contextualize a **built-in** literal-only
-  expression. It never selects an overload by return type. Once a binding
+  expression. The operands of `&`, `|`, `^` and `~` and the left operand
+  of a shift receive the expected type of the result, whatever their form:
+  `return (ready ? 1 : 0) | flags`. It never selects an overload by return type. Once a binding
   or computation has a type, it is not a literal at a subsequent use.
 - Integer width W is 8, 16, 32 or 64. Signed range is −2^(W−1) through
   2^(W−1)−1, unsigned 0 through 2^W−1. Widths are fixed, never platform
@@ -196,6 +198,5 @@ the result is zero and the remainder is empty. The template must be valid
 before any of these calls; an unreachable arm after substitution cannot
 repair an invalid definition.
 
-See [Generics](GENERICS.md) for overload selection, [Ownership](OWNERSHIP.md)
-for why a valid narrowed value might still be unavailable for mutation, and
-[JavaScript](JAVASCRIPT.md) for arithmetic representation tests.
+See [Generics](GENERICS.md) for overload selection and [Ownership](OWNERSHIP.md)
+for why a valid narrowed value might still be unavailable for mutation.

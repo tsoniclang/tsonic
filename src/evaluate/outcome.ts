@@ -1,0 +1,72 @@
+import type { InstanceId, ModuleConstantId } from "../core/key.js";
+import type { Origin } from "../core/origin.js";
+import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
+import type { Fault } from "../types/operators.js";
+import type { TypeId } from "../types/type-rows.js";
+import type { Shortage } from "./account.js";
+import type { Cell, TrailId } from "./value.js";
+
+// The operation, then the calls that led to it, from the inside out.
+export class Trail {
+    private origins: List<Origin>;
+
+    constructor() { this.origins = createList<Origin>(); }
+
+    add(this: mut<Trail>, origin: Origin): void { appendRow(this.origins, origin); }
+    count(): uint32 { return rowCount(this.origins); }
+    at(position: uint32): Origin { return rowAt(this.origins, position); }
+}
+
+// The body returned. A body without a result gives an empty cell.
+export class Produced implements ImplicitlyCopyable {
+    readonly value: Cell;
+    readonly type: TypeId | null;
+
+    constructor(value: Cell, type: TypeId | null) {
+        this.value = value;
+        this.type = type;
+    }
+}
+
+// The driver provides what is needed and runs the same machine again.
+export class NeededInstance implements ImplicitlyCopyable {
+    readonly instance: InstanceId;
+
+    constructor(instance: InstanceId) { this.instance = instance; }
+}
+
+export class NeededConstant implements ImplicitlyCopyable {
+    readonly constant: ModuleConstantId;
+
+    constructor(constant: ModuleConstantId) { this.constant = constant; }
+}
+
+// The trails of the outcomes are in the machine. A result that cannot be a constant has none.
+export class Prohibited implements ImplicitlyCopyable {
+    readonly trail: TrailId | null;
+
+    constructor(trail: TrailId | null) { this.trail = trail; }
+}
+
+export class Escaped implements ImplicitlyCopyable {
+    readonly fault: Fault;
+    readonly trail: TrailId;
+
+    constructor(fault: Fault, trail: TrailId) {
+        this.fault = fault;
+        this.trail = trail;
+    }
+}
+
+export class Refused implements ImplicitlyCopyable {
+    readonly shortage: Shortage;
+    readonly trail: TrailId | null;
+
+    constructor(shortage: Shortage, trail: TrailId | null) {
+        this.shortage = shortage;
+        this.trail = trail;
+    }
+}
+
+export type Outcome = Produced | NeededInstance | NeededConstant | Prohibited | Escaped | Refused;

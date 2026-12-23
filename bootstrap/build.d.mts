@@ -17,7 +17,6 @@ export interface Sources {
 }
 export interface Inputs {
     instance?: string;
-    bridges?: string[];
     target?: string;
     bootstrap?: string;
     contracts?: Contract[];
@@ -36,14 +35,5 @@ export function build(options?: Inputs & {
     assemble?(directory:string): Promise<void>;
 }): Promise<void>;
 export function verify(roots:string[]): Promise<void>;
+export function compileClient(client:string, options?: { contracts?: Contract[], roots?: string[] }): Promise<Record<string, (...args:never[]) => unknown>>;
 export function loadCompiler(directory:string): Promise<Record<string, (...args:never[]) => unknown>>;
-
-type Checker = typeof import("@tsonic/host");
-type Outcome = import("@tsonic/host").Outcome;
-export function check(api: Checker, input: Sources, options?: Inputs & { standalone?:boolean }): Promise<{
-    result:Outcome;
-    target:number|null;
-    hostRoot:number;
-    bridges:number[];
-}>;
-export function describe(api: Checker, result: Outcome): string;

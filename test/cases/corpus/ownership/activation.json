@@ -1,0 +1,50 @@
+{
+  "rules": [
+    {
+      "rule": "comptime moves a scalar local across loop rounds and returns it",
+      "cases": [
+        {
+          "name": "comptime-moves-scalar-local-across",
+          "source": [
+            "const out=run();export function run():int32{let value:int32=1;for(let round=0;round<4;round+=1){value=move(value)+1;}return move(value);}export function main(): void {}",
+            "export function readOut():int32{return out;}"
+          ],
+          "library": true,
+          "accepted": ["run", "main", "readOut"],
+          "calls": [
+            { "call": "readOut", "gives": 5 },
+            { "call": "run", "gives": 5 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "comptime rejects moving a runtime local out of the enclosing activation",
+      "cases": [
+        {
+          "name": "comptime-rejects-moving-runtime-local",
+          "source": "function run():int32{let value:int32=1;return comptime(move(value));}export function main(): void {}",
+          "refused": [
+            { "code": "CONST03", "at": "comptime(move(value))", "start": 46, "end": 67, "related": [{ "at": "move(value)", "start": 55, "end": 66 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "scalar moves and reinstalls honor exact evaluation and access work",
+      "cases": [
+        {
+          "name": "scalar-moves-reinstalls-honor-exact",
+          "source": [
+            "const out=run();function run():int32{let value:int32=1;value=move(value)+1;return move(value);}export function main(): void {}",
+            "export function readOut():int32{return out;}"
+          ],
+          "library": true,
+          "cuts": ["work", "evaluationSteps", "evaluationFrames", "evaluationBytes"],
+          "accepted": ["main", "readOut"],
+          "calls": [{ "call": "readOut", "gives": 2 }]
+        }
+      ]
+    }
+  ]
+}

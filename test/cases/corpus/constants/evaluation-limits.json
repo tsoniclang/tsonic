@@ -1,0 +1,77 @@
+{
+  "rules": [
+    {
+      "rule": "a project with no evaluation can deny every evaluator resource without denying compilation",
+      "cases": [
+        {
+          "name": "project-no-evaluation-can-deny-1",
+          "source": "export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "project-no-evaluation-can-deny-2",
+          "source": "const imported=0;export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "project-no-evaluation-can-deny-3",
+          "source": "const first=1;export function main(): void {}",
+          "cuts": ["evaluationSteps", "evaluationFrames", "evaluationBytes"],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a binary expression reuses active frame depth, not operation or storage budget",
+      "cases": [
+        {
+          "name": "binary-expression-reuses-active-frame",
+          "source": "const sum=1+2;export function main(): void {}",
+          "cuts": ["evaluationSteps", "evaluationFrames", "evaluationBytes"],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "reached initializers share a single project account and retain exact dependency sites on refusal",
+      "cases": [
+        {
+          "name": "reached-initializers-share-single-project-1",
+          "source": "const answer = middle; const middle = end; const end = 42;export function main(): void {}",
+          "cuts": ["evaluationFrames", "evaluationBytes"],
+          "accepted": true
+        },
+        {
+          "name": "reached-initializers-share-single-project-2",
+          "source": "const total=base+base;const base=3;export function main(): void {}",
+          "cuts": ["evaluationSteps"],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a refused operation never becomes a source fault, a runtime substitute or an ignored unchosen operand",
+      "cases": [
+        {
+          "name": "refused-operation-never-becomes-source-1",
+          "source": "const bad=1/0;export function main(): void {}",
+          "cuts": ["evaluationBytes"],
+          "refused": [
+            { "code": "CONST04", "at": "bad", "start": 6, "end": 9, "actual": "ZeroDivisor", "related": [{ "at": "1/0", "start": 10, "end": 13 }] }
+          ]
+        },
+        {
+          "name": "refused-operation-never-becomes-source-2",
+          "source": "const flag = true || 1 / 0 === 4;export function main(): void {}",
+          "cuts": ["evaluationSteps"],
+          "accepted": true
+        },
+        {
+          "name": "refused-operation-never-becomes-source-3",
+          "source": "const bad=true || (false && 1);export function main(): void {}",
+          "refused": [{ "code": "BODY03", "at": "1", "start": 28, "end": 29 }]
+        }
+      ]
+    }
+  ]
+}

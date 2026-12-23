@@ -1,0 +1,149 @@
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
+import { Error, invalidRange, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
+import type { NodeId } from "../syntax/node.js";
+import type { DeclarationId, DeclarationList, Declaration } from "./declaration.js";
+import type { CoreDeclaration } from "./core.js";
+import type { Destination } from "./closure.js";
+
+export class DeclaredType implements ImplicitlyCopyable {
+    readonly owner: DeclarationId;
+    readonly site: NodeId;
+
+    constructor(owner: DeclarationId, site: NodeId) {
+        this.owner = owner;
+        this.site = site;
+    }
+}
+
+export class TypeBinder implements ImplicitlyCopyable {
+    readonly declaration: DeclaredType;
+    readonly position: uint32;
+
+    constructor(declaration: DeclaredType, position: uint32) {
+        this.declaration = declaration;
+        this.position = position;
+    }
+}
+
+export type TypeBinding = DeclaredType | TypeBinder;
+export type TypeTarget = TypeBinding | CoreDeclaration;
+
+export function typeSource(binding: TypeBinding): DeclaredType {
+    return is<TypeBinder>(binding) ? binding.declaration : binding;
+}
+
+// The common one-member family needs no list. A published subset is a family
+// in the same store, never a filter applied at call selection.
+export class Family implements ImplicitlyCopyable {
+    readonly first: DeclarationId;
+    readonly rest: Id<DeclarationList> | null;
+    private readonly width: uint32;
+
+    constructor(first: DeclarationId, rest: Id<DeclarationList> | null, width: uint32) {
+        this.first = first;
+        this.rest = rest;
+        this.width = width;
+    }
+
+    static single(first: DeclarationId): Family { return new Family(first, null, 1); }
+    count(): uint32 { return this.width; }
+}
+
+export class Families {
+    private tails: List<DeclarationList>;
+
+    constructor() { this.tails = createList<DeclarationList>(); }
+
+    at(family: Family, position: uint32): DeclarationId {
+        if (position === 0) return family.first;
+        const rest = family.rest;
+        if (rest === null || position >= family.count()) invalidRange("Invalid overload");
+        return rowAt(this.tails, rest.position).at(position - 1);
+    }
+
+    extend(this: mut<Families>, family: Family, id: DeclarationId): Family {
+        const key = family.rest ?? new Id<DeclarationList>(rowCount(this.tails));
+        if (family.rest === null) appendRow(this.tails, new IdList<Declaration>());
+        let members = editRow(this.tails, key.position);
+        if (members.count() !== family.count() - 1) throw new Error("Stale overload family");
+        members.append(id);
+        return new Family(family.first, key, family.count() + 1);
+    }
+}
+
+export class ClassValue implements ImplicitlyCopyable {
+    readonly owner: DeclarationId;
+
+    constructor(owner: DeclarationId) { this.owner = owner; }
+}
+
+export class ConstantValue implements ImplicitlyCopyable {
+    readonly owner: DeclarationId;
+
+    constructor(owner: DeclarationId) { this.owner = owner; }
+}
+
+export class LocalValue implements ImplicitlyCopyable {
+    readonly site: NodeId;
+
+    constructor(site: NodeId) { this.site = site; }
+}
+
+export class ParameterValue implements ImplicitlyCopyable {
+    readonly slot: uint32;
+
+    constructor(slot: uint32) { this.slot = slot; }
+}
+
+export class BinderValue implements ImplicitlyCopyable {
+    readonly site: NodeId;
+
+    constructor(site: NodeId) { this.site = site; }
+}
+
+export class Absence implements ImplicitlyCopyable {}
+
+export type SourceValue = Family | ClassValue | ConstantValue;
+export type ValueBinding = SourceValue | CoreDeclaration | Absence | LocalValue | ParameterValue | BinderValue;
+
+export function firstSource(value: ValueBinding | null): DeclarationId | null {
+    if (is<Family>(value)) return value.first;
+    if (is<ClassValue>(value)) return value.owner;
+    if (is<ConstantValue>(value)) return value.owner;
+    return null;
+}
+
+export class Targets implements ImplicitlyCopyable {
+    readonly type: TypeTarget | null;
+    readonly value: ValueBinding | null;
+
+    constructor(type: TypeTarget | null, value: ValueBinding | null) {
+        this.type = type;
+        this.value = value;
+    }
+}
+
+export class NamedLink implements ImplicitlyCopyable {
+    readonly module: Destination;
+    readonly type: TypeTarget | null;
+    readonly value: ValueBinding | null;
+
+    constructor(module: Destination, type: TypeTarget | null, value: ValueBinding | null) {
+        if (type === null && value === null) throw new Error("Empty named binding");
+        this.module = module;
+        this.type = type;
+        this.value = value;
+    }
+}
+
+export type InputSource = LocalValue | ConstantValue | ParameterValue;
+
+export class StaticInput implements ImplicitlyCopyable {
+    readonly binder: NodeId | null;
+
+    constructor(binder: NodeId | null) { this.binder = binder; }
+}
+
+export const extentInput = new StaticInput(null);

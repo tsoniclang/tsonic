@@ -1,0 +1,243 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+export function checkTemplates(client, check, accepted) {
+    test("an exported template has no runtime entry but its source is checked even when unused", () => {
+        const text = "export function marker<T>(): int32 { return 11; }";
+        const program = accepted(check({ "entry.ts": text }, { instances: 0 }));
+        assert.equal(client().instanceCount(program), 0);
+        assert.equal(client().constantCount(program), 0);
+        assert.deepEqual(client().programEntries(program), []);
+        const bad = check({ "entry.ts": text.replace("11", "false") });
+        assert.deepEqual(bad.diagnostics.map(d => d.code), ["BODY02"]);
+    });
+
+    test("two types and repeated nested calls reserve one instance per closed application", () => {
+        const files = { "entry.ts": `
+            function marker<T>(): int32 { return 10; }
+            function nested<T>(): int32 { return marker<T>() + 1; }
+            export function run(): int32 { return nested<int32>() + nested<boolean>() + nested<int32>(); }
+        ` };
+        const program = accepted(check(files, { instances: 5 }));
+        assert.equal(client().instanceCount(program), 5);
+        assert.equal(client().constantCount(program), 4);
+        assert.equal(check(files, { instances: 4 }).limit.dimension, "instances");
+    });
+
+    test("recursive templates use symbolic calls in the proof and bounded closed calls in the program", () => {
+        const main = "export function run(): void { again<int32>(); }";
+        const same = "function again<T>(): void { again<T>(); }";
+        const program = accepted(check({ "entry.ts": same + main }, { instances: 2 }));
+        assert.equal(client().instanceCount(program), 2);
+        const growing = "class Box<T> {} function again<T>(): void { again<Box<T>>(); }";
+        for (const root of [main, main.replace("export ", "")]) {
+            const result = check({ "entry.ts": growing + root }, { instances: 6 });
+            assert.equal(result.limit.dimension, "instances");
+            assert.equal(result.limit.used, 6);
+        }
+    });
+
+    test("two class applications have independent constructors, stored fields and methods", () => {
+        const files = { "entry.ts": `
+            class Box<T extends ImplicitlyCopyable> {
+                value: T;
+                constructor(value: T) { this.value = value; }
+                get(): T { return this.value; }
+            }
+            export function run(): int32 {
+                const a = new Box<boolean>(true);
+                const b = new Box<int32>(42);
+                return a.get() ? b.get() : 0;
+            }
+        ` };
+        const program = accepted(check(files));
+        assert.equal(client().instanceCount(program), 5);
+        assert.equal(client().classCount(program), 2);
+    });
+
+    test("a static call on another generic class supplies no enclosing type arguments", () => {
+        const files = { "entry.ts": `
+            class Q<T> { static show(): int32 { return 1; } }
+            class V<U> { read(): int32 { return (Q).show(); } }
+            export function run(): int32 { return new V<boolean>().read(); }
+        ` };
+        assert.equal(client().instanceCount(accepted(check(files))), 3);
+    });
+
+    test("a type test requires a value type at the written argument, including through another template", () => {
+        const probe = "function probe<T>(): boolean { return is<T>(1); }";
+        const relay = "function relay<U>(): boolean { return probe<U>(); }";
+        const root = "export function run(): boolean { return relay<void>(); }";
+        for (const text of [probe + relay + root, root + relay + probe]) {
+            const result = check({ "entry.ts": text });
+            assert.equal(result.program, null);
+            assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start]), [["SIG01", text.indexOf("void")]]);
+        }
+    });
+
+    test("explicit copy permission is insufficient for an implicit copy bound in a call", () => {
+        const declaration = "class Item implements Copyable {} function f<T extends ImplicitlyCopyable>(): void {}";
+        const root = "export function run(): void { f<Item>(); }";
+        for (const text of [declaration + root, root + declaration]) {
+            const result = check({ "entry.ts": text });
+            assert.equal(result.program, null);
+            assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
+                [["BOUND01", text.indexOf("<Item>") + 1, text.indexOf("T extends")]]);
+        }
+    });
+
+    test("a generic fixed index is checked against each concrete extent at the source index", () => {
+        const source = (length) => `
+            import { FixedArray } from "tsonic/collections";
+            function first<N extends comptime<uint32>>(a: FixedArray<int32, N>): int32 { return a[0]; }
+            export function run(a: FixedArray<int32, ${length}>): int32 { return first<${length}>(a); }
+        `;
+        const text = source(0);
+        const rejected = check({ "entry.ts": text });
+        const index = text.indexOf("a[0]");
+        assert.equal(rejected.program, null);
+        assert.deepEqual(rejected.diagnostics.map(d => [d.code, d.site.start, d.related.map(r => r.start), d.expected, d.actual]),
+            [["INDEX01", index + 2, [index, text.indexOf("first<0>")], 0, 0]]);
+        const acceptedOne = accepted(check({ "entry.ts": source(1) }));
+        assert.equal(client().instanceCount(acceptedOne), 2);
+    });
+
+    test("explicit static arguments use the binder domain and share identical closed applications", () => {
+        const source = (argument) => `
+            function number<N extends comptime<int8>>(): int8 { return N; }
+            function flag<B extends comptime<boolean>>(): boolean { return B; }
+            export function run(): int8 { return flag<false>() ? number<-128>() : number<${argument}>(); }
+        `;
+        const program = accepted(check({ "entry.ts": source("-128") }));
+        assert.equal(client().instanceCount(program), 3);
+        for (const argument of ["-129", "128", "true"]) {
+            const text = source(argument);
+            const rejected = check({ "entry.ts": text });
+            assert.equal(rejected.program, null);
+            assert.deepEqual(rejected.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
+                [["KIND03", text.lastIndexOf(argument), text.indexOf("N extends")]]);
+        }
+    });
+
+    test("a delayed count error relates the call that fixed the forwarded length", () => {
+        const text = `
+            import { FixedArray } from "tsonic/collections";
+            function build<N extends comptime<uint32>>(): void { new FixedArray<int32, N>(1, 2); }
+            function relay<M extends comptime<uint32>>(): void { build<M>(); }
+            export function run(): void { relay<3>(); relay<3>(); }
+        `;
+        const result = check({ "entry.ts": text });
+        assert.equal(result.program, null);
+        assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start, d.expected, d.actual]),
+            [["CALL02", text.indexOf("new FixedArray"), text.indexOf("relay<3>"), 3, 2]]);
+    });
+
+    test("an owned type parameter may require finish even when it can be copied", () => {
+        const text = "export function discard<T extends ImplicitlyCopyable>(x: owned<T>): void {}";
+        const result = check({ "entry.ts": text });
+        assert.equal(result.program, null);
+        assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
+            [["FINISH02", text.indexOf("}"), text.indexOf("x: owned")]]);
+        accepted(check({ "entry.ts": `
+            import { FixedArray } from "tsonic/collections";
+            export function empty<T>(a: owned<FixedArray<T, 0>>): void {}
+            export function pass<T>(value: owned<T>): T { return move(value); }
+        ` }));
+    });
+
+    test("a local dimension has one meaning in annotations, calls, constructors and factories", () => {
+        const files = { "entry.ts": `
+            import { FixedArray, Fin } from "tsonic/collections";
+            class Tag<N extends comptime<uint32>> {}
+            function size<N extends comptime<uint32>>(): uint32 { return N; }
+            export function run(flag: boolean): uint32 {
+                const n: uint32 = 1 + 1;
+                if (flag) { new Tag<n>(); }
+                const a: FixedArray<int32, n> = new FixedArray<int32, n>(1, 2);
+                const b: Fin<n> | null = Fin.from<n>(1);
+                return size<n>();
+            }
+        ` };
+        accepted(check(files));
+    });
+
+    test("static use needs a live constant on every continuing path", () => {
+        const example = (statement) => `
+            function size<N extends comptime<uint32>>(): uint32 { return N; }
+            export function run(flag: boolean): uint32 {
+                const n = uint32(2);
+                ${statement}
+                return size<n>();
+            }
+        `;
+        accepted(check({ "entry.ts": example("if (flag) { move(n); return 0; }") }));
+        for (const statement of ["move(n);", "if (flag) { move(n); }"]) {
+            const text = example(statement);
+            const result = check({ "entry.ts": text });
+            assert.equal(result.program, null);
+            assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
+                [["LOCAL01", text.indexOf("<n>") + 1, text.indexOf("n = uint32")]]);
+        }
+    });
+
+    test("an applied count is checked through arithmetic and the diagnostic retains both origins", () => {
+        const source = (n, operation) => `
+            function scale<N extends comptime<uint32>>(v: int32): int32 {
+                let x = v;
+                ${operation}
+            }
+            export function run(): int32 { return scale<${n}>(1); }
+        `;
+        for (const operation of ["return x << (N + 1);", "x <<= (N + 1); return x;"]) {
+            accepted(check({ "entry.ts": source(30, operation) }));
+            const text = source(31, operation);
+            const result = check({ "entry.ts": text });
+            assert.equal(result.program, null);
+            assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related.map(r => r.start), d.expected, d.actual]),
+                [["NUM04", text.indexOf("(N + 1)"), [text.indexOf("x <<"), text.indexOf("scale<31>")], 31, 32]]);
+        }
+    });
+
+    test("an index computed from a static operand is checked at the original subscript", () => {
+        const source = (n) => `
+            import { FixedArray } from "tsonic/collections";
+            function last<N extends comptime<uint32>>(a: FixedArray<int32, N>): int32 { return a[N - 1]; }
+            export function run(a: FixedArray<int32, ${n}>): int32 { return last<${n}>(a); }
+        `;
+        accepted(check({ "entry.ts": source(1) }));
+        const text = source(0);
+        const result = check({ "entry.ts": text });
+        assert.equal(result.program, null);
+        assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related.map(r => r.start), d.expected, d.actual]),
+            [["INDEX01", text.indexOf("N - 1"), [text.indexOf("a[N"), text.indexOf("last<0>")], 0, 4294967295]]);
+    });
+
+    test("open Boolean evidence keeps both edges and a closed index checks its actual value", () => {
+        const files = (index) => ({ "entry.ts": `
+            import { FixedArray } from "tsonic/collections";
+            function get<B extends comptime<boolean>, N extends comptime<uint32>>(a: FixedArray<int32, 4>): int32 {
+                return B ? a[N] : 0;
+            }
+            export function run(a: FixedArray<int32, 4>): int32 {
+                return get<true, ${index}>(a) + get<false, 0>(a);
+            }
+        ` });
+        accepted(check(files(3)));
+        const bad = files(4);
+        const text = bad["entry.ts"];
+        const result = check(bad);
+        assert.equal(result.program, null);
+        assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related.map(r => r.start)]),
+            [["INDEX01", text.indexOf("N]"), [text.indexOf("a[N]"), text.indexOf("get<true")]]]);
+        const open = check({ "entry.ts": `
+            function choose<B extends comptime<boolean>>(): int32 {
+                let n: int32;
+                if (B) n = 42;
+                return n;
+            }
+            export function run(): int32 { return choose<true>(); }
+        ` });
+        assert.equal(open.program, null);
+        assert.deepEqual(open.diagnostics.map(d => d.code), ["LOCAL01"]);
+    });
+}

@@ -1,0 +1,178 @@
+import { PairIndex } from "../base/pair-index.js";
+import type { DeclarationId } from "../names/declaration.js";
+import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
+import { NeedConstant, type NeedHeader, type Prerequisite } from "../signatures/inputs.js";
+import type { NodeId } from "../syntax/node.js";
+
+// The checked body of a function, and everything that it calls.
+export class Helper implements ImplicitlyCopyable {
+    readonly site: NodeId | null;
+    readonly id: DeclarationId;
+
+    constructor(site: NodeId | null, id: DeclarationId) {
+        this.site = site;
+        this.id = id;
+    }
+}
+
+// The checked initializer of a module constant, and everything that it can reach.
+export class Reach implements ImplicitlyCopyable {
+    readonly site: NodeId | null;
+    readonly id: DeclarationId;
+
+    constructor(site: NodeId | null, id: DeclarationId) {
+        this.site = site;
+        this.id = id;
+    }
+}
+
+// The checked initializer alone. It gives the type of a constant without an annotation.
+export class NeedType implements ImplicitlyCopyable {
+    readonly site: NodeId | null;
+    readonly id: DeclarationId;
+
+    constructor(site: NodeId | null, id: DeclarationId) {
+        this.site = site;
+        this.id = id;
+    }
+}
+
+// The value of a module constant in a test.
+export class Useful implements ImplicitlyCopyable {
+    readonly site: NodeId;
+    readonly id: DeclarationId;
+
+    constructor(site: NodeId, id: DeclarationId) {
+        this.site = site;
+        this.id = id;
+    }
+}
+
+// The value of an immutable local or of a request, inside a function. A static argument needs it, a test can do without.
+export class Question implements ImplicitlyCopyable {
+    readonly node: NodeId;
+    readonly owner: DeclarationId;
+    readonly needed: boolean;
+
+    constructor(node: NodeId, owner: DeclarationId, needed: boolean) {
+        this.node = node;
+        this.owner = owner;
+        this.needed = needed;
+    }
+}
+
+export type Step = Prerequisite | Helper | Reach | NeedType | Useful | Question;
+
+// A question has no use of its own to show.
+export function siteOf(step: Step): NodeId | null {
+    if (is<NeedConstant>(step)) return step.site;
+    if (is<NeedHeader>(step)) return step.site;
+    if (is<Helper>(step)) return step.site;
+    if (is<Reach>(step)) return step.site;
+    if (is<NeedType>(step)) return step.site;
+    if (is<Useful>(step)) return step.site;
+    return null;
+}
+
+// Without this step the check still gives an answer. A step without a site is the request itself.
+export function optional(step: Step): boolean {
+    if (is<Question>(step)) return !step.needed;
+    return is<Useful>(step) || (is<Reach>(step) && step.site !== null);
+}
+
+function constantOf(step: Step): DeclarationId | null {
+    if (is<NeedConstant>(step)) return step.constant;
+    if (is<Reach>(step)) return step.id;
+    if (is<NeedType>(step)) return step.id;
+    if (is<Useful>(step)) return step.id;
+    return null;
+}
+
+// How much a walk had found.
+export class Found implements ImplicitlyCopyable {
+    readonly constants: uint32;
+    readonly helpers: uint32;
+
+    constructor(constants: uint32, helpers: uint32) {
+        this.constants = constants;
+        this.helpers = helpers;
+    }
+}
+
+// How much of everything there was when a step began.
+export class Marks implements ImplicitlyCopyable {
+    readonly active: uint32;
+    readonly followed: uint32;
+    readonly found: Found;
+    readonly walks: uint32;
+    readonly sources: uint32;
+
+    constructor(active: uint32, followed: uint32, found: Found, walks: uint32, sources: uint32) {
+        this.active = active;
+        this.followed = followed;
+        this.found = found;
+        this.walks = walks;
+        this.sources = sources;
+    }
+}
+
+// A step that has begun. `depth` is its position in the work list.
+export class Entry implements ImplicitlyCopyable {
+    readonly depth: uint32;
+    readonly step: Step;
+    readonly marks: Marks;
+
+    constructor(depth: uint32, step: Step, marks: Marks) {
+        this.depth = depth;
+        this.step = step;
+        this.marks = marks;
+    }
+}
+
+// The work list can also have siblings that have not begun.
+export class Path {
+    private depths: PairIndex;
+    private entries: List<Entry>;
+
+    constructor() {
+        this.depths = new PairIndex();
+        this.entries = createList<Entry>();
+    }
+
+    count(): uint32 { return rowCount(this.entries); }
+    at(position: uint32): Entry { return rowAt(this.entries, position); }
+
+    top(): Entry {
+        if (this.count() === 0) throw new Error("No active step");
+        return this.at(this.count() - 1);
+    }
+
+    enter(this: mut<Path>, entry: Entry): boolean {
+        if (this.depths.insert(entry.depth, 0, 0) !== null) return false;
+        appendRow(this.entries, entry);
+        return true;
+    }
+
+    leave(this: mut<Path>): void {
+        this.depths.pop();
+        popRow(this.entries);
+    }
+
+    // The position after the innermost step that asks for this constant.
+    after(id: DeclarationId): uint32 | null {
+        for (let i = this.count(); i > 0; i -= 1) {
+            const other = constantOf(this.at(i - 1).step);
+            if (other !== null && other.same(id)) return i;
+        }
+        return null;
+    }
+
+    // A cycle of types alone, or one that needs a value.
+    inferred(first: uint32): boolean {
+        for (let i = first; i < this.count(); i += 1) if (!is<NeedType>(this.at(i).step)) return false;
+        return true;
+    }
+
+    constant(position: uint32): DeclarationId | null { return constantOf(this.at(position).step); }
+}

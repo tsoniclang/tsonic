@@ -1,0 +1,252 @@
+{
+  "rules": [
+    {
+      "rule": "a comment with an astral character is text, and a byte that is not UTF-8 is refused with the display path",
+      "cases": [
+        {
+          "name": "file-memory-clients-see-same-1",
+          "source": [
+            "//😃\r",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "file-memory-clients-see-same-2",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "source",
+              "path": "display",
+              "bytes": "/w=="
+            }
+          ],
+          "invalid": { "code": "IN05", "field": "utf8", "instance": "app", "module": "entry", "path": "display" }
+        }
+      ]
+    },
+    {
+      "rule": "a specifier is resolved with the logical path, never with the display path",
+      "cases": [
+        {
+          "name": "file-locations-cannot-supply-prefer-1",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "start",
+              "logical": "src/main.ts",
+              "path": "start.ts",
+              "text": "export { main } from \"./next.js\";"
+            }
+          ],
+          "roots": [["app", "start"]],
+          "refused": [{ "code": "LINK01", "at": "\"./next.js\"", "start": 21, "end": 32 }]
+        },
+        {
+          "name": "file-locations-cannot-supply-prefer-2",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "start",
+              "logical": "src/main.ts",
+              "path": "start.ts",
+              "text": "export { main } from \"./next.js\";"
+            },
+            {
+              "instance": "app",
+              "module": "forward",
+              "logical": "src/next.ts",
+              "path": "different.bin",
+              "text": "export { run as main } from \"runtime\";"
+            },
+            {
+              "instance": "lib",
+              "module": "actual",
+              "logical": "lib.ts",
+              "path": "other.bin",
+              "text": "export function run(): void {}"
+            }
+          ],
+          "roots": [["app", "start"]],
+          "maps": [["app", "runtime", ["lib", "actual"]]],
+          "accepted": true
+        },
+        {
+          "name": "file-locations-cannot-supply-prefer-3",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "start",
+              "logical": "src/main.ts",
+              "path": "start.ts",
+              "text": "export { main } from \"./next.js\";"
+            },
+            {
+              "instance": "app",
+              "module": "forward",
+              "logical": "src/next.ts",
+              "path": "different.bin",
+              "text": "export { run as main } from \"runtime\";"
+            },
+            {
+              "instance": "lib",
+              "module": "actual",
+              "logical": "lib.ts",
+              "path": "other.bin",
+              "text": "export function run(): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "ambiguous",
+              "logical": "src/next.ts",
+              "path": "next.ts",
+              "text": "export function main(): boolean { return true; }"
+            }
+          ],
+          "roots": [["app", "start"]],
+          "maps": [["app", "runtime", ["lib", "actual"]]],
+          "refused": [{ "code": "LINK02", "at": "\"./next.js\"", "start": 21, "end": 32 }]
+        }
+      ]
+    },
+    {
+      "rule": "without the prelude a scalar name needs an import",
+      "cases": [
+        {
+          "name": "file-adapter-preserves-explicit-prelude-1",
+          "source": "function id(x:int32):int32 {return x;} export function main():void {}",
+          "accepted": true
+        },
+        {
+          "name": "file-adapter-preserves-explicit-prelude-2",
+          "source": "function id(x:int32):int32 {return x;} export function main():void {}",
+          "prelude": false,
+          "refused": [
+            { "code": "BIND02", "at": "int32", "start": 14, "end": 19 },
+            { "code": "BIND02", "at": "int32", "start": 21, "end": 26 }
+          ]
+        },
+        {
+          "name": "file-adapter-preserves-explicit-prelude-3",
+          "source": "import { int32 } from \"tsonic/core\";function id(x:int32):int32 {return x;} export function main():void {}",
+          "prelude": false,
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "two spellings of a path are one module, and a mapping belongs to one instance",
+      "cases": [
+        {
+          "name": "disk-memory-agree-on-normalized-1",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "root",
+              "logical": "main.ts",
+              "path": "app/main.ts",
+              "text": [
+                "import { f } from \"./point.js\";",
+                "import { f as again } from \"./geometry/../point.js\";",
+                "import { Item } from \"data\";",
+                "import { type Value } from \"plugin\";",
+                "function convert(x: Item): Value { return true; }",
+                "export function main(): void { f(); again(); }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "point",
+              "logical": "point.ts",
+              "path": "app/point.ts",
+              "text": "export function f(): void {}"
+            },
+            {
+              "instance": "plugin",
+              "module": "entry",
+              "logical": "index.ts",
+              "path": "plugin/index.ts",
+              "text": "export type { Item as Value } from \"data\";"
+            },
+            {
+              "instance": "first",
+              "module": "item",
+              "logical": "item.ts",
+              "path": "first/item.ts",
+              "text": "export type Item = string;"
+            },
+            {
+              "instance": "second",
+              "module": "item",
+              "logical": "item.ts",
+              "path": "second/item.ts",
+              "text": "export type Item = boolean;"
+            }
+          ],
+          "roots": [["app", "root"]],
+          "maps": [
+            ["app", "plugin", ["plugin", "entry"]],
+            ["app", "data", ["first", "item"]],
+            ["plugin", "data", ["second", "item"]]
+          ],
+          "accepted": true
+        },
+        {
+          "name": "disk-memory-agree-on-normalized-2",
+          "modules": [
+            {
+              "instance": "second",
+              "module": "item",
+              "logical": "item.ts",
+              "path": "second/item.ts",
+              "text": "export type Item = boolean;"
+            },
+            {
+              "instance": "first",
+              "module": "item",
+              "logical": "item.ts",
+              "path": "first/item.ts",
+              "text": "export type Item = string;"
+            },
+            {
+              "instance": "plugin",
+              "module": "entry",
+              "logical": "index.ts",
+              "path": "plugin/index.ts",
+              "text": "export type { Item as Value } from \"data\";"
+            },
+            {
+              "instance": "app",
+              "module": "point",
+              "logical": "point.ts",
+              "path": "app/point.ts",
+              "text": "export function f(): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "root",
+              "logical": "main.ts",
+              "path": "app/main.ts",
+              "text": [
+                "import { f } from \"./point.js\";",
+                "import { f as again } from \"./geometry/../point.js\";",
+                "import { Item } from \"data\";",
+                "import { type Value } from \"plugin\";",
+                "function convert(x: Item): Value { return true; }",
+                "export function main(): void { f(); again(); }"
+              ]
+            }
+          ],
+          "roots": [["app", "root"]],
+          "maps": [
+            ["plugin", "data", ["second", "item"]],
+            ["app", "data", ["first", "item"]],
+            ["app", "plugin", ["plugin", "entry"]]
+          ],
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

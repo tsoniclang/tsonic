@@ -1,0 +1,541 @@
+{
+  "rules": [
+    {
+      "rule": "array element may switch after the last payload use",
+      "cases": [
+        {
+          "name": "array-element-may-switch-after",
+          "source": [
+            "",
+            "import { Shared, Weak, Mutex, Atomic, Sequence, Task } from \"tsonic/resources\";",
+            "import { FixedArray } from \"tsonic/collections\";",
+            "",
+            "function inc(n:mut<int32>):void { n += 1; }",
+            "function clear(x:mut<int32|null>):void { x = null; }",
+            "function edit(x:mut<int32>):mut<int32> { return x; }",
+            "function apply(a:mut<FixedArray<int32|null,2>>):void {if (a[0] === null) return; let child: mut<int32> = edit(a[0]);inc(child); clear(a[0]);}export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "array element cannot switch under a live payload",
+      "cases": [
+        {
+          "name": "array-element-cannot-switch-under",
+          "source": [
+            "",
+            "import { Shared, Weak, Mutex, Atomic, Sequence, Task } from \"tsonic/resources\";",
+            "import { FixedArray } from \"tsonic/collections\";",
+            "",
+            "function inc(n:mut<int32>):void { n += 1; }",
+            "function clear(x:mut<int32|null>):void { x = null; }",
+            "function edit(x:mut<int32>):mut<int32> { return x; }",
+            "function apply(a:mut<FixedArray<int32|null,2>>):void {if (a[0] === null) return; let child: mut<int32> = edit(a[0]);clear(a[0]); inc(child);}export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOAN02", "at": "child", "start": 414, "end": 419, "related": [{ "at": "let child: mut<int32> = edit(a[0]);", "start": 362, "end": 397 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "array element needs a proof for the payload",
+      "cases": [
+        {
+          "name": "array-element-needs-proof-for",
+          "source": [
+            "",
+            "import { Shared, Weak, Mutex, Atomic, Sequence, Task } from \"tsonic/resources\";",
+            "import { FixedArray } from \"tsonic/collections\";",
+            "",
+            "function inc(n:mut<int32>):void { n += 1; }",
+            "function clear(x:mut<int32|null>):void { x = null; }",
+            "function edit(x:mut<int32>):mut<int32> { return x; }",
+            "function apply(a:mut<FixedArray<int32|null,2>>):void {inc(a[0]);}export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CALL03", "at": "a[0]", "start": 339, "end": 343, "related": [{ "at": "n:mut<int32>", "start": 144, "end": 156 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "receiver may switch after the last payload use",
+      "cases": [
+        {
+          "name": "receiver-may-switch-after-last",
+          "source": [
+            "",
+            "import { Shared, Weak, Mutex, Atomic, Sequence, Task } from \"tsonic/resources\";",
+            "import { FixedArray } from \"tsonic/collections\";",
+            "",
+            "function inc(n:mut<int32>):void { n += 1; }",
+            "function clear(x:mut<int32|null>):void { x = null; }",
+            "function edit(x:mut<int32>):mut<int32> { return x; }",
+            "class Box { value:int32|null; constructor() { this.value=1; } apply(this:mut<Box>):void {if (this.value === null) return; let child: mut<int32> = edit(this.value);inc(child); clear(this.value);} }export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "receiver cannot switch under a live payload",
+      "cases": [
+        {
+          "name": "receiver-cannot-switch-under-live",
+          "source": [
+            "",
+            "import { Shared, Weak, Mutex, Atomic, Sequence, Task } from \"tsonic/resources\";",
+            "import { FixedArray } from \"tsonic/collections\";",
+            "",
+            "function inc(n:mut<int32>):void { n += 1; }",
+            "function clear(x:mut<int32|null>):void { x = null; }",
+            "function edit(x:mut<int32>):mut<int32> { return x; }",
+            "class Box { value:int32|null; constructor() { this.value=1; } apply(this:mut<Box>):void {if (this.value === null) return; let child: mut<int32> = edit(this.value);clear(this.value); inc(child);} }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOAN02", "at": "child", "start": 467, "end": 472, "related": [{ "at": "let child: mut<int32> = edit(this.value)…", "start": 403, "end": 444 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "receiver needs a proof for the payload",
+      "cases": [
+        {
+          "name": "receiver-needs-proof-for-payload",
+          "source": [
+            "",
+            "import { Shared, Weak, Mutex, Atomic, Sequence, Task } from \"tsonic/resources\";",
+            "import { FixedArray } from \"tsonic/collections\";",
+            "",
+            "function inc(n:mut<int32>):void { n += 1; }",
+            "function clear(x:mut<int32|null>):void { x = null; }",
+            "function edit(x:mut<int32>):mut<int32> { return x; }",
+            "class Box { value:int32|null; constructor() { this.value=1; } apply(this:mut<Box>):void {inc(this.value);} }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CALL03", "at": "this.value", "start": 374, "end": 384, "related": [{ "at": "n:mut<int32>", "start": 144, "end": 156 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a returned location keeps a.value as a possible origin",
+      "cases": [
+        {
+          "name": "returned-location-keeps-value-as",
+          "source": [
+            "",
+            "import { Shared, Weak, Mutex, Atomic, Sequence, Task } from \"tsonic/resources\";",
+            "import { FixedArray } from \"tsonic/collections\";",
+            "",
+            "class Cell {",
+            "    value: int32;",
+            "    constructor() { this.value=1; }",
+            "    choose(this:mut<Cell>, other:mut<int32>, flag:boolean):mut<int32,this|other> {",
+            "        if (flag) return this.value;",
+            "        return other;",
+            "    }",
+            "}",
+            "",
+            "        function use(a:mut<Cell>, b:mut<int32>, flag:boolean):void {",
+            "            let selected:mut<int32> = a.choose(b,flag);",
+            "            a.value = 9;",
+            "            selected += 1;",
+            "        }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOAN02", "at": "selected", "start": 511, "end": 519, "related": [{ "at": "let selected:mut<int32> = a.choose(b,fla…", "start": 430, "end": 473 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a returned location keeps b as a possible origin",
+      "cases": [
+        {
+          "name": "returned-location-keeps-b-as",
+          "source": [
+            "",
+            "import { Shared, Weak, Mutex, Atomic, Sequence, Task } from \"tsonic/resources\";",
+            "import { FixedArray } from \"tsonic/collections\";",
+            "",
+            "class Cell {",
+            "    value: int32;",
+            "    constructor() { this.value=1; }",
+            "    choose(this:mut<Cell>, other:mut<int32>, flag:boolean):mut<int32,this|other> {",
+            "        if (flag) return this.value;",
+            "        return other;",
+            "    }",
+            "}",
+            "",
+            "        function use(a:mut<Cell>, b:mut<int32>, flag:boolean):void {",
+            "            let selected:mut<int32> = a.choose(b,flag);",
+            "            b = 9;",
+            "            selected += 1;",
+            "        }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOAN02", "at": "selected", "start": 505, "end": 513, "related": [{ "at": "let selected:mut<int32> = a.choose(b,fla…", "start": 430, "end": 473 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the receiver has no preference over another possible input",
+      "cases": [
+        {
+          "name": "receiver-has-no-preference-over",
+          "source": [
+            "",
+            "import { Shared, Weak, Mutex, Atomic, Sequence, Task } from \"tsonic/resources\";",
+            "import { FixedArray } from \"tsonic/collections\";",
+            "",
+            "class Cell {",
+            "    value: int32;",
+            "    constructor() { this.value=1; }",
+            "    choose(this:mut<Cell>, other:mut<int32>, flag:boolean):mut<int32> {",
+            "        if (flag) return this.value;",
+            "        return other;",
+            "    }",
+            "}",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "ORIGIN01", "at": "mut<int32>", "start": 257, "end": 267 }]
+        }
+      ]
+    },
+    {
+      "rule": "a method cannot borrow the same field as its receiver",
+      "cases": [
+        {
+          "name": "method-cannot-borrow-same-field",
+          "source": [
+            "",
+            "import { Shared, Weak, Mutex, Atomic, Sequence, Task } from \"tsonic/resources\";",
+            "import { FixedArray } from \"tsonic/collections\";",
+            "",
+            "class Cell {",
+            "    value: int32;",
+            "    constructor() { this.value=1; }",
+            "    choose(this:mut<Cell>, other:mut<int32>, flag:boolean):mut<int32,this|other> {",
+            "        if (flag) return this.value;",
+            "        return other;",
+            "    }",
+            "}",
+            "function use(a:mut<Cell>):void { a.choose(a.value,true); }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ACCESS03", "at": "a.value", "start": 390, "end": 397, "related": [{ "at": "a", "start": 381, "end": 382 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an editor cannot duplicate an exclusive loan",
+      "cases": [
+        {
+          "name": "editor-cannot-duplicate-exclusive-loan",
+          "source": [
+            "",
+            "import { Shared, Weak, Mutex, Atomic, Sequence, Task } from \"tsonic/resources\";",
+            "import { FixedArray } from \"tsonic/collections\";",
+            "",
+            "class Editor {",
+            "    current: mut<int32, x>;",
+            "    constructor(x: mut<int32>) { this.current = x; }",
+            "}",
+            "function use(x:mut<int32>):void { let e = new Editor(x); copy(e); }export function main(): void {}"
+          ],
+          "refused": [{ "code": "CAP04", "at": "e", "start": 291, "end": 292, "related": [{ "at": "copy", "start": 286, "end": 290 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "putting an editor in a generic wrapper does not extend its origins",
+      "cases": [
+        {
+          "name": "putting-editor-generic-wrapper-does",
+          "source": [
+            "",
+            "import { Shared, Weak, Mutex, Atomic, Sequence, Task } from \"tsonic/resources\";",
+            "import { FixedArray } from \"tsonic/collections\";",
+            "",
+            "class Editor {",
+            "    current: mut<int32, x>;",
+            "    constructor(x: mut<int32>) { this.current = x; }",
+            "}",
+            "",
+            "    class Box<T> { item:T; constructor(x:owned<T>) { this.item=move(x); } }",
+            "    function leak(x:mut<int32>):Box<Editor> { let y = 0; return new Box<Editor>(new Editor(y)); }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ORIGIN02", "at": "new Box<Editor>(new Editor(y))", "start": 370, "end": 400, "related": [{ "at": "let y = 0;", "start": 352, "end": 362 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a repeatedly callable capture cannot transfer its environment on invocation",
+      "cases": [
+        {
+          "name": "repeatedly-callable-capture-cannot-transfer",
+          "source": [
+            "",
+            "import { Shared, Weak, Mutex, Atomic, Sequence, Task } from \"tsonic/resources\";",
+            "import { FixedArray } from \"tsonic/collections\";",
+            "",
+            "    @reference class File {}",
+            "    function consume(x:owned<File>):void {}",
+            "    function leak():()=>void { const v=new File(); return move(() => { consume(move(v)); }); }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ARROW02", "at": "move(() => { consume(move(v)); })", "start": 262, "end": 295, "related": [{ "at": "() => { consume(move(v)); }", "start": 267, "end": 294 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "shared ownership needs an explicit retain",
+      "cases": [
+        {
+          "name": "shared-ownership-needs-explicit-retain",
+          "source": [
+            "",
+            "import { Shared, Weak, Mutex, Atomic, Sequence, Task } from \"tsonic/resources\";",
+            "import { FixedArray } from \"tsonic/collections\";",
+            "",
+            "    function use(x:owned<Shared<int32>>):void {}",
+            "    function f():void { const s = new Shared<int32>(1); use(s); }export function main(): void {}"
+          ],
+          "refused": [{ "code": "BODY04", "at": "s", "start": 240, "end": 241, "related": [{ "at": "s", "start": 210, "end": 211 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "a mutable loan cannot replace a shared payload",
+      "cases": [
+        {
+          "name": "mutable-loan-cannot-replace-shared",
+          "source": [
+            "",
+            "import { Shared, Weak, Mutex, Atomic, Sequence, Task } from \"tsonic/resources\";",
+            "import { FixedArray } from \"tsonic/collections\";",
+            "function f(s:Shared<int32>):void { s.value = 2; }export function main(): void {}"
+          ],
+          "refused": [{ "code": "FIELD06", "at": "value", "start": 167, "end": 172, "related": [{ "at": "s", "start": 165, "end": 166 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "mandatory completion cannot be left to the last strong owner",
+      "cases": [
+        {
+          "name": "mandatory-completion-cannot-be-left",
+          "source": [
+            "",
+            "import { Shared, Weak, Mutex, Atomic, Sequence, Task } from \"tsonic/resources\";",
+            "import { FixedArray } from \"tsonic/collections\";",
+            "",
+            "    class Ticket { @finish end(this:owned<Ticket>):void {} }",
+            "    function create():void { new Shared<Ticket>(new Ticket()); }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FINISH02", "at": "new Shared<Ticket>(new Ticket())", "start": 221, "end": 253, "related": [{ "at": "Ticket", "start": 141, "end": 147 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an ordinary const field cannot impersonate an atomic",
+      "cases": [
+        {
+          "name": "ordinary-const-field-cannot-impersonate",
+          "source": [
+            "",
+            "import { Shared, Weak, Mutex, Atomic, Sequence, Task } from \"tsonic/resources\";",
+            "import { FixedArray } from \"tsonic/collections\";",
+            "",
+            "    class Count { n:int32; constructor(){ this.n=0; } }",
+            "    function f():void { const c = new Count(); c.n += 1; }export function main(): void {}"
+          ],
+          "refused": [{ "code": "FIELD06", "at": "c.n", "start": 234, "end": 237, "related": [{ "at": "n", "start": 149, "end": 150 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "the same mutex cannot grant twice on a known path",
+      "cases": [
+        {
+          "name": "same-mutex-cannot-grant-twice",
+          "source": [
+            "",
+            "import { Shared, Weak, Mutex, Atomic, Sequence, Task } from \"tsonic/resources\";",
+            "import { FixedArray } from \"tsonic/collections\";",
+            "",
+            "    function f(m:Mutex<int32>):void { using a = m.lock(); using b = m.lock(); }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOCK02", "at": "using b = m.lock();", "start": 189, "end": 208, "related": [{ "at": "using a = m.lock();", "start": 169, "end": 188 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a guard cannot be manually released or duplicated",
+      "cases": [
+        {
+          "name": "guard-cannot-be-manually-released",
+          "source": [
+            "",
+            "import { Shared, Weak, Mutex, Atomic, Sequence, Task } from \"tsonic/resources\";",
+            "import { FixedArray } from \"tsonic/collections\";",
+            "function f(m:Mutex<int32>):void { const a=m.lock(); }export function main(): void {}"
+          ],
+          "refused": [{ "code": "LOCK01", "at": "m.lock()", "start": 172, "end": 180 }]
+        }
+      ]
+    },
+    {
+      "rule": "a guard cannot escape through its payload",
+      "cases": [
+        {
+          "name": "guard-cannot-escape-through-payload",
+          "source": [
+            "",
+            "import { Shared, Weak, Mutex, Atomic, Sequence, Task } from \"tsonic/resources\";",
+            "import { FixedArray } from \"tsonic/collections\";",
+            "",
+            "    function f(m:Mutex<int32>):mut<int32,m> { using a=m.lock(); return a.value; }export function main(): void {}"
+          ],
+          "refused": [{ "code": "ORIGIN01", "at": "m", "start": 172, "end": 173 }]
+        }
+      ]
+    },
+    {
+      "rule": "a captured guard cannot be returned",
+      "cases": [
+        {
+          "name": "captured-guard-cannot-be-returned",
+          "source": [
+            "",
+            "import { Shared, Weak, Mutex, Atomic, Sequence, Task } from \"tsonic/resources\";",
+            "import { FixedArray } from \"tsonic/collections\";",
+            "",
+            "    function f(m:Mutex<int32>):()=>int32 { using a=m.lock(); return () => a.value; }export function main(): void {}"
+          ],
+          "refused": [{ "code": "LOCK01", "at": "a", "start": 205, "end": 206, "related": [{ "at": "a", "start": 180, "end": 181 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "a generic identity cannot extend guarded storage into the caller",
+      "cases": [
+        {
+          "name": "generic-identity-cannot-extend-guarded",
+          "source": [
+            "",
+            "import { Shared, Weak, Mutex, Atomic, Sequence, Task } from \"tsonic/resources\";",
+            "import { FixedArray } from \"tsonic/collections\";",
+            "",
+            "    function id<T>(x:mut<T>):mut<T> { return x; }",
+            "    function f(m:Mutex<int32>, input:mut<int32>):mut<int32,input> { using a=m.lock(); return id(a.value); }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ORIGIN02", "at": "id(a.value)", "start": 274, "end": 285, "related": [{ "at": "using a=m.lock();", "start": 249, "end": 266 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "replacement cannot keep guarded storage beyond unlock",
+      "cases": [
+        {
+          "name": "replacement-cannot-keep-guarded-storage",
+          "source": [
+            "",
+            "import { Shared, Weak, Mutex, Atomic, Sequence, Task } from \"tsonic/resources\";",
+            "import { FixedArray } from \"tsonic/collections\";",
+            "",
+            "class Editor {",
+            "    current: mut<int32, x>;",
+            "    constructor(x: mut<int32>) { this.current = x; }",
+            "}",
+            "",
+            "    function f(m:Mutex<int32>, out:mut<Editor>):void {",
+            "        using a=m.lock();",
+            "        out = new Editor(a.value);",
+            "    }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ORIGIN02", "at": "new Editor(a.value)", "start": 325, "end": 344, "related": [{ "at": "using a=m.lock();", "start": 293, "end": 310 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a cleanup handler cannot let an arithmetic fault escape",
+      "cases": [
+        {
+          "name": "cleanup-handler-cannot-let-arithmetic",
+          "source": [
+            "",
+            "import { Shared, Weak, Mutex, Atomic, Sequence, Task } from \"tsonic/resources\";",
+            "import { FixedArray } from \"tsonic/collections\";",
+            "",
+            "    class Item {",
+            "        n:int32;",
+            "        constructor(n:int32) { this.n=n; }",
+            "        @drop drop(this:mut<Item>):void { const x=1/this.n; }",
+            "    }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "DROP03", "at": "{ const x=1/this.n; }", "start": 248, "end": 269, "related": [{ "at": "@drop drop(this:mut<Item>):void { const …", "start": 216, "end": 269 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a cleanup handler cannot suspend",
+      "cases": [
+        {
+          "name": "cleanup-handler-cannot-suspend",
+          "source": [
+            "",
+            "import { Shared, Weak, Mutex, Atomic, Sequence, Task } from \"tsonic/resources\";",
+            "import { FixedArray } from \"tsonic/collections\";",
+            "",
+            "    async function later():Task<int32> { return 1; }",
+            "    class Item { @drop drop(this:mut<Item>):void { const x=await later(); } }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND02", "at": "await later()", "start": 243, "end": 256, "related": [{ "at": "@drop drop(this:mut<Item>):void { const …", "start": 201, "end": 259 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "checking a nonthrowing drop loop requires no termination proof",
+      "cases": [
+        {
+          "name": "checking-nonthrowing-drop-loop-requires",
+          "source": [
+            "",
+            "import { Shared, Weak, Mutex, Atomic, Sequence, Task } from \"tsonic/resources\";",
+            "import { FixedArray } from \"tsonic/collections\";",
+            "",
+            "        class Pending {",
+            "            flag: Atomic<boolean>;",
+            "            constructor() { this.flag = new Atomic<boolean>(true); }",
+            "            @drop end(this:mut<Pending>):void { while(this.flag.load()) {} }",
+            "        }export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

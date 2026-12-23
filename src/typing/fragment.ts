@@ -1,0 +1,94 @@
+import { IdList } from "../base/id-list.js";
+import { issueLOCAL03 } from "../diagnostics/codes.js";
+import { Finding } from "../diagnostics/finding.js";
+import { kindBoolean, kindVoid } from "../types/domains.js";
+import type { Reports } from "../diagnostics/reports.js";
+import { is, move, type mut } from "../platform/core.js";
+import type { ModuleConstant } from "../syntax/declaration.js";
+import type { NodeId } from "../syntax/node.js";
+import { Local } from "../syntax/statement.js";
+import { ownedPassing } from "../types/type-rows.js";
+import { BodyResult, TypedBody, TypedRows } from "./body.js";
+import { settled } from "./callables.js";
+import type { Context } from "./context.js";
+import { type ExpressionId, Faulty } from "./expressions.js";
+import { Destination } from "./findings.js";
+import { shown } from "./interfaces.js";
+import { Request } from "./operands.js";
+import { checkExpression } from "./spine.js";
+import { resolve } from "./static.js";
+import { Return, type TypedStatement, type StatementId } from "./statements.js";
+import { Grant } from "./transfers.js";
+
+// Returning from a declaration, an arrow or a constant initializer requires the same transfer.
+export class Result {
+    readonly output: BodyResult;
+    readonly annotation: NodeId;
+
+    constructor(output: BodyResult, annotation: NodeId) {
+        this.output = output;
+        this.annotation = annotation;
+    }
+
+    take(context: mut<Context>, rows: mut<TypedRows>, source: NodeId, id: ExpressionId, reports: mut<Reports>): Return {
+        const grant = Grant.binding(this.output.access, this.output.type);
+        const place = grant.source(rows, id);
+        const input = grant.mode.mutable() ? place : shown(context, rows, this.output.type, place, reports);
+        const value = rows.expressions.at(input);
+        const destination = Destination.value(this.output.type, this.annotation);
+        // Only storage of exactly this type can be changed as this type.
+        const possible = !grant.mode.mutable() || (!is<Faulty>(value.meaning) && destination.fits(context, source, value.type, reports));
+        if (possible && grant.accepts(context, rows, value, reports)
+            && (grant.mode.mutable() || destination.fits(context, source, value.type, reports))) settled(context, rows, input, reports);
+        return new Return(input);
+    }
+}
+
+export function expressionBody(rows: mut<TypedRows>, site: NodeId, source: NodeId, result: Return): StatementId {
+    let children = new IdList<TypedStatement>();
+    children.append(rows.statement(site, result));
+    const group = rows.sequence(children);
+    return rows.statement(source, group);
+}
+
+export function initializer(context: mut<Context>, node: NodeId, data: ModuleConstant, reports: mut<Reports>): TypedBody | null {
+    const before = reports.findingCount();
+    const source = data.value.of(node);
+    const annotation = data.annotation === null ? null : data.annotation.of(node);
+    const expected = annotation === null ? null : context.headers.typeAt(annotation);
+    let rows = new TypedRows();
+    const id = checkExpression(context, rows, new Request(source, expected, false,false), reports);
+    if (id === null || is<Faulty>(rows.expressions.at(id).meaning)) return null;
+    const type = expected ?? rows.expressions.at(id).type;
+    if (context.headers.types().kind(type).same(kindVoid)) {
+        const syntax = context.bindings.syntax();
+        const site = context.bindings.nameNode(context.declaration);
+        reports.report(Finding.plain(issueLOCAL03, syntax.span(source), syntax.span(site)));
+        return null;
+    }
+    const output = new BodyResult(type, ownedPassing, false);
+    const result = new Result(output, annotation ?? node).take(context, rows, source, id, reports);
+    if (reports.stopped() || reports.findingCount() !== before) return null;
+    const root = expressionBody(rows, source, source, result);
+    return new TypedBody(move(rows), root, output, false, null);
+}
+
+// An immutable local or a request of a function, by itself. Only a scalar that running code cannot change is an answer.
+export function question(context: mut<Context>, node: NodeId, reports: mut<Reports>): TypedBody | null {
+    const data = context.bindings.syntax().production(node);
+    const source = is<Local>(data) ? data.value.of(node) : node;
+    const annotation = !is<Local>(data) || data.annotation === null ? null : data.annotation.of(node);
+    if (annotation !== null && !resolve(context, annotation, reports)) return null;
+    const expected = annotation === null ? null : context.headers.typeAt(annotation);
+    let rows = new TypedRows();
+    const id = checkExpression(context, rows, new Request(source, expected, false,false), reports);
+    if (id === null || is<Faulty>(rows.expressions.at(id).meaning) || !rows.known.settled(id)) return null;
+    const type = expected ?? rows.expressions.at(id).type;
+    const kind = context.headers.types().kind(type);
+    if (!kind.numeric() && !kind.same(kindBoolean)) return null;
+    const output = new BodyResult(type, ownedPassing, false);
+    const result = new Result(output, annotation ?? node).take(context, rows, source, id, reports);
+    if (reports.stopped()) return null;
+    const root = expressionBody(rows, source, source, result);
+    return new TypedBody(move(rows), root, output, false, null);
+}

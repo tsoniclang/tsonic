@@ -1,0 +1,78 @@
+import type {
+    Bindings, DeclarationId, NodeId, NumericBits, NumericDomain, PassingMode, Reports, ResultMode, Syntax, TypeId, Types,
+} from "./client.mjs";
+type uint32 = number;
+type mut<T> = T;
+type borrow<T> = T;
+type origins<T, From> = T & (From extends unknown ? unknown : never);
+
+export class HeaderId {
+    private constructor(); private readonly brand: void;
+    readonly position: uint32;
+}
+export class Pending {
+    private constructor(); private readonly brand: void;
+    readonly task: HeaderId;
+    readonly position: uint32;
+    site(): NodeId;
+    constant(): DeclarationId | null;
+    dependency(): HeaderId | null;
+}
+export class HeaderState {
+    private constructor(); private readonly brand: void;
+    pending(): Pending | null;
+    finished(): DeclarationId | null;
+    failure(): NodeId | null;
+}
+export class PrerequisiteAnswer {
+    private constructor(); private readonly brand: void;
+    static constant(request: Pending, id: DeclarationId, term: TypeId): PrerequisiteAnswer;
+    static dependency(request: Pending, key: HeaderId): PrerequisiteAnswer;
+}
+export class Header {
+    private constructor(); private readonly brand: void;
+    alias(): TypeId | null;
+    callable(): TypeId | null;
+    constant(): TypeId | null;
+    field(): TypeId | null;
+    aggregate(): TypeId | null;
+}
+export class Headers {
+    private constructor(); private readonly brand: void;
+    types(): borrow<Types>;
+    at(id: DeclarationId): Header | null;
+    typeAt(node: NodeId): TypeId | null;
+    loanAccess(node: NodeId): ResultMode;
+    bodyResult(id: DeclarationId): TypeId | null;
+    domain(id: DeclarationId): uint32 | null;
+    receiverAccess(id: DeclarationId): PassingMode | null;
+    dropHook(id: DeclarationId): DeclarationId | null;
+    requiresFinish(id: DeclarationId): boolean;
+    implementation(head: NodeId, required: DeclarationId): DeclarationId | null;
+    requirement(head: NodeId, required: DeclarationId): TypeId | null;
+    component(type: TypeId, field: DeclarationId): TypeId | null;
+}
+export class HeaderTasks {
+    private constructor(); private readonly brand: void;
+    callableType(syntax: Syntax, id: DeclarationId): TypeId;
+    resultType(syntax: Syntax, id: DeclarationId): TypeId;
+    count(): uint32;
+    types(): borrow<Types>;
+    annotation(syntax: Syntax, id: DeclarationId): NodeId;
+    implementation(head: NodeId, requirement: DeclarationId): DeclarationId | null;
+    declaredType(syntax: Syntax, id: DeclarationId): TypeId;
+    resolved(syntax: Syntax, id: DeclarationId): boolean;
+    editTypes(this: mut<HeaderTasks>): borrow<Types>;
+    taskCount(): uint32;
+    dependency(id: DeclarationId): HeaderId | null;
+    state(key: HeaderId): HeaderState;
+    at(id: DeclarationId): Header | null;
+    complete(this: mut<HeaderTasks>, bindings: Bindings, key: HeaderId, reply: PrerequisiteAnswer, reports: mut<Reports>): HeaderState;
+    validate(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean;
+    finishDomains(this: mut<HeaderTasks>, syntax: Syntax, reports: mut<Reports>): boolean;
+    finishStorage(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean;
+    publish(this: mut<HeaderTasks>, reports: Reports): origins<Headers, this>;
+    inferConstant(this: mut<HeaderTasks>, syntax: Syntax, id: DeclarationId, type: TypeId): void;
+}
+export function resolveHeaders(bindings: Bindings, reports: mut<Reports>): HeaderTasks | null;
+export function numericTerm(types: mut<Types>, domain: NumericDomain, bits: NumericBits): TypeId;

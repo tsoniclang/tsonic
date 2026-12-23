@@ -1,0 +1,26 @@
+{
+  "rules": [
+    {
+      "rule": "a walk-up generator yields the supplied heap path first and then each parent until root 1 is yielded exactly once",
+      "cases": [
+        {
+          "name": "ancestors-walk-up-root-once",
+          "source": [
+            "import { Sequence } from \"tsonic/resources\";",
+            "",
+            "export function* ancestors(path: owned<int32>): Sequence<int32> {",
+            "    let current: int32 = path;",
+            "    while (true) {",
+            "        yield current;",
+            "        if (current <= 1) return;",
+            "        current = current / 2;",
+            "    }",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["ancestors"]
+        }
+      ]
+    }
+  ]
+}

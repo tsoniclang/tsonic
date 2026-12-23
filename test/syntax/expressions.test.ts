@@ -1,4 +1,3 @@
-import { formConditional, formReturn, formValueName } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parsed } from "../fixtures/declarations.ts";
@@ -10,15 +9,15 @@ test("operators compose in source order even when their completion order is reve
     assert.equal(reports.errorCount(), 0);
     const block = syntax.body(syntax.child(syntax.file(0).root(), 0));
     const choice = syntax.child(syntax.child(block, 0), 0);
-    assert.deepEqual(syntax.kind(choice), formConditional);
+    assert.ok(syntax.isConditional(choice));
     assert.equal(syntax.childCount(choice), 3);
     for (const index of [1, 2]) {
         const arm = syntax.child(choice, index);
-        assert.deepEqual(syntax.kind(arm), formConditional);
+        assert.ok(syntax.isConditional(arm));
         for (let position = 0; position < 3; position++) {
             const node = syntax.child(arm, position);
             const span = syntax.span(node);
-            assert.deepEqual(syntax.kind(node), formValueName);
+            assert.equal(syntax.role(node), "ValueName");
             assert.equal(syntax.spelling(node), text.slice(span.start(), span.end()));
         }
     }
@@ -32,7 +31,7 @@ test("line breaks inside comments terminate return but do not discard a later re
     assert.equal(syntax.childCount(block), 2);
     for (const position of [0, 1]) {
         const statement = syntax.child(block, position);
-        assert.deepEqual(syntax.kind(statement), formReturn);
+        assert.ok(syntax.isReturn(statement));
         assert.equal(syntax.childCount(statement), 0);
         const span = syntax.span(statement);
         assert.equal(text.slice(span.start(), span.end()), position === 0 ? "return" : "return;");
@@ -49,7 +48,7 @@ test("bare return leaves the next statement intact at an unambiguous boundary", 
         const block = syntax.body(syntax.child(syntax.file(0).root(), 0));
         assert.equal(syntax.childCount(block), 2, pair);
         const statement = syntax.child(block, 0);
-        assert.deepEqual(syntax.kind(statement), formReturn);
+        assert.ok(syntax.isReturn(statement));
         assert.equal(syntax.childCount(statement), 0, pair);
     }
 });

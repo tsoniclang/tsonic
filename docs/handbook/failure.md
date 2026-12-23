@@ -96,5 +96,5 @@ The type of a function does not say whether it can throw. The compiler works it 
 
 - Only `Error` can be thrown, with a text.
 - The text cannot be read in the program yet. It is shown if the error leaves the program.
-- `catch` needs a name for the error: `catch (error)`.
+- `catch` does not need a name: `catch { … }`.
 - Running out of memory or of stack is not an error that can be caught reliably.

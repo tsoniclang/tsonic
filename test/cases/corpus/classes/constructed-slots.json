@@ -1,0 +1,81 @@
+{
+  "rules": [
+    {
+      "rule": "constructor static arguments use an immutable local and preserve exact nominal identity",
+      "cases": [
+        {
+          "name": "constructor-static-arguments-use-immutable",
+          "source": "class Dim<N extends comptime<uint32>>{}function make():Dim<3>{const size=uint32(3);const local=new Dim<size>();return new Dim<size>();}export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "let and parameter slots named size reject instead of using the outer module value",
+      "cases": [
+        {
+          "name": "let-parameter-slots-named-size-1",
+          "source": "const size=uint32(3);class Dim<N extends comptime<uint32>>{}function make():Dim<3>{let size=uint32(3);return new Dim<size>();}export function main(): void {}",
+          "refused": [
+            { "code": "KIND03", "at": "size", "start": 117, "end": 121, "related": [{ "at": "N extends comptime<uint32>", "start": 31, "end": 57 }] }
+          ]
+        },
+        {
+          "name": "let-parameter-slots-named-size-2",
+          "source": "const size=uint32(3);class Dim<N extends comptime<uint32>>{}function make(size:uint32):Dim<3>{return new Dim<size>();}export function main(): void {}",
+          "refused": [
+            { "code": "KIND03", "at": "size", "start": 109, "end": 113, "related": [{ "at": "N extends comptime<uint32>", "start": 31, "end": 57 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "literal constructor static arguments remain accepted",
+      "cases": [
+        {
+          "name": "literal-constructor-static-arguments-remain",
+          "source": "class Dim<N extends comptime<uint32>>{}function make():Dim<3>{return new Dim<3>();}export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "late local annotations and construction resume after an independent required call",
+      "cases": [
+        {
+          "name": "late-local-annotations-construction-resume-1",
+          "source": "function make():Dim<3>{const size=uint32(3);const local:Dim<size>=new Dim<size>();const bits=comptime(helper());return local;}class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable{}function helper():uint32{return uint32(4);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "late-local-annotations-construction-resume-2",
+          "source": "function make():Dim<3>{const size=uint32(3);const local:Dim<size>=new Dim<5>();const bits=comptime(helper());return local;}class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable{}function helper():uint32{return uint32(4);}export function main(): void {}",
+          "refused": [
+            { "code": "BODY02", "at": "new Dim<5>()", "start": 66, "end": 78, "related": [{ "at": "Dim<size>", "start": 56, "end": 65 }] }
+          ]
+        },
+        {
+          "name": "extents-of-instances",
+          "source": [
+            "class Dim<N extends comptime<uint32>>{size():uint32{return N;}}",
+            "function make<N extends comptime<uint32>>():Dim<N>{const extent=N;return new Dim<extent>();}",
+            "export function run():uint32{const size=uint32(3);const local=new Dim<size>();return local.size()*10+make<5>().size();}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 35 }]
+        }
+      ]
+    },
+    {
+      "rule": "closed and forwarded constructor inputs keep their actual defining context",
+      "cases": [
+        {
+          "name": "closed-forwarded-constructor-inputs-keep",
+          "source": "class Dim<N extends comptime<uint32>>{}function make<N extends comptime<uint32>>():Dim<N>{const extent=N;return new Dim<extent>();}function test():Dim<5>{return make<5>();}export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

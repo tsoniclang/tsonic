@@ -204,7 +204,7 @@ the call with the relevant operations and back edge. Do not guess a fixed
 point, choose a broader overload to break the tie or dispatch at runtime.
 An independent guard inside the loop can establish a new fact. Ordinary
 recursion, stable flow and calls whose choice is independent of the
-disputed fact are not selection cycles. See [Checker](CHECKER.md).
+disputed fact are not selection cycles.
 
 In a generic definition, bind ordinary calls and operators once under the
 declared bounds. Specialization substitutes the selected declaration's
@@ -389,5 +389,4 @@ A checked constant may be shared physically only where unobservable.
 
 A cyclic value dependency, actual fault, unmaterializable result or exhausted
 budget is a diagnostic at the request with the dependency chain. Never
-silently emit runtime code. See [Checker](CHECKER.md) for graph closure and
-resource accounting.
+silently emit runtime code. The low-level design has the [order of evaluation and its limits](lld/07-evaluation.md).

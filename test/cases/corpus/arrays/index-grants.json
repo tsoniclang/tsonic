@@ -1,0 +1,118 @@
+{
+  "rules": [
+    {
+      "rule": "disjoint constants on 2 and 65000 are accepted in both argument orders",
+      "cases": [
+        {
+          "name": "disjoint-constants-on-2-65000",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function pair(first:mut<int32>,second:mut<int32>):void{}function run(values:mut<FixedArray<int32,65536>>):void{pair(values[2],values[65000]);pair(values[65000],values[2]);}export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "folded distinct constants and shared dynamic reads are accepted",
+      "cases": [
+        {
+          "name": "folded-distinct-constants-shared-dynamic-1",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function pair(first:mut<int32>,second:mut<int32>):void{}function run(values:mut<FixedArray<int32,65536>>):void{pair(values[1+1],values[3]);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "folded-distinct-constants-shared-dynamic-2",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function view(first:int32,second:int32):void{}function run(values:FixedArray<int32,65536>,index:uint32,slot:Fin<65536>):void{view(values[index],values[index]);view(values[slot],values[slot]);view(values[index],values[slot]);view(values[2],values[index]);}export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "aliasing constants, dynamic indices and Fin values are rejected as ACCESS03",
+      "cases": [
+        {
+          "name": "aliasing-constants-dynamic-indices-fin-1",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function pair(first:mut<int32>,second:mut<int32>):void{}function view(first:int32,second:int32):void{}function run(values:mut<FixedArray<int32,65536>>,index:uint32,slot:Fin<65536>):void{pair(values[2],values[1+1]);}export function main(): void {}",
+          "refused": [
+            { "code": "ACCESS03", "at": "values[1+1]", "start": 251, "end": 262, "related": [{ "at": "values[2]", "start": 241, "end": 250 }] }
+          ]
+        },
+        {
+          "name": "aliasing-constants-dynamic-indices-fin-2",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function pair(first:mut<int32>,second:mut<int32>):void{}function view(first:int32,second:int32):void{}function run(values:mut<FixedArray<int32,65536>>,index:uint32,slot:Fin<65536>):void{pair(values[index],values[slot]);}export function main(): void {}",
+          "refused": [
+            { "code": "ACCESS03", "at": "values[slot]", "start": 255, "end": 267, "related": [{ "at": "values[index]", "start": 241, "end": 254 }] }
+          ]
+        },
+        {
+          "name": "aliasing-constants-dynamic-indices-fin-3",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function pair(first:mut<int32>,second:mut<int32>):void{}function view(first:int32,second:int32):void{}function run(values:mut<FixedArray<int32,65536>>,index:uint32,slot:Fin<65536>):void{pair(values[2],values[index]);}export function main(): void {}",
+          "refused": [
+            { "code": "ACCESS03", "at": "values[index]", "start": 251, "end": 264, "related": [{ "at": "values[2]", "start": 241, "end": 250 }] }
+          ]
+        },
+        {
+          "name": "aliasing-constants-dynamic-indices-fin-4",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function pair(first:mut<int32>,second:mut<int32>):void{}function view(first:int32,second:int32):void{}function run(values:mut<FixedArray<int32,65536>>,index:uint32,slot:Fin<65536>):void{pair(values[2],values[slot]);}export function main(): void {}",
+          "refused": [
+            { "code": "ACCESS03", "at": "values[slot]", "start": 251, "end": 263, "related": [{ "at": "values[2]", "start": 241, "end": 250 }] }
+          ]
+        },
+        {
+          "name": "aliasing-constants-dynamic-indices-fin-5",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function pair(first:mut<int32>,second:mut<int32>):void{}function view(first:int32,second:int32):void{}function run(values:mut<FixedArray<int32,65536>>,index:uint32,slot:Fin<65536>):void{view(values[index],values[slot]);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "aliasing-constants-dynamic-indices-fin-6",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function pair(first:mut<int32>,second:mut<int32>):void{}function view(first:int32,second:int32):void{}function run(values:mut<FixedArray<int32,65536>>,index:uint32,slot:Fin<65536>):void{pair(values[1+1],values[3]);}export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "reading a subscript after an overlapping cell grant is rejected as ACCESS03",
+      "cases": [
+        {
+          "name": "reading-subscript-after-overlapping-cell-1",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function cellsPair(first:mut<uint32>,second:mut<uint32>):void{}function run(cells:mut<FixedArray<uint32,65536>>,other:mut<FixedArray<uint32,65536>>):void{cellsPair(cells[0],other[cells[0]]);}export function main(): void {}",
+          "refused": [
+            { "code": "ACCESS03", "at": "cells[0]", "start": 229, "end": 237, "related": [{ "at": "cells[0]", "start": 214, "end": 222 }] }
+          ]
+        },
+        {
+          "name": "reading-subscript-after-overlapping-cell-2",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function cellsPair(first:mut<uint32>,second:mut<uint32>):void{}function run(cells:mut<FixedArray<uint32,65536>>,other:mut<FixedArray<uint32,65536>>):void{cellsPair(cells[0],other[cells[1]]);}export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "whole-array and element grants overlap, while separate arrays do not",
+      "cases": [
+        {
+          "name": "whole-array-element-grants-overlap-1",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function whole(all:mut<FixedArray<int32,65536>>,one:mut<int32>):void{}function reverse(one:mut<int32>,all:mut<FixedArray<int32,65536>>):void{}function run(values:mut<FixedArray<int32,65536>>,other:mut<FixedArray<int32,65536>>):void{whole(values,values[2]);}export function main(): void {}",
+          "refused": [
+            { "code": "ACCESS03", "at": "values[2]", "start": 295, "end": 304, "related": [{ "at": "values", "start": 288, "end": 294 }] }
+          ]
+        },
+        {
+          "name": "whole-array-element-grants-overlap-2",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function whole(all:mut<FixedArray<int32,65536>>,one:mut<int32>):void{}function reverse(one:mut<int32>,all:mut<FixedArray<int32,65536>>):void{}function run(values:mut<FixedArray<int32,65536>>,other:mut<FixedArray<int32,65536>>):void{reverse(values[2],values);}export function main(): void {}",
+          "refused": [
+            { "code": "ACCESS03", "at": "values", "start": 300, "end": 306, "related": [{ "at": "values[2]", "start": 290, "end": 299 }] }
+          ]
+        },
+        {
+          "name": "whole-array-element-grants-overlap-3",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function whole(all:mut<FixedArray<int32,65536>>,one:mut<int32>):void{}function reverse(one:mut<int32>,all:mut<FixedArray<int32,65536>>):void{}function run(values:mut<FixedArray<int32,65536>>,other:mut<FixedArray<int32,65536>>):void{whole(other,values[2]);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "whole-array-element-grants-overlap-4",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function whole(all:mut<FixedArray<int32,65536>>,one:mut<int32>):void{}function reverse(one:mut<int32>,all:mut<FixedArray<int32,65536>>):void{}function run(values:mut<FixedArray<int32,65536>>,other:mut<FixedArray<int32,65536>>):void{reverse(values[2],other);}export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,137 @@
+{
+  "rules": [
+    {
+      "rule": "a path can begin at a comptime operand",
+      "cases": [
+        {
+          "name": "path-from-operand-1",
+          "source": [
+            "class P implements ImplicitlyCopyable { n: int32; constructor(n: int32) { this.n = n; } plus(k: int32): int32 { return this.n + k; } }",
+            "class Q implements ImplicitlyCopyable { p: P; constructor(p: P) { this.p = p; } }",
+            "export function f(): int32 { return comptime(new Q(new P(3))).p.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 3 }]
+        },
+        {
+          "name": "path-from-operand-2",
+          "source": [
+            "import { FixedArray } from \"tsonic/collections\";",
+            "export function f(): int32 { return comptime(new FixedArray<int32, 2>(5, 6))[1]; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 6 }]
+        },
+        {
+          "name": "path-from-operand-3",
+          "source": [
+            "class P implements ImplicitlyCopyable { n: int32; constructor(n: int32) { this.n = n; } plus(k: int32): int32 { return this.n + k; } }",
+            "class Q implements ImplicitlyCopyable { p: P; constructor(p: P) { this.p = p; } }",
+            "export function f(): int32 { return comptime(new Q(new P(3))).p.plus(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 5 }]
+        },
+        {
+          "name": "path-from-operand-4",
+          "source": [
+            "class P implements ImplicitlyCopyable { n: int32; constructor(n: int32) { this.n = n; } plus(k: int32): int32 { return this.n + k; } }",
+            "class Q implements ImplicitlyCopyable { p: P; constructor(p: P) { this.p = p; } }",
+            "export function f(): int32 { const q = comptime(new Q(new P(3))).p; return q.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 3 }]
+        },
+        {
+          "name": "path-from-operand-5",
+          "source": [
+            "import { FixedArray } from \"tsonic/collections\";",
+            "export function f(x: uint32): int32 { return comptime(new FixedArray<int32, 2>(5, 6))[x]; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "with": [1], "gives": 6 }]
+        },
+        {
+          "name": "path-from-operand-6",
+          "source": [
+            "class P implements ImplicitlyCopyable { n: int32; constructor(n: int32) { this.n = n; } plus(k: int32): int32 { return this.n + k; } }",
+            "export function f(b: boolean): int32 { return (b ? comptime(new P(3)) : new P(4)).n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "with": [true], "gives": 3 }, { "call": "f", "with": [false], "gives": 4 }]
+        },
+        {
+          "name": "path-from-operand-7",
+          "source": [
+            "class P implements ImplicitlyCopyable { n: int32; constructor(n: int32) { this.n = n; } plus(k: int32): int32 { return this.n + k; } }",
+            "class Q implements ImplicitlyCopyable { p: P; constructor(p: P) { this.p = p; } }",
+            "function h(): int32 { return comptime(new Q(new P(3))).p.n + 1; }",
+            "export function f(): int32 { return comptime(h()); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 4 }]
+        },
+        {
+          "name": "path-from-operand-8",
+          "source": [
+            "class P implements ImplicitlyCopyable { n: int32; constructor(n: int32) { this.n = n; } plus(k: int32): int32 { return this.n + k; } }",
+            "export function f(): int32 { let s: int32 = 0; for (let i: int32 = 0; i < 3; i += 1) { const q = comptime(new P(3)); s += q.n + comptime(new P(1)).n; } return s; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 12 }]
+        },
+        {
+          "name": "path-from-operand-9",
+          "source": [
+            "class P implements ImplicitlyCopyable { n: int32; constructor(n: int32) { this.n = n; } plus(k: int32): int32 { return this.n + k; } }",
+            "export function f(): int32 { let q = comptime(new P(3)); q.n = 9; return q.n * 10 + comptime(new P(3)).n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 93 }]
+        },
+        {
+          "name": "path-from-operand-10",
+          "source": [
+            "class P implements ImplicitlyCopyable { n: int32; constructor(n: int32) { this.n = n; } plus(k: int32): int32 { return this.n + k; } }",
+            "class Q implements ImplicitlyCopyable { p: P; constructor(p: P) { this.p = p; } }",
+            "const m = new Q(new P(8));",
+            "export function f(): int32 { return comptime(m.p).n + comptime(m).p.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 16 }]
+        },
+        {
+          "name": "path-from-operand-11",
+          "source": [
+            "class P implements ImplicitlyCopyable { n: int32; constructor(n: int32) { this.n = n; } plus(k: int32): int32 { return this.n + k; } }",
+            "export function f(): int32 { const g = (): int32 => comptime(new P(3)).n; return g(); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 3 }]
+        },
+        {
+          "name": "path-from-operand-12",
+          "source": [
+            "class P implements ImplicitlyCopyable { n: int32; constructor(n: int32) { this.n = n; } plus(k: int32): int32 { return this.n + k; } }",
+            "class Q implements ImplicitlyCopyable { p: P; constructor(p: P) { this.p = p; } }",
+            "export function f(): int32 { return comptime(comptime(new Q(new P(3))).p.n + 1); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 4 }]
+        }
+      ]
+    }
+  ]
+}

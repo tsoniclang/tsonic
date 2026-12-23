@@ -1,0 +1,114 @@
+import { ArrayBuild, ArrayFill, Begin, type Build, ClosureBuild, Complete, InterfaceBuild,
+    type Widen } from "../core/build.js";
+import type { Verified } from "../core/verified.js";
+import { Error, is, type mut, type uint32 } from "../platform/core.js";
+import type { TypeId } from "../types/type-rows.js";
+import type { Account } from "./account.js";
+import { isUnion, zeroOf } from "./constants.js";
+import { armAt, give, includes, lentConstant, put, Spot, take } from "./location.js";
+import type { Machine } from "./machine.js";
+import type { Source } from "./source.js";
+import { Cell, CellPlace, ConstantPlace, FunctionValue, plainCell, ShownValue, ZeroPlace } from "./value.js";
+
+function begin(machine: mut<Machine>, source: Source, account: mut<Account>, operation: Begin): void {
+    const layout = source.layout(operation.type);
+    if (layout === null) throw new Error("Expected a class");
+    const count = layout.fields.count;
+    if (!account.takeObject(count)) return;
+    const object = machine.memory.make(count);
+    give(machine, operation.result, plainCell(object));
+}
+
+function array(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,
+    operation: ArrayBuild): void {
+    const count = operation.elements.count;
+    if (!account.takeObject(count)) return;
+    const object = machine.memory.make(count);
+    for (let position: uint32 = 0; position < count; position += 1) {
+        const taken = code.body.rows.taken.at(code.body.rows.pool.at(operation.elements, position));
+        const cell = take(machine, source, account, code, taken);
+        if (cell === null) return;
+        machine.memory.write(object, position, cell);
+    }
+    give(machine, operation.result, plainCell(object));
+}
+
+function fill(machine: mut<Machine>, source: Source, account: mut<Account>, operation: ArrayFill): void {
+    const zero = zeroOf(source.types(), source.types().argument(operation.type, 0));
+    const length = source.types().size(source.types().extent(operation.type));
+    if (zero === null || length === null) throw new Error("Expected an array of a type with a zero value");
+    if (!account.takeFilled()) return;
+    const object = machine.memory.fill(length, zero);
+    give(machine, operation.result, plainCell(object));
+}
+
+function close(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,
+    operation: ClosureBuild): void {
+    const count = operation.captures.count;
+    if (count === 0) {
+        give(machine, operation.result, plainCell(new FunctionValue(operation.body, null)));
+        return;
+    }
+    if (!account.takeObject(count)) return;
+    const environment = machine.memory.make(count);
+    for (let position: uint32 = 0; position < count; position += 1) {
+        const capture = code.body.rows.captures.at(code.body.rows.pool.at(operation.captures, position));
+        const cell = take(machine, source, account, code, capture.value);
+        if (cell === null) return;
+        machine.memory.write(environment, position, cell);
+    }
+    give(machine, operation.result, plainCell(new FunctionValue(operation.body, environment)));
+}
+
+// An owned value gets a cell of its own, so that the functions behind the interface can have a loan of it.
+function show(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,
+    operation: InterfaceBuild): void {
+    const owner = operation.access.owned();
+    if (owner && !account.takeObject(1)) return;
+    const cell = lentConstant(operation.value, operation.access)
+        ?? take(machine, source, account, code, operation.value);
+    if (cell === null) return;
+    if (owner) {
+        const place = new CellPlace(machine.memory.make(1), 0);
+        put(machine, account, place, cell);
+        give(machine, operation.result, plainCell(new ShownValue(operation.delivery, place, true)));
+        return;
+    }
+    const loan = cell.value;
+    if (!is<CellPlace>(loan) && !is<ConstantPlace>(loan) && !is<ZeroPlace>(loan)) throw new Error("Expected a loan");
+    give(machine, operation.result, plainCell(new ShownValue(operation.delivery, loan, false)));
+}
+
+// The arm of a value of a union. A loan has none of its own, except if it was widened itself.
+function activeArm(machine: Machine, source: Source, cell: Cell): TypeId {
+    const value = cell.value;
+    if (is<CellPlace>(value) || is<ConstantPlace>(value) || is<ZeroPlace>(value)) {
+        return armAt(machine, source, new Spot(value, cell.arm));
+    }
+    const arm = cell.arm;
+    if (arm === null) throw new Error("A union without an arm");
+    return arm;
+}
+
+function widen(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified, operation: Widen): void {
+    const content = code.body.rows.slots.at(operation.result).content;
+    const cell = lentConstant(operation.value, content) ?? take(machine, source, account, code, operation.value);
+    if (cell === null) return;
+    if (!isUnion(source.types(), operation.from)) {
+        give(machine, operation.result, new Cell(cell.value, operation.from));
+        return;
+    }
+    const arm = activeArm(machine, source, cell);
+    if (!includes(source.types(), operation.to, arm)) throw new Error("The active arm is not in the new union");
+    give(machine, operation.result, cell);
+}
+
+export function build(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,
+    operation: Build): void {
+    if (is<Begin>(operation)) begin(machine, source, account, operation);
+    else if (is<ArrayBuild>(operation)) array(machine, source, account, code, operation);
+    else if (is<ArrayFill>(operation)) fill(machine, source, account, operation);
+    else if (is<ClosureBuild>(operation)) close(machine, source, account, code, operation);
+    else if (is<InterfaceBuild>(operation)) show(machine, source, account, code, operation);
+    else if (!is<Complete>(operation)) widen(machine, source, account, code, operation);
+}

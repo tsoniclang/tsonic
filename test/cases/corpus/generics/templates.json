@@ -1,0 +1,134 @@
+{
+  "rules": [
+    {
+      "rule": "an uncalled generic function has a checked body, symbolic slots and no concrete entry",
+      "cases": [
+        {
+          "name": "uncalled-generic-function-has-checked",
+          "source": "type T = string; type Callback<V> = (value:V)=>void; export function accept<T,U>(consume: Callback<T>, other: U, T: T):void {}function keep(input:T):void {}export function main(): void {}function unused<T>():void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "generic overload domains compare positions through aliases, nested arrows and reordered union arms",
+      "cases": [
+        {
+          "name": "generic-overload-domains-compare-positions-1",
+          "source": "type Both<A,B> = (left:A) => (right:B) => A | B;function f<T,U>(callback: Both<T,U>): void {}function f<T,U>(callback: Both<U,T>): void {}function f<T,U,V>(callback: Both<T,U>): void {}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "generic-overload-domains-compare-positions-2",
+          "source": "type Both<A,B> = (left:A) => (right:B) => A | B;function f<T,U>(callback: Both<T,U>): void {}function f<T,U>(callback: Both<U,T>): void {}function f<T,U,V>(callback: Both<T,U>): void {}function f<X,Y>(action: (one:X) => (two:Y) => Y | X): void {}export function main(): void {}",
+          "refused": [{ "code": "BIND01", "at": "f", "start": 194, "end": 195, "related": [{ "at": "f", "start": 57, "end": 58 }] }]
+        },
+        {
+          "name": "generic-overload-domains-compare-positions-3",
+          "source": "type Both<A,B> = (left:A) => (right:B) => A | B;function f<T,U>(callback: Both<T,U>): void {}function f<T,U>(callback: Both<U,T>): void {}function f<T,U,V>(callback: Both<T,U>): void {}function f<X,Y>(action: Both<Y,X>): void {}export function main(): void {}",
+          "refused": [{ "code": "BIND01", "at": "f", "start": 194, "end": 195, "related": [{ "at": "f", "start": 102, "end": 103 }] }]
+        },
+        {
+          "name": "generic-overload-domains-compare-positions-4",
+          "source": "type Both<A,B> = (left:A) => (right:B) => A | B;function f<T,U>(callback: Both<T,U>): void {}function f<T,U>(callback: Both<U,T>): void {}function f<T,U,V>(callback: Both<T,U>): void {}function f<X,Y,Z>(action: Both<X,Y>): void {}export function main(): void {}",
+          "refused": [{ "code": "BIND01", "at": "f", "start": 194, "end": 195, "related": [{ "at": "f", "start": 147, "end": 148 }] }]
+        },
+        {
+          "name": "generic-overload-domains-compare-positions-5",
+          "source": "function f<T>(): void {}function f<T,U>(): void {}function f(): void {}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "generic-overload-domains-compare-positions-6",
+          "source": "function f<T>(): void {}function f<T,U>(): void {}function f(): void {}function f<R>(): R {}export function main(): void {}",
+          "refused": [
+            { "code": "BIND01", "at": "f", "start": 80, "end": 81, "related": [{ "at": "f", "start": 9, "end": 10 }] },
+            { "code": "BODY01", "at": "}", "start": 91, "end": 92, "related": [{ "at": "R", "start": 88, "end": 89 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "templates cannot evade entry, scope, or return checks",
+      "cases": [
+        {
+          "name": "templates-cannot-evade-entry-scope-1",
+          "source": "export function ma\\u0069n<T>():void {}",
+          "refused": [{ "code": "ENTRY05", "at": "<T>", "start": 25, "end": 28 }]
+        },
+        {
+          "name": "templates-cannot-evade-entry-scope-2",
+          "source": "export function main(): void {}function main<T>():void {}",
+          "refused": [{ "code": "ENTRY04", "at": "main", "start": 40, "end": 44, "related": [{ "at": "main", "start": 16, "end": 20 }] }]
+        },
+        {
+          "name": "templates-cannot-evade-entry-scope-3",
+          "source": "function main<T>():void {}export function main(): void {}",
+          "refused": [{ "code": "ENTRY04", "at": "main", "start": 42, "end": 46, "related": [{ "at": "main", "start": 9, "end": 13 }] }]
+        },
+        {
+          "name": "templates-cannot-evade-entry-scope-4",
+          "source": "export function main<T>(x:T):void {}function main<U>(y:U):void {}",
+          "refused": [{ "code": "BIND01", "at": "main", "start": 45, "end": 49, "related": [{ "at": "main", "start": 16, "end": 20 }] }]
+        },
+        {
+          "name": "templates-cannot-evade-entry-scope-5",
+          "source": "function f<T,T>():void {}export function main(): void {}",
+          "refused": [{ "code": "BIND01", "at": "T", "start": 13, "end": 14, "related": [{ "at": "T", "start": 11, "end": 12 }] }]
+        },
+        {
+          "name": "templates-cannot-evade-entry-scope-6",
+          "source": "function f<T>():void {}function g(x:T):void {}export function main(): void {}",
+          "refused": [{ "code": "BIND02", "at": "T", "start": 36, "end": 37 }]
+        },
+        {
+          "name": "templates-cannot-evade-entry-scope-7",
+          "source": "function f<T>(x:T):T {}export function main(): void {}",
+          "refused": [{ "code": "BODY01", "at": "}", "start": 22, "end": 23, "related": [{ "at": "T", "start": 19, "end": 20 }] }]
+        },
+        {
+          "name": "templates-cannot-evade-entry-scope-8",
+          "source": "function f<T>(x:T<string>):void {}export function main(): void {}",
+          "refused": [{ "code": "SIG04", "at": "T", "start": 16, "end": 17, "related": [{ "at": "T", "start": 11, "end": 12 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "two generic overloads with different inputs are different",
+      "cases": [
+        {
+          "name": "comparison-charges-only-input-renaming",
+          "source": "function f<T>(item:T):void {}function f<U>(item:(x:U)=>U):void {}export function main(): void {}",
+          "cuts": ["work"],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a body that never returns has a result type in each instance",
+      "cases": [
+        {
+          "name": "generic-function-that-loops",
+          "source": "import {type int32,type owned} from \"tsonic/core\";function stop<T>(value:owned<T>):T {for(;;){}}export function f(run:boolean):int32 {return run?stop<int32>(1):2;}",
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "with": [false], "gives": 2 }]
+        },
+        {
+          "name": "generic-method-that-throws",
+          "source": "import type {int32} from \"tsonic/core\";import {Error} from \"tsonic/resources\";class Box<T> {value:int32;constructor(value:int32){this.value=value;}take():Box<T>|null {throw new Error(\"empty\");}}export function f(run:boolean):int32 {const box=new Box<boolean>(3);if(run){const next=box.take();return next===null?1:next.value;}return box.value;}",
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "with": [false], "gives": 3 }]
+        },
+        {
+          "name": "arrow-in-generic-function-that-loops",
+          "source": "import type {int32} from \"tsonic/core\";function make<T>(step:()=>T):int32 {return 1;}function use<T>():int32 {return make<T>(():T=>{for(;;){}});}export function f():int32 {return use<boolean>();}",
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 1 }]
+        }
+      ]
+    }
+  ]
+}

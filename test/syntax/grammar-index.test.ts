@@ -1,10 +1,7 @@
-import {
-    Counter, ProjectLimits, Reports, budgetWork, formCall, formConditional, formIndex, formLess, formMember,
-    formPlusAssign, formShiftRight, formTypeArguments, formUnaryMinus, parseModule,
-} from "../owners/client.mjs";
+import { Counter, Reports, budgetWork, parseModule } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { evaluation } from "../fixtures/consumer.ts";
+import { limitsOf } from "../fixtures/project.ts";
 import { parsed } from "../fixtures/declarations.ts";
 import { unitOf } from "../fixtures/unit.ts";
 
@@ -20,20 +17,20 @@ test("index selection composes with calls, line breaks, unary and member operati
     const member = syntax.child(sign, 0);
     const outer = syntax.child(member, 0);
     const inner = syntax.child(outer, 0);
-    assert.deepEqual(syntax.kind(sign), formUnaryMinus);
-    assert.deepEqual(syntax.kind(member), formMember);
+    assert.equal(syntax.operator(sign), "UnaryMinus");
+    assert.ok(syntax.isMember(member));
     for (const [index, spelling] of [[outer, chain], [inner, prior]] as const) {
-        assert.deepEqual(syntax.kind(index), formIndex);
+        assert.ok(syntax.isIndex(index));
         assert.equal(syntax.childCount(index), 2);
         const span = syntax.span(index);
         assert.equal(text.slice(span.start(), span.end()), spelling);
     }
     const producer = syntax.child(inner, 0);
-    assert.deepEqual(syntax.kind(producer), formCall);
-    assert.deepEqual(syntax.kind(syntax.child(producer, 1)), formTypeArguments);
-    assert.deepEqual(syntax.kind(syntax.child(inner, 1)), formConditional);
+    assert.ok(syntax.isCall(producer));
+    assert.equal(syntax.role(syntax.child(producer, 1)), "TypeArguments");
+    assert.ok(syntax.isConditional(syntax.child(inner, 1)));
     const selector = syntax.child(outer, 1);
-    assert.deepEqual(syntax.kind(selector), formCall);
+    assert.ok(syntax.isCall(selector));
     assert.equal(syntax.argumentCount(selector), 2);
 });
 
@@ -43,16 +40,16 @@ test("comparison and generic arguments stay inside the update's sole subscript",
     const statement = syntax.child(syntax.body(syntax.definition(0)), 0);
     const update = syntax.child(statement, 0);
     const place = syntax.child(update, 0);
-    assert.deepEqual(syntax.kind(update), formPlusAssign);
-    assert.deepEqual(syntax.kind(place), formIndex);
+    assert.equal(syntax.operator(update), "PlusAssign");
+    assert.ok(syntax.isIndex(place));
     assert.equal(syntax.spelling(syntax.child(place, 0)), "table");
     const comparison = syntax.child(place, 1);
-    assert.deepEqual(syntax.kind(comparison), formLess);
+    assert.equal(syntax.operator(comparison), "Less");
     assert.equal(syntax.spelling(syntax.child(comparison, 0)), "index");
     const call = syntax.child(comparison, 1);
-    assert.deepEqual(syntax.kind(call), formCall);
-    assert.deepEqual(syntax.kind(syntax.child(call, 1)), formTypeArguments);
-    assert.deepEqual(syntax.kind(syntax.argument(call, 0)), formShiftRight);
+    assert.ok(syntax.isCall(call));
+    assert.equal(syntax.role(syntax.child(call, 1)), "TypeArguments");
+    assert.equal(syntax.operator(syntax.argument(call, 0)), "ShiftRight");
     assert.equal(syntax.spelling(syntax.child(update, 1)), "step");
 });
 
@@ -69,7 +66,7 @@ test("an absent operand cannot attach to a bare return or swallow a complete nex
 
 function parse(body: string, nodes: number, depth: number) {
     const unit = unitOf("function test():void{" + body + "}");
-    const reports = new Reports(new ProjectLimits(1, unit.text().byteLength, nodes, 0, depth, 0xffff_ffff, 1, evaluation),
+    const reports = new Reports(limitsOf({ modules: 1, bytes: unit.text().byteLength, nodes, diagnostics: 0, depth }),
         new Counter(budgetWork, 0xffff_ffff));
     const file = parseModule(unit, reports);
     assert.equal(file === null, reports.stopped());
@@ -77,22 +74,26 @@ function parse(body: string, nodes: number, depth: number) {
 }
 
 test("each bracket admission precedes its operand; only nested brackets spend simultaneous depth", () => {
-    const depth = 10_000;
-    const nodes = 7 + 2 * depth;
+    const depth = 128;
     const nested = "base[".repeat(depth) + "slot" + "]".repeat(depth) + ";";
-    const chain = "base" + "[slot]".repeat(depth) + ";";
-    for (const [text, levels] of [[chain, 1], [nested, depth]] as const) {
+    const chain = "base" + "[slot]".repeat(10_000) + ";";
+    for (const [text, levels, size] of [[chain, 1, 10_000], [nested, depth, depth]] as const) {
+        const nodes = 7 + 2 * size;
         const success = parse(text, nodes, levels);
         assert.equal(success.stopped(), false);
         assert.equal(success.nodeCount(), nodes);
-        assert.equal(parse(text, nodes - 1, levels).limit().dimension(), "nodes");
-        assert.equal(parse(text, nodes, levels - 1).limit().dimension(), "depth");
+        assert.equal(parse(text, nodes - 1, levels).limit().usage.dimension.name, "nodes");
+        assert.equal(parse(text, nodes, levels - 1).limit().usage.dimension.name, "depth");
     }
+    const nodes = 7 + 2 * depth;
+    const oversized = "base[".repeat(10_000) + "slot" + "]".repeat(10_000) + ";";
+    const refusal = parse(oversized, 20_007, 10_000).limit();
+    assert.deepEqual([refusal.usage.dimension.name, refusal.usage.used, refusal.usage.ceiling], ["depth", depth, depth]);
     for (const dimension of ["depth", "nodes"]) {
         const cut = parse("base[/*", dimension === "nodes" ? 3 : nodes, dimension === "depth" ? 0 : 1).limit();
-        assert.equal(cut.dimension(), dimension);
-        assert.equal(cut.site().operation(), "expression");
-        assert.equal(cut.site().span()?.start(), "function test():void{base".length);
+        assert.equal(cut.usage.dimension.name, dimension);
+        assert.equal(cut.charge.operation(), "expression");
+        assert.equal(cut.charge.span(0)?.start(), "function test():void{base".length);
     }
-    assert.equal(parse("base[/*", 4, 1).limit().site().operation(), "SYN01");
+    assert.equal(parse("base[/*", 4, 1).limit().charge.operation(), "SYN01");
 });

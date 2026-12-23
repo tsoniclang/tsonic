@@ -1,0 +1,160 @@
+{
+  "rules": [
+    {
+      "rule": "an exact applied pattern uses the resolved nominal type and reads its real subject once",
+      "cases": [
+        {
+          "name": "exact-applied-pattern-uses-resolved",
+          "source": "class Box<T>{} type Wrap<T>=Box<T>; function read(input:Box<Box<int32>> | Box<string>):boolean{return is<Wrap<Box<int32>>>(input);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "nested-applications-in-a-test",
+          "source": [
+            "class Box<T>{}",
+            "type Wrap<T>=Box<T>;",
+            "function read(input:Box<Box<int32>>|Box<string>):boolean{return is<Wrap<Box<int32>>>(input);}",
+            "export function nested():boolean{return read(new Box<Box<int32>>());}",
+            "export function plain():boolean{return read(new Box<string>());}"
+          ],
+          "library": true,
+          "accepted": ["nested", "plain"],
+          "calls": [
+            { "call": "nested", "gives": true },
+            { "call": "plain", "gives": false }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "pattern spelling does not confer a core operation or contextualize the subject",
+      "cases": [
+        {
+          "name": "pattern-spelling-does-not-confer-1",
+          "source": "import {is as matches, int64} from \"tsonic/core\";function is(value:boolean):boolean{return value;}export function main():void{is(true); (matches)<int64>(3);}",
+          "prelude": false,
+          "accepted": true
+        },
+        {
+          "name": "pattern-spelling-does-not-confer-2",
+          "source": "export function main():void{is<boolean>(true);}",
+          "prelude": false,
+          "refused": [
+            { "code": "BIND04", "at": "is", "start": 28, "end": 30, "related": [] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "type and value argument arities, void, and missing declarations are independent errors",
+      "cases": [
+        {
+          "name": "type-value-argument-arities-void-1",
+          "source": "export function main():void{is(true);}",
+          "refused": [{ "code": "SIG03", "at": "is", "start": 28, "end": 30, "related": [{ "at": "is", "start": 28, "end": 30 }] }]
+        },
+        {
+          "name": "type-value-argument-arities-void-2",
+          "source": "export function main():void{is<boolean, string>(true);}",
+          "refused": [
+            { "code": "SIG03", "at": "<boolean, string>", "start": 30, "end": 47, "related": [{ "at": "is", "start": 28, "end": 30 }] }
+          ]
+        },
+        {
+          "name": "type-value-argument-arities-void-3",
+          "source": "export function main():void{is<boolean>();}",
+          "refused": [
+            { "code": "CALL02", "at": "is<boolean>()", "start": 28, "end": 41, "related": [{ "at": "is", "start": 28, "end": 30 }] }
+          ]
+        },
+        {
+          "name": "type-value-argument-arities-void-4",
+          "source": "export function main():void{is<boolean>(true, false);}",
+          "refused": [
+            { "code": "CALL02", "at": "is<boolean>(true, false)", "start": 28, "end": 52, "related": [{ "at": "is", "start": 28, "end": 30 }] }
+          ]
+        },
+        {
+          "name": "type-value-argument-arities-void-5",
+          "source": "export function main():void{is<boolean>(main());}",
+          "refused": [{ "code": "CALL03", "at": "main()", "start": 40, "end": 46, "related": [{ "at": "is", "start": 28, "end": 30 }] }]
+        },
+        {
+          "name": "type-value-argument-arities-void-6",
+          "source": "export function main():void{is<void>(true);}",
+          "refused": [{ "code": "SIG01", "at": "void", "start": 31, "end": 35 }]
+        },
+        {
+          "name": "type-value-argument-arities-void-7",
+          "source": "export function main():void{is<Missing>(true);}",
+          "refused": [{ "code": "BIND02", "at": "Missing", "start": 31, "end": 38 }]
+        },
+        {
+          "name": "type-value-argument-arities-void-8",
+          "source": "export function main():void{is<boolean>(missing);}",
+          "refused": [{ "code": "BIND04", "at": "missing", "start": 40, "end": 47 }]
+        },
+        {
+          "name": "type-value-argument-arities-void-9",
+          "source": "export function main():void{main<boolean>();}",
+          "refused": [{ "code": "SIG03", "at": "<boolean>", "start": 32, "end": 41, "related": [{ "at": "main", "start": 16, "end": 20 }] }]
+        },
+        {
+          "name": "type-value-argument-arities-void-10",
+          "source": "export function main():void{copy<boolean>(true);}",
+          "refused": [{ "code": "SIG03", "at": "<boolean>", "start": 32, "end": 41, "related": [{ "at": "copy", "start": 28, "end": 32 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "committed type lists obey the actual depth and node boundary with no speculative diagnostics",
+      "cases": [
+        {
+          "name": "committed-type-lists-obey-actual",
+          "source": "class Box<T>{} type Wrap<T>=Box<T>; function read(input:Box<Box<int32>> | Box<string>):boolean{return is<Wrap<Box<int32>>>(input);}export function main(): void {}",
+          "cuts": ["depth", "nodes"],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "lookahead does not publish a diagnostic or line from a discarded type parse",
+      "cases": [
+        {
+          "name": "lookahead-does-not-publish-diagnostic-1",
+          "source": [
+            "function less(first:int32,second:int32):boolean{return first < /*\r",
+            "🪶*/ \\u0073econd;",
+            "missing();}export function main(): void {}"
+          ],
+          "refused": [{ "code": "BIND04", "at": "missing", "start": 85, "end": 92 }]
+        },
+        {
+          "name": "lookahead-does-not-publish-diagnostic-2",
+          "source": [
+            "function less(first:int32,second:int32):boolean{return first < /*\r",
+            "🪶*/ 1_ ;}export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN08", "at": "1_", "start": 72, "end": 74 }]
+        }
+      ]
+    },
+    {
+      "rule": "type lists are not evaluated as actuals in the exclusive access pass",
+      "cases": [
+        {
+          "name": "type-lists-not-evaluated-as-1",
+          "source": "function change(value:mut<boolean>):boolean{return value;}function f():boolean{let state=true;return is<boolean>(change(state));}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "type-lists-not-evaluated-as-2",
+          "source": "function change(value:mut<boolean>):boolean{return value;}function f():boolean{const state=true;return is<boolean>(change(state));}export function main(): void {}",
+          "refused": [
+            { "code": "ACCESS01", "at": "state", "start": 122, "end": 127, "related": [{ "at": "value:mut<boolean>", "start": 16, "end": 34 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+import type { Charge } from "../diagnostics/charge.js";
+import type { LimitIssue } from "../diagnostics/refusal.js";
+import { move, type uint32 } from "../platform/core.js";
+import type { ByteWidth } from "../platform/input.js";
+import type { RefusalKind } from "../platform/vocabulary.js";
+import { appendRow, createList, type List } from "../platform/list.js";
+import type { ModuleKey } from "../source/project.js";
+import type { Span } from "../source/span.js";
+
+// A fact is null if the limit was reached before a module or a place in it was known.
+export class TrailRow {
+    readonly instance: string | null;
+    readonly module: string | null;
+    readonly start: uint32 | null;
+    readonly end: uint32 | null;
+
+    constructor(key: ModuleKey | null, span: Span | null) {
+        this.instance = key === null ? null : key.instance;
+        this.module = key === null ? null : key.module;
+        this.start = span === null ? null : span.start();
+        this.end = span === null ? null : span.end();
+    }
+}
+
+// The place itself, then the requests that led there, from the last to the first.
+function trailRows(charge: Charge): List<TrailRow> {
+    let result = createList<TrailRow>();
+    let position = charge.depth();
+    appendRow(result, new TrailRow(charge.key(position), charge.span(position)));
+    while (position > 0) {
+        position -= 1;
+        appendRow(result, new TrailRow(charge.key(position), charge.span(position)));
+    }
+    return move(result);
+}
+
+export class LimitRow {
+    readonly kind: RefusalKind;
+    readonly dimension: string;
+    readonly used: uint32;
+    readonly requested: ByteWidth;
+    readonly ceiling: uint32;
+    readonly operation: string;
+    readonly trail: List<TrailRow>;
+
+    constructor(issue: LimitIssue) {
+        this.kind = issue.reason;
+        this.dimension = issue.usage.dimension.name;
+        this.used = issue.usage.used;
+        this.requested = issue.requested;
+        this.ceiling = issue.usage.ceiling;
+        this.operation = issue.charge.operation();
+        this.trail = trailRows(issue.charge);
+    }
+}

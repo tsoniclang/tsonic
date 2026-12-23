@@ -1,153 +1,111 @@
-import { attachRecord, attachedRecord, present, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
-import { move, type borrow, type owned } from "../platform/core.js";
-import type { ExternalModule } from "./contracts.js";
-import type { ModuleKey, ProjectLimits } from "../model/project.js";
-import { type InputBytes, type InputList, singleInput } from "../platform/input.js";
+import { Error, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import type { InputBytes } from "../platform/input.js";
+import { appendRow, createList, editRow, rowCount, type List } from "../platform/list.js";
+import { Route } from "../source/catalog.js";
+import type { AnalysisLimits, EvaluationLimits, SourceLimits } from "../source/limits.js";
+import type { ParameterRule } from "../source/parameter.js";
+import { type ModuleKey, SourcePaths } from "../source/project.js";
 
-class SourceInputFields {
+// What the caller wrote. Nothing here has been checked.
+
+// `parameters` has null for a description that names something unknown.
+export class ContractOperation {
+    readonly start: uint32;
+    readonly mayFail: boolean;
+    readonly independent: boolean;
+    readonly reentrant: boolean;
+    obligation: string | null;
+    parameters: List<ParameterRule | null>;
+
+    constructor(start: uint32, mayFail: boolean, independent: boolean, reentrant: boolean) {
+        this.start = start;
+        this.mayFail = mayFail;
+        this.independent = independent;
+        this.reentrant = reentrant;
+        this.obligation = null;
+        this.parameters = createList<ParameterRule | null>();
+    }
+}
+
+// The key and the text say for which module, and for which state of it, the contract was written.
+export class ModuleContract {
     readonly key: ModuleKey;
-    readonly logical: string;
-    readonly diagnostic: string;
-    readonly bytes: InputBytes;
-    readonly external: ExternalModule | null;
+    readonly revision: string;
+    readonly text: string;
+    operations: List<ContractOperation>;
 
-    constructor(key: ModuleKey, logicalPath: string, diagnosticPath: string, utf8: owned<InputBytes>,
-        external: owned<ExternalModule | null>) {
+    constructor(key: ModuleKey, revision: string, text: string) {
         this.key = key;
-        this.logical = logicalPath;
-        this.diagnostic = diagnosticPath;
-        this.bytes = move(utf8);
-        this.external = move(external);
+        this.revision = revision;
+        this.text = text;
+        this.operations = createList<ContractOperation>();
     }
 }
 
 export class SourceInput {
-    private readonly slot: PrivateRecord<SourceInputFields>;
+    readonly key: ModuleKey;
+    paths: SourcePaths;
+    readonly bytes: InputBytes;
+    contract: ModuleContract | null;
 
-    constructor(key: ModuleKey, logicalPath: string, diagnosticPath: string, utf8: owned<InputBytes>,
-        external: owned<ExternalModule | null>) {
-        this.slot = storeRecord("SourceInput", new SourceInputFields(key, logicalPath, diagnosticPath,
-            move(utf8), move(external)));
-        this.attach();
-    }
-
-    private attach(): void { attachRecord(this, this.slot); }
-
-    static present(value: SourceInput): boolean {
-        return present(value, "SourceInput") && attachedRecord(value, value.slot);
-    }
-
-    key(): ModuleKey { return readRecord(this, this.slot, "SourceInput").key; }
-    logicalPath(): string { return readRecord(this, this.slot, "SourceInput").logical; }
-    diagnosticPath(): string { return readRecord(this, this.slot, "SourceInput").diagnostic; }
-    external(): borrow<ExternalModule | null> { return readRecord(this, this.slot, "SourceInput").external; }
-    utf8(): borrow<InputBytes> { return readRecord(this, this.slot, "SourceInput").bytes; }
-}
-
-class ProjectRootFields {
-    readonly application: boolean;
-    readonly keys: InputList<ModuleKey>;
-
-    constructor(application: boolean, keys: owned<InputList<ModuleKey>>) {
-        this.application = application;
-        this.keys = move(keys);
+    constructor(key: ModuleKey, bytes: owned<InputBytes>) {
+        this.key = key;
+        this.paths = new SourcePaths(key.module, key.module);
+        this.bytes = move(bytes);
+        this.contract = null;
     }
 }
 
-export class ProjectRoot {
-    private readonly slot: PrivateRecord<ProjectRootFields>;
+export class InputLimits {
+    source: SourceLimits | null;
+    analysis: AnalysisLimits | null;
+    evaluation: EvaluationLimits | null;
 
-    private constructor(application: boolean, keys: owned<InputList<ModuleKey>>) {
-        this.slot = storeRecord("ProjectRoot", new ProjectRootFields(application, move(keys)));
-        this.attach();
-    }
-
-    private attach(): void { attachRecord(this, this.slot); }
-
-    static application(entry: ModuleKey): ProjectRoot {
-        return new ProjectRoot(true, singleInput(entry));
-    }
-
-    static library(exports: owned<InputList<ModuleKey>>): ProjectRoot {
-        return new ProjectRoot(false, move(exports));
-    }
-
-    static present(value: ProjectRoot): boolean {
-        return present(value, "ProjectRoot") && attachedRecord(value, value.slot);
-    }
-
-    isApplication(): boolean { return readRecord(this, this.slot, "ProjectRoot").application; }
-    keys(): borrow<InputList<ModuleKey>> { return readRecord(this, this.slot, "ProjectRoot").keys; }
-}
-
-class ModuleMappingFields {
-    readonly owner: string;
-    readonly specifier: string;
-    readonly destination: ModuleKey;
-
-    constructor(packageInstance: string, specifier: string, destination: ModuleKey) {
-        this.owner = packageInstance;
-        this.specifier = specifier;
-        this.destination = destination;
+    constructor() {
+        this.source = null;
+        this.analysis = null;
+        this.evaluation = null;
     }
 }
 
-export class ModuleMapping {
-    private readonly slot: PrivateRecord<ModuleMappingFields>;
-
-    constructor(packageInstance: string, specifier: string, destination: ModuleKey) {
-        this.slot = storeRecord("ModuleMapping", new ModuleMappingFields(packageInstance, specifier,
-            destination));
-        this.attach();
-    }
-
-    private attach(): void { attachRecord(this, this.slot); }
-
-    static present(value: ModuleMapping): boolean {
-        return present(value, "ModuleMapping") && attachedRecord(value, value.slot);
-    }
-
-    packageInstance(): string { return readRecord(this, this.slot, "ModuleMapping").owner; }
-    specifier(): string { return readRecord(this, this.slot, "ModuleMapping").specifier; }
-    destination(): ModuleKey { return readRecord(this, this.slot, "ModuleMapping").destination; }
-}
-
-class SourceProjectFields {
-    readonly root: ProjectRoot;
-    readonly inputs: InputList<SourceInput>;
-    readonly mappings: InputList<ModuleMapping>;
-    readonly prelude: boolean;
-    readonly limits: ProjectLimits;
-
-    constructor(root: owned<ProjectRoot>, inputs: owned<InputList<SourceInput>>, mappings: owned<InputList<ModuleMapping>>,
-        limits: ProjectLimits, prelude: boolean) {
-        this.root = move(root);
-        this.inputs = move(inputs);
-        this.mappings = move(mappings);
-        this.limits = limits;
-        this.prelude = prelude;
-    }
+function lastRow<Row>(rows: mut<List<Row>>): mut<Row, rows> {
+    const count = rowCount(rows);
+    if (count === 0) throw new Error("Nothing was added before");
+    return editRow(rows, count - 1);
 }
 
 export class SourceProject {
-    private readonly slot: PrivateRecord<SourceProjectFields>;
+    readonly application: boolean;
+    readonly prelude: boolean;
+    limits: InputLimits;
+    inputs: List<SourceInput>;
+    roots: List<ModuleKey>;
+    mappings: List<Route>;
 
-    constructor(root: owned<ProjectRoot>, inputs: owned<InputList<SourceInput>>, mappings: owned<InputList<ModuleMapping>>,
-        limits: ProjectLimits, prelude: boolean) {
-        this.slot = storeRecord("SourceProject", new SourceProjectFields(move(root), move(inputs),
-            move(mappings), limits, prelude));
-        this.attach();
+    constructor(application: boolean, prelude: boolean) {
+        this.application = application;
+        this.prelude = prelude;
+        this.limits = new InputLimits();
+        this.inputs = createList<SourceInput>();
+        this.roots = createList<ModuleKey>();
+        this.mappings = createList<Route>();
     }
 
-    private attach(): void { attachRecord(this, this.slot); }
-
-    static present(value: SourceProject): boolean {
-        return present(value, "SourceProject") && attachedRecord(value, value.slot);
+    module(this: mut<SourceProject>, key: ModuleKey, bytes: owned<InputBytes>): void {
+        appendRow(this.inputs, new SourceInput(key, move(bytes)));
     }
 
-    root(): borrow<ProjectRoot> { return readRecord(this, this.slot, "SourceProject").root; }
-    inputs(): borrow<InputList<SourceInput>> { return readRecord(this, this.slot, "SourceProject").inputs; }
-    mappings(): borrow<InputList<ModuleMapping>> { return readRecord(this, this.slot, "SourceProject").mappings; }
-    prelude(): boolean { return readRecord(this, this.slot, "SourceProject").prelude; }
-    limits(): ProjectLimits { return readRecord(this, this.slot, "SourceProject").limits; }
+    root(this: mut<SourceProject>, key: ModuleKey): void { appendRow(this.roots, key); }
+    mapping(this: mut<SourceProject>, route: Route): void { appendRow(this.mappings, route); }
+
+    // The next functions add to what was added last.
+    lastModule(this: mut<SourceProject>): mut<SourceInput, this> { return lastRow(this.inputs); }
+
+    lastContract(this: mut<SourceProject>): mut<ModuleContract, this> {
+        let input = this.lastModule();
+        if (input.contract === null) throw new Error("The module has no contract");
+        return input.contract;
+    }
+
+    lastOperation(this: mut<SourceProject>): mut<ContractOperation, this> { return lastRow(this.lastContract().operations); }
 }

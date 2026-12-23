@@ -35,7 +35,7 @@ function importsOf(file: string, source: string): string[] {
         if (path === "tsonic/core" || path === "tsonic/resources" || path === "tsonic/collections") { assert.ok(host.includes(file)); continue; }
         const local = /^\.\.?\//.test(path) && path.endsWith(".js");
         const target = local ? join(file, "..", path.slice(0, -3) + ".ts").replaceAll(sep, "/") : path;
-        assert.ok((local ? inputs.has(target) : path.startsWith("node:")) && allowed(file, target, value),
+        assert.ok((local ? inputs.has(target) : path.startsWith("node:")) && allowed(file, target),
             file + " cannot import " + path);
         if (local && value) runtime.push(target);
     }
@@ -56,6 +56,35 @@ function checkCycles(graph: Map<string, string[]>) {
     for (const file of graph.keys()) visit(file);
 }
 
+test("the written files of each stage match the low-level design", () => {
+    const planned = new Set<string>();
+    const written = new Set<string>();
+    const owners = new Set<string>();
+    const directory = "spec/current/lld";
+    for (const file of readdirSync(directory).filter(name => /^\d+-.*\.md$/.test(name))) {
+        const text = readFileSync(join(directory, file), "utf8");
+        for (const line of text.split("\n")) {
+            if (!/^\| [a-z][a-z0-9-]*\//.test(line)) continue;
+            const row = /^\| ([a-z][a-z0-9-]*)\/([a-z0-9-]+)( \(not written yet\))? \|/.exec(line);
+            assert.ok(row, file + " has an invalid file row " + line);
+            const folder = row[1]!;
+            const path = folder + "/" + row[2] + ".ts";
+            assert.ok(!planned.has(path) && !written.has(path), "duplicate design entry " + path);
+            owners.add(folder);
+            (row[3] ? planned : written).add(path);
+        }
+    }
+    // The external platform contract has its own inventory.
+    const files: string[] = [];
+    for (const entry of readdirSync("src", { withFileTypes: true })) {
+        if (!entry.isDirectory() || entry.name === "platform") continue;
+        assert.ok(owners.has(entry.name), "missing design for " + entry.name);
+        for (const file of readdirSync(join("src", entry.name))) files.push(entry.name + "/" + file);
+    }
+    for (const file of files) assert.ok(!planned.has(file), "still marked as planned " + file);
+    assert.deepEqual(files.sort(), [...written].sort());
+});
+
 test("the driver supplies every portable body and host declaration in root order", async () => {
     const { frontend } = await import("@tsonic/host/build");
     const files = readdirSync("src", { recursive: true, encoding: "utf8", withFileTypes: true })
@@ -73,6 +102,34 @@ test("the driver supplies every portable body and host declaration in root order
     }
 });
 
+// A backend has to supply all that these modules declare.
+test("a source uses everything that a module of the platform declares", async () => {
+    const { frontend } = await import("@tsonic/host/build");
+    const { files } = await frontend();
+    const used = new Set<string>();
+    const declared: string[] = [];
+    for (const { path, bytes, external } of files) {
+        const tree = ts.createSourceFile(path, new TextDecoder().decode(bytes), ts.ScriptTarget.Latest);
+        for (const node of tree.statements) {
+            if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
+                const names = node.importClause?.namedBindings;
+                assert.ok(names !== undefined && ts.isNamedImports(names), path + ": expected named imports");
+                const target = join(path, "..", node.moduleSpecifier.text.slice(0, -3) + ".ts").replaceAll(sep, "/");
+                for (const { propertyName, name } of names.elements) used.add(target + " " + (propertyName ?? name).text);
+            }
+            if (external === undefined) continue;
+            if (ts.isExportDeclaration(node) && node.exportClause !== undefined && ts.isNamedExports(node.exportClause)) {
+                for (const { name } of node.exportClause.elements) declared.push(path + " " + name.text);
+            } else if ((ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node) || ts.isTypeAliasDeclaration(node))
+                && node.modifiers?.some(row => row.kind === ts.SyntaxKind.ExportKeyword)) {
+                declared.push(path + " " + node.name?.text);
+            }
+        }
+    }
+    assert.ok(declared.length > 0);
+    assert.deepEqual(declared.filter(name => !used.has(name)), []);
+});
+
 test("all static imports obey decision ownership and runtime imports are acyclic", async () => {
     const graph = new Map<string, string[]>();
     const { frontend } = await import("@tsonic/host/build");
@@ -82,10 +139,10 @@ test("all static imports obey decision ownership and runtime imports are acyclic
     checkCycles(graph);
     assert.throws(() => checkCycles(new Map([["a", ["b"]], ["b", ["a"]]])), /Runtime cycle/);
     for (const [file, specifier] of [
-        ["model/ids.ts", "../project/node.js"], ["project/input.ts", "./../project/node.js"],
-        ["model/ids.ts", "node:fs"], ["index.ts", "node:child_process"], ["syntax/tree.ts", "typescript"],
-        ["syntax/tree.ts", "../check/control.js"], ["check/places.ts", "../checked/finalize.js"],
-        ["evaluate/constants.ts", "../check/session.js"], ["evaluate/frame.ts", "../binding/modules.js"],
+        ["base/id.ts", "../project/node.js"], ["project/input.ts", "./../project/node.js"],
+        ["base/id.ts", "node:fs"], ["index.ts", "node:child_process"], ["syntax/tree.ts", "typescript"],
+        ["syntax/tree.ts", "../names/scopes.js"], ["names/scopes.ts", "../types/formation.js"],
+        ["types/formation.ts", "../program/program.js"], ["core/body.ts", "../project/input.js"],
     ] as const) {
         assert.throws(() => importsOf(file, 'import type { T } from "' + specifier + '";'), /cannot import/);
     }
@@ -114,29 +171,20 @@ test("only the checked source contract is exported", async () => {
     }
 });
 
-test("every checked name occupies the slot defined by its nominal tag", () => {
-    const tables = readFileSync("src/checked/use-kinds.ts", "utf8");
-    for (const [path, prefix, name, size] of [
-        ["syntax/forms", "form", "forms", 130],
-        ["check/action-kinds", "act", "actions", 115],
-        ["check/header-uses", "header", "headers", 45],
+test("the grammar and operator labels are the names of their constants", () => {
+    for (const [file, prefix, value, count] of [
+        ["operators", "op", "NumericOperator", 17],
+        ["terminals", "token", "Terminal", 56],
     ] as const) {
-        const source = readFileSync("src/" + path + ".ts", "utf8");
-        const codes = new Map([...source.matchAll(/export const (code\w+): uint32 = (\d+);/g)]
-            .map(match => [match[1], match[2]]));
-        const marker = "this." + name + " = new FixedArray<string, " + size + ">(";
-        assert.ok(tables.includes(marker));
-        const contents = tables.slice(tables.indexOf(marker) + marker.length);
-        const labels = [...contents.slice(0, contents.indexOf(");")).matchAll(/"(\w+)"/g)].map(row => row[1]);
-        assert.equal(labels.length, size);
-        const seen = new Set<number>();
-        for (const [, tag, key] of source.matchAll(/export const (\w+) = new \w+\((\w+)\);/g)) {
-            assert.ok(tag && tag.startsWith(prefix));
-            const index = Number(codes.get(key) ?? key);
-            assert.equal(labels[index], tag.slice(prefix.length));
-            assert.equal(seen.has(index), false);
-            seen.add(index);
+        const source = readFileSync("src/syntax/" + file + ".ts", "utf8");
+        const labels = new Set<string>();
+        for (const [, key, type, label] of source.matchAll(/export const (\w+) = new (\w+)\("(\w+)"\);/g)) {
+            assert.ok(label);
+            assert.equal(type, value);
+            assert.equal(key, prefix + label);
+            assert.ok(!labels.has(label));
+            labels.add(label);
         }
-        assert.equal(seen.size, size);
+        assert.equal(labels.size, count);
     }
 });

@@ -1,0 +1,73 @@
+import { issueBODY02, issueBODY03, issueCALL03 } from "../diagnostics/codes.js";
+import type { Code, Difference, Expected } from "../diagnostics/detail.js";
+import { Finding } from "../diagnostics/finding.js";
+import type { Reports } from "../diagnostics/reports.js";
+import { move, type ImplicitlyCopyable, type mut } from "../platform/core.js";
+import type { NodeId } from "../syntax/node.js";
+import { accepts } from "../types/relations.js";
+import { typeName } from "../types/type-names.js";
+import type { TypeId } from "../types/type-rows.js";
+import type { Context } from "./context.js";
+import type { TypedExpression } from "./expressions.js";
+
+export function invalidOperand(context: Context, operand: TypedExpression, expected: Expected, related: NodeId | null,
+    reports: mut<Reports>): null {
+    const finding = operandMismatch(context, operand.node, operand.type, expected, related);
+    reports.report(move(finding));
+    return null;
+}
+
+export function operandMismatch(context: Context, site: NodeId, type: TypeId, expected: Expected, related: NodeId | null): Finding {
+    const syntax = context.bindings.syntax();
+    const actual = typeName(context.headers.types().kind(type));
+    const origin = related === null ? null : syntax.span(related);
+    return Finding.difference(issueBODY03, syntax.span(site), origin, expected, actual);
+}
+
+export class Destination implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    private readonly related: NodeId | null;
+    private readonly code: Code<Difference>;
+
+    private constructor(type: TypeId, related: NodeId | null, code: Code<Difference>) {
+        this.type = type;
+        this.related = related;
+        this.code = code;
+    }
+
+    static value(type: TypeId, related: NodeId | null): Destination {
+        return new Destination(type, related, issueBODY02);
+    }
+
+    static parameter(type: TypeId, site: NodeId): Destination {
+        return new Destination(type, site, issueCALL03);
+    }
+
+    // The parameter of a built-in operation has no place in a source.
+    static builtIn(type: TypeId): Destination {
+        return new Destination(type, null, issueCALL03);
+    }
+
+    rejectLiteral(context: Context, node: NodeId, floating: boolean, reports: mut<Reports>): void {
+        const syntax = context.bindings.syntax();
+        const other = this.related;
+        const origin = other === null ? null : syntax.span(other);
+        const expected = typeName(context.headers.types().kind(this.type));
+        reports.report(Finding.difference(this.code, syntax.span(node), origin, expected, floating ? "Float" : "Integer"));
+    }
+
+    fits(context: Context, node: NodeId, type: TypeId, reports: mut<Reports>): boolean {
+        if (accepts(context.headers.types(), this.type, type, reports, context.bindings.syntax().span(node))) return true;
+        if (!reports.stopped()) this.reject(context, node, type, reports);
+        return false;
+    }
+
+    reject(context: Context, node: NodeId, type: TypeId, reports: mut<Reports>): void {
+        const syntax = context.bindings.syntax();
+        const types = context.headers.types();
+        const related = this.related;
+        const origin = related === null ? null : syntax.span(related);
+        reports.report(Finding.difference(this.code, syntax.span(node), origin, typeName(types.kind(this.type)),
+            typeName(types.kind(type))));
+    }
+}

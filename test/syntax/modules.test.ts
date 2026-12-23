@@ -1,18 +1,17 @@
-import { type SyntaxForm, formLink, formTypeLink } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parsed } from "../fixtures/declarations.ts";
 
 test("type and as are contextual names; only a modifier creates a type-only item", () => {
-    const cases: [string, SyntaxForm, string, string | null][] = [
-        ["type", formLink, "type", null],
-        ["type as", formTypeLink, "as", null],
-        ["type as name", formLink, "type", "name"],
-        ["type as as", formLink, "type", "as"],
-        ["type as as Name", formTypeLink, "as", "Name"],
-        ["type type as name", formTypeLink, "type", "name"],
-        ["type \\u0061s as label", formTypeLink, "as", "label"],
-        ["\\u0074ype as current", formLink, "type", "current"],
+    const cases: [string, string, string, string | null][] = [
+        ["type", "Link", "type", null],
+        ["type as", "TypeLink", "as", null],
+        ["type as name", "Link", "type", "name"],
+        ["type as as", "Link", "type", "as"],
+        ["type as as Name", "TypeLink", "as", "Name"],
+        ["type type as name", "TypeLink", "type", "name"],
+        ["type \\u0061s as label", "TypeLink", "as", "label"],
+        ["\\u0074ype as current", "Link", "type", "current"],
     ];
     for (const prefix of ["import", "export"]) {
         for (const [clause, kind, name, alias] of cases) {
@@ -21,7 +20,7 @@ test("type and as are contextual names; only a modifier creates a type-only item
             assert.equal(reports.hasErrors(), false, text);
             const item = syntax.child(syntax.file(0).root(), 0);
             const entry = syntax.child(item, 0);
-            assert.ok(syntax.kind(entry).same(kind), text);
+            assert.equal(syntax.role(entry), kind, text);
             assert.equal(syntax.childCount(entry), alias === null ? 1 : 2);
             assert.equal(syntax.spelling(syntax.child(entry, 0)), name);
             if (alias !== null) assert.equal(syntax.spelling(syntax.child(entry, 1)), alias);

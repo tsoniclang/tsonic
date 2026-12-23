@@ -32,13 +32,13 @@ test("arrow arguments shadow an outer parameter only during the body, and restor
         const value = bindings.expressionValue(owner, node);
         if (value === null || value.absence()) assert.fail("missing lexical identity");
         if (value.slot() !== null) return "Parameter";
-        return value.local()?.index();
+        return value.local()?.position;
     };
-    assert.equal(identity(syntax.argument(write, 0)), local.index());
-    assert.equal(identity(syntax.child(pair, 0)), parameter.index());
-    assert.equal(identity(syntax.child(pair, 1)), syntax.parameter(nested, 0).index());
-    assert.equal(identity(syntax.child(sum, 1)), capture.index());
-    assert.equal(identity(syntax.child(syntax.child(body, 2), 0)), parameter.index());
+    assert.equal(identity(syntax.argument(write, 0)), local.position);
+    assert.equal(identity(syntax.child(pair, 0)), parameter.position);
+    assert.equal(identity(syntax.child(pair, 1)), syntax.parameter(nested, 0).position);
+    assert.equal(identity(syntax.child(sum, 1)), capture.position);
+    assert.equal(identity(syntax.child(syntax.child(body, 2), 0)), parameter.position);
     assert.equal(identity(syntax.argument(call, 1)), "Parameter");
 });
 
@@ -50,19 +50,19 @@ test("an initializer's arrow has lexical bindings without a containing function"
     const declaration = syntax.child(body, 0);
     const row = bindings.expressionValue(owner, syntax.child(declaration, 1));
     const slot = bindings.expressionValue(owner, syntax.child(syntax.child(body, 1), 0));
-    assert.equal(row?.local()?.index(), syntax.parameter(arrow, 0).index());
-    assert.equal(slot?.local()?.index(), declaration.index());
+    assert.equal(row?.local()?.position, syntax.parameter(arrow, 0).position);
+    assert.equal(slot?.local()?.position, declaration.position);
 });
 
 test("duplicate arrow bindings report the escaped site and original parameter exactly", () => {
     for (const expression of ["(data, d\\u0061ta)=>data", "data=>{const d\\u0061ta=3;return data;}"]) {
         const text = "function run():void{use(" + expression + ");}";
         const { reports, syntax } = bound(text);
-        const findings = reports.rejection(syntax);
-        assert.equal(findings.count(), 1);
-        const issue = findings.at(0);
-        assert.equal(issue.code(), "BIND01");
-        assert.equal(issue.span().start(), text.indexOf("d\\u0061ta"));
-        assert.equal(issue.related().at(0).span().start(), text.indexOf("data"));
+        const findings = reports.rejection(syntax).diagnostics;
+        assert.equal(findings.length, 1);
+        const issue = findings[0];
+        assert.equal(issue?.code, "BIND01");
+        assert.equal(issue?.site.start, text.indexOf("d\\u0061ta"));
+        assert.equal(issue?.related[0]?.start, text.indexOf("data"));
     }
 });

@@ -1,0 +1,301 @@
+import { IdList } from "../base/id-list.js";
+import { PairIndex } from "../base/pair-index.js";
+import type { InstanceId } from "../core/key.js";
+import { ArmPart, ElementsPart, ClassLayout, Cleanup, type CleanupPart, Field, FieldPart, PayloadPart } from "../core/layout.js";
+import { Origin, roleWritten } from "../core/origin.js";
+import { chargePublication } from "../diagnostics/dimensions.js";
+import type { Reports } from "../diagnostics/reports.js";
+import { type DeclarationId, spelling } from "../names/declaration.js";
+import type { Bindings } from "../names/scopes.js";
+import { Error, is, type borrow, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, editRow, type List, rowAt } from "../platform/list.js";
+import type { Headers } from "../signatures/completed.js";
+import { ClassHeader, FieldHeader } from "../signatures/publication.js";
+import type { Span } from "../source/span.js";
+import { Field as FieldSyntax } from "../syntax/declaration.js";
+import { implicitCopy, supportsCopy } from "../types/relations.js";
+import { type Kind, kindApplication, kindAtomic, kindCallable, kindFixedArray, kindGuard, kindInterface, kindMutex, kindNominal, kindSequence,
+    kindShared, kindTask, kindUnion, kindVariable, kindWeak } from "../types/domains.js";
+import { PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
+import { type Duty, dutyFinish, dutyNothing, dutyPlain, dutyRelease } from "../verify/evidence.js";
+import type { ProgramRows } from "./program.js";
+
+// Release, loan reads and completion follow owned storage in the same containment graph.
+class Reachable {
+    private known: PairIndex;
+    private pending: IdList<TypeRow>;
+
+    constructor() {
+        this.known = new PairIndex();
+        this.pending = new IdList<TypeRow>();
+    }
+
+    mark(this: mut<Reachable>, type: TypeId): void {
+        if (this.known.insert(type.position, 0, type.position) === null) this.pending.append(type);
+    }
+
+    has(type: TypeId): boolean { return this.known.lookup(type.position, 0) !== null; }
+
+    propagate(this: mut<Reachable>, positions: PairIndex, parents: List<IdList<TypeRow>>): void {
+        while (this.pending.count() !== 0) {
+            const type = this.pending.pop();
+            const position = positions.lookup(type.position, 0);
+            if (position === null) throw new Error("Type is outside the layout closure");
+            const values = rowAt(parents, position);
+            for (let i: uint32 = 0; i < values.count(); i += 1) this.mark(values.at(i));
+        }
+    }
+}
+
+function hidden(kind: Kind): boolean { return kind.same(kindCallable) || kind.same(kindInterface); }
+function open(kind: Kind): boolean { return kind.same(kindVariable) || kind.same(kindApplication); }
+
+function resource(kind: Kind): boolean {
+    return kind.same(kindShared) || kind.same(kindWeak) || kind.same(kindAtomic) || kind.same(kindMutex) || kind.same(kindGuard)
+        || kind.same(kindTask) || kind.same(kindSequence);
+}
+
+// A task or a sequence hands its values out.
+function produces(kind: Kind): boolean { return kind.same(kindTask) || kind.same(kindSequence); }
+
+// Follow all fields for layout. A cleanup reaches its containers only along owned fields.
+export class Layouts {
+    private readonly bindings: borrow<Bindings, bindings>;
+    private positions: PairIndex;
+    private order: IdList<TypeRow>;
+    private parents: List<IdList<TypeRow>>;
+    // The same, but only where a value that has to be finished may be, and only where a template asks that for every type.
+    private obliged: List<IdList<TypeRow>>;
+    private undecided: List<IdList<TypeRow>>;
+    private finishes: Reachable;
+    private unknown: Reachable;
+    private releases: Reachable;
+    private reads: Reachable;
+    // The release can fail, and nobody knows what it runs.
+    private unreliable: Reachable;
+    private conceals: Reachable;
+    private owners: PairIndex;
+
+    constructor(bindings: Bindings) {
+        this.bindings = bindings;
+        this.positions = new PairIndex();
+        this.order = new IdList<TypeRow>();
+        this.parents = createList<IdList<TypeRow>>();
+        this.obliged = createList<IdList<TypeRow>>();
+        this.undecided = createList<IdList<TypeRow>>();
+        this.finishes = new Reachable();
+        this.unknown = new Reachable();
+        this.releases = new Reachable();
+        this.reads = new Reachable();
+        this.unreliable = new Reachable();
+        this.conceals = new Reachable();
+        this.owners = new PairIndex();
+    }
+
+    count(): uint32 { return this.order.count(); }
+    at(position: uint32): TypeId { return this.order.at(position); }
+    hook(headers: Headers, type: TypeId): DeclarationId | null {
+        const types = headers.types();
+        return types.kind(type).same(kindNominal) ? headers.dropHook(types.nominalOwner(type)) : null;
+    }
+
+    terminal(declaration: DeclarationId): boolean {
+        const decorator = this.bindings.decorator(declaration);
+        return decorator !== null && decorator.isFinishDecorator();
+    }
+
+    hooked(declaration: DeclarationId): boolean {
+        const decorator = this.bindings.decorator(declaration);
+        return decorator !== null && decorator.isDropDecorator();
+    }
+
+    definition(declaration: DeclarationId): Span {
+        return this.bindings.syntax().span(this.bindings.definition(declaration));
+    }
+
+    // Several owners can have it, and nobody knows the last one. So nobody can finish a value in it.
+    shared(headers: Headers, type: TypeId): boolean {
+        const types = headers.types();
+        const kind = types.kind(type);
+        if (kind.same(kindShared) || kind.same(kindMutex) || kind.same(kindAtomic)) return true;
+        if (!kind.same(kindNominal)) return false;
+        const header = headers.at(types.nominalOwner(type));
+        return is<ClassHeader>(header) && header.reference;
+    }
+
+    // Whether somebody has to finish the value or something in it, as far as the classes are known.
+    owes(headers: Headers, type: TypeId): boolean {
+        const types = headers.types();
+        return this.finishes.has(type) || (types.kind(type).same(kindNominal) && headers.requiresFinish(types.nominalOwner(type)));
+    }
+
+    duty(headers: Headers, type: TypeId): Duty {
+        if (this.owes(headers, type) || open(headers.types().kind(type)) || this.unknown.has(type)) return dutyFinish;
+        if (this.releasesValue(type)) return dutyRelease;
+        return this.owners.lookup(type.position, 0) === null ? dutyNothing : dutyPlain;
+    }
+
+    fieldCount(headers: Headers, type: TypeId): uint32 {
+        const types = headers.types();
+        if (!types.kind(type).same(kindNominal)) return 0;
+        return this.bindings.fieldCount(types.nominalOwner(type));
+    }
+
+    field(headers: Headers, type: TypeId, position: uint32): Field {
+        const owner = headers.types().nominalOwner(type);
+        const id = this.bindings.fieldAt(owner, position);
+        const info = headers.at(id);
+        if (!is<FieldHeader>(info)) throw new Error("Missing field header");
+        const item = headers.component(type, id);
+        if (item === null) throw new Error("Missing closed field type");
+        const name = this.bindings.nameNode(id);
+        const origin = new Origin(name, roleWritten);
+        const row = this.bindings.syntax().production(this.bindings.definition(id));
+        const frozen = is<FieldSyntax>(row) && row.frozen;
+        return new Field(origin, spelling(this.bindings.syntax(), name), item, new PassingMode(info.access), frozen);
+    }
+
+    releasesValue(type: TypeId): boolean { return this.releases.has(type); }
+    readsLoans(type: TypeId): boolean { return this.reads.has(type); }
+
+    failing(type: TypeId): boolean { return this.unreliable.has(type); }
+    concealing(type: TypeId): boolean { return this.conceals.has(type); }
+
+    markReader(this: mut<Layouts>, type: TypeId): void { this.reads.mark(type); }
+
+    include(this: mut<Layouts>, headers: Headers, type: TypeId): void {
+        const kind = headers.types().kind(type);
+        if (!kind.same(kindNominal) && !kind.same(kindUnion) && !kind.same(kindFixedArray) && !hidden(kind) && !resource(kind)) return;
+        const next = this.order.count();
+        if (this.positions.insert(type.position, 0, next) !== null) return;
+        this.order.append(type);
+        appendRow(this.parents, new IdList<TypeRow>());
+        appendRow(this.obliged, new IdList<TypeRow>());
+        appendRow(this.undecided, new IdList<TypeRow>());
+    }
+
+    private contain(this: mut<Layouts>, headers: Headers, type: TypeId, child: TypeId): void {
+        this.include(headers, child);
+        const passes = !this.shared(headers, type);
+        const asks = passes && !produces(headers.types().kind(type));
+        if (passes && this.owes(headers, child)) this.finishes.mark(type);
+        if (asks && open(headers.types().kind(child))) this.unknown.mark(type);
+        const position = this.positions.lookup(child.position, 0);
+        if (position === null) return;
+        if (passes) editRow(this.obliged, position).append(type);
+        if (asks) editRow(this.undecided, position).append(type);
+        editRow(this.parents, position).append(type);
+        if (this.releases.has(child)) this.releases.mark(type);
+        if (this.reads.has(child)) this.reads.mark(type);
+        if (asks && this.unknown.has(child)) this.unknown.mark(type);
+        if (this.unreliable.has(child)) this.unreliable.mark(type);
+        if (this.conceals.has(child)) this.conceals.mark(type);
+    }
+
+    // Shared storage, a lock, a task or a sequence. Its release does something even if the payload has none.
+    private resource(this: mut<Layouts>, headers: Headers, type: TypeId): void {
+        const types = headers.types();
+        const kind = types.kind(type);
+        const payload = types.argument(type, 0);
+        this.releases.mark(type);
+        if (kind.same(kindTask) || kind.same(kindSequence)) this.unreliable.mark(type);
+        if (kind.same(kindWeak) || kind.same(kindGuard)) this.include(headers, payload);
+        else this.contain(headers, type, payload);
+    }
+
+    expand(this: mut<Layouts>, headers: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
+        const types = headers.types();
+        const kind = types.kind(type);
+        if (!supportsCopy(types, type, implicitCopy, reports, site)) this.owners.insert(type.position, 0, 0);
+        if (reports.stopped()) return false;
+        if (hidden(kind)) {
+            // Only the value knows what it owns.
+            this.releases.mark(type);
+            this.unreliable.mark(type);
+            this.conceals.mark(type);
+            return reports.admitWork(chargePublication, 1, site);
+        }
+        if (resource(kind)) {
+            this.resource(headers, type);
+            return reports.admitWork(chargePublication, 1, site);
+        }
+        if (kind.same(kindUnion)) {
+            const count = types.alternativeCount(type);
+            if (!reports.admitWork(chargePublication, count, site)) return false;
+            for (let i: uint32 = 0; i < count; i += 1) this.contain(headers, type, types.alternative(type, i));
+            return true;
+        }
+        if (kind.same(kindFixedArray)) {
+            if (!reports.admitWork(chargePublication, 1, site)) return false;
+            const element = types.argument(type, 0);
+            if (types.emptyExtent(types.extent(type))) this.include(headers, element);
+            else this.contain(headers, type, element);
+            return true;
+        }
+        const count = this.fieldCount(headers, type);
+        if (!reports.admitWork(chargePublication, count + 1, site)) return false;
+        if (this.hook(headers, type) !== null) this.releases.mark(type);
+        for (let slot: uint32 = 0; slot < count; slot += 1) {
+            const id = this.bindings.fieldAt(headers.types().nominalOwner(type), slot);
+            if (headers.resolveComponent(type, id, site, reports) === null) return false;
+            const field = this.field(headers, type, slot);
+            if (field.content.owned()) this.contain(headers, type, field.type);
+            else this.include(headers, field.type);
+        }
+        return true;
+    }
+
+    propagate(this: mut<Layouts>): void {
+        this.finishes.propagate(this.positions, this.obliged);
+        this.unknown.propagate(this.positions, this.undecided);
+        this.releases.propagate(this.positions, this.parents);
+        this.reads.propagate(this.positions, this.parents);
+        this.unreliable.propagate(this.positions, this.parents);
+        this.conceals.propagate(this.positions, this.parents);
+    }
+
+    publish(headers: Headers, type: TypeId, hook: InstanceId | null, rows: mut<ProgramRows>): void {
+        const types = headers.types();
+        const kind = types.kind(type);
+        if (!kind.same(kindNominal)) {
+            if (!this.releasesValue(type)) return;
+            let parts = new IdList<CleanupPart>();
+            if (kind.same(kindFixedArray)) {
+                parts.append(rows.parts.add(new ElementsPart(types.argument(type, 0))));
+            } else if (kind.same(kindUnion)) {
+                for (let i: uint32 = 0; i < types.alternativeCount(type); i += 1) {
+                    const arm = types.alternative(type, i);
+                    if (this.releasesValue(arm)) parts.append(rows.parts.add(new ArmPart(arm)));
+                }
+            } else if (kind.same(kindShared) || kind.same(kindMutex)) {
+                const payload = types.argument(type, 0);
+                if (this.releasesValue(payload)) parts.append(rows.parts.add(new PayloadPart(payload)));
+            }
+            const cleanup = new Cleanup(type, null, rows.pool.run(parts));
+            rows.addCleanup(cleanup);
+            return;
+        }
+        const owner = types.nominalOwner(type);
+        const header = headers.at(owner);
+        if (!is<ClassHeader>(header)) throw new Error("Missing layout header");
+        const name = this.bindings.nameNode(owner);
+        const origin = new Origin(name, roleWritten);
+        const text = spelling(this.bindings.syntax(), name);
+        let fields = new IdList<Field>();
+        let parts = new IdList<CleanupPart>();
+        for (let i: uint32 = 0; i < header.fields; i += 1) {
+            const field = this.field(headers, type, i);
+            fields.append(rows.fields.add(field));
+            if (field.content.owned() && this.releasesValue(field.type)) {
+                parts.append(rows.parts.add(new FieldPart(i, field.type)));
+            }
+        }
+        const layout = new ClassLayout(origin, type, text, header.reference, rows.pool.run(fields));
+        rows.addClass(layout);
+        if (this.releasesValue(type)) {
+            parts.reverse();
+            const cleanup = new Cleanup(type, hook, rows.pool.run(parts));
+            rows.addCleanup(cleanup);
+        }
+    }
+}

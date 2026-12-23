@@ -48,8 +48,8 @@ export function save(amount: int32, accept: boolean): void {
 ```
 
 ```errors
-export function save(amount: int32, accept: boolean): void {
-                                                           ^ FINISH02 Consume the required owner on every path, including failure and cancellation.
+}
+^ FINISH02 Consume the required owner on every path, including failure and cancellation.
 ```
 
 ## Errors count as paths
@@ -125,7 +125,7 @@ The duty goes with the value. A class with a field of this type must be finished
 
 - They take `this: owned<…>`, no other parameters, and return `void`.
 - A class can have several of them. It cannot also have `@drop`.
-- Inside, the fields can be taken out and used up.
+- Inside, a field that must be finished itself has to be taken out and finished. The other fields are cleaned up at the end of the method. If one of them is moved out, a new value has to be put in.
 - They may throw. The object counts as finished from the start of the method.
 - They cannot use `await`.
 

@@ -57,8 +57,9 @@ A `mut` parameter needs a place. The manifest says how it is passed.
 | `parameters` | The caller passes |
 | --- | --- |
 | `Direct` | The value. For a `mut` parameter this is an object that is changed. |
-| `Cell` | An array with one element. The function changes the element. |
 | `Location` | Two arguments: an object or array, and the name or index of the place in it |
+
+For a `mut` number of your own, pass an array with one element and the index `0`. The function changes the element.
 
 A result with the convention `Location` works the same way. The function takes one more argument, an empty array. It returns the object and puts the name into the array.
 
@@ -67,6 +68,7 @@ A result with the convention `Location` works the same way. The function takes o
 JavaScript cannot see who owns a value, so the caller has to keep to the types.
 
 - After passing a value for an `owned` parameter, do not use it again.
+- Do not change an object after you passed it where the declared fields are `readonly`, also if your own type for it allows that. The program can keep the object itself instead of a copy. The same holds for an object that a function returned: change only fields that are not `readonly`.
 - A function that owns values with cleanup has a method `release`. Call it once, after the last call of the function.
 
 ## Tasks

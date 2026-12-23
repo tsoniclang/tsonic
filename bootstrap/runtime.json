@@ -1,20 +1,16 @@
 {
-  "contracts": "32dd9bf46270086da88ef7aeebc2fe0081d953a1218ec204873d9b7b28c8cd29",
+  "contracts": "d412535bc7553a222cc168d311934f2622cda2d6c1696a763a6077f228a1ce4a",
   "files": {
     "platform/bits.js": "b97e20c99f46c3e8ea70a0172b66fd0f4d53ab38ae5d07de9b54e2c232bdb7f9",
     "platform/choice.js": "3165a87d82dd76db5f4872e68a71494ed41b9aaae376115618397c616dab5fc4",
     "platform/core.js": "9bbbe5a053bfa2cd4bd45a4eb9c241b5337726fc5a3f1c46b0ad17bddb85e7fc",
-    "platform/identity.js": "3c1c148fe8f32de56b3955f96e2cdf2ab1e43c3d15dc48a9c340f7b7a941f901",
     "platform/ieee.js": "7a9410934fede00a0fda8a960b78d7c20904248a9249b3cb09f070d24be2a4bf",
-    "platform/input.js": "ad194881a39885607c4d74bfd570caf71ddfa2a539b9d85e71deaa1b1f753346",
     "platform/names.js": "d7d14c8e77597f518ada2c55df12affd6f2c6e2abcf21d1955b9f9d847370aaa",
     "platform/package.json": "1239d4d885dcad42201a27ed9324f8f0f760b78700d8db9ced39a511cffe7eae",
-    "platform/private.js": "e35e6f223da0b2a6b743e1124911f285caab4df5da104c22fdd27a8b5d5aca78",
     "platform/strings.js": "8f6a3aba6383709abf2251bba493658c5cc10bc4bbea42bf1b48771ce1549d0f",
     "platform/unicode.js": "5ae7f588b726feddd68103bc32b206c709d25342091495f876a729404da0b89d",
     "platform/wide.js": "295162f50e0e0f8ed9de50e6125158e4ac414930b62d35ae4e54a87855c838ef",
-    "platform/words.js": "344967c0cb42e72641834c34d0235024f8bc0f6f92e4b3821d33c3e541b6879b",
-    "platform.mjs": "191bd167633f0cd09016932dcfb8e893543d80d9dabc6be2010d1f2c6b8a510b",
+    "platform.mjs": "a33dcc5dc1df39731432854351fa0f9f3d9472b3c049a0fbd66ff1d84e5d9733",
     "platform/format.js": "ab3857a5598d1c05088cd32faaf3b069936b447d5607469ff19bdcd179002f5d"
   }
 }

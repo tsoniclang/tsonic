@@ -1,0 +1,384 @@
+{
+  "rules": [
+    {
+      "rule": "an arm that is moved out of a union keeps its value and ends once",
+      "cases": [
+        {
+          "name": "moved-arm-keeps-its-value-1",
+          "source": [
+            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
+            "class Plain { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Other { n: int32; constructor(n: int32) { this.n = n; } }",
+            "type Few = Mark | Plain;",
+            "type Many = Mark | Plain | Other;",
+            "function make(log: mut<Log>, first: boolean): Few { return first ? new Mark(log, 3) : new Plain(4); }",
+            "function value(x: Many): int32 { if (is<Mark>(x)) return x.n; if (is<Plain>(x)) return x.n * 10; return -1; }",
+            "function work(log: mut<Log>, first: boolean): int32 { const few = make(log, first); if (is<Mark>(few)) { const one: Mark = move(few); return one.n; } return few.n * 10; }",
+            "export function f(first: boolean): int32 { let log = new Log(); const v = work(log, first); return v * 1000 + log.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [true], "gives": 3003 },
+            { "call": "f", "with": [false], "gives": 40000 }
+          ]
+        },
+        {
+          "name": "moved-arm-keeps-its-value-2",
+          "source": [
+            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
+            "class Plain { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Other { n: int32; constructor(n: int32) { this.n = n; } }",
+            "type Few = Mark | Plain;",
+            "type Many = Mark | Plain | Other;",
+            "function make(log: mut<Log>, first: boolean): Few { return first ? new Mark(log, 3) : new Plain(4); }",
+            "function value(x: Many): int32 { if (is<Mark>(x)) return x.n; if (is<Plain>(x)) return x.n * 10; return -1; }",
+            "function work(log: mut<Log>, first: boolean): int32 { const few = make(log, first); if (is<Mark>(few)) { const wide: Many = move(few); return value(wide); } const wide: Many = move(few); return value(wide); }",
+            "export function f(first: boolean): int32 { let log = new Log(); const v = work(log, first); return v * 1000 + log.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [true], "gives": 3003 },
+            { "call": "f", "with": [false], "gives": 40000 }
+          ]
+        },
+        {
+          "name": "moved-arm-keeps-its-value-3",
+          "source": [
+            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
+            "class Plain { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Other { n: int32; constructor(n: int32) { this.n = n; } }",
+            "type Few = Mark | Plain;",
+            "type Many = Mark | Plain | Other;",
+            "function make(log: mut<Log>, first: boolean): Few { return first ? new Mark(log, 3) : new Plain(4); }",
+            "function value(x: Many): int32 { if (is<Mark>(x)) return x.n; if (is<Plain>(x)) return x.n * 10; return -1; }",
+            "function work(log: mut<Log>, first: boolean): int32 { const few = make(log, first); if (is<Mark>(few)) { const same: Few = move(few); return value(same); } const same: Few = move(few); return value(same); }",
+            "export function f(first: boolean): int32 { let log = new Log(); const v = work(log, first); return v * 1000 + log.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [true], "gives": 3003 },
+            { "call": "f", "with": [false], "gives": 40000 }
+          ]
+        },
+        {
+          "name": "moved-arm-keeps-its-value-4",
+          "source": [
+            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
+            "class Plain { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Other { n: int32; constructor(n: int32) { this.n = n; } }",
+            "type Few = Mark | Plain;",
+            "type Many = Mark | Plain | Other;",
+            "function make(log: mut<Log>, first: boolean): Few { return first ? new Mark(log, 3) : new Plain(4); }",
+            "function value(x: Many): int32 { if (is<Mark>(x)) return x.n; if (is<Plain>(x)) return x.n * 10; return -1; }",
+            "function work(log: mut<Log>, first: boolean): int32 { const few = make(log, first); if (is<Mark>(few)) { const one: Mark | null = move(few); return one === null ? -1 : one.n; } return few.n * 10; }",
+            "export function f(first: boolean): int32 { let log = new Log(); const v = work(log, first); return v * 1000 + log.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [true], "gives": 3003 },
+            { "call": "f", "with": [false], "gives": 40000 }
+          ]
+        },
+        {
+          "name": "moved-arm-keeps-its-value-5",
+          "source": [
+            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
+            "class Plain { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Other { n: int32; constructor(n: int32) { this.n = n; } }",
+            "type Few = Mark | Plain;",
+            "type Many = Mark | Plain | Other;",
+            "function make(log: mut<Log>, first: boolean): Few { return first ? new Mark(log, 3) : new Plain(4); }",
+            "function value(x: Many): int32 { if (is<Mark>(x)) return x.n; if (is<Plain>(x)) return x.n * 10; return -1; }",
+            "class Box { content: Many; constructor(content: owned<Many>) { this.content = move(content); } }",
+            "function work(log: mut<Log>, first: boolean): int32 { const few = make(log, first); if (is<Mark>(few)) { const box = new Box(move(few)); return value(box.content); } const box = new Box(move(few)); return value(box.content); }",
+            "export function f(first: boolean): int32 { let log = new Log(); const v = work(log, first); return v * 1000 + log.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [true], "gives": 3003 },
+            { "call": "f", "with": [false], "gives": 40000 }
+          ]
+        },
+        {
+          "name": "moved-arm-keeps-its-value-6",
+          "source": [
+            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
+            "class Plain { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Other { n: int32; constructor(n: int32) { this.n = n; } }",
+            "type Few = Mark | Plain;",
+            "type Many = Mark | Plain | Other;",
+            "function make(log: mut<Log>, first: boolean): Few { return first ? new Mark(log, 3) : new Plain(4); }",
+            "function value(x: Many): int32 { if (is<Mark>(x)) return x.n; if (is<Plain>(x)) return x.n * 10; return -1; }",
+            "class Box { content: Many; constructor(content: owned<Many>) { this.content = move(content); } }",
+            "function work(log: mut<Log>, first: boolean): int32 { const few = make(log, first); let box = new Box(new Other(1)); if (is<Mark>(few)) box.content = move(few); else box.content = move(few); return value(box.content); }",
+            "export function f(first: boolean): int32 { let log = new Log(); const v = work(log, first); return v * 1000 + log.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [true], "gives": 3003 },
+            { "call": "f", "with": [false], "gives": 40000 }
+          ]
+        },
+        {
+          "name": "moved-arm-keeps-its-value-7",
+          "source": [
+            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
+            "class Plain { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Other { n: int32; constructor(n: int32) { this.n = n; } }",
+            "type Few = Mark | Plain;",
+            "type Many = Mark | Plain | Other;",
+            "function make(log: mut<Log>, first: boolean): Few { return first ? new Mark(log, 3) : new Plain(4); }",
+            "function value(x: Many): int32 { if (is<Mark>(x)) return x.n; if (is<Plain>(x)) return x.n * 10; return -1; }",
+            "function next(seen: mut<Log>): int32 { seen.n = seen.n + 5; return seen.n; }",
+            "function take(before: int32, x: owned<Many>, after: int32): int32 { return before * 100 + value(x) + after; }",
+            "function work(log: mut<Log>, first: boolean): int32 { const few = make(log, first); let seen = new Log(); if (is<Mark>(few)) return take(next(seen), move(few), next(seen)); return take(next(seen), move(few), next(seen)); }",
+            "export function f(first: boolean): int32 { let log = new Log(); const v = work(log, first); return v * 1000 + log.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [true], "gives": 513003 },
+            { "call": "f", "with": [false], "gives": 550000 }
+          ]
+        },
+        {
+          "name": "moved-arm-keeps-its-value-8",
+          "source": [
+            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
+            "class Plain { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Other { n: int32; constructor(n: int32) { this.n = n; } }",
+            "type Few = Mark | Plain;",
+            "type Many = Mark | Plain | Other;",
+            "function make(log: mut<Log>, first: boolean): Few { return first ? new Mark(log, 3) : new Plain(4); }",
+            "function value(x: Many): int32 { if (is<Mark>(x)) return x.n; if (is<Plain>(x)) return x.n * 10; return -1; }",
+            "function take(x: owned<Many>, after: int32): int32 { return value(x) + after; }",
+            "function work(log: mut<Log>, first: boolean): int32 { const few = make(log, first); const zero: int32 = 0; try { if (is<Mark>(few)) return take(move(few), 1 / zero); return take(move(few), 1 / zero); } catch { return 7; } }",
+            "export function f(first: boolean): int32 { let log = new Log(); const v = work(log, first); return v * 1000 + log.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [true], "gives": 7003 },
+            { "call": "f", "with": [false], "gives": 7000 }
+          ]
+        },
+        {
+          "name": "moved-arm-keeps-its-value-9",
+          "source": [
+            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
+            "class Plain { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Other { n: int32; constructor(n: int32) { this.n = n; } }",
+            "type Few = Mark | Plain;",
+            "type Many = Mark | Plain | Other;",
+            "function make(log: mut<Log>, first: boolean): Few { return first ? new Mark(log, 3) : new Plain(4); }",
+            "function value(x: Many): int32 { if (is<Mark>(x)) return x.n; if (is<Plain>(x)) return x.n * 10; return -1; }",
+            "function narrow(few: owned<Few>): Many { if (is<Mark>(few)) return move(few); return move(few); }",
+            "function work(log: mut<Log>, first: boolean): int32 { const few = make(log, first); const wide = narrow(move(few)); return value(wide); }",
+            "export function f(first: boolean): int32 { let log = new Log(); const v = work(log, first); return v * 1000 + log.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [true], "gives": 3003 },
+            { "call": "f", "with": [false], "gives": 40000 }
+          ]
+        },
+        {
+          "name": "moved-arm-keeps-its-value-10",
+          "source": [
+            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
+            "class Plain { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Other { n: int32; constructor(n: int32) { this.n = n; } }",
+            "type Few = Mark | Plain;",
+            "type Many = Mark | Plain | Other;",
+            "function make(log: mut<Log>, first: boolean): Few { return first ? new Mark(log, 3) : new Plain(4); }",
+            "function value(x: Many): int32 { if (is<Mark>(x)) return x.n; if (is<Plain>(x)) return x.n * 10; return -1; }",
+            "function narrow(few: owned<Few>): Many { let n: int32 = 0; try { if (is<Mark>(few)) return move(few); return move(few); } finally { n += 1; } }",
+            "function work(log: mut<Log>, first: boolean): int32 { const few = make(log, first); const wide = narrow(move(few)); return value(wide); }",
+            "export function f(first: boolean): int32 { let log = new Log(); const v = work(log, first); return v * 1000 + log.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [true], "gives": 3003 },
+            { "call": "f", "with": [false], "gives": 40000 }
+          ]
+        },
+        {
+          "name": "moved-arm-keeps-its-value-11",
+          "source": [
+            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
+            "class Plain { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Other { n: int32; constructor(n: int32) { this.n = n; } }",
+            "type Few = Mark | Plain;",
+            "type Many = Mark | Plain | Other;",
+            "function make(log: mut<Log>, first: boolean): Few { return first ? new Mark(log, 3) : new Plain(4); }",
+            "function value(x: Many): int32 { if (is<Mark>(x)) return x.n; if (is<Plain>(x)) return x.n * 10; return -1; }",
+            "function work(log: mut<Log>, first: boolean): int32 { const few = make(log, first); const wide: Many = move(few); return value(wide); }",
+            "export function f(first: boolean): int32 { let log = new Log(); const v = work(log, first); return v * 1000 + log.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [true], "gives": 3003 },
+            { "call": "f", "with": [false], "gives": 40000 }
+          ]
+        },
+        {
+          "name": "moved-arm-keeps-its-value-12",
+          "source": [
+            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
+            "class Plain { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Other { n: int32; constructor(n: int32) { this.n = n; } }",
+            "type Few = Mark | Plain;",
+            "type Many = Mark | Plain | Other;",
+            "function make(log: mut<Log>, first: boolean): Few { return first ? new Mark(log, 3) : new Plain(4); }",
+            "function value(x: Many): int32 { if (is<Mark>(x)) return x.n; if (is<Plain>(x)) return x.n * 10; return -1; }",
+            "function work(log: mut<Log>, first: boolean): int32 { let few = make(log, first); let v: int32 = 0; if (is<Mark>(few)) { const one: Mark = move(few); v = one.n; few = new Plain(5); } return v * 100 + value(few); }",
+            "export function f(first: boolean): int32 { let log = new Log(); const v = work(log, first); return v * 1000 + log.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [true], "gives": 350003 },
+            { "call": "f", "with": [false], "gives": 40000 }
+          ]
+        },
+        {
+          "name": "moved-arm-keeps-its-value-13",
+          "source": [
+            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
+            "class Plain { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Other { n: int32; constructor(n: int32) { this.n = n; } }",
+            "type Few = Mark | Plain;",
+            "type Many = Mark | Plain | Other;",
+            "function make(log: mut<Log>, first: boolean): Few { return first ? new Mark(log, 3) : new Plain(4); }",
+            "function value(x: Many): int32 { if (is<Mark>(x)) return x.n; if (is<Plain>(x)) return x.n * 10; return -1; }",
+            "function maybe(log: mut<Log>, first: boolean): Mark | null { return first ? new Mark(log, 3) : null; }",
+            "function work(log: mut<Log>, first: boolean): int32 { const one = maybe(log, first); const got: Few = move(one) ?? new Plain(6); return value(got); }",
+            "export function f(first: boolean): int32 { let log = new Log(); const v = work(log, first); return v * 1000 + log.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [true], "gives": 3003 },
+            { "call": "f", "with": [false], "gives": 60000 }
+          ]
+        },
+        {
+          "name": "moved-arm-keeps-its-value-14",
+          "source": [
+            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
+            "class Plain { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Other { n: int32; constructor(n: int32) { this.n = n; } }",
+            "type Few = Mark | Plain;",
+            "type Many = Mark | Plain | Other;",
+            "function make(log: mut<Log>, first: boolean): Few { return first ? new Mark(log, 3) : new Plain(4); }",
+            "function value(x: Many): int32 { if (is<Mark>(x)) return x.n; if (is<Plain>(x)) return x.n * 10; return -1; }",
+            "function maybe(log: mut<Log>, first: boolean): Mark | null { return first ? new Mark(log, 3) : null; }",
+            "function work(log: mut<Log>, first: boolean): int32 { const one: Mark | null = maybe(log, first); const got: Mark = move(one) ?? new Mark(log, 6); return got.n; }",
+            "export function f(first: boolean): int32 { let log = new Log(); const v = work(log, first); return v * 1000 + log.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [true], "gives": 3003 },
+            { "call": "f", "with": [false], "gives": 6006 }
+          ]
+        },
+        {
+          "name": "moved-arm-keeps-its-value-15",
+          "source": [
+            "import { type int32, type owned, is, move } from \"tsonic/core\";",
+            "class Plain { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Other { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Third { n: int32; constructor(n: int32) { this.n = n; } }",
+            "type Few = Plain | Other;",
+            "type Many = Plain | Other | Third;",
+            "function value(x: Many): int32 { if (is<Plain>(x)) return x.n; if (is<Other>(x)) return x.n * 10; return -1; }",
+            "export function f(first: boolean): int32 { const few: Few = first ? new Plain(3) : new Other(4); if (is<Plain>(few)) { const wide: Many = move(few); return value(wide); } const wide: Many = move(few); return value(wide); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [true], "gives": 3 },
+            { "call": "f", "with": [false], "gives": 40 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a temporary holds no loan in an arm that excludes the types with loans",
+      "cases": [
+        {
+          "name": "excluded-arm-lends-nothing-1",
+          "source": [
+            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
+            "function maybe(log: mut<Log>, some: boolean): Mark | null { return some ? new Mark(log, 3) : null; }",
+            "function work(log: mut<Log>, some: boolean): int32 { const got: Mark = maybe(log, some) ?? new Mark(log, 6); return got.n; }",
+            "export function f(some: boolean): int32 { let log = new Log(); const v = work(log, some); return v * 1000 + log.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [true], "gives": 3003 },
+            { "call": "f", "with": [false], "gives": 6006 }
+          ]
+        },
+        {
+          "name": "excluded-arm-lends-nothing-2",
+          "source": [
+            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
+            "function maybe(log: mut<Log>, some: boolean): Mark | null { return some ? new Mark(log, 3) : null; }",
+            "function work(log: mut<Log>, some: boolean): int32 { const got: Mark = maybe(log, some) ?? maybe(log, !some) ?? new Mark(log, 6); return got.n; }",
+            "export function f(some: boolean): int32 { let log = new Log(); const v = work(log, some); return v * 1000 + log.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [true], "gives": 3003 },
+            { "call": "f", "with": [false], "gives": 3003 }
+          ]
+        }
+      ]
+    }
+  ]
+}

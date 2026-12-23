@@ -1,0 +1,54 @@
+{
+  "rules": [
+    {
+      "rule": "a retry delay saturates at the configured ceiling",
+      "cases": [
+        {
+          "name": "saturated-exponential-backoff-delay",
+          "source": [
+            "class DelayPolicy {",
+            "    readonly startingDelay: int32;",
+            "    readonly timeMultiple: int32;",
+            "    readonly maxDelay: int32;",
+            "",
+            "    constructor(startingDelay: int32, timeMultiple: int32, maxDelay: int32) {",
+            "        this.startingDelay = startingDelay;",
+            "        this.timeMultiple = timeMultiple;",
+            "        this.maxDelay = maxDelay;",
+            "    }",
+            "",
+            "    delay(attempt: int32): int32 {",
+            "        let value = this.startingDelay;",
+            "        if (value >= this.maxDelay) return this.maxDelay;",
+            "        let step = 0;",
+            "        while (step < attempt) {",
+            "            value = value * this.timeMultiple;",
+            "            if (value >= this.maxDelay) return this.maxDelay;",
+            "            step += 1;",
+            "        }",
+            "        return value;",
+            "    }",
+            "}",
+            "",
+            "export function delay(start: int32, multiplier: int32, cap: int32, attempt: int32): int32 {",
+            "    const policy = new DelayPolicy(start, multiplier, cap);",
+            "    return policy.delay(attempt);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["delay"],
+          "calls": [
+            {"call": "delay", "with": [1, 2, 40, 0], "gives": 1},
+            {"call": "delay", "with": [1, 2, 40, 3], "gives": 8},
+            {"call": "delay", "with": [3, 2, 40, 4], "gives": 40},
+            {"call": "delay", "with": [2, 3, 40, 3], "gives": 40},
+            {"call": "delay", "with": [8, 1, 40, 6], "gives": 8},
+            {"call": "delay", "with": [5, 3, 30, 2], "gives": 30},
+            {"call": "delay", "with": [8, 2, 5, 0], "gives": 5},
+            {"call": "delay", "with": [2, 2, 40, 5], "gives": 40}
+          ]
+        }
+      ]
+    }
+  ]
+}

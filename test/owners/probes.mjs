@@ -2,8 +2,10 @@
 // The package-only test process never loads this client or its mappings.
 import { readFile } from "node:fs/promises";
 import ts from "typescript";
+import { headerProbe } from "./headers.mjs";
+import { syntaxProbe } from "./syntax.mjs";
 import { modules } from "./modules.mjs";
-import { operation, body, symbol } from "../reader/operations.mjs";
+import { operation, body, symbol } from "./operations.mjs";
 
 const helpers = `
 type Compare = (first: uint32, second: uint32) => int32;
@@ -34,28 +36,43 @@ class Origin {
     }
     fieldCount(): uint32 { return this.fields; }
 }
+
+// Why a project was refused. One of the two is absent.
+class Stop {
+    readonly issue: InputIssue | null;
+    readonly limit: LimitIssue | null;
+    constructor(issue: owned<InputIssue | null>, limit: owned<LimitIssue | null>) {
+        this.issue = move(issue);
+        this.limit = move(limit);
+    }
+}
 `;
 
 function call(m) {
     switch (m.name) {
-        case "useKind": return "new KindNames().use(bodies, site, context)";
         case "newSpan": return "new Span(key, start, end)";
-        case "unitRejection": return "reports.rejection(new Lines(move(unit), move(cursor)))";
+        case "unitRejection": return "Check.rejected(reports.rejection(new Lines(move(unit), move(cursor))))";
         default: return m.name + "(" + m.args.map(p => p.type.startsWith("owned<") ? "move("+p.id+")" : p.id).join(", ") + ")";
     }
 }
 
 function free(m) {
     const args = m.args.map(p => p.id + ": " + p.type);
-    const expression = m.constant ? m.name : call(m);
+    const expression = m.name === "issueSYN03" ? "issueSYN03.diagnostic" : m.constant ? m.name : call(m);
     return "export function " + symbol(m) + "(" + args.join(", ") + "): " + m.result + " { return " + expression + "; }";
 }
 
-export async function probes(map) {
+export async function probes() {
     const methods = [], fields = {};
-    const lines = ['import { move, type int32, type uint32, type owned, type mut, type borrow } from "tsonic/core";'];
-    const values = new Set(["Span", "Location", "KindNames"]);
-    for (const file of ["client.d.mts", "constants.d.mts"]) {
+    const lines = ['import { is, move, type int32, type uint32, type owned, type mut, type borrow, type origins } from "tsonic/core";'];
+    lines.push('import { Error, invalidRange } from "@platform/core";',
+        'import type { Literal as SyntaxLiteral } from "@syntax/leaves";');
+    const values = new Set([
+        "nameId", "spelling", "definitionName", "parameters", "headOf", "bodyOf", "issueBODY01", "issueENTRY02",
+        "issueBIND01", "SourcePaths", "Id", "IdList", "Span", "Location",
+        "ConstantAnswer", "ownerOf", "Scalar",
+    ]);
+    for (const file of ["client.d.mts", "constants.d.mts", "headers.d.mts"]) {
         const text = await readFile(new URL(file,import.meta.url), "utf8");
         const tree = ts.createSourceFile(file,text,ts.ScriptTarget.Latest);
         for (const node of tree.statements) {
@@ -65,16 +82,17 @@ export async function probes(map) {
                 for (const m of node.members) {
                     if (m.modifiers?.some(mod => mod.kind === ts.SyntaxKind.PrivateKeyword)) continue;
                     if (ts.isPropertyDeclaration(m)) {
+                        if (!/^\w+( \| null)?$/.test(m.type.getText(tree))) continue;
                         fields[owner][m.name.text] = m.type.getText(tree).replace(/ \| null$/, "");
                     } else {
                         const op = operation(owner,m,tree);
-                        if (op.factory) values.add(owner);
+                        if (op.factory && !owner.endsWith("Id") && owner !== "TypeList") values.add(owner);
                         methods.push(op);
                     }
                 }
             } else if (ts.isFunctionDeclaration(node)) {
                 const op = operation("",node,tree);
-                if (!["unitRejection", "newSpan"].includes(op.name)) values.add(op.name);
+                if (!["unitRejection", "newSpan", "numericTerm"].includes(op.name)) values.add(op.name);
                 methods.push({...op, factory:true});
             } else if (ts.isVariableStatement(node)) {
                 for (const v of node.declarationList.declarations) {
@@ -84,20 +102,61 @@ export async function probes(map) {
             }
         }
     }
+    values.add("expandOrigins");
     for (const [path, list] of Object.entries(modules)) {
-        const specifier = "@owners/" + path.slice(0,-3);
-        map(specifier,path);
+        const specifier = "@" + path.slice(0,-3);
         const names = list.split(" ").map(n => (values.has(n) ? "" : "type ") + n);
         lines.push("import { " + names.join(", ") + " } from " + JSON.stringify(specifier) + ";");
     }
     lines.push(helpers);
     for (const m of methods) {
-        if (!m.owner) lines.push(free(m));
-        else if (m.owner === "ResultBinding" && m.name === "at") {
+        const query = m.owner === "Syntax" ? syntaxProbe(m.name) : headerProbe(m);
+        if (query) {
+            const signature = (m.owner ? body(m) : free(m)).split(" { ")[0];
+            lines.push(signature + " { " + query + " }");
+        } else if (!m.owner) lines.push(free(m));
+        else if (m.owner === "ValueBinding") {
+            const query = {
+                absence: "is<Absence>(view)",
+                slot: "is<ParameterValue>(view) ? view.slot : null",
+                local: "is<LocalValue>(view) ? view.site : null",
+                constant: "is<ConstantValue>(view) ? view.owner : null",
+            }[m.name];
+            lines.push(body(m).replace("view." + m.name + "()", query));
+        } else if (m.owner === "Problems" && m.name === "issue") {
+            lines.push("export function " + symbol(m) + "(view: owned<Problems>): Stop {"
+                + " const failure = move(view).issue();"
+                + " if (is<InputIssue>(failure)) return new Stop(move(failure), null);"
+                + " return new Stop(null, move(failure)); }");
+        } else if (m.owner === "Reports" && m.name === "rejection") {
+            lines.push(body(m).replace("return view.rejection(lines)", "return Check.rejected(view.rejection(lines))"));
+        } else if (m.owner === "Finding") {
+            lines.push(body(m)
+                .replace("Finding.duplicate(span, first)", "Finding.plain(issueBIND01, span, first)")
+                .replace("Finding.fallthrough(span, result, expected)",
+                    'Finding.difference(issueBODY01, span, result, typeName(expected), "Fallthrough")')
+                .replace("Finding.entryResult(span, actual)",
+                    'Finding.difference(issueENTRY02, span, null, "Void", typeName(actual))'));
+        } else if (m.owner === "LineLookup") {
+            const read = { ordinal: "is<Position>(view) ? view.line", column: "is<Position>(view) ? view.column",
+                scannedLimit: "is<BeyondScan>(view) ? view.limit" }[m.name];
+            lines.push("export function " + symbol(m) + "(view: LineLookup): uint32 | null { return " + read + " : null; }");
+        } else if (m.owner === "UnitSource" && m.ctor) {
+            lines.push(body(m).replace("key, logicalPath, diagnosticPath, text,",
+                "key, new SourcePaths(logicalPath, diagnosticPath), text,"));
+        } else if (m.owner === "OriginLayouts" && m.name === "expand") {
+            lines.push(body(m).replace("view.expand(", "expandOrigins(view, "));
+        } else if (m.owner === "ResultBinding" && m.name === "at") {
             m.result = "Origin";
             lines.push("export function " + symbol(m) + "(view: ResultBinding, position: uint32): Origin { return new Origin(view, position); }");
-        } else lines.push(body(m,new Set())
-            .replace("view: Column,", "view: NumericColumn,"));
+        } else if (m.ctor && (m.owner.endsWith("Id") || m.owner === "TypeList")) {
+            const type = m.owner === "TypeList" ? "IdList<TypeRow>"
+                : m.owner === "TypeId" ? "Id<TypeRow>"
+                : m.owner === "DeclarationId" ? "Id<Declaration>"
+                : m.owner === "ScopeId" ? "Id<Scope>"
+                : m.owner === "ModuleId" ? "Id<ModuleKey>" : "Id<Node>";
+            lines.push(body(m).replace("new " + m.owner + "(", "new " + type + "("));
+        } else lines.push(body(m));
     }
     return {methods, fields, text:lines.join("\n") + "\n"};
 }

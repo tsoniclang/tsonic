@@ -1,10 +1,10 @@
 import {
-    Counter, ModuleId, ModuleKey, ProjectLimits, Reports, Scanner, SourceCursor, type TokenKind, UnitSource,
+    Counter, ModuleId, ModuleKey, Reports, Scanner, SourceCursor, type TokenKind, UnitSource,
     budgetWork, decodeSource, leftValue, tokenName,
 } from "../owners/client.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { evaluation } from "../fixtures/consumer.ts";
+import { limitsOf } from "../fixtures/project.ts";
 
 interface ExpectedToken {
     readonly kind: TokenKind;
@@ -24,7 +24,7 @@ function makeScanner(text: string, diagnostics: number = 0xffff_ffff): { scanner
     return {
         cursor,
         scanner: new Scanner(unit.key(), unit.text(), cursor),
-        reports: new Reports(new ProjectLimits(0xffff_ffff, 0xffff_ffff, 0xffff_ffff, diagnostics, 128, 0xffff_ffff, 0xffff_ffff, evaluation),
+        reports: new Reports(limitsOf({ diagnostics }),
             new Counter(budgetWork, 0xffff_ffff)),
     };
 }
@@ -70,12 +70,12 @@ test("scanner skips line comments and preserves source coordinates", () => {
     expectToken(scanner, reports, { kind: "Function", start: 13, end: 21, lineBefore: false });
     expectToken(scanner, reports, { kind: "Word", start: 22, end: 26, lineBefore: false });
     assert.equal(cursor.position(), 26);
-    assert.equal(cursor.bytePosition(), 28);
+    assert.equal(cursor.mark().bytes, 28);
     advanceToEnd(scanner, reports);
     assert.equal(cursor.position(), 37);
-    assert.equal(cursor.bytePosition(), 39);
+    assert.equal(cursor.mark().bytes, 39);
     assert.equal(cursor.lineAt(22).ordinal(), 1);
-    assert.equal(cursor.columnAt(22), 16);
+    assert.equal(cursor.lineAt(22).column(), 16);
 });
 
 test("scanner skips block comments without producing tokens", () => {
@@ -167,13 +167,13 @@ test("scanner refuses the first diagnostic when the diagnostic cap is zero", () 
     assert.equal(nul.scanner.position(), 1);
     assert.equal(nul.reports.errorCount(), 0);
     assert.equal(nul.scanner.scan(nul.reports), false);
-    assert.equal(nul.reports.limit().site().operation(), "SYN02");
+    assert.equal(nul.reports.limit().charge.operation(), "SYN02");
     assert.equal(nul.scanner.position(), 1);
     const comment = makeScanner("/*", 0);
     assert.equal(comment.scanner.scan(comment.reports), false);
     assert.equal(comment.reports.stopped(), true);
     assert.equal(comment.scanner.position(), 2);
-    assert.equal(comment.reports.limit().site().operation(), "SYN01");
+    assert.equal(comment.reports.limit().charge.operation(), "SYN01");
 });
 
 test("scanner does not prefetch a malformed comment after a closing brace", () => {

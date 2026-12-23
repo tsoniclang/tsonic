@@ -1,27 +1,34 @@
-import { chargeRelation } from "../model/charges.js";
-import { kindApplication, kindCallable, kindFixedArray, kindGuard, kindInterface, kindMutex, kindNominal, kindSelf,
-    kindSequence, kindShared, kindStaticValue, kindTask, kindTypeConstructor, kindUnion, kindVariable, kindVoid,
-    kindWeak, kindWildcard } from "../model/type-kinds.js";
-import { formField, formMethod } from "../syntax/forms.js";
-import { sendable, shareable, type ThreadCapability } from "../model/core.js";
-import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
-import type { Reports } from "../model/issues.js";
-import type { Span } from "../model/span.js";
-import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";
+import { type borrow, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { routineMethod } from "../syntax/declaration-roles.js";
+import { Routine, Field } from "../syntax/declaration.js";
+import { chargeRelation } from "../diagnostics/dimensions.js";
+import { kindApplication, kindCallable, kindFixedArray, kindGuard, kindInterface, kindMutex, kindNominal,
+    kindSelf, kindSequence, kindShared, kindStaticValue, kindTask, kindTypeConstructor, kindUnion,
+    kindVariable, kindVoid, kindWeak, kindWildcard } from "../types/domains.js";
+import { sendable, shareable, type ThreadCapability } from "../names/standard.js";
+import type { Declaration, DeclarationId } from "../names/declaration.js";
+import { type TypeId } from "../types/type-rows.js";
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
+import type { Reports } from "../diagnostics/reports.js";
+import type { Span } from "../source/span.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import type { Annotations } from "./type-syntax.js";
 import { conventionRoot } from "./origins.js";
 
-export class ThreadUse implements ImplicitlyCopyable {
+// An accepted type argument that must be able to go to other threads. What its methods do is not known yet.
+export class ThreadClaim implements ImplicitlyCopyable {
     readonly site: Span;
-    readonly definition: NodeId;
+    readonly type: TypeId;
+    readonly capability: ThreadCapability;
 
-    constructor(site: Span, definition: NodeId) {
+    constructor(site: Span, type: TypeId, capability: ThreadCapability) {
         this.site = site;
-        this.definition = definition;
+        this.type = type;
+        this.capability = capability;
     }
 }
 
@@ -72,6 +79,36 @@ function key(capability: ThreadCapability): uint32 {
     return capability.send ? 0 : 1;
 }
 
+export class ThreadBounds {
+    readonly syntax: borrow<Syntax, syntax>;
+    readonly types: borrow<Types, types>;
+    readonly annotations: borrow<Annotations, annotations>;
+
+    constructor(syntax: Syntax, types: Types, annotations: Annotations) {
+        this.syntax = syntax;
+        this.types = types;
+        this.annotations = annotations;
+    }
+
+    supports(claim: ThreadClaim, reports: mut<Reports>): boolean {
+        let methods = new IdList<Declaration>();
+        return this.derive(claim, methods, reports);
+    }
+
+    // The definitions of the methods that an accepted claim relies on. An open type has no closed ones.
+    methods(claim: ThreadClaim, reports: mut<Reports>): IdList<Declaration> {
+        let methods = new IdList<Declaration>();
+        this.derive(claim, methods, reports);
+        return move(methods);
+    }
+
+    private derive(claim: ThreadClaim, methods: mut<IdList<Declaration>>, reports: mut<Reports>): boolean {
+        let derivation = new Derivation();
+        const root = new Demand(new ReceiverId(0), claim.type, claim.capability);
+        return derivation.derive(this, root, methods, reports, claim.site);
+    }
+}
+
 class Derivation {
     constructor() {
         this.known = new PairIndex();
@@ -85,7 +122,7 @@ class Derivation {
 
     private demand(this: mut<Derivation>, receiver: ReceiverId, type: TypeId, capability: ThreadCapability): void {
         let owner = editRow(this.classes, receiver.position);
-        if (owner.visited.insert(type.index(), key(capability), 0) === null) {
+        if (owner.visited.insert(type.position, key(capability), 0) === null) {
             appendRow(this.pending, new Demand(receiver, type, capability));
         }
     }
@@ -94,25 +131,29 @@ class Derivation {
         this.demand(caller.receiver, types.argument(caller.type, input.position), input.capability);
     }
 
-    private project(this: mut<Derivation>, syntax: Syntax, types: Types, annotations: Annotations, demand: Demand,
-        uses: mut<List<ThreadUse>>, reports: mut<Reports>, site: Span): boolean {
+    private project(this: mut<Derivation>, bounds: ThreadBounds, demand: Demand,
+        methods: mut<IdList<Declaration>>, reports: mut<Reports>, site: Span): boolean {
+        const types: borrow<Types> = bounds.types;
+        const syntax: borrow<Syntax> = bounds.syntax;
+        const annotations: borrow<Annotations> = bounds.annotations;
         const target = types.nominalOwner(demand.type);
         const slot = rowCount(this.classes);
-        const previous = this.known.insert(target.index(), key(demand.capability), slot);
+        const previous = this.known.insert(target.position, key(demand.capability), slot);
         if (previous === null) {
             const next = new ReceiverId(slot);
             appendRow(this.classes, new Requirements(target));
-            for (let member = target.index() + 1; member < syntax.definitionCount()
-                && syntax.belongsTo(member, target.index()); member += 1) {
+            for (let member = target.position + 1; member < syntax.definitionCount()
+                && syntax.belongsTo(member, target.position); member += 1) {
                 if (!reports.admitWork(chargeRelation, 1, site)) return false;
                 const field = syntax.definition(member);
-                if (syntax.kind(field).same(formMethod) && (demand.capability.send
+                const data = syntax.production(field);
+                if (is<Routine>(data) && data.modifiers.role.same(routineMethod) && (demand.capability.send
                     || annotations.receiverAccess(syntax, field).read())) {
-                    appendRow(uses, new ThreadUse(site, field));
+                    methods.append(new Id<Declaration>(member));
                 }
-                if (!syntax.kind(field).same(formField)) continue;
+                if (!is<Field>(data)) continue;
                 const type = annotations.get(field);
-                if (type === null || annotations.loans.permits(syntax, conventionRoot(syntax, syntax.fieldType(field)))) return false;
+                if (type === null || annotations.loans.permits(syntax, conventionRoot(syntax, data.annotation.of(field)))) return false;
                 this.demand(next, type, demand.capability);
             }
         }
@@ -131,7 +172,7 @@ class Derivation {
     private need(this: mut<Derivation>, types: Types, demand: Demand, reports: mut<Reports>, site: Span): boolean {
         let owner = editRow(this.classes, demand.receiver.position);
         const variable = types.variable(demand.type);
-        if (owner.declaration === null || owner.declaration.index() !== variable.declaration.index()) {
+        if (owner.declaration === null || owner.declaration.position !== variable.declaration.position) {
             return types.bounds.threadBound(variable.declaration, variable.position, demand.capability);
         }
         if (owner.required.insert(variable.position, key(demand.capability), 0) !== null) return true;
@@ -146,10 +187,11 @@ class Derivation {
         return true;
     }
 
-    derive(this: mut<Derivation>, syntax: Syntax, types: Types, annotations: Annotations, root: TypeId,
-        requirement: ThreadCapability, uses: mut<List<ThreadUse>>, reports: mut<Reports>, site: Span): boolean {
+    derive(this: mut<Derivation>, bounds: ThreadBounds, root: Demand, methods: mut<IdList<Declaration>>, reports: mut<Reports>,
+        site: Span): boolean {
+        const types: borrow<Types> = bounds.types;
         appendRow(this.classes, new Requirements(null));
-        this.demand(new ReceiverId(0), root, requirement);
+        this.demand(root.receiver, root.type, root.capability);
         while (rowCount(this.pending) !== 0) {
             if (!reports.admitWork(chargeRelation, 1, site)) return false;
             const demand = popRow(this.pending);
@@ -158,7 +200,7 @@ class Derivation {
             const capability = demand.capability;
             const kind = types.kind(type);
             if (kind.same(kindNominal)) {
-                if (!this.project(syntax, types, annotations, demand, uses, reports, site)) return false;
+                if (!this.project(bounds, demand, methods, reports, site)) return false;
             } else if (kind.same(kindVariable)) {
                 if (!this.need(types, demand, reports, site)) return false;
             } else if (kind.same(kindUnion)) {
@@ -184,10 +226,4 @@ class Derivation {
         }
         return true;
     }
-}
-
-export function supportsThread(syntax: Syntax, types: Types, annotations: Annotations, type: TypeId,
-    requirement: ThreadCapability, uses: mut<List<ThreadUse>>, reports: mut<Reports>, site: Span): boolean {
-    let derivation = new Derivation();
-    return derivation.derive(syntax, types, annotations, type, requirement, uses, reports, site);
 }

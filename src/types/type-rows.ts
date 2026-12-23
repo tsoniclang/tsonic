@@ -1,76 +1,57 @@
-import type { Kind } from "../model/type-kinds.js";
+import { type Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
+import type { DeclarationId } from "../names/declaration.js";
+import type { Library } from "../names/standard.js";
+import type { NumericBits } from "../platform/bits.js";
+import { is, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, rowAt, type List } from "../platform/list.js";
+import { Kind, kindApplication, kindCallable, kindInterface, kindNominal, kindSelf, kindStaticValue,
+    kindTypeConstructor, kindUnion, kindVariable, kindWildcard } from "./domains.js";
 import { mutableMode, readMode, type ResultBindingId, type ResultMode, valueMode } from "./origins.js";
-import type { Scalar } from "./value.js";
-import { type DeclarationId, TypeId } from "../model/ids.js";
-import { Error, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "../platform/core.js";
-import { createList, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
 
-export class TypeList {
-    private slots: Uint32Vector;
+export type TypeId = Id<TypeRow>;
+export type TypeList = IdList<TypeRow>;
 
-    constructor() { this.slots = new Uint32Vector(0xffff_ffff); }
-
-    pop(this: mut<TypeList>): TypeId { return new TypeId(this.slots.pop()); }
-
-    clear(this: mut<TypeList>): void { this.slots.clear(); }
-    append(this: mut<TypeList>, type: TypeId): void { this.slots.append(type.index()); }
-    count(): uint32 { return this.slots.count(); }
-    at(position: uint32): TypeId { return new TypeId(this.slots.at(position)); }
+export function sameTypeId(left: TypeId | null, right: TypeId | null): boolean {
+    return left === null ? right === null : right !== null && left.same(right);
 }
 
 export class PassingMode implements ImplicitlyCopyable {
-    private readonly code: uint32;
+    private readonly access: ResultMode;
 
-    constructor(code: uint32) {
-        if (code > 2) throw new Error("Invalid input convention");
-        this.code = code;
-    }
-
-    index(): uint32 { return this.code; }
-    read(): boolean { return this.code === 0; }
-    mutable(): boolean { return this.code === 1; }
-    owned(): boolean { return this.code === 2; }
-    same(other: PassingMode): boolean { return this.code === other.code; }
-    local(): ResultMode { return this.read() ? readMode : this.mutable() ? mutableMode : valueMode; }
+    constructor(access: ResultMode) { this.access = access; }
+    read(): boolean { return this.access.read(); }
+    mutable(): boolean { return this.access.mutable(); }
+    owned(): boolean { return this.access.value(); }
+    same(other: PassingMode): boolean { return this.access.same(other.access); }
+    local(): ResultMode { return this.access; }
 }
 
-export const readPassing = new PassingMode(0);
-export const mutablePassing = new PassingMode(1);
-export const ownedPassing = new PassingMode(2);
-
-export function decodeMode(code: uint32): PassingMode {
-    if (code === readPassing.index()) return readPassing;
-    if (code === mutablePassing.index()) return mutablePassing;
-    if (code === ownedPassing.index()) return ownedPassing;
-    throw new Error("Invalid input convention");
-}
+export const readPassing = new PassingMode(readMode);
+export const mutablePassing = new PassingMode(mutableMode);
+export const ownedPassing = new PassingMode(valueMode);
 
 export class ParameterList {
     private inputs: TypeList;
-    private modes: Uint32Vector;
+    private modes: List<PassingMode>;
 
     constructor() {
-        this.inputs = new TypeList();
-        this.modes = new Uint32Vector(0xffff_ffff);
+        this.inputs = new IdList<TypeRow>();
+        this.modes = createList<PassingMode>();
     }
 
     clear(this: mut<ParameterList>): void {
         this.inputs.clear();
-        this.modes.clear();
+        this.modes = createList<PassingMode>();
     }
 
     append(this: mut<ParameterList>, type: TypeId, access: PassingMode): void {
         this.inputs.append(type);
-        this.modes.append(access.index());
+        appendRow(this.modes, access);
     }
 
     types(): borrow<TypeList> { return this.inputs; }
-
-    access(position: uint32): PassingMode {
-        return decodeMode(this.modes.at(position));
-    }
+    access(position: uint32): PassingMode { return rowAt(this.modes, position); }
 }
 
 export class Partition implements ImplicitlyCopyable {
@@ -100,26 +81,56 @@ export class TypeRange implements ImplicitlyCopyable {
     }
 }
 
-export class Signature {
+export const noArguments = new TypeRange(0, 0, 0, false, false);
+
+export class Input implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly access: PassingMode;
+
+    constructor(type: TypeId, access: PassingMode) {
+        this.type = type;
+        this.access = access;
+    }
+}
+
+export class Passing implements ImplicitlyCopyable {
+    readonly start: uint32;
+    readonly hasMutable: boolean;
+    readonly hasOwned: boolean;
+
+    constructor(start: uint32, hasMutable: boolean, hasOwned: boolean) {
+        this.start = start;
+        this.hasMutable = hasMutable;
+        this.hasOwned = hasOwned;
+    }
+}
+
+export class Signature implements ImplicitlyCopyable {
     readonly inputs: TypeRange;
-    readonly accessStart: uint32;
-    readonly accessMask: uint32;
+    readonly passing: Passing;
     readonly result: TypeId;
     readonly binding: ResultBindingId;
 
-    readonly open: boolean;
-    readonly patterned: boolean;
-
-    constructor(inputs: TypeRange, accessStart: uint32, accessMask: uint32, result: TypeId, binding: ResultBindingId, openResult: boolean,
-        patternedResult: boolean) {
-        this.patterned = inputs.patterned || patternedResult;
-        this.open = inputs.open || openResult;
-        this.binding = binding;
-        this.accessMask = accessMask;
-        this.accessStart = accessStart;
+    constructor(inputs: TypeRange, passing: Passing, result: TypeId, binding: ResultBindingId) {
         this.inputs = inputs;
+        this.passing = passing;
         this.result = result;
+        this.binding = binding;
     }
+}
+
+export class Primitive implements ImplicitlyCopyable {
+    readonly domain: Kind;
+
+    constructor(domain: Kind) { this.domain = domain; }
+}
+
+export class Wildcard implements ImplicitlyCopyable {}
+
+export class SelfType implements ImplicitlyCopyable {
+    readonly owner: DeclarationId;
+
+    constructor(owner: DeclarationId) { this.owner = owner; }
 }
 
 export class Variable implements ImplicitlyCopyable {
@@ -129,29 +140,6 @@ export class Variable implements ImplicitlyCopyable {
     constructor(declaration: DeclarationId, position: uint32) {
         this.declaration = declaration;
         this.position = position;
-    }
-}
-
-export class TypeRow implements ImplicitlyCopyable {
-    readonly kind: Kind;
-    readonly position: uint32;
-
-    constructor(kind: Kind, position: uint32) {
-        this.kind = kind;
-        this.position = position;
-    }
-}
-
-export class Nominal {
-    readonly declaration: DeclarationId;
-    readonly actuals: TypeRange;
-
-    readonly fixed: boolean;
-
-    constructor(declaration: DeclarationId, actuals: TypeRange, fixed: boolean) {
-        this.fixed = fixed;
-        this.declaration = declaration;
-        this.actuals = actuals;
     }
 }
 
@@ -167,7 +155,7 @@ export class ConstructorType implements ImplicitlyCopyable {
     }
 }
 
-export class Application {
+export class Application implements ImplicitlyCopyable {
     readonly head: TypeId;
     readonly actuals: TypeRange;
 
@@ -177,43 +165,83 @@ export class Application {
     }
 }
 
-export class StaticValue {
+export class StaticValue implements ImplicitlyCopyable {
     readonly domain: TypeId;
-    readonly value: Scalar;
+    readonly bits: NumericBits;
 
-    constructor(domain: TypeId, value: Scalar) {
+    constructor(domain: TypeId, bits: NumericBits) {
         this.domain = domain;
-        this.value = value;
+        this.bits = bits;
     }
 }
 
-export class Environment implements ImplicitlyCopyable {
-    readonly scope: uint32;
-    readonly domain: uint32;
-    readonly owner: DeclarationId;
-    readonly self: TypeId | null;
-    readonly start: uint32;
-    readonly count: uint32;
+export class ClassType implements ImplicitlyCopyable {
+    readonly declaration: DeclarationId;
+    readonly actuals: TypeRange;
+    readonly fixed: boolean;
 
-    constructor(scope: uint32, domain: uint32, owner: DeclarationId, self: TypeId | null, start: uint32, count: uint32) {
-        this.domain = domain;
-        this.scope = scope;
-        this.owner = owner;
-        this.self = self;
-        this.start = start;
-        this.count = count;
+    constructor(declaration: DeclarationId, actuals: TypeRange, fixed: boolean) {
+        this.declaration = declaration;
+        this.actuals = actuals;
+        this.fixed = fixed;
     }
 }
 
+export class InterfaceType implements ImplicitlyCopyable {
+    readonly declaration: DeclarationId;
+    readonly actuals: TypeRange;
 
-export class Environments {
-    ordinary: PairIndex;
-    claims: PairIndex;
-    rows: List<Environment>;
+    constructor(declaration: DeclarationId, actuals: TypeRange) {
+        this.declaration = declaration;
+        this.actuals = actuals;
+    }
+}
 
-    constructor() {
-        this.ordinary = new PairIndex();
-        this.claims = new PairIndex();
-        this.rows = createList<Environment>();
+export class LibraryType implements ImplicitlyCopyable {
+    readonly family: Library;
+    readonly actuals: TypeRange;
+
+    constructor(family: Library, actuals: TypeRange) {
+        this.family = family;
+        this.actuals = actuals;
+    }
+}
+
+export class UnionType implements ImplicitlyCopyable {
+    readonly alternatives: TypeRange;
+
+    constructor(alternatives: TypeRange) { this.alternatives = alternatives; }
+}
+
+export type Type = Primitive | Wildcard | SelfType | Variable | ConstructorType | StaticValue
+    | ClassType | InterfaceType | LibraryType | Application | Signature | UnionType;
+
+// The union owns its payload. No position in another table determines which
+// fields exist. Open variables and wildcard patterns are independent facts.
+export class TypeRow implements ImplicitlyCopyable {
+    readonly shape: Type;
+    readonly open: boolean;
+    readonly patterned: boolean;
+
+    constructor(shape: Type, open: boolean, patterned: boolean) {
+        this.shape = shape;
+        this.open = open;
+        this.patterned = patterned;
+    }
+
+    kind(): Kind {
+        const shape = this.shape;
+        if (is<Primitive>(shape)) return shape.domain;
+        if (is<Wildcard>(shape)) return kindWildcard;
+        if (is<SelfType>(shape)) return kindSelf;
+        if (is<Variable>(shape)) return kindVariable;
+        if (is<ConstructorType>(shape)) return kindTypeConstructor;
+        if (is<StaticValue>(shape)) return kindStaticValue;
+        if (is<ClassType>(shape)) return kindNominal;
+        if (is<InterfaceType>(shape)) return kindInterface;
+        if (is<LibraryType>(shape)) return new Kind(shape.family);
+        if (is<Application>(shape)) return kindApplication;
+        if (is<Signature>(shape)) return kindCallable;
+        return kindUnion;
     }
 }

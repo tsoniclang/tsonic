@@ -1,0 +1,139 @@
+{
+  "rules": [
+    {
+      "rule": "an extent is one typed term across array, index and forwarded static arguments",
+      "cases": [
+        {
+          "name": "extent-one-typed-term-across",
+          "source": [
+            "import {FixedArray,Fin} from \"tsonic/collections\";",
+            "const four:uint32=4;",
+            "function keep<N extends comptime<uint32>>(items:FixedArray<float32,N>,index:Fin<N>):void{}",
+            "function run(items:FixedArray<float32,four>,index:Fin<4>,more:FixedArray<float32,8>,other:Fin<8>):void{",
+            "    const local:uint32=4;",
+            "    keep<4>(items,index);",
+            "    keep<local>(items,index);",
+            "    keep<four>(items,index);",
+            "    keep<8>(more,other);",
+            "}export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "fixed-extent-comptime",
+          "source": [
+            "import { FixedArray } from \"tsonic/collections\";",
+            "",
+            "function twice(n: uint32): uint32 {",
+            "    return n + n;",
+            "}",
+            "",
+            "const size: uint32 = comptime(twice(2));",
+            "",
+            "function pick<N extends comptime<uint32>>(",
+            "    row: FixedArray<int32, N>,",
+            "    index: uint32",
+            "): int32 {",
+            "    return row[index];",
+            "}",
+            "",
+            "export function f(index: uint32 | null): int32 {",
+            "    const row = new FixedArray<int32, size>(5, 7, 9, 11);",
+            "    return pick(row, index ?? 0);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [null], "gives": 5}, {"call": "f", "with": [2], "gives": 9}]
+        },
+        {
+          "name": "fixed-extent-literal",
+          "source": [
+            "import { FixedArray } from \"tsonic/collections\";",
+            "",
+            "function pick<N extends comptime<uint32>>(",
+            "    row: FixedArray<int32, N>,",
+            "    index: uint32",
+            "): int32 {",
+            "    return row[index];",
+            "}",
+            "",
+            "export function f(index: uint32 | null): int32 {",
+            "    const row = new FixedArray<int32, 4>(5, 7, 9, 11);",
+            "    return pick(row, index ?? 0);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [null], "gives": 5}, {"call": "f", "with": [2], "gives": 9}]
+        }
+      ]
+    },
+    {
+      "rule": "array and index slots require the declared arity and an exact static uint32",
+      "cases": [
+        {
+          "name": "array-index-slots-require-declared-1",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";type Bad=FixedArray<float32>;export function main(): void {}",
+          "refused": [{ "code": "SIG03", "at": "FixedArray<float32>", "start": 59, "end": 78 }]
+        },
+        {
+          "name": "array-index-slots-require-declared-2",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";type Bad=Fin<4,8>;export function main(): void {}",
+          "refused": [
+            { "code": "SIG03", "at": "Fin<4,8>", "start": 59, "end": 67 },
+            { "code": "KIND03", "at": "4", "start": 63, "end": 64 },
+            { "code": "KIND03", "at": "8", "start": 65, "end": 66 }
+          ]
+        },
+        {
+          "name": "array-index-slots-require-declared-3",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";type Bad=FixedArray<float32,-1>;export function main(): void {}",
+          "refused": [{ "code": "KIND03", "at": "-1", "start": 78, "end": 80 }]
+        },
+        {
+          "name": "array-index-slots-require-declared-4",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";type Bad=Fin<true>;export function main(): void {}",
+          "refused": [{ "code": "KIND03", "at": "true", "start": 63, "end": 67 }]
+        },
+        {
+          "name": "array-index-slots-require-declared-5",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";type Bad=Fin<4294967296>;export function main(): void {}",
+          "refused": [{ "code": "KIND03", "at": "4294967296", "start": 63, "end": 73 }]
+        },
+        {
+          "name": "array-index-slots-require-declared-6",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";type Bad=FixedArray<void,0>;export function main(): void {}",
+          "refused": [{ "code": "SIG01", "at": "void", "start": 70, "end": 74 }]
+        },
+        {
+          "name": "array-index-slots-require-declared-7",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";type Test<F extends typefn<1>>=F<int32>;type Bad=Test<Fin>;export function main(): void {}",
+          "refused": [
+            { "code": "KIND02", "at": "Fin", "start": 104, "end": 107, "related": [{ "at": "F extends typefn<1>", "start": 60, "end": 79 }] }
+          ]
+        },
+        {
+          "name": "array-index-slots-require-declared-8",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function f(x:Fin<4>):void{let n=uint32(4);const z:Fin<n>=x;}export function main(): void {}",
+          "refused": [{ "code": "KIND03", "at": "n", "start": 104, "end": 105 }]
+        },
+        {
+          "name": "array-index-slots-require-declared-9",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";const width:int32=4;type Bad=FixedArray<float32,width>;export function main(): void {}",
+          "refused": [{ "code": "KIND03", "at": "width", "start": 98, "end": 103 }]
+        },
+        {
+          "name": "array-index-slots-require-declared-10",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";const width:boolean=true;type Bad=Fin<width>;export function main(): void {}",
+          "refused": [{ "code": "KIND03", "at": "width", "start": 88, "end": 93 }]
+        },
+        {
+          "name": "array-index-slots-require-declared-11",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function run(width:uint32):void{is<Fin<width>>(width);}export function main(): void {}",
+          "refused": [{ "code": "KIND03", "at": "width", "start": 89, "end": 94 }]
+        }
+      ]
+    }
+  ]
+}

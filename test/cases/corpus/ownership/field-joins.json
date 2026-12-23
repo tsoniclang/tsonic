@@ -1,0 +1,60 @@
+{
+  "rules": [
+    {
+      "rule": "a conditional field move is installed and both arms reinitialize it",
+      "cases": [
+        {
+          "name": "conditional-field-move-installed-both-1",
+          "source": "class Packet { value:int32; constructor(value:int32){this.value=value;} }export function install(flag:boolean):int32{let item:Packet=new Packet(1);if(flag){const took=move(item.value);}item.value=2;return item.value;}export function main(): void {}",
+          "library": true,
+          "accepted": ["install", "main"],
+          "calls": [
+            { "call": "install", "with": [true], "gives": 2 },
+            { "call": "install", "with": [false], "gives": 2 }
+          ]
+        },
+        {
+          "name": "conditional-field-move-installed-both-2",
+          "source": "class Packet { value:int32; constructor(value:int32){this.value=value;} }export function both(flag:boolean):int32{let item:Packet=new Packet(1);if(flag){const first=move(item.value);}else{const second=move(item.value);}item.value=2;return item.value;}export function main(): void {}",
+          "library": true,
+          "accepted": ["both", "main"],
+          "calls": [{ "call": "both", "with": [true], "gives": 2 }]
+        }
+      ]
+    },
+    {
+      "rule": "partial field moves must be restored before return or scope exit",
+      "cases": [
+        {
+          "name": "partial-field-moves-must-be-1",
+          "source": "class Packet { value:int32; constructor(value:int32){this.value=value;} }function early(flag:boolean):int32{let item:Packet=new Packet(1);if(flag){const took=move(item.value);return 0;}return item.value;}export function main(): void {}",
+          "refused": [
+            { "code": "MOVE02", "at": "return 0;", "start": 175, "end": 184, "related": [{ "at": "value", "start": 15, "end": 20 }] }
+          ]
+        },
+        {
+          "name": "partial-field-moves-must-be-2",
+          "source": "class Packet { value:int32; constructor(value:int32){this.value=value;} }function leave(flag:boolean):void{let item:Packet=new Packet(1);if(flag){const took=move(item.value);}}export function main(): void {}",
+          "refused": [{ "code": "MOVE02", "at": "}", "start": 175, "end": 176, "related": [{ "at": "value", "start": 15, "end": 20 }] }]
+        },
+        {
+          "name": "partial-field-moves-must-be-3",
+          "source": "class Packet { value:int32; constructor(value:int32){this.value=value;} }export function paths(flag:boolean):int32{let item:Packet=new Packet(1);if(flag){const first=move(item.value);item.value=2;}else{{const second=move(item.value);item.value=2;}}return item.value;}export function main(): void {}",
+          "library": true,
+          "accepted": ["paths", "main"],
+          "calls": [
+            { "call": "paths", "with": [true], "gives": 2 },
+            { "call": "paths", "with": [false], "gives": 2 }
+          ]
+        },
+        {
+          "name": "partial-field-moves-must-be-4",
+          "source": "class Packet { value:int32; constructor(value:int32){this.value=value;} }export function direct():int32{let item:Packet=new Packet(1);const took=move(item.value);item.value=2;return item.value;}export function main(): void {}",
+          "library": true,
+          "accepted": ["direct", "main"],
+          "calls": [{ "call": "direct", "gives": 2 }]
+        }
+      ]
+    }
+  ]
+}

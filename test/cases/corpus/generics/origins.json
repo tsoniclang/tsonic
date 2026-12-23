@@ -1,0 +1,213 @@
+{
+  "rules": [
+    {
+      "rule": "method and operator inference use the same specialized callable as a scalar function",
+      "cases": [
+        {
+          "name": "method-operator-inference-use-same",
+          "source": [
+            "",
+            "        class Box<T>{",
+            "            run<U>(x:U, op:(arg:U)=>U):void{}",
+            "            static [operators.add]<A>(b:Box<A>,op:(arg:A)=>A):int8{return 1;}",
+            "        }",
+            "        function identity(x:int8):int8{return x;}",
+            "        function use(box:Box<int8>,x:int8):void{",
+            "            box.run(x,identity);",
+            "            box+identity;",
+            "        }export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "two eligible roots require a named provider even when a later use chooses a scalar",
+      "cases": [
+        {
+          "name": "two-eligible-roots-require-named-1",
+          "source": "function choose<T>(x:T,y:T):T{while(true){}}export function main(): void {}",
+          "refused": [{ "code": "ORIGIN01", "at": "T", "start": 28, "end": 29 }]
+        },
+        {
+          "name": "two-eligible-roots-require-named-2",
+          "source": "function choose<T>(x:T,y:T):origins<T,x>{while(true){}}export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "two union arms keep distinct loan providers in both orders",
+      "cases": [
+        {
+          "name": "two-union-arms-keep-distinct-1",
+          "source": "function accept<T>(fn:((x:T,y:T)=>borrow<T,x>)|((x:T,y:T)=>borrow<T,y>)):void{}function first(x:int8,y:int8):borrow<int8,x>{return x;}function run():void{accept(first);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "two-union-arms-keep-distinct-2",
+          "source": "function accept<T>(fn:((x:T,y:T)=>borrow<T,y>)|((x:T,y:T)=>borrow<T,x>)):void{}function first(x:int8,y:int8):borrow<int8,x>{return x;}function run():void{accept(first);}export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a generic forwarder cannot return a view or a closure backed by a local",
+      "cases": [
+        {
+          "name": "generic-forwarder-cannot-return-view-1",
+          "source": "class View{value:borrow<int8,x>;constructor(x:int8){this.value=x;}}function pass<T>(x:owned<T>):T{return move(x);}function leak(x:int8):View{let local:int8=2;const held=new View(local);return pass(move(held));}export function main(): void {}",
+          "refused": [
+            { "code": "ORIGIN02", "at": "pass(move(held))", "start": 192, "end": 208, "related": [{ "at": "let local:int8=2;", "start": 141, "end": 158 }] }
+          ]
+        },
+        {
+          "name": "generic-forwarder-cannot-return-view-2",
+          "source": "class View{value:borrow<int8,x>;constructor(x:int8){this.value=x;}}function pass<T>(x:owned<T>):T{return move(x);}function leak(x:int8):()=>int8{let local:int8=2;const held=():int8=>local;return pass(move(held));}export function main(): void {}",
+          "refused": [
+            { "code": "ORIGIN02", "at": "pass(move(held))", "start": 195, "end": 211, "related": [{ "at": "let local:int8=2;", "start": 145, "end": 162 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a live view passes through pass and a local view still cannot escape",
+      "cases": [
+        {
+          "name": "live-view-passes-through-pass-1",
+          "source": [
+            "",
+            "class View {",
+            "    value: borrow<int8, x>;",
+            "    constructor(x: int8) { this.value = x; }",
+            "}",
+            "function app<T>(f: (v: owned<T>) => T, x: owned<T>): origins<T, x> {",
+            "    return f(move(x));",
+            "}function pass(v: owned<View>): View { return move(v); }function ok(y: int8): View { return app(pass, new View(y)); }export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "live-view-passes-through-pass-2",
+          "source": [
+            "",
+            "class View {",
+            "    value: borrow<int8, x>;",
+            "    constructor(x: int8) { this.value = x; }",
+            "}",
+            "function app<T>(f: (v: owned<T>) => T, x: owned<T>): origins<T, x> {",
+            "    return f(move(x));",
+            "}function pass(v: owned<View>): View { return move(v); }function ok(y: int8): View { let z: int8 = 2; return app(pass, new View(z)); }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ORIGIN02", "at": "app(pass, new View(z))", "start": 290, "end": 312, "related": [{ "at": "let z: int8 = 2;", "start": 266, "end": 282 }] }
+          ]
+        },
+        {
+          "name": "view-after-generic-calls",
+          "source": [
+            "class View{value:borrow<int32,x>;constructor(x:int32){this.value=x;}}",
+            "function app<T>(f:(v:owned<T>)=>T,x:owned<T>):origins<T,x>{return f(move(x));}",
+            "function pass(v:owned<View>):View{return move(v);}",
+            "export function named(y:int32):int32{return app(pass,new View(y)).value;}",
+            "export function arrow(y:int32):int32{return app((v:owned<View>):View=>move(v),new View(y)).value;}"
+          ],
+          "library": true,
+          "accepted": ["named", "arrow"],
+          "calls": [
+            { "call": "named", "with": [5], "gives": 5 },
+            { "call": "arrow", "with": [6], "gives": 6 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a live view passes through (v) => move(v) and a local view still cannot escape",
+      "cases": [
+        {
+          "name": "live-view-passes-through-v-1",
+          "source": [
+            "",
+            "class View {",
+            "    value: borrow<int8, x>;",
+            "    constructor(x: int8) { this.value = x; }",
+            "}",
+            "function app<T>(f: (v: owned<T>) => T, x: owned<T>): origins<T, x> {",
+            "    return f(move(x));",
+            "}function pass(v: owned<View>): View { return move(v); }function ok(y: int8): View { return app((v) => move(v), new View(y)); }export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "live-view-passes-through-v-2",
+          "source": [
+            "",
+            "class View {",
+            "    value: borrow<int8, x>;",
+            "    constructor(x: int8) { this.value = x; }",
+            "}",
+            "function app<T>(f: (v: owned<T>) => T, x: owned<T>): origins<T, x> {",
+            "    return f(move(x));",
+            "}function pass(v: owned<View>): View { return move(v); }function ok(y: int8): View { let z: int8 = 2; return app((v) => move(v), new View(z)); }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ORIGIN02", "at": "app((v) => move(v), new View(z))", "start": 290, "end": 322, "related": [{ "at": "let z: int8 = 2;", "start": 266, "end": 282 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "owned nested views keep every input path in field order after substitution",
+      "cases": [
+        {
+          "name": "owned-nested-views-keep-input",
+          "source": [
+            "",
+            "class View {",
+            "    value: borrow<int8, x>;",
+            "    constructor(x: int8) { this.value = x; }",
+            "}",
+            "function app<T>(f: (v: owned<T>) => T, x: owned<T>): origins<T, x> {",
+            "    return f(move(x));",
+            "}",
+            "        class Pair {",
+            "            left: origins<View, a>; right: origins<View, b>;",
+            "            constructor(a: owned<View>, b: owned<View>) { this.left = move(a); this.right = move(b); }",
+            "        }",
+            "        class Box<T> {",
+            "            item: T;",
+            "            constructor(item: owned<T>) { this.item = move(item); }",
+            "        }",
+            "        function pass(v: owned<Box<Pair>>): Box<Pair> { return move(v); }",
+            "        function call(v: owned<Box<Pair>>): Box<Pair> { return app(pass, move(v)); }",
+            "    export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a substituted callable environment is the written common origin, without a field projection",
+      "cases": [
+        {
+          "name": "substituted-callable-environment-written-common",
+          "source": [
+            "",
+            "class View {",
+            "    value: borrow<int8, x>;",
+            "    constructor(x: int8) { this.value = x; }",
+            "}",
+            "function app<T>(f: (v: owned<T>) => T, x: owned<T>): origins<T, x> {",
+            "    return f(move(x));",
+            "}",
+            "        type Reader = () => int8;",
+            "        function pass(v: owned<Reader>): Reader { return move(v); }",
+            "        function call(y: int8): Reader { return app(pass, (): int8 => y); }",
+            "    export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

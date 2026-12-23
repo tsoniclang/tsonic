@@ -1,0 +1,87 @@
+import type { DeclarationId } from "../names/declaration.js";
+import { type Region } from "../flow/regions.js";
+import { Routes } from "../flow/routes.js";
+import type { Bindings } from "../names/scopes.js";
+import type { Reports } from "../diagnostics/reports.js";
+import { type borrow, type ImplicitlyCopyable, type mut, type owned } from "../platform/core.js";
+import type { Headers } from "../signatures/completed.js";
+import type { NodeId } from "../syntax/node.js";
+import { kindAbsence, kindBoolean, kindFloat32, kindFloat64, kindInt8, kindInt16, kindInt32, kindInt64, kindNever,
+    kindString, kindUInt8, kindUInt16, kindUInt32, kindUInt64, kindVoid } from "../types/domains.js";
+import type { Types } from "../types/formation.js";
+import type { BodyResult, TypedBody, TypedRows } from "./body.js";
+import { Choices } from "./dependencies.js";
+import { Narrowing } from "./narrowing.js";
+import type { Trials } from "./trials.js";
+import type { TypeId, TypeRow } from "../types/type-rows.js";
+
+// Literal defaults and conversion targets need not occur in a written signature.
+export function preparePrimitives(types: mut<Types>): void {
+    types.primitive(kindBoolean);
+    types.primitive(kindString);
+    types.primitive(kindInt8);
+    types.primitive(kindInt16);
+    types.primitive(kindInt32);
+    types.primitive(kindInt64);
+    types.primitive(kindUInt8);
+    types.primitive(kindUInt16);
+    types.primitive(kindUInt32);
+    types.primitive(kindUInt64);
+    types.primitive(kindFloat32);
+    types.primitive(kindFloat64);
+    types.primitive(kindAbsence);
+    types.primitive(kindVoid);
+    types.primitive(kindNever);
+}
+
+export type Expectation = TypeId | null;
+
+// A function, or an arrow inside it. `result` is what a return gives.
+export class Unit implements ImplicitlyCopyable {
+    readonly declaration: DeclarationId;
+    readonly arrow: NodeId | null;
+    readonly result: TypeId;
+
+    constructor(declaration: DeclarationId, arrow: NodeId | null, result: TypeId) {
+        this.declaration = declaration;
+        this.arrow = arrow;
+        this.result = result;
+    }
+}
+
+// The expression walk meets arrows. Their bodies contain statements, which are checked above it.
+export interface Bodies {
+    arrow(context: mut<Context>, inputs: owned<TypedRows>, output: BodyResult, reports: mut<Reports>): TypedBody | null;
+}
+
+export class Context {
+    readonly bindings: borrow<Bindings, bindings>;
+    headers: mut<Headers, headers>;
+    flow: Narrowing;
+    exits: Routes<Region, TypeRow>;
+    choices: Choices;
+    readonly bodies: borrow<Bodies, bodies>;
+    trials: mut<Trials, trials>;
+    readonly declaration: DeclarationId;
+    readonly arrow: NodeId | null;
+    readonly result: TypeId;
+    // In the trial of an arrow. The answers of requests are not used there.
+    tried: boolean;
+    // For a question by itself, which reads the locals of its function as answers.
+    asked: boolean;
+
+    constructor(bindings: Bindings, headers: mut<Headers>, bodies: Bodies, trials: mut<Trials>, unit: Unit) {
+        this.trials = trials;
+        this.bindings = bindings;
+        this.headers = headers;
+        this.flow = new Narrowing();
+        this.exits = new Routes<Region, TypeRow>();
+        this.choices = new Choices();
+        this.bodies = bodies;
+        this.declaration = unit.declaration;
+        this.arrow = unit.arrow;
+        this.result = unit.result;
+        this.tried = false;
+        this.asked = false;
+    }
+}

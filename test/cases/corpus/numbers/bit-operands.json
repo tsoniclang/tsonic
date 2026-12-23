@@ -1,0 +1,412 @@
+{
+  "rules": [
+    {
+      "rule": "the operands of an operation on bits take the type that is expected of the result",
+      "cases": [
+        {
+          "name": "bit-operand-1",
+          "source": [
+            "export function f(b: boolean, x: uint32): uint32 { return (b ? x : 0) | x; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "with": [true, 5], "gives": 5 }, { "call": "f", "with": [false, 5], "gives": 5 }]
+        },
+        {
+          "name": "bit-operand-2",
+          "source": [
+            "export function f(b: boolean): uint32 { return (b ? 1 : 0) | 2; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "with": [true], "gives": 3 }, { "call": "f", "with": [false], "gives": 2 }]
+        },
+        {
+          "name": "bit-operand-3",
+          "source": [
+            "export function f(b: boolean): uint32 { return (b ? 1 : 0) & 2; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "with": [true], "gives": 0 }, { "call": "f", "with": [false], "gives": 0 }]
+        },
+        {
+          "name": "bit-operand-4",
+          "source": [
+            "export function f(b: boolean): uint32 { return (b ? 1 : 0) ^ 2; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "with": [true], "gives": 3 }, { "call": "f", "with": [false], "gives": 2 }]
+        },
+        {
+          "name": "bit-operand-5",
+          "source": [
+            "export function f(b: boolean): uint32 { return (b ? 1 : 0) << 2; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "with": [true], "gives": 4 }, { "call": "f", "with": [false], "gives": 0 }]
+        },
+        {
+          "name": "bit-operand-6",
+          "source": [
+            "export function f(b: boolean): uint32 { return (b ? 1 : 0) >> 2; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "with": [true], "gives": 0 }, { "call": "f", "with": [false], "gives": 0 }]
+        },
+        {
+          "name": "bit-operand-7",
+          "source": [
+            "export function f(b: boolean): uint32 { return ~(b ? 1 : 0); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "with": [true], "gives": 4294967294 }, { "call": "f", "with": [false], "gives": 4294967295 }]
+        },
+        {
+          "name": "bit-operand-8",
+          "source": [
+            "export function f(): uint32 { return comptime(1) | 2; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 3 }]
+        },
+        {
+          "name": "bit-operand-9",
+          "source": [
+            "export function f(): uint32 { return 1 << comptime(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 4 }]
+        },
+        {
+          "name": "bit-operand-10",
+          "source": [
+            "export function f(x: uint32): uint32 { return x << (true ? 1 : 2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "with": [5], "gives": 10 }]
+        },
+        {
+          "name": "bit-operand-11",
+          "source": [
+            "export function f(b: boolean, x: uint8): uint8 { return x | (b ? 1 : 0); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "with": [true, 5], "gives": 5 }, { "call": "f", "with": [false, 5], "gives": 5 }]
+        },
+        {
+          "name": "bit-operand-12",
+          "source": [
+            "export function f(b: boolean, x: uint32): boolean { return ((b ? 1 : 0) | x) === x; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY03", "at": "x", "start": 74, "end": 75, "related": [{ "at": "(b ? 1 : 0)", "start": 60, "end": 71 }] }
+          ]
+        },
+        {
+          "name": "bit-operand-13",
+          "source": [
+            "export function f(b: boolean): float64 { return (b ? 1 : 0) | 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY03", "at": "(b ? 1 : 0)", "start": 48, "end": 59, "related": [] }
+          ]
+        },
+        {
+          "name": "bit-operand-14",
+          "source": [
+            "export function f(b: boolean): uint32 | null { return (b ? 1 : 0) | 2; }"
+          ],
+          "library": true,
+          "accepted": ["f"]
+        },
+        {
+          "name": "bit-operand-15",
+          "source": [
+            "export function f(b: boolean): uint32 { return (b ? 1 : 0) | ((b ? 2 : 0) | 4); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "with": [true], "gives": 7 }, { "call": "f", "with": [false], "gives": 4 }]
+        },
+        {
+          "name": "bit-operand-16",
+          "source": [
+            "export function f(b: boolean): uint32 { return (b ? 1 : 0) << (b ? 2 : 0); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "with": [true], "gives": 4 }, { "call": "f", "with": [false], "gives": 0 }]
+        },
+        {
+          "name": "bit-operand-17",
+          "source": [
+            "export function f(b: boolean, x: int32): uint32 { return (b ? 1 : 0) | x; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY03", "at": "x", "start": 71, "end": 72, "related": [{ "at": "(b ? 1 : 0)", "start": 57, "end": 68 }] }
+          ]
+        },
+        {
+          "name": "bit-operand-18",
+          "source": [
+            "export function f(b: boolean): uint32 { return (b ? 1 : 0) | (1 + 2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "with": [true], "gives": 3 }, { "call": "f", "with": [false], "gives": 3 }]
+        },
+        {
+          "name": "bit-operand-19",
+          "source": [
+            "export function f(b: boolean): uint32 { return checked((b ? 1 : 0) << 2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "with": [true], "gives": 4 }, { "call": "f", "with": [false], "gives": 0 }]
+        },
+        {
+          "name": "bit-operand-20",
+          "source": [
+            "export function f(): uint32 | null { return 1 | 2; }"
+          ],
+          "library": true,
+          "accepted": ["f"]
+        },
+        {
+          "name": "bit-operand-21",
+          "source": [
+            "export function f(b: boolean): uint32 { return (b ? 1 : 0) | (b ? 1 : 0) + 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY03", "at": "(b ? 1 : 0) + 2", "start": 61, "end": 76, "related": [{ "at": "(b ? 1 : 0)", "start": 47, "end": 58 }] }
+          ]
+        },
+        {
+          "name": "bit-operand-22",
+          "source": [
+            "export function f(b: boolean, x: uint8): uint32 { return x | (b ? 1 : 0); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY03", "at": "(b ? 1 : 0)", "start": 61, "end": 72, "related": [{ "at": "x", "start": 57, "end": 58 }] }
+          ]
+        },
+        {
+          "name": "bit-operand-23",
+          "source": [
+            "export function f(b: boolean): uint32 { let y: uint32 = 2; y |= (b ? 1 : 0); return y; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "with": [true], "gives": 3 }, { "call": "f", "with": [false], "gives": 2 }]
+        },
+        {
+          "name": "bit-operand-24",
+          "source": [
+            "export function f(b: boolean): string | uint32 | null { return (b ? 1 : 0) | 2; }"
+          ],
+          "library": true,
+          "accepted": ["f"]
+        },
+        {
+          "name": "bit-operand-25",
+          "source": [
+            "function g(x: uint32): uint32 { return x; }",
+            "export function f(b: boolean): uint32 { return g((b ? 1 : 0) | 2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "with": [true], "gives": 3 }, { "call": "f", "with": [false], "gives": 2 }]
+        },
+        {
+          "name": "bit-operand-26",
+          "source": [
+            "function g(x: uint32): uint32 { return x; }",
+            "function g(x: string): uint32 { return 1; }",
+            "export function f(b: boolean): uint32 { return g((b ? 1 : 0) | 2); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL03", "at": "(b ? 1 : 0) | 2", "start": 137, "end": 152, "related": [{ "at": "x: uint32", "start": 11, "end": 20 }] }
+          ]
+        },
+        {
+          "name": "bit-operand-27",
+          "source": [
+            "export function f(b: boolean): boolean { return (b ? 1 : 0) | 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "(b ? 1 : 0) | 2", "start": 48, "end": 63, "related": [{ "at": "boolean", "start": 31, "end": 38 }] }
+          ]
+        },
+        {
+          "name": "bit-operand-28",
+          "source": [
+            "export function f(b: boolean): uint32 { return -((b ? 1 : 0) | 2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "with": [true], "gives": 4294967293 }, { "call": "f", "with": [false], "gives": 4294967294 }]
+        },
+        {
+          "name": "bit-operand-29",
+          "source": [
+            "export function f(b: boolean): uint32 { return checked(((b ? 1 : 0) | 2) + (b ? 1 : 0)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "checked(((b ? 1 : 0) | 2) + (b ? 1 : 0))", "start": 47, "end": 87, "related": [{ "at": "uint32", "start": 31, "end": 37 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "other arithmetic hands its expected type on only to literals",
+      "cases": [
+        {
+          "name": "other-operand-1",
+          "source": [
+            "export function f(b: boolean): uint32 { return (b ? 1 : 0) + 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "(b ? 1 : 0) + 2", "start": 47, "end": 62, "related": [{ "at": "uint32", "start": 31, "end": 37 }] }
+          ]
+        },
+        {
+          "name": "other-operand-2",
+          "source": [
+            "export function f(b: boolean): uint32 { return (b ? 1 : 0) * 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "(b ? 1 : 0) * 2", "start": 47, "end": 62, "related": [{ "at": "uint32", "start": 31, "end": 37 }] }
+          ]
+        },
+        {
+          "name": "other-operand-3",
+          "source": [
+            "export function f(b: boolean): int8 { return -(b ? 1 : 0); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "with": [true], "gives": -1 }, { "call": "f", "with": [false], "gives": 0 }]
+        },
+        {
+          "name": "other-operand-4",
+          "source": [
+            "export function f(): uint32 { return copy(1) | 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "copy(1) | 2", "start": 37, "end": 48, "related": [{ "at": "uint32", "start": 21, "end": 27 }] }
+          ]
+        },
+        {
+          "name": "other-operand-5",
+          "source": [
+            "export function f(b: boolean): uint32 { const y = (b ? 1 : 0) | 2; return y; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "y", "start": 74, "end": 75, "related": [{ "at": "uint32", "start": 31, "end": 37 }] }
+          ]
+        },
+        {
+          "name": "other-operand-6",
+          "source": [
+            "function g<T extends ImplicitlyCopyable>(x: T): T { return copy(x); }",
+            "export function f(): uint32 { return g(1) | 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "g(1) | 2", "start": 107, "end": 115, "related": [{ "at": "uint32", "start": 91, "end": 97 }] }
+          ]
+        },
+        {
+          "name": "other-operand-7",
+          "source": [
+            "export function f(b: boolean): uint32 { return ((b ? 1 : 0) | 2) + 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "((b ? 1 : 0) | 2) + 1", "start": 47, "end": 68, "related": [{ "at": "uint32", "start": 31, "end": 37 }] }
+          ]
+        },
+        {
+          "name": "other-operand-8",
+          "source": [
+            "export function f(b: boolean): uint32 { return (b ? 1 : 0) % 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "(b ? 1 : 0) % 2", "start": 47, "end": 62, "related": [{ "at": "uint32", "start": 31, "end": 37 }] }
+          ]
+        },
+        {
+          "name": "other-operand-9",
+          "source": [
+            "export function f(b: boolean): uint32 { return (b ? 1 : 0) | (b ? (1 + copy(2)) : 3); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY03", "at": "3", "start": 82, "end": 83, "related": [{ "at": "(1 + copy(2))", "start": 66, "end": 79 }] }
+          ]
+        },
+        {
+          "name": "other-operand-10",
+          "source": [
+            "export function f(): uint32 { return 1 | 2.5; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM01", "at": "2.5", "start": 41, "end": 44, "related": [] }
+          ]
+        },
+        {
+          "name": "other-operand-11",
+          "source": [
+            "export function f(): uint32 { return true | 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY03", "at": "true", "start": 37, "end": 41, "related": [] }
+          ]
+        },
+        {
+          "name": "other-operand-12",
+          "source": [
+            "export function f(): uint32 | null { return 1 + 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "1 + 2", "start": 44, "end": 49, "related": [{ "at": "uint32 | null", "start": 21, "end": 34 }] }
+          ]
+        },
+        {
+          "name": "other-operand-13",
+          "source": [
+            "export function f(b: boolean): uint32 { return (b ? uint32(1) : null) ?? 0 | 2; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "with": [true], "gives": 1 }, { "call": "f", "with": [false], "gives": 2 }]
+        }
+      ]
+    }
+  ]
+}

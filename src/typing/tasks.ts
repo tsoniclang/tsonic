@@ -1,0 +1,168 @@
+import type { Apply } from "./application.js";
+import type { Reports } from "../diagnostics/reports.js";
+import type { Span } from "../source/span.js";
+import type { Subscript } from "./arrays.js";
+import type { TypedRows } from "./body.js";
+import { Fork } from "./narrowing.js";
+import { move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import type { Binary, Unary } from "../syntax/expression.js";
+import type { CoreDeclaration } from "../names/core.js";
+import type { NodeId } from "../syntax/node.js";
+import type { Invocation, LiteralInput } from "./calls.js";
+import type { Context, Expectation } from "./context.js";
+import type { ExpressionId } from "./expressions.js";
+import type { SelectField } from "./members.js";
+import type { Request } from "./operands.js";
+
+export class Prefix implements ImplicitlyCopyable {
+    readonly request: Request;
+    readonly unary: Unary;
+
+    constructor(request: Request, unary: Unary) {
+        this.request = request;
+        this.unary = unary;
+    }
+}
+
+// A bare number has no effects and can wait until the other operand supplies its domain.
+export class Pair implements ImplicitlyCopyable {
+    readonly request: Request;
+    readonly data: Binary;
+    readonly rightFirst: boolean;
+    readonly second: Expectation;
+
+    constructor(request: Request, data: Binary, rightFirst: boolean, second: Expectation) {
+        this.request = request;
+        this.data = data;
+        this.rightFirst = rightFirst;
+        this.second = second;
+    }
+}
+
+export class Joined implements ImplicitlyCopyable {
+    readonly pair: Pair;
+    readonly first: ExpressionId;
+
+    constructor(pair: Pair, first: ExpressionId) {
+        this.pair = pair;
+        this.first = first;
+    }
+}
+
+export class Alternatives implements ImplicitlyCopyable {
+    readonly request: Request;
+
+    constructor(request: Request) { this.request = request; }
+}
+
+// `callee` is the whole member expression.
+export class Method implements ImplicitlyCopyable {
+    readonly invocation: Invocation;
+    readonly callee: NodeId;
+    readonly name: NodeId;
+
+    constructor(invocation: Invocation, callee: NodeId, name: NodeId) {
+        this.invocation = invocation;
+        this.callee = callee;
+        this.name = name;
+    }
+}
+
+// The callee is a value.
+export class Through implements ImplicitlyCopyable {
+    readonly invocation: Invocation;
+    readonly callee: NodeId;
+
+    constructor(invocation: Invocation, callee: NodeId) {
+        this.invocation = invocation;
+        this.callee = callee;
+    }
+}
+
+export class Then implements ImplicitlyCopyable {
+    readonly yes: Request;
+    readonly no: Request;
+
+    constructor(yes: Request, no: Request) {
+        this.yes = yes;
+        this.no = no;
+    }
+}
+
+export class Otherwise implements ImplicitlyCopyable {
+    readonly arm: Request;
+
+    constructor(arm: Request) { this.arm = arm; }
+}
+
+// Each arm sees its own incoming facts. An enclosing condition can still tell the two answers apart.
+export class Arms {
+    private readonly incoming: Fork;
+    private answers: Fork;
+    private readonly site: Span;
+    private reached: boolean;
+    // Whether control reached the test and went on after it.
+    private readonly entered: boolean;
+    // Whether an arm leads to what follows.
+    private continues: boolean;
+
+    constructor(context: mut<Context>, rows: TypedRows, test: ExpressionId, reports: mut<Reports>) {
+        const site = context.bindings.syntax().span(rows.expressions.at(test).node);
+        const incoming = context.flow.split(rows, test, context.headers.editTypes(), site, reports);
+        this.site = site;
+        this.reached = false;
+        this.entered = context.exits.active;
+        this.continues = false;
+        this.answers = new Fork(incoming.yes.mark);
+        this.incoming = move(incoming);
+    }
+
+    enter(this: mut<Arms>, context: mut<Context>, yes: boolean): void {
+        this.reached = this.incoming.enter(context.flow.facts, yes);
+        context.exits.active = this.reached && this.entered;
+    }
+
+    private take(this: mut<Arms>, context: mut<Context>, answer: boolean, reports: mut<Reports>): void {
+        if (answer) context.flow.collect(this.answers.yes, context.headers.editTypes(), this.site, reports);
+        else context.flow.collect(this.answers.no, context.headers.editTypes(), this.site, reports);
+    }
+
+    short(this: mut<Arms>, context: mut<Context>, decisive: boolean, reports: mut<Reports>): void {
+        if (this.incoming.enter(context.flow.facts, decisive)) {
+            this.continues = true;
+            this.take(context, decisive, reports);
+        }
+        this.enter(context, !decisive);
+    }
+
+    capture(this: mut<Arms>, context: mut<Context>, rows: TypedRows, id: ExpressionId, reports: mut<Reports>): void {
+        // An arm that never returns leaves nothing behind.
+        if (!this.reached || (this.entered && !context.exits.active)) return;
+        this.continues = true;
+        const arm = context.flow.split(rows, id, context.headers.editTypes(), this.site, reports);
+        if (arm.enter(context.flow.facts, true)) this.take(context, true, reports);
+        if (arm.enter(context.flow.facts, false)) this.take(context, false, reports);
+    }
+
+    finish(this: owned<Arms>, context: mut<Context>, id: ExpressionId, reports: mut<Reports>): void {
+        context.exits.active = this.entered && this.continues;
+        const empty = new Fork(0);
+        const answers = move(this.answers);
+        this.answers = move(empty);
+        context.flow.remember(id, move(answers), context.headers.editTypes(), this.site, reports);
+    }
+}
+
+export class Require implements ImplicitlyCopyable {
+    readonly node: NodeId;
+    readonly operation: CoreDeclaration;
+    readonly first: uint32;
+
+    constructor(node: NodeId, operation: CoreDeclaration, first: uint32) {
+        this.node = node;
+        this.operation = operation;
+        this.first = first;
+    }
+}
+
+export type Task = Require | Subscript | Then | Otherwise | Method | Through | Request | LiteralInput | SelectField | Prefix | Pair | Joined | Alternatives | Apply;

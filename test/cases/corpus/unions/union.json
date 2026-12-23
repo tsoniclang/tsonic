@@ -1,0 +1,163 @@
+{
+  "rules": [
+    {
+      "rule": "transparent union aliases select a unique fitting or default arm independent of order",
+      "cases": [
+        {
+          "name": "transparent-union-aliases-select-unique-1",
+          "source": "type Choice=int8 | uint8;type Value=Choice;const positive:Value=200;const negative:Value=-1;export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "transparent-union-aliases-select-unique-2",
+          "source": "type Choice=int8 | uint8;type Value=Choice;const value:Value=3;export function main(): void {}",
+          "refused": [{ "code": "NUM02", "at": "3", "start": 61, "end": 62 }]
+        },
+        {
+          "name": "transparent-union-aliases-select-unique-3",
+          "source": "type Choice=uint8 | int8;type Value=Choice;const positive:Value=200;const negative:Value=-1;export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "transparent-union-aliases-select-unique-4",
+          "source": "type Choice=uint8 | int8;type Value=Choice;const value:Value=3;export function main(): void {}",
+          "refused": [{ "code": "NUM02", "at": "3", "start": 61, "end": 62 }]
+        },
+        {
+          "name": "transparent-union-aliases-select-unique-5",
+          "source": [
+            "type Choice=int32 | float64;",
+            "function identity<Value extends ImplicitlyCopyable>(value:Value):Value {return value;}",
+            "function real(value:Choice):boolean {return is<float64>(value);}",
+            "const whole=real(identity<Choice>(3));",
+            "const fractional=real(identity<Choice>(3.0));",
+            "const selected=real(identity<Choice>(float64(3)));export function main(): void {}",
+            "export function readWhole():boolean{return whole;}",
+            "export function readFractional():boolean{return fractional;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readWhole", "readFractional"],
+          "calls": [
+            { "call": "readWhole", "gives": false },
+            { "call": "readFractional", "gives": true }
+          ]
+        },
+        {
+          "name": "transparent-union-aliases-select-unique-6",
+          "source": [
+            "type Choice=float64 | int32;",
+            "function identity<Value extends ImplicitlyCopyable>(value:Value):Value {return value;}",
+            "function real(value:Choice):boolean {return is<float64>(value);}",
+            "const whole=real(identity<Choice>(3));",
+            "const fractional=real(identity<Choice>(3.0));",
+            "const selected=real(identity<Choice>(float64(3)));export function main(): void {}",
+            "export function readWhole():boolean{return whole;}",
+            "export function readFractional():boolean{return fractional;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readWhole", "readFractional"],
+          "calls": [
+            { "call": "readWhole", "gives": false },
+            { "call": "readFractional", "gives": true }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a known type-test outcome never skips or duplicates its operand in required evaluation",
+      "cases": [
+        {
+          "name": "known-type-test-outcome-never-1",
+          "source": [
+            "function next(value:mut<int32>):int32 {",
+            "    value += 1;",
+            "    return value;",
+            "}",
+            "export function run():int32 {",
+            "    let calls = 0;",
+            "    if (is<int32>(next(calls))) return calls;",
+            "    return -calls;",
+            "}",
+            "const observed = run();export function main(): void {}",
+            "export function readObserved():int32{return observed;}"
+          ],
+          "library": true,
+          "accepted": ["run", "main", "readObserved"],
+          "calls": [
+            { "call": "readObserved", "gives": 1 },
+            { "call": "run", "gives": 1 }
+          ]
+        },
+        {
+          "name": "known-type-test-outcome-never-2",
+          "source": [
+            "function next(value:mut<int32>):int32 {",
+            "    value += 1;",
+            "    return value;",
+            "}",
+            "export function run():int32 {",
+            "    let calls = 0;",
+            "    if (is<float64>(next(calls))) return calls;",
+            "    return -calls;",
+            "}",
+            "const observed = run();export function main(): void {}",
+            "export function readObserved():int32{return observed;}"
+          ],
+          "library": true,
+          "accepted": ["run", "main", "readObserved"],
+          "calls": [
+            { "call": "readObserved", "gives": -1 },
+            { "call": "run", "gives": -1 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a part of a union cannot be lent for change if it is a union or can become one",
+      "cases": [
+        {
+          "name": "part-of-union-lent-for-change-1",
+          "source": [
+            "class A implements ImplicitlyCopyable { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "class B implements ImplicitlyCopyable { readonly m: int32; constructor(m: int32) { this.m = m; } }",
+            "function put(v: mut<A | string>): void { v = \"text\"; }",
+            "export function main(): void { let v: A | B | string = new A(3); if (is<A | string>(v)) put(v); }"
+          ],
+          "refused": [{ "code": "ACCESS02", "at": "v", "start": 345, "end": 346, "related": [{ "at": "v: mut<A | string>", "start": 211, "end": 229 }] }]
+        },
+        {
+          "name": "part-of-union-lent-for-change-2",
+          "source": [
+            "class A implements ImplicitlyCopyable { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "class B implements ImplicitlyCopyable { readonly m: int32; constructor(m: int32) { this.m = m; } }",
+            "export function main(): void { let v: A | B | string = new A(3); if (is<A | string>(v)) { const w: mut<A | string> = v; } }"
+          ],
+          "refused": [{ "code": "ACCESS02", "at": "v", "start": 315, "end": 316, "related": [] }]
+        },
+        {
+          "name": "part-of-union-lent-for-change-3",
+          "source": [
+            "class A implements ImplicitlyCopyable { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "class B implements ImplicitlyCopyable { readonly m: int32; constructor(m: int32) { this.m = m; } }",
+            "function set<T extends ImplicitlyCopyable>(v: mut<T>): void {}",
+            "function change<T extends ImplicitlyCopyable>(v: mut<T | B>): void { if (is<B>(v)) return; set(v); }",
+            "export function main(): void { let v: A | B = new A(3); change<A>(v); }"
+          ],
+          "refused": [{ "code": "ACCESS02", "at": "v", "start": 356, "end": 357, "related": [{ "at": "v: mut<T>", "start": 241, "end": 250 }] }]
+        },
+        {
+          "name": "part-of-union-lent-for-change-4",
+          "source": [
+            "class A implements ImplicitlyCopyable { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "class B implements ImplicitlyCopyable { readonly m: int32; constructor(m: int32) { this.m = m; } }",
+            "function put(v: mut<A>): void { v = new A(4); }",
+            "export function f(): int32 { let v: A | B | string = new A(3); if (is<A>(v)) put(v); return is<A>(v) ? v.n : 0; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 4 }]
+        }
+      ]
+    }
+  ]
+}

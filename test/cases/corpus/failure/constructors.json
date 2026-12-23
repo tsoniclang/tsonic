@@ -1,0 +1,144 @@
+{
+  "rules": [
+    {
+      "rule": "a readonly field is stored once on each path",
+      "cases": [
+        {
+          "name": "readonly-field-stored-once-on-1",
+          "source": [
+            "class Q { readonly x: int32; constructor(q: boolean) { try { this.x = 1; } catch (e) { this.x = 2; } } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "readonly-field-stored-once-on-2",
+          "source": [
+            "function one(): int32 { return 1; }",
+            "class Q { readonly x: int32; constructor(q: boolean) { try { this.x = one(); } catch (e) { this.x = 2; } } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "readonly-field-stored-once-on-3",
+          "source": [
+            "function one(): int32 { return 1; }",
+            "class Q { readonly x: int32; constructor(q: boolean) { try { this.x = one(); one(); } catch (e) { this.x = 2; } } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"FIELD06","at":"this.x","start":134,"end":140,"related":[{"at":"x","start":55,"end":56}]}
+          ]
+        },
+        {
+          "name": "readonly-field-stored-once-on-4",
+          "source": [
+            "function note(): void {}",
+            "class Q { readonly x: int32; constructor(q: boolean) { try { note(); } finally { this.x = 2; } } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "readonly-field-stored-once-on-5",
+          "source": [
+            "function one(): int32 { return 1; }",
+            "class Q { readonly x: int32; constructor(q: boolean) { try { this.x = one(); } finally { this.x = 2; } } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"FIELD06","at":"this.x","start":125,"end":131,"related":[{"at":"x","start":55,"end":56}]}
+          ]
+        },
+        {
+          "name": "readonly-field-stored-once-on-6",
+          "source": [
+            "function ask(): boolean { return true; }",
+            "class Q { readonly x: int32; constructor(q: boolean) { while (ask()) { this.x = 1; } this.x = 2; } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"FIELD06","at":"this.x","start":112,"end":118,"related":[{"at":"x","start":60,"end":61}]},
+            {"code":"FIELD06","at":"this.x","start":126,"end":132,"related":[{"at":"x","start":60,"end":61}]},
+            {"code":"FIELD01","at":"}","start":138,"end":139,"related":[{"at":"x","start":60,"end":61}]}
+          ]
+        },
+        {
+          "name": "readonly-field-stored-once-on-7",
+          "source": [
+            "class Q { readonly x: int32; constructor(q: boolean) { return; this.x = 1; this.x = 2; } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"FIELD01","at":"return;","start":55,"end":62,"related":[{"at":"x","start":19,"end":20}]}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a new object is complete when its return has passed every finalizer",
+      "cases": [
+        {
+          "name": "new-object-complete-when-return-1",
+          "source": [
+            "class Q { readonly x: int32; constructor(q: boolean) { try { return; } finally { this.x = 1; } } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "new-object-complete-when-return-2",
+          "source": [
+            "function note(): void {}",
+            "class Q { readonly x: int32; constructor(q: boolean) { try { if (q) return; note(); } finally { note(); } this.x = 1; } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"FIELD01","at":"return;","start":93,"end":100,"related":[{"at":"x","start":44,"end":45}]}
+          ]
+        },
+        {
+          "name": "new-object-complete-when-return-3",
+          "source": [
+            "class Q { readonly x: int32; constructor(q: boolean) { try { return; } finally { if (q) this.x = 1; } } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"FIELD01","at":"return;","start":61,"end":68,"related":[{"at":"x","start":19,"end":20}]}
+          ]
+        },
+        {
+          "name": "new-object-complete-when-return-4",
+          "source": [
+            "function note(): void {}",
+            "class Q { readonly x: int32; constructor(q: boolean) { this.x = 1; try { return; } finally { note(); } } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "new-object-complete-when-return-5",
+          "source": [
+            "import { Error } from \"tsonic/resources\";",
+            "function bad(): void { throw new Error(\"a\"); }",
+            "class Q { readonly x: int32; constructor(q: boolean) { try { bad(); } finally { return; } } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"FIELD01","at":"return;","start":169,"end":176,"related":[{"at":"x","start":108,"end":109}]}
+          ]
+        },
+        {
+          "name": "new-object-complete-when-return-6",
+          "source": [
+            "import { Error } from \"tsonic/resources\";",
+            "class Q { readonly x: int32; constructor(q: boolean) { try { if (q) return; throw new Error(\"a\"); } finally { this.x = 1; } } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

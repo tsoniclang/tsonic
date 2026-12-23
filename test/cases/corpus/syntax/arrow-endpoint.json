@@ -1,0 +1,19 @@
+{
+  "rules": [
+    {
+      "rule": "two arrow literals passed to the same run keep independent closures and one run entry",
+      "cases": [
+        {
+          "name": "two-arrow-literals-passed-same",
+          "source": "function run(f: () => int32): int32 { return f(); } export function choose(first: boolean): int32 { if (first) return run(() => 1); return run(() => 2); }export function main(): void {}",
+          "library": true,
+          "accepted": ["choose", "main"],
+          "calls": [
+            { "call": "choose", "with": [true], "gives": 1 },
+            { "call": "choose", "with": [false], "gives": 2 }
+          ]
+        }
+      ]
+    }
+  ]
+}

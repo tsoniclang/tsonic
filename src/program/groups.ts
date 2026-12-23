@@ -1,0 +1,110 @@
+import type { Arena } from "../base/arena.js";
+import { Id } from "../base/id.js";
+import { PairIndex } from "../base/pair-index.js";
+import type { Body } from "../core/body.js";
+import { InterfaceBuild } from "../core/build.js";
+import type { Constant } from "../core/constant.js";
+import { type BodyId, ClosureKey, DeliveryKey } from "../core/key.js";
+import type { OperationRow } from "../core/operation.js";
+import type { Verified } from "../core/verified.js";
+import { issueFINISH02 } from "../diagnostics/codes.js";
+import type { Reports } from "../diagnostics/reports.js";
+import type { Span } from "../source/span.js";
+import { type Conversion, GroupCode } from "../instances/template.js";
+import { type borrow, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
+import { kindNominal } from "../types/domains.js";
+import { type Demands, ownerOf } from "../verify/demands.js";
+import type { Effects } from "../verify/effects.js";
+import { Handover } from "../verify/handover.js";
+import { Misuse } from "../verify/journal.js";
+import { convert } from "../verify/retention.js";
+import type { Threads } from "../verify/threads.js";
+import { verify } from "../verify/verify.js";
+import type { Demand } from "./demand.js";
+import type { Facts, Group } from "./pending.js";
+import { generic } from "./translation.js";
+import { BodyEvidence } from "./sites.js";
+
+// The pairs whose class has to be finished. Behind the interface nobody could do that.
+function hidden(facts: Facts): PairIndex {
+    const demand: borrow<Demand> = facts.demand;
+    let found = new PairIndex();
+    for (let i: uint32 = 0; i < demand.deliveries.count(); i += 1) {
+        const type = demand.deliveries.at(new Id<DeliveryKey>(i)).concrete;
+        // An application asks this for the class of a type parameter.
+        if (facts.headers.types().kind(type).same(kindNominal) && demand.layouts.owes(facts.headers, type)) found.insert(i, 0, i);
+    }
+    return move(found);
+}
+
+// What the template did not have comes from the type arguments, so a finding of an instance names its first request.
+function traced(before: uint32, request: Span | null, reports: mut<Reports>): boolean {
+    if (request === null || reports.findingCount() === before) return true;
+    let sites = createList<Span>();
+    appendRow(sites, request);
+    return reports.attachRequests(before, move(sites));
+}
+
+// Verifies a function together with its arrows. All share one graph of demands, which is solved after the last group.
+export class Groups {
+    private readonly facts: borrow<Facts, facts>;
+    private readonly effects: borrow<Effects, effects>;
+    private readonly hidden: PairIndex;
+
+    constructor(facts: Facts, effects: Effects) {
+        this.facts = facts;
+        this.effects = effects;
+        this.hidden = hidden(facts);
+    }
+
+    // An owned object goes behind an interface before it is finished.
+    private conceal(body: Body, evidence: BodyEvidence, request: Span | null, demands: mut<Demands>): void {
+        const demand: borrow<Demand> = this.facts.demand;
+        for (let i: uint32 = 0; i < body.rows.operations.count(); i += 1) {
+            const row = body.rows.operations.at(new Id<OperationRow>(i));
+            const op = row.operation;
+            if (!is<InterfaceBuild>(op) || !op.access.owned()) continue;
+            if (this.hidden.lookup(op.delivery.position, 0) === null) continue;
+            const type = demand.deliveries.at(op.delivery).concrete;
+            const owner = this.facts.headers.types().nominalOwner(type);
+            const own = this.facts.headers.requiresFinish(owner);
+            const related = demand.span(own ? demand.deliveries.claim(op.delivery) : demand.bindings.nameNode(owner));
+            demands.refuse(null, new Misuse(issueFINISH02, evidence.filled(row.origin), related), request);
+        }
+    }
+
+    // Null after a finding or if the work is refused.
+    check(input: owned<Group>, constants: Arena<Constant>, demands: mut<Demands>, threads: mut<Threads>,
+        reports: mut<Reports>): GroupCode | null {
+        let group = move(input);
+        const demand: borrow<Demand> = this.facts.demand;
+        const position = group.instance.position;
+        const applied = !demand.symbolic && generic(demand.bindings, this.facts.headers, demand.at(position));
+        const request = applied ? demand.requested(position) : null;
+        const count = rowCount(group.bodies);
+        let codes = createList<Verified>();
+        for (let i = count; i > 0; i -= 1) {
+            const id: BodyId = i === 1 ? group.instance : new Id<ClosureKey>(group.first + i - 2);
+            const evidence = new BodyEvidence(constants, this.facts.demand, this.facts.headers, id);
+            if (this.hidden.count() !== 0) this.conceal(rowAt(group.bodies, i - 1), evidence, request, demands);
+            let handover = new Handover(ownerOf(id), demands, threads, request);
+            const before = reports.findingCount();
+            const code = verify(popRow(group.bodies), this.effects, evidence, handover, reports);
+            if (reports.stopped() || !traced(before, request, reports)) return null;
+            if (code !== null) appendRow(codes, move(code));
+        }
+        return rowCount(codes) === count ? new GroupCode(move(codes)) : null;
+    }
+
+    // Declared functions that are used as values. No body builds them.
+    convert(constants: Arena<Constant>, demands: mut<Demands>): void {
+        // The questions about a function type do not depend on the body.
+        const evidence = new BodyEvidence(constants, this.facts.demand, this.facts.headers, null);
+        const conversions: borrow<List<Conversion>> = this.facts.demand.conversions;
+        for (let i: uint32 = 0; i < rowCount(conversions); i += 1) {
+            const row = rowAt(conversions, i);
+            convert(demands, evidence, row.target, row.type, row.site);
+        }
+    }
+}

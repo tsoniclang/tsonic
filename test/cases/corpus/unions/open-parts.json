@@ -1,0 +1,224 @@
+{
+  "rules": [
+    {
+      "rule": "an open type can become an arm of a union",
+      "cases": [
+        {
+          "name": "open-arm-1",
+          "source": [
+            "function opt<T>(v: owned<T>): T | null { return move(v); }",
+            "export function f(): int32 { return opt(int32(3)) ?? 0; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 3 }]
+        },
+        {
+          "name": "open-arm-2",
+          "source": [
+            "class B { m: int32; constructor(m: int32) { this.m = m; } }",
+            "class H<T extends ImplicitlyCopyable> { v: T | B; constructor(v: T | B) { this.v = v; } }",
+            "export function f(): int32 { let x = new H<int32>(1); return is<B>(x.v) ? 1 : 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY04", "at": "v", "start": 143, "end": 144, "related": [{ "at": "v: T | B", "start": 122, "end": 130 }] }
+          ]
+        },
+        {
+          "name": "open-arm-3",
+          "source": [
+            "function opt<T>(v: owned<T>): T | null { return move(v); }",
+            "export function f(): void {}"
+          ],
+          "library": true,
+          "accepted": ["f"]
+        },
+        {
+          "name": "open-arm-4",
+          "source": [
+            "class B { m: int32; constructor(m: int32) { this.m = m; } }",
+            "class H<T extends ImplicitlyCopyable> { v: T | B; constructor(v: owned<T | B>) { this.v = move(v); } }",
+            "export function f(): int32 { let x = new H<int32>(1); return is<B>(x.v) ? 1 : 2; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 2 }]
+        },
+        {
+          "name": "open-arm-5",
+          "source": [
+            "function opt<T>(v: owned<T>): T | null { return move(v); }",
+            "class V { n: borrow<int32, n>; constructor(n: int32) { this.n = n; } }",
+            "function mk<T>(v: owned<T>, x: int32): origins<V | T, x> { return new V(x); }",
+            "export function f(): int32 { const k: int32 = 3; const r = mk(true, k); return opt(int32(3)) ?? 0; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "return new V(x);", "start": 189, "end": 205, "related": [{ "at": "v: owned<T>", "start": 145, "end": 156 }] }
+          ]
+        },
+        {
+          "name": "open-arm-6",
+          "source": [
+            "class V { n: borrow<int32, n>; constructor(n: int32) { this.n = n; } }",
+            "function mk<T>(v: owned<T>, x: int32): origins<V | T, x> { return new V(x); }",
+            "export function f(): void { let r: V | boolean = true; { const k: int32 = 3; r = mk(true, k); } if (is<V>(r)) { const z = r.n; } }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "return new V(x);", "start": 130, "end": 146, "related": [{ "at": "v: owned<T>", "start": 86, "end": 97 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a changeable loan of a part of a union needs the whole value",
+      "cases": [
+        {
+          "name": "changeable-part-1",
+          "source": [
+            "class B { m: int32; constructor(m: int32) { this.m = m; } }",
+            "function set<T extends ImplicitlyCopyable>(x: mut<T>, to: T): void { x = to; }",
+            "function go<T extends ImplicitlyCopyable>(v: mut<T | B>, to: T): void { if (is<B>(v)) return; set(v, to); }",
+            "export function f(): void {}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS02", "at": "v", "start": 237, "end": 238, "related": [{ "at": "x: mut<T>", "start": 103, "end": 112 }] }
+          ]
+        },
+        {
+          "name": "changeable-part-2",
+          "source": [
+            "class B { m: int32; constructor(m: int32) { this.m = m; } }",
+            "function set(x: mut<int32 | string>): void {}",
+            "function go(v: mut<int32 | string | B>): void { if (is<B>(v)) return; set(v); }",
+            "export function f(): void {}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS02", "at": "v", "start": 180, "end": 181, "related": [{ "at": "x: mut<int32 | string>", "start": 73, "end": 95 }] }
+          ]
+        },
+        {
+          "name": "changeable-part-3",
+          "source": [
+            "class B { m: int32; constructor(m: int32) { this.m = m; } }",
+            "function set<T extends ImplicitlyCopyable>(x: mut<T>, to: T): void { x = copy(to); }",
+            "function go<T extends ImplicitlyCopyable>(v: mut<T | B>, to: T): void { if (is<B>(v)) return; set(v, to); }",
+            "export function f(): void {}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS02", "at": "v", "start": 243, "end": 244, "related": [{ "at": "x: mut<T>", "start": 103, "end": 112 }] }
+          ]
+        },
+        {
+          "name": "changeable-part-4",
+          "source": [
+            "class B { m: int32; constructor(m: int32) { this.m = m; } }",
+            "interface S { area(): int32; }",
+            "function set<T extends S>(x: mut<T>): void {}",
+            "function go<T extends S>(v: mut<T | B>): void { if (is<B>(v)) return; set(v); }",
+            "export function f(): void {}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS02", "at": "v", "start": 211, "end": 212, "related": [{ "at": "x: mut<T>", "start": 117, "end": 126 }] }
+          ]
+        },
+        {
+          "name": "changeable-part-5",
+          "source": [
+            "class A { n: int32; constructor() { this.n = 1; } }",
+            "class B { m: int32; constructor(m: int32) { this.m = m; } }",
+            "function set<T>(x: mut<T>): void {}",
+            "function go(v: mut<A | B>): void { if (is<B>(v)) return; set(v); }",
+            "export function f(): void {}"
+          ],
+          "library": true,
+          "accepted": ["f"]
+        },
+        {
+          "name": "changeable-part-6",
+          "source": [
+            "function set<T>(x: mut<T>): void {}",
+            "function go<T>(v: mut<T | null>): void { if (v === null) return; set(v); }",
+            "export function f(): void {}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS02", "at": "v", "start": 105, "end": 106, "related": [{ "at": "x: mut<T>", "start": 16, "end": 25 }] }
+          ]
+        },
+        {
+          "name": "changeable-part-7",
+          "source": [
+            "function set<T>(x: mut<T>): void {}",
+            "export function f(): void { let v: int32 | null = 3; if (v === null) return; set(v); }"
+          ],
+          "library": true,
+          "accepted": ["f"]
+        },
+        {
+          "name": "changeable-part-8",
+          "source": [
+            "function go<T extends ImplicitlyCopyable>(v: mut<T | null>, t: T): void { if (v === null) return; v = t; }",
+            "export function f(): void {}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "v = t", "start": 98, "end": 103, "related": [{ "at": "v: mut<T | null>", "start": 42, "end": 58 }] }
+          ]
+        },
+        {
+          "name": "changeable-part-9",
+          "source": [
+            "function go<T extends ImplicitlyCopyable>(v: mut<T | null>): void { if (v === null) return; const w: mut<T> = v; }",
+            "export function f(): void {}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS02", "at": "v", "start": 110, "end": 111, "related": [] }
+          ]
+        },
+        {
+          "name": "changeable-part-10",
+          "source": [
+            "interface S { go(this: mut<this>): void; }",
+            "function go<T extends S>(v: mut<T | null>): void { if (v === null) return; v.go(); }",
+            "export function f(): void {}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS02", "at": "v", "start": 118, "end": 119, "related": [{ "at": "this: mut<this>", "start": 17, "end": 32 }] }
+          ]
+        },
+        {
+          "name": "changeable-part-11",
+          "source": [
+            "class A { n: int32; constructor() { this.n = 1; } }",
+            "class B { m: int32; constructor() { this.m = 1; } }",
+            "export function f(v: mut<A | B | string>): void { if (is<B>(v)) return; const w: mut<A | string> = v; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS02", "at": "v", "start": 203, "end": 204, "related": [] }
+          ]
+        },
+        {
+          "name": "changeable-part-12",
+          "source": [
+            "class B { m: int32; constructor() { this.m = 1; } }",
+            "export function f<T>(v: mut<T | B>): mut<T, v> { if (is<B>(v)) for (; ;) {} return v; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS02", "at": "v", "start": 135, "end": 136, "related": [] }
+          ]
+        }
+      ]
+    }
+  ]
+}

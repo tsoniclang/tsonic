@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 // The build tool only serializes the selected files. The running compiler
 // chooses the module graph, representation, names and binding conventions.
-export function emit(api, {result, bridges, target, hostRoot}, provider) {
+export function emit(api, {result, entryRoots, target, hostRoot}, provider) {
     const program = api.checkedProgram(result);
     const evidence = api.nodeEvidence(provider.artifact, provider.dependencyClosure, provider.witness);
     const remaining = new Set(Object.keys(provider.platform));
@@ -18,18 +18,18 @@ export function emit(api, {result, bridges, target, hostRoot}, provider) {
         }
         bindings.push(item.binding);
     }
+    // A client has no compiler entry and uses only a part of the platform.
+    if (hostRoot === null) remaining.clear();
     if (target === null) for (const key of ["concat","decimal","binaryDigits","integerDigits"]) remaining.delete(key);
     if (remaining.size) throw Error("Unused platform operations " + [...remaining]);
-    const selections = [api.compilerSelection(program, hostRoot, "checkSource")];
-    if (target !== null) selections.push(api.compilerSelection(program, target, "emitJavaScript"));
     const selected = [];
     for (let i = 0, count = api.entryCount(result); i < count; ++i) {
-        for (const root of bridges) {
+        for (const root of entryRoots) {
             const entry = api.publicEntry(program, i, root);
             if (entry !== null) selected.push(entry);
         }
     }
-    const output = api.emitJavaScript(program, api.nodeOptions(selected, bindings, selections));
+    const output = api.emitJavaScript(program, api.nodeOptions(selected, bindings, []));
     if (output.diagnostic !== null) {
         const {code, message} = output.diagnostic;
         const site = api.diagnosticSite(output.diagnostic);

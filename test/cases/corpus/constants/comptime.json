@@ -1,0 +1,221 @@
+{
+  "rules": [
+    {
+      "rule": "an explicit scalar request has one selected core owner, argument and typed value, not a call entry",
+      "cases": [
+        {
+          "name": "explicit-scalar-request-has-one-1",
+          "source": "import {comptime as now, uint64} from \"tsonic/core\";export function width():uint64{return (now)(18446744073709551615);}export function main(): void {}",
+          "prelude": false,
+          "library": true,
+          "accepted": ["width", "main"],
+          "calls": [{ "call": "width", "gives": { "integer": "18446744073709551615" } }]
+        },
+        {
+          "name": "explicit-scalar-request-has-one-2",
+          "source": "const flag=comptime(true);export function main(): void {}",
+          "prelude": false,
+          "refused": [{ "code": "BIND04", "at": "comptime", "start": 11, "end": 19 }]
+        }
+      ]
+    },
+    {
+      "rule": "scalar requests preserve context, conversion, exact signed bits, and forward module dependencies",
+      "cases": [
+        {
+          "name": "scalar-requests-preserve-context-conversion",
+          "source": [
+            "const narrow:uint8=comptime(254+1);",
+            "const min:int32=comptime(-(2147483648));",
+            "const zero:float64=comptime(-0.0);",
+            "const label=comptime(ok ? \"present\" : \"absent\");",
+            "const nested=comptime(comptime(float32(3)) === float32(3));",
+            "const missing=comptime(null);",
+            "const ok:boolean=comptime(later);",
+            "const later=true;",
+            "export function value():int32{const x=1;const y=x+x;return comptime(y+y);}export function main(): void {}",
+            "export function readNarrow():uint8{return narrow;}",
+            "export function readMin():int32{return min;}",
+            "export function readZero():float64{return zero;}",
+            "export function readLabel():string{return label;}",
+            "export function readNested():boolean{return nested;}"
+          ],
+          "library": true,
+          "accepted": ["value", "main", "readNarrow", "readMin", "readZero", "readLabel", "readNested"],
+          "calls": [
+            { "call": "readNarrow", "gives": 255 },
+            { "call": "readMin", "gives": -2147483648 },
+            { "call": "readZero", "gives": { "float": "-0" } },
+            { "call": "readLabel", "gives": "present" },
+            { "call": "readNested", "gives": true },
+            { "call": "value", "gives": 4 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the spelling alone has no power and neither type parameters nor missing or extra inputs are accepted",
+      "cases": [
+        {
+          "name": "spelling-alone-has-no-power-1",
+          "source": "function comptime(x:boolean):boolean{return !x;}export function f():boolean{return comptime(true);}export function main(): void {}",
+          "library": true,
+          "accepted": ["f", "main"],
+          "calls": [{ "call": "f", "gives": false }]
+        },
+        {
+          "name": "spelling-alone-has-no-power-2",
+          "source": "const x=comptime();export function main(): void {}",
+          "refused": [
+            { "code": "CALL02", "at": "comptime()", "start": 8, "end": 18, "related": [{ "at": "comptime", "start": 8, "end": 16 }] }
+          ]
+        },
+        {
+          "name": "spelling-alone-has-no-power-3",
+          "source": "const x=comptime(1,2);export function main(): void {}",
+          "refused": [
+            { "code": "CALL02", "at": "comptime(1,2)", "start": 8, "end": 21, "related": [{ "at": "comptime", "start": 8, "end": 16 }] }
+          ]
+        },
+        {
+          "name": "spelling-alone-has-no-power-4",
+          "source": "const x=comptime<int32>(1);export function main(): void {}",
+          "refused": [
+            { "code": "SIG03", "at": "<int32>", "start": 16, "end": 23, "related": [{ "at": "comptime", "start": 8, "end": 16 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "immutable statically known input is not an invitation to run an arbitrary earlier initializer",
+      "cases": [
+        {
+          "name": "immutable-statically-known-input-not-1",
+          "source": "function f(input:boolean):boolean{return comptime(input);}export function main(): void {}",
+          "refused": [
+            { "code": "CONST03", "at": "comptime(input)", "start": 41, "end": 56, "related": [{ "at": "input", "start": 50, "end": 55 }] }
+          ]
+        },
+        {
+          "name": "immutable-statically-known-input-not-2",
+          "source": "function f(input:boolean):boolean{let x=true;return comptime(x);}export function main(): void {}",
+          "refused": [
+            { "code": "CONST03", "at": "comptime(x)", "start": 52, "end": 63, "related": [{ "at": "x", "start": 61, "end": 62 }] }
+          ]
+        },
+        {
+          "name": "immutable-statically-known-input-not-3",
+          "source": "function f(input:boolean):boolean{const x=true||input;return comptime(x);}export function main(): void {}",
+          "refused": [
+            { "code": "CONST03", "at": "comptime(x)", "start": 61, "end": 72, "related": [{ "at": "input", "start": 48, "end": 53 }] }
+          ]
+        },
+        {
+          "name": "immutable-statically-known-input-not-4",
+          "source": "function f(input:boolean):boolean{const x=true||input;if(x){}return comptime(x);}export function main(): void {}",
+          "refused": [
+            { "code": "CONST03", "at": "comptime(x)", "start": 68, "end": 79, "related": [{ "at": "input", "start": 48, "end": 53 }] }
+          ]
+        },
+        {
+          "name": "immutable-statically-known-input-not-5",
+          "source": "function f(input:boolean):boolean{const x=1/0;return comptime(x===0);}export function main(): void {}",
+          "refused": [
+            { "code": "CONST03", "at": "comptime(x===0)", "start": 53, "end": 68, "related": [{ "at": "1/0", "start": 42, "end": 45 }] }
+          ]
+        },
+        {
+          "name": "immutable-statically-known-input-not-6",
+          "source": "function f(input:boolean):boolean{const x=1/0;if(x===0){}return comptime(x===0);}export function main(): void {}",
+          "refused": [
+            { "code": "CONST03", "at": "comptime(x===0)", "start": 64, "end": 79, "related": [{ "at": "1/0", "start": 42, "end": 45 }] }
+          ]
+        },
+        {
+          "name": "immutable-statically-known-input-not-7",
+          "source": "function f():int32{if(comptime(true||1/0===0))return 7;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "immutable-statically-known-input-not-8",
+          "source": "const a=comptime(true||missing);export function main(): void {}",
+          "refused": [{ "code": "BIND04", "at": "missing", "start": 23, "end": 30 }]
+        },
+        {
+          "name": "immutable-statically-known-input-not-9",
+          "source": "const a=comptime(false&&1);export function main(): void {}",
+          "refused": [{ "code": "BODY03", "at": "1", "start": 24, "end": 25 }]
+        },
+        {
+          "name": "immutable-statically-known-input-not-10",
+          "source": "function f(x:int32):int32{return x<<comptime(31+1);}export function main(): void {}",
+          "refused": [
+            { "code": "NUM04", "at": "comptime(31+1)", "start": 36, "end": 50, "related": [{ "at": "x", "start": 33, "end": 34 }] }
+          ]
+        },
+        {
+          "name": "immutable-statically-known-input-not-11",
+          "source": "const a=comptime(1<<32);export function main(): void {}",
+          "refused": [{ "code": "NUM04", "at": "32", "start": 20, "end": 22, "related": [{ "at": "1", "start": 17, "end": 18 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "requests have their own failure boundary, including under an unchosen runtime branch",
+      "cases": [
+        {
+          "name": "requests-have-their-own-failure-1",
+          "source": "const fault=true||comptime(1/0===0);export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "comptime(1/0===0)", "start": 18, "end": 35, "actual": "ZeroDivisor", "related": [{ "at": "1/0", "start": 27, "end": 30 }] }
+          ]
+        },
+        {
+          "name": "requests-have-their-own-failure-2",
+          "source": "function f():boolean{return true||comptime(1/0===0);}export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "comptime(1/0===0)", "start": 34, "end": 51, "actual": "ZeroDivisor", "related": [{ "at": "1/0", "start": 43, "end": 46 }] }
+          ]
+        },
+        {
+          "name": "requests-have-their-own-failure-3",
+          "source": "const bad=comptime(checked(int8(127)+1));export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "bad", "start": 6, "end": 9, "related": [{ "at": "int8(127)+1", "start": 27, "end": 38 }] }
+          ]
+        },
+        {
+          "name": "requests-have-their-own-failure-4",
+          "source": "const bad:int32=comptime(bad);export function main(): void {}",
+          "refused": [{ "code": "CONST02", "at": "bad", "start": 6, "end": 9, "related": [{ "at": "bad", "start": 25, "end": 28 }] }]
+        },
+        {
+          "name": "requests-have-their-own-failure-5",
+          "source": "const x:int32=missing;function f():int32{return comptime(x);}export function main(): void {}",
+          "refused": [{ "code": "BIND04", "at": "missing", "start": 14, "end": 21 }]
+        },
+        {
+          "name": "requests-have-their-own-failure-6",
+          "source": "const x:int32=7/0;function f():int32{return comptime(x);}export function main(): void {}",
+          "refused": [{ "code": "CONST04", "at": "x", "start": 6, "end": 7, "related": [{ "at": "7/0", "start": 14, "end": 17 }] }]
+        },
+        {
+          "name": "requests-have-their-own-failure-7",
+          "source": "const x:int32=false;function f():int32{return comptime(x);}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "false", "start": 14, "end": 19, "related": [{ "at": "int32", "start": 8, "end": 13 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "explicit requests stop at the actual charged operand and cannot become a runtime expression",
+      "cases": [
+        {
+          "name": "explicit-requests-stop-at-actual",
+          "source": "function value():int32{return comptime(1+2);}export function main(): void {}",
+          "cuts": ["evaluationSteps", "evaluationFrames", "evaluationBytes"],
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

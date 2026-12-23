@@ -1,16 +1,32 @@
-import { chargeRelation } from "../model/charges.js";
-import { kindAbsence, kindBoolean, kindFin, kindNever, kindNominal, kindShared, kindString, kindUnion, kindVariable,
-    kindVoid, kindWeak } from "../model/type-kinds.js";
-import { grantsTransfer, type CopyRequirement } from "../model/core.js";
-import type { TypeId } from "../model/ids.js";
-import type { Reports } from "../model/issues.js";
-import type { Span } from "../model/span.js";
-import type { mut, uint32 } from "../platform/core.js";
-import { TypeList } from "./type-rows.js";
 import type { Types } from "./formation.js";
+import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { IdList } from "../base/id-list.js";
+import { chargeRelation } from "../diagnostics/dimensions.js";
+import { kindAbsence, kindBoolean, kindFin, kindNever, kindNominal, kindShared, kindString, kindUnion, kindVariable,
+    kindVoid, kindWeak } from "./domains.js";
+import { type TransferCapability, copyable, implicitlyCopyable } from "../names/standard.js";
+import { type TypeId, type TypeRow } from "./type-rows.js";
+import type { Reports } from "../diagnostics/reports.js";
+import type { Span } from "../source/span.js";
+
+export class CopyRequirement implements ImplicitlyCopyable {
+    readonly grant: TransferCapability;
+
+    constructor(grant: TransferCapability) {
+        if (grant.moveOnly()) throw new Error("Expected copy capability");
+        this.grant = grant;
+    }
+}
+
+export const explicitCopy = new CopyRequirement(copyable);
+export const implicitCopy = new CopyRequirement(implicitlyCopyable);
+
+export function grantsTransfer(offered: TransferCapability | null, required: TransferCapability): boolean {
+    return offered !== null && (required.moveOnly() || offered.implicit() || offered.same(required));
+}
 
 export function accepts(types: Types, expected: TypeId, actual: TypeId, reports: mut<Reports>, site: Span): boolean {
-    if (expected.index() === actual.index() || types.kind(actual).same(kindNever)) return true;
+    if (expected.position === actual.position || types.kind(actual).same(kindNever)) return true;
     if (!types.kind(expected).same(kindUnion)) return false;
     const total = types.alternativeCount(expected);
     const union = types.kind(actual).same(kindUnion);
@@ -20,8 +36,8 @@ export function accepts(types: Types, expected: TypeId, actual: TypeId, reports:
     let next: uint32 = 0;
     for (let index: uint32 = 0; index < count; index += 1) {
         const arm = union ? types.alternative(actual, index) : actual;
-        while (next < total && types.alternative(expected, next).index() < arm.index()) next += 1;
-        if (next === total || types.alternative(expected, next).index() !== arm.index()) return false;
+        while (next < total && types.alternative(expected, next).position < arm.position) next += 1;
+        if (next === total || types.alternative(expected, next).position !== arm.position) return false;
         next += 1;
     }
     return true;
@@ -30,9 +46,9 @@ export function accepts(types: Types, expected: TypeId, actual: TypeId, reports:
 export function joinAbsence(types: mut<Types>, left: TypeId, right: TypeId,
     reports: mut<Reports>, site: Span): TypeId | null {
     if (reports.stopped()) return null;
-    if (reports.stopped() || types.kind(left).same(kindVoid) || types.kind(right).same(kindVoid)) return null;
+    if (types.kind(left).same(kindVoid) || types.kind(right).same(kindVoid)) return null;
     if (!types.kind(left).same(kindAbsence) && !types.kind(right).same(kindAbsence)) return null;
-    let pair = new TypeList();
+    let pair = new IdList<TypeRow>();
     pair.append(left);
     pair.append(right);
     return types.union(pair, reports, site);

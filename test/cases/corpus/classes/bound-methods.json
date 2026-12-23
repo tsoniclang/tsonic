@@ -1,0 +1,211 @@
+{
+  "rules": [
+    {
+      "rule": "a generic requirement uses the proving head and fulfills the same occurrence at both receivers",
+      "cases": [
+        {
+          "name": "generic-requirement-uses-proving-head-1",
+          "source": [
+            "interface Mark<T> {}",
+            "class Sample implements Mark<int32> {}",
+            "interface Mapper<T> { apply<U extends Mark<T>>(value: U): void; }",
+            "class First implements Mapper<int32>, Mapper<string> {",
+            "    apply<Item>(sample:Item): void {}",
+            "}",
+            "class Second implements Mapper<string>, Mapper<int32> {",
+            "    apply<Other>(sample:Other): void {}",
+            "}",
+            "function invoke<X extends Mapper<string>&Mapper<int32>>(mapper:X, value:Sample): void {",
+            "    mapper.apply(value);",
+            "}",
+            "function run(first:First, second:Second, sample:Sample): void {",
+            "    invoke(first, sample);",
+            "    invoke(second, sample);",
+            "}export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "generic-requirement-uses-proving-head-2",
+          "source": [
+            "interface Mark<T> {}",
+            "class Sample implements Mark<int32> {}",
+            "interface Mapper<T> { apply<U extends Mark<T>>(value: U): void; }",
+            "class First implements Mapper<int32>, Mapper<string> {",
+            "    apply<Item>(sample:Item): void {}",
+            "}",
+            "class Second implements Mapper<string>, Mapper<int32> {",
+            "    apply<Other>(sample:Other): void {}",
+            "}",
+            "function invoke<X extends Mapper<int32>&Mapper<string>>(mapper:X, value:Sample): void {",
+            "    mapper.apply(value);",
+            "}",
+            "function run(first:First, second:Second, sample:Sample): void {",
+            "    invoke(first, sample);",
+            "    invoke(second, sample);",
+            "}export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "equivalent successes count once; no proof and missing outer claim still fail",
+      "cases": [
+        {
+          "name": "equivalent-successes-count-once-no-1",
+          "source": [
+            "interface Mark<T> {}",
+            "class Sample implements Mark<int32>, Mark<string> {}",
+            "interface Mapper<T> { apply<U extends Mark<T>>(value: U): void; }",
+            "class First implements Mapper<int32>, Mapper<string> {",
+            "    apply<Item>(sample:Item): void {}",
+            "}",
+            "class Second implements Mapper<string>, Mapper<int32> {",
+            "    apply<Other>(sample:Other): void {}",
+            "}",
+            "function invoke<X extends Mapper<string>&Mapper<int32>>(mapper:X, value:Sample): void {",
+            "    mapper.apply(value);",
+            "}",
+            "function run(first:First, second:Second, sample:Sample): void {",
+            "    invoke(first, sample);",
+            "    invoke(second, sample);",
+            "}export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "equivalent-successes-count-once-no-2",
+          "source": [
+            "interface Mark<T> {}",
+            "class Sample  {}",
+            "interface Mapper<T> { apply<U extends Mark<T>>(value: U): void; }",
+            "class First implements Mapper<int32>, Mapper<string> {",
+            "    apply<Item>(sample:Item): void {}",
+            "}",
+            "class Second implements Mapper<string>, Mapper<int32> {",
+            "    apply<Other>(sample:Other): void {}",
+            "}",
+            "function invoke<X extends Mapper<string>&Mapper<int32>>(mapper:X, value:Sample): void {",
+            "    mapper.apply(value);",
+            "}",
+            "function run(first:First, second:Second, sample:Sample): void {",
+            "    invoke(first, sample);",
+            "    invoke(second, sample);",
+            "}export function main(): void {}"
+          ],
+          "refused": [{ "code": "BOUND01", "at": "value", "start": 402, "end": 407, "related": [{ "at": "Mark", "start": 76, "end": 80 }] }]
+        },
+        {
+          "name": "equivalent-successes-count-once-no-3",
+          "source": [
+            "interface Mark<T> {}",
+            "class Sample implements Mark<int32> {}",
+            "interface Mapper<T> { apply<U extends Mark<T>>(value: U): void; }",
+            "class First implements Mapper<int32> {",
+            "    apply<Item>(sample:Item): void {}",
+            "}",
+            "class Second implements Mapper<string>, Mapper<int32> {",
+            "    apply<Other>(sample:Other): void {}",
+            "}",
+            "function invoke<X extends Mapper<string>&Mapper<int32>>(mapper:X, value:Sample): void {",
+            "    mapper.apply(value);",
+            "}",
+            "function run(first:First, second:Second, sample:Sample): void {",
+            "    invoke(first, sample);",
+            "    invoke(second, sample);",
+            "}export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BOUND01", "at": "first", "start": 493, "end": 498, "related": [{ "at": "Mapper", "start": 329, "end": 335 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "distinct requirement declarations or projected signatures never merge by equal concrete type",
+      "cases": [
+        {
+          "name": "distinct-requirement-declarations-projected-signatures-1",
+          "source": "interface A{f<V>(value:V):void;}interface B{f<W>(other:W):void;}function use<X extends A&B>(item:X):void{item.f(true);}export function main(): void {}",
+          "refused": [
+            { "code": "CALL04", "at": "item.f(true)", "start": 105, "end": 117, "related": [{ "at": "f", "start": 44, "end": 45 }] }
+          ]
+        },
+        {
+          "name": "distinct-requirement-declarations-projected-signatures-2",
+          "source": "interface A{f<V>(value:V):void;}interface B{f<W>(other:W):void;}function use<X extends B&A>(item:X):void{item.f(true);}export function main(): void {}",
+          "refused": [
+            { "code": "CALL04", "at": "item.f(true)", "start": 105, "end": 117, "related": [{ "at": "f", "start": 12, "end": 13 }] }
+          ]
+        },
+        {
+          "name": "distinct-requirement-declarations-projected-signatures-3",
+          "source": "interface Mapper<T>{f<V>(value:V,other:T):void;}function use<X extends Mapper<int8>&Mapper<uint8>>(item:X):void{item.f(true,1);}export function main(): void {}",
+          "refused": [
+            { "code": "CALL04", "at": "item.f(true,1)", "start": 112, "end": 126, "related": [{ "at": "f", "start": 20, "end": 21 }] }
+          ]
+        },
+        {
+          "name": "distinct-requirement-declarations-projected-signatures-4",
+          "source": "interface Mapper<T>{f<V>(value:V,other:T):void;}function use<X extends Mapper<uint8>&Mapper<int8>>(item:X):void{item.f(true,1);}export function main(): void {}",
+          "refused": [
+            { "code": "CALL04", "at": "item.f(true,1)", "start": 112, "end": 126, "related": [{ "at": "f", "start": 20, "end": 21 }] }
+          ]
+        },
+        {
+          "name": "distinct-requirement-declarations-projected-signatures-5",
+          "source": "type Input<T>=T;interface Mapper<T>{apply<F extends typefn<1>>(value:F<T>):void;}function use<X extends Mapper<int32>&Mapper<string>>(item:X):void{item.apply<Input>(1);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "distinct-requirement-declarations-projected-signatures-6",
+          "source": "type Input<T>=int32;interface Mapper<T>{apply<F extends typefn<1>>(value:F<T>):void;}function use<X extends Mapper<int32>&Mapper<string>>(item:X):void{item.apply<Input>(1);}export function main(): void {}",
+          "refused": [
+            { "code": "CALL04", "at": "item.apply<Input>(1)", "start": 151, "end": 171, "related": [{ "at": "apply", "start": 40, "end": 45 }] }
+          ]
+        },
+        {
+          "name": "distinct-requirement-declarations-projected-signatures-7",
+          "source": "type Input<T>=T;interface Mapper<T>{apply<F extends typefn<1>>(value:F<T>):void;}function use<X extends Mapper<string>&Mapper<int32>>(item:X):void{item.apply<Input>(1);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "distinct-requirement-declarations-projected-signatures-8",
+          "source": "type Input<T>=int32;interface Mapper<T>{apply<F extends typefn<1>>(value:F<T>):void;}function use<X extends Mapper<string>&Mapper<int32>>(item:X):void{item.apply<Input>(1);}export function main(): void {}",
+          "refused": [
+            { "code": "CALL04", "at": "item.apply<Input>(1)", "start": 151, "end": 171, "related": [{ "at": "apply", "start": 40, "end": 45 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "every work refusal while finding a later proof withholds the entire checked program",
+      "cases": [
+        {
+          "name": "work-refusal-while-finding-later",
+          "source": [
+            "interface Mark<T> {}",
+            "class Sample implements Mark<int32> {}",
+            "interface Mapper<T> { apply<U extends Mark<T>>(value: U): void; }",
+            "class First implements Mapper<int32>, Mapper<string> {",
+            "    apply<Item>(sample:Item): void {}",
+            "}",
+            "class Second implements Mapper<string>, Mapper<int32> {",
+            "    apply<Other>(sample:Other): void {}",
+            "}",
+            "function invoke<X extends Mapper<string>&Mapper<int32>>(mapper:X, value:Sample): void {",
+            "    mapper.apply(value);",
+            "}",
+            "function run(first:First, second:Second, sample:Sample): void {",
+            "    invoke(first, sample);",
+            "    invoke(second, sample);",
+            "}export function main(): void {}"
+          ],
+          "cuts": ["work"],
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

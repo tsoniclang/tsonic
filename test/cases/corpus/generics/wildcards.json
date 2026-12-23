@@ -1,0 +1,192 @@
+{
+  "rules": [
+    {
+      "rule": "the selected pattern has a typed wildcard, never a binding, payload, or runtime argument",
+      "cases": [
+        {
+          "name": "selected-pattern-has-typed-wildcard",
+          "source": "class Pair<A,B>{} function label(value:Pair<int32,string>|Pair<int32,boolean>|Pair<int64,boolean>):boolean{return is<Pair<int32,_>>(value);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "arms-that-a-wildcard-matches",
+          "source": [
+            "class Pair<A,B>{}",
+            "function label(value:Pair<int32,string>|Pair<int32,boolean>|Pair<int64,boolean>):int32{if(is<Pair<int32,string>>(value))return 1;if(is<Pair<int32,_>>(value))return 2;return 3;}",
+            "export function run():int32{return label(new Pair<int32,string>())*100+label(new Pair<int32,boolean>())*10+label(new Pair<int64,boolean>());}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 123 }]
+        }
+      ]
+    },
+    {
+      "rule": "overlapping nested patterns match declaration identity once and never distribute an argument union",
+      "cases": [
+        {
+          "name": "overlapping-nested-patterns-match-declaration-1",
+          "source": "class Pair<A,B>{} class Other<A,B>{}type AnyLeft<T>=Pair<T,boolean>;function label(value:Pair<Pair<int32,string>,boolean>|Pair<Pair<int32|boolean,string>,boolean>|Other<Pair<int32,string>,boolean>):boolean{return is<AnyLeft<Pair<int32,_>>>(value);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "overlapping-nested-patterns-match-declaration-2",
+          "source": "class Pair<A,B>{} class Other<A,B>{}type AnyLeft<T>=Pair<T,boolean>;function label(value:Pair<Pair<int32,string>,boolean>|Pair<Pair<int32|boolean,string>,boolean>|Other<Pair<int32,string>,boolean>):boolean{return is<AnyLeft<Pair<int32,_>>|Pair<_,boolean>|Pair<Pair<_,_>,_>>(value);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "overlapping-nested-patterns-match-declaration-3",
+          "source": "class Pair<A,B>{} function label(value:Pair<int32,string>|Pair<int32,boolean>|Pair<int64,boolean>):boolean{return is<Pair<int32|string,_>>(value);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "nested-wildcard",
+          "source": [
+            "class Pair<A,B>{}",
+            "class Other<A,B>{}",
+            "type AnyLeft<T>=Pair<T,boolean>;",
+            "function label(value:Pair<Pair<int32,string>,boolean>|Pair<Pair<int32|boolean,string>,boolean>|Other<Pair<int32,string>,boolean>):boolean{return is<AnyLeft<Pair<int32,_>>>(value);}",
+            "export function first():boolean{return label(new Pair<Pair<int32,string>,boolean>());}",
+            "export function second():boolean{return label(new Pair<Pair<int32|boolean,string>,boolean>());}",
+            "export function third():boolean{return label(new Other<Pair<int32,string>,boolean>());}"
+          ],
+          "library": true,
+          "accepted": ["first", "second", "third"],
+          "calls": [
+            { "call": "first", "gives": true },
+            { "call": "second", "gives": false },
+            { "call": "third", "gives": false }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the original pattern changes the next read, including inside an open template",
+      "cases": [
+        {
+          "name": "original-pattern-changes-next-read-1",
+          "source": "class Pair<A,B>{} function label(value:Pair<int32,string>|Pair<int32,boolean>|Pair<int64,boolean>):int32{if(is<Pair<int32,string>>(value))return 1;if(is<Pair<int32,_>>(value))return 2;return 3;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "original-pattern-changes-next-read-2",
+          "source": "class Pair<A,B>{} function f<T>(x:Pair<T,boolean>):void{if(is<Pair<_,boolean>>(x))return;}export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "recognition follows the resolved operation through an import, grouping and lexical shadowing",
+      "cases": [
+        {
+          "name": "recognition-follows-resolved-operation-through-1",
+          "source": "import {is as match} from \"tsonic/core\"; class Pair<A,B>{} type _=string;function check(value:Pair<boolean,string>):boolean{return (match)<Pair<_,_>>(value);}function ordinary(value:_):string{return value;}export function main(): void {}",
+          "prelude": false,
+          "accepted": true
+        },
+        {
+          "name": "recognition-follows-resolved-operation-through-2",
+          "source": "class Pair<A,B>{} function bad():void{const is=main;is<Pair<_,string>>();}export function main(): void {}",
+          "refused": [
+            { "code": "BIND02", "at": "_", "start": 60, "end": 61, "related": [] }
+          ]
+        },
+        {
+          "name": "recognition-follows-resolved-operation-through-3",
+          "source": "class Pair<A,B>{} function is():void{}function bad():void{is<Pair<_,string>>();}export function main(): void {}",
+          "refused": [
+            { "code": "BIND02", "at": "_", "start": 66, "end": 67, "related": [] }
+          ]
+        },
+        {
+          "name": "recognition-follows-resolved-operation-through-4",
+          "source": "class Pair<A,B>{} function bad(is:()=>void):void{is<Pair<_,string>>();}export function main(): void {}",
+          "refused": [
+            { "code": "BIND02", "at": "_", "start": 57, "end": 58, "related": [] }
+          ]
+        },
+        {
+          "name": "recognition-follows-resolved-operation-through-5",
+          "source": "class Pair<A,B>{} type Bad=Pair<_,string>;export function main(): void {}",
+          "refused": [{ "code": "BIND02", "at": "_", "start": 32, "end": 33 }]
+        }
+      ]
+    },
+    {
+      "rule": "a wildcard occupies one argument of a resolved nominal application, not a constructor invocation or a callable",
+      "cases": [
+        {
+          "name": "wildcard-occupies-one-argument-resolved-1",
+          "source": "class Pair<A,B>{} type Id<T>=T;type Callback<T>=(x:T)=>boolean;type Apply<F extends typefn<1>>=F<boolean>;function bad():void{is<_>(true);}export function main(): void {}",
+          "refused": [{ "code": "SIG10", "at": "_", "start": 129, "end": 130 }]
+        },
+        {
+          "name": "wildcard-occupies-one-argument-resolved-2",
+          "source": "class Pair<A,B>{} type Id<T>=T;type Callback<T>=(x:T)=>boolean;type Apply<F extends typefn<1>>=F<boolean>;function bad():void{is<_|boolean>(true);}export function main(): void {}",
+          "refused": [{ "code": "SIG10", "at": "_", "start": 129, "end": 130 }]
+        },
+        {
+          "name": "wildcard-occupies-one-argument-resolved-3",
+          "source": "class Pair<A,B>{} type Id<T>=T;type Callback<T>=(x:T)=>boolean;type Apply<F extends typefn<1>>=F<boolean>;function bad():void{is<Pair<_<string>,_>>(true);}export function main(): void {}",
+          "refused": [{ "code": "SIG10", "at": "_", "start": 134, "end": 135 }]
+        },
+        {
+          "name": "wildcard-occupies-one-argument-resolved-4",
+          "source": "class Pair<A,B>{} type Id<T>=T;type Callback<T>=(x:T)=>boolean;type Apply<F extends typefn<1>>=F<boolean>;function bad():void{is<Pair<_,_|boolean>>(true);}export function main(): void {}",
+          "refused": [{ "code": "SIG10", "at": "_", "start": 136, "end": 137 }]
+        },
+        {
+          "name": "wildcard-occupies-one-argument-resolved-5",
+          "source": "class Pair<A,B>{} type Id<T>=T;type Callback<T>=(x:T)=>boolean;type Apply<F extends typefn<1>>=F<boolean>;function bad():void{is<Callback<_>>(true);}export function main(): void {}",
+          "refused": [{ "code": "SIG10", "at": "Callback<_>", "start": 129, "end": 140 }]
+        },
+        {
+          "name": "wildcard-occupies-one-argument-resolved-6",
+          "source": "class Pair<A,B>{} type Id<T>=T;type Callback<T>=(x:T)=>boolean;type Apply<F extends typefn<1>>=F<boolean>;function bad():void{is<Id<_>>(true);}export function main(): void {}",
+          "refused": [{ "code": "SIG10", "at": "Id<_>", "start": 129, "end": 134 }]
+        },
+        {
+          "name": "wildcard-occupies-one-argument-resolved-7",
+          "source": "class Pair<A,B>{} type Id<T>=T;type Callback<T>=(x:T)=>boolean;type Apply<F extends typefn<1>>=F<boolean>;function bad():void{is<Apply<_>>(true);}export function main(): void {}",
+          "refused": [{ "code": "SIG10", "at": "Apply<_>", "start": 129, "end": 137 }]
+        },
+        {
+          "name": "wildcard-occupies-one-argument-resolved-8",
+          "source": "class Pair<A,B>{} type Id<T>=T;type Callback<T>=(x:T)=>boolean;type Apply<F extends typefn<1>>=F<boolean>;function bad():void{is<Pair<Callback<_>,_>>(true);}export function main(): void {}",
+          "refused": [{ "code": "SIG10", "at": "Pair<Callback<_>,_>", "start": 129, "end": 148 }]
+        },
+        {
+          "name": "wildcard-occupies-one-argument-resolved-9",
+          "source": "class Map<F extends typefn<1>>{}class Wrap<T>{}function label(value:Map<Wrap>):boolean{return is<Map<_>>(value);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "wildcard-occupies-one-argument-resolved-10",
+          "source": "class Pair<A,B>{} function bad():void{is<Pair<_>>(true);}export function main(): void {}",
+          "refused": [{ "code": "SIG03", "at": "Pair<_>", "start": 41, "end": 48, "related": [{ "at": "Pair", "start": 6, "end": 10 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "shared nested patterns traverse unique type pairs, not expanded alias trees",
+      "cases": [
+        {
+          "name": "shared-nested-patterns-traverse-unique",
+          "source": "class Pair<A,B>{} type Chain0<T>=Pair<T,T>;type Chain1<T>=Pair<Chain0<T>,Chain0<T>>;type Chain2<T>=Pair<Chain1<T>,Chain1<T>>;type Chain3<T>=Pair<Chain2<T>,Chain2<T>>;type Chain4<T>=Pair<Chain3<T>,Chain3<T>>;type Chain5<T>=Pair<Chain4<T>,Chain4<T>>;type Chain6<T>=Pair<Chain5<T>,Chain5<T>>;type Chain7<T>=Pair<Chain6<T>,Chain6<T>>;type Chain8<T>=Pair<Chain7<T>,Chain7<T>>;type Chain9<T>=Pair<Chain8<T>,Chain8<T>>;type Chain10<T>=Pair<Chain9<T>,Chain9<T>>;type Chain11<T>=Pair<Chain10<T>,Chain10<T>>;type Chain12<T>=Pair<Chain11<T>,Chain11<T>>;type Chain13<T>=Pair<Chain12<T>,Chain12<T>>;type Chain14<T>=Pair<Chain13<T>,Chain13<T>>;type Chain15<T>=Pair<Chain14<T>,Chain14<T>>;type Chain16<T>=Pair<Chain15<T>,Chain15<T>>;type Chain17<T>=Pair<Chain16<T>,Chain16<T>>;type Chain18<T>=Pair<Chain17<T>,Chain17<T>>;type Chain19<T>=Pair<Chain18<T>,Chain18<T>>;type Chain20<T>=Pair<Chain19<T>,Chain19<T>>;type Chain21<T>=Pair<Chain20<T>,Chain20<T>>;type Chain22<T>=Pair<Chain21<T>,Chain21<T>>;type Chain23<T>=Pair<Chain22<T>,Chain22<T>>;type Chain24<T>=Pair<Chain23<T>,Chain23<T>>;type Chain25<T>=Pair<Chain24<T>,Chain24<T>>;type Chain26<T>=Pair<Chain25<T>,Chain25<T>>;type Chain27<T>=Pair<Chain26<T>,Chain26<T>>;type Chain28<T>=Pair<Chain27<T>,Chain27<T>>;type Chain29<T>=Pair<Chain28<T>,Chain28<T>>;type Chain30<T>=Pair<Chain29<T>,Chain29<T>>;type Chain31<T>=Pair<Chain30<T>,Chain30<T>>;type Chain32<T>=Pair<Chain31<T>,Chain31<T>>;type Chain33<T>=Pair<Chain32<T>,Chain32<T>>;type Chain34<T>=Pair<Chain33<T>,Chain33<T>>;type Chain35<T>=Pair<Chain34<T>,Chain34<T>>;function valid(x:Chain35<int32>):boolean{return is<Chain35<_>>(x);}export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "all work prefixes through a wildcard alias and overlapping patterns withhold the program",
+      "cases": [
+        {
+          "name": "all-work-prefixes-through-wildcard",
+          "source": "class Pair<A,B>{} type Wrap<T>=Pair<T,T>;function test(value:Wrap<int32>|boolean):boolean{return is<Wrap<_>|Pair<_,int32>>(value);}export function main(): void {}",
+          "cuts": ["work"],
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

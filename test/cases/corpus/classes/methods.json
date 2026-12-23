@@ -1,0 +1,267 @@
+{
+  "rules": [
+    {
+      "rule": "the selected method has one receiver, not a hidden positional argument or a function value",
+      "cases": [
+        {
+          "name": "selected-method-has-one-receiver",
+          "source": [
+            "class Counter {",
+            "    private value:int32;",
+            "    constructor(x:int32){this.value=x;}",
+            "    private read(this:Counter, extra:int32):int32{return this.value+extra;}",
+            "    public valueOf():int32{return ((this.read))(2);}",
+            "    static build(x:int32):Counter{return new Counter(x);}",
+            "}export function main():void{Counter.build(3).valueOf();}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "receiver-and-argument",
+          "source": [
+            "class Counter{private value:int32;constructor(x:int32){this.value=x;}private read(this:Counter,extra:int32):int32{return this.value+extra;}public valueOf():int32{return((this.read))(2);}static build(x:int32):Counter{return new Counter(x);}}",
+            "export function run():int32{return Counter.build(3).valueOf();}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 5 }]
+        }
+      ]
+    },
+    {
+      "rule": "instance formals substitute the class parameter, not a sibling method's shadow or a static binder",
+      "cases": [
+        {
+          "name": "instance-formals-substitute-class-parameter-1",
+          "source": [
+            "class Box<T> {",
+            "        shadow<T>(v:T):void{}",
+            "        same(this:Box<T>, v:T):void{}",
+            "        static same(v:string):void{}",
+            "    }function via(b:Box<boolean>):void{(b).same(true);(Box).same('x');}export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "instance-formals-substitute-class-parameter-2",
+          "source": [
+            "class Box<T> {",
+            "        shadow<T>(v:T):void{}",
+            "        same(this:Box<T>, v:T):void{}",
+            "        static same(v:string):void{}",
+            "    }function via(b:Box<boolean>):void{(b).same('x');(Box).same('x');}export function main(): void {}"
+          ],
+          "refused": [{ "code": "CALL03", "at": "'x'", "start": 168, "end": 171, "related": [{ "at": "v:T", "start": 71, "end": 74 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "an ordinary callable field remains a value call and a method may observe a fully initialized receiver",
+      "cases": [
+        {
+          "name": "ordinary-callable-field-remains-value",
+          "source": [
+            "class Holder {",
+            "        step: () => void;",
+            "        constructor(){this.step=next; (this).run();}",
+            "        run():void{this.step();}",
+            "    } function next():void{}export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "method selection cannot escape visibility, receiver readiness, declaration identity or a read loan",
+      "cases": [
+        {
+          "name": "method-selection-cannot-escape-visibility-1",
+          "source": [
+            "class Counter {",
+            "    private value:int32;",
+            "    constructor(x:int32){this.value=x;}",
+            "    private read(this:Counter, extra:int32):int32{return this.value+extra;}",
+            "    public valueOf():int32{return ((this.read))(2);}",
+            "    static build(x:int32):Counter{return new Counter(x);}",
+            "}function f(c:Counter):void{c.read(1);}export function main(): void {}"
+          ],
+          "refused": [{ "code": "FIELD02", "at": "read", "start": 298, "end": 302, "related": [{ "at": "read", "start": 93, "end": 97 }] }]
+        },
+        {
+          "name": "method-selection-cannot-escape-visibility-2",
+          "source": [
+            "class Counter {",
+            "    private value:int32;",
+            "    constructor(x:int32){this.value=x;}",
+            "    private read(this:Counter, extra:int32):int32{return this.value+extra;}",
+            "    public valueOf():int32{return ((this.read))(2);}",
+            "    static build(x:int32):Counter{return new Counter(x);}",
+            "}function f(c:Counter):void{c.valueOf;}export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BODY05", "at": "valueOf", "start": 298, "end": 305, "related": [{ "at": "valueOf", "start": 168, "end": 175 }] }
+          ]
+        },
+        {
+          "name": "method-selection-cannot-escape-visibility-3",
+          "source": [
+            "class Counter {",
+            "    private value:int32;",
+            "    constructor(x:int32){this.value=x;}",
+            "    private read(this:Counter, extra:int32):int32{return this.value+extra;}",
+            "    public valueOf():int32{return ((this.read))(2);}",
+            "    static build(x:int32):Counter{return new Counter(x);}",
+            "}function f(c:Counter):void{c.build(1);}export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FIELD04", "at": "build", "start": 298, "end": 303, "related": [{ "at": "Counter", "start": 6, "end": 13 }] }
+          ]
+        },
+        {
+          "name": "method-selection-cannot-escape-visibility-4",
+          "source": [
+            "class Counter {",
+            "    private value:int32;",
+            "    constructor(x:int32){this.value=x;}",
+            "    private read(this:Counter, extra:int32):int32{return this.value+extra;}",
+            "    public valueOf():int32{return ((this.read))(2);}",
+            "    static build(x:int32):Counter{return new Counter(x);}",
+            "}function f():void{Counter.valueOf();}export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FIELD04", "at": "valueOf", "start": 295, "end": 302, "related": [{ "at": "Counter", "start": 6, "end": 13 }] }
+          ]
+        },
+        {
+          "name": "method-selection-cannot-escape-visibility-5",
+          "source": [
+            "class Counter {",
+            "    private value:int32;",
+            "    constructor(x:int32){this.value=x;}",
+            "    private read(this:Counter, extra:int32):int32{return this.value+extra;}",
+            "    public valueOf():int32{return ((this.read))(2);}",
+            "    static build(x:int32):Counter{return new Counter(x);}",
+            "}function f(c:Counter):void{c.valueOf(true);}export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CALL02", "at": "c.valueOf(true)", "start": 296, "end": 311, "related": [{ "at": "valueOf", "start": 168, "end": 175 }] }
+          ]
+        },
+        {
+          "name": "method-selection-cannot-escape-visibility-6",
+          "source": [
+            "class Counter {",
+            "    private value:int32;",
+            "    constructor(x:int32){this.value=x;}",
+            "    private read(this:Counter, extra:int32):int32{return this.value+extra;}",
+            "    public valueOf():int32{return ((this.read))(2);}",
+            "    static build(x:int32):Counter{return new Counter(x);}",
+            "}function f():void{Counter.build(false);}export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CALL03", "at": "false", "start": 301, "end": 306, "related": [{ "at": "x:int32", "start": 227, "end": 234 }] }
+          ]
+        },
+        {
+          "name": "method-selection-cannot-escape-visibility-7",
+          "source": "class A{} class B{use(this:A):void{}}export function main(): void {}",
+          "refused": [{ "code": "SIG07", "at": "this:A", "start": 22, "end": 28, "related": [{ "at": "B", "start": 16, "end": 17 }] }]
+        },
+        {
+          "name": "method-selection-cannot-escape-visibility-8",
+          "source": "class A<T>{use(this:A<string>):void{}}export function main(): void {}",
+          "refused": [{ "code": "SIG07", "at": "this:A<string>", "start": 15, "end": 29, "related": [{ "at": "A", "start": 6, "end": 7 }] }]
+        },
+        {
+          "name": "method-selection-cannot-escape-visibility-9",
+          "source": "class A{use():void{}use():void{}}export function main(): void {}",
+          "refused": [{ "code": "BIND01", "at": "use", "start": 20, "end": 23, "related": [{ "at": "use", "start": 8, "end": 11 }] }]
+        },
+        {
+          "name": "method-selection-cannot-escape-visibility-10",
+          "source": "class A{static use():void{this;}}export function main(): void {}",
+          "refused": [{ "code": "FIELD03", "at": "this", "start": 26, "end": 30 }]
+        },
+        {
+          "name": "method-selection-cannot-escape-visibility-11",
+          "source": "class A<T>{static use(x:T):void{}}export function main(): void {}",
+          "refused": [{ "code": "BIND02", "at": "T", "start": 24, "end": 25 }]
+        },
+        {
+          "name": "method-selection-cannot-escape-visibility-12",
+          "source": "class A{x:boolean;constructor(){this.f();this.x=true;} f():void{}}export function main(): void {}",
+          "refused": [{ "code": "FIELD03", "at": "this.f", "start": 32, "end": 38, "related": [{ "at": "f", "start": 55, "end": 56 }] }]
+        },
+        {
+          "name": "method-selection-cannot-escape-visibility-13",
+          "source": "class A{x:boolean;constructor(){this.x=true;} f():void{this.x=false;}}export function main(): void {}",
+          "refused": [{ "code": "FIELD06", "at": "this.x", "start": 55, "end": 61, "related": [{ "at": "x", "start": 8, "end": 9 }] }]
+        },
+        {
+          "name": "method-selection-cannot-escape-visibility-14",
+          "source": "class A{x:boolean;constructor(){(this).f();this.x=true;} f():void{}}export function main(): void {}",
+          "refused": [{ "code": "FIELD03", "at": "(this).f", "start": 32, "end": 40, "related": [{ "at": "f", "start": 57, "end": 58 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "named static operations require a value import even when a receiver annotation is visible",
+      "cases": [
+        {
+          "name": "named-static-operations-require-value-1",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "import {Counter as Meter} from \"./model.js\";function f(m:Meter):void{m.valueOf();Meter.build(1);}export function main(): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "model",
+              "logical": "model.ts",
+              "text": [
+                "export class Counter {",
+                "    private value:int32;",
+                "    constructor(x:int32){this.value=x;}",
+                "    private read(this:Counter, extra:int32):int32{return this.value+extra;}",
+                "    public valueOf():int32{return ((this.read))(2);}",
+                "    static build(x:int32):Counter{return new Counter(x);}",
+                "}"
+              ]
+            }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "named-static-operations-require-value-2",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "import type {Counter as Meter} from \"./model.js\";function f(m:Meter):void{m.valueOf();Meter.build(1);}export function main(): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "model",
+              "logical": "model.ts",
+              "text": [
+                "export class Counter {",
+                "    private value:int32;",
+                "    constructor(x:int32){this.value=x;}",
+                "    private read(this:Counter, extra:int32):int32{return this.value+extra;}",
+                "    public valueOf():int32{return ((this.read))(2);}",
+                "    static build(x:int32):Counter{return new Counter(x);}",
+                "}"
+              ]
+            }
+          ],
+          "refused": [{ "code": "LINK06", "at": "Meter", "start": 86, "end": 91, "related": [{ "at": "Meter", "start": 24, "end": 29 }] }]
+        }
+      ]
+    }
+  ]
+}

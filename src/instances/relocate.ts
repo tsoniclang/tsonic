@@ -1,0 +1,138 @@
+import { Id } from "../base/id.js";
+import { PairIndex } from "../base/pair-index.js";
+import { BuiltInTarget, EvaluationTarget, RequirementTarget, type Target, ValueTarget } from "../core/call.js";
+import { AbsentConstant, CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant, TextConstant } from "../core/constant.js";
+import { type BodyId, type ClosureId, ClosureKey, type DeliveryId, DeliveryKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey, type ModuleConstantId, ModuleConstantKey } from "../core/key.js";
+import type { Operand, Taken } from "../core/place.js";
+import { Error, is, type mut, type uint32 } from "../platform/core.js";
+import type { Types } from "../types/formation.js";
+import type { TypeId, TypeRow } from "../types/type-rows.js";
+import { Witnesses } from "./witnesses.js";
+import type { Range } from "./template.js";
+
+// A body uses contiguous constants. Only their offset changes. Calls and types may coalesce.
+export class Relocation {
+    types: PairIndex;
+    targets: PairIndex;
+    witnesses: Witnesses;
+    externals: PairIndex;
+    deliveries: PairIndex;
+    matches: PairIndex;
+    private answers: PairIndex;
+    private safe: PairIndex;
+    private readonly source: Range;
+    private readonly first: uint32;
+    private readonly closures: uint32;
+
+    // The instance gets constants from `first` and closures from `closures`.
+    constructor(source: Range, first: uint32, closures: uint32) {
+        this.source = source;
+        this.first = first;
+        this.closures = closures;
+        this.types = new PairIndex();
+        this.targets = new PairIndex();
+        this.witnesses = new Witnesses();
+        this.externals = new PairIndex();
+        this.deliveries = new PairIndex();
+        this.matches = new PairIndex();
+        this.answers = new PairIndex();
+        this.safe = new PairIndex();
+    }
+
+    prove(this: mut<Relocation>, position: uint32): void { this.safe.insert(position, 0, 0); }
+    fails(position: uint32, possible: boolean): boolean { return possible && this.safe.lookup(position, 0) === null; }
+
+    type(id: TypeId): TypeId {
+        const result = this.types.lookup(id.position, 0);
+        if (result === null) throw new Error("Missing type projection");
+        return new Id<TypeRow>(result);
+    }
+
+    // Each body numbers its own slots.
+    begin(this: mut<Relocation>): void { this.matches = new PairIndex(); }
+
+    instance(id: InstanceId): InstanceId {
+        const result = this.targets.lookup(id.position, 0);
+        if (result === null) throw new Error("Missing application projection");
+        return new Id<InstanceKey>(result);
+    }
+
+    external(id: ExternalId): ExternalId {
+        const result = this.externals.lookup(id.position, 0);
+        if (result === null) throw new Error("Missing external operation");
+        return new Id<ExternalKey>(result);
+    }
+
+    // Null if the value has the interface as its type already.
+    delivery(id: DeliveryId): DeliveryId | null {
+        const result = this.deliveries.lookup(id.position, 0);
+        return result === null ? null : new Id<DeliveryKey>(result);
+    }
+
+    // A declared function, with a body or without one.
+    declared(id: InstanceId | ExternalId): InstanceId | ExternalId {
+        return is<Id<InstanceKey>>(id) ? this.instance(id) : this.external(id);
+    }
+
+    supply(this: mut<Relocation>, target: EvaluationTarget, answer: ConstantId | ModuleConstantId): void {
+        if (is<Id<ModuleConstantKey>>(answer)) this.answers.insert(target.fragment.position, 1, answer.position);
+        else this.answers.insert(target.fragment.position, 0, answer.position);
+    }
+
+    answer(target: EvaluationTarget): ConstantId | ModuleConstantId {
+        const node = target.fragment.position;
+        const known = this.answers.lookup(node, 0);
+        if (known !== null) return new Id<Constant>(known);
+        const pending = this.answers.lookup(node, 1);
+        if (pending === null) throw new Error("Missing result of a required expression");
+        return new Id<ModuleConstantKey>(pending);
+    }
+
+    private constant(id: ConstantId): ConstantId {
+        const source = this.source.constants;
+        if (id.position < source.first || id.position - source.first >= source.count) {
+            throw new Error("Constant outside template");
+        }
+        return new Id<Constant>(this.first + (id.position - source.first));
+    }
+
+    private known(id: BodyId | ExternalId): BodyId | ExternalId {
+        if (is<Id<ClosureKey>>(id)) return this.closure(id);
+        return this.declared(id);
+    }
+
+    // The closures of a group stay together.
+    closure(id: ClosureId): ClosureId { return new Id<ClosureKey>(this.closures + (id.position - this.source.closures)); }
+
+    taken(value: Taken): Taken { return is<Id<Constant>>(value) ? this.constant(value) : value; }
+    operand(value: Operand): Operand { return is<Id<Constant>>(value) ? this.constant(value) : value; }
+
+    target(target: Target): Target {
+        if (is<Id<InstanceKey> | Id<ExternalKey>>(target)) return this.declared(target);
+        if (is<BuiltInTarget>(target)) return new BuiltInTarget(target.operation, this.type(target.type));
+        if (is<ValueTarget>(target)) {
+            const known = target.known;
+            return new ValueTarget(this.taken(target.callee), known === null ? null : this.known(known));
+        }
+        if (is<RequirementTarget>(target)) return this.witnesses.at(target);
+        if (is<EvaluationTarget>(target)) throw new Error("Unresolved open call");
+        return target;
+    }
+
+    value(types: Types, row: Constant): Constant {
+        if (is<StaticConstant>(row)) {
+            const term = this.type(row.term);
+            const type = this.type(row.type);
+            const domain = types.staticDomain(term);
+            if (domain === null || !domain.same(type) || types.open(term)) throw new Error("Unresolved static operand");
+            return new ScalarConstant(type, types.staticValue(term));
+        }
+        if (is<TextConstant>(row)) return row;
+        if (is<ScalarConstant>(row)) return new ScalarConstant(this.type(row.type), row.value);
+        if (is<AbsentConstant>(row)) return new AbsentConstant(this.type(row.type));
+        if (is<CallableConstant>(row)) {
+            return new CallableConstant(this.type(row.type), this.declared(row.target));
+        }
+        throw new Error("Aggregate constant requires an evaluation result");
+    }
+}

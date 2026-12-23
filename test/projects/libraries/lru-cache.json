@@ -1,0 +1,73 @@
+{
+  "rules": [
+    {
+      "rule": "reading an entry changes the key evicted on the next insertion",
+      "cases": [
+        {
+          "name": "capacity-two-lru-get-set-and-eviction",
+          "source": [
+            "class Entry implements ImplicitlyCopyable {",
+            "    readonly key: int32;",
+            "    readonly value: int32;",
+            "",
+            "    constructor(key: int32, value: int32) {",
+            "        this.key = key;",
+            "        this.value = value;",
+            "    }",
+            "}",
+            "",
+            "class Cache {",
+            "    first: Entry | null;",
+            "    second: Entry | null;",
+            "",
+            "    constructor() {",
+            "        this.first = null;",
+            "        this.second = null;",
+            "    }",
+            "",
+            "    get(this: mut<Cache>, key: int32): int32 | null {",
+            "        const first = this.first;",
+            "        if (first !== null && first.key === key) return first.value;",
+            "        const second = this.second;",
+            "        if (second === null || second.key !== key) return null;",
+            "        this.second = first;",
+            "        this.first = second;",
+            "        return second.value;",
+            "    }",
+            "",
+            "    set(this: mut<Cache>, key: int32, value: int32): void {",
+            "        const first = this.first;",
+            "        if (first !== null && first.key !== key) this.second = first;",
+            "        this.first = new Entry(key, value);",
+            "    }",
+            "}",
+            "",
+            "export function evict(a: int32, b: int32, c: int32, touch: boolean): int32 {",
+            "    let cache = new Cache();",
+            "    cache.set(0, a);",
+            "    cache.set(1, b);",
+            "    if (touch) {",
+            "        cache.get(0);",
+            "    }",
+            "    cache.set(2, c);",
+            "    const v0 = cache.get(0) ?? 0;",
+            "    const v1 = cache.get(1) ?? 0;",
+            "    const v2 = cache.get(2) ?? 0;",
+            "    return 100 * v0 + 10 * v1 + v2;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["evict"],
+          "calls": [
+            {"call": "evict", "with": [1, 2, 3, false], "gives": 23},
+            {"call": "evict", "with": [1, 2, 3, true], "gives": 103},
+            {"call": "evict", "with": [4, 5, 6, false], "gives": 56},
+            {"call": "evict", "with": [4, 5, 6, true], "gives": 406},
+            {"call": "evict", "with": [9, 8, 7, false], "gives": 87},
+            {"call": "evict", "with": [9, 8, 7, true], "gives": 907}
+          ]
+        }
+      ]
+    }
+  ]
+}

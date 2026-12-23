@@ -1,0 +1,79 @@
+import { roleArgument } from "../core/origin.js";
+import type { PrivateGroup } from "./private.js";
+import { Charge } from "../diagnostics/charge.js";
+import { issueCONST02, issueCONST03 } from "../diagnostics/codes.js";
+import { budgetEvaluationBytes, budgetEvaluationFrames, budgetEvaluationSteps } from "../diagnostics/dimensions.js";
+import { Finding } from "../diagnostics/finding.js";
+import { LimitIssue, Usage } from "../diagnostics/refusal.js";
+import type { Reports } from "../diagnostics/reports.js";
+import { Account, resourceFrames, resourceSteps, type Shortage } from "../evaluate/account.js";
+import { Machine } from "../evaluate/machine.js";
+import { Escaped, Prohibited, Refused, type Trail } from "../evaluate/outcome.js";
+import type { TrailId } from "../evaluate/value.js";
+import { is, move, type mut } from "../platform/core.js";
+import { appendRow, createList } from "../platform/list.js";
+import { requestWidth } from "../platform/input.js";
+import type { EvaluationLimits } from "../source/limits.js";
+import type { Span } from "../source/span.js";
+import type { Syntax } from "../syntax/tree.js";
+
+function usage(limits: EvaluationLimits, account: Account, shortage: Shortage): Usage {
+    const resource = shortage.resource;
+    if (resource.same(resourceSteps)) return new Usage(budgetEvaluationSteps, account.usedSteps(), limits.steps);
+    if (resource.same(resourceFrames)) return new Usage(budgetEvaluationFrames, account.usedFrames(), limits.frames);
+    return new Usage(budgetEvaluationBytes, account.usedBytes(), limits.bytes);
+}
+
+// Interpreter trails start with the failing operation. Source requests start with the outermost declaration.
+function charge(syntax: Syntax, site: Span, machine: Machine, id: TrailId | null): Charge {
+    let requests = createList<Span>();
+    if (id === null || machine.trail(id).count() === 0) return Charge.evaluation(site, move(requests), 0);
+    const trail = machine.trail(id);
+    appendRow(requests, site);
+    for (let i = trail.count(); i > 1; i -= 1) appendRow(requests, syntax.span(trail.at(i - 1).node));
+    return Charge.evaluation(syntax.span(trail.at(0).node), move(requests), trail.count());
+}
+
+export function failure(syntax: Syntax, site: Span, trail: Trail, result: Prohibited | Escaped | null): Finding {
+    const first = syntax.span(trail.at(trail.count() - 1).node);
+    let rest = createList<Span>();
+    for (let i = trail.count() - 1; i > 0; i -= 1) appendRow(rest, syntax.span(trail.at(i - 1).node));
+    if (is<Escaped>(result)) return Finding.fault(site, first, move(rest), result.fault.label);
+    return Finding.traced(result === null ? issueCONST02 : issueCONST03, site, first, move(rest));
+}
+
+// The missing runtime place is the cause. Its call has no frame yet.
+export function argumentFailure(inputs: PrivateGroup, syntax: Syntax, site: Span, machine: Machine, result: Prohibited): Finding | null {
+    if (result.trail === null) return null;
+    const trail = machine.trail(result.trail);
+    if (trail.count() !== 1) return null;
+    const place = trail.at(0);
+    if (!place.role.same(roleArgument)) return null;
+    const caller = inputs.caller(place.node);
+    if (caller === null) return null;
+    let rest = createList<Span>();
+    appendRow(rest, syntax.span(place.node));
+    return Finding.traced(issueCONST03, site, syntax.span(caller), move(rest));
+}
+
+export class Evaluations {
+    account: Account;
+    private readonly limits: EvaluationLimits;
+
+    constructor(limits: EvaluationLimits) {
+        this.limits = limits;
+        this.account = new Account(limits.steps, limits.frames, limits.bytes);
+    }
+
+    failed(syntax: Syntax, site: Span, machine: Machine, result: Escaped | Prohibited | Refused, reports: mut<Reports>): void {
+        if (is<Refused>(result)) {
+            const spent = usage(this.limits, this.account, result.shortage);
+            const where = charge(syntax, site, machine, result.trail);
+            reports.exhausted(LimitIssue.budget(move(spent), requestWidth(result.shortage.requested), move(where)));
+            return;
+        }
+        const id = is<Prohibited>(result) ? result.trail : result.trail;
+        if (id === null || machine.trail(id).count() === 0) reports.report(Finding.plain(issueCONST03, site, null));
+        else reports.report(failure(syntax, site, machine.trail(id), result));
+    }
+}

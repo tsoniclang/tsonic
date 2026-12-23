@@ -1,0 +1,46 @@
+{
+  "rules": [
+    {
+      "rule": "a conditional move rejects a later read and reinstallation is conditionally initialized",
+      "cases": [
+        {
+          "name": "conditional-move-rejects-later-read-1",
+          "source": "function readAfterMove(flag:boolean):int32{let value:int32=1;if(flag){const took=move(value);}return value;}export function main(): void {}",
+          "refused": [
+            { "code": "LOCAL01", "at": "value", "start": 101, "end": 106, "related": [{ "at": "value", "start": 47, "end": 52 }] }
+          ]
+        },
+        {
+          "name": "conditional-move-rejects-later-read-2",
+          "source": "export function restore(flag:boolean):int32{let value:int32=1;if(flag){const took=move(value);}value=2;return value;}export function main(): void {}",
+          "library": true,
+          "accepted": ["restore", "main"],
+          "calls": [
+            { "call": "restore", "with": [true], "gives": 2 },
+            { "call": "restore", "with": [false], "gives": 2 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "moves on both paths reinitialize and a consumed const scalar cannot be read",
+      "cases": [
+        {
+          "name": "moves-on-both-paths-reinitialize-1",
+          "source": "export function both(flag:boolean):int32{let value:int32=1;if(flag){const first=move(value);}else{const second=move(value);}value=2;return value;}export function main(): void {}",
+          "library": true,
+          "accepted": ["both", "main"],
+          "calls": [
+            { "call": "both", "with": [true], "gives": 2 },
+            { "call": "both", "with": [false], "gives": 2 }
+          ]
+        },
+        {
+          "name": "moves-on-both-paths-reinitialize-2",
+          "source": "function scalar():int32{const value:int32=1;const taken=move(value);return value;}export function main(): void {}",
+          "refused": [{ "code": "LOCAL01", "at": "value", "start": 75, "end": 80, "related": [{ "at": "value", "start": 30, "end": 35 }] }]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+# 4. Unions and fixed arrays
+
+[Design index](README.md) · [Core and Program](00-core-and-program.md) · [Places and transfers](03-ownership.md)
+
+The same storage can be seen as a union or as the arm that a test established. A write can change the active arm. The source, verifier and backends must agree on what is being changed.
+
+## 1. Files
+
+| File | Owns | Excludes |
+| --- | --- | --- |
+| typing/application | Finish a selected call or intrinsic after evaluating its inputs, including the choice of each grant | Finding the target |
+| typing/tasks | Pending requests and continuations for the shared expression stack | Selection rules |
+| typing/paths | Stable source places mapped to regions, root and projection types | Which paths are reachable |
+| typing/narrowing | Arm facts, forks, invalidation, loop inputs and continuing exits | Loans, moves and cleanup |
+| typing/patterns | Selection of a type test, presence check and matched alternatives | Union normalization |
+| typing/coalesce | Selected type and grants for the present and absent cases | Evaluation order |
+| typing/arrays | Fixed extents, construction, subscripts and Fin checks | Runtime representation |
+| lowering/tasks | Pending evaluations, projections, branch destinations and incoming values | Choosing which expression to evaluate next |
+| lowering/unions | Test, payload step and widening | Selection of a source arm |
+| lowering/coalesce | Single evaluation and conditional result of coalescing | Type inference |
+| lowering/pins | Hold the parent of a computed destination or an array during evaluation of an operand | Deciding whether an access conflicts |
+| lowering/arrays | Creation, index snapshot, bound and element step | Proof of bounds |
+| program/targets | Read-only target queries during lowering for a reserved instance | Discovery of new instances |
+
+Extend the typed rows in `typing/expressions`, statement walk in `typing/check`, shared expression stack in `typing/spine` and `lowering/expressions`, and the existing place and layout owners. Split the pending tasks out of the spine into `typing/tasks` as the choices grow. Each pending task holds only the ids and requests it needs.
+
+## 2. Type formation during checking
+
+A test of `A | B | C` can create `B | C` even when no declaration names it. Use the one intern table in `Types`. Keep the declarations, annotations and member evidence immutable after header publication. Hand the checker exclusive access to interning for the duration of a body. A type query borrows that table only until the next operation that can add a type. Store ids across such operations.
+
+`Demand` keeps the instance queue, type ids and layout facts between bodies. It must not hold an active loan of the types during checking. Bind the read-only headers for collection, lowering and verification after the checked body is available. Use the same field descriptions for all three. The table that ends up in `Program` is the table that assigned every id. No secondary numbering or reconstruction from syntax.
+
+## 3. A place and its current type
+
+A stable path has a root (local, input or receiver) and a sequence of field positions or proved constant indexes. Both typing and verification use `flow/regions` to intern steps, find a parent or a child, and decide containment and overlap. An unknown index can select any element of that array. Continue comparing the remaining steps. For example, `x[i].f` and `x[j].g` are disjoint even when the indices might be equal. A computed value has no identity across evaluations.
+
+Keep the storage type of the last step and the type of its current view. A test leaves the storage type alone. When one arm remains, an operation on that payload follows an `ArmStep`. A remaining union of multiple arms still uses the union storage. For a replacement, select against the storage type. For a call requesting mutable access, the offered place must have the exact requested storage type or a proved single arm of that type. A variable holding an integer alone cannot back a mutable loan of a nullable integer (ACCESS02).
+
+A typed test records the subject id, matching and remaining types and each active arm of the match. The intrinsic comes from the resolved core declaration. Use `types/patterns.partition` and `partitionAbsence`, including a match that is certain or impossible. A pattern can have several alternatives. `null` and `undefined` are the same absence. Strict equality with absence, in either order, uses the same partition. Negation exchanges the edges. The typed tree carries the result of the selection into lowering.
+
+## 4. Facts over control
+
+Both the checker and lowering use their shared expression stacks for forks, including `a && b && c`, nested conditionals and coalescing. A continuation keeps the edge and the pending expression until its arm has finished.
+
+Use `Facts` and `Paths` with stable paths as keys. Absence of a fact gives the declared storage type. Joining reachable edges unions the possible arms. The whole declared type removes the row. The impossible edge is unreachable. Check both bodies for source errors even when only one contributes facts.
+
+- Enter the right side of `&&` with the true facts and the right side of `||` with the false facts. Join the edges with the same answer. A conditional and an `if` use the same rule. Only continuing edges contribute after the choice.
+- Check the receiver before the inputs. A store, move or exclusive use invalidates the affected path and overlapping projections. Siblings keep their facts. After an assignment the place has the arms of the value, except behind an index that is not known. Taking the address of an arm for mutation cannot replace the wrapper with a different arm. Use the selected input mode and the actual destination for invalidation.
+- A loop joins entry and back edges. A `continue` reaches the step before returning to the test. A `break` reaches only the exit. The false edge of the last test joins the breaks. Recheck from a saved mark when a fact at entry weakens. Discard provisional rows and findings, retain spent work. A choice of callee can depend on a fact that the call itself weakens. Keep the dependency from fact to selection and back. A cycle through a selection is LOOP02, with ordered call sites. Part 5 extends this to overloads.
+- A known scalar or index is available only while its source is available on every path. Consuming the source ends the proof. The ownership rule still decides LOCAL01 and MOVE02 on the resulting core.
+
+## 5. Lowering and cleanup
+
+For `Test`, prepare a place once, including any computed root. Read the tag without copying the payload. A known test still evaluates its source. Use [`Widen`](00-core-and-program.md) at a union destination when the storage types differ and every possible arm fits, including after a test has excluded some arms of the source. This works for owned inputs and read loans. Narrowed reads and transfers use the typed path. Moving the active arm removes the owner of the entire union. A part of the payload cannot be moved (MOVE01), because a union has one state ([part 3](03-ownership.md)). Keep the payload alive for the destination. The emptied wrapper owes no release.
+
+For `left ?? right`, evaluate the left once, test for presence and select the present value or evaluate the right. The right runs only on absence. Install each result with its selected grant and any widening before leaving the arm. If the test already holds a read loan of exactly the result type, the present arm can pass that loan directly. For example, `x ?? y` on two optional integers can keep the read loan of the whole optional integer. This avoids a chain of loans of payloads wrapped back into the same union. A fault or a return follows the existing edge rules. The same mechanism serves named places and computed values.
+
+A layout follows every alternative and every element type. A releasable union has one `ArmPart` for each relevant alternative. Only the active one is released. A nonempty array of releasable elements has one `ElementsPart` and releases in reverse index order. The verifier and program use the same answers for the whole value and its parts.
+
+## 6. Arrays and checks
+
+Recognize the resolved collection declaration. A closed `FixedArray<T, N>` has a type id, element type and extent. Check all supplied values in order against T. Use `ArrayBuild` for those values or `ArrayFill` when the zero value is defined. Reject an invalid arity or unavailable default with CALL02. Closed numeric, boolean and nullable elements admit their language defaults. Type and value argument errors use the same SIG and CALL rules as other calls.
+
+A subscript has an array, index, element type and a proof or a required check. A known unsigned index outside the extent gives INDEX01 at the index with the array as related position. An invalid subject or index type gives INDEX02. A literal still goes through the unsigned numeric checks. A `Fin<N>` proves the bound for its extent. `Fin.from<N>` returns the checked value or absence. A dynamic unsigned index without proof needs a `Bound` before the element is used.
+
+Prepare the receiver and index once, in order. The array is [pinned](00-core-and-program.md) while the index is evaluated, so the index cannot change it or make a narrowed one absent. A nonconstant index is a snapshot in a slot. Use that slot in the check and in every `ElementStep` for this use. A simple assignment prepares the address before its value. A compound assignment holds the same exclusive loan throughout. Reading or lending an element respects the receiver's access. Moving an element out is MOVE01. An unwritable destination gives FIELD06.
+
+### Keeping a destination valid
+
+Hold a place while evaluating an expression that might invalidate it. A literal, a name and field reads from a name need no hold. A `Pin` has a read slot and no runtime action. It keeps the place and its enclosing storage valid while allowing writes strictly inside the place. The origin is the entire destination or subscript.
+
+- In `a[g(a)]`, pin the actual array before evaluating the index. End the pin with `Unpin` before checking the bound. For nested elements use the already evaluated indices and the chosen branch of the receiver.
+- For `s.p.n = f(s.p.m)`, prepare the destination, pin `s.p`, evaluate the right side and end the pin immediately before installation. A write to `s.p.m` is allowed. Replacing `s.p` or `s` is a conflict. A simple local assignment has no enclosing place.
+- A compound assignment already holds its exclusive loan through the write. An index on the way to that loan still needs its own pin.
+
+## 7. Checks
+
+Compare the released compiler and the public source entry on codes, ranges and related positions. Run the emitted modules with each input choice.
+
+- A third arm left after two tests, an impossible match, a common field before a test, a nested field after a guard return, an early loop exit and a back edge that invalidates a fact.
+- A nullable integer changed through its arm, a rejected mutable widening, and a coalescing right side that would fail if evaluated on presence.
+- Move the only releasable payload, count its cleanup at the destination and verify the wrapper is empty. Test a replacement after the move and both arms at a join.
+- Empty and nonempty arrays, zero fill, wrong extent, constant and dynamic bounds, a proved index, a changing index expression, overlapping and disjoint element loans, and reverse release order.
+- Keep a long left chain iterative. Refuse excessive work through the same limit and do not retain speculative diagnostics.
+
+An index snapshot keeps the operand of a literal. If a computed index is known, preserve the computation and use a constant for the resulting projection.

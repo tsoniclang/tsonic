@@ -1,0 +1,85 @@
+import { readdir, readFile } from "node:fs/promises";
+import { excerpt, positioned, textOf } from "./text.mjs";
+
+const corpus = new URL("corpus/", import.meta.url);
+
+// The limits of the command of 0.2.0, except the number of diagnostics.
+export const limits = {
+    modules: 4096, bytes: 64 * 1024 * 1024, nodes: 4_000_000, diagnostics: 10_000, depth: 512, work: 500_000_000, instances: 100_000,
+    evaluationSteps: 10_000_000, evaluationFrames: 256, evaluationBytes: 32 * 1024 * 1024,
+};
+
+const kinds = ["accepted", "refused", "limited", "invalid"];
+const fields = new Set([...kinds, "name", "source", "modules", "roots", "library", "maps", "prelude", "limits", "cuts", "calls"]);
+const details = new Set(["code", "module", "at", "start", "end", "related", "expected", "actual", "spelling", "production"]);
+
+function complain(name, text) { throw new Error(name + ": " + text); }
+
+function moduleOf({ instance, module, logical = module, path = logical, text, bytes, contract }) {
+    const source = text === undefined ? null : textOf(text);
+    return {
+        instance, module, logical, path, text: source, bytes: source === null ? Buffer.from(bytes, "base64") : Buffer.from(source),
+        contract: contract === undefined ? null : { ...contract, text: contract.text === undefined ? source : textOf(contract.text) },
+    };
+}
+
+// A row of `modules` is a module, or a module that is repeated with the position in its texts.
+function rowsOf(row) {
+    if (row.repeat === undefined) return [row];
+    return Array.from({ length: row.times }, (_, i) => Object.fromEntries(Object.entries(row.repeat).map(([field, text]) => [field, positioned(text, i)])));
+}
+
+// The complete input of a case.
+export function projectOf(content) {
+    const modules = content.source === undefined ? content.modules.flatMap(rowsOf).map(moduleOf)
+        : [moduleOf({ instance: "app", module: "entry", logical: "entry.ts", path: "src/entry.ts", text: content.source })];
+    return {
+        modules, roots: content.roots ?? [["app", "entry"]], library: content.library ?? false, maps: content.maps ?? [],
+        prelude: content.prelude ?? true, limits: { ...limits, ...content.limits },
+    };
+}
+
+function checkPlace(name, project, place) {
+    const [instance, module] = place.module ?? project.roots[0];
+    const text = project.modules.find(row => row.instance === instance && row.module === module)?.text;
+    if (typeof text !== "string") complain(name, "a place in a module without text");
+    if (excerpt(text, place.start, place.end) !== place.at) complain(name, "wrong text at " + place.start);
+}
+
+function checkCase(name, content) {
+    for (const field of Object.keys(content)) if (!fields.has(field)) complain(name, "unknown field " + field);
+    if (kinds.filter(kind => content[kind] !== undefined).length !== 1) complain(name, "needs one expectation");
+    if ((content.source === undefined) === (content.modules === undefined)) complain(name, "needs a source or modules");
+    for (const dimension of [...content.cuts ?? [], ...Object.keys(content.limits ?? {})]) {
+        if (!Object.hasOwn(limits, dimension)) complain(name, "unknown limit " + dimension);
+    }
+    if (content.calls !== undefined && (content.accepted === undefined || !content.library)) complain(name, "calls need an accepted library");
+    const project = projectOf(content);
+    for (const row of content.refused ?? []) {
+        for (const field of Object.keys(row)) if (!details.has(field)) complain(name, "unknown detail " + field);
+        for (const place of [row, ...row.related ?? []]) checkPlace(name, project, place);
+    }
+}
+
+// All cases of a file with their full names.
+export async function readFileOfCases(folder, file) {
+    const names = new Set();
+    const { rules } = JSON.parse(await readFile(new URL(file + ".json", folder), "utf8"));
+    return rules.flatMap(({ cases }) => cases.map(content => {
+        const name = file + ":" + content.name;
+        if (names.has(name)) complain(name, "second case with this name");
+        names.add(name);
+        checkCase(name, content);
+        return { name, content };
+    }));
+}
+
+// A choice is the name of a case, a file or a group. Without a choice all cases are read.
+export async function readCases(choices = []) {
+    const files = (await readdir(corpus, { recursive: true })).filter(path => path.endsWith(".json"))
+        .map(path => path.replaceAll("\\", "/").slice(0, -5)).sort();
+    const cases = (await Promise.all(files.map(file => readFileOfCases(corpus, file)))).flat();
+    const selected = (name, choice) => name === choice || name.startsWith(choice + ":") || name.startsWith(choice + "/");
+    for (const choice of choices) if (!cases.some(({ name }) => selected(name, choice))) complain(choice, "no such case");
+    return choices.length === 0 ? cases : cases.filter(({ name }) => choices.some(choice => selected(name, choice)));
+}

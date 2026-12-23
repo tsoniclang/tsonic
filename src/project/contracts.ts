@@ -1,151 +1,58 @@
-import { attachRecord, attachedRecord, present, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
-import { InputIssue, type Problems } from "../model/admission.js";
-import { duringCall, ExternalRules, ExternalParameter, noCallback, ParameterRule, payload, read, retainedCall, whole,
-    type ExternalAffinity, type ExternalFailure, type ExternalWrite, type Write } from "../model/external.js";
-import { ModuleKey, validFlag } from "../model/project.js";
-import { move, isUint32, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
-import { type InputList, inputAt, inputCount, validInputs } from "../platform/input.js";
-import { appendRow, createList, rowAt, type List } from "../platform/list.js";
-import { type SourceText, validLabel } from "../platform/text.js";
+import { InputIssue } from "../diagnostics/input.js";
+import type { Problems } from "../diagnostics/admission.js";
+import { isUint32, move, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
+import { validLabel } from "../platform/strings.js";
+import type { SourceText } from "../platform/text.js";
+import { ExternalRules } from "../source/external.js";
+import type { ParameterRule } from "../source/parameter.js";
+import { type ModuleKey, validFlag } from "../source/project.js";
+import { OperationEffects } from "../source/provider-effects.js";
+import type { ContractOperation, ModuleContract } from "./input-data.js";
 
-class ExternalOperationFields {
-    readonly start: uint32;
-    readonly parameters: InputList<ExternalParameter>;
-    readonly failure: ExternalFailure;
-    readonly affinity: ExternalAffinity;
-    readonly reentrant: boolean;
-    readonly obligation: string | null;
-
-    constructor(start: uint32, parameters: owned<InputList<ExternalParameter>>, failure: ExternalFailure,
-        affinity: ExternalAffinity, reentrant: boolean, obligation: string | null) {
-        this.start = start;
-        this.parameters = move(parameters);
-        this.failure = failure;
-        this.affinity = affinity;
-        this.reentrant = reentrant;
-        this.obligation = obligation;
-    }
+function validOperation(operation: ContractOperation, source: SourceText): boolean {
+    return isUint32(operation.start) && operation.start < source.length && validFlag(operation.mayFail)
+        && validFlag(operation.independent) && validFlag(operation.reentrant)
+        && (operation.obligation === null || validLabel(operation.obligation));
 }
 
-export class ExternalOperation {
-    private readonly slot: PrivateRecord<ExternalOperationFields>;
-
-    constructor(start: uint32, parameters: owned<InputList<ExternalParameter>>, failure: ExternalFailure,
-        affinity: ExternalAffinity, reentrant: boolean, obligation: string | null) {
-        this.slot = storeRecord("ExternalOperation", new ExternalOperationFields(start, move(parameters),
-            failure, affinity, reentrant, obligation));
-        this.attach();
+function effects(operation: ContractOperation, parameters: List<ParameterRule>): OperationEffects {
+    let unsafe = false;
+    for (let position: uint32 = 0; position < rowCount(parameters); position += 1) {
+        if (rowAt(parameters, position).unsafe()) unsafe = true;
     }
-
-    private attach(): void { attachRecord(this, this.slot); }
-
-    static present(value: ExternalOperation): boolean {
-        return present(value, "ExternalOperation") && attachedRecord(value, value.slot);
-    }
-
-    start(): uint32 { return readRecord(this, this.slot, "ExternalOperation").start; }
-    parameters(): borrow<InputList<ExternalParameter>> { return readRecord(this, this.slot, "ExternalOperation").parameters; }
-    failure(): ExternalFailure { return readRecord(this, this.slot, "ExternalOperation").failure; }
-    affinity(): ExternalAffinity { return readRecord(this, this.slot, "ExternalOperation").affinity; }
-    reentrant(): boolean { return readRecord(this, this.slot, "ExternalOperation").reentrant; }
-    obligation(): string | null { return readRecord(this, this.slot, "ExternalOperation").obligation; }
+    return new OperationEffects(operation.mayFail, operation.independent, operation.reentrant, operation.obligation, unsafe);
 }
 
-class ExternalModuleFields {
-    readonly key: ModuleKey;
-    readonly revision: string;
-    readonly text: string;
-    readonly operations: InputList<ExternalOperation>;
-
-    constructor(key: ModuleKey, revision: string, text: string, operations: owned<InputList<ExternalOperation>>) {
-        this.key = key;
-        this.revision = revision;
-        this.text = text;
-        this.operations = move(operations);
-    }
-}
-
-export class ExternalModule {
-    private readonly slot: PrivateRecord<ExternalModuleFields>;
-
-    constructor(key: ModuleKey, revision: string, text: string, operations: owned<InputList<ExternalOperation>>) {
-        this.slot = storeRecord("ExternalModule", new ExternalModuleFields(key, revision, text,
-            move(operations)));
-        this.attach();
-    }
-
-    private attach(): void { attachRecord(this, this.slot); }
-
-    static present(value: ExternalModule): boolean {
-        return present(value, "ExternalModule") && attachedRecord(value, value.slot);
-    }
-
-    key(): ModuleKey { return readRecord(this, this.slot, "ExternalModule").key; }
-    revision(): string { return readRecord(this, this.slot, "ExternalModule").revision; }
-    text(): string { return readRecord(this, this.slot, "ExternalModule").text; }
-    operations(): borrow<InputList<ExternalOperation>> { return readRecord(this, this.slot, "ExternalModule").operations; }
-}
-
-function write(value: ExternalWrite): Write | null {
-    if (value === "None") return read;
-    if (value === "Contents") return payload;
-    if (value === "Replace") return whole;
-    return null;
-}
-
-function readParameter(input: ExternalParameter): ParameterRule | null {
-    if (!ExternalParameter.present(input)) return null;
-    const normal = write(input.normalWrite());
-    const failure = write(input.failureWrite());
-    const retained = input.retained();
-    const callback = input.callback();
-    const condition = input.condition();
-    const obligation = input.obligation();
-    if (normal === null || failure === null || !validFlag(retained)
-        || (callback !== "Never" && callback !== "DuringCall" && callback !== "Retained")
-        || (condition !== "None" && condition !== "Residual" && condition !== "ExcludeSignedMinimum")
-        || (condition === "Residual" ? obligation === null || !validLabel(obligation) : obligation !== null)) return null;
-    const calls = callback === "Never" ? noCallback : callback === "Retained" ? retainedCall : duringCall;
-    return new ParameterRule(normal, failure, retained, calls, condition === "ExcludeSignedMinimum", obligation);
-}
-
-export function admitContracts(module: ExternalModule, key: ModuleKey, source: SourceText,
-    problems: mut<Problems>): List<ExternalRules> | null {
-    if (!ExternalModule.present(module)) return problems.invalid(InputIssue.external(key));
-    const identity = module.key();
-    const revision = module.revision();
-    const operations = module.operations();
-    if (!ModuleKey.valid(identity) || key.compare(identity) !== 0 || !validLabel(revision)
-        || source.content() !== module.text() || !validInputs(operations)) return problems.invalid(InputIssue.external(key));
-    const count = inputCount(operations);
+function admitParameters(operation: ContractOperation, key: ModuleKey, problems: mut<Problems>): List<ParameterRule> | null {
+    const count = rowCount(operation.parameters);
     if (!problems.admitRows(count)) return null;
-    let contracts = createList<ExternalRules>();
+    let result = createList<ParameterRule>();
     for (let position: uint32 = 0; position < count; position += 1) {
-        const item = inputAt(operations, position);
-        if (item === null || !ExternalOperation.present(item)) return problems.invalid(InputIssue.external(key));
-        const start = item.start();
-        const parameters = item.parameters();
-        const failure = item.failure();
-        const affinity = item.affinity();
-        const reentrant = item.reentrant();
-        const obligation = item.obligation();
-        if (!isUint32(start) || start >= source.length || (position > 0 && rowAt(contracts, position - 1).start() >= start)
-            || !validInputs(parameters) || (failure !== "Never" && failure !== "MayFail")
-            || (affinity !== "Independent" && affinity !== "CallingThread") || !validFlag(reentrant)
-            || (obligation !== null && !validLabel(obligation))) return problems.invalid(InputIssue.external(key));
-        const arity = inputCount(parameters);
-        if (!problems.admitRows(arity)) return null;
-        let admitted = createList<ParameterRule>();
-        let unsafe = obligation !== null;
-        for (let slot: uint32 = 0; slot < arity; slot += 1) {
-            const input = inputAt(parameters, slot);
-            const parameter = input === null ? null : readParameter(input);
-            if (parameter === null) return problems.invalid(InputIssue.external(key));
-            if (parameter.unsafe()) unsafe = true;
-            appendRow(admitted, parameter);
-        }
-        appendRow(contracts, new ExternalRules(revision, start, move(admitted), failure === "MayFail",
-            affinity === "Independent", reentrant, obligation, unsafe));
+        const parameter = rowAt(operation.parameters, position);
+        if (parameter === null || !validFlag(parameter.retained)) return problems.invalid(InputIssue.external(key));
+        appendRow(result, parameter);
     }
-    return move(contracts);
+    return move(result);
+}
+
+// The offsets rise, so each operation belongs to one declaration.
+export function admitContracts(contract: ModuleContract, key: ModuleKey, source: SourceText,
+    problems: mut<Problems>): List<ExternalRules> | null {
+    if (!contract.key.valid() || key.compare(contract.key) !== 0 || !validLabel(contract.revision)
+        || source.content() !== contract.text) return problems.invalid(InputIssue.external(key));
+    const count = rowCount(contract.operations);
+    if (!problems.admitRows(count)) return null;
+    let result = createList<ExternalRules>();
+    for (let position: uint32 = 0; position < count; position += 1) {
+        const operation = rowAt(contract.operations, position);
+        if (!validOperation(operation, source) || (position > 0 && rowAt(result, position - 1).start >= operation.start)) {
+            return problems.invalid(InputIssue.external(key));
+        }
+        const parameters = admitParameters(operation, key, problems);
+        if (parameters === null) return null;
+        const behavior = effects(operation, parameters);
+        appendRow(result, new ExternalRules(contract.revision, operation.start, move(parameters), behavior));
+    }
+    return move(result);
 }

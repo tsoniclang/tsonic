@@ -1,0 +1,79 @@
+{
+  "rules": [
+    {
+      "rule": "an imported boolean domain uses the re-exported alias rather than the relay module's unrelated local type",
+      "cases": [
+        {
+          "name": "imported-boolean-domain-uses-re",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import type {Flag} from \"./relay.js\";const yes=pick<true>();const no=pick<false>();function pick<B extends comptime<Flag>>():boolean{return B;}export function main(): void {}",
+                "export function readYes():boolean{return yes;}",
+                "export function readNo():boolean{return no;}"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "relay",
+              "logical": "relay.ts",
+              "path": "src/relay.ts",
+              "text": "type Flag=int32;export {Flag} from \"./values.js\";"
+            },
+            {
+              "instance": "app",
+              "module": "values",
+              "logical": "values.ts",
+              "path": "src/values.ts",
+              "text": "export type Flag=boolean;"
+            }
+          ],
+          "library": true,
+          "accepted": ["main", "readYes", "readNo"],
+          "calls": [
+            { "call": "readYes", "gives": true },
+            { "call": "readNo", "gives": false }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a boolean static domain rejects an integer argument at the argument with KIND03",
+      "cases": [
+        {
+          "name": "boolean-static-domain-rejects-integer",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "import type {Flag} from \"./relay.js\";const bad=pick<1>();function pick<B extends comptime<Flag>>():boolean{return B;}export function main(): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "relay",
+              "logical": "relay.ts",
+              "path": "src/relay.ts",
+              "text": "type Flag=int32;export {Flag} from \"./values.js\";"
+            },
+            {
+              "instance": "app",
+              "module": "values",
+              "logical": "values.ts",
+              "path": "src/values.ts",
+              "text": "export type Flag=boolean;"
+            }
+          ],
+          "refused": [
+            { "code": "KIND03", "at": "1", "start": 52, "end": 53, "related": [{ "at": "B extends comptime<Flag>", "start": 71, "end": 95 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

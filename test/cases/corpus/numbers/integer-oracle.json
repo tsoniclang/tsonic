@@ -1,0 +1,128 @@
+{
+  "rules": [
+    {
+      "rule": "integer oracle checks wrapping bits and signs across all eight domains",
+      "cases": [
+        {
+          "name": "integer-oracle-checks-wrapping-bits",
+          "source": [
+            "const case0:int8=int8(127)+int8(1);const case1:int8=int8(-128)-int8(1);const case2:int8=int8(-128)*int8(-1);const case3:int8=int8(-127)%int8(10);const case4:int8=int8(-128)/int8(-1);const case5:int8=int8(-128)%int8(-1);const case6:uint8=uint8(255)+uint8(1);const case7:uint8=uint8(0)-uint8(1);const case8:uint8=uint8(255)*uint8(255);const case9:uint8=uint8(255)%uint8(10);const case10:uint8=uint8(255)/uint8(3);const case11:int16=int16(32767)+int16(1);const case12:int16=int16(-32768)-int16(1);const case13:int16=int16(-32768)*int16(-1);const case14:int16=int16(-32767)%int16(10);const case15:int16=int16(-32768)/int16(-1);const case16:int16=int16(-32768)%int16(-1);const case17:uint16=uint16(65535)+uint16(1);const case18:uint16=uint16(0)-uint16(1);const case19:uint16=uint16(65535)*uint16(65535);const case20:uint16=uint16(65535)%uint16(10);const case21:uint16=uint16(65535)/uint16(3);const case22:int32=int32(2147483647)+int32(1);const case23:int32=int32(-2147483648)-int32(1);const case24:int32=int32(-2147483648)*int32(-1);const case25:int32=int32(-2147483647)%int32(10);const case26:int32=int32(-2147483648)/int32(-1);const case27:int32=int32(-2147483648)%int32(-1);const case28:uint32=uint32(4294967295)+uint32(1);const case29:uint32=uint32(0)-uint32(1);const case30:uint32=uint32(4294967295)*uint32(4294967295);const case31:uint32=uint32(4294967295)%uint32(10);const case32:uint32=uint32(4294967295)/uint32(3);const case33:int64=int64(9223372036854775807)+int64(1);const case34:int64=int64(-9223372036854775808)-int64(1);const case35:int64=int64(-9223372036854775808)*int64(-1);const case36:int64=int64(-9223372036854775807)%int64(10);const case37:int64=int64(-9223372036854775808)/int64(-1);const case38:int64=int64(-9223372036854775808)%int64(-1);const case39:uint64=uint64(18446744073709551615)+uint64(1);const case40:uint64=uint64(0)-uint64(1);const case41:uint64=uint64(18446744073709551615)*uint64(18446744073709551615);const case42:uint64=uint64(18446744073709551615)%uint64(10);const case43:uint64=uint64(18446744073709551615)/uint64(3);const case44:uint64=uint64(4294967295)+uint64(1);const case45:uint64=uint64(4294967295)*uint64(4294967297);export function main(): void {}",
+            "export function readCase0():int8{return case0;}",
+            "export function readCase1():int8{return case1;}",
+            "export function readCase2():int8{return case2;}",
+            "export function readCase3():int8{return case3;}",
+            "export function readCase4():int8{return case4;}",
+            "export function readCase5():int8{return case5;}",
+            "export function readCase6():uint8{return case6;}",
+            "export function readCase7():uint8{return case7;}",
+            "export function readCase8():uint8{return case8;}",
+            "export function readCase9():uint8{return case9;}",
+            "export function readCase10():uint8{return case10;}",
+            "export function readCase11():int16{return case11;}",
+            "export function readCase12():int16{return case12;}",
+            "export function readCase13():int16{return case13;}",
+            "export function readCase14():int16{return case14;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readCase0", "readCase1", "readCase2", "readCase3", "readCase4", "readCase5", "readCase6", "readCase7", "readCase8", "readCase9", "readCase10", "readCase11", "readCase12", "readCase13", "readCase14"],
+          "calls": [
+            { "call": "readCase0", "gives": -128 },
+            { "call": "readCase1", "gives": 127 },
+            { "call": "readCase2", "gives": -128 },
+            { "call": "readCase3", "gives": -7 },
+            { "call": "readCase4", "gives": -128 },
+            { "call": "readCase5", "gives": 0 },
+            { "call": "readCase6", "gives": 0 },
+            { "call": "readCase7", "gives": 255 },
+            { "call": "readCase8", "gives": 1 },
+            { "call": "readCase9", "gives": 5 },
+            { "call": "readCase10", "gives": 85 },
+            { "call": "readCase11", "gives": -32768 },
+            { "call": "readCase12", "gives": 32767 },
+            { "call": "readCase13", "gives": -32768 },
+            { "call": "readCase14", "gives": -7 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "zero divisors fault in every fixed integer domain",
+      "cases": [
+        {
+          "name": "zero-divisors-fault-fixed-integer-1",
+          "source": "const zeroInt8:int8=int8(1)/int8(0);const zeroUInt8:uint8=uint8(1)/uint8(0);const zeroInt16:int16=int16(1)/int16(0);const zeroUInt16:uint16=uint16(1)/uint16(0);const zeroInt32:int32=int32(1)/int32(0);const zeroUInt32:uint32=uint32(1)/uint32(0);const zeroInt64:int64=int64(1)/int64(0);const zeroUInt64:uint64=uint64(1)/uint64(0);export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "zeroInt8", "start": 6, "end": 14, "actual": "ZeroDivisor", "related": [{ "at": "int8(1)/int8(0)", "start": 20, "end": 35 }] },
+            { "code": "CONST04", "at": "zeroUInt8", "start": 42, "end": 51, "actual": "ZeroDivisor", "related": [{ "at": "uint8(1)/uint8(0)", "start": 58, "end": 75 }] },
+            { "code": "CONST04", "at": "zeroInt16", "start": 82, "end": 91, "actual": "ZeroDivisor", "related": [{ "at": "int16(1)/int16(0)", "start": 98, "end": 115 }] },
+            { "code": "CONST04", "at": "zeroUInt16", "start": 122, "end": 132, "actual": "ZeroDivisor", "related": [{ "at": "uint16(1)/uint16(0)", "start": 140, "end": 159 }] },
+            { "code": "CONST04", "at": "zeroInt32", "start": 166, "end": 175, "actual": "ZeroDivisor", "related": [{ "at": "int32(1)/int32(0)", "start": 182, "end": 199 }] },
+            { "code": "CONST04", "at": "zeroUInt32", "start": 206, "end": 216, "actual": "ZeroDivisor", "related": [{ "at": "uint32(1)/uint32(0)", "start": 224, "end": 243 }] },
+            { "code": "CONST04", "at": "zeroInt64", "start": 250, "end": 259, "actual": "ZeroDivisor", "related": [{ "at": "int64(1)/int64(0)", "start": 266, "end": 283 }] },
+            { "code": "CONST04", "at": "zeroUInt64", "start": 290, "end": 300, "actual": "ZeroDivisor", "related": [{ "at": "uint64(1)/uint64(0)", "start": 308, "end": 327 }] }
+          ]
+        },
+        {
+          "name": "zero-divisors-fault-fixed-integer-2",
+          "source": "const zeroInt8:int8=int8(1)%int8(0);const zeroUInt8:uint8=uint8(1)%uint8(0);const zeroInt16:int16=int16(1)%int16(0);const zeroUInt16:uint16=uint16(1)%uint16(0);const zeroInt32:int32=int32(1)%int32(0);const zeroUInt32:uint32=uint32(1)%uint32(0);const zeroInt64:int64=int64(1)%int64(0);const zeroUInt64:uint64=uint64(1)%uint64(0);export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "zeroInt8", "start": 6, "end": 14, "actual": "ZeroDivisor", "related": [{ "at": "int8(1)%int8(0)", "start": 20, "end": 35 }] },
+            { "code": "CONST04", "at": "zeroUInt8", "start": 42, "end": 51, "actual": "ZeroDivisor", "related": [{ "at": "uint8(1)%uint8(0)", "start": 58, "end": 75 }] },
+            { "code": "CONST04", "at": "zeroInt16", "start": 82, "end": 91, "actual": "ZeroDivisor", "related": [{ "at": "int16(1)%int16(0)", "start": 98, "end": 115 }] },
+            { "code": "CONST04", "at": "zeroUInt16", "start": 122, "end": 132, "actual": "ZeroDivisor", "related": [{ "at": "uint16(1)%uint16(0)", "start": 140, "end": 159 }] },
+            { "code": "CONST04", "at": "zeroInt32", "start": 166, "end": 175, "actual": "ZeroDivisor", "related": [{ "at": "int32(1)%int32(0)", "start": 182, "end": 199 }] },
+            { "code": "CONST04", "at": "zeroUInt32", "start": 206, "end": 216, "actual": "ZeroDivisor", "related": [{ "at": "uint32(1)%uint32(0)", "start": 224, "end": 243 }] },
+            { "code": "CONST04", "at": "zeroInt64", "start": 250, "end": 259, "actual": "ZeroDivisor", "related": [{ "at": "int64(1)%int64(0)", "start": 266, "end": 283 }] },
+            { "code": "CONST04", "at": "zeroUInt64", "start": 290, "end": 300, "actual": "ZeroDivisor", "related": [{ "at": "uint64(1)%uint64(0)", "start": 308, "end": 327 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "checked overflow faults where wrapping evaluation succeeds",
+      "cases": [
+        {
+          "name": "checked-overflow-faults-where-wrapping",
+          "source": "const overInt8:int8=checked(int8(127)+int8(1));const divideInt8:int8=checked(int8(-128)/int8(-1));const overUInt8:uint8=checked(uint8(255)+uint8(1));const overInt16:int16=checked(int16(32767)+int16(1));const divideInt16:int16=checked(int16(-32768)/int16(-1));const overUInt16:uint16=checked(uint16(65535)+uint16(1));const overInt32:int32=checked(int32(2147483647)+int32(1));const divideInt32:int32=checked(int32(-2147483648)/int32(-1));const overUInt32:uint32=checked(uint32(4294967295)+uint32(1));const overInt64:int64=checked(int64(9223372036854775807)+int64(1));const divideInt64:int64=checked(int64(-9223372036854775808)/int64(-1));const overUInt64:uint64=checked(uint64(18446744073709551615)+uint64(1));export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "overInt8", "start": 6, "end": 14, "actual": "Overflow", "related": [{ "at": "int8(127)+int8(1)", "start": 28, "end": 45 }] },
+            { "code": "CONST04", "at": "divideInt8", "start": 53, "end": 63, "actual": "Overflow", "related": [{ "at": "int8(-128)/int8(-1)", "start": 77, "end": 96 }] },
+            { "code": "CONST04", "at": "overUInt8", "start": 104, "end": 113, "actual": "Overflow", "related": [{ "at": "uint8(255)+uint8(1)", "start": 128, "end": 147 }] },
+            { "code": "CONST04", "at": "overInt16", "start": 155, "end": 164, "actual": "Overflow", "related": [{ "at": "int16(32767)+int16(1)", "start": 179, "end": 200 }] },
+            { "code": "CONST04", "at": "divideInt16", "start": 208, "end": 219, "actual": "Overflow", "related": [{ "at": "int16(-32768)/int16(-1)", "start": 234, "end": 257 }] },
+            { "code": "CONST04", "at": "overUInt16", "start": 265, "end": 275, "actual": "Overflow", "related": [{ "at": "uint16(65535)+uint16(1)", "start": 291, "end": 314 }] },
+            { "code": "CONST04", "at": "overInt32", "start": 322, "end": 331, "actual": "Overflow", "related": [{ "at": "int32(2147483647)+int32(1)", "start": 346, "end": 372 }] },
+            { "code": "CONST04", "at": "divideInt32", "start": 380, "end": 391, "actual": "Overflow", "related": [{ "at": "int32(-2147483648)/int32(-1)", "start": 406, "end": 434 }] },
+            { "code": "CONST04", "at": "overUInt32", "start": 442, "end": 452, "actual": "Overflow", "related": [{ "at": "uint32(4294967295)+uint32(1)", "start": 468, "end": 496 }] },
+            { "code": "CONST04", "at": "overInt64", "start": 504, "end": 513, "actual": "Overflow", "related": [{ "at": "int64(9223372036854775807)+int64(1)", "start": 528, "end": 563 }] },
+            { "code": "CONST04", "at": "divideInt64", "start": 571, "end": 582, "actual": "Overflow", "related": [{ "at": "int64(-9223372036854775808)/int64(-1)", "start": 597, "end": 634 }] },
+            { "code": "CONST04", "at": "overUInt64", "start": 642, "end": 652, "actual": "Overflow", "related": [{ "at": "uint64(18446744073709551615)+uint64(1)", "start": 668, "end": 706 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "checked signed minimum remainder is zero, not division overflow",
+      "cases": [
+        {
+          "name": "checked-signed-minimum-remainder-zero",
+          "source": [
+            "const remInt8=checked(int8(-128)%int8(-1));const remInt16=checked(int16(-32768)%int16(-1));const remInt32=checked(int32(-2147483648)%int32(-1));const remInt64=checked(int64(-9223372036854775808)%int64(-1));export function main(): void {}",
+            "export function readRemInt8():int8{return remInt8;}",
+            "export function readRemInt16():int16{return remInt16;}",
+            "export function readRemInt32():int32{return remInt32;}",
+            "export function readRemInt64():int64{return remInt64;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readRemInt8", "readRemInt16", "readRemInt32", "readRemInt64"],
+          "calls": [
+            { "call": "readRemInt8", "gives": 0 },
+            { "call": "readRemInt16", "gives": 0 },
+            { "call": "readRemInt32", "gives": 0 },
+            { "call": "readRemInt64", "gives": { "integer": "0" } }
+          ]
+        }
+      ]
+    }
+  ]
+}

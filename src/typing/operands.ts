@@ -1,0 +1,250 @@
+import { issueBODY05, issueLOCAL01, issueUNSAFE01 } from "../diagnostics/codes.js";
+import { Finding } from "../diagnostics/finding.js";
+import type { Reports } from "../diagnostics/reports.js";
+import { CoreDeclaration } from "../names/core.js";
+import { Absence, BinderValue, ClassValue, ConstantValue, Family, LocalValue } from "../names/symbol.js";
+import { Error, is, move, type ImplicitlyCopyable, type mut } from "../platform/core.js";
+import { type Binary, type Unary } from "../syntax/expression.js";
+import { falseLiteral, Literal, literalThis, nullLiteral, trueLiteral } from "../syntax/leaves.js";
+import type { NodeId } from "../syntax/node.js";
+import { binaryLogicalAnd, binaryLogicalOr, binaryStrictEqual, binaryStrictNotEqual, unaryAwait, unaryGroupedExpression,
+    unaryLogicalNot } from "../syntax/operation-roles.js";
+import { Identifier, TextLiteral } from "../syntax/production.js";
+import { Kind, kindAbsence, kindBoolean, kindNever, kindString, kindUnion, kindVoid } from "../types/domains.js";
+import { arithmeticFails, unaryFails } from "../types/faults.js";
+import { relationEqual, relationNotEqual } from "../types/operators.js";
+import { Scalar, truth } from "../types/value.js";
+import type { TypedRows } from "./body.js";
+import { receiver } from "./construction.js";
+import { absenceTest } from "./patterns.js";
+import { ChoiceSite, condition, equality } from "./conditions.js";
+import { type Context, type Expectation } from "./context.js";
+import { Calculation, Choice, Comparison, type ExpressionId, Faulty, FunctionReference, ModuleRead, Negation, Present, Read, ShortCircuit, StaticRead,
+    type TypedExpression, UnaryCalculation, Undecided } from "./expressions.js";
+import { invalidOperand } from "./findings.js";
+import { fitNumber } from "./literals.js";
+import { conditional } from "./externals.js";
+import { AwaitSite } from "./suspension.js";
+import { Selected } from "./targets.js";
+import { noArguments } from "../types/type-rows.js";
+import { CallableHeader, ConstantHeader } from "../signatures/publication.js";
+import { typeParameterCount } from "../names/inputs.js";
+import { arithmetic, ArithmeticRequest, binaryOperator, orderedRelation, shiftInRange, unaryOperator } from "./operators.js";
+
+export function faulty(context: Context, rows: mut<TypedRows>, node: NodeId): ExpressionId {
+    return rows.expression(node, context.headers.types().existingPrimitive(kindNever), new Faulty());
+}
+
+export class Request implements ImplicitlyCopyable {
+    readonly node: NodeId;
+    readonly expected: Expectation;
+    readonly checked: boolean;
+    // An argument whose parameter is not known yet.
+    readonly waits: boolean;
+
+    constructor(node: NodeId, expected: Expectation, checked: boolean, waits: boolean) {
+        this.node = node;
+        this.expected = expected;
+        this.checked = checked;
+        this.waits = waits;
+    }
+
+    child(node: NodeId, expected: Expectation): Request { return new Request(node, expected, this.checked, false); }
+
+    // Something whose value becomes the value of this expression.
+    arm(node: NodeId, expected: Expectation): Request { return new Request(node, expected, this.checked, this.waits && expected === null); }
+
+    number(context: Context, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId {
+        const types = context.headers.types();
+        const expected = this.expected;
+        const target = expected !== null && (types.kind(expected).numeric() || types.kind(expected).same(kindUnion))
+            ? expected : null;
+        const scalar = fitNumber(context.bindings.syntax(), types, this.node, target, reports);
+        if (scalar === null) return faulty(context, rows, this.node);
+        return rows.expression(this.node, types.existingPrimitive(scalar.kind), scalar);
+    }
+
+    leaf(context: Context, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId {
+        const types = context.headers.types();
+        const syntax = context.bindings.syntax();
+        const data = syntax.production(this.node);
+        if (is<TextLiteral>(data)) return rows.expression(this.node, types.existingPrimitive(kindString), data.text);
+        if (is<Literal>(data) && (data.same(trueLiteral) || data.same(falseLiteral))) {
+            return rows.expression(this.node, types.existingPrimitive(kindBoolean), truth(data.same(trueLiteral)));
+        }
+        if (is<Literal>(data) && data.same(nullLiteral)) {
+            return rows.expression(this.node, types.existingPrimitive(kindAbsence), Scalar.absent());
+        }
+        if (is<Literal>(data) && data.same(literalThis)) {
+            const self = receiver(context, rows, this.node, reports);
+            return self === null ? faulty(context, rows, this.node) : self;
+        }
+        if (!is<Identifier>(data)) throw new Error("Expected a name");
+        const value = context.bindings.requireValue(this.node, reports);
+        if (value === null) return faulty(context, rows, this.node);
+        if (is<CoreDeclaration>(value)) {
+            reports.report(Finding.expected(issueBODY05, syntax.span(this.node), null, "Callable"));
+            return faulty(context, rows, this.node);
+        }
+        if (is<Family>(value)) return this.function(context, rows, value, reports);
+        if (is<Absence>(value)) return rows.expression(this.node, types.existingPrimitive(kindAbsence), Scalar.absent());
+        if (is<ConstantValue>(value)) {
+            const term = context.headers.term(value.owner);
+            const position = context.headers.module(value.owner);
+            if (position === null) throw new Error("Constant without a number");
+            const header = context.headers.at(value.owner);
+            if (!is<ConstantHeader>(header)) return faulty(context, rows, this.node);
+            const known = term === null ? null : types.staticValue(term);
+            const read = new ModuleRead(position, context.bindings.nameNode(value.owner), known);
+            return rows.expression(this.node, header.type, read);
+        }
+        if (is<BinderValue>(value)) {
+            const term = context.headers.typeAt(value.site);
+            if (term === null) throw new Error("Missing static binder");
+            const domain = types.staticDomain(term);
+            if (domain === null) throw new Error("Missing static domain");
+            return rows.expression(this.node, domain, new StaticRead(term, value.site));
+        }
+        if (is<ClassValue>(value)) {
+            const name = syntax.span(context.bindings.nameNode(value.owner));
+            reports.report(Finding.expected(issueBODY05, syntax.span(this.node), name, "Callable"));
+            return faulty(context, rows, this.node);
+        }
+        const local = rows.locals.resolve(value);
+        if (local === null) {
+            if (rows.locals.refused(value)) return faulty(context, rows, this.node);
+            const term = context.asked && is<LocalValue>(value) ? context.headers.learned(value.site) : null;
+            const known = term === null ? null : types.staticDomain(term);
+            if (term !== null && known !== null) return rows.expression(this.node, known, types.staticValue(term));
+            const related = is<LocalValue>(value) ? syntax.span(syntax.child(value.site, 0)) : null;
+            reports.report(Finding.plain(issueLOCAL01, syntax.span(this.node), related));
+            return faulty(context, rows, this.node);
+        }
+        const type = rows.locals.at(local).type;
+        return rows.expression(this.node, type, new Read(local));
+    }
+
+    // A declared function as a value.
+    private function(context: Context, rows: mut<TypedRows>, family: Family, reports: mut<Reports>): ExpressionId {
+        const header = context.headers.at(family.first);
+        if (!is<CallableHeader>(header)) return faulty(context, rows, this.node);
+        const syntax = context.bindings.syntax();
+        // Only one declaration without type parameters is a value.
+        if (family.count() !== 1 || typeParameterCount(syntax, context.bindings.definition(family.first)) !== 0) {
+            const name = syntax.span(context.bindings.nameNode(family.first));
+            reports.report(Finding.expected(issueBODY05, syntax.span(this.node), name, "Callable"));
+            return faulty(context, rows, this.node);
+        }
+        const target = new Selected(family.first, null, noArguments, header, null);
+        if (conditional(context, target)) {
+            const name = syntax.span(context.bindings.nameNode(family.first));
+            reports.report(Finding.plain(issueUNSAFE01, syntax.span(this.node), name));
+            return faulty(context, rows, this.node);
+        }
+        return rows.expression(this.node, header.signature, new FunctionReference(target));
+    }
+
+    unary(context: Context, rows: mut<TypedRows>, data: Unary, input: ExpressionId, reports: mut<Reports>): ExpressionId {
+        if (data.operator.same(unaryGroupedExpression)) return input;
+        if (data.operator.same(unaryAwait)) {
+            const result = new AwaitSite(this.node, data.operand.of(this.node)).take(context, rows, input, reports);
+            return result === null ? faulty(context, rows, this.node) : result;
+        }
+        const operand: TypedExpression = rows.expressions.at(input);
+        if (is<Faulty>(operand.meaning)) return faulty(context, rows, this.node);
+        const types = context.headers.types();
+        if (data.operator.same(unaryLogicalNot)) {
+            if (!condition(context, operand, reports)) return faulty(context, rows, this.node);
+            return rows.expression(this.node, types.existingPrimitive(kindBoolean), new Negation(input));
+        }
+        const operator = unaryOperator(data.operator);
+        if (operator === null) throw new Error("Expected a numeric operator");
+        const request = new ArithmeticRequest(this.node, operator, this.expected, this.checked);
+        const operation = arithmetic(context, request, operand, null, reports);
+        if (operation === null) return faulty(context, rows, this.node);
+        const result = types.existingPrimitive(new Kind(operation.domain));
+        const fails = unaryFails(operation, rows.known.bits(rows.expressions, input));
+        return rows.expression(this.node, result, new UnaryCalculation(operation, input, fails));
+    }
+}
+
+export class Operands implements ImplicitlyCopyable {
+    readonly left: ExpressionId;
+    readonly right: ExpressionId;
+
+    constructor(left: ExpressionId, right: ExpressionId) {
+        this.left = left;
+        this.right = right;
+    }
+
+    binary(context: mut<Context>, rows: mut<TypedRows>, request: Request, data: Binary, reports: mut<Reports>): ExpressionId {
+        const first: TypedExpression = rows.expressions.at(this.left);
+        const second: TypedExpression = rows.expressions.at(this.right);
+        const node = request.node;
+        if (is<Faulty>(first.meaning) || is<Faulty>(second.meaning)) return faulty(context, rows, node);
+        const types = context.headers.types();
+        const logical = types.existingPrimitive(kindBoolean);
+        const role = data.operator;
+        if (role.same(binaryLogicalAnd) || role.same(binaryLogicalOr)) {
+            const valid = condition(context, first, reports);
+            if (!condition(context, second, reports) || !valid) return faulty(context, rows, node);
+            return rows.expression(node, logical, new ShortCircuit(role.same(binaryLogicalOr), this.left, this.right));
+        }
+        if (role.same(binaryStrictEqual) || role.same(binaryStrictNotEqual)) {
+            const absentLeft = is<Scalar>(first.meaning) && first.meaning.kind.same(kindAbsence);
+            const absentRight = is<Scalar>(second.meaning) && second.meaning.kind.same(kindAbsence);
+            if (absentLeft || absentRight) {
+                const operand = absentLeft ? this.right : this.left;
+                const subject = rows.expressions.at(operand);
+                if (types.kind(subject.type).same(kindVoid)) {
+                    invalidOperand(context, subject, "Value", null, reports);
+                    return faulty(context, rows, node);
+                }
+                const test = absenceTest(context, rows, node, operand, reports);
+                if (test === null) return faulty(context, rows, node);
+                return role.same(binaryStrictEqual) ? test : rows.expression(node, logical, new Negation(test));
+            }
+            const subject = equality(context, first, second, reports);
+            if (subject === null) return faulty(context, rows, node);
+            const relation = role.same(binaryStrictEqual) ? relationEqual : relationNotEqual;
+            return rows.expression(node, logical, new Comparison(relation, subject, this.left, this.right));
+        }
+        const operator = binaryOperator(role);
+        if (operator === null) throw new Error("Expected a numeric operator");
+        const calculation = new ArithmeticRequest(node, operator, request.expected, request.checked);
+        const operation = arithmetic(context, calculation, first, second, reports);
+        if (operation === null) return faulty(context, rows, node);
+        const outOfRange = shiftInRange(context, operation, rows, node, this.right);
+        if (outOfRange !== null) {
+            reports.report(move(outOfRange));
+            return faulty(context, rows, node);
+        }
+        const relation = orderedRelation(operator);
+        if (relation !== null) {
+            return rows.expression(node, logical, new Comparison(relation, operation.domain, this.left, this.right));
+        }
+        const result = types.existingPrimitive(new Kind(operation.domain));
+        const left = rows.known.bits(rows.expressions, this.left);
+        const right = rows.known.bits(rows.expressions, this.right);
+        const fails = arithmeticFails(operation, left, right);
+        return rows.expression(node, result, new Calculation(operation, this.left, this.right, fails));
+    }
+
+    choice(context: mut<Context>, rows: mut<TypedRows>, request: Request, test: ExpressionId, reports: mut<Reports>): ExpressionId {
+        const node = request.node;
+        const valid = condition(context, rows.expressions.at(test), reports);
+        const first: TypedExpression = rows.expressions.at(this.left);
+        const second: TypedExpression = rows.expressions.at(this.right);
+        if (is<Present>(first.meaning) && context.headers.types().kind(second.type).same(kindVoid)) {
+            invalidOperand(context, second, "Value", null, reports);
+            return faulty(context, rows, node);
+        }
+        const joined = new ChoiceSite(node, request.expected, request.waits).join(context, rows, this.left, this.right, reports);
+        if (!valid || joined === null) return faulty(context, rows, node);
+        const type = joined.type;
+        const result = type === null ? rows.expression(node, first.type, new Undecided(test, joined.yes, joined.no))
+            : rows.expression(node, type, new Choice(test, joined.yes, joined.no));
+        if (rows.changes(this.left) || rows.changes(this.right)) rows.change(result);
+        return result;
+    }
+}

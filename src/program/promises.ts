@@ -1,0 +1,190 @@
+import { PairIndex } from "../base/pair-index.js";
+import { Table } from "../base/table.js";
+import type { ExternalId, ExternalKey, InstanceId, InstanceKey } from "../core/key.js";
+import { chargePublication } from "../diagnostics/dimensions.js";
+import type { Reports } from "../diagnostics/reports.js";
+import type { Bindings } from "../names/scopes.js";
+import { type borrow, Error, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
+import type { Headers } from "../signatures/completed.js";
+import type { Span } from "../source/span.js";
+import { Constructor } from "../syntax/declaration.js";
+import { PassingMode, type TypeId } from "../types/type-rows.js";
+import { OriginPromise } from "../verify/evidence.js";
+import type { Selected } from "../typing/targets.js";
+import { Loans } from "./loans.js";
+
+class Contract implements ImplicitlyCopyable {
+    readonly signature: TypeId;
+    readonly receiver: TypeId | null;
+    readonly output: TypeId;
+
+    constructor(signature: TypeId, receiver: TypeId | null, output: TypeId) {
+        this.signature = signature;
+        this.receiver = receiver;
+        this.output = output;
+    }
+
+    input(headers: Headers, parameter: uint32 | null): TypeId {
+        if (parameter !== null) return headers.types().parameterType(this.signature, parameter);
+        const receiver = this.receiver;
+        if (receiver === null) throw new Error("Missing receiver of an origin");
+        return receiver;
+    }
+
+    project(headers: Headers, loans: Loans, site: Span, reports: mut<Reports>): List<OriginPromise> | null {
+        const binding = headers.types().resultBinding(this.signature);
+        let rows = createList<OriginPromise>();
+        for (let i: uint32 = 0; i < binding.count(); i += 1) {
+            const origin = binding.at(i);
+            if (!reports.admitWork(chargePublication, origin.fieldCount() + 1, site)) return null;
+            // The part of a type parameter has no position before it is applied.
+            const open = binding.access.value() && headers.types().open(this.output);
+            if (open && (origin.shape.subtree() || loans.count(this.output) === 0)) continue;
+            const result = binding.access.value() ? loans.at(this.output).result(binding, i) : null;
+            const access = new PassingMode(origin.access);
+            const parameter = origin.parameter;
+            const input: uint32 = parameter === null ? 0 : this.receiver === null ? parameter : parameter + 1;
+            if (!origin.carried) {
+                appendRow(rows, new OriginPromise(result, input, null, access));
+                continue;
+            }
+            const type = this.input(headers, parameter);
+            const count = loans.count(type);
+            if (!reports.admitWork(chargePublication, count, site)) return null;
+            for (let j: uint32 = 0; j < count; j += 1) {
+                if (!reports.admitWork(chargePublication, origin.inputDepth ?? 0, site)) return null;
+                if (loans.at(type).selects(j, binding, i)) appendRow(rows, new OriginPromise(result, input, j, access));
+            }
+        }
+        return move(rows);
+    }
+}
+
+// A constructor has a void source return and an owned class result in core.
+function contractOf(bindings: Bindings, headers: Headers, target: Selected): Contract {
+    const header = target.header;
+    const constructor = is<Constructor>(bindings.syntax().production(bindings.definition(target.declaration)));
+    const owner = target.owner;
+    if ((constructor || header.receiver !== null) && owner === null) throw new Error("Missing receiver");
+    const receiver = header.receiver === null ? null : owner;
+    const output = constructor && owner !== null ? owner : headers.types().resultType(header.signature);
+    return new Contract(header.signature, receiver, output);
+}
+
+export class Promises {
+    loans: Loans;
+    private rows: Table<InstanceKey, List<OriginPromise>>;
+    private externals: Table<ExternalKey, List<OriginPromise>>;
+    // The same for each function type.
+    private callables: List<List<OriginPromise>>;
+    private positions: PairIndex;
+    private methods: PairIndex;
+    // The same for each position of an interface.
+    private slots: PairIndex;
+
+    constructor() {
+        this.loans = new Loans();
+        this.rows = new Table<InstanceKey, List<OriginPromise>>();
+        this.externals = new Table<ExternalKey, List<OriginPromise>>();
+        this.callables = createList<List<OriginPromise>>();
+        this.positions = new PairIndex();
+        this.methods = new PairIndex();
+        this.slots = new PairIndex();
+    }
+
+    private project(this: mut<Promises>, bindings: Bindings, headers: Headers, contract: Contract, site: Span,
+        reports: mut<Reports>): List<OriginPromise> | null {
+        const binding = headers.types().resultBinding(contract.signature);
+        if (binding.count() === 0) return createList<OriginPromise>();
+        if (binding.access.value() && !this.loans.include(bindings, headers, contract.output, site, reports)) return null;
+        for (let i: uint32 = 0; i < binding.count(); i += 1) {
+            const item = binding.at(i);
+            if (!item.carried) continue;
+            const input = contract.input(headers, item.parameter);
+            if (!this.loans.include(bindings, headers, input, site, reports)) return null;
+        }
+        return contract.project(headers, this.loans, site, reports);
+    }
+
+    // The owned result of a zero-input request has no caller origin.
+    fragment(this: mut<Promises>): void { this.rows.append(createList<OriginPromise>()); }
+
+    declare(this: mut<Promises>, bindings: Bindings, headers: Headers, target: Selected, reports: mut<Reports>): boolean {
+        const site = bindings.syntax().span(bindings.nameNode(target.declaration));
+        const contract = contractOf(bindings, headers, target);
+        const selected = this.project(bindings, headers, contract, site, reports);
+        if (selected === null) return false;
+        this.rows.append(move(selected));
+        return true;
+    }
+
+    // The operations come in the order of their ids.
+    external(this: mut<Promises>, bindings: Bindings, headers: Headers, target: Selected, reports: mut<Reports>): boolean {
+        const site = bindings.syntax().span(bindings.nameNode(target.declaration));
+        const contract = contractOf(bindings, headers, target);
+        const selected = this.project(bindings, headers, contract, site, reports);
+        if (selected === null) return false;
+        this.externals.append(move(selected));
+        return true;
+    }
+
+    bound(this: mut<Promises>, bindings: Bindings, headers: Headers, target: Selected, reports: mut<Reports>): boolean {
+        const receiver = target.owner;
+        if (receiver === null) throw new Error("A requirement needs a receiver");
+        const signature = target.header.signature;
+        if (this.methods.lookup(receiver.position, signature.position) !== null) return true;
+        const site = bindings.syntax().span(bindings.nameNode(target.declaration));
+        const selected = this.project(bindings, headers, contractOf(bindings, headers, target), site, reports);
+        if (selected === null) return false;
+        this.methods.insert(receiver.position, signature.position, rowCount(this.callables));
+        appendRow(this.callables, move(selected));
+        return true;
+    }
+
+    slot(this: mut<Promises>, bindings: Bindings, headers: Headers, target: Selected, position: uint32, reports: mut<Reports>): boolean {
+        const receiver = target.owner;
+        if (receiver === null) throw new Error("A requirement needs a receiver");
+        const site = bindings.syntax().span(bindings.nameNode(target.declaration));
+        const selected = this.project(bindings, headers, contractOf(bindings, headers, target), site, reports);
+        if (selected === null) return false;
+        this.slots.insert(receiver.position, position, rowCount(this.callables));
+        appendRow(this.callables, move(selected));
+        return true;
+    }
+
+    ofSlot(seen: TypeId, position: uint32): borrow<List<OriginPromise>, this> {
+        const row = this.slots.lookup(seen.position, position);
+        if (row === null) throw new Error("Missing contract of an interface");
+        return rowAt(this.callables, row);
+    }
+
+    ofMethod(receiver: TypeId, signature: TypeId): borrow<List<OriginPromise>, this> {
+        const position = this.methods.lookup(receiver.position, signature.position);
+        if (position === null) throw new Error("Missing receiver contract");
+        return rowAt(this.callables, position);
+    }
+
+    callable(this: mut<Promises>, bindings: Bindings, headers: Headers, type: TypeId, site: Span, reports: mut<Reports>): boolean {
+        const types = headers.types();
+        // The arguments of an unknown function are asked for their loans.
+        for (let i: uint32 = 0; i < types.parameterCount(type); i += 1) {
+            if (!this.loans.include(bindings, headers, types.parameterType(type, i), site, reports)) return false;
+        }
+        const contract = new Contract(type, null, types.resultType(type));
+        const selected = this.project(bindings, headers, contract, site, reports);
+        if (selected === null) return false;
+        this.positions.insert(type.position, 0, rowCount(this.callables));
+        appendRow(this.callables, move(selected));
+        return true;
+    }
+
+    ofType(type: TypeId): borrow<List<OriginPromise>, this> {
+        const position = this.positions.lookup(type.position, 0);
+        if (position === null) throw new Error("Missing function type");
+        return rowAt(this.callables, position);
+    }
+
+    of(id: InstanceId): borrow<List<OriginPromise>, this> { return this.rows.at(id); }
+    ofExternal(id: ExternalId): borrow<List<OriginPromise>, this> { return this.externals.at(id); }
+}

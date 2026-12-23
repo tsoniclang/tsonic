@@ -1,0 +1,123 @@
+import { Error, is, type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
+import type { ConversionRule as ConversionName, TypeKind } from "../platform/vocabulary.js";
+import type { CoreDeclaration } from "../names/core.js";
+import { domainInt8, domainInt16, domainInt32, domainInt64, domainUInt8, domainUInt16, domainUInt32,
+    domainUInt64, domainFloat32, domainFloat64, libraryFixedArray, libraryFin, libraryShared, libraryWeak,
+    libraryAtomic, libraryMutex, libraryGuard, libraryTask, librarySequence, libraryError, NumericDomain,
+    Library } from "../names/standard.js";
+
+class Builtin implements ImplicitlyCopyable {
+    readonly label: TypeKind;
+
+    constructor(label: TypeKind) { this.label = label; }
+    same(other: Builtin): boolean { return this.label === other.label; }
+}
+
+// A classification for queries. The interned type itself carries its own constituents.
+type Subject = NumericDomain | Library | Builtin;
+
+export class Kind implements ImplicitlyCopyable {
+    readonly subject: Subject;
+
+    constructor(subject: Subject) { this.subject = subject; }
+
+    numeric(): boolean { return is<NumericDomain>(this.subject); }
+    library(): boolean { return is<Library>(this.subject); }
+
+    same(other: Kind): boolean {
+        const left = this.subject;
+        const right = other.subject;
+        if (is<NumericDomain>(left)) return is<NumericDomain>(right) && left.same(right);
+        if (is<Library>(left)) return is<Library>(right) && left.same(right);
+        return is<Builtin>(right) && left.same(right);
+    }
+}
+
+export const kindInt8 = new Kind(domainInt8);
+export const kindInt16 = new Kind(domainInt16);
+export const kindInt32 = new Kind(domainInt32);
+export const kindInt64 = new Kind(domainInt64);
+export const kindUInt8 = new Kind(domainUInt8);
+export const kindUInt16 = new Kind(domainUInt16);
+export const kindUInt32 = new Kind(domainUInt32);
+export const kindUInt64 = new Kind(domainUInt64);
+export const kindFloat32 = new Kind(domainFloat32);
+export const kindFloat64 = new Kind(domainFloat64);
+export const kindBoolean = new Kind(new Builtin("Boolean"));
+export const kindString = new Kind(new Builtin("String"));
+export const kindNever = new Kind(new Builtin("Never"));
+export const kindAbsence = new Kind(new Builtin("Absence"));
+export const kindVoid = new Kind(new Builtin("Void"));
+export const kindFixedArray = new Kind(libraryFixedArray);
+export const kindFin = new Kind(libraryFin);
+export const kindShared = new Kind(libraryShared);
+export const kindWeak = new Kind(libraryWeak);
+export const kindAtomic = new Kind(libraryAtomic);
+export const kindMutex = new Kind(libraryMutex);
+export const kindGuard = new Kind(libraryGuard);
+export const kindTask = new Kind(libraryTask);
+export const kindSequence = new Kind(librarySequence);
+export const kindError = new Kind(libraryError);
+export const kindSelf = new Kind(new Builtin("Self"));
+export const kindTypeConstructor = new Kind(new Builtin("TypeConstructor"));
+export const kindStaticValue = new Kind(new Builtin("StaticValue"));
+export const kindCallable = new Kind(new Builtin("Callable"));
+export const kindVariable = new Kind(new Builtin("Variable"));
+export const kindUnion = new Kind(new Builtin("Union"));
+export const kindNominal = new Kind(new Builtin("Nominal"));
+export const kindInterface = new Kind(new Builtin("Interface"));
+export const kindApplication = new Kind(new Builtin("Application"));
+export const kindWildcard = new Kind(new Builtin("Wildcard"));
+
+export function numeric(kind: Kind): NumericDomain | null {
+    const value = kind.subject;
+    return is<NumericDomain>(value) ? value : null;
+}
+
+export function scalarDomain(declaration: CoreDeclaration): NumericDomain {
+    const value = declaration.meaning;
+    if (!is<NumericDomain>(value)) throw new Error("Expected scalar declaration");
+    return value;
+}
+
+export function libraryKind(declaration: CoreDeclaration): Kind {
+    const value = declaration.meaning;
+    if (!is<Library>(value)) throw new Error("Expected library declaration");
+    return new Kind(value);
+}
+
+export function libraryArity(kind: Kind): uint32 {
+    const value = kind.subject;
+    if (!is<Library>(value)) throw new Error("Expected library type");
+    return value.arity;
+}
+
+export function atomicDomain(kind: Kind): boolean {
+    const value = numeric(kind);
+    return kind.same(kindBoolean) || (value !== null && !floating(value));
+}
+
+class ConversionRule implements ImplicitlyCopyable {
+    readonly label: ConversionName;
+
+    constructor(label: ConversionName) { this.label = label; }
+    same(other: ConversionRule): boolean { return this.label === other.label; }
+}
+
+export type { ConversionRule };
+
+export const convertPreserve = new ConversionRule("Preserve");
+export const convertIntegerModulo = new ConversionRule("IntegerModulo");
+export const convertRoundInteger = new ConversionRule("RoundInteger");
+export const convertTruncateOrFault = new ConversionRule("TruncateOrFault");
+export const convertRoundFloat = new ConversionRule("RoundFloat");
+
+export function floating(kind: NumericDomain): boolean {
+    return kind.same(domainFloat32) || kind.same(domainFloat64);
+}
+
+export function conversionRule(source: NumericDomain, destination: NumericDomain): ConversionRule {
+    if (source.same(destination)) return convertPreserve;
+    if (floating(source)) return floating(destination) ? convertRoundFloat : convertTruncateOrFault;
+    return floating(destination) ? convertRoundInteger : convertIntegerModulo;
+}

@@ -27,6 +27,7 @@
     "noEmit": true,
     "allowImportingTsExtensions": true
   },
+  "exclude": ["test/**/*.tsonic.ts"],
   "include": [
     "test/**/*.ts",
     "test/**/*.mts"

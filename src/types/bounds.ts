@@ -1,7 +1,10 @@
-import { copyable, implicitlyCopyable, movable, sendable, shareable, type ThreadCapability, type TransferCapability } from "../model/core.js";
-import { type DeclarationId, TypeId } from "../model/ids.js";
+import { Id } from "../base/id.js";
+import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
+import { movable, sendable, shareable, type ThreadCapability, type TransferCapability } from "../names/standard.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { type TypeId, type TypeRow } from "./type-rows.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 
 export class TypeBounds {
     private kinds: PairIndex;
@@ -9,6 +12,7 @@ export class TypeBounds {
     private sends: PairIndex | null;
     private shares: PairIndex | null;
     private copyRights: PairIndex;
+    private claims: List<TransferCapability>;
 
     constructor() {
         this.kinds = new PairIndex();
@@ -16,51 +20,52 @@ export class TypeBounds {
         this.sends = null;
         this.shares = null;
         this.copyRights = new PairIndex();
+        this.claims = createList<TransferCapability>();
     }
 
     declareKind(this: mut<TypeBounds>, owner: DeclarationId, position: uint32, arity: uint32): void {
-        if (arity === 0 || this.kinds.insert(owner.index(), position, arity) !== null) throw new Error("Invalid kind binder");
+        if (arity === 0 || this.kinds.insert(owner.position, position, arity) !== null) throw new Error("Invalid kind binder");
     }
 
     binderArity(owner: DeclarationId, position: uint32): uint32 {
-        return this.kinds.lookup(owner.index(), position) ?? 0;
+        return this.kinds.lookup(owner.position, position) ?? 0;
     }
 
-    hasStaticParameters(): boolean { return this.staticDomains.count() !== 0; }
-
     declareStatic(this: mut<TypeBounds>, owner: DeclarationId, position: uint32, domain: TypeId): void {
-        if (this.staticDomains.insert(owner.index(), position, domain.index()) !== null) throw new Error("Duplicate static binder");
+        if (this.staticDomains.insert(owner.position, position, domain.position) !== null) throw new Error("Duplicate static binder");
     }
 
     binderDomain(owner: DeclarationId, position: uint32): TypeId | null {
-        const index = this.staticDomains.lookup(owner.index(), position);
-        return index === null ? null : new TypeId(index);
+        const index = this.staticDomains.lookup(owner.position, position);
+        return index === null ? null : new Id<TypeRow>(index);
     }
 
     private transfer(owner: DeclarationId, key: uint32): TransferCapability | null {
-        const claim = this.copyRights.lookup(owner.index(), key);
-        if (claim === null) return null;
-        return claim === 2 ? implicitlyCopyable : claim === 1 ? copyable : movable;
+        const claim = this.copyRights.lookup(owner.position, key);
+        return claim === null ? null : rowAt(this.claims, claim);
     }
 
     declareTransfer(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32 | null, capability: TransferCapability): void {
-        const level = capability.level;
-        if (this.copyRights.insert(owner.index(), slot === null ? 0 : slot + 1, level) !== null) throw new Error("Duplicate transfer bound");
+        const key: uint32 = slot === null ? 0 : slot + 1;
+        if (this.copyRights.insert(owner.position, key, rowCount(this.claims)) !== null) {
+            throw new Error("Duplicate transfer bound");
+        }
+        appendRow(this.claims, capability);
     }
 
     declareThread(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, requirement: ThreadCapability): void {
         if (requirement.send) {
             if (this.sends === null) this.sends = new PairIndex();
-            this.sends.insert(owner.index(), slot, 0);
+            this.sends.insert(owner.position, slot, 0);
         } else {
             if (this.shares === null) this.shares = new PairIndex();
-            this.shares.insert(owner.index(), slot, 0);
+            this.shares.insert(owner.position, slot, 0);
         }
     }
 
     threadBound(owner: DeclarationId, slot: uint32, requirement: ThreadCapability): boolean {
-        if (requirement.send) return this.sends !== null && this.sends.lookup(owner.index(), slot) !== null;
-        return this.shares !== null && this.shares.lookup(owner.index(), slot) !== null;
+        if (requirement.send) return this.sends !== null && this.sends.lookup(owner.position, slot) !== null;
+        return this.shares !== null && this.shares.lookup(owner.position, slot) !== null;
     }
 
     threadConstrained(owner: DeclarationId, slot: uint32): boolean {

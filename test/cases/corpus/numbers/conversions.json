@@ -1,0 +1,292 @@
+{
+  "rules": [
+    {
+      "rule": "changing signedness at 64 bits checks the represented value or wraps, never rounds",
+      "cases": [
+        {
+          "name": "changing-signedness-at-64-bits-1",
+          "source": [
+            "const signed = checked(int64(uint64(9223372036854775807)));",
+            "const unsigned = checked(uint64(int64(9223372036854775807)));",
+            "const wrappedSigned = int64(uint64(9223372036854775808));",
+            "const wrappedUnsigned = uint64(int64(-1));export function main(): void {}",
+            "export function readSigned():int64{return signed;}",
+            "export function readUnsigned():uint64{return unsigned;}",
+            "export function readWrappedSigned():int64{return wrappedSigned;}",
+            "export function readWrappedUnsigned():uint64{return wrappedUnsigned;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readSigned", "readUnsigned", "readWrappedSigned", "readWrappedUnsigned"],
+          "calls": [
+            { "call": "readSigned", "gives": { "integer": "9223372036854775807" } },
+            { "call": "readUnsigned", "gives": { "integer": "9223372036854775807" } },
+            { "call": "readWrappedSigned", "gives": { "integer": "-9223372036854775808" } },
+            { "call": "readWrappedUnsigned", "gives": { "integer": "18446744073709551615" } }
+          ]
+        },
+        {
+          "name": "changing-signedness-at-64-bits-2",
+          "source": "const result=checked(int64(uint64(9223372036854775808)));export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "int64(uint64(9223372036854775808))", "start": 21, "end": 55 }] }
+          ]
+        },
+        {
+          "name": "changing-signedness-at-64-bits-3",
+          "source": "const result=checked(uint64(int64(-1)));export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "uint64(int64(-1))", "start": 21, "end": 38 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "checked left shift faults on a lost signed product, not on a negative input",
+      "cases": [
+        {
+          "name": "checked-left-shift-faults-on-1",
+          "source": [
+            "const positive=checked(int8(63)<<1);const negative=checked(int8(-64)<<1);export function main(): void {}",
+            "export function readPositive():int8{return positive;}",
+            "export function readNegative():int8{return negative;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readPositive", "readNegative"],
+          "calls": [
+            { "call": "readPositive", "gives": 126 },
+            { "call": "readNegative", "gives": -128 }
+          ]
+        },
+        {
+          "name": "checked-left-shift-faults-on-2",
+          "source": "const result=checked(int8(64)<<1);export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "int8(64)<<1", "start": 21, "end": 32 }] }
+          ]
+        },
+        {
+          "name": "checked-left-shift-faults-on-3",
+          "source": "const result=checked(int8(-65)<<1);export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "Overflow", "related": [{ "at": "int8(-65)<<1", "start": 21, "end": 33 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "floating conversion truncates before the destination range check, even in wrapping code",
+      "cases": [
+        {
+          "name": "floating-conversion-truncates-before-destination-1",
+          "source": [
+            "export function asUint8(value:float64):uint8 { return uint8(value); }",
+            "export function asInt8(value:float64):int8 { return int8(value); }",
+            "const zero = asUint8(-0.875);",
+            "const minimum = asInt8(-128.99);",
+            "const ceiling = asUint8(255.999);",
+            "const maximum = asInt8(127.999);",
+            "const largestSigned = int64(9223372036854774784.0);",
+            "const largestUnsigned = uint64(18446744073709549568.0);export function main(): void {}",
+            "export function readZero():uint8{return zero;}",
+            "export function readMinimum():int8{return minimum;}",
+            "export function readCeiling():uint8{return ceiling;}",
+            "export function readMaximum():int8{return maximum;}",
+            "export function readLargestSigned():int64{return largestSigned;}",
+            "export function readLargestUnsigned():uint64{return largestUnsigned;}"
+          ],
+          "library": true,
+          "accepted": ["asUint8", "asInt8", "main", "readZero", "readMinimum", "readCeiling", "readMaximum", "readLargestSigned", "readLargestUnsigned"],
+          "calls": [
+            { "call": "readZero", "gives": 0 },
+            { "call": "readMinimum", "gives": -128 },
+            { "call": "readCeiling", "gives": 255 },
+            { "call": "readMaximum", "gives": 127 },
+            { "call": "readLargestSigned", "gives": { "integer": "9223372036854774784" } },
+            { "call": "readLargestUnsigned", "gives": { "integer": "18446744073709549568" } },
+            { "call": "asUint8", "with": [-0.875], "gives": 0 },
+            { "call": "asUint8", "with": [-1], "throws": "ConversionRange" },
+            { "call": "asUint8", "with": [256], "throws": "ConversionRange" },
+            { "call": "asInt8", "with": [127.999], "gives": 127 }
+          ]
+        },
+        {
+          "name": "floating-conversion-truncates-before-destination-2",
+          "source": "const result=int8(128.0);export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "ConversionRange", "related": [{ "at": "int8(128.0)", "start": 13, "end": 24 }] }
+          ]
+        },
+        {
+          "name": "floating-conversion-truncates-before-destination-3",
+          "source": "const result=uint8(-1.0);export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "ConversionRange", "related": [{ "at": "uint8(-1.0)", "start": 13, "end": 24 }] }
+          ]
+        },
+        {
+          "name": "floating-conversion-truncates-before-destination-4",
+          "source": "const result=uint8(256.0);export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "ConversionRange", "related": [{ "at": "uint8(256.0)", "start": 13, "end": 25 }] }
+          ]
+        },
+        {
+          "name": "floating-conversion-truncates-before-destination-5",
+          "source": "const result=int64(9223372036854775808.0);export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "ConversionRange", "related": [{ "at": "int64(9223372036854775808.0)", "start": 13, "end": 41 }] }
+          ]
+        },
+        {
+          "name": "floating-conversion-truncates-before-destination-6",
+          "source": "const result=uint64(18446744073709551616.0);export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "ConversionRange", "related": [{ "at": "uint64(18446744073709551616.0)", "start": 13, "end": 43 }] }
+          ]
+        },
+        {
+          "name": "floating-conversion-truncates-before-destination-7",
+          "source": "const result=int8(0.0/0.0);export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "ConversionRange", "related": [{ "at": "int8(0.0/0.0)", "start": 13, "end": 26 }] }
+          ]
+        },
+        {
+          "name": "floating-conversion-truncates-before-destination-8",
+          "source": "const result=uint8(1.0/0.0);export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "ConversionRange", "related": [{ "at": "uint8(1.0/0.0)", "start": 13, "end": 27 }] }
+          ]
+        },
+        {
+          "name": "floating-conversion-truncates-before-destination-9",
+          "source": "const result=int64(-1.0/0.0);export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "result", "start": 6, "end": 12, "actual": "ConversionRange", "related": [{ "at": "int64(-1.0/0.0)", "start": 13, "end": 28 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "only conversion of an established finite double may overflow to a binary32 infinity",
+      "cases": [
+        {
+          "name": "only-conversion-established-finite-double-1",
+          "source": [
+            "const above = float32(float64(3.5e38));",
+            "const below = float32(float64(-3.5e38));",
+            "const negative = float32(float64(-0.0));",
+            "const zero = float64(float32(-0.0));export function main(): void {}",
+            "export function readAbove():float32{return above;}",
+            "export function readBelow():float32{return below;}",
+            "export function readNegative():float32{return negative;}",
+            "export function readZero():float64{return zero;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readAbove", "readBelow", "readNegative", "readZero"],
+          "calls": [
+            { "call": "readAbove", "gives": { "float": "Infinity" } },
+            { "call": "readBelow", "gives": { "float": "-Infinity" } },
+            { "call": "readNegative", "gives": { "float": "-0" } },
+            { "call": "readZero", "gives": { "float": "-0" } }
+          ]
+        },
+        {
+          "name": "only-conversion-established-finite-double-2",
+          "source": "const above=float32(3.5e38);export function main(): void {}",
+          "refused": [{ "code": "NUM01", "at": "3.5e38", "start": 20, "end": 26 }]
+        }
+      ]
+    },
+    {
+      "rule": "floating remainder truncates its quotient, retains signed zero and observes IEEE exceptions",
+      "cases": [
+        {
+          "name": "floating-remainder-truncates-quotient-retains-1",
+          "source": [
+            "export function rem(left:float32,right:float32):float32 { return left % right; }",
+            "const infinite:float32 = 1.0 / 0.0;",
+            "const truncated = rem(7, 4);",
+            "const signed = rem(-7, 4);",
+            "const negativeZero = rem(-8, 4);",
+            "const positiveZero = rem(8, 4);",
+            "const retained = rem(5, -infinite);export function main(): void {}",
+            "export function readTruncated():float32{return truncated;}",
+            "export function readSigned():float32{return signed;}",
+            "export function readNegativeZero():float32{return negativeZero;}",
+            "export function readPositiveZero():float32{return positiveZero;}",
+            "export function readRetained():float32{return retained;}"
+          ],
+          "library": true,
+          "accepted": ["rem", "main", "readTruncated", "readSigned", "readNegativeZero", "readPositiveZero", "readRetained"],
+          "calls": [
+            { "call": "readTruncated", "gives": 3 },
+            { "call": "readSigned", "gives": -3 },
+            { "call": "readNegativeZero", "gives": { "float": "-0" } },
+            { "call": "readPositiveZero", "gives": 0 },
+            { "call": "readRetained", "gives": 5 },
+            { "call": "rem", "with": [-8, 4], "gives": { "float": "-0" } },
+            { "call": "rem", "with": [5.5, 2], "gives": 1.5 }
+          ]
+        },
+        {
+          "name": "floating-remainder-truncates-quotient-retains-2",
+          "source": [
+            "function unordered(value:float32): boolean {return value !== value;}",
+            "const infinite:float32 = 1.0 / 0.0;",
+            "const infiniteDividend = unordered(infinite % 4);",
+            "const zeroDivisor = unordered(float32(1) % 0);",
+            "const bothZero = unordered(float32(0) % 0);export function main(): void {}",
+            "export function readInfiniteDividend():boolean{return infiniteDividend;}",
+            "export function readZeroDivisor():boolean{return zeroDivisor;}",
+            "export function readBothZero():boolean{return bothZero;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readInfiniteDividend", "readZeroDivisor", "readBothZero"],
+          "calls": [
+            { "call": "readInfiniteDividend", "gives": true },
+            { "call": "readZeroDivisor", "gives": true },
+            { "call": "readBothZero", "gives": true }
+          ]
+        },
+        {
+          "name": "floating-remainder-truncates-quotient-retains-3",
+          "source": [
+            "function rem(left:float64,right:float64):float64 { return left % right; }",
+            "const infinite:float64 = 1.0 / 0.0;",
+            "const truncated = rem(7, 4);",
+            "const signed = rem(-7, 4);",
+            "const negativeZero = rem(-8, 4);",
+            "const positiveZero = rem(8, 4);",
+            "const retained = rem(5, -infinite);export function main(): void {}",
+            "export function readTruncated():float64{return truncated;}",
+            "export function readSigned():float64{return signed;}",
+            "export function readNegativeZero():float64{return negativeZero;}",
+            "export function readPositiveZero():float64{return positiveZero;}",
+            "export function readRetained():float64{return retained;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readTruncated", "readSigned", "readNegativeZero", "readPositiveZero", "readRetained"],
+          "calls": [
+            { "call": "readTruncated", "gives": 3 },
+            { "call": "readSigned", "gives": -3 },
+            { "call": "readNegativeZero", "gives": { "float": "-0" } },
+            { "call": "readPositiveZero", "gives": 0 },
+            { "call": "readRetained", "gives": 5 }
+          ]
+        },
+        {
+          "name": "floating-remainder-truncates-quotient-retains-4",
+          "source": [
+            "function unordered(value:float64): boolean {return value !== value;}",
+            "const infinite:float64 = 1.0 / 0.0;",
+            "const infiniteDividend = unordered(infinite % 4);",
+            "const zeroDivisor = unordered(float64(1) % 0);",
+            "const bothZero = unordered(float64(0) % 0);export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}
