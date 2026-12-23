@@ -214,7 +214,32 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 
 `Types` returns an existing id on an equal key. Exact pair indices and interned prefixes are implementation details. A storage index never selects a type case. A singleton union returns its member. Reject invalid written constituents before simplifying. Substituting two variables to one type can collapse two arms. Keep the original occurrence and its source span for checks in part 5.
 
-`types/origin-projection` expands the paths of a closed type. Below an array, a union or a record the path is opaque: all loans there share one path. So an opaque part expands each type once, and a second time would add nothing. That is also why the expansion ends. A class that contains itself by value is SIG06, and a `@reference` class has no paths. A class can still contain itself through an array of length 0, as `Tree<None>` does with `type None<T> = T[0]` and a field `F<Tree<F>>`. Such a way back goes through the array, so it is opaque.
+`signatures/origin-paths` lists for each class the paths at which a value of it can hold a loan. It reads the written types of the fields. A path ends in one of two ways:
+
+- *At a loan*: a borrow, a function or an interface value. Every value of the class can have one there, whatever its type arguments are.
+- *At a type parameter.* Then the actual type answers. `Box<T>` with a field `T` holds a loan if `T` does.
+
+Below a list, an array, a map or a union the path is **opaque**: no step says which element or arm it is, so everything there shares the path of the container. `types/domains.insideAt` says for both readers, this one and the one for closed types, which library types have values inside and where their type stands. An opaque path keeps what is below it apart by these two ends. If there is a loan, the path ends at a loan. If there are only type parameters, the class has one row with this path for each parameter, and each row names its parameter. So `Stack<T>` with a field `T[]` holds a loan as `Stack<() => int32>`, and `Stack<int32>` holds none. For `(T | (() => int32))[]` there is always one.
+
+```ts
+class Stack<T> { items: T[]; constructor() { this.items = []; } }
+function same(s: owned<Stack<int32>>): Stack<int32> { return move(s); }                    // no loan in it
+function late(s: owned<Stack<() => int32>>): Stack<() => int32> { return move(s); }        // the result has the loans of s
+```
+
+A field of type `F<T>` has a row without the name of a parameter, because only the applied field type answers ([part 5](05-generics.md#2-bindings-and-identity)).
+
+Below a container the walk does not enter the classes that it meets. It asks `signatures/loan-contents`, which knows for each class and each alias what a value can have inside, at whatever depth: a loan, a value of which type parameters, or a value of a type like `F<T>`. These answers depend on each other, because a class can contain itself through a container, also with other type arguments. So they are found together, before the layouts, and grow until nothing changes. A type that is used with arguments passes on the arguments whose parameters it has inside.
+
+```ts
+class Tree<T> { value: T; kids: Tree<T>[]; }                    // has a T inside, so `kids` has one too
+class Mixed<T> { value: T; next: Mixed<() => int32>[]; }        // has a loan inside, even as Mixed<int32>
+class Turn<T, U> { value: T | null; next: Turn<U, T>[]; }       // has a T and a U inside
+```
+
+A class whose answer is nothing has no paths at all.
+
+`types/origin-projection` expands the paths of a closed type. The fields of a record have a step each, as those of a class. An opaque part expands each type once, and a second time would add nothing. That is also why the expansion ends. A class that contains itself by value is SIG06, and a `@reference` class has no paths. A class can still contain itself through an array of length 0, as `Tree<None>` does with `type None<T> = T[0]` and a field `F<Tree<F>>`. Such a way back goes through the array, so it is opaque.
 
 `ResultBinding` records result access and ordered origins. Each origin names receiver or parameter, access, path extent, and any carried projection. Substitution projects both type and binding. An environment is scoped by its owner, receiver and ordered arguments. Failed speculative obligations rewind to their mark without deleting canonical types used by other headers.
 
@@ -237,6 +262,7 @@ Whether a type can be copied, holds a loan or can go to another thread is asked 
 | signatures/type-syntax | Translate primitive, named, grouped, union and callable syntax | looking up raw names |
 | signatures/kinds | Constructor arity, binder sorts, shape and restrictions | value argument inference |
 | signatures/static | Typed static literal or a prerequisite | reading runtime values |
+| signatures/loan-contents | What a value of each class and alias can have inside: a loan, or values of its type parameters | paths of fields |
 | signatures/origin-paths | Discover loan leaves in ordered stored paths and actuals | deciding a flow origin |
 | signatures/origins | Eligible source positions, complete maps and result bindings | inferring an ambiguous source |
 | signatures/storage | Inline field dependency graph under actuals and positive extents | rejecting indirection as inline recursion |

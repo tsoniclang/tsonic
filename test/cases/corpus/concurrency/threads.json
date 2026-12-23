@@ -37,7 +37,7 @@
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "CALL06", "at": "send(a)", "start": 151, "end": 158, "related": [{ "at": "T extends Sendable", "start": 77, "end": 95 }] }
+            { "code": "SEND01", "at": "a", "start": 156, "end": 157, "related": [{ "at": "k()", "start": 54, "end": 57 }] }
           ]
         },
         {

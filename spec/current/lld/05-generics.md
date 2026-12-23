@@ -22,7 +22,9 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | typing/trials | Whether the types in the body of an arrow fit a signature, what a body gives, and the answers that can be used again | Permissions, captures, choosing the candidate |
 | typing/updates | A compound write through an arithmetic operation or a declared operator | A plain assignment |
 | typing/attempt | One trial, its local rows, findings and changes to facts, commit or discard | Ranking |
-| typing/inference | Equations, solutions and pending equations with the source of each | Checking a contextual body |
+| typing/equations | Equations between two types, and the solution so far with the source of each | Choosing the member of a union |
+| typing/unions | What the members of a union in a parameter say about those of the argument, and what they leave | Binding a parameter to what is left |
+| typing/inference | The solution of one call: functions that wait, unions and defaults, in their order | Checking a contextual body |
 | typing/static | Read an ordinary, constructor or static argument in the current context | Evaluating a fragment |
 | typing/solutions | Assemble a call from its written prefix, structural evidence and numeric defaults | Enumerating candidates |
 | typing/dependencies | The open and settled choices of an outermost loop, and which run comes next | What a candidate does |
@@ -64,7 +66,7 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 
 A direct literal in a call has no default type. Decode it under the selected static binder's domain with the same rules as a signature. Diagnose an invalid literal at its own span and relate the binder. A value read of a static binder has the domain as its expression type. Keep the term in a `StaticRead` and lower it into the same `StaticConstant` used for a symbolic length. Each closed instance supplies a scalar.
 
-An origin subtree may come from a field of type `F<T>`. Its field type is the result of applying the supplied constructor. No single binder slot supplies that result. The origin layout owns the table of projected field types keyed by receiver and field. Walk this table for a subtree both when projecting an output binding and when enumerating its loan positions. During formation a direct binder slot can also give a projection. Complete all newly reachable field layouts before expanding their loan paths. A missing projection stays unresolved. Only an actual type with no loan leaves gives an empty path set. Finish the binding of a closed result whenever it contains a subtree. Even an ordinary function that names the final type in source can acquire concrete field types after its signature forms.
+An origin subtree may come from a field of type `F<T>`. Its field type is the result of applying the supplied constructor. No single binder slot supplies that result. The origin layout owns the table of projected field types keyed by receiver and field. It has the fields of a class without type parameters as well, because `F<T>` can stand in the type of such a field. Walk this table for a subtree both when projecting an output binding and when enumerating its loan positions. During formation a direct binder slot can also give a projection. So can the slots of the parameters below a list, an array, a map or a union, which the layout keeps for its opaque path. Complete all newly reachable field layouts before expanding their loan paths. A missing projection stays unresolved. Only an actual type with no loan leaves gives an empty path set. Finish the binding of a closed result whenever it contains a subtree. Even an ordinary function that names the final type in source can acquire concrete field types after its signature forms.
 
 ## 3. Select a call
 
@@ -72,7 +74,7 @@ An origin subtree may come from a field of type `F<T>`. Its field type is the re
 
 1. Form the visible family. Look on both owners for a declared binary operator, visiting a shared declaration once. Reject a wrong runtime count first. Match explicit arguments to the binder count and sorts of each remaining candidate. A name can be a type for one candidate and a known value for another.
 2. An `Attempt` reads the caller's rows and facts and owns an overlay of new rows, a substitution, findings and changes to facts. A nested attempt reads its parent's overlay. Its ids follow the visible prefix. Keep deltas using the existing marks for facts, locals and expression rows. An attempt spends work even on failure. A limit stops selection. A trial cannot register a failure in `context.exits`, append to the write log of `Narrowing` or set a bit in `rows.failing`. Read possible failure, writes and noncompletion from the committed rows once, in evaluation order, so a discarded candidate contributes no edge to a handler. No speculative instance, evaluation result, layout, capture or loan enters the program.
-3. A solution entry is a type and its evidence site. Bind explicit inputs, then collect equations from typed operands and written components of arrows. Match applications structurally through nested arguments, extents, callable modes and constructor applications. Equal evidence coalesces. A contradiction points to both inputs. For an open union wait until exactly one compatible callable arm can supply an equation. Retry waiting equations when a slot is filled.
+3. A solution entry is a type and its evidence site. Bind explicit inputs, then collect equations from typed operands and written components of arrows. Match applications structurally through nested arguments, extents, callable modes and constructor applications. Equal evidence coalesces. A contradiction points to both inputs. A union with an open member waits ([Unions in a parameter](#unions-in-a-parameter)). Retry waiting equations when a slot is filled.
 4. Supply the defaults of numbers, also of those in array literals, after the typed evidence and retry pending equations. A written part of an arrow is evidence. A desired outer result cannot solve a missing input. The body of an arrow can, if the arrow has no written result and the types of its inputs are found ([the order of a call with arrows](20-records-and-patterns.md#the-order-of-a-call-with-arrows)). If the candidates that fit so far want different signatures of a waiting arrow, its body decides which of them stay ([Arrows that wait](#arrows-that-wait)). Part 6 owns the body and captures.
 5. Reject outstanding holes and recheck static domains and all restrictions on the complete vector. Check arguments in source order with their instantiated expectations. Preserve exclusive effects inside the trial for later arguments. Grade each argument as exact or inclusion. A deferred choice that succeeds counts as inclusion. One candidate wins if it is no worse everywhere and better somewhere than every other candidate. Equal or incomparable best candidates are ambiguous. Ownership cannot break a tie.
 6. Append the winner's rows once and commit its facts and grants. Discard the other overlays. On failure keep the applicable reason and related declaration or parameter sites in source order. For a compound operator take the original place and indices once, check the chosen result against the destination and write it back.
@@ -82,6 +84,33 @@ A declared operator is found from the types of its operands and has no way of it
 A compound write borrows its target exclusively before it reads the old value and holds it until the new value is installed. The old value is the first input. So `cell += cell` is ACCESS03 at the second `cell`. The result is checked against the target. A mismatch is BODY02 at the write with the target as related place, and a result that is only a loan is LOAN01.
 
 Arguments independent of context are a common prefix of the candidates' work. Schedule them once in source order. Keep pure numeric literals pending. For each declaration, mark the rows, annotation answers, requirements and findings before attempting to form a signature and fit those literals. Roll back these changes after comparing the types. Preserve all charges. Apply the winner to the common inputs and fit its literals once in the committed rows. On a numeric argument prefer the literal's default domain before comparing exact match with union inclusion. On other arguments prefer exact match to inclusion. Compare these grades pointwise. A candidate must beat every other applicable candidate. A grant never settles a tie.
+
+### Unions in a parameter
+
+```ts
+type Result<T, E> = Ok<T> | Err<E>;
+function first<T>(a: T | null): boolean
+function read<T, E>(result: Result<T, E>): boolean
+declare const a: int32 | null; declare const b: string | int32 | null; declare const c: Result<int32, string>;
+first(a);                               // T = int32
+first(b);                               // T = string | int32
+first(7);                               // T = int32
+read(c);                                // T = int32, E = string
+```
+
+An equation between a union with an open member and a type waits until the other typed arguments have given theirs. This is so for the type of an argument and at any depth inside of one, as in `Box<T | null>`. An alias is expanded before. An argument that is not a union counts as a union with one member. Then:
+
+1. A member of the parameter without type parameters takes away the same member of the argument. A type parameter that has its type already does the same with that type and, if that is a union, with its members. So does a member with a constructor if all type parameters in it have their types.
+2. A member with a constructor, such as `Ok<T>`, a list, a record or a function, is compared with the members of the argument that are left. One fits if all its fixed parts are the same and no parameter gets two types. If exactly one fits, and it fits no other member of the parameter, it gives its equations and is taken away. Repeat this, because a solved parameter can decide another member.
+3. If nothing more is found so in any argument, and no member is undecided in the second step, exactly one bare parameter without a type gets the rest. Several members are a union. If nothing is left, the argument says nothing about it, so `first(null)` is CALL06.
+
+With two bare parameters without a type, as in `T | U`, the rest says nothing. If two arguments leave different rests for one parameter, neither counts. In both cases the call is CALL06 unless something else gives the types. So the order of the arguments does not matter.
+
+A written number goes to a member that is a number type and can take it. If there is none, the one bare parameter without a type gets the default of the number, at the time of the other defaults. An array literal goes to the array in the union, and if there is none, to the bare parameter.
+
+A function value and an arrow that waits have the rule of [arrows that wait](#arrows-that-wait), because a bare parameter can still become a function type there. If the bare parameter is the only member that fits a function value, it gets the type of the value.
+
+These equations only find the types. Whether the argument fits is checked afterwards with the types that were found, as for every argument.
 
 ### Array literals that wait
 
@@ -189,7 +218,7 @@ An arrow without an expected type has the inputs that it writes. An arrow with m
 **Files:**
 
 - `typing/arrows`: forms the signature from the written inputs and the rest of the expected type
-- `typing/inference`, `typing/solutions`: equations of a prefix, arms with more inputs
+- `typing/equations`, `typing/inference`, `typing/solutions`: equations of a prefix, arms with more inputs
 - `typing/waiting`: an arrow whose parts are all written waits too if the type can have more inputs
 - `typing/candidates`: the third grade
 - `typing/trials`: the key of a kept answer

@@ -1,0 +1,177 @@
+{
+  "rules": [
+    {
+      "rule": "a call finds a type argument in a member of a union",
+      "cases": [
+        { "name": "the-rest-without-null",
+          "source": [
+            "function none<T>(a: T | null): T[] { return []; }",
+            "export function run(a: int32): uint32 { const b: int32 | null = a > 0 ? a : null; const c: string | int32 | null = a > 0 ? a : null; const x: int32[] = none(b); const y: (int32 | string)[] = none(c); const z: int32[] = none(a); return x.count + y.count + z.count; }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[1],"gives":0}] },
+        { "name": "a-literal",
+          "source": [
+            "function none<T>(a: T | null): T[] { return []; }",
+            "export function run(): uint32 { const x: int32[] = none(7); const y: float64[] = none(1.5); const z: string[] = none(\"a\"); const u: (int32[2])[] = none([1, 2]); return x.count + y.count + z.count + u.count; }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[],"gives":0}] },
+        { "name": "a-function",
+          "source": [
+            "function none<T>(a: T | null): T[] { return []; }",
+            "export function run(): uint32 { const f: (a: int32) => int32 = a => a + 1; const x: ((a: int32) => int32)[] = none(f); return x.count; }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[],"gives":0}] },
+        { "name": "null-and-a-sibling",
+          "source": [
+            "function count<T>(a: T | null, b: T | null, c: T[]): uint32 { return c.count; }",
+            "export function run(a: int32): uint32 { return count(null, null, [a]) + count(a, null, []) + count(null, a, [1, 2]); }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[1],"gives":3}] },
+        { "name": "two-constructors",
+          "source": [
+            "class Ok<T> { value: T; constructor(value: owned<T>) { this.value = move(value); } }",
+            "class Err<E> { error: E; constructor(error: owned<E>) { this.error = move(error); } }",
+            "type Result<T, E> = Ok<T> | Err<E>;",
+            "function good<T, E>(r: Result<T, E>, values: T[], errors: E[]): boolean { return is<Ok<T>>(r); }",
+            "function make(n: int32): Result<int32, string> { if (n > 0) return new Ok<int32>(n); return new Err<string>(\"no\"); }",
+            "export function run(n: int32): boolean { const values: int32[] = []; const errors: string[] = []; return good(make(n), values, errors) && good(make(n), [], []); }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[1],"gives":true},{"call":"run","with":[-1],"gives":false}] },
+        { "name": "one-member-and-a-sibling",
+          "source": [
+            "class Ok<T> { value: T; constructor(value: owned<T>) { this.value = move(value); } }",
+            "class Err<E> { error: E; constructor(error: owned<E>) { this.error = move(error); } }",
+            "type Result<T, E> = Ok<T> | Err<E>;",
+            "function good<T, E>(r: Result<T, E>, errors: E[]): boolean { return is<Ok<T>>(r); }",
+            "export function run(n: int32): boolean { const errors: string[] = []; return good(new Ok<int32>(n), errors); }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[1],"gives":true}] },
+        { "name": "a-constructor-before-a-bare-parameter",
+          "source": [
+            "function first<T>(a: T[] | T, b: T[]): uint32 { return b.count; }",
+            "export function run(a: int32): uint32 { const l: int32[] = [a]; return first(l, l) + first(a, l) + first([1, 2], l); }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[1],"gives":3}] },
+        { "name": "a-known-parameter-takes-its-type",
+          "source": [
+            "function two<T, U>(a: T | U, b: T): origins<U[], a> { return []; }",
+            "export function run(a: int32): uint32 { const b: int32 | string = a > 0 ? a : \"\"; const x: string[] = two(b, a); const y: string[] = two(b, 1); const z: int32[] = two(b, \"a\"); return x.count + y.count + z.count; }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[1],"gives":0}] },
+        { "name": "a-known-member-takes-its-type",
+          "source": [
+            "class Box<T> { v: T; constructor(v: owned<T>) { this.v = move(v); } }",
+            "function two<T, U>(a: Box<T> | Box<U>, b: T): origins<U[], a> { return []; }",
+            "function make(n: int32): Box<int32> | Box<string> { if (n > 0) return new Box<int32>(n); return new Box<string>(\"\"); }",
+            "export function run(a: int32): uint32 { const x: string[] = two(make(a), a); const y: int32[] = two(make(a), \"a\"); return x.count + y.count; }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[1],"gives":0}] },
+        { "name": "inside-of-a-type",
+          "source": [
+            "class Box<T> { v: T; constructor(v: owned<T>) { this.v = move(v); } }",
+            "function get<T extends Copyable>(b: Box<T | null>, other: T): origins<T, b | other> { return copy(b.v ?? other); }",
+            "export function run(a: int32): int32 { const b: int32 | null = a > 0 ? a : null; const c = [new Box<int32 | null>(b)]; return get(new Box<int32 | null>(b), 5) + get(c[0], 6); }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[1],"gives":2},{"call":"run","with":[-1],"gives":11}] },
+        { "name": "a-record",
+          "source": [
+            "function values<T>(a: { v: T } | null): T[] { return []; }",
+            "export function run(a: int32): uint32 { const r: { v: int32 } | null = a > 0 ? { v: a } : null; const x: int32[] = values(r); const y: string[] = values({ v: \"a\" }); return x.count + y.count; }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[1],"gives":0}] },
+        { "name": "a-map",
+          "source": [
+            "function values<V>(a: Map<int32, V> | null): V[] { return []; }",
+            "export function run(a: Map<int32, string>): uint32 { const x: string[] = values(a); return x.count; }"],
+          "library": true,
+          "accepted": ["run"] },
+        { "name": "the-result-of-an-arrow",
+          "source": [
+            "function map<T, U>(a: T, change: (a: T) => U | null): origins<U[], a> { return []; }",
+            "export function run(a: int32): uint32 { const x: string[] = map(a, n => n > 1 ? `${n}` : null); return x.count; }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[2],"gives":0}] },
+        { "name": "a-wider-type-from-a-sibling",
+          "source": [
+            "function add<T>(all: T[], b: T | null): uint32 { return all.count; }",
+            "export function run(a: int32): uint32 { const all: (int32 | string)[] = [a]; const b: int32 | null = a > 0 ? a : null; return add(all, b) + add(all, \"a\") + add(all, a); }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[1],"gives":3}] },
+        { "name": "a-number-that-another-member-takes",
+          "source": [
+            "function f<T>(a: T | int64, all: T[]): boolean { return is<int64>(a); }",
+            "export function run(): boolean { const s: string[] = []; const d: float64[] = []; return f(1, s) && !f(1.5, d) && !f(1.5, []); }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[],"gives":true}] },
+        { "name": "overloads",
+          "source": [
+            "function f<T>(a: T | null): int32 { return 1; }",
+            "function f(a: int32): int32 { return 2; }",
+            "function f(a: string, b: int32): int32 { return 3; }",
+            "export function run(a: int32): int32 { const b: int32 | null = a > 0 ? a : null; return f(b) * 100 + f(a) * 10 + f(\"a\", a); }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[1],"gives":123}] }
+      ]
+    },
+    {
+      "rule": "a union that does not say which type is meant leaves the parameter open",
+      "cases": [
+        { "name": "null-alone",
+          "source": [
+            "function none<T>(a: T | null): T[] { return []; }",
+            "export function run(): uint32 { return none(null).count; }"],
+          "library": true,
+          "refused": [{ "code":"CALL06","at":"none(null)","start":89,"end":99,"related":[{"at":"T","start":14,"end":15}] }] },
+        { "name": "two-bare-parameters",
+          "source": [
+            "function two<T, U>(a: T | U): boolean { return true; }",
+            "export function run(a: int32 | string): boolean { return two(a); }"],
+          "library": true,
+          "refused": [{ "code":"CALL06","at":"two(a)","start":112,"end":118,"related":[{"at":"T","start":13,"end":14}] }] },
+        { "name": "different-rests",
+          "source": [
+            "function same<T>(a: T | null, b: T | null): boolean { return true; }",
+            "export function run(a: int32 | null, b: string | null): boolean { return same(a, b); }"],
+          "library": true,
+          "refused": [{ "code":"CALL06","at":"same(a, b)","start":142,"end":152,"related":[{"at":"T","start":14,"end":15}] }] },
+        { "name": "several-members-with-the-constructor",
+          "source": [
+            "class Box<T> { v: T; constructor(v: owned<T>) { this.v = move(v); } }",
+            "function f<T>(b: Box<T> | null): boolean { return true; }",
+            "export function run(b: Box<int32> | Box<string> | null): boolean { return f(b); }"],
+          "library": true,
+          "refused": [{ "code":"CALL06","at":"f(b)","start":202,"end":206,"related":[{"at":"T","start":81,"end":82}] }] },
+        { "name": "another-member-takes-the-number",
+          "source": [
+            "function f<T>(a: T | int64): boolean { return true; }",
+            "export function run(): boolean { return f(1); }"],
+          "library": true,
+          "refused": [{ "code":"CALL06","at":"f(1)","start":94,"end":98,"related":[{"at":"T","start":11,"end":12}] }] },
+        { "name": "one-of-two-constructors",
+          "source": [
+            "class Ok<T> { value: T; constructor(value: owned<T>) { this.value = move(value); } }",
+            "class Err<E> { error: E; constructor(error: owned<E>) { this.error = move(error); } }",
+            "type Result<T, E> = Ok<T> | Err<E>;",
+            "function good<T, E>(r: Result<T, E>): boolean { return is<Ok<T>>(r); }",
+            "export function run(n: int32): boolean { return good(new Ok<int32>(n)); }"],
+          "library": true,
+          "refused": [{ "code":"CALL06","at":"good(new Ok<int32>(n))","start":326,"end":348,"related":[{"at":"E","start":224,"end":225}] }] }
+      ]
+    }
+  ]
+}

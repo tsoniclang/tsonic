@@ -398,7 +398,8 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             const end = rowAt(reach.ends, position);
             const root = this.ledger.rootOf(end.region);
-            const returned = reach.direct() && this.leaves(this.body.rows.slots.at(root));
+            // A constructor also fills its object through a loan of a field, as in `this.items.add(item)`.
+            const returned = this.leaves(this.body.rows.slots.at(root)) && !this.ledger.storage.behind(end.region);
             if (returned) this.origins.prepare(this.ledger, root);
             const cells = this.ledger.storage.all(end.region, reach.type, reach.content.owned());
             for (let next: uint32 = 0; next < rowCount(this.moved); next += 1) {
