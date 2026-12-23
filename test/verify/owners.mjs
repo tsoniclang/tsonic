@@ -142,6 +142,8 @@ export function owners(body, instances, answer = null) {
     // `abandons` is a scope that is left by an edge that takes the place of what waited in it.
     function leave(states, scopes, row, way) {
         const returning = row.kind === "return", reported = [], unfinished = [];
+        // Control does not leave with a value that is not there.
+        const refused = returning && !body.building && result >= 0 && states.all().some(state => state.slots[result] === null);
         for (const { mark, id, abandons } of scopes) {
             exits.add([mark, row.id, way].join(" "));
             for (const state of states.all()) {
@@ -164,6 +166,7 @@ export function owners(body, instances, answer = null) {
                 for (const { flag, place } of answer?.exit(mark, row.id, way) ?? []) if (flag !== null && place?.[0] === result) state.flags[flag] = false;
             });
         }
+        if (refused) return states;
         // An owner with a hole on some path is only reported for the hole.
         for (const { path, where, related } of unfinished) {
             if (!reported.some(({ owner }) => compare(owner, path) === 0)) find("FINISH02", where, related);

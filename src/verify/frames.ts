@@ -5,7 +5,7 @@ import { after as afterwards, type Cursor, enterStep, loopBody, type LoopNext, t
 import type { Facts } from "../flow/facts.js";
 import { Delta } from "../flow/deltas.js";
 import { type Merge, Paths, pathsOutside } from "../flow/paths.js";
-import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";
+import { type ImplicitlyCopyable, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Recording } from "./recording.js";
 import { Waiting } from "./waiting.js";
@@ -178,20 +178,29 @@ export class GuardFrame<K, V> {
         return failing && this.part.same(guardBody) && this.protect.handler !== null;
     }
 
-    // How much has changed since the last edge that waits.
-    since(facts: Facts<K, V>): uint32 { return rowCount(this.states) === 0 ? 0 : facts.logged() - this.seen; }
+    // How much the state of an edge that waits costs, if all changes in force are looked at.
+    whole(facts: Facts<K, V>): uint32 { return facts.mark() - this.mark; }
 
-    // Whether the last edge had the state that the facts have now.
-    again(facts: Facts<K, V>): boolean {
-        const count = rowCount(this.states);
-        return count !== 0 && rowAt(this.states, count - 1).holds(facts, this.seen);
+    // The same if the log since the last such edge can tell that nothing has changed. Null if it is longer.
+    since(facts: Facts<K, V>): uint32 | null {
+        const length = facts.logged() - this.seen;
+        return rowCount(this.states) === 0 || length >= this.whole(facts) ? null : length;
     }
 
-    // The position of the state that the facts have now. `again` was the last answer.
-    keep(this: mut<GuardFrame<K, V>>, facts: Facts<K, V>, again: boolean): uint32 {
-        if (!again) appendRow(this.states, new Delta<K, V>(facts, this.mark, this.operation.position));
+    // Whether the last edge had the state that the facts have now.
+    again(this: mut<GuardFrame<K, V>>, facts: Facts<K, V>): boolean {
+        const last = rowCount(this.states) - 1;
+        if (!rowAt(this.states, last).holds(facts, this.seen)) return false;
         this.seen = facts.logged();
-        return rowCount(this.states) - 1;
+        return true;
+    }
+
+    // The state that the facts have now.
+    keep(this: mut<GuardFrame<K, V>>, facts: Facts<K, V>): void {
+        const state = new Delta<K, V>(facts, this.mark, this.operation.position);
+        const count = rowCount(this.states);
+        this.seen = facts.logged();
+        if (count === 0 || !rowAt(this.states, count - 1).same(state)) appendRow(this.states, move(state));
     }
 
     // Only one group reaches the finalizer, so one walk gives everything.

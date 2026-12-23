@@ -32,10 +32,13 @@ function admitted(course: Course, operation: OperationId, cost: uint32, reports:
 
 // The state of an edge that waits for the finalizer of the frame. Null if the work is refused.
 function kept<K, V>(course: Course, frame: mut<GuardFrame<K, V>>, facts: Facts<K, V>, reports: mut<Reports>): uint32 | null {
-    if (!admitted(course, frame.operation, frame.since(facts), reports)) return null;
-    const again = frame.again(facts);
-    if (!again && !admitted(course, frame.operation, facts.mark() - frame.mark, reports)) return null;
-    return frame.keep(facts, again);
+    const since = frame.since(facts);
+    if (since !== null && !admitted(course, frame.operation, since, reports)) return null;
+    if (since === null || !frame.again(facts)) {
+        if (!admitted(course, frame.operation, frame.whole(facts), reports)) return null;
+        frame.keep(facts);
+    }
+    return rowCount(frame.states) - 1;
 }
 
 // A scope whose releases can fail on this way out, and how many frames are around it.

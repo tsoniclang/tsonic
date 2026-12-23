@@ -36,8 +36,16 @@ export class Paths<K, V> {
     key(position: uint32): Id<K> { return new Id<K>(this.keys.leftAt(position)); }
     value(position: uint32): Id<V> | null { return rowAt(this.values, position); }
 
+    // How many rows the next path looks at if it goes through the changes in force and the known keys.
+    private whole(facts: Facts<K, V>): uint32 { return facts.mark() - this.mark + this.count(); }
+
+    // Whether the log since the last path is shorter than that. It is long after a loop that needed several rounds.
+    private short(facts: Facts<K, V>): boolean { return facts.logged() - this.seen < this.whole(facts); }
+
     // The work of one more path.
-    cost(facts: Facts<K, V>): uint32 { return this.reached ? facts.logged() - this.seen : facts.mark() - this.mark; }
+    cost(facts: Facts<K, V>): uint32 {
+        return this.reached && this.short(facts) ? facts.logged() - this.seen : this.whole(facts);
+    }
 
     // Collect only continuing predecessors. For a loop header, a changed answer requests another round.
     collect<R extends Merge<K, V>>(this: mut<Paths<K, V>>, facts: Facts<K, V>, rule: mut<R>): boolean {
@@ -45,7 +53,7 @@ export class Paths<K, V> {
         if (end < this.mark) throw new Error("Path starts before its fork");
         let changed = !this.reached;
         // A key that has not changed since the last path has the value that is joined already.
-        if (this.reached) {
+        if (this.reached && this.short(facts)) {
             for (let index = this.seen; index < facts.logged(); index += 1) {
                 const change = facts.loggedAt(index);
                 if (!facts.gone(change.slot, this.outside) && this.add(change, facts, rule)) changed = true;
@@ -53,7 +61,12 @@ export class Paths<K, V> {
         } else {
             for (let index = this.mark; index < end; index += 1) {
                 const change = facts.changeAt(index);
-                if (!facts.gone(change.slot, this.outside)) this.start(change, facts);
+                if (!facts.gone(change.slot, this.outside)) this.start(change);
+            }
+            for (let position: uint32 = 0; position < this.count(); position += 1) {
+                const now = facts.get(this.key(position));
+                if (!this.reached) exchangeRow(this.values, position, now);
+                else if (this.meet(position, now, rule)) changed = true;
             }
         }
         this.reached = true;
@@ -61,24 +74,28 @@ export class Paths<K, V> {
         return changed;
     }
 
-    // Of the first path.
-    private start(this: mut<Paths<K, V>>, change: Change<K, V>, facts: Facts<K, V>): void {
+    // The position of the key. Earlier paths did not touch a new one. Its first change remembers the value that they all had.
+    private start(this: mut<Paths<K, V>>, change: Change<K, V>): uint32 {
         const slot = this.keys.count();
-        if (this.keys.insert(change.key.position, 0, slot) === null) appendRow(this.values, facts.get(change.key));
+        const known = this.keys.insert(change.key.position, 0, slot);
+        if (known === null) appendRow(this.values, change.before);
+        return known ?? slot;
     }
 
     // True if the joined value has changed.
-    private add<R extends Merge<K, V>>(this: mut<Paths<K, V>>, change: Change<K, V>, facts: Facts<K, V>, rule: mut<R>): boolean {
-        const key = change.key;
-        const slot = this.keys.count();
-        const known = this.keys.insert(key.position, 0, slot);
-        // Earlier paths did not touch a new key. Its first change remembers the value that they all had.
-        const left: Id<V> | null = known === null ? change.before : rowAt(this.values, known);
-        const right = facts.get(key);
-        const joined = sameFact<V>(left, right) ? left : rule.merge(key, left, right);
-        if (known === null) appendRow(this.values, joined);
-        else exchangeRow(this.values, known, joined);
+    private meet<R extends Merge<K, V>>(this: mut<Paths<K, V>>, position: uint32, right: Id<V> | null, rule: mut<R>): boolean {
+        const left: Id<V> | null = rowAt(this.values, position);
+        if (sameFact<V>(left, right)) return false;
+        const key = this.key(position);
+        const joined = rule.merge(key, left, right);
+        exchangeRow(this.values, position, joined);
         return !sameFact<V>(left, joined);
+    }
+
+    private add<R extends Merge<K, V>>(this: mut<Paths<K, V>>, change: Change<K, V>, facts: Facts<K, V>, rule: mut<R>): boolean {
+        const position = this.start(change);
+        const now = facts.get(change.key);
+        return this.meet(position, now, rule);
     }
 
     resume(facts: mut<Facts<K, V>>): boolean {
