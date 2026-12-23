@@ -1,12 +1,13 @@
 import { Id } from "../../src/base/id.js";
-import { zeros } from "../../src/base/uint32-vector.js";
+import type { Uint32Vector } from "../../src/base/uint32-vector.js";
 import type { Body } from "../../src/core/body.js";
-import { Stop } from "../../src/core/control.js";
 import type { ClassLayout, InterfaceLayout } from "../../src/core/layout.js";
 import type { InstanceKey } from "../../src/core/key.js";
 import type { OperationRow } from "../../src/core/operation.js";
 import type { Slot } from "../../src/core/slot.js";
 import { Copy } from "../../src/core/transfer.js";
+import { allOf } from "../../src/instances/active.js";
+import { Uses } from "../../src/instances/uses.js";
 import { kindVoid } from "../../src/types/domains.js";
 import { type borrow, is, move, type uint32 } from "../../src/platform/core.js";
 import { appendRow, createList, type List } from "../../src/platform/list.js";
@@ -44,26 +45,31 @@ export function slotTypes(program: Program): List<uint32> {
     return move(result);
 }
 
-// The operations that no block contains: first how many there are, then how many of them are something else than a `Stop`.
-export function unreached(program: Program): List<uint32> {
-    let count: uint32 = 0;
-    let others: uint32 = 0;
+// The rows of each kind that no operation of a block uses: operations, slots, members, taken values, captures, elements,
+// scopes and loops. Verification names further places for its releases, so places are left out.
+export function idleRows(program: Program): List<uint32> {
+    let result = createList<uint32>();
     const bodies = new BodyList(program);
     for (let number: uint32 = 0; number < bodies.count; number += 1) {
         const body: borrow<Body> = bodies.code(program, number).body;
-        const order = written(body.rows, body.root);
-        let inside = zeros(body.rows.operations.count());
-        for (let place: uint32 = 0; place < order.count(); place += 1) inside.replace(order.at(place).position, 1);
-        for (let position: uint32 = 0; position < inside.count(); position += 1) {
-            if (inside.at(position) !== 0) continue;
-            count += 1;
-            if (!is<Stop>(body.rows.operations.at(new Id<OperationRow>(position)).operation)) others += 1;
-        }
+        const all = allOf(body);
+        const uses = new Uses(body, all);
+        appendRow(result, body.rows.operations.count() - all.count);
+        appendRow(result, zerosIn(uses.slots));
+        appendRow(result, zerosIn(uses.members));
+        appendRow(result, zerosIn(uses.taken));
+        appendRow(result, zerosIn(uses.captures));
+        appendRow(result, zerosIn(uses.elements));
+        appendRow(result, zerosIn(uses.scopes));
+        appendRow(result, zerosIn(uses.loops));
     }
-    let result = createList<uint32>();
-    appendRow(result, count);
-    appendRow(result, others);
     return move(result);
+}
+
+function zerosIn(marks: Uint32Vector): uint32 {
+    let count: uint32 = 0;
+    for (let position: uint32 = 0; position < marks.count(); position += 1) if (marks.at(position) === 0) count += 1;
+    return count;
 }
 
 export function classCount(program: Program): uint32 { return program.rows.classes.count(); }

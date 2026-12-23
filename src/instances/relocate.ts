@@ -8,9 +8,8 @@ import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import type { Types } from "../types/formation.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import { Witnesses } from "./witnesses.js";
-import type { Range } from "./template.js";
 
-// A body uses contiguous constants. Only their offset changes. Calls and types may coalesce.
+// From the ids of a template to those of an instance. Calls and types may coalesce.
 export class Relocation {
     types: PairIndex;
     targets: PairIndex;
@@ -20,15 +19,12 @@ export class Relocation {
     matches: PairIndex;
     private answers: PairIndex;
     private safe: PairIndex;
-    private readonly source: Range;
-    private readonly first: uint32;
-    private readonly closures: uint32;
+    constants: PairIndex;
+    closures: PairIndex;
 
-    // The instance gets constants from `first` and closures from `closures`.
-    constructor(source: Range, first: uint32, closures: uint32) {
-        this.source = source;
-        this.first = first;
-        this.closures = closures;
+    constructor() {
+        this.constants = new PairIndex();
+        this.closures = new PairIndex();
         this.types = new PairIndex();
         this.targets = new PairIndex();
         this.witnesses = new Witnesses();
@@ -89,11 +85,9 @@ export class Relocation {
     }
 
     private constant(id: ConstantId): ConstantId {
-        const source = this.source.constants;
-        if (id.position < source.first || id.position - source.first >= source.count) {
-            throw new Error("Constant outside template");
-        }
-        return new Id<Constant>(this.first + (id.position - source.first));
+        const result = this.constants.lookup(id.position, 0);
+        if (result === null) throw new Error("Constant outside of the instance");
+        return new Id<Constant>(result);
     }
 
     private known(id: BodyId | ExternalId): BodyId | ExternalId {
@@ -101,8 +95,11 @@ export class Relocation {
         return this.declared(id);
     }
 
-    // The closures of a group stay together.
-    closure(id: ClosureId): ClosureId { return new Id<ClosureKey>(this.closures + (id.position - this.source.closures)); }
+    closure(id: ClosureId): ClosureId {
+        const result = this.closures.lookup(id.position, 0);
+        if (result === null) throw new Error("Arrow outside of the instance");
+        return new Id<ClosureKey>(result);
+    }
 
     taken(value: Taken): Taken { return is<Id<Constant>>(value) ? this.constant(value) : value; }
     operand(value: Operand): Operand { return is<Id<Constant>>(value) ? this.constant(value) : value; }

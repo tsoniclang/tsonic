@@ -72,3 +72,9 @@ export function isResult(slot: Slot): boolean {
     const role = slot.role;
     return is<SlotUse>(role) && role.same(resultSlot);
 }
+
+// Whether it holds a value that no name keeps.
+export function isTemporary(slot: Slot): boolean {
+    const role = slot.role;
+    return is<SlotUse>(role) && role.same(temporarySlot);
+}

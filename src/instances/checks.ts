@@ -19,7 +19,7 @@ import { kindList } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { allowed } from "../types/keys.js";
 import { partition } from "../types/patterns.js";
-import type { TypeRow } from "../types/type-rows.js";
+import type { Partition, TypeId, TypeRow } from "../types/type-rows.js";
 import { type InvalidShift, Numbers } from "./numbers.js";
 import type { Relocation } from "./relocate.js";
 
@@ -103,6 +103,12 @@ export class Dimensions {
     }
 }
 
+// Which members of a closed type belong to the arms of a test. Null if the work is refused.
+export function divide(types: mut<Types>, source: TypeId, arms: IdList<TypeRow>, reports: mut<Reports>, site: Span): Partition | null {
+    const pattern = arms.count() === 1 ? arms.at(0) : types.union(arms, reports, site);
+    return pattern === null ? null : partition(types, source, pattern, reports, site);
+}
+
 // The open partition says what could match. Only the applied pattern decides what does match.
 export function checks(types: mut<Types>, rows: BodyRows, map: mut<Relocation>, dimensions: Dimensions,
     reports: mut<Reports>): boolean {
@@ -136,12 +142,9 @@ export function checks(types: mut<Types>, rows: BodyRows, map: mut<Relocation>, 
         // The closed members are asked for a shape later.
         if (!is<Test>(op)) continue;
         if (op.shape !== null) continue;
-        const source = map.type(rows.places.at(op.place).type);
         let arms = new IdList<TypeRow>();
         for (let j: uint32 = 0; j < op.arms.count; j += 1) arms.append(map.type(rows.pool.at(op.arms, j)));
-        const pattern = arms.count() === 1 ? arms.at(0) : types.union(arms, reports, site);
-        if (pattern === null) return false;
-        const split = partition(types, source, pattern, reports, site);
+        const split = divide(types, map.type(rows.places.at(op.place).type), arms, reports, site);
         if (split === null) return false;
         map.matches.insert(op.result.position, 0, split.matched.position);
     }

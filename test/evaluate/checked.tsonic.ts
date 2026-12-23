@@ -113,12 +113,17 @@ function failing(code: Verified): boolean {
 // The code of a finding, for a test whose body is wrong.
 function refusal(reports: Reports): string { return reports.latestCode().name; }
 
-// The facts that verify finds. A function can call one that is written later. Such a call may fail.
-export function checked(body: owned<Body>, rows: ProgramRows): Verified {
+// Reports without a limit.
+export function createReports(): Reports {
     const most: uint32 = 0xffff_ffff;
     const limits = new ProjectLimits(new SourceLimits(most, most, most, most), new AnalysisLimits(128, most, most),
         new EvaluationLimits(most, most, most));
-    let reports = new Reports(limits, new Counter(budgetWork, most));
+    return new Reports(limits, new Counter(budgetWork, most));
+}
+
+// The facts that verify finds. A function can call one that is written later. Such a call may fail.
+export function checked(body: owned<Body>, rows: ProgramRows): Verified {
+    let reports = createReports();
     let summaries = new Summaries(rows.instances.count() + 64);
     const known = rows.instances.count();
     for (let instance: uint32 = 0; instance < known + 64; instance += 1) {

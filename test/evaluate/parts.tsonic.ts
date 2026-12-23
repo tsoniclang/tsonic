@@ -1,6 +1,5 @@
 import { IdList } from "../../src/base/id-list.js";
 import { Test } from "../../src/core/compute.js";
-import { Stop } from "../../src/core/control.js";
 import { NamedElement, OtherElements, Unpack, UnpackList } from "../../src/core/parts.js";
 import type { mut, uint32 } from "../../src/platform/core.js";
 import type { TypeRow } from "../../src/types/type-rows.js";
@@ -31,4 +30,3 @@ export function testsShape(draft: mut<Draft>, result: uint32, source: uint32, sh
     add(draft, new Test(slotAt(result), placeAt(source), none, typeAt(shape)));
 }
 
-export function stops(draft: mut<Draft>): void { add(draft, new Stop()); }

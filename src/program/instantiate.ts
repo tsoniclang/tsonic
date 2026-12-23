@@ -1,11 +1,13 @@
 import type { IdList } from "../base/id-list.js";
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
+import { PairIndex } from "../base/pair-index.js";
 import { Table } from "../base/table.js";
 import { type EvaluationTarget, type RequirementTarget, SlotTarget } from "../core/call.js";
 import type { Body } from "../core/body.js";
-import type { Constant } from "../core/constant.js";
-import { ClosureKey, DeliveryKey, type ExternalKey, type InstanceKey, ModuleConstantKey, type InstanceId } from "../core/key.js";
+import { CallableConstant, type Constant } from "../core/constant.js";
+import { type ClosureKey, DeliveryKey, type ExternalId, ExternalKey, type InstanceId, type InstanceKey, ModuleConstantKey } from "../core/key.js";
+import type { Run } from "../core/run.js";
 import { chargeSpecialization } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { checks, Dimensions } from "../instances/checks.js";
@@ -13,9 +15,10 @@ import { Relocation } from "../instances/relocate.js";
 import { witness } from "../instances/witnesses.js";
 import { SharedFields, type Shapes } from "../instances/shared-fields.js";
 import { substitute } from "../instances/substitute.js";
-import { Conversion, type GroupCode, type References, type Template } from "../instances/template.js";
+import type { Part, References } from "../instances/part.js";
+import { Conversion, type Template } from "../instances/template.js";
 import { Arrows } from "../lowering/closures.js";
-import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Bindings } from "../names/scopes.js";
 import type { Headers } from "../signatures/completed.js";
@@ -26,6 +29,7 @@ import type { Types } from "../types/formation.js";
 import type { TypeId } from "../types/type-rows.js";
 import { Selected } from "../typing/targets.js";
 import { bind, Methods, project, signature } from "./applications.js";
+import { Decisions } from "./decisions.js";
 import type { Demand } from "./demand.js";
 import { Externals } from "./externals.js";
 import { Deliveries } from "./deliveries.js";
@@ -49,6 +53,11 @@ class ClosedShapes implements Shapes {
     fits(type: TypeId, shape: TypeId): boolean { return hasShape(this.bindings, this.headers, type, shape); }
 }
 
+// A declared function among those with a body and those without one.
+function functionOf(target: InstanceId | ExternalId): uint32 {
+    return is<Id<ExternalKey>>(target) ? target.position * 2 + 1 : target.position * 2;
+}
+
 // What the templates of one graph share. An application here can be open.
 export class Shared {
     applications: Table<InstanceKey, InstanceKey>;
@@ -68,20 +77,21 @@ export class Shared {
     }
 }
 
-export class Expansion {
-    private readonly template: borrow<Template, template>;
+// Writes what one application contains of a template.
+class Filling {
+    private readonly part: borrow<Part, part>;
     private readonly shared: borrow<Shared, shared>;
     private readonly site: Span;
 
-    constructor(template: Template, shared: Shared, site: Span) {
-        this.template = template;
+    constructor(part: Part, shared: Shared, site: Span) {
+        this.part = part;
         this.shared = shared;
         this.site = site;
     }
 
     private calls(headers: mut<Headers>, context: Specialization, demand: mut<Demand>, map: mut<Relocation>,
         reports: mut<Reports>): boolean {
-        const calls: borrow<IdList<InstanceKey>> = this.template.references.calls;
+        const calls: borrow<IdList<InstanceKey>> = this.part.references.calls;
         for (let i: uint32 = 0; i < calls.count(); i += 1) {
             const id = calls.at(i);
             if (map.targets.lookup(id.position, 0) !== null) continue;
@@ -94,7 +104,7 @@ export class Expansion {
             if (target === null) return false;
             map.targets.insert(id.position, 0, target.position);
         }
-        const externals: borrow<IdList<ExternalKey>> = this.template.references.externals;
+        const externals: borrow<IdList<ExternalKey>> = this.part.references.externals;
         for (let i: uint32 = 0; i < externals.count(); i += 1) {
             const id = externals.at(i);
             if (map.externals.lookup(id.position, 0) !== null) continue;
@@ -111,32 +121,47 @@ export class Expansion {
     // False if the work is refused.
     private types(headers: mut<Headers>, context: Specialization, demand: mut<Demand>, map: mut<Relocation>,
         reports: mut<Reports>): boolean {
-        const references: borrow<References> = this.template.references;
-        if (!reports.admitWork(chargeSpecialization, references.types.count(), this.site)) return false;
-        for (let i: uint32 = 0; i < references.types.count(); i += 1) {
-            const type = references.types.at(i);
+        const references: borrow<References> = this.part.references;
+        const count = references.types.count() + references.asked.count();
+        if (!reports.admitWork(chargeSpecialization, count, this.site)) return false;
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const used = i < references.types.count();
+            const type = used ? references.types.at(i) : references.asked.at(i - references.types.count());
             if (map.types.lookup(type.position, 0) !== null) continue;
             const result = context.project(headers, type, this.site, reports);
             if (result === null) return false;
             if (headers.types().open(result)) throw new Error("Open type in a closed body");
             map.types.insert(type.position, 0, result.position);
-            demand.layouts.include(headers, result);
+            if (used) demand.layouts.include(headers, result);
         }
         return true;
     }
 
     // The rows that all bodies of the group share.
-    private share(types: Types, demand: mut<Demand>, map: Relocation, output: mut<Arena<Constant>>): void {
-        const range = this.template.range;
-        for (let i: uint32 = 0; i < range.constants.count; i += 1) {
-            output.add(map.value(types, this.shared.constants.at(new Id<Constant>(range.constants.first + i))));
+    private share(types: Types, demand: mut<Demand>, map: mut<Relocation>, output: mut<Arena<Constant>>): PairIndex {
+        const constants: borrow<IdList<Constant>> = this.part.references.constants;
+        let functions = new PairIndex();
+        for (let i: uint32 = 0; i < constants.count(); i += 1) {
+            const id = constants.at(i);
+            const row = this.shared.constants.at(id);
+            if (is<CallableConstant>(row)) functions.insert(functionOf(row.target), row.type.position, 0);
+            const value = map.value(types, row);
+            map.constants.insert(id.position, 0, output.add(value).position);
         }
-        for (let i: uint32 = 1; i < this.template.code.count(); i += 1) {
-            const arrow = new Id<ClosureKey>(range.closures + i - 1);
+        const closures: borrow<IdList<ClosureKey>> = this.part.closures;
+        for (let i: uint32 = 0; i < closures.count(); i += 1) {
+            const arrow = closures.at(i);
+            map.closures.insert(arrow.position, 0, demand.arrows.first + demand.arrows.count());
             demand.arrows.add(this.shared.arrows.node(arrow), map.type(this.shared.arrows.type(arrow)));
         }
-        for (let i: uint32 = 0; i < range.conversions.count; i += 1) {
-            const row = rowAt(this.shared.conversions, range.conversions.first + i);
+        return move(functions);
+    }
+
+    // A declared function is a value in this application only if a constant of it is left.
+    private convert(demand: mut<Demand>, map: Relocation, run: Run<Conversion>, functions: PairIndex): void {
+        for (let i: uint32 = 0; i < run.count; i += 1) {
+            const row = rowAt(this.shared.conversions, run.first + i);
+            if (functions.lookup(functionOf(row.target), row.type.position) === null) continue;
             appendRow(demand.conversions, new Conversion(map.declared(row.target), map.type(row.type), row.site));
         }
     }
@@ -150,7 +175,7 @@ export class Expansion {
 
     private requirements(headers: mut<Headers>, context: Specialization, demand: mut<Demand>,
         map: mut<Relocation>, reports: mut<Reports>): boolean {
-        const selected: borrow<List<RequirementTarget>> = this.template.references.requirements;
+        const selected: borrow<List<RequirementTarget>> = this.part.references.requirements;
         for (let i: uint32 = 0; i < rowCount(selected); i += 1) {
             const target = rowAt(selected, i);
             if (map.witnesses.lookup(target) !== null) continue;
@@ -165,7 +190,7 @@ export class Expansion {
 
     // The slots of the bodies have all these types.
     private deliveries(headers: mut<Headers>, demand: mut<Demand>, map: mut<Relocation>, reports: mut<Reports>): boolean {
-        const used: borrow<IdList<DeliveryKey>> = this.template.references.deliveries;
+        const used: borrow<IdList<DeliveryKey>> = this.part.references.deliveries;
         for (let i: uint32 = 0; i < used.count(); i += 1) {
             const id = used.at(i);
             if (map.deliveries.lookup(id.position, 0) !== null) continue;
@@ -183,7 +208,7 @@ export class Expansion {
     }
 
     private answers(key: InstanceKey, demand: Demand, map: mut<Relocation>, output: mut<Arena<Constant>>): void {
-        const sites: borrow<List<EvaluationTarget>> = this.template.references.evaluations;
+        const sites: borrow<List<EvaluationTarget>> = this.part.references.evaluations;
         for (let i: uint32 = 0; i < rowCount(sites); i += 1) {
             const target = rowAt(sites, i);
             const answer = demand.answers.at(target.fragment, key);
@@ -192,28 +217,30 @@ export class Expansion {
         }
     }
 
-    // The function and its arrows.
-    build(headers: mut<Headers>, key: InstanceKey, demand: mut<Demand>, output: mut<Arena<Constant>>,
-        reports: mut<Reports>): List<Body> | null {
-        const context = bind(headers, key, this.site, reports);
-        if (context === null) return null;
-        const code: borrow<GroupCode> = this.template.code;
-        const start = demand.layouts.count();
-        const first = demand.arrows.count();
-        let map = new Relocation(this.template.range, output.count(), first);
+    // The ids of all that the bodies name. Null if the work is refused.
+    relocate(headers: mut<Headers>, context: Specialization, demand: mut<Demand>, reports: mut<Reports>): Relocation | null {
+        let map = new Relocation();
         if (!this.types(headers, context, demand, map, reports)) return null;
         if (!this.calls(headers, context, demand, map, reports)) return null;
         if (!this.requirements(headers, context, demand, map, reports)) return null;
-        if (!this.deliveries(headers, demand, map, reports)) return null;
-        if (!demand.expand(headers, key.declaration, start, reports)) return null;
-        this.share(headers.types(), demand, map, output);
-        this.answers(key, demand, map, output);
+        return this.deliveries(headers, demand, map, reports) ? move(map) : null;
+    }
+
+    supply(headers: Headers, application: Application, demand: mut<Demand>, map: mut<Relocation>,
+        output: mut<Arena<Constant>>): void {
+        const functions = this.share(headers.types(), demand, map, output);
+        this.convert(demand, map, application.conversions, functions);
+        this.answers(application.key, demand, map, output);
+    }
+
+    // Null after a finding or if the work is refused.
+    bodies(headers: mut<Headers>, demand: Demand, map: mut<Relocation>, reports: mut<Reports>): List<Body> | null {
         const sites = new DimensionSites(demand.bindings, demand.externals);
         const dimensions = new Dimensions(this.shared.constants, sites, this.site);
         let bodies = createList<Body>();
         let valid = true;
-        for (let i: uint32 = 0; i < code.count(); i += 1) {
-            const body: borrow<Body> = code.at(i).body;
+        for (let i: uint32 = 0; i < this.part.count(); i += 1) {
+            const body = this.part.body(i);
             if (!reports.admitWork(chargeSpecialization, body.rows.operations.count(), this.site)) return null;
             map.begin();
             if (checks(headers.editTypes(), body.rows, map, dimensions, reports)) {
@@ -223,5 +250,46 @@ export class Expansion {
             if (reports.stopped()) return null;
         }
         return valid ? move(bodies) : null;
+    }
+}
+
+class Application implements ImplicitlyCopyable {
+    readonly key: InstanceKey;
+    readonly conversions: Run<Conversion>;
+
+    constructor(key: InstanceKey, conversions: Run<Conversion>) {
+        this.key = key;
+        this.conversions = conversions;
+    }
+}
+
+// The function and its arrows for one application.
+export class Expansion {
+    private readonly template: borrow<Template, template>;
+    private readonly shared: borrow<Shared, shared>;
+    private readonly site: Span;
+
+    constructor(template: Template, shared: Shared, site: Span) {
+        this.template = template;
+        this.shared = shared;
+        this.site = site;
+    }
+
+    // The tests are decided before anything is demanded.
+    build(headers: mut<Headers>, key: InstanceKey, demand: mut<Demand>, output: mut<Arena<Constant>>,
+        reports: mut<Reports>): List<Body> | null {
+        const context = bind(headers, key, this.site, reports);
+        if (context === null) return null;
+        const before = reports.findingCount();
+        let decisions = new Decisions(demand.bindings, headers, context, this.site);
+        const own = this.template.part(decisions, this.shared.constants, reports);
+        if (reports.stopped() || reports.findingCount() !== before) return null;
+        const part: borrow<Part> = own === null ? this.template.whole : own;
+        const start = demand.layouts.count();
+        const filling = new Filling(part, this.shared, this.site);
+        let map = filling.relocate(headers, context, demand, reports);
+        if (map === null || !demand.expand(headers, key.declaration, start, reports)) return null;
+        filling.supply(headers, new Application(key, this.template.range.conversions), demand, map, output);
+        return filling.bodies(headers, demand, map, reports);
     }
 }

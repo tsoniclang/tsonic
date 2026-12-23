@@ -1,11 +1,14 @@
 import { Range } from "../typing/requests.js";
 import { Answers } from "./answers.js";
 import { PairIndex } from "../base/pair-index.js";
+import type { Arena } from "../base/arena.js";
 import { Table } from "../base/table.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { type DeliveryId, DeliveryKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
+import type { Body } from "../core/body.js";
 import { Delivery } from "../core/delivery.js";
+import type { Slot } from "../core/slot.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Keys } from "../instances/keys.js";
 import { Arrows } from "../lowering/closures.js";
@@ -22,7 +25,6 @@ import { kindCallable, kindInterface, kindNominal } from "../types/domains.js";
 import { noArguments, ParameterList, type TypeId, TypeRow } from "../types/type-rows.js";
 import type { TypedBody, TypedRows } from "../typing/body.js";
 import { ArrowValue, Building, DirectCall, FunctionReference, Shown, type TypedExpression } from "../typing/expressions.js";
-import type { Local } from "../typing/locals.js";
 import { declaredOwner, Selected } from "../typing/targets.js";
 import { Conversion } from "../instances/template.js";
 import { selectedKey, signature } from "./applications.js";
@@ -240,9 +242,6 @@ export class Demand {
     private read(this: mut<Demand>, headers: Headers, body: TypedBody, reports: mut<Reports>): boolean {
         this.layouts.include(headers, body.result.type);
         const rows: borrow<TypedRows> = body.rows;
-        for (let i: uint32 = 0; i < rows.locals.count(); i += 1) {
-            this.layouts.include(headers, rows.locals.at(new Id<Local>(i)).type);
-        }
         const range = new Range(rows, 0, rows.expressions.count());
         return this.references(headers, rows, range, reports);
     }
@@ -250,6 +249,16 @@ export class Demand {
     calls(this: mut<Demand>, headers: mut<Headers>, declaration: DeclarationId, body: TypedBody, reports: mut<Reports>): boolean {
         const start = this.layouts.count();
         return this.read(headers, body, reports) && this.expand(headers, declaration, start, reports);
+    }
+
+    // What the lowered bodies store. A declared name that nothing uses has no slot, so its type needs no layout.
+    stores(this: mut<Demand>, headers: mut<Headers>, declaration: DeclarationId, bodies: List<Body>, reports: mut<Reports>): boolean {
+        const start = this.layouts.count();
+        for (let i: uint32 = 0; i < rowCount(bodies); i += 1) {
+            const slots: borrow<Arena<Slot>> = rowAt(bodies, i).rows.slots;
+            for (let slot: uint32 = 0; slot < slots.count(); slot += 1) this.layouts.include(headers, slots.at(new Id<Slot>(slot)).type);
+        }
+        return this.expand(headers, declaration, start, reports);
     }
 
     expand(this: mut<Demand>, headers: mut<Headers>, declaration: DeclarationId, start: uint32,

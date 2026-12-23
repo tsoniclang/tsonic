@@ -129,12 +129,12 @@ export class PrivateGroup {
             const id = constants.at(i);
             const source: borrow<Source> = this.inputs.source(id);
             operands.collect(headers, group, id, source.rows());
-            if (applied && !keys.read(headers, source.rows(), null, group.bindings, reports)) return false;
+            if (applied && !keys.read(headers, source.rows(), group.bindings, reports)) return false;
         }
         const asked: borrow<Asked | null> = this.asked;
         if (asked !== null) {
             operands.collect(headers, group, asked.owner, asked.source.rows());
-            if (applied && !keys.read(headers, asked.source.rows(), null, group.bindings, reports)) return false;
+            if (applied && !keys.read(headers, asked.source.rows(), group.bindings, reports)) return false;
         }
         const helpers: borrow<IdList<Declaration>> = this.reached.helpers;
         for (let i: uint32 = 0; i < helpers.count(); i += 1) {
@@ -143,7 +143,7 @@ export class PrivateGroup {
             if (generic(group.bindings, headers, id)) continue;
             const source: borrow<Source> = bodies.source(id);
             operands.collect(headers, group, id, source.rows());
-            if (applied && !keys.read(headers, source.rows(), null, group.bindings, reports)) return false;
+            if (applied && !keys.read(headers, source.rows(), group.bindings, reports)) return false;
         }
         if (!bodies.expand(headers, group, operands, keys, reports)) return false;
         this.operands = move(operands);
