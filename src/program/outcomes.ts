@@ -17,11 +17,11 @@ import type { EvaluationLimits } from "../source/limits.js";
 import type { Span } from "../source/span.js";
 import type { Syntax } from "../syntax/tree.js";
 
-function usage(limits: EvaluationLimits, account: Account, shortage: Shortage): Usage {
+function usage(limits: EvaluationLimits, shortage: Shortage): Usage {
     const resource = shortage.resource;
-    if (resource.same(resourceSteps)) return new Usage(budgetEvaluationSteps, account.usedSteps(), limits.steps);
-    if (resource.same(resourceFrames)) return new Usage(budgetEvaluationFrames, account.usedFrames(), limits.frames);
-    return new Usage(budgetEvaluationBytes, account.usedBytes(), limits.bytes);
+    if (resource.same(resourceSteps)) return new Usage(budgetEvaluationSteps, shortage.used, limits.steps);
+    if (resource.same(resourceFrames)) return new Usage(budgetEvaluationFrames, shortage.used, limits.frames);
+    return new Usage(budgetEvaluationBytes, shortage.used, limits.bytes);
 }
 
 // Interpreter trails start with the failing operation. Source requests start with the outermost declaration.
@@ -70,7 +70,7 @@ export class Evaluations {
 
     failed(syntax: Syntax, site: Span, machine: Machine, result: Escaped | Prohibited | Refused, reports: mut<Reports>): void {
         if (is<Refused>(result)) {
-            const spent = usage(this.limits, this.account, result.shortage);
+            const spent = usage(this.limits, result.shortage);
             const where = charge(syntax, site, machine, result.trail);
             reports.exhausted(LimitIssue.budget(move(spent), requestWidth(result.shortage.requested), move(where)));
             return;

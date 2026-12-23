@@ -169,3 +169,27 @@ nothing
 $ check
 ! tsonic.json SET03 There is no source in the folder of the sources.
 = 1
+
+== no path of the settings leads out of the package
+-- tsonic.json
+{
+    "name": "./a",
+    "main": "../main.ts",
+    "source": "/a",
+    "files": "../{target}/{path}",
+    "native": "{target}",
+    "output": "../out",
+    "ambient": [{}, ""],
+    "targets": []
+}
+$ check
+! tsonic.json:2:13 SET03 The name of a library cannot begin like a path.
+! tsonic.json:3:13 SET03 The field main is the path of a file in the folder of the sources that ends in .ts.
+! tsonic.json:4:15 SET03 The field source is a folder inside of the package.
+! tsonic.json:5:5 SET03 The field files is a path with the placeholders that it allows.
+! tsonic.json:6:5 SET03 The field native is a path with the placeholders that it allows.
+! tsonic.json:7:5 SET03 The field output is a path with the placeholders that it allows.
+! tsonic.json:8:17 SET03 Only texts that are not empty can stand here.
+! tsonic.json:8:21 SET03 Only texts that are not empty can stand here.
+! tsonic.json:9:5 SET03 A package has at least one target.
+= 1
