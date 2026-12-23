@@ -67,8 +67,9 @@ test("every shape is a correct program, except the one with findings", () => {
 test("a module belongs to the file with all its functions, and a sample to the first stage on its stack", () => {
     const sources = [{ stage: "base", names: new Set(["same"]) }, { stage: "verify", names: new Set(["walk", "same"]) }, { stage: "names", names: new Set(["bind"]) }];
     const text = names => names.map(name => "function " + name + "() {}").join("\n");
-    const stageOf = owners([{ path: "m0.mjs", text: text(["same", "$function1"]) }, { path: "m1.mjs", text: text(["walk", "same$2"]) }, { path: "m2.mjs", text: text(["$function2"]) }], sources);
-    assert.deepEqual([...stageOf], [["m0.mjs", "base"], ["m1.mjs", "verify"]]);
+    const stageOf = owners([{ path: "m0.mjs", text: text(["same", "$function1"]) }, { path: "m1.mjs", text: text(["walk", "same$2"]) }, { path: "m2.mjs", text: text(["$function2"]) },
+        { path: "m3.mjs", text: text(["walk_1", "same_2"]) }], sources);
+    assert.deepEqual([...stageOf], [["m0.mjs", "base"], ["m1.mjs", "verify"], ["m3.mjs", "verify"]]);
     const node = (id, functionName, url, children) => ({ id, callFrame: { functionName, url }, children });
     const nodes = [node(1, "(root)", "", [2, 4, 5]), node(2, "walk", "file:///x/m1.mjs", [3]), node(3, "same", "file:///x/m0.mjs"), node(4, "same", "file:///x/m0.mjs"), node(5, "(garbage collector)", "")];
     assert.deepEqual(divided({ nodes, samples: [2, 3, 4, 5], timeDeltas: [1000, 2000, 3000, 4000] }, stageOf), { verify: 3, other: 3, "garbage collection": 4 });

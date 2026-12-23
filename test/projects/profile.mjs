@@ -18,14 +18,15 @@ async function sourcesOf(folder, prefix) {
     }));
 }
 
-const written = name => name.replace(/\$\d+$/, "");
+// A taken name gets a number: `same_1` from this backend, `same$1` from 0.2.0, which writes `dist`.
+const declares = ({ names }, name) => names.has(name) || names.has(name.replace(/[$_]\d+$/, ""));
 
 // The stage of each module of a compiler: the file that declares everything in it. Names that were made have a `$` first.
 export function owners(modules, sources) {
     const result = new Map();
     for (const { path, text } of modules) {
         const names = [...text.matchAll(/^(?:export )?(?:async )?function (\S+?)\(/gm)].map(found => found[1]).filter(name => !name.startsWith("$"));
-        const possible = sources.filter(source => names.length > 0 && names.every(name => source.names.has(written(name))));
+        const possible = sources.filter(source => names.length > 0 && names.every(name => declares(source, name)));
         if (possible.length > 0) result.set(path, possible.reduce((best, next) => next.names.size < best.names.size ? next : best).stage);
     }
     return result;

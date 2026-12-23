@@ -26,9 +26,8 @@ function bind(api, program, options, providers) {
     }
 }
 
-export async function current(folder) {
-    const load = name => import(pathToFileURL(join(resolve(folder), "dist", name)));
-    const [api, { publish }] = await Promise.all([load("index.js"), load("publish.js")]);
+// `api` has the functions of the compiler, and `publish` writes an output into a new folder.
+export function adapted(api, publish) {
     return {
         prepare: project => build(api, project),
         check: input => api.checkSource(input),
@@ -43,4 +42,10 @@ export async function current(folder) {
             return { exports: output.exports, publish: path => publish(path, output) };
         },
     };
+}
+
+export async function current(folder) {
+    const load = name => import(pathToFileURL(join(resolve(folder), "dist", name)));
+    const [api, { publish }] = await Promise.all([load("index.js"), load("publish.js")]);
+    return adapted(api, publish);
 }
