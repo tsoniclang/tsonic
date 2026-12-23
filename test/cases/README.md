@@ -41,7 +41,7 @@ From the matching JavaScript checkout, build against this frontend, then run the
 
 ```sh
 node --test test/cases.test.mjs
-node --test --test-concurrency=1 test/extended/{cases,integers,iteration,publication,suspension}.mjs
+node --test --test-concurrency=1 "test/extended/*.test.mjs"
 ```
 
-The second command uses shell brace expansion. The JavaScript test directory documents how to run each file independently.
+The JavaScript test directory documents how to run each file independently.
