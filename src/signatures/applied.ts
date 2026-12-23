@@ -74,7 +74,8 @@ export function appliedRules(bindings: Bindings, headers: mut<Headers>, operatio
     if (reports.stopped()) return null;
     reason = reason ?? refusal(bindings, types, rules, actuals, operation.signature);
     if (reason === null) {
-        const supplied = new Supply(operation.signature, operation.receiver, site).complete(types, reports);
+        const lender = rules.receiver === null || rules.receiver.plain ? null : operation.receiver;
+        const supplied = new Supply(operation.signature, lender, site).complete(types, reports);
         if (supplied === null) return null;
         if (!supplied) reason = "its result would hold a loan that no input gives";
     }

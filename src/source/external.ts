@@ -4,20 +4,34 @@ import { type borrow, is, move, type ImplicitlyCopyable, type owned, type uint32
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import { AboveMinimum, type AllowedValue, type Condition, type Write, Writes } from "./facts.js";
 
+// What becomes of an input: whether the operation keeps it, and whether it gets a copy.
+export class Passing implements ImplicitlyCopyable {
+    readonly retained: boolean;
+    readonly plain: boolean;
+
+    constructor(retained: boolean, plain: boolean) {
+        this.retained = retained;
+        this.plain = plain;
+    }
+}
+
 export class ParameterRule {
     readonly normal: Write;
     readonly failure: Write;
     readonly retained: boolean;
+    // It is copied when it is given.
+    readonly plain: boolean;
     readonly condition: Condition;
     // Why no function can be given, if a type parameter lets one through. Null if one can, or if none can be here.
     readonly called: string | null;
     // Null if every value is allowed.
     private readonly values: List<AllowedValue> | null;
 
-    constructor(writes: Writes, retained: boolean, condition: Condition, called: string | null, values: owned<List<AllowedValue> | null>) {
+    constructor(writes: Writes, passing: Passing, condition: Condition, called: string | null, values: owned<List<AllowedValue> | null>) {
         this.normal = writes.success;
         this.failure = writes.error;
-        this.retained = retained;
+        this.retained = passing.retained;
+        this.plain = passing.plain;
         this.condition = condition;
         this.called = called;
         this.values = move(values);
@@ -38,7 +52,7 @@ export class ParameterRule {
             for (let slot: uint32 = 0; slot < rowCount(this.values); slot += 1) appendRow(rows, rowAt(this.values, slot));
             values = move(rows);
         }
-        return new ParameterRule(new Writes(this.normal, this.failure), this.retained, this.condition, this.called, move(values));
+        return new ParameterRule(new Writes(this.normal, this.failure), new Passing(this.retained, this.plain), this.condition, this.called, move(values));
     }
 }
 
