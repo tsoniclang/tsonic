@@ -91,7 +91,7 @@ For the target `t` and the logical path `p.ts`:
 
 The identity of the module is `p.ts` in all cases. An import always writes `./p.ts`. An import of `./p.t.ts` is LINK01 with the name to write instead.
 
-**Form.** The exported names of `p.ts` with their kinds, types and rules. `p.t.ts` must have the same exports with the same types, parameter by parameter, including access, origins and bounds. Exported classes are compared by their public members. It may not have more or fewer. A difference is LINK08 at the export in the file of the target, related to the one in `p.ts`.
+**Form.** The exported names of `p.ts` with their kinds, types and rules. `p.t.ts` must have the same exports with the same types, parameter by parameter, including access, origins and bounds. Exported classes are compared by their public members and by everything that a user can rely on: values of constants, constructors, copying, loans, duty to finish, threads and whether a function can fail. What only a body shows, such as failure, has to be the same or stricter in the file of the target. It may not have more or fewer exports. A difference is LINK08 at the export in the file of the target, related to the one in `p.ts`.
 
 If a file of the target is in force, only the headers of `p.ts` are resolved, not its bodies. A library name that only its bodies use is not asked for.
 
@@ -127,18 +127,18 @@ There is no fifth case, and no list of replacements in a configuration file.
 | N4 | Every other text is a library name, in the spelling of the platform. It is passed on unchanged. |
 | N5 | `import { a }`, `import { a as b }`, `import type`, `export { a } from` and `import * as n` work for paths and for library names. |
 | N6 | `import * as n` makes `n` a name for a module, not a value. It can stand only before a point: `n.read()`, `n.File`. It has no type and cannot be passed on (BODY05). It costs nothing when the program runs. |
-| N7 | An import runs nothing. `import "x"` does not exist. |
+| N7 | An import of a Tsonic module runs nothing. `import "x"` does not exist. |
 
 ## 6. Finding a library name
 
 The answer depends on (package that asks, name, target). It is asked for once and holds for the whole compilation. Two packages can get different answers for the same name, for example two versions.
 
-| Source of an answer | Finds | Same for all targets |
+| Order | Owner of a name | Same for all targets |
 | --- | --- | --- |
-| Tsonic packages | a package with the field `tsonic`: the shared libraries that come with the backend, and packages that the project has installed | yes |
-| the target | a library of the platform, from the files of P3 | no |
+| 1 | a Tsonic package: a shared library that comes with the backend, or an installed package with the field `tsonic` | yes |
+| 2 | the target, for all names that no Tsonic package has | no |
 
-Both are asked. No answer is LINK07 with the reasons that both give, for example "not in node_modules". Two answers are LINK02 with both places. A shared library can state a prefix for its names instead of a package name. `node:` is the prefix of one of them. The compiler and the targets treat it like any other.
+A Tsonic package says which names it has: its own name, or a prefix. This is known before the first question, so every name has one owner. Two packages with the same name or prefix in the same place are LINK02 before the check. The target never sees a name that has an owner. No owner is LINK07 with the reason, for example "not in node_modules". `node:` is the prefix of one shared library. The compiler and the targets treat it like any other.
 
 **A shared library is a package.** It follows sections 3 and 4 and has no other rights. Its modules for all targets give its names and types, so these are the same everywhere.
 
@@ -165,7 +165,7 @@ A stage before the check. The compiler says what it needs, and the caller suppli
 
 - `wanted` parses only modules that were added since the last call and keeps the result for the check. No source is parsed twice.
 - The rows have the order of the modules and of the imports in them. The same project gives the same rows.
-- For `import * as n` the names are those that stand behind `n.`.
+- For `import * as n` the names are those that stand behind `n.`. The names of all modules that use a library are put together, also through re-exports, until nothing is added. Every place of use is kept for messages.
 - `spelledMembers` gives every name that stands behind a point anywhere in the sources, once and sorted. A member that is not in this list cannot be used by the program. So a target describes only members with these names, and a type with 700 members becomes one with a few. The list is known when step 1 ends, so one question to the target is enough.
 - The caller answers with `addModule`, `mapModule` and the functions of part 14, or with `answerUnknown`. The compiler reads no file and calls no function of the caller.
 - `checkSource` on a project with open requests reports them as LINK01 or LINK07.
@@ -183,11 +183,11 @@ Two steps. Tsonic translates, and the tool of the platform compiles.
 
 | Rule | |
 | --- | --- |
-| B1 | `tsonic build` never starts the compiler of a platform. To describe a library it can start a tool of the platform that reads it (part 14). |
+| B1 | `tsonic build` never compiles the program with the compiler of a platform. To describe a library it can start the tool of the platform that reads it (part 14, section 6). |
 | B2 | Native files are compiled in step 2 and in place. They are not copied or changed. The output refers to them. |
 | B3 | Settings of a platform stay in its project file. There is no field in `tsonic` for them. |
 | B4 | The output is complete: step 2 needs no part of Tsonic except the runtime that the output refers to. |
-| B5 | What the check accepted, step 2 has to accept. An error of the platform compiler in a file of the output is a defect of the backend or of a description, not of the program. |
+| B5 | What the check accepted, step 2 has to accept, if the native files of the project are correct and step 2 uses the libraries and options of step 1. Otherwise an error in a file of the output is a defect of the backend or of a description. |
 | B6 | Tsonic and Node share the one `package.json` and `node_modules` of the package. The output in `out/js` belongs to the same package, so an import of a library is found from there. No folder below the root has a `package.json`. |
 
 For .NET the `.csproj` in the root is a library with the C# files and the packages from NuGet. The project in `out/cil` refers to it and contains the start of the program. So C# never refers to Tsonic by name: it gets functions as arguments.
@@ -234,12 +234,12 @@ For .NET the `.csproj` in the root is a library with the C# files and the packag
 
 **Tried with the compiler of today** (prototypes outside the repository): a project and a library with files for two targets; the layout of section 3 with five tools; library names of npm, .NET, Rust and Mojo as texts; described modules in memory with classes, methods and constructors; a handle held by two library objects and one object of the program; C# and CIL in one NativeAOT program. The second target was a stand-in that ran on JavaScript.
 
+**Decided on 2026-12-23:** files of a target beside each other is the default and can be changed; the settings are in `package.json`; `tsonic build` only translates.
+
 **To decide:**
 1. The prefix of the shared library for text, lists and maps.
 2. On JavaScript, whether `"fs"` without a prefix is Node's own module.
 3. Whether Tsonic packages are installed from npm for every target.
-4. The default for `files` and `native`, and that the settings are in `package.json`.
-5. Whether `tsonic build` only translates, as section 8 says, or can also start the tool of the platform.
 
 ## 11. Changes to the specification
 
