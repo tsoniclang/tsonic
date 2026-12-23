@@ -28,8 +28,9 @@ import { Departure, Drain, Fill, Misuse, Pause, Replacement } from "./journal.js
 import { type ListId, noReleases } from "./lists.js";
 import type { Recording } from "./recording.js";
 import { type Holdings, Records } from "./records.js";
-import { abandoning, departing, given, replaced, replacedPart } from "./release.js";
+import { abandoning, given, replaced, replacedPart, Request } from "./release.js";
 import type { Rule } from "./rule.js";
+import { Standing } from "./standing.js";
 import { empty, full, joined, maybe, possible, present, type State, type StateId, unfinished } from "./state.js";
 import { ArrivalSubject, FieldSubject, type Subject, type SubjectId, type Target } from "./subjects.js";
 import type { Suppliers } from "./suppliers.js";
@@ -51,6 +52,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     // Whether the last releases can fail, and whether some release lets an error out of the body.
     private spilling: boolean;
     escapes: boolean;
+    private standing: Standing;
     private inputs: Inputs;
     // The value of a slot that the current operation reads can be missing.
     private lacking: boolean;
@@ -67,6 +69,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         this.body = body;
         this.records = new Records(body, course.evidence);
         this.fallible = new Fallible(course, suppliers);
+        this.standing = new Standing(body, this.records.scopes);
         this.spilling = false;
         this.escapes = false;
         this.inputs = new Inputs();
@@ -372,7 +375,8 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         if (result !== null && this.records.scopes.builds && this.body.rows.slots.at(result).scope.same(scope)
             && given(this.records, this.records.subjects.slot(result), edge)) this.complete(held, result, edge.operation);
         if (scope.same(rootScope())) this.keepCaptures(held, edge);
-        const own = departing(this.records, held, scope, edge, reports);
+        let call = new Request(scope, edge, reports);
+        const own = this.standing.departing(this.records, held, call);
         if (own === null) return false;
         const releases = this.records.lists.append(waited, own);
         // After a return only the result can be left, which is nobody's now.

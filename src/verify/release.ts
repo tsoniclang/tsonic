@@ -22,20 +22,42 @@ import type { Holdings, Records } from "./records.js";
 import { empty, full, maybe, present, type State, type StateId, unfinished } from "./state.js";
 import type { Subject, SubjectId } from "./subjects.js";
 
-// Where the releases are asked for.
-class Request {
-    readonly site: Span;
+function returning(body: Body, id: OperationId): boolean {
+    const operation = body.rows.operations.at(id).operation;
+    return is<Leave>(operation) && is<ReturnExit>(operation.exit);
+}
+
+// The way out of a scope for which the releases are asked.
+export class Request {
+    readonly scope: ScopeId;
     readonly edge: Edge;
     reports: mut<Reports, reports>;
 
-    constructor(site: Span, edge: Edge, reports: mut<Reports>) {
-        this.site = site;
+    constructor(scope: ScopeId, edge: Edge, reports: mut<Reports>) {
+        this.scope = scope;
         this.edge = edge;
         this.reports = reports;
     }
 
+    // A release has failed after a return.
+    late(records: Records): boolean { return this.edge.way.same(wayReleased) && returning(records.body, this.edge.operation); }
+
+    // A release that has failed gives its own position.
+    site(records: Records): Span {
+        if (this.normal()) return records.evidence.span(records.scopes.closing(records.body, this.scope));
+        const spilled = records.spilled;
+        return spilled !== null && this.edge.way.same(wayReleased) ? spilled : records.span(this.edge.operation);
+    }
+
     // The normal end of a scope.
     normal(): boolean { return this.edge.way.same(wayCompleted); }
+}
+
+// Work that belongs to the way out. False if it is refused.
+export function admitted(records: Records, work: uint32, call: mut<Request>): boolean {
+    if (call.reports.spend(work)) return true;
+    const site = call.site(records);
+    return call.reports.admitWork(chargeFlow, work, site);
 }
 
 class Loss implements ImplicitlyCopyable {
@@ -49,7 +71,7 @@ class Loss implements ImplicitlyCopyable {
 }
 
 // The receiver of a `@finish` method. Its fields end one by one.
-function terminal(records: Records, subject: SubjectId): boolean {
+export function terminal(records: Records, subject: SubjectId): boolean {
     const role = records.body.rows.slots.at(records.subjects.root(subject)).role;
     return is<InputSlot>(role) && role.position === 0 && records.evidence.terminal();
 }
@@ -60,8 +82,9 @@ function lossAt(records: Records, subject: SubjectId, call: Request): Loss {
     const result = records.body.result;
     const own = result !== null && result.same(slot) && records.returned !== null;
     const filler = own || records.body.rows.slots.at(slot).name !== null ? null : records.scopes.filler(slot);
-    const filled = filler === null ? call.site : records.span(filler);
-    return new Loss(call.normal() ? filled : call.site, records.source(subject, filled));
+    const site = call.site(records);
+    const filled = filler === null ? site : records.span(filler);
+    return new Loss(call.normal() ? filled : site, records.source(subject, filled));
 }
 
 // Somebody had to finish this value before.
@@ -140,9 +163,10 @@ function parts(records: mut<Records>, held: Holdings, fields: Fields, without: u
         sure.append(known ? 1 : 0);
     }
     const work = order.count() * order.count() + fields.subjects.count();
-    if (!call.reports.admitWork(chargeFlow, work, call.site)) return null;
+    if (!admitted(records, work, call)) return null;
     const rest = remaining(records.subjects, held, move(order), move(sure));
-    const list = ordered(records.subjects, records.lists, move(rest), call.site, call.reports);
+    const site = call.site(records);
+    const list = ordered(records.subjects, records.lists, move(rest), site, call.reports);
     if (list === null) return null;
     const after = records.lists.join(move(plain));
     return records.lists.append(list, after);
@@ -219,50 +243,11 @@ export function given(records: Records, subject: SubjectId, edge: Edge): boolean
     return returning(records.body, edge.operation);
 }
 
-function returning(body: Body, id: OperationId): boolean {
-    const operation = body.rows.operations.at(id).operation;
-    return is<Leave>(operation) && is<ReturnExit>(operation.exit);
-}
-
-// A release has failed after a return. The list of the return itself has everything except the result.
-function undelivered(records: Records, subject: SubjectId): boolean {
-    const result = records.body.result;
-    return result !== null && records.subjects.root(subject).same(result);
-}
-
-// Where an edge has gone out of the scope. A release that has failed gives its own position.
-function siteOf(records: Records, scope: ScopeId, edge: Edge): Span {
-    if (edge.way.same(wayCompleted)) return records.evidence.span(records.scopes.closing(records.body, scope));
-    const spilled = records.spilled;
-    return spilled !== null && edge.way.same(wayReleased) ? spilled : records.span(edge.operation);
-}
-
 // What one owner releases that can be there. Null if the work is refused.
-function contribution(records: mut<Records>, held: Holdings, subject: SubjectId, call: mut<Request>): ListId | null {
+export function contribution(records: mut<Records>, held: Holdings, subject: SubjectId, call: mut<Request>): ListId | null {
     if (stateOf(records.subjects, held, subject).same(unfinished())) return unfinishedObject(records, held, subject, call);
     if (terminal(records, subject)) return ending(records, held, subject, call);
     return owner(records, held, subject, call);
-}
-
-// What this scope releases if control goes out of it by the edge. Null if the work is refused.
-export function departing(records: mut<Records>, held: Holdings, scope: ScopeId, edge: Edge, reports: mut<Reports>): ListId | null {
-    const site = siteOf(records, scope, edge);
-    const late = edge.way.same(wayReleased) && returning(records.body, edge.operation);
-    let call = new Request(site, edge, reports);
-    const count = records.scopes.owning(scope).count();
-    let list = new IdList<ListRow>();
-    for (let position: uint32 = 0; position < count; position += 1) {
-        const subject = records.scopes.owning(scope).at(position);
-        const state = stateOf(records.subjects, held, subject);
-        const there = present(state) && !given(records, subject, edge) && !(late && !undelivered(records, subject));
-        const parts: uint32 = there ? records.subjects.parts(subject) : 0;
-        if (!call.reports.admitWork(chargeFlow, 1 + parts, site)) return null;
-        if (!there) continue;
-        const own = contribution(records, held, subject, call);
-        if (own === null) return null;
-        list.append(own);
-    }
-    return records.lists.join(move(list));
 }
 
 // A result that waited for a finalizer, and the edge goes on inside the body or carries an error.
