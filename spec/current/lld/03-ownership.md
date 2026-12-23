@@ -105,7 +105,7 @@ An unfinished object is one owner from the moment the last field is filled, not 
 | `failed` | the operation that can fail |
 | `completed`, the normal end of a scope | the closing brace of the block of this `Scope` |
 
-Each edge gives at most one MOVE02: for the first owner in the order of release, with its first hole in order of declaration, from outside to inside. FINISH02 comes once for each owner on each edge. An owner with a hole is reported only for the hole. A temporary has no brace: at a `completed` edge its finding is at the operation that filled it, and at every other edge this operation is the related position.
+Each edge gives at most one MOVE02: for the first owner in the order of release, with its first hole in order of declaration, from outside to inside. FINISH02 comes once for each owner on each edge. An owner with a hole is reported only for the hole. A return whose value was refused has no findings on its `left` edges: control does not leave with a value that is not there. Its result slot is not `Full`, which shows this. So `return move(sheet);` with a hole in `sheet` is one MOVE02, at `sheet`. A temporary has no brace: at a `completed` edge its finding is at the operation that filled it, and at every other edge this operation is the related position.
 
 An assignment has two positions. `Evidence.span` is the whole assignment without the semicolon, for a value that is lost by it (FINISH02). `Evidence.place` is its destination, for everything that is wrong with the way to it (MOVE02, LOAN02, ACCESS03). For any other operation both are the same.
 
@@ -269,6 +269,8 @@ An access of a region breaks a loan if one of its entries `e` fits and the loan 
 | `Borrow` | reads or changes, as the loan that it makes |
 | `Move`, `Write` | changes |
 | the end of the scope of a slot | changes the slot, without a use |
+
+Most slots have a type without loans, and nothing refers to them. An operation that reads or writes such a slot as a whole changes and breaks nothing here, so the rule does not look at it.
 
 A borrow gives its result the regions it has reached, with the used cells. A copy or a move of a value gives each position of the result the fact of the same position of the source. A move empties the source. A `Widen`, an array, a closure and an interface value put all loans of their inputs into one cell.
 

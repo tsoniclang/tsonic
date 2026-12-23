@@ -369,6 +369,21 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     }
 
     leave(this: mut<Ownership>, held: Holdings, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
+        const kept = this.records.recording;
+        // A value that is not there does not get out, so the edge has no finding of its own.
+        if (this.unfounded(held, edge)) this.records.recording = kept.withoutFindings();
+        const admitted = this.release(held, scope, edge, reports);
+        this.records.recording = kept;
+        return admitted;
+    }
+
+    // Whether this is a return whose value was refused.
+    private unfounded(held: Holdings, edge: Edge): boolean {
+        const result = this.body.result;
+        return result !== null && given(this.records, this.records.subjects.slot(result), edge) && !this.readable(held, result);
+    }
+
+    private release(this: mut<Ownership>, held: Holdings, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
         const waited = this.abandoned;
         this.abandoned = noReleases();
         const result = this.body.result;
