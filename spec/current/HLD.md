@@ -4,7 +4,7 @@ This is the design that the compiler is built to. Code that differs from it is a
 
 The language is described in the other chapters of this folder. The design does not change it.
 
-Parts 13 to 18 of the low-level design are agreed and not completely built yet. This chapter describes the compiler with them. A sentence that is not true of the code yet is marked with *(not built)*.
+Parts 13 to 21 of the low-level design are agreed, and almost all of them are built. A sentence that is not true of the code yet is marked with *(not built)*.
 
 ## 1. Stages
 
@@ -17,7 +17,7 @@ Parts 13 to 18 of the low-level design are agreed and not completely built yet. 
       -> verified bodies    rules proved, every release decided
       -> program            closed instances and constants, read by backends
 
-Before the first stage, the sources are collected *(not built)*:
+Before the first stage, the sources are collected:
 
     tsonic.json, main module
       -> wanted             which modules are missing, and which of their names are used
@@ -59,7 +59,7 @@ Imports go only to folders further up in this list. No cycles between files eith
 | project | input inventory, limits, collecting, the answers of a target | - |
 | public | rows of the result for a caller in JavaScript | kind of result |
 
-Beside `src`, in the same repository *(not built)*:
+Beside `src`, in the same repository:
 
 | Folder | Owns | Must not |
 | --- | --- | --- |
@@ -111,15 +111,15 @@ Input: a syntax body, signatures. Output: `TypedBody`, its own tree. Every expre
 - One file per feature: literals, operators, calls, members, indexing, closures, conditionals, assignment, loops, failure, suspension, construction, static.
 - **Expected type** is an input (`Expectation`: none, a type, a type with binders), not state.
 - **Candidates.** An `Attempt` is an overlay: its own substitution, findings, typed nodes and fact changes, on top of the unchanged outer state. It copies nothing. The winner is appended once, the others are dropped. The work they used stays charged. Findings that explain a failed selection are part of the result of the attempt.
-- **Inference order.** Equations come from written type arguments, then from arguments that are not arrows and from the written parts of arrows, then the default types of numbers. *(Not built)*: before and after the defaults, an arrow whose inputs are known and whose result is still needed gives it from its body, in rounds that do not depend on the order in the source. Until this is built, a type parameter that only the body of an arrow could give is not inferred. ([Inferred results](lld/20-records-and-patterns.md#the-order-of-a-call-with-arrows))
+- **Inference order.** Equations come from written type arguments, then from arguments that are not arrows and from the written parts of arrows, then the default types of numbers. Before and after the defaults, an arrow whose inputs are known and whose result is still needed gives it from its body, in rounds that do not depend on the order in the source. ([Inferred results](lld/20-records-and-patterns.md#the-order-of-a-call-with-arrows))
 - **Narrowing** is an analysis inside typing: which union arms are possible for a stable place, and whether a point can be reached. A test narrows, a possible write or exclusive use of an overlapping place widens. It knows nothing about ownership.
 - **Loops.** Each fact that enters a loop is provisional. The body is checked again with weaker facts until they are stable. If the candidates of a selection in the loop have different effects, the loop is also checked under two bounds: once with only the effects that all open selections have in common, and once with all effects that they can have. A selection that is the same under both is settled. Selections that stay open depend on themselves and are LOOP02, each related to the call that caused it. A stable answer that a left-to-right pass happens to find does not count, because another order would give another program. ([Generics](lld/05-generics.md), section 4)
 - **Known values.** Typing keeps the value of a `const` whose initializer is a closed scalar form. `const size = uint32(3); const d: Dim<size>` needs no evaluation. Proven indices use the same facts. A known value is a flow fact like an arm: `move(size)` ends it, and after a join it holds only if it holds on every path. A static input whose value has ended is not a candidate; if no other candidate remains, typing reports LOCAL01 at the input.
 - **Type errors** put `Faulty` in the typed tree. A body with a `Faulty` node is not lowered. Other bodies continue.
 - **Constants on demand.** `comptime(...)` inside a body is a `Fragment`: the typed expression with the known values and earlier arrows it uses, as a body of its own. It never needs the function around it. `Constants.value(fragment)` lowers, verifies and evaluates it. Module constants are fragments too.
 - **Order instead of pausing.** The driver sorts bodies and module constants by the references that `names` already knows, callees and constants first, recursive groups together. Most requests are answered before they are asked. The rest (closed instances) are nested calls. Each request has a state for inference and one for evaluation, so that CONST01 and CONST02 stay distinct. Their nesting is limited by the instance and depth limits. There is no resumable half-checked body.
-- **Inferred results** *(not built)*. The header of a function without a written result is formed without it, and the result is open. The driver asks for it like for the type of a constant: the body is checked once by the ordinary `typing`, the union of its returns completes the header, and only then the bodies that need it are checked. If a check meets an open result that the driver did not foresee, it is dropped and starts again after the result is there. A circle needs a written result. `signatures` never checks a body. ([Inferred results](lld/20-records-and-patterns.md#8-inferred-results))
-- **Shapes** *(not built)*. A record type is a row with its fields in the order of their names. One function in `signatures` says whether a type has a public field with a name and a type, and where. `has`, bounds by shape, a field that all members of a union have, and the instances ask it. No program looks at names of fields while it runs.
+- **Inferred results**. The header of a function without a written result is formed without it, and the result is open. The driver asks for it like for the type of a constant: the body is checked once by the ordinary `typing`, the union of its returns completes the header, and only then the bodies that need it are checked. If a check meets an open result that the driver did not foresee, it is dropped and starts again after the result is there. A circle needs a written result. `signatures` never checks a body. ([Inferred results](lld/20-records-and-patterns.md#8-inferred-results))
+- **Shapes**. A record type is a row with its fields in the order of their names. One function in `signatures` says whether a type has a public field with a name and a type, and where. `has`, bounds by shape, a field that all members of a union have, and the instances ask it. No program looks at names of fields while it runs.
 - **Generic requests.** In a template a request with open types stays in the core body as a call with an open target and is answered in each instance. Instances are keyed by declaration, owning type and all ordered arguments, including static values.
 
 ## 5. Core program
@@ -143,7 +143,7 @@ A body is a tree of regions holding flat operations. Every operand is a place or
 | Loop | body and step region |
 | Protect | body, handler, finalizer |
 | Leave | return, break, continue, throw, with the destination scope. The value was written to a result place before. |
-| Unpack *(not built)* | takes a whole record, object, array or list and gives each part to a slot of its own. It cannot fail, there is no state in between and no hook runs. An ordinary move of a field still leaves a hole that has to be filled. |
+| Unpack | takes a whole record, object, array or list and gives each part to a slot of its own. It cannot fail, there is no state in between and no hook runs. An ordinary move of a field still leaves a hole that has to be filled. |
 | Split *(not built)* | makes two loans of the two halves of an array, a list or a slice |
 | Complete | the fields of an object under construction become one object |
 
@@ -151,7 +151,7 @@ A body is a tree of regions holding flat operations. Every operand is a place or
 
 The plan lists every owner that ends, also one without a cleanup method, and marks those as plain storage. A garbage-collected target skips them. "If present" always names what decides: the arms of a nullable place, or a flag and the operations that change it. An order marker exists only at a join of incompatible orders.
 
-**A field of several members** *(not built)*. A place can go through a union to a field that all members have, although its position differs between them: one step with a position for each member. In a template the step has only the name and the type of the field, and an instance fills in the positions. So a template with a bound by shape is checked once, and a target decides whether it needs a branch. ([Shapes](lld/20-records-and-patterns.md#a-field-that-several-members-have))
+**A field of several members**. A place can go through a union to a field that all members have, although its position differs between them: one step with a position for each member. In a template the step has only the name and the type of the field, and an instance fills in the positions. So a template with a bound by shape is checked once, and a target decides whether it needs a branch. ([Shapes](lld/20-records-and-patterns.md#a-field-that-several-members-have))
 
 **Union arms.** Moving the active arm out of a union takes the payload and leaves the place that held the union empty. Putting a value into a union is a separate `Build`. The two are never one step.
 

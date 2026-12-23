@@ -9,12 +9,13 @@ import type { PassingMode, TypeId } from "../types/type-rows.js";
 
 export class Local implements ImplicitlyCopyable {
     readonly site: NodeId;
-    readonly name: string;
+    // Null for a part that a pattern holds until its names are done.
+    readonly name: string | null;
     readonly type: TypeId;
     readonly content: PassingMode;
     readonly mutable: boolean;
 
-    constructor(site: NodeId, name: string, type: TypeId, content: PassingMode, mutable: boolean) {
+    constructor(site: NodeId, name: string | null, type: TypeId, content: PassingMode, mutable: boolean) {
         this.site = site;
         this.name = name;
         this.type = type;
@@ -128,8 +129,16 @@ export class Locals {
         return id;
     }
 
+    // A local that nobody can use by name.
+    hide(this: mut<Locals>, local: Local): LocalId { return this.rows.add(local); }
+
     refuse(this: mut<Locals>, statement: NodeId): void {
         this.declarations.insert(statement.position, keyRefused, 0);
+    }
+
+    // Whether a statement has declared the name or was refused.
+    settled(site: NodeId): boolean {
+        return this.declarations.lookup(site.position, keyLocal) !== null || this.declarations.lookup(site.position, keyRefused) !== null;
     }
 
     refused(value: LocalValue | ParameterValue): boolean {

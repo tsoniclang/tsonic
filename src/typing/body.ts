@@ -2,6 +2,7 @@ import { Arena } from "../base/arena.js";
 import { IdList } from "../base/id-list.js";
 import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import { type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import { shift } from "../syntax/operators.js";
@@ -32,6 +33,7 @@ export class Boundary implements ImplicitlyCopyable {
     readonly members: uint32;
     readonly lessons: uint32;
     readonly ways: uint32;
+    readonly positions: uint32;
 
     constructor(rows: TypedRows, inputs: uint32, actions: uint32, captures: uint32) {
         this.locals = rows.locals.count();
@@ -48,6 +50,7 @@ export class Boundary implements ImplicitlyCopyable {
         this.members = rowCount(rows.members);
         this.lessons = rowCount(rows.lessons);
         this.ways = rowCount(rows.ways);
+        this.positions = rows.positions.count();
     }
 }
 
@@ -94,6 +97,8 @@ export class TypedRows {
     lessons: List<Lesson>;
     // The `return` statements that are reached, if they say what the result is.
     ways: List<Way>;
+    // Of all lists that patterns take apart.
+    positions: Uint32Vector;
     // The `return` statements that do not give the result, although their value is evaluated.
     private abandoned: PairIndex;
 
@@ -122,6 +127,7 @@ export class TypedRows {
         this.members = createList<SharedMember>();
         this.lessons = createList<Lesson>();
         this.ways = createList<Way>();
+        this.positions = new Uint32Vector(0xffff_ffff);
         this.abandoned = new PairIndex();
     }
 
@@ -135,6 +141,7 @@ export class TypedRows {
         while (rowCount(this.members) > mark.members) popRow(this.members);
         while (rowCount(this.lessons) > mark.lessons) popRow(this.lessons);
         while (rowCount(this.ways) > mark.ways) popRow(this.ways);
+        this.positions.truncate(mark.positions);
         discard(this.abandoned, mark.statements);
         this.places.discardFrom(mark.expressions);
         discard(this.failing, mark.expressions);
@@ -292,7 +299,13 @@ export class TypedRows {
     sequence(this: mut<TypedRows>, children: IdList<TypedStatement>): Sequence {
         const first = this.actions.count();
         for (let i: uint32 = 0; i < children.count(); i += 1) this.actions.append(children.at(i));
-        return new Sequence(first, children.count());
+        return new Sequence(first, children.count(), false);
+    }
+
+    // The statements of a pattern.
+    pattern(this: mut<TypedRows>, children: IdList<TypedStatement>): Sequence {
+        const group = this.sequence(children);
+        return new Sequence(group.first, group.count, true);
     }
 
     child(sequence: Sequence, position: uint32): StatementId {

@@ -10,6 +10,17 @@ import { invalidOperand } from "./findings.js";
 import { Request } from "./operands.js";
 import { rights } from "./places.js";
 
+// The value that stands for an absent one. `request` is for the whole expression.
+export class Fallback implements ImplicitlyCopyable {
+    readonly choice: Coalesce;
+    readonly request: Request;
+
+    constructor(choice: Coalesce, request: Request) {
+        this.choice = choice;
+        this.request = request;
+    }
+}
+
 // The left value supplies the test and the first arm. The other arm has its own flow state.
 export class Coalesce implements ImplicitlyCopyable {
     readonly test: ExpressionId;

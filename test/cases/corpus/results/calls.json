@@ -148,6 +148,53 @@
           "library": true,
           "accepted": ["run"],
           "calls": [{ "call": "run", "with": [], "gives": 2 }]
+        },
+        {
+          "name": "too-many-written-types-ask-for-no-result",
+          "source": [
+            "function f() { return g<int32, int32>(1); }",
+            "function g<T>(x: T) { return f(); }",
+            "export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG03", "at": "<int32, int32>", "start": 23, "end": 37, "related": [{ "at": "g", "start": 53, "end": 54 }] }
+          ]
+        },
+        {
+          "name": "too-many-written-types-in-the-other-order",
+          "source": [
+            "function g<T>(x: T) { return f(); }",
+            "function f() { return g<int32, int32>(1); }",
+            "export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG03", "at": "<int32, int32>", "start": 59, "end": 73, "related": [{ "at": "g", "start": 9, "end": 10 }] }
+          ]
+        },
+        {
+          "name": "written-types-for-a-function-without-parameters",
+          "source": [
+            "function f() { return g<int32>(1); }",
+            "function g(x: int32) { return f(); }",
+            "export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG03", "at": "<int32>", "start": 23, "end": 30, "related": [{ "at": "g", "start": 46, "end": 47 }] }
+          ]
+        },
+        {
+          "name": "written-types-can-be-left-out",
+          "source": [
+            "function f() { return g<string>(\"a\", 1); }",
+            "function g<T, U>(x: T, y: U) { return 5; }",
+            "export function run(): int32 { return f(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 5 }]
         }
       ]
     }

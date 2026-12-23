@@ -99,6 +99,9 @@ loans and **can** be an ordinary type argument subject to its restrictions.
   temporaries until the last access in that expression; an escaping loan
   cannot extend a temporary's storage.
 - An inferred binding of a borrowed **result** binds the loan, not a copy.
+- A pattern on a place gives each name a loan of its own part, or a copy if
+  that is implicit. A new value is taken apart as a whole: each name owns its
+  part, and what has no name is released at the end of the declaration.
   A `const` binding to an exclusive result permits only read use through
   that name; it does not duplicate or downgrade the underlying exclusivity.
   Use `let` for mutable access. Explicit `copy(...)` makes an owned value if

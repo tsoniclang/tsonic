@@ -5,6 +5,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import { Binary, Conditional } from "../syntax/expression.js";
 import type { NodeId } from "../syntax/node.js";
+import { Part } from "../syntax/parts.js";
 import { kindBoolean, kindNever, kindPosition, kindString, kindUnion, kindVoid, numeric } from "../types/domains.js";
 import { compareIdentity, comparePosition, compareText, compareTruth, type CompareSubject } from "../types/operators.js";
 import { accepts, joinAbsence } from "../types/relations.js";
@@ -56,11 +57,20 @@ export class ChoiceSite implements ImplicitlyCopyable {
     private mismatch(context: Context, left: TypeId, right: TypeId, reports: mut<Reports>): null {
         const syntax = context.bindings.syntax();
         const data = syntax.production(this.node);
-        if (!is<Binary | Conditional>(data)) throw new Error("Expected a choice");
-        const first = is<Binary>(data) ? data.left : data.consequent;
-        const second = is<Binary>(data) ? data.right : data.alternative;
+        let first = this.node;
+        let second = this.node;
+        if (is<Binary>(data)) {
+            first = data.left.of(this.node);
+            second = data.right.of(this.node);
+        } else if (is<Conditional>(data)) {
+            first = data.consequent.of(this.node);
+            second = data.alternative.of(this.node);
+        } else if (is<Part>(data) && data.other !== null) {
+            first = (data.field ?? data.target).of(this.node);
+            second = data.other.of(this.node);
+        } else throw new Error("Expected a choice");
         const types = context.headers.types();
-        reports.report(Finding.difference(issueBODY03, syntax.span(second.of(this.node)), syntax.span(first.of(this.node)),
+        reports.report(Finding.difference(issueBODY03, syntax.span(second), syntax.span(first),
             typeName(types.kind(left)), typeName(types.kind(right))));
         return null;
     }

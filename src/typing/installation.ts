@@ -17,7 +17,7 @@ import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
 import { Building, type ExpressionId, Projection } from "./expressions.js";
 import { Branch, Break, Continue, Declaration as Local, Evaluation, Iteration, Loop, Protect, Relaying, Return, Sequence,
-    type StatementId, asks, Combine, Store, Throw, Extend, type Update, Yielding } from "./statements.js";
+    type StatementId, asks, Combine, Expecting, Store, Throw, Extend, Unpacking, UnpackingList, type Update, Yielding } from "./statements.js";
 import { Grant } from "./transfers.js";
 
 // Absence means that no path installed the field. Paths calls merge only on unequal facts.
@@ -217,10 +217,13 @@ class Installation {
     }
 
     private simple(this: mut<Installation>, action: Local | Store | Update | Extend | Combine | Evaluation | Return | Throw | Yielding
-        | Relaying, reports: mut<Reports>): void {
+        | Relaying | Unpacking | UnpackingList | Expecting, reports: mut<Reports>): void {
         if (is<Local>(action)) {
             if (action.initializer !== null) this.evaluate(action.initializer);
         } else if (is<Evaluation>(action)) this.evaluate(action.expression);
+        else if (is<Unpacking>(action)) this.evaluate(action.source);
+        else if (is<UnpackingList>(action)) this.evaluate(action.source);
+        else if (is<Expecting>(action)) this.exits.go(routeError, this.facts, this.join);
         else if (is<Yielding>(action)) this.evaluate(action.value);
         else if (is<Relaying>(action)) {
             this.evaluate(action.source);
@@ -265,6 +268,7 @@ class Installation {
                 this.walk(child, reports);
             }
             this.exits.closeScope(this.facts, this.join);
+            if (this.rows.holds(id)) this.exits.hold();
         } else if (is<Break>(action)) this.exits.leave(routeBreak, this.facts, this.join);
         else if (is<Continue>(action)) this.exits.leave(routeContinue, this.facts, this.join);
         else {
