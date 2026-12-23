@@ -147,7 +147,7 @@ export class Subscript implements ImplicitlyCopyable {
             reports.report(Finding.difference(issueINDEX02, syntax.span(right.node), site, "UInt32", typeName(domain)));
             return null;
         }
-        const fact = rows.known.value(rows.expressions, index);
+        const fact = rows.known.constant(rows.expressions, index);
         const known = is<Scalar>(fact) && domain.same(kindUInt32) ? fact.bits.low : null;
         const size = types.size(extent);
         if (known !== null && size !== null && known >= size) {

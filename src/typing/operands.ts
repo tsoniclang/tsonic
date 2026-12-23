@@ -139,7 +139,7 @@ export class Request implements ImplicitlyCopyable {
         }
         const operator = unaryOperator(data.operator);
         if (operator === null) return unwritten(this.node);
-        const request = new ArithmeticRequest(operator, this.expected, this.checked);
+        const request = new ArithmeticRequest(this.node, operator, this.expected, this.checked);
         const operation = arithmetic(context, request, operand, null, reports);
         if (operation === null) return faulty(context, rows, this.node);
         const result = types.existingPrimitive(new Kind(operation.domain));
@@ -191,7 +191,7 @@ export class Operands implements ImplicitlyCopyable {
         }
         const operator = binaryOperator(role);
         if (operator === null) return unwritten(node);
-        const calculation = new ArithmeticRequest(operator, request.expected, request.checked);
+        const calculation = new ArithmeticRequest(node, operator, request.expected, request.checked);
         const operation = arithmetic(context, calculation, first, second, reports);
         if (operation === null) return faulty(context, rows, node);
         const outOfRange = shiftInRange(context, operation, rows, node, this.right);

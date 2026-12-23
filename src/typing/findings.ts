@@ -2,7 +2,7 @@ import { issueBODY02, issueBODY03, issueCALL03 } from "../diagnostics/codes.js";
 import type { Code, Difference, Expected } from "../diagnostics/detail.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import type { ImplicitlyCopyable, mut } from "../platform/core.js";
+import { move, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import { accepts } from "../types/relations.js";
 import { typeName } from "../types/type-names.js";
@@ -12,11 +12,16 @@ import type { TypedExpression } from "./expressions.js";
 
 export function invalidOperand(context: Context, operand: TypedExpression, expected: Expected, related: NodeId | null,
     reports: mut<Reports>): null {
-    const syntax = context.bindings.syntax();
-    const actual = typeName(context.headers.types().kind(operand.type));
-    const origin = related === null ? null : syntax.span(related);
-    reports.report(Finding.difference(issueBODY03, syntax.span(operand.node), origin, expected, actual));
+    const finding = operandMismatch(context, operand.node, operand.type, expected, related);
+    reports.report(move(finding));
     return null;
+}
+
+export function operandMismatch(context: Context, site: NodeId, type: TypeId, expected: Expected, related: NodeId | null): Finding {
+    const syntax = context.bindings.syntax();
+    const actual = typeName(context.headers.types().kind(type));
+    const origin = related === null ? null : syntax.span(related);
+    return Finding.difference(issueBODY03, syntax.span(site), origin, expected, actual);
 }
 
 export class Destination implements ImplicitlyCopyable {

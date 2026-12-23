@@ -249,6 +249,10 @@ The compiler owns the order of requests. A declaration may be needed before the 
 | program/evaluation | Read the verified rows on behalf of the machine |
 | program/outcomes | Translate the value, budget refusal or failure and its origins into the caller's vocabulary |
 
+### Scalar facts
+
+`typing/known.Known.constant` supplies a static input, shift count or index only when all constituents are closed and the selected path produced a scalar. A literal, static parameter, module constant or explicit answer is closed. Check both arms and every operand of built-in operations for eligibility. Follow only immutable scalar owners through their initializers, including in an enclosing body. For example, `true || input` proves a branch even through a local, but a runtime input anywhere in it prevents static use. A fault on a disabled edge leaves a closed result intact. A reached fault supplies no scalar.
+
 ### Prerequisites
 
 Each task has a cursor in signatures. Follow the pending edge with an explicit stack, charging before following an edge. A binder domain may precede the declaration that uses it. A dependency on a header gets the finished task id. A dependency on a constant gets a term of the exact declared or inferred type. The driver keys the answer by the original declaration through imports and re-exports. Only signatures can advance or finish a cursor. A failed prerequisite supplies the same failure to its dependants. Continue with independent requests until a limit stops the run.

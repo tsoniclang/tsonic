@@ -16,3 +16,9 @@ test("a fault supplies no proof of a scalar value", () => {
     assert.ok(client.canDivideBy(3));
     assert.ok(!client.canDivideBy(0));
 });
+
+test("static use through a local requires an owner and closed operands even on a skipped arm", () => {
+    assert.equal(client.staticChoice(false, false), true);
+    assert.equal(client.staticChoice(true, false), false);
+    assert.equal(client.staticChoice(false, true), false);
+});
