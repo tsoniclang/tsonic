@@ -10,24 +10,25 @@ import { is, type ImplicitlyCopyable } from "../platform/core.js";
 import { positions } from "../types/operators.js";
 import { calleeOf, type Course } from "./course.js";
 
-// How control can go on from an operation that was reached.
+// How control can go on from an operation. One that is reached can still have no way, like a call that never ends.
 export class Outcome implements ImplicitlyCopyable {
+    readonly reached: boolean;
     readonly fails: boolean;
     readonly completes: boolean;
     // The body can be closed while it waits here.
     readonly closes: boolean;
 
-    constructor(fails: boolean, completes: boolean, closes: boolean) {
+    constructor(reached: boolean, fails: boolean, completes: boolean, closes: boolean) {
+        this.reached = reached;
         this.fails = fails;
         this.completes = completes;
         this.closes = closes;
     }
-
-    reached(): boolean { return this.fails || this.completes || this.closes; }
 }
 
-// Also the outcome of an operation that is not reached.
-export const nowhere = new Outcome(false, false, false);
+export const nowhere = new Outcome(false, false, false, false);
+// Of an operation with blocks, until control comes out of them.
+export const entered = new Outcome(true, false, false, false);
 
 export function computeFails(operation: Compute): boolean {
     if (is<Arithmetic>(operation)) return operation.fails;
@@ -42,25 +43,25 @@ export function computeFails(operation: Compute): boolean {
 function callOutcome(course: Course, row: Call): Outcome {
     const target = row.target;
     const body = bodyOfTarget(target);
-    if (body !== null) return new Outcome(course.fails(body), course.effects.completes(body), false);
-    if (is<EvaluationTarget>(target)) return new Outcome(false, true, false);
-    if (is<BuiltInTarget>(target)) return new Outcome(target.operation.fails(row.inputs.count), true, false);
+    if (body !== null) return new Outcome(true, course.fails(body), course.effects.completes(body), false);
+    if (is<EvaluationTarget>(target)) return new Outcome(true, false, true, false);
+    if (is<BuiltInTarget>(target)) return new Outcome(true, target.operation.fails(row.inputs.count), true, false);
     const external = externalOfTarget(target);
     const fails = external === null || course.evidence.mayFail(external);
     // Only the type says something about another function value, an interface or an open target.
-    return new Outcome(fails, course.evidence.returns(target, calleeOf(course.body, row)), false);
+    return new Outcome(true, fails, course.evidence.returns(target, calleeOf(course.body, row)), false);
 }
 
 // For an operation that is no `Leave` and has no blocks except those at the end of a sequence.
 export function outcomeOf(course: Course, operation: Operation): Outcome {
     if (is<Call>(operation)) return callOutcome(course, operation);
-    if (is<Compute>(operation)) return new Outcome(computeFails(operation), true, false);
+    if (is<Compute>(operation)) return new Outcome(true, computeFails(operation), true, false);
     if (is<Await>(operation)) {
         const task = operation.task;
         const settles = !is<Id<Slot>>(task) || course.evidence.settles(course.body.rows.slots.at(task).type);
-        return new Outcome(true, settles, true);
+        return new Outcome(true, true, settles, true);
     }
-    if (is<Advance>(operation)) return new Outcome(true, true, operation.waits);
-    if (is<Split>(operation)) return new Outcome(operation.fails, true, false);
-    return new Outcome(false, true, suspends(operation));
+    if (is<Advance>(operation)) return new Outcome(true, true, true, operation.waits);
+    if (is<Split>(operation)) return new Outcome(true, operation.fails, true, false);
+    return new Outcome(true, false, true, suspends(operation));
 }

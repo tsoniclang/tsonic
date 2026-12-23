@@ -61,7 +61,7 @@ function way(name: string): EdgeWay {
 }
 export function exit(draft: mut<Draft>, mark: uint32, operation: uint32, name: string, releases: uint32): void {
     const edge = new Edge(new Id<OperationRow>(operation), way(name));
-    draft.exits.append(draft.facts.exits.add(new ScopeExit(new Id<ScopeMark>(mark), edge, listAt(releases), false)));
+    draft.exits.append(draft.facts.exits.add(new ScopeExit(new Id<ScopeMark>(mark), edge, listAt(releases))));
 }
 // All exits of the next scope are there.
 export function exits(draft: mut<Draft>): void {

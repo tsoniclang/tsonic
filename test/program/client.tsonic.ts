@@ -147,7 +147,7 @@ export function scope(writer: mut<Writer>, body: uint32, plain: boolean | null):
     if (plain !== null) {
         const step = writer.facts.releases.add(new Release(placeAt(0), type(), always, plain));
         const list = writer.facts.lists.add(new ReleaseList(step, null));
-        exits.append(writer.facts.exits.add(new ScopeExit(mark, new Edge(new Id<OperationRow>(0), wayCompleted), list, false)));
+        exits.append(writer.facts.exits.add(new ScopeExit(mark, new Edge(new Id<OperationRow>(0), wayCompleted), list)));
     }
     const list = writer.facts.pool.run(exits);
     writer.facts.scopes.append(list);

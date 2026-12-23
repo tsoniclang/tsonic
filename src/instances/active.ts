@@ -4,7 +4,6 @@ import { Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { Block } from "../core/block.js";
 import type { Body, BodyRows } from "../core/body.js";
 import { Widen } from "../core/build.js";
-import { Call } from "../core/call.js";
 import { Not, Test } from "../core/compute.js";
 import { type Constant, ScalarConstant, StaticConstant } from "../core/constant.js";
 import { BreakExit, Choose, ContinueExit, type Exit, type Handler, Leave, Loop, Protect, ReturnExit, Scope } from "../core/control.js";
@@ -377,6 +376,7 @@ class Walk<Q extends Question> {
 
     private step(this: mut<Walk<Q>>, level: Level, id: OperationId): void {
         const operation: Operation = this.rows.operations.at(id).operation;
+        if (!this.ways.reached(id)) throw new Error("An instance gets to an operation that no type can reach");
         if (is<Choose>(operation)) {
             this.choose(id, operation, level.list);
             return;
@@ -389,10 +389,6 @@ class Walk<Q extends Question> {
         }
         const nested = is<Scope | Loop | Protect>(operation);
         const fails = this.ways.fails(id);
-        // Only a call can end the program, or go on forever.
-        if (!nested && !fails && !this.ways.completes(id) && !is<Call>(operation)) {
-            throw new Error("An instance gets to an operation that no type can reach");
-        }
         if (!nested && fails && !is<Write>(operation)) this.go(routeError);
         if (suspends(operation)) this.go(routeClosed);
         if (this.opens(id, operation)) return;
@@ -531,10 +527,11 @@ class Walk<Q extends Question> {
         return !this.reports.stopped();
     }
 
-    // The slot of a decided truth value that this operation fills and does nothing else.
+    // The slot of a decided truth value that this operation fills and does nothing else. A test also reads its place, and the
+    // verification of the instance has to see that.
     private answers(operation: Operation): SlotId | null {
-        const slot = is<Test>(operation) ? operation.result : is<Not>(operation) ? operation.result
-            : is<Copy>(operation) ? operation.result : is<Move>(operation) ? operation.result
+        const slot = is<Not>(operation) ? operation.result : is<Copy>(operation) ? operation.result
+            : is<Move>(operation) ? operation.result
             : is<Write>(operation) ? whole(this.rows, operation.place) : null;
         if (slot === null) return null;
         const known = this.held(slot);

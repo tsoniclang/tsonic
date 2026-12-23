@@ -1,7 +1,6 @@
 import { Id } from "../../src/base/id.js";
 import { IdList } from "../../src/base/id-list.js";
 import type { Arena } from "../../src/base/arena.js";
-import { Uint32Vector } from "../../src/base/uint32-vector.js";
 import { type Body, BodyRows } from "../../src/core/body.js";
 import type { Test } from "../../src/core/compute.js";
 import type { Constant } from "../../src/core/constant.js";
@@ -11,8 +10,9 @@ import type { ProgramRows } from "../../src/program/program.js";
 import { CallSignature, Input } from "../../src/core/signature.js";
 import type { OperationRow } from "../../src/core/operation.js";
 import { Run } from "../../src/core/run.js";
+import { Ways } from "../../src/core/ways.js";
 import type { Reports } from "../../src/diagnostics/reports.js";
-import { active, neverCompletes } from "../../src/instances/active.js";
+import { active } from "../../src/instances/active.js";
 import { Division, type Question, surelyFalse, surelyTrue, undecided } from "../../src/instances/question.js";
 import type { Slot } from "../../src/core/slot.js";
 import { Relocation } from "../../src/instances/relocate.js";
@@ -133,12 +133,12 @@ class Asked implements Question {
 
 // What the instance contains of the template.
 function contained(question: mut<Asked>, template: Body, constants: Arena<Constant>): Body {
-    let course = new Uint32Vector(0xffff_ffff);
+    let ways = new Ways();
     for (let i: uint32 = 0; i < template.rows.operations.count(); i += 1) {
-        course.append(is<Leave>(template.rows.operations.at(new Id<OperationRow>(i)).operation) ? neverCompletes : 0);
+        ways.add(false, !is<Leave>(template.rows.operations.at(new Id<OperationRow>(i)).operation), 0);
     }
     let reports = createReports();
-    const kept = active(question, template, course, constants, reports);
+    const kept = active(question, template, ways, constants, reports);
     if (kept === null) throw new Error("The limit is reached");
     const uses = new Uses(template, kept);
     return tidy(template, kept, uses);

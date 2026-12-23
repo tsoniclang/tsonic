@@ -4,6 +4,7 @@ import { Table } from "../base/table.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import { type BodyId, InstanceKey } from "../core/key.js";
 import { type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, rowAt } from "../platform/list.js";
 import { Callers } from "./callers.js";
 
 class Effect implements ImplicitlyCopyable {
@@ -88,10 +89,17 @@ export class Effects {
 }
 
 // How a failure of the callee concerns the caller.
-const calls: uint32 = 0;
-const releases: uint32 = 1;
+class Link implements ImplicitlyCopyable {
+    private readonly label: string;
+
+    constructor(label: string) { this.label = label; }
+    same(other: Link): boolean { return this.label === other.label; }
+}
+
+const linkCall = new Link("call");
+const linkRelease = new Link("release");
 // Only what some type can do. It holds for each call and release that is written, whatever leads there.
-const doubts: uint32 = 2;
+const linkDoubt = new Link("doubt");
 
 // The effects while bodies are still being read: only a body that fails by itself is known to fail.
 export class Summaries {
@@ -99,13 +107,13 @@ export class Summaries {
     // One position in each for a call that is reached, a release, or a doubt. The last one says which it is.
     private callers: IdList<Effect>;
     callees: IdList<Effect>;
-    private kinds: Uint32Vector;
+    private links: List<Link>;
 
     constructor(instances: uint32) {
         this.effects = new Effects(instances);
         this.callers = new IdList<Effect>();
         this.callees = new IdList<Effect>();
-        this.kinds = new Uint32Vector(0xffff_ffff);
+        this.links = createList<Link>();
     }
 
     // In the order of the instances, then of the closures. Only a declared `never` says that a call does not complete.
@@ -122,15 +130,15 @@ export class Summaries {
         this.effects.fail(row, false);
     }
 
-    private link(this: mut<Summaries>, caller: BodyId, callee: BodyId, kind: uint32): void {
+    private link(this: mut<Summaries>, caller: BodyId, callee: BodyId, link: Link): void {
         this.callers.append(this.effects.row(caller));
         this.callees.append(this.effects.row(callee));
-        this.kinds.append(kind);
+        appendRow(this.links, link);
     }
 
-    call(this: mut<Summaries>, caller: BodyId, callee: BodyId): void { this.link(caller, callee, calls); }
+    call(this: mut<Summaries>, caller: BodyId, callee: BodyId): void { this.link(caller, callee, linkCall); }
     // The body has a value with this cleanup method.
-    release(this: mut<Summaries>, caller: BodyId, hook: BodyId): void { this.link(caller, hook, releases); }
+    release(this: mut<Summaries>, caller: BodyId, hook: BodyId): void { this.link(caller, hook, linkRelease); }
 
     // The body releases a value of an open type. Each instance knows whether that can fail.
     doubt(this: mut<Summaries>, body: BodyId): void {
@@ -139,23 +147,23 @@ export class Summaries {
     }
 
     // The body names the other one, in a call or by a value with this cleanup method.
-    relies(this: mut<Summaries>, caller: BodyId, callee: BodyId): void { this.link(caller, callee, doubts); }
+    relies(this: mut<Summaries>, caller: BodyId, callee: BodyId): void { this.link(caller, callee, linkDoubt); }
 
     caller(call: uint32): EffectId { return this.callers.at(call); }
-    kind(call: uint32): uint32 { return this.kinds.at(call); }
+    bond(call: uint32): Link { return rowAt(this.links, call); }
 }
 
 // The body has got a new effect. Gives it to its callers, and keeps those that did not have it.
 function pass(summaries: mut<Summaries>, uses: Callers<Effect>, callee: EffectId, doubted: boolean, pending: mut<IdList<Effect>>): void {
     const written = summaries.effects.written(callee);
-    let link = uses.of(callee);
-    while (link !== 0) {
-        const caller = summaries.caller(link - 1);
-        const kind = summaries.kind(link - 1);
+    let position = uses.of(callee);
+    while (position !== 0) {
+        const caller = summaries.caller(position - 1);
+        const link = summaries.bond(position - 1);
         if (doubted) {
-            if (kind === doubts && summaries.effects.doubt(caller)) pending.append(caller);
-        } else if (kind !== doubts && summaries.effects.fail(caller, written && kind === calls)) pending.append(caller);
-        link = uses.after(link);
+            if (link.same(linkDoubt) && summaries.effects.doubt(caller)) pending.append(caller);
+        } else if (!link.same(linkDoubt) && summaries.effects.fail(caller, written && link.same(linkCall))) pending.append(caller);
+        position = uses.after(position);
     }
 }
 

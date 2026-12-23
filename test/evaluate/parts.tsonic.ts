@@ -29,4 +29,3 @@ export function testsShape(draft: mut<Draft>, result: uint32, source: uint32, sh
     const none = draft.code.pool.run(new IdList<TypeRow>());
     add(draft, new Test(slotAt(result), placeAt(source), none, typeAt(shape)));
 }
-

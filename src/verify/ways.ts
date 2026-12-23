@@ -25,6 +25,10 @@ export function waysOf(course: Course, reports: mut<Reports>): Ways | null {
         const id = new Id<OperationRow>(position);
         const operation = course.body.rows.operations.at(id).operation;
         const outcome = walk.outcome(id);
+        if (!outcome.reached) {
+            ways.skip();
+            continue;
+        }
         const exit: uint32 = is<Scope>(operation) ? rule.fallible.first(operation.mark) : 0;
         ways.add(outcome.fails || rule.fallible.at(null, id), outcome.completes, exit);
     }
