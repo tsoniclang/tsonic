@@ -91,7 +91,7 @@ If the number is a static parameter, the count is checked for each closed use.
 
 - The size from which a fixed array has a block belongs to the target. It follows from the type alone, so every part of a program agrees on it, and it changes the place and no rule of the language.
 - .NET: a list has one owner in Tsonic, so it needs no object of its own as `List<int>` has. This has to be measured.
-- JavaScript: today a fixed array of numbers is an `Int32Array`. In a small test on Node 26, 4 million arrays of two elements took 69 ms in this form and 2 ms as a plain array. The form for each size and type of element has to be measured.
+- JavaScript: an array of numbers is a plain array, except that one of `uint8` is a `Uint8Array`. In a small test on Node 26, 4 million arrays of two elements took 69 ms as an `Int32Array` and 2 ms as a plain array.
 
 ## 5. `int[]` of .NET, and similar types
 

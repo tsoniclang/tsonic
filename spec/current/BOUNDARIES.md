@@ -110,7 +110,7 @@ a guard immortal or a callback safe to retain.
 
 ### Provider-side obligations
 
-**Loading is not a call.** Importing a binding must not perform observable
+**Loading is not a call.** Importing a native file must not perform observable
 application work, including through its dependencies, native loader hooks
 or type initialization. Loading code and preparing private, unobservable
 implementation data are permitted. Opening a connection, registering an
@@ -119,7 +119,13 @@ printing a message is not. Expose meaningful initialization as an explicit
 operation with the ordinary effect and failure contract. Do not defer it to
 first use, insert a startup call or intercept the loader.
 
-The provider must guarantee this for the selected implementation, version,
+What an installed library of the platform, such as an npm package, does while
+it is loaded is outside the promises of the language, because no package states
+it. It is loaded before `main`, and an import of types alone does not load it. It
+cannot reach the program then, and an error while loading ends the program
+before `main`. ([Part 14, section 12](lld/14-descriptions.md#12-loading-errors-and-measurements))
+
+The author of a native file must guarantee this for the selected implementation, version,
 dependencies and execution profile. Require corresponding conformance
 evidence, including an import-only run in a fresh process. A silent run alone
 cannot establish absence of all external effects. A missing guarantee or

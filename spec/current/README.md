@@ -111,7 +111,7 @@ Each owner is the page of that name. The case IDs name rows of [Required observa
 | 7 | Closed constant forms; explicit requests for arbitrary compile-time computation | Generics | B03, C04, C06, D04 |
 | 8 | No escaping error or suspension in drop; no general termination proof | Resources | E03, C07 |
 | 9 | The compiler is written in its own language and compiles itself reproducibly | [Self build](lld/10-self-build.md) | |
-| 10 | Portable module resolution; no observable startup through foreign dependencies | Language, Boundaries | A03, A05, F03, F05 |
+| 10 | Portable module resolution; no observable startup through native files | Language, Boundaries | A03, A05, F03, F05 |
 
 Use the rule pages for meaning, not this index or an example's incidental
 spelling. A discrepancy is a design defect to resolve before implementation,

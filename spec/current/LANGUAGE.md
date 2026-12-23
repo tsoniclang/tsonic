@@ -156,8 +156,8 @@ an expression does not turn adjacent expressions into a new operator.
 
 | Position | Forms and restrictions |
 | --- | --- |
-| Files | The module forms above. Named exports only. External declarations require a resolved contract, never an ambient assumption. |
-| Names and literals | TypeScript identifiers (compare decoded names exactly, no case folding or Unicode normalization); boolean, string, numeric, absence and array literals, and templates. No regex, tagged templates or raw JS values. |
+| Files | The module forms above. Named exports only. External declarations, which are functions without a body and `declare class` ([part 14](lld/14-descriptions.md), section 7), require a resolved contract, never an ambient assumption. |
+| Names and literals | TypeScript identifiers (compare decoded names exactly, no case folding or Unicode normalization); boolean, string, numeric, absence and array literals, templates, and [regular expressions](lld/19-regular-expressions.md). No tagged templates or raw JS values. |
 | Class | Named, possibly generic, explicit `implements`, declared fields, a single constructor, methods and static functions including the operator slots. Public by default; `private` is class-local. `readonly` fields are initialized once during construction and confer read-only access thereafter. No prototype, class inheritance, dynamic extension, getters exposing fake storage or property decorators. |
 | Interface | Named instance method requirements with receiver, parameter and result contracts. Use a bound for static requirements or the [interface type](GENERICS.md#interface-values) for runtime dispatch. No structural conformance or class inheritance. |
 | Type | Named types, applications, qualified constraints, aliases, closed unions, parenthesized types, function types, arrays `T[N]`, lists `T[]`, `Slice<T>` where a loan is, `Map<K, V>` and `Set<K>` whose keys are texts, whole numbers or `boolean` (MAP01), static arguments, ownership and origin positions. Intersection only for requirements. Object type notation only for field-origin maps. |

@@ -27,7 +27,7 @@ The [high-level design](../HLD.md) says what the compiler consists of. These fil
 | | records, shapes, `switch`, destructuring, inferred results | [20-records-and-patterns.md](20-records-and-patterns.md) | built for JavaScript |
 | | the command line | [21-command.md](21-command.md) | built for JavaScript |
 | | JavaScript tree, printer, runtime, project | `docs/design/output.md` in tsonic-js | |
-| | reading npm packages | `docs/design/libraries.md` in tsonic-js | first part built |
+| | reading npm packages | `docs/design/libraries.md` in tsonic-js | built |
 
 ## Contents of a file
 

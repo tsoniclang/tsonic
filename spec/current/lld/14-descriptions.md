@@ -486,7 +486,7 @@ At first `owner` and `view`, type parameters of a class and interfaces in its he
 
 **Omissions.** The known types of omitted inputs are aliases in the text of the module that nothing can name, so they are resolved like every other type. `typing/omissions` compares them with the arguments before an overload is chosen. The choice itself does not know them. `Overloads` names every omission that the choice has to ask: those with the name of the function, method or constructor, and for an operator those of the classes of both operands, also if a class has only the omission. If no class has the operator and no omission fits, the operand is refused as without the omission.
 
-**Loading.** The rule that a described library does nothing that can be noticed when it is loaded is in BOUNDARIES. A `.d.ts` file does not say this. See section 12.
+**Loading.** A `.d.ts` file does not say what a package does while it is loaded. The rule is in section 12.
 
 **The same answer every time.** A cache is valid for the same content of the libraries, profile, versions of the tool and of this interface, and request.
 
@@ -538,7 +538,7 @@ Everything whose first need is JavaScript is built. The other rows are not, and 
 
 ## 12. Loading, errors, and measurements
 
-1. **Loading an npm package.** Most packages do nothing that can be noticed, and none of them says so. So what a library of the platform does while it is loaded is outside the promises of the language. In return: it is loaded before `main`, in the order of the platform; it cannot reach the program at that time, because the program has given it nothing; an error while loading ends the program before `main`; an import of types alone, and a description, load nothing; which libraries are loaded follows from the imports and not from what the output leaves out. For native files and shared libraries the strict rule stays, also for what they import. This changes LANGUAGE and BOUNDARIES.
+1. **Loading an npm package.** Most packages do nothing that can be noticed, and none of them says so. So what a library of the platform does while it is loaded is outside the promises of the language. In return: it is loaded before `main`, in the order of the platform; it cannot reach the program at that time, because the program has given it nothing; an error while loading ends the program before `main`; an import of types alone, and a description, load nothing; which libraries are loaded follows from the imports and not from what the output leaves out. For native files and shared libraries the strict rule stays, also for what they import.
 2. **A closed type for unknown values**, for `any` and `object`: `Unknown`, in [part 15](15-iteration-and-async.md), section 6.
 3. An error of a library becomes an `Error` with a text. A program cannot ask which kind it was.
 4. Not designed: inference of type parameters for associated types.
@@ -552,7 +552,7 @@ Size of an answer for .NET, for a program that uses files, `HttpClient` and `Sys
 | everything that can be reached | 299 | 5146 | 336 KB |
 | only members that are spelled | 61 | 224 | 18 KB |
 
-Finding them took less than 0.1 s. The time of the check itself is not measured, because `declare class` does not exist yet.
+Finding them took less than 0.1 s. The time of the check itself is not measured.
 
 Functions and methods in the types of ten npm packages whose inputs and result have a form:
 
@@ -565,10 +565,3 @@ Functions and methods in the types of ten npm packages whose inputs and result h
 | chokidar | 72% | express | 13% |
 
 Together 5794 of 9835. This is an upper bound: the survey looks at the types of inputs and results, but not into the fields of an object that is passed. The reasons for the others are, in this order: `any` or `unknown`, function types with overloads, intersections, computed types, objects with any keys. Libraries whose interface is made of computed types, such as zod, cannot be used directly. A native file with a small interface can use them.
-
-## 13. Changes to the specification
-
-- BOUNDARIES: the contract follows from the declaration, careful values and statements. A missing statement refuses the declaration. Loading, if item 1 of section 12 is decided.
-- OWNERSHIP: handles beside values and `@reference` objects.
-- LANGUAGE: `declare class`.
-- Handbook, external functions: `<name>.rules.json` instead of `contracts.json` and `providers.json`.

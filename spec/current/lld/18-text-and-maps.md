@@ -65,7 +65,7 @@ In `"a😀b"` the `b` is at 3 in UTF-16, at 5 in UTF-8, and it is the third char
 - **Two positions, or a text and a position, in one operation must have equal texts.** Otherwise the operation fails. Equal means `===`. So `end` of `"é"` never works with `"abc"`, and two separate texts with the same contents give the same result on every platform. For the same object this is one comparison of references.
 - A position keeps its text alive. `p.code`, `p.next()` and `p.after(b)` use only the text of the position, need no check and are the way for a parser.
 - **Without the check.** The compiler can know that a position belongs to a text: from `start`, `end`, `find`, `at16` and a check that succeeded, on through copies, `next`, `previous`, `after` and joins of ways. A new value for the text or a call that may change it ends this. It is kept in the checked program, and only from there may a backend leave the check out or store the number alone. Between two inputs, or for two fields that others can change, it is not known, and the check stays.
-- The check compares references and lengths first and the contents last. A class that keeps text and position should read through the position. Tsumo is changed to this.
+- The check compares references and lengths first and the contents last. A class that keeps text and position should read through the position.
 
 Without `Position` a function could not take or return a place.
 
