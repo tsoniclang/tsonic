@@ -6,11 +6,11 @@ import type { Body, BodyRows } from "../core/body.js";
 import { Test } from "../core/compute.js";
 import { type Constant, StaticConstant } from "../core/constant.js";
 import { ClosureKey, type ExternalId, type InstanceId } from "../core/key.js";
-import { Scope } from "../core/control.js";
+import { Leave, Scope } from "../core/control.js";
 import type { Operation, OperationRow } from "../core/operation.js";
-import { Release, type ReleaseListId } from "../core/release.js";
 import type { Run } from "../core/run.js";
 import type { Facts, OperationFacts, Verified } from "../core/verified.js";
+import { blocksOf, suspends } from "../core/walk.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
@@ -79,25 +79,20 @@ class Unasked implements Question {
     admit(_work: uint32, _reports: mut<Reports>): boolean { return true; }
 }
 
-// Whether a hook can run in this list of releases.
-function hooks(facts: Facts, list: ReleaseListId | null): boolean {
-    let next = list;
-    while (next !== null) {
-        const row = facts.lists.at(next);
-        const step = facts.releases.at(row.step);
-        if (!is<Release>(step) || !step.plain) return true;
-        next = row.rest;
-    }
-    return false;
-}
-
-// Whether an error can leave the operation: its own one, or one of a hook that it calls to release something.
+// Whether an error can leave the operation, also from a release that it or the end of its scope makes. A scope that control
+// never leaves in the template has no exits, and there is nothing to say about it.
 function fails(facts: Facts, operation: Operation, known: OperationFacts): boolean {
-    if (known.fails || hooks(facts, known.previous)) return true;
+    if (known.fails || known.spills) return true;
     if (!is<Scope>(operation)) return false;
     const exits = facts.scopes.at(operation.mark);
-    for (let i: uint32 = 0; i < exits.count; i += 1) if (hooks(facts, facts.exits.at(facts.pool.at(exits, i)).releases)) return true;
-    return false;
+    for (let i: uint32 = 0; i < exits.count; i += 1) if (facts.exits.at(facts.pool.at(exits, i)).spills) return true;
+    return exits.count === 0;
+}
+
+// Whether control never gets here in the template. Then only an instance knows an error that leads here.
+function unseen(operation: Operation, known: OperationFacts): boolean {
+    if (known.fails || known.completes || is<Leave>(operation) || suspends(operation)) return false;
+    return rowCount(blocksOf(operation)) === 0;
 }
 
 function courseOf(input: Verified): Uint32Vector {
@@ -106,8 +101,10 @@ function courseOf(input: Verified): Uint32Vector {
     for (let i: uint32 = 0; i < count; i += 1) {
         const id = new Id<OperationRow>(i);
         const known = input.facts.operations.at(id);
-        const failing: uint32 = fails(input.facts, input.body.rows.operations.at(id).operation, known) ? canFail : 0;
-        course.append(known.completes ? failing : failing + neverCompletes);
+        const operation: Operation = input.body.rows.operations.at(id).operation;
+        const open = unseen(operation, known);
+        const failing: uint32 = open || fails(input.facts, operation, known) ? canFail : 0;
+        course.append(open || known.completes ? failing : failing + neverCompletes);
     }
     return move(course);
 }

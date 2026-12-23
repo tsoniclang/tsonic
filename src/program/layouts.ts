@@ -11,7 +11,7 @@ import type { Bindings } from "../names/scopes.js";
 import { Error, is, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
-import { releaseFails, Releases } from "../signatures/releases.js";
+import { releaseFails, releaseOpen, Releases } from "../signatures/releases.js";
 import { ClassHeader, FieldHeader } from "../signatures/publication.js";
 import type { Items } from "../source/items.js";
 import type { Span } from "../source/span.js";
@@ -77,8 +77,9 @@ export class Layouts {
     private releases: Reachable;
     private reads: Reachable;
     private answers: Releases;
-    // The types whose release can fail whatever the cleanup methods do.
+    // The types whose release can fail whatever the cleanup methods do, and those whose open parts decide it.
     private unreliable: PairIndex;
+    private open: PairIndex;
     private conceals: Reachable;
     private owners: PairIndex;
     // Of the owners, those that have a copy all the same.
@@ -97,6 +98,7 @@ export class Layouts {
         this.reads = new Reachable();
         this.answers = new Releases();
         this.unreliable = new PairIndex();
+        this.open = new PairIndex();
         this.conceals = new Reachable();
         this.owners = new PairIndex();
         this.written = new PairIndex();
@@ -186,13 +188,16 @@ export class Layouts {
     }
 
     failing(type: TypeId): boolean { return this.unreliable.lookup(type.position, 0) !== null; }
+    doubtful(type: TypeId): boolean { return this.open.lookup(type.position, 0) !== null; }
     concealing(type: TypeId): boolean { return this.conceals.has(type); }
 
     markReader(this: mut<Layouts>, type: TypeId): void { this.reads.mark(type); }
 
     include(this: mut<Layouts>, headers: Headers, type: TypeId): void {
         const kind = headers.types().kind(type);
-        if (this.answers.of(headers, this.bindings, type).same(releaseFails)) this.unreliable.insert(type.position, 0, 0);
+        const release = this.answers.of(headers, this.bindings, type);
+        if (release.same(releaseFails)) this.unreliable.insert(type.position, 0, 0);
+        else if (release.same(releaseOpen)) this.open.insert(type.position, 0, 0);
         if (!laidOut(kind)) return;
         const next = this.order.count();
         if (this.positions.insert(type.position, 0, next) !== null) return;

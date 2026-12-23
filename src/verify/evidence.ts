@@ -104,6 +104,8 @@ export interface Evidence {
     stores(target: Target): boolean;
     // Whether the release of a value can fail, because it owns a task, a sequence, a function or an interface value.
     unreliable(type: TypeId): boolean;
+    // Only an instance knows the answer.
+    doubtful(type: TypeId): boolean;
     // Whether it owns a function or an interface value. Nobody knows what the release of that runs.
     conceals(type: TypeId): boolean;
     // The cleanup methods that the release runs.

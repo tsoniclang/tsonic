@@ -100,11 +100,14 @@ export class ScopeExit implements ImplicitlyCopyable {
     readonly scope: ScopeId;
     readonly edge: Edge;
     readonly releases: ReleaseListId | null;
+    // One of the releases can end with an error, as far as the types say, and none is on its way here.
+    readonly spills: boolean;
 
-    constructor(scope: ScopeId, edge: Edge, releases: ReleaseListId | null) {
+    constructor(scope: ScopeId, edge: Edge, releases: ReleaseListId | null, spills: boolean) {
         this.scope = scope;
         this.edge = edge;
         this.releases = releases;
+        this.spills = spills;
     }
 }
 

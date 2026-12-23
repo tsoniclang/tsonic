@@ -75,8 +75,8 @@ export function releases(): boolean {
     let exits = new IdList<ScopeExit>();
     const step = facts.releases.add(new Release(new Id<Place>(0), new Id<TypeRow>(0), always, true));
     const list = facts.lists.add(new ReleaseList(step, null));
-    const first = facts.exits.add(new ScopeExit(scope, fallback, list));
-    const second = facts.exits.add(new ScopeExit(scope, exact, null));
+    const first = facts.exits.add(new ScopeExit(scope, fallback, list, false));
+    const second = facts.exits.add(new ScopeExit(scope, exact, null, false));
     exits.append(first);
     exits.append(second);
     const rows = facts.pool.run(exits);

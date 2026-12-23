@@ -934,7 +934,7 @@
           "source": [
             "type A = { a: int32 }; type B = { b: int32 }; type C = { c: int32 }; type D = { a: int32, c: int32 };",
             "class Count { n: int32; constructor() { this.n = 0; } }",
-            "function make<T extends ImplicitlyCopyable>(c: mut<Count>, x: owned<T>): T { c.n += 1; return x; }",
+            "function make<T extends ImplicitlyCopyable>(c: mut<Count>, x: T): origins<T, x> { c.n += 1; return x; }",
             "function f<T extends ImplicitlyCopyable>(c: mut<Count>, x: T): int32 { if (has<A>(make<T>(c, x))) { if (has<A>(x)) return 1; return 2; } return 3; }",
             "export function run(): int32 { let c = new Count(); const r = f<A | B>(c, { a: 1 }) * 100 + f<A | B>(c, { b: 1 }) * 10 + f<A>(c, { a: 1 }); return r * 10 + c.n; }"
           ],
@@ -947,6 +947,46 @@
               "call": "run",
               "with": [],
               "gives": 1313
+            }
+          ]
+        },
+        {
+          "name": "an-error-of-a-release-that-only-an-instance-knows",
+          "source": [
+            "type A = { a: int32 }; type B = { b: int32 }; type C = { c: int32 }; type D = { a: int32, c: int32 };",
+            "async function none(): Task<void> { }\nasync function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "function f<T, U>(x: mut<T[]>, u: U): int32 { try { x.clear(); if (has<A>(u)) return u.a; return 3; } catch (e) { if (has<B>(u)) return u.b; return 8; } }",
+            "export function run(): int32 { let a: Task<void>[] = [start()]; let b: Task<void>[] = [start()]; let c: int32[] = [1]; return f(a, { b: 1 }) * 100 + f(b, { a: 2 }) * 10 + f(c, { b: 1 }); }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 183
+            }
+          ]
+        },
+        {
+          "name": "a-protected-region-in-a-handler-that-only-an-instance-reaches",
+          "source": [
+            "type A = { a: int32 }; type B = { b: int32 }; type C = { c: int32 }; type D = { a: int32, c: int32 };",
+            "async function none(): Task<void> { }\nasync function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "function f<T, U>(x: mut<T[]>, y: mut<T[]>, u: U): int32 { try { x.clear(); return 3; } catch (e) { try { y.clear(); if (has<A>(u)) return u.a; } catch (g) { if (has<B>(u)) return u.b; return 8; } return 9; } }",
+            "export function run(): int32 { let a: Task<void>[] = [start()]; let b: Task<void>[] = [start()]; let c: Task<void>[] = [start()]; let d: Task<void>[] = []; return f(a, b, { b: 1 }) * 10 + f(c, d, { a: 2 }); }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 12
             }
           ]
         },

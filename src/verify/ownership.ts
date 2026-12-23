@@ -291,7 +291,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     private supersede(this: mut<Ownership>, operation: OperationId, releases: ListId): void {
         if (releases.same(noReleases())) return;
         this.records.note(new Replacement(operation, releases));
-        if (this.fallible.list(this.records, releases)) this.spillAt(operation);
+        if (this.fallible.releases(this.records, releases, null, operation)) this.spillAt(operation);
     }
 
     // Elements of a list are released when the operation is complete otherwise.
@@ -299,11 +299,10 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         const target = elementUse(row.target);
         if (target === null || !target.operation.effect.elements.releases) return;
         const type = this.records.evidence.element(target.type);
-        if (type !== null && this.fallible.type(type)) this.spillAt(operation);
+        if (type !== null && this.fallible.elements(type, operation)) this.spillAt(operation);
     }
 
     private spillAt(this: mut<Ownership>, operation: OperationId): void {
-        this.fallible.note(null, operation);
         this.records.spilled = this.records.span(operation);
         this.spilling = true;
     }
@@ -469,8 +468,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         const root = scope.same(rootScope());
         if (root && edge.way.same(wayReleased)) this.escapes = true;
         if (!edge.way.same(wayCompleted) && !edge.way.same(wayLeft)) return;
-        if (!this.fallible.any || !this.fallible.list(this.records, releases)) return;
-        this.fallible.note(scope, edge.operation);
+        if (!this.fallible.releases(this.records, releases, scope, edge.operation)) return;
         this.records.spilled = edge.way.same(wayCompleted)
             ? this.records.evidence.span(this.records.scopes.closing(this.body, scope)) : this.records.span(edge.operation);
         this.spilling = true;

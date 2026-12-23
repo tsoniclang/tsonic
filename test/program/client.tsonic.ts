@@ -63,7 +63,7 @@ function blockAt(writer: Writer, position: uint32): Block { return writer.blocks
 
 function add(writer: mut<Writer>, operation: Operation, hook: boolean): uint32 {
     const previous: ReleaseListId | null = hook ? new Id<ReleaseList>(0) : null;
-    writer.facts.operations.append(new OperationFacts(true, true, previous, new Run<LivePlace>(0, 0), new Run<Continuation>(0, 0)));
+    writer.facts.operations.append(new OperationFacts(true, true, false, previous, new Run<LivePlace>(0, 0), new Run<Continuation>(0, 0)));
     return writer.rows.operations.add(new OperationRow(new Origin(new Id<Node>(0), roleWritten), operation)).position;
 }
 
@@ -147,7 +147,7 @@ export function scope(writer: mut<Writer>, body: uint32, plain: boolean | null):
     if (plain !== null) {
         const step = writer.facts.releases.add(new Release(placeAt(0), type(), always, plain));
         const list = writer.facts.lists.add(new ReleaseList(step, null));
-        exits.append(writer.facts.exits.add(new ScopeExit(mark, new Edge(new Id<OperationRow>(0), wayCompleted), list)));
+        exits.append(writer.facts.exits.add(new ScopeExit(mark, new Edge(new Id<OperationRow>(0), wayCompleted), list, false)));
     }
     const list = writer.facts.pool.run(exits);
     writer.facts.scopes.append(list);

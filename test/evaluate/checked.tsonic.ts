@@ -63,6 +63,7 @@ class Answers implements Evidence {
     obliged(type: TypeId): Span | null { return null; }
     stores(target: Target): boolean { return false; }
     unreliable(type: TypeId): boolean { return false; }
+    doubtful(type: TypeId): boolean { return false; }
     conceals(type: TypeId): boolean { return false; }
     hooks(type: TypeId): IdList<InstanceKey> { return new IdList<InstanceKey>(); }
     guard(type: TypeId): boolean { return false; }

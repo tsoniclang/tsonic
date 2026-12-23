@@ -13,6 +13,8 @@ export class OperationFacts implements ImplicitlyCopyable {
     readonly fails: boolean;
     // Control can reach what follows the operation.
     readonly completes: boolean;
+    // Something that the operation releases by itself can end with an error, as far as the types say.
+    readonly spills: boolean;
     // What a `Write` releases before it stores.
     readonly previous: ReleaseListId | null;
     // What lives across an `Await` or a `Yield`.
@@ -20,10 +22,11 @@ export class OperationFacts implements ImplicitlyCopyable {
     // What waits for the finalizer of a `Protect`.
     readonly continuations: Run<Continuation>;
 
-    constructor(fails: boolean, completes: boolean, previous: ReleaseListId | null, live: Run<LivePlace>,
-        continuations: Run<Continuation>) {
+    constructor(fails: boolean, completes: boolean, spills: boolean, previous: ReleaseListId | null,
+        live: Run<LivePlace>, continuations: Run<Continuation>) {
         this.fails = fails;
         this.completes = completes;
+        this.spills = spills;
         this.previous = previous;
         this.live = live;
         this.continuations = continuations;

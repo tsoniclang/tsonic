@@ -198,6 +198,7 @@ export class Answers implements Evidence, SourceIndex {
         return shape.duty.same(dutyFinish) || shape.trait === "kept" ? this.span(at(routines)) : null;
     }
     stores(target: Target): boolean { return is<BuiltInTarget>(target) && target.operation.effect.stores; }
+    doubtful(_type: TypeId): boolean { return false; }
     unreliable(type: TypeId): boolean { return this.shape(type).trait === "unreliable" || this.conceals(type); }
     conceals(type: TypeId): boolean { return this.shape(type).trait === "conceals"; }
     hooks(type: TypeId): IdList<InstanceKey> { return new IdList<InstanceKey>(); }
