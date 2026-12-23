@@ -116,7 +116,10 @@ export function shown(context: mut<Context>, rows: mut<TypedRows>, grant: Grant,
     if (is<Faulty>(value.meaning)) return id;
     const site = context.bindings.syntax().span(value.node);
     const fit = interfaceOf(context, grant.type, value.type, site, reports);
-    return fit === null ? viewed(context, rows, grant, id, reports) : rows.expression(value.node, fit.seen, new Shown(id, fit.head));
+    if (fit === null) return viewed(context, rows, grant, id, reports);
+    const result = rows.expression(value.node, fit.seen, new Shown(id, fit.head));
+    if (rows.fails(id)) rows.fail(result);
+    return result;
 }
 
 // The same for a place that can have a loan for change. Only storage of exactly its type can be changed as this type.

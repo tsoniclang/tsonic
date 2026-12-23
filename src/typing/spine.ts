@@ -568,7 +568,7 @@ class Spine {
         let suspends = false;
         for (let i = before; i < rows.expressions.count(); i += 1) {
             const meaning = rows.expressions.at(new Id<TypedExpression>(i)).meaning;
-            if (canFail(meaning)) fails = true;
+            if (canFail(context, meaning)) fails = true;
             if (is<Awaiting>(meaning)) suspends = true;
             if (!is<DirectCall>(meaning)) continue;
             const site = context.bindings.syntax().span(value.node);

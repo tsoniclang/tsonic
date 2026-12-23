@@ -1,5 +1,5 @@
 import type { Id } from "../base/id.js";
-import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
+import { type ImplicitlyCopyable, is, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import type { NumericOperation } from "../types/operators.js";
 import type { TypeId } from "../types/type-rows.js";
@@ -113,12 +113,15 @@ export class Iteration implements ImplicitlyCopyable {
     // The extent of an array, or the type of a list. Null for a sequence, which belongs to the loop.
     readonly bound: TypeId | null;
     readonly body: StatementId;
+    // The loop owns something whose release can fail.
+    readonly holds: boolean;
 
-    constructor(source: ExpressionId, item: LocalId, bound: TypeId | null, body: StatementId) {
+    constructor(source: ExpressionId, item: LocalId, bound: TypeId | null, body: StatementId, holds: boolean) {
         this.source = source;
         this.item = item;
         this.bound = bound;
         this.body = body;
+        this.holds = holds;
     }
 }
 
@@ -190,6 +193,18 @@ export class Protect implements ImplicitlyCopyable {
 
 export type Action = Sequence | Declaration | Store | Update | Extend | Combine | Evaluation | Branch | Loop | Iteration | Return
     | Break | Continue | Throw | Yielding | Relaying | Protect;
+
+// The value that a simple statement evaluates last, or null for one that contains statements or leaves its scope.
+export function installed(action: Action): ExpressionId | null {
+    if (is<Declaration>(action)) return action.initializer;
+    if (is<Store>(action)) return action.value;
+    if (is<Update>(action)) return action.value;
+    if (is<Extend>(action)) return action.value;
+    if (is<Yielding>(action)) return action.value;
+    if (is<Combine>(action)) return action.call;
+    if (is<Evaluation>(action)) return action.expression;
+    return is<Relaying>(action) ? action.source : null;
+}
 
 export class TypedStatement implements ImplicitlyCopyable {
     readonly node: NodeId;

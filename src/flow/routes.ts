@@ -47,6 +47,14 @@ class LoopRoutes<K, V> {
     }
 }
 
+// A scope with what it owns.
+class ScopeRoutes {
+    // It holds something whose release can fail.
+    holds: boolean;
+
+    constructor() { this.holds = false; }
+}
+
 class Way<K, V> {
     readonly route: Route;
     paths: Paths<K, V>;
@@ -92,7 +100,7 @@ class GuardRoutes<K, V> {
     }
 }
 
-type Frame<K, V> = LoopRoutes<K, V> | GuardRoutes<K, V>;
+type Frame<K, V> = LoopRoutes<K, V> | GuardRoutes<K, V> | ScopeRoutes;
 
 // What a finalizer did, to be repeated for each path that waited.
 class Ending<K, V> {
@@ -137,7 +145,7 @@ class Ending<K, V> {
     }
 }
 
-// The open loops and protected regions of one walk. Each way out arrives at the innermost one that takes it.
+// The open scopes, loops and protected regions of one walk. Each way out arrives at the innermost one that takes it.
 export class Routes<K, V> {
     // Whether control gets here.
     active: boolean;
@@ -161,9 +169,21 @@ export class Routes<K, V> {
 
     go<R extends Merge<K, V> & Passage<K, V>>(this: mut<Routes<K, V>>, route: Route, facts: Facts<K, V>,
         rule: mut<R>): void {
-        if (!this.active) return;
-        for (let at = rowCount(this.frames); at > this.floor; at -= 1) {
+        const end = rowCount(this.frames);
+        if (this.active) this.send<R>(route, end, facts, rule);
+    }
+
+    // From the frames before `end`. The release of a scope on the way is a way for an error, with the same facts.
+    private send<R extends Merge<K, V> & Passage<K, V>>(this: mut<Routes<K, V>>, route: Route, end: uint32, facts: Facts<K, V>,
+        rule: mut<R>): void {
+        const quiet = route.same(routeError) || route.same(routeClosed);
+        for (let at = end; at > this.floor; at -= 1) {
+            if (this.holding(at - 1)) {
+                if (!quiet) this.send<R>(routeError, at - 1, facts, rule);
+                continue;
+            }
             let frame: mut<Frame<K, V>> = editRow(this.frames, at - 1);
+            if (is<ScopeRoutes>(frame)) continue;
             if (is<LoopRoutes<K, V>>(frame)) {
                 const breaking = route.same(routeBreak);
                 if (!breaking && !route.same(routeContinue)) continue;
@@ -180,6 +200,27 @@ export class Routes<K, V> {
                 return;
             }
         }
+    }
+
+    private holding(position: uint32): boolean {
+        const frame: borrow<Frame<K, V>> = rowAt(this.frames, position);
+        return is<ScopeRoutes>(frame) && frame.holds;
+    }
+
+    openScope(this: mut<Routes<K, V>>): void { appendRow<Frame<K, V>>(this.frames, new ScopeRoutes()); }
+
+    // The innermost scope owns something more. Its release can fail.
+    hold(this: mut<Routes<K, V>>): void {
+        const last = rowCount(this.frames) - 1;
+        let frame: mut<Frame<K, V>> = editRow(this.frames, last);
+        if (!is<ScopeRoutes>(frame)) throw new Error("Expected an open scope");
+        frame.holds = true;
+    }
+
+    closeScope<R extends Merge<K, V> & Passage<K, V>>(this: mut<Routes<K, V>>, facts: Facts<K, V>, rule: mut<R>): void {
+        const frame = popRow(this.frames);
+        if (!is<ScopeRoutes>(frame)) throw new Error("Expected an open scope");
+        if (frame.holds) this.go<R>(routeError, facts, rule);
     }
 
     leave<R extends Merge<K, V> & Passage<K, V>>(this: mut<Routes<K, V>>, route: Route, facts: Facts<K, V>,

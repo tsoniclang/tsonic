@@ -13,7 +13,7 @@ import { ArrayValue, ArrowValue, Calculation, type CapturedPlace, DirectCall, El
 import { Known } from "./known.js";
 import { Locals } from "./locals.js";
 import { Places } from "./paths.js";
-import { type Action, Sequence, Update, type StatementId, TypedStatement } from "./statements.js";
+import { type Action, Combine, Sequence, Store, Update, type StatementId, TypedStatement } from "./statements.js";
 import type { Requirement, Selected } from "./targets.js";
 
 export class Boundary implements ImplicitlyCopyable {
@@ -42,10 +42,10 @@ export class Boundary implements ImplicitlyCopyable {
     }
 }
 
-// Rows of the expressions that a repeated round types again.
-function discard(table: mut<PairIndex>, expressions: uint32): void {
+// Rows of the expressions or statements that a repeated round types again.
+function discard(table: mut<PairIndex>, first: uint32): void {
     let kept = table.count();
-    while (kept !== 0 && table.leftAt(kept - 1) >= expressions) {
+    while (kept !== 0 && table.leftAt(kept - 1) >= first) {
         table.pop();
         kept -= 1;
     }
@@ -59,6 +59,11 @@ export class TypedRows {
     refused: PairIndex;
     // The roots of the expressions that are reached and can fail.
     private failing: PairIndex;
+    // The places whose old value has a release that can fail when the statement writes.
+    private replacing: PairIndex;
+    // The statements that release something of their own that can fail, and those that leave such a thing in their scope.
+    private leaking: PairIndex;
+    private holding: PairIndex;
     // The places that a write, a move or a loan for change names.
     private written: PairIndex;
     // The function expressions whose call changes something that the function captured.
@@ -80,6 +85,9 @@ export class TypedRows {
         this.installations = new PairIndex();
         this.refused = new PairIndex();
         this.failing = new PairIndex();
+        this.replacing = new PairIndex();
+        this.leaking = new PairIndex();
+        this.holding = new PairIndex();
         this.written = new PairIndex();
         this.changing = new PairIndex();
         this.arrows = createList<TypedBody>();
@@ -101,6 +109,9 @@ export class TypedRows {
         this.actions.truncate(mark.actions);
         this.places.discardFrom(mark.expressions);
         discard(this.failing, mark.expressions);
+        discard(this.replacing, mark.expressions);
+        discard(this.leaking, mark.statements);
+        discard(this.holding, mark.statements);
         discard(this.written, mark.expressions);
         discard(this.changing, mark.expressions);
         while (rowCount(this.arrows) > mark.arrows) popRow(this.arrows);
@@ -127,6 +138,20 @@ export class TypedRows {
         if (is<View>(meaning)) this.failing.insert(meaning.base.position, 0, 0);
         this.failing.insert(id.position, 0, 0);
     }
+
+    replace(this: mut<TypedRows>, id: ExpressionId): void { this.replacing.insert(id.position, 0, 0); }
+    replaces(id: ExpressionId): boolean { return this.replacing.lookup(id.position, 0) !== null; }
+    // Whether the statement ends an old value in this way.
+    renews(id: StatementId): boolean {
+        const action = this.statements.at(id).action;
+        if (is<Store>(action)) return this.replaces(action.target);
+        return is<Combine>(action) && this.replaces(action.target);
+    }
+
+    leak(this: mut<TypedRows>, id: StatementId): void { this.leaking.insert(id.position, 0, 0); }
+    leaks(id: StatementId): boolean { return this.leaking.lookup(id.position, 0) !== null; }
+    hold(this: mut<TypedRows>, id: StatementId): void { this.holding.insert(id.position, 0, 0); }
+    holds(id: StatementId): boolean { return this.holding.lookup(id.position, 0) !== null; }
 
     write(this: mut<TypedRows>, id: ExpressionId): void { this.written.insert(id.position, 0, 0); }
     writes(id: ExpressionId): boolean { return this.written.lookup(id.position, 0) !== null; }

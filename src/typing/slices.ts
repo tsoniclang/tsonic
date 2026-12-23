@@ -67,11 +67,17 @@ export function viewed(context: mut<Context>, rows: mut<TypedRows>, grant: Grant
             if (is<ResourceCall>(part)) result = changing(rows, next, part, result);
         }
     }
-    if (!whole) return result;
+    const failing = rows.fails(id);
+    if (!whole) {
+        if (failing) rows.fail(result);
+        return result;
+    }
     let inputs = new IdList<TypedExpression>();
     inputs.append(result);
     const call = rows.resource(grant.mode.mutable() ? builtPartToChange : builtPart, value.type, inputs, null);
-    return rows.expression(value.node, to, call);
+    const view = rows.expression(value.node, to, call);
+    if (failing) rows.fail(view);
+    return view;
 }
 
 // Whether the known ends of a part are inside of an array with a known size. `inputs` starts with the source.

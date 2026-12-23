@@ -1,0 +1,348 @@
+{
+  "rules": [
+    {
+      "rule": "A release that can fail is a way to the handler",
+      "cases": [
+        {
+          "name": "a-list-that-is-cleared",
+          "source": [
+            "export function run(items: mut<Task<void>[]>): int32 {",
+            "    try { items.clear(); return 1; } catch (e) {}",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY01", "at": "}", "start": 105, "end": 106, "related": [{ "at": "int32", "start": 47, "end": 52 }], "expected": "Int32", "actual": "Fallthrough" }
+          ]
+        },
+        {
+          "name": "a-list-that-is-made-shorter",
+          "source": [
+            "export function run<T extends Copyable>(items: mut<T[]>, value: T): int32 {",
+            "    try { items.resize(0, value); return 1; } catch (e) {}",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY01", "at": "}", "start": 135, "end": 136, "related": [{ "at": "int32", "start": 68, "end": 73 }], "expected": "Int32", "actual": "Fallthrough" }
+          ]
+        },
+        {
+          "name": "a-list-of-numbers-has-no-release",
+          "source": [
+            "export function run(items: mut<int32[]>): int32 {",
+            "    try { items.clear(); return 1; } catch (e) {}",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-value-that-is-replaced",
+          "source": [
+            "export function run(work: mut<Task<void> | null>): int32 {",
+            "    try { work = null; return 1; } catch (e) {}",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY01", "at": "}", "start": 107, "end": 108, "related": [{ "at": "int32", "start": 51, "end": 56 }], "expected": "Int32", "actual": "Fallthrough" }
+          ]
+        },
+        {
+          "name": "an-old-value-that-is-null",
+          "source": [
+            "export function run(work: mut<Task<void> | null>): int32 {",
+            "    if (work !== null) return 0;",
+            "    try { work = null; return 1; } catch (e) {}",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY01", "at": "}", "start": 140, "end": 141, "related": [{ "at": "int32", "start": 51, "end": 56 }], "expected": "Int32", "actual": "Fallthrough" }
+          ]
+        },
+        {
+          "name": "the-end-of-a-block",
+          "source": [
+            "class Box { work: Task<void> | null; constructor() { this.work = null; } }",
+            "export function run(box: owned<Box>): int32 {",
+            "    try { { const mine = move(box); } return 1; } catch (e) {}",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY01", "at": "}", "start": 184, "end": 185, "related": [{ "at": "int32", "start": 113, "end": 118 }], "expected": "Int32", "actual": "Fallthrough" }
+          ]
+        },
+        {
+          "name": "a-result-that-nobody-takes",
+          "source": [
+            "export function run(items: mut<Task<void>[]>): int32 {",
+            "    try { items.pop(); return 1; } catch (e) {}",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY01", "at": "}", "start": 103, "end": 104, "related": [{ "at": "int32", "start": 47, "end": 52 }], "expected": "Int32", "actual": "Fallthrough" }
+          ]
+        },
+        {
+          "name": "a-value-of-an-open-type",
+          "source": [
+            "export function run<T extends Copyable>(items: mut<T[]>): int32 {",
+            "    try { items.clear(); return 1; } catch (e) {}",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY01", "at": "}", "start": 116, "end": 117, "related": [{ "at": "int32", "start": 58, "end": 63 }], "expected": "Int32", "actual": "Fallthrough" }
+          ]
+        },
+        {
+          "name": "an-open-type-without-a-release",
+          "source": [
+            "export function run<T extends ImplicitlyCopyable>(items: mut<T[]>): int32 {",
+            "    try { items.clear(); return 1; } catch (e) {}",
+            "}"
+          ],
+          "library": true,
+          "accepted": []
+        },
+        {
+          "name": "a-function-and-an-interface",
+          "source": [
+            "interface Shape { area(): int32; }",
+            "export function first(items: mut<(() => int32)[]>): int32 { try { items.clear(); return 1; } catch (e) {} }",
+            "export function second(items: mut<Shape[]>): int32 { try { items.clear(); return 1; } catch (e) {} }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY01", "at": "}", "start": 141, "end": 142, "related": [{ "at": "int32", "start": 87, "end": 92 }], "expected": "Int32", "actual": "Fallthrough" },
+            { "code": "BODY01", "at": "}", "start": 242, "end": 243, "related": [{ "at": "int32", "start": 188, "end": 193 }], "expected": "Int32", "actual": "Fallthrough" }
+          ]
+        },
+        {
+          "name": "a-class-counts-what-it-owns",
+          "source": [
+            "class Name<T> { text: string; constructor() { this.text = \"\"; } }",
+            "class Box<T> { value: T | null; constructor() { this.value = null; } }",
+            "export function quiet(items: mut<Name<Task<void>>[]>): int32 { try { items.clear(); return 1; } catch (e) {} }",
+            "export function fails(items: mut<Box<Task<void>>[]>): int32 { try { items.clear(); return 1; } catch (e) {} }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY01", "at": "}", "start": 356, "end": 357, "related": [{ "at": "int32", "start": 302, "end": 307 }], "expected": "Int32", "actual": "Fallthrough" }
+          ]
+        },
+        {
+          "name": "a-cleanup-method-counts-as-a-call",
+          "source": [
+            "class Item { @drop end(this: mut<Item>): void {} }",
+            "export function run(items: mut<Item[]>): int32 { try { items.clear(); return 1; } catch (e) {} }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY01", "at": "}", "start": 146, "end": 147, "related": [{ "at": "int32", "start": 92, "end": 97 }], "expected": "Int32", "actual": "Fallthrough" }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The handler gets what is known at the way out",
+      "cases": [
+        {
+          "name": "a-list-that-is-cleared-before",
+          "source": [
+            "export function run(items: mut<Task<void>[]>, x: int32 | null): int32 {",
+            "    let y: int32 | null = x;",
+            "    if (y === null) return 0;",
+            "    try { items.clear(); } catch (e) { y = null; }",
+            "    return y;",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "y", "start": 193, "end": 194, "related": [{ "at": "int32", "start": 64, "end": 69 }], "expected": "Int32", "actual": "Union" }
+          ]
+        },
+        {
+          "name": "a-loop-over-a-sequence-left-with-break",
+          "source": [
+            "function* one(): Sequence<int32> { try { yield 1; } finally { throw new Error(\"close\"); } }",
+            "function see(x: int32): void {}",
+            "export function run(w: int32 | null): void {",
+            "    let v = w;",
+            "    if (v !== null) {",
+            "        try { for (const item of one()) { v = null; break; } } catch (e) { see(v); }",
+            "    }",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL03", "at": "v", "start": 285, "end": 286, "related": [{ "at": "x: int32", "start": 105, "end": 113 }], "expected": "Int32", "actual": "Union" }
+          ]
+        },
+        {
+          "name": "a-loop-over-a-sequence-left-with-return",
+          "source": [
+            "function* one(): Sequence<int32> { try { yield 1; } finally { throw new Error(\"close\"); } }",
+            "function see(x: int32): void {}",
+            "export function run(w: int32 | null): void {",
+            "    let v = w;",
+            "    if (v !== null) {",
+            "        try { for (const item of one()) { v = null; return; } } catch (e) { see(v); }",
+            "    }",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL03", "at": "v", "start": 286, "end": 287, "related": [{ "at": "x: int32", "start": 105, "end": 113 }], "expected": "Int32", "actual": "Union" }
+          ]
+        },
+        {
+          "name": "a-block-left-with-continue",
+          "source": [
+            "function see(x: int32): void {}",
+            "export function run(work: owned<Task<void>>, w: int32 | null): void {",
+            "    let v = w;",
+            "    let rounds: int32 = 0;",
+            "    if (v !== null) {",
+            "        try { while (rounds < 1) { const mine = move(work); rounds += 1; v = null; continue; } } catch (e) { see(v); }",
+            "    }",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL03", "at": "v", "start": 279, "end": 280, "related": [{ "at": "x: int32", "start": 13, "end": 21 }], "expected": "Int32", "actual": "Absence" }
+          ]
+        },
+        {
+          "name": "a-block-left-at-its-end",
+          "source": [
+            "class Box { work: Task<void> | null; constructor() { this.work = null; } }",
+            "function see(x: int32): void {}",
+            "export function run(box: owned<Box>, w: int32 | null): void {",
+            "    let v = w;",
+            "    if (v !== null) {",
+            "        try { const mine = move(box); v = null; } catch (e) { see(v); }",
+            "    }",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL03", "at": "v", "start": 272, "end": 273, "related": [{ "at": "x: int32", "start": 88, "end": 96 }], "expected": "Int32", "actual": "Absence" }
+          ]
+        },
+        {
+          "name": "a-temporary-at-the-end-of-an-assignment",
+          "source": [
+            "class Box { work: Task<void> | null; size: int32; constructor() { this.work = null; this.size = 1; } }",
+            "function make(): Box { return new Box(); }",
+            "export function run(): void {",
+            "    let n: int32 | null = null;",
+            "    try { n = make().size; } catch (e) { const nothing: null = n; }",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "n", "start": 271, "end": 272, "related": [{ "at": "null", "start": 264, "end": 268 }], "expected": "Absence", "actual": "Union" }
+          ]
+        },
+        {
+          "name": "a-finalizer-sees-it-too",
+          "source": [
+            "class Box { work: Task<void> | null; constructor() { this.work = null; } }",
+            "function see(x: int32): void {}",
+            "export function run(box: owned<Box>, w: int32 | null): void {",
+            "    let v = w;",
+            "    if (v !== null) {",
+            "        try { const mine = move(box); v = null; } finally { see(v); }",
+            "    }",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL03", "at": "v", "start": 270, "end": 271, "related": [{ "at": "x: int32", "start": 88, "end": 96 }], "expected": "Int32", "actual": "Absence" }
+          ]
+        },
+        {
+          "name": "nothing-is-released-on-the-way",
+          "source": [
+            "function see(x: int32): void {}",
+            "function read(): int32 { return 1; }",
+            "export function run(w: int32 | null): void {",
+            "    let v = w;",
+            "    if (v !== null) {",
+            "        try { const first = read(); v = null; } catch (e) { see(v); }",
+            "    }",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        }
+      ]
+    },
+    {
+      "rule": "A field can be stored when the release fails",
+      "cases": [
+        {
+          "name": "the-first-store-replaces-nothing",
+          "source": [
+            "class Job { readonly work: Task<void> | null; constructor(work: owned<Task<void>>) { try { this.work = move(work); } catch (e) { this.work = null; } } }",
+            "export function run(): void {}"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-store-before-a-loop-is-left",
+          "source": [
+            "function* one(): Sequence<int32> { yield 1; }",
+            "class Job { readonly size: int32; constructor() { try { for (const item of one()) { this.size = item; break; } } catch (e) { this.size = 0; } } }",
+            "export function run(): void {}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD06", "at": "this.size", "start": 171, "end": 180, "related": [{ "at": "size", "start": 67, "end": 71 }] },
+            { "code": "FIELD01", "at": "}", "start": 188, "end": 189, "related": [{ "at": "size", "start": 67, "end": 71 }] }
+          ]
+        },
+        {
+          "name": "a-store-before-the-end-of-a-block",
+          "source": [
+            "class Box { work: Task<void> | null; constructor() { this.work = null; } }",
+            "class Job { readonly size: int32; constructor(box: owned<Box>) { try { const mine = move(box); this.size = 1; } catch (e) { this.size = 0; } } }",
+            "export function run(): void {}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD06", "at": "this.size", "start": 199, "end": 208, "related": [{ "at": "size", "start": 96, "end": 100 }] }
+          ]
+        },
+        {
+          "name": "a-store-before-a-list-is-cleared",
+          "source": [
+            "class Job { readonly size: int32; constructor(items: mut<Task<void>[]>) { try { this.size = 1; items.clear(); } catch (e) { this.size = 0; } } }",
+            "export function run(): void {}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD06", "at": "this.size", "start": 124, "end": 133, "related": [{ "at": "size", "start": 21, "end": 25 }] }
+          ]
+        },
+        {
+          "name": "a-handler-that-has-to-store",
+          "source": [
+            "class Job { readonly size: int32; constructor(items: mut<Task<void>[]>) { try { items.clear(); this.size = 1; } catch (e) {} } }",
+            "export function run(): void {}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD01", "at": "}", "start": 125, "end": 126, "related": [{ "at": "size", "start": 21, "end": 25 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

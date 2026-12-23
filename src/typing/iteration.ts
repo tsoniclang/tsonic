@@ -17,6 +17,7 @@ import { type ExpressionId, Faulty, type TypedExpression } from "./expressions.j
 import { Destination } from "./findings.js";
 import { Local, type LocalId } from "./locals.js";
 import { Request } from "./operands.js";
+import { leaves } from "./releases.js";
 import { checkExpression } from "./spine.js";
 import { Relaying } from "./statements.js";
 import { suspension } from "./suspension.js";
@@ -29,16 +30,20 @@ export class Visited implements ImplicitlyCopyable {
     // The extent of an array, or the type of a list, a slice or a text. Null for a sequence: the loop asks for each item.
     readonly bound: TypeId | null;
     private readonly item: NodeId;
+    // The loop owns something whose release can fail.
+    readonly holds: boolean;
 
-    private constructor(source: ExpressionId, element: TypeId, bound: TypeId | null, item: NodeId) {
+    private constructor(source: ExpressionId, element: TypeId, bound: TypeId | null, item: NodeId, holds: boolean) {
         this.source = source;
         this.element = element;
         this.bound = bound;
         this.item = item;
+        this.holds = holds;
     }
 
     static check(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, data: ForEach,
         reports: mut<Reports>): Visited | null {
+        const first = rows.expressions.count();
         const id = checkExpression(context, rows, new Request(data.source.of(node), null, false,false), reports);
         if (id === null) return null;
         const value: TypedExpression = rows.expressions.at(id);
@@ -57,7 +62,8 @@ export class Visited implements ImplicitlyCopyable {
         if (!grant.accepts(context, rows, value, reports)) return null;
         const bound = stepped ? null : text || lengthVaries(kind) ? value.type : types.argument(value.type, 1);
         const element = text ? types.existingPrimitive(kindUInt32) : types.argument(value.type, 0);
-        return new Visited(id, element, bound, data.item.of(node));
+        const holds = leaves(context, rows, first, null);
+        return new Visited(id, element, bound, data.item.of(node), holds);
     }
 
     // Each round has a new name.

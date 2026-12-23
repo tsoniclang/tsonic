@@ -34,6 +34,7 @@ const library = "0.2.0 reports LINK01 for every module that is missing. The name
 const namespaces = "0.2.0 does not know `import * as` and imports without `.js` (low-level design 13).";
 const texts = "0.2.0 has no operations of a text (low-level design 18, section 1).";
 const slices = "0.2.0 has no `Slice` (low-level design 17, section 2).";
+const releases = "0.2.0 does not see that a release can fail inside of a `try` (low-level design 08, section 3).";
 const copyable = "0.2.0 asks for the end of a value that can be copied. It never has to be finished (high-level design, section 11).";
 const left = "0.2.0 accepts it. The test of a union ends the duty only for the choice that it decides, if no arm that is left has a release (high-level design, section 11).";
 const contextual = "closures/contextual-calls:";
@@ -254,6 +255,8 @@ export const intended = new Map([
     ...["the-ends", "equal-texts-share-their-positions", "a-part-with-two-texts", "its-number", "comparing-two",
         "the-order-of-two", "the-end-before-the-start", "a-number-in-its-place", "a-position-and-a-number"].map(name => ["text/positions:" + name, texts]),
     ...["adding-a-variable-to-itself"].map(name => ["text/templates:" + name, texts]),
+    ...["a-value-that-is-replaced", "an-old-value-that-is-null", "the-end-of-a-block", "a-block-left-with-continue",
+        "a-block-left-at-its-end", "a-store-before-the-end-of-a-block"].map(name => ["failure/releases:" + name, releases]),
     ["slices/parts:only-an-operation-of-reading", slices],
     ...["a-field-without-a-loan", "an-arm-of-a-union", "an-inferred-type-argument", "an-input-that-owns", "a-result-of-a-function-type",
         "a-result-without-a-loan", "a-type-argument", "it-has-one-type-argument", "it-is-not-copied-and-not-made"]

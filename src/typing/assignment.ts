@@ -20,6 +20,7 @@ import { Request } from "./operands.js";
 import { mayLend, rights, writable } from "./places.js";
 import { Grant, lasting } from "./transfers.js";
 import { recall, remember, resolve } from "./static.js";
+import { uncertain } from "./releases.js";
 import { checkExpression, checkLock } from "./spine.js";
 import { type Combine, Declaration, Store, type Extend, type Update } from "./statements.js";
 import { compound, CompoundWrite } from "./updates.js";
@@ -117,6 +118,7 @@ export function assign(context: mut<Context>, rows: mut<TypedRows>, node: NodeId
     if (!Destination.value(left.type, access.site).fits(context, data.value.of(node), value.type, reports)) return null;
     // The value was checked in any case, so that both errors are known.
     if (!allowed || !stored(context, rows, id, expression, reports)) return null;
+    if (!initial && uncertain(context, left.type)) rows.replace(id);
     const fact = factAfter(context, rows, id, expression);
     context.flow.assign(rows, id, fact, context.bindings.syntax().span(target), reports);
     return new Store(id, expression);

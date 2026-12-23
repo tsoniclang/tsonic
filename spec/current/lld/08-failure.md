@@ -9,7 +9,9 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 | File | Owns | Excludes |
 | --- | --- | --- |
 | types/faults | Whether a numeric operation can fail, given what is known about its operands | Computing the result |
-| flow/routes | The open loops and protected regions, where each way out arrives, and what waits for a finalizer | Meaning of a fact |
+| flow/routes | The open scopes, loops and protected regions, where each way out arrives, which way out is also a way to a handler, and what waits for a finalizer | Meaning of a fact |
+| signatures/releases | Whether the release of a value of a type can fail | Which values are released |
+| typing/releases | What a statement releases at its end, and what it leaves in its scope | Where control goes |
 | typing/errors | The type `Error`, `new Error(text)`, and which typed expressions can fail | Where control goes |
 | typing/failure | `throw` and the error of a handler | Where control goes |
 | lowering/errors | The call that creates an `Error` | `throw` |
@@ -19,7 +21,7 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 | verify/waiting | What waits for one finalizer: the edges, grouped by equal state | Decisions of a rule |
 | verify/recording | Whether a walk writes down findings, facts or both | What they are |
 
-`typing/check` checks the phases of a loop and of a `try`, and `lowering/lower` builds them, because both contain statements. `flow/routes` has one stack for loops and protected regions. Two walks use it, each with its own facts: `typing/exits` for the types of places, and `typing/installation` for the fields that a constructor has stored. An open loop has one frame for each round.
+`typing/check` checks the phases of a loop and of a `try`, and `lowering/lower` builds them, because both contain statements. `flow/routes` has one stack for scopes, loops and protected regions. Two walks use it, each with its own facts: `typing/exits` for the types of places, and `typing/installation` for the fields that a constructor has stored. An open loop has one frame for each round.
 
 ## 2. Which operations can fail
 
@@ -34,6 +36,7 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 | `Await` | always |
 | `Bound` | When `fails` is true. Typing skips this operation for a known valid index. An open length keeps the failure edge. After substitution both operands can be known. A valid index clears the flag in the closed body, an invalid one gives INDEX01. |
 | `Arithmetic`, `Unary`, `Convert` | what `types/faults` says |
+| a release: of a value whose scope ends, of a temporary at the end of its statement, of a value that is replaced, of the elements that a list, a map or a set loses | if the release of its type can fail, see below |
 
 `Arithmetic`, `Unary` and `Convert` in core get a field `fails`. Typing decides it, because only typing knows the constant locals, and lowering copies it. Verify reads it. A target can leave out the test of a divisor if `fails` is false. The interpreter treats a fault of such an operation as a fault of the compiler.
 
@@ -48,6 +51,18 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 
     const two = 2; const tx = new Tx(); share = n / two; move(tx).commit();    // accepted
     const tx = new Tx(); share = n / m; move(tx).commit();                     // FINISH02 at n / m
+
+**The release of a type.** `signatures/releases` has the one answer. Typing, the ways out, the ends of a body and verify all read it.
+
+| Type | Answer |
+| --- | --- |
+| a task, a sequence, a function type, an interface | can fail. For the last two nobody knows what they own. |
+| a type parameter `T`, or `F<T>` with an open `F` | can fail, unless `T extends ImplicitlyCopyable`, which has no release. Verify asks again for each instance, and only that answer counts for the instance. |
+| a class with `@drop` | as far as its method can. Typing takes the method like every call: it can fail. Verify knows its body. |
+| a class, a union, an array, a list, `Shared`, `Mutex`, `Atomic` | what its owned parts answer. A type argument counts only if the class owns something of this type. |
+| everything else, also a loan, `Weak`, `Slice`, a guard and `Error` | cannot fail |
+
+So `clear` of an `int32[]` cannot fail and does not make a handler reachable, and `clear` of a `Task<void>[]` can.
 
 ## 3. Typing
 
@@ -66,6 +81,22 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 | `leave(route)` | the same, and control does not go on here: at `break`, `continue`, `return`, and after the operand of `throw` |
 | `openLoop`, `step`, `closeLoop` | around a round of a loop |
 | `openGuard`, `handler`, `finalizer`, `closeGuard` | around a protected region, and between its parts |
+| `openScope`, `closeScope` | around a block, around the head of a `for`, and around a `for…of` with what it owns: its sequence, or the list that its source has made |
+| `hold` | The innermost scope has got a value whose release can fail. |
+
+**Releases are ways out too.** A scope that holds such a value releases it on every way out. So each way that crosses it is also a way to the handler or the finalizer around it, with the state at that way out: the end of the scope, `break`, `continue` and `return`. Only `flow/routes` says this. An error and the closing of a suspended body need nothing more: the first goes to that handler anyway, and the second passes handlers also if a release fails.
+
+    try { for (const item of one()) { v = null; break; } } catch (e) { see(v); }    // v can be null: closing one() can fail
+    try { items.clear(); return 1; } catch (e) { }                                  // BODY01 if a release of an element can fail
+
+`typing/releases` decides once for each statement, after it was checked, and `TypedRows` notes two things:
+
+- *leaks*: something that the statement itself releases can fail. These are its temporaries, also a result that nobody takes, and the old value of an assignment. The error goes out with the state after the statement. For the test of an `if` or a loop it is the state after the test, and for `return` the state before it leaves.
+- *holds*: the statement has declared a local whose release can fail. For an arrow it is asked what the arrow has taken.
+
+A local counts until the end of its scope, also if it is moved before. A value that was moved there needed a call or an `await`, which can fail with nearly the same state, so this refuses little. The type of the place decides about an old value, also if it is known to be `null`: a caller can have lent the place, and verify does not know what it holds. The first store to a field in a constructor has no old value, and only `typing/installation` knows which store is the first.
+
+`typing/endings` and `typing/installation` read these notes and do not ask about types.
 
 An operand that never returns ends the path too. What follows it in the expression cannot fail. The other arm of a choice is not affected.
 
