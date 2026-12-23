@@ -35,7 +35,7 @@ function checkCollected(collection: mut<Collection>, input: ProjectInput, report
     let positions = new Uint32Vector(collection.admitted.roots.count());
     let closure = new Closure();
     const syntax = collection.discovery.close(collection.admitted.catalog, collection.admitted.paths,
-        collection.admitted.roots, positions, closure, reports);
+        positions, closure, reports);
     if (syntax === null) return move(reports).limit();
     const bindings = bindProject(move(syntax), closure, input.prelude, reports);
     if (bindings === null) return move(reports).limit();

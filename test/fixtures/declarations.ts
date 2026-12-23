@@ -1,6 +1,5 @@
 import {
-    Closure, ModulePaths, Problems, Reports, type SourceProject, Uint32Vector, admit,
-    bindProject, parseModule, resolveHeaders, selectRoots,
+    Closure, type SourceProject, Uint32Vector, bindProject, parseModule, resolveHeaders,
 } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { projectOf, root } from "./project.ts";
@@ -20,18 +19,13 @@ export function entry(text: string) {
 }
 
 export function discovered(project: SourceProject) {
-    const issues = new Problems();
-    const input = admit(project, issues);
-    assert.ok(input);
-    const roots = selectRoots(input, issues);
-    assert.ok(roots);
-    const paths = ModulePaths.create(input, issues);
-    assert.ok(paths);
-    const reports = new Reports(input.limits(), issues.takeWork());
-    const prelude = input.prelude;
-    const positions = new Uint32Vector(input.rootCount());
+    const { prelude } = project.input;
+    const progress = project.finish();
+    if (progress === null || progress.reports === null) assert.fail("The input is not valid");
+    const { collection: { admitted, discovery }, reports } = progress;
+    const positions = new Uint32Vector(admitted.roots.count());
     const closure = new Closure();
-    const syntax = closure.discover(input, roots, paths, positions, reports);
+    const syntax = discovery.close(admitted.catalog, admitted.paths, positions, closure, reports);
     assert.ok(syntax);
     return { closure, syntax, positions, prelude, reports };
 }

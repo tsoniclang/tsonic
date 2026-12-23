@@ -9,9 +9,9 @@ import { Program } from "./program/program.js";
 import { checkProject } from "./project/check.js";
 import { ContractOperation, ModuleContract, Refusal } from "./project/input-data.js";
 import { SourceProject } from "./project/project.js";
-import type { Wanted } from "./project/wanted.js";
 import { Check } from "./public/check.js";
 import { type EntryRow, entryRows, type ModuleRow, moduleRows } from "./public/program.js";
+import { Wanted } from "./public/wanted.js";
 import { Route } from "./source/catalog.js";
 import { AnalysisLimits, EvaluationLimits, SourceLimits } from "./source/limits.js";
 import { conditioned, parameterNamed } from "./source/parameter.js";
@@ -86,7 +86,7 @@ export function restrictModule(project: mut<SourceProject>, instance: string, mo
 }
 
 // The modules that are missing. The caller adds or refuses each of them and asks again.
-export function wantedModules(project: mut<SourceProject>): Wanted { return project.wanted(); }
+export function wantedModules(project: mut<SourceProject>): Wanted { return new Wanted(project.wanted()); }
 
 // Every name behind a point in the sources that were found so far.
 export function spelledMembers(project: mut<SourceProject>): List<string> { return project.spelled(); }

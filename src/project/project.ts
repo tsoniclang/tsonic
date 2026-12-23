@@ -7,7 +7,7 @@ import { appendRow, createList, editRow, popRow, rowCount, type List } from "../
 import { Collection } from "./collection.js";
 import { ProjectInput } from "./input-data.js";
 import { admitLimits } from "./input.js";
-import { Wanted, type WantedRow } from "./wanted.js";
+import { Wanted, type WantedModule } from "./wanted.js";
 
 // How far a project has been read. Without valid limits there are no reports, and the problem says why.
 export class Progress {
@@ -49,12 +49,11 @@ export class SourceProject {
     }
 
     wanted(this: mut<SourceProject>): Wanted {
-        if (rowCount(this.progress) === 0) return new Wanted("stopped", createList<WantedRow>());
+        if (rowCount(this.progress) === 0) return new Wanted(true, createList<WantedModule>());
         let progress = editRow(this.progress, 0);
         progress.advance(this.input);
-        if (progress.failed()) return new Wanted("stopped", createList<WantedRow>());
-        if (progress.collection.complete()) return new Wanted("complete", createList<WantedRow>());
-        return new Wanted("open", progress.collection.open());
+        if (progress.failed()) return new Wanted(true, createList<WantedModule>());
+        return new Wanted(false, progress.collection.complete() ? createList<WantedModule>() : progress.collection.open());
     }
 
     spelled(this: mut<SourceProject>): List<string> {

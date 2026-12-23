@@ -1,0 +1,162 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import * as api from "@tsonic/host";
+
+function start(text, limits = {}) {
+    const project = api.createProject(false, true);
+    api.limitSource(project, 100, 100000, limits.nodes ?? 100000, 100);
+    api.limitAnalysis(project, 128, limits.work ?? 1000000, 100);
+    api.limitEvaluation(project, 1000, 64, 10000);
+    add(project, "main.ts", text);
+    api.addRoot(project, "app", "main.ts");
+    return project;
+}
+
+function add(project, path, text, instance = "app") { api.addModule(project, instance, path, Buffer.from(text)); }
+
+// The rows as "package path-or-name: names".
+function open(project) {
+    const { state, rows } = api.wantedModules(project);
+    assert.equal(state, "open");
+    return rows.map(row => `${row.instance} ${row.path ?? row.specifier}: ${row.names.join(" ")}`);
+}
+
+const stateOf = project => { const { state, rows } = api.wantedModules(project); assert.equal(rows.length, 0); return state; };
+const codes = result => result.diagnostics.map(row => [row.code, row.site.module, row.spelling, row.reason]);
+const refusedInput = project => { const { issue } = api.checkSource(project); return issue && [issue.code, issue.field, issue.module]; };
+
+test("the project is asked until nothing is missing, and each file is asked for once", () => {
+    const project = start(`import { read as load } from "./files/read.js";
+import * as disk from "x:disk";
+import { write } from "./files/write";
+export function main(): void { load(); write(); disk.sync(); disk.sync(); const free: disk.Space = disk.space(); }`);
+    assert.deepEqual(open(project), ["app files/read.ts: read", "app x:disk: Space space sync", "app files/write.ts: write"]);
+    assert.deepEqual(open(project).length, 3, "a question without an answer stays");
+    add(project, "files/write.ts", 'export { put as write } from "x:disk";');
+    add(project, "files/read.ts", 'import { put } from "x:disk"; import { all } from "../files/write.ts"; export function read(): void { put(); }');
+    assert.deepEqual(open(project), ["app x:disk: Space put space sync"]);
+    const [row] = api.wantedModules(project).rows;
+    assert.deepEqual([row.module, row.specifier, row.path], ["files/read.ts", "x:disk", null], "the first place in the order of the modules");
+    add(project, "disk.ts", "export class Space {}\nexport function space(): Space { return new Space(); }\nexport function sync(): void {}\nexport function put(): void {}", "disk@1");
+    api.mapModule(project, "app", "x:disk", "disk@1", "disk.ts");
+    assert.equal(stateOf(project), "complete");
+    assert.deepEqual(codes(api.checkSource(project)), [["LINK03", "files/read.ts", "all", null]]);
+});
+
+test("a project that was collected in steps is the project that was given at once", () => {
+    const files = [["a.ts", 'import { b } from "./b"; export function a(): int32 { return b(); }'], ["b.ts", "export function b(): int32 { return 1; }"]];
+    const main = 'import { a } from "./a"; export function main(): int32 { return a(); }';
+    const outcome = (ask, limits, order) => {
+        const project = start(main, limits);
+        for (const position of order) {
+            if (ask) api.wantedModules(project);
+            add(project, ...files[position]);
+        }
+        const { program, limit, issue, diagnostics } = api.checkSource(project);
+        assert.deepEqual([issue, diagnostics], [null, []]);
+        return program === null ? [limit.dimension, limit.ceiling] : [api.programModules(program), api.programEntries(program)];
+    };
+    const whole = outcome(false, {}, [0, 1]);
+    assert.deepEqual(whole[0].map(row => row.module), ["a.ts", "b.ts", "main.ts"]);
+    for (const dimension of ["nodes", "work"]) {
+        let least = 0;
+        for (let step = 4096; step >= 1; step /= 2) {
+            if (outcome(false, { [dimension]: least + step }, [0, 1])[0] === dimension) least += step;
+        }
+        for (const ask of [true, false]) {
+            for (const order of [[0, 1], [1, 0]]) {
+                assert.deepEqual(outcome(ask, { [dimension]: least }, order), [dimension, least], "one less than enough");
+                assert.deepEqual(outcome(ask, { [dimension]: least + 1 }, order), whole, "exactly enough");
+            }
+        }
+    }
+});
+
+test("a refused library has the reason of the caller, and a question without an answer has none", () => {
+    const text = 'import { a } from "x:one"; import { b } from "x:two"; import { c } from "./three"; import { d } from "./four";\nexport function main(): void {}';
+    const project = start(text);
+    api.wantedModules(project);
+    api.answerUnknown(project, "app", "x:one", "no library has it");
+    api.answerMissing(project, "app", "three.ts");
+    assert.deepEqual(open(project), ["app x:two: b", "app four.ts: d"]);
+    const result = api.checkSource(project);
+    assert.deepEqual(codes(result), [["LINK07", "main.ts", "x:one", "no library has it"], ["LINK07", "main.ts", "x:two", null],
+        ["LINK01", "main.ts", "./three", null], ["LINK01", "main.ts", "./four", null]]);
+    const complete = start(text);
+    for (const name of ["x:one", "x:two"]) api.answerUnknown(complete, "app", name, "none");
+    for (const path of ["three.ts", "four.ts"]) api.answerMissing(complete, "app", path);
+    assert.equal(stateOf(complete), "complete", "everything is answered; the check reports the answers");
+    assert.equal(api.checkSource(complete).diagnostics.length, 4);
+});
+
+test("a finding in a source stops the questions, and the open ones are not findings", () => {
+    const project = start('import { a } from "./a"; import { b } from "x:b"; export function main( {');
+    assert.equal(stateOf(project), "stopped");
+    const result = api.checkSource(project);
+    assert.ok(result.diagnostics.length > 0);
+    assert.deepEqual(result.diagnostics.filter(row => row.code.startsWith("LINK")), []);
+    const answered = start('import { a } from "./a"; export function main( {');
+    api.answerMissing(answered, "app", "a.ts");
+    assert.ok(api.checkSource(answered).diagnostics.some(row => row.code === "LINK01"));
+    assert.equal(stateOf(start("", { nodes: 0 })), "stopped");
+    assert.equal(stateOf(api.createProject(false, true)), "stopped");
+});
+
+test("an answer is final, and what the first question fixed cannot change", () => {
+    const text = 'import { a } from "./a"; import { b } from "x:b"; export function main(): void {}';
+    const later = change => {
+        const project = start(text);
+        api.wantedModules(project);
+        change(project);
+        return refusedInput(project);
+    };
+    const twice = (first, second) => later(project => { first(project); api.wantedModules(project); second(project); });
+    const missing = project => api.answerMissing(project, "app", "a.ts"), unknown = project => api.answerUnknown(project, "app", "x:b", "none");
+    const found = project => add(project, "a.ts", "export function a(): void {}");
+    const other = project => { api.addModule(project, "app", "again", Buffer.from("")); api.nameModule(project, "a.ts", "a.ts"); };
+    const mapped = project => api.mapModule(project, "app", "x:b", "app", "main.ts");
+    const late = ["IN10", "answer", null];
+    for (const [first, second] of [[missing, missing], [unknown, unknown], [found, missing], [mapped, unknown]]) assert.deepEqual(twice(first, second), late);
+    assert.deepEqual(twice(missing, found), ["IN10", "answer", "a.ts"]);
+    assert.deepEqual(twice(found, other), ["IN10", "answer", "again"]);
+    assert.deepEqual(twice(unknown, mapped), ["IN10", "answer", "main.ts"]);
+    assert.deepEqual(later(project => api.addRoot(project, "app", "main.ts")), ["IN10", "root", null]);
+    assert.deepEqual(later(project => api.limitSource(project, 1, 1, 1, 1)), ["IN10", "limits", null]);
+    assert.deepEqual(later(project => api.answerUnknown(project, "app", "x:b", "")), ["IN03", "answer", null]);
+    assert.throws(() => later(project => api.nameModule(project, "b.ts", "b.ts")), /Nothing was added/);
+    const project = start("export function main(): void {}");
+    assert.ok(api.checkSource(project).program);
+    assert.deepEqual(refusedInput(project), ["IN10", "project", null]);
+    assert.equal(stateOf(project), "stopped");
+});
+
+test("only a module for one target imports another one", () => {
+    const outcome = (...restricted) => {
+        const project = start('import { a } from "./a"; export function main(): void { a(); }');
+        add(project, "a.ts", 'import { b } from "./b"; export function a(): void { b(); }');
+        add(project, "b.ts", "export function b(): void {}");
+        for (const path of restricted) api.restrictModule(project, "app", path);
+        return codes(api.checkSource(project));
+    };
+    assert.deepEqual(outcome(), []);
+    assert.deepEqual(outcome("b.ts"), [["LINK09", "a.ts", "./b", null]]);
+    assert.deepEqual(outcome("a.ts", "b.ts"), [["LINK09", "main.ts", "./a", null]]);
+    assert.deepEqual(outcome("a.ts", "b.ts", "main.ts"), []);
+});
+
+test("the members that a program spells are known once and in order", () => {
+    const project = start(`import * as x from "x:x"; class P { readonly size: int32; constructor() { this.size = 1; } }
+export function main(): int32 { const p = new P(); const y: x.Kind = x.make().next; return p.size + p.size; }`);
+    api.wantedModules(project);
+    assert.deepEqual(api.spelledMembers(project), ["make", "next", "size"]);
+});
+
+test("a name behind a local that hides the module is asked for, but is no finding", () => {
+    const project = start(`import * as x from "x:x"; class P { readonly size: int32; constructor() { this.size = 1; } }
+export function main(): int32 { x.go(); return inner(new P()); }
+function inner(x: P): int32 { return x.size; }`);
+    assert.deepEqual(open(project), ["app x:x: go size"]);
+    add(project, "x.ts", "export function go(): void {}", "x");
+    api.mapModule(project, "app", "x:x", "x", "x.ts");
+    assert.deepEqual(codes(api.checkSource(project)), []);
+});

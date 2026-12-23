@@ -8,6 +8,7 @@ import { modules } from "./modules.mjs";
 import { operation, body, symbol } from "./operations.mjs";
 
 const helpers = `
+type ModuleIds = IdList<ModuleKey>;
 type Compare = (first: uint32, second: uint32) => int32;
 
 class Lines implements SourceIndex {

@@ -6,7 +6,7 @@ import { TextIndex } from "../base/text-index.js";
 import { issueLINK01, issueLINK02, issueLINK07 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
-import type { ModuleId, ModuleKey } from "../source/project.js";
+import type { ModuleId } from "../source/project.js";
 import type { Span } from "../source/span.js";
 
 // What an import asks for: a logical path in its own package, or the name of a library.

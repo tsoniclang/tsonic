@@ -49,7 +49,7 @@ export const portable = [
     "program/templates.ts", "program/translation.ts", "program/values.ts",
     "project/check.ts", "project/collection.ts", "project/contracts.ts", "project/input-data.ts", "project/input.ts",
     "project/project.ts", "project/wanted.ts",
-    "public/check.ts", "public/diagnostic.ts", "public/issue.ts", "public/limit.ts", "public/program.ts",
+    "public/check.ts", "public/diagnostic.ts", "public/issue.ts", "public/limit.ts", "public/program.ts", "public/wanted.ts",
     "signatures/annotations.ts", "signatures/applications.ts", "signatures/capabilities.ts",
     "signatures/completed.ts", "signatures/contracts.ts", "signatures/external.ts", "signatures/headers.ts",
     "signatures/inputs.ts", "signatures/interfaces.ts", "signatures/kinds.ts", "signatures/named-types.ts",

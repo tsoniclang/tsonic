@@ -3,7 +3,7 @@ import { TextIndex } from "../base/text-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Discovery } from "../names/discovery.js";
 import { pointed } from "../names/namespaces.js";
-import type { AddressId, ModulePaths } from "../names/paths.js";
+import type { Address, AddressId, ModulePaths } from "../names/paths.js";
 import { StandardModule } from "../names/standard.js";
 import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -15,33 +15,28 @@ import { Member } from "../syntax/expression.js";
 import type { ParsedFile } from "../syntax/file.js";
 import { Identifier } from "../syntax/production.js";
 
-// A module that is missing, for the caller. `path` is null for the name of a library.
-export class WantedRow {
-    readonly instance: string;
+// A module that is missing, with the names that are used from it and the first place that asks.
+export class WantedModule {
+    readonly address: Address;
     readonly specifier: string;
-    readonly path: string | null;
     readonly names: List<string>;
-    readonly module: string;
-    readonly start: uint32;
-    readonly end: uint32;
+    readonly site: Span;
 
-    constructor(instance: string, specifier: string, path: string | null, names: owned<List<string>>, site: Span) {
-        this.instance = instance;
+    constructor(address: Address, specifier: string, names: owned<List<string>>, site: Span) {
+        this.address = address;
         this.specifier = specifier;
-        this.path = path;
         this.names = move(names);
-        this.module = site.key().module;
-        this.start = site.start();
-        this.end = site.end();
+        this.site = site;
     }
 }
 
+// How far the collecting is. `rows` is empty unless something is open.
 export class Wanted {
-    readonly state: string;
-    readonly rows: List<WantedRow>;
+    readonly stopped: boolean;
+    readonly rows: List<WantedModule>;
 
-    constructor(state: string, rows: owned<List<WantedRow>>) {
-        this.state = state;
+    constructor(stopped: boolean, rows: owned<List<WantedModule>>) {
+        this.stopped = stopped;
         this.rows = move(rows);
     }
 }
@@ -169,17 +164,15 @@ export class Requests {
     }
 
     // The addresses without an answer, in the order of the first places that ask.
-    open(discovery: Discovery, paths: ModulePaths): List<WantedRow> {
+    open(discovery: Discovery, paths: ModulePaths): List<WantedModule> {
         const count = discovery.waitingCount();
         const order = new OrderedPositions(count, (left, right) =>
             compareSpans(this.request(discovery.waitingAt(left)).site, this.request(discovery.waitingAt(right)).site));
-        let result = createList<WantedRow>();
+        let result = createList<WantedModule>();
         for (let position: uint32 = 0; position < count; position += 1) {
             const id = discovery.waitingAt(order.at(position));
             const request = this.request(id);
-            const address = paths.row(id);
-            appendRow(result, new WantedRow(address.owner, request.specifier, address.library ? null : address.text,
-                sorted(request.names), request.site));
+            appendRow(result, new WantedModule(paths.row(id), request.specifier, sorted(request.names), request.site));
         }
         return move(result);
     }

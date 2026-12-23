@@ -12,7 +12,7 @@ import { standardModule } from "../names/standard.js";
 import { isLeft, leftValue, rightValue } from "../platform/choice.js";
 import { isUint32, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { byteWidth, holdBytes } from "../platform/input.js";
-import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
+import { rowAt, rowCount, type List } from "../platform/list.js";
 import { validLabel } from "../platform/strings.js";
 import { decodeSource } from "../platform/utf8.js";
 import { Catalog, type Route } from "../source/catalog.js";

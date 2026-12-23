@@ -5,7 +5,7 @@ import type { mut, uint32 } from "../platform/core.js";
 import type { List } from "../platform/list.js";
 import type { ProjectInput } from "./input-data.js";
 import { Admitted } from "./input.js";
-import { Requests, type WantedRow } from "./wanted.js";
+import { Requests, type WantedModule } from "./wanted.js";
 
 // The stage before the check. It admits what the caller has added and goes on from there.
 export class Collection {
@@ -21,16 +21,17 @@ export class Collection {
 
     advance(this: mut<Collection>, input: mut<ProjectInput>, problems: mut<Problems>, reports: mut<Reports>): void {
         if (reports.stopped() || !this.admitted.admit(input, problems, reports)) return;
-        input.settle();
-        for (let position: uint32 = 0; position < this.admitted.roots.count(); position += 1) {
-            this.discovery.reach(this.admitted.roots.at(position));
+        if (input.settle()) {
+            for (let position: uint32 = 0; position < this.admitted.roots.count(); position += 1) {
+                this.discovery.begin(this.admitted.roots.at(position));
+            }
         }
         this.discovery.advance(this.admitted.catalog, this.admitted.paths, reports);
     }
 
     complete(): boolean { return this.discovery.waitingCount() === 0; }
 
-    open(this: mut<Collection>): List<WantedRow> {
+    open(this: mut<Collection>): List<WantedModule> {
         this.requests.collect(this.discovery);
         return this.requests.open(this.discovery, this.admitted.paths);
     }

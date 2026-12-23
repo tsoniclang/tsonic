@@ -1,5 +1,6 @@
 import {
-    Check, ModuleId, ModuleKey, Problems, type SourceProject, addContract, addModule, addOperation, addParameter, addRoot, admit,
+    Admitted, Check, Counter, ModuleId, ModuleKey, Problems, Reports, type SourceProject, addContract, addModule, addOperation,
+    addParameter, addRoot, admitLimits, budgetWork,
     createProject, limitAnalysis, limitEvaluation, limitSource, mapModule, nameModule, requireCondition,
     requireObligation,
 } from "../owners/client.mjs";
@@ -11,10 +12,18 @@ const encoder = new TextEncoder();
 const main: ModuleText = { key: root(), bytes: "export function main(): void {}" };
 const wrongNumbers = [-1, 1.1, Infinity, NaN, 0x100000000];
 
+// One round from the beginning. The project itself does not change.
+function admit(project: SourceProject, problems: Problems) {
+    const limits = admitLimits(project.input, problems);
+    if (limits === null) return null;
+    const admitted = new Admitted();
+    return admitted.admit(project.input, problems, new Reports(limits, new Counter(budgetWork, limits.analysis.work))) ? admitted : null;
+}
+
 function accept(project: SourceProject) {
     const result = admit(project, new Problems());
     if (result === null) throw new Error("admission failed");
-    return result;
+    return result.catalog;
 }
 
 function refused(project: SourceProject, problems = new Problems()) {
@@ -101,7 +110,9 @@ test("each group of limits is required and each limit is an unsigned number of 3
     limitAnalysis(none, 1, 1, 1);
     invalid(none, "IN01", "evaluation");
     limitEvaluation(none, 1, 1, 1);
-    assert.equal(accept(none).count(), 0);
+    invalid(none, "IN06", "root", root());
+    addModule(none, "app", "entry", encoder.encode(""));
+    assert.equal(accept(none).count(), 1);
     const fields = { modules: "modules", bytes: "bytes", nodes: "nodes", diagnostics: "diagnostics", depth: "depth", work: "work",
         instances: "instances", steps: "evaluationSteps", frames: "evaluationFrames", allocated: "evaluationBytes" };
     for (const amount of [...wrongNumbers, "1", null, undefined]) {
@@ -286,8 +297,24 @@ test("a part of a buffer is decoded exactly and is not needed afterwards", () =>
 
 test("modules have the order of their keys, and both texts of a key count", () => {
     const first = new ModuleKey("a", "bc"), last = new ModuleKey("ab", "c");
-    const admitted = accept(projectOf(first, [{ key: last, bytes: "x" }, { key: first, bytes: "x" }]));
-    assert.equal(admitted.count(), 2);
-    assert.deepEqual([admitted.rootAt(0), admitted.keyAt(0), admitted.keyAt(1)].map(key => key.compare(first)), [0, 0, 1]);
-    assert.equal(admitted.keyAt(1).compare(last), 0);
+    const catalog = accept(projectOf(first, [{ key: last, bytes: "x" }, { key: first, bytes: "x" }]));
+    assert.equal(catalog.count(), 2);
+    assert.deepEqual([0, 1].map(position => catalog.key(new ModuleId(position)).compare(first)), [0, 1]);
+    assert.equal(catalog.key(new ModuleId(1)).compare(last), 0);
+});
+
+test("a root is found at the first, a middle and the last place, and one that is missing or repeated is refused", () => {
+    const keys = [["a", "bc"], ["ab", "c"], ["b", "entry"], ["b", "z"], ["c", "entry"]].map(([instance = "", module = ""]) =>
+        new ModuleKey(instance, module));
+    const rows = keys.map((key, position) => ({ key, bytes: position === 2 ? "export function main( {" : "" })).reverse();
+    for (const [position, key] of keys.entries()) {
+        const admitted = admit(projectOf(key, rows), new Problems());
+        assert.deepEqual([admitted?.roots.count(), admitted?.roots.at(0).position], [1, position]);
+    }
+    for (const missing of [new ModuleKey("a", "z"), new ModuleKey("a", "aa"), new ModuleKey("d", "entry")]) {
+        invalid(projectOf(missing, rows), "IN06", "root", missing);
+    }
+    invalid(projectOf(root(), []), "IN06", "root", root());
+    const [first = root(), second = root()] = keys;
+    invalid(projectOf([first, second, first], rows), "IN07", "root", first);
 });

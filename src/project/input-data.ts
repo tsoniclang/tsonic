@@ -118,9 +118,12 @@ export class ProjectInput {
         this.late = null;
     }
 
-    settle(this: mut<ProjectInput>): void {
+    // True for the first time.
+    settle(this: mut<ProjectInput>): boolean {
+        const first = !this.begun;
         this.settled = rowCount(this.inputs);
         this.begun = true;
+        return first;
     }
 
     private fixed(this: mut<ProjectInput>, field: string): void {

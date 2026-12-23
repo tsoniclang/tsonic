@@ -2980,6 +2980,15 @@ modules/names:non-bmp-combining-escaped-spellings-3
 modules/names:raw-spelling-remains-source-but-1
 modules/names:raw-spelling-remains-source-but-2
 modules/names:raw-spelling-remains-source-but-3
+modules/namespaces:a-local-name-hides-the-module
+modules/namespaces:a-missing-function
+modules/namespaces:a-missing-type
+modules/namespaces:behind-another-module
+modules/namespaces:functions-constants-classes
+modules/namespaces:not-exported
+modules/namespaces:the-module-alone
+modules/namespaces:three-endings
+modules/namespaces:types-only
 modules/projects:mapping-admission-rejects-retired-constructor-1
 modules/projects:mapping-admission-rejects-retired-constructor-2
 modules/projects:untyped-projects-cannot-pass-structural-1
