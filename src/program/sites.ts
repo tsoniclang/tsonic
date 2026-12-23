@@ -32,7 +32,7 @@ import { Assignment, Evaluation, Local, Uninitialized } from "../syntax/statemen
 import type { Node, NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
 import { ungroup } from "../typing/calls.js";
-import { kindGuard, kindNever, kindNominal, kindUnion, kindRecord, kindSlice, grows, insideAt } from "../types/domains.js";
+import { kindGuard, kindNever, kindNominal, kindUnion, kindSlice, grows, insideAt } from "../types/domains.js";
 import { type Input, noArguments, readPassing, type TypeId } from "../types/type-rows.js";
 import { type Duty, type Evidence, LoanPosition, OriginPromise } from "../verify/evidence.js";
 import { Contents } from "./contents.js";
@@ -470,5 +470,4 @@ export class BodyEvidence implements Evidence {
     arm(type: TypeId, position: uint32): TypeId { return this.headers.types().alternative(type, position); }
     fieldCount(type: TypeId): uint32 { return this.demand.layouts.fieldCount(this.headers, type); }
     field(type: TypeId, position: uint32): Field { return this.demand.layouts.field(this.headers, type, position); }
-    together(type: TypeId): boolean { return this.headers.types().kind(type).same(kindRecord); }
 }
