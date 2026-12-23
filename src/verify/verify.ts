@@ -2,9 +2,6 @@ import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
-import { Leave, ThrowExit } from "../core/control.js";
-import { wayFailed } from "../core/edge.js";
-import { rootScope } from "../core/marks.js";
 import { Place, type Step } from "../core/place.js";
 import type { Slot } from "../core/slot.js";
 import { Facts, Verified } from "../core/verified.js";
@@ -15,6 +12,7 @@ import { type borrow, is, move, type mut, type owned, type uint32 } from "../pla
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";
 import { Course } from "./course.js";
+import { bodyOf } from "./demands.js";
 import type { Effects } from "./effects.js";
 import type { Evidence } from "./evidence.js";
 import { Forward } from "./forward.js";
@@ -116,20 +114,7 @@ function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, rep
     if (survivors === null) return null;
     crossed(handover, rule.records, survivors);
     relate(handover.threads, handover.owner, rule.records, walk.outcomes, new Reading(course, suppliers));
-    const places = publish(rule.records, walk.outcomes, survivors, facts);
-    facts.escapes = rule.escapes || lets(course.body, facts);
-    return move(places);
-}
-
-// Whether the error of an operation gets out of the body.
-function lets(body: Body, facts: Facts): boolean {
-    const run = facts.scopes.at(rootScope());
-    for (let position: uint32 = 0; position < run.count; position += 1) {
-        const edge = facts.exits.at(facts.pool.at(run, position)).edge;
-        const row = body.rows.operations.at(edge.operation).operation;
-        if (edge.way.same(wayFailed) || (is<Leave>(row) && is<ThrowExit>(row.exit))) return true;
-    }
-    return false;
+    return publish(rule.records, walk.outcomes, survivors, facts);
 }
 
 function addPlaces(body: mut<Body>, places: List<NewPlace>): void {
@@ -148,6 +133,8 @@ function addPlaces(body: mut<Body>, places: List<NewPlace>): void {
 // the demands that the handovers have recorded.
 export function verify(body: owned<Body>, effects: Effects, evidence: Evidence, handover: mut<Handover>, reports: mut<Reports>): Verified | null {
     let facts = new Facts();
+    const owner = bodyOf(handover.owner);
+    facts.fails = effects.fails(owner);
     const places = analyse(new Course(body, effects, evidence, false), handover, facts, reports);
     if (places === null) return null;
     addPlaces(body, places);

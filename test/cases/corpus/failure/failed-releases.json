@@ -69,6 +69,31 @@
       ]
     },
     {
+      "rule": "if several releases fail, the last error arrives",
+      "cases": [
+        {
+          "name": "last-error",
+          "source": [
+            "async function none(): Task<void> { }",
+            "async function fail(text: owned<string>): Task<void> { try { await none(); } finally { throw new Error(text); } }",
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "class Part { log: Shared<Log>; name: string; constructor(log: owned<Shared<Log>>, name: owned<string>) { this.log = move(log); this.name = move(name); } @drop end(this: mut<Part>): void { this.log.value.n.store(this.log.value.n.load() * 10 + 1); const t = fail(copy(this.name)); } }",
+            "class Whole { log: Shared<Log>; a: Part; b: Part; constructor(log: owned<Shared<Log>>, a: owned<Part>, b: owned<Part>) { this.log = move(log); this.a = move(a); this.b = move(b); } @drop end(this: mut<Whole>): void { this.log.value.n.store(this.log.value.n.load() * 10 + 2); const t = fail(\"whole\"); } }",
+            "export function elements(): string { const log = new Shared<Log>(new Log()); let a: Part[] = [new Part(copy(log), \"a\"), new Part(copy(log), \"b\"), new Part(copy(log), \"c\")]; try { a.clear(); } catch (e) { return `${e.message} ${log.value.n.load()} ${a.count === 0}`; } return \"\"; }",
+            "export function replaced(): string { const log = new Shared<Log>(new Log()); let w: Whole | null = new Whole(copy(log), new Part(copy(log), \"a\"), new Part(copy(log), \"b\")); try { w = null; } catch (e) { return `${e.message} ${log.value.n.load()} ${w === null}`; } return \"\"; }",
+            "export function scope(): string { const log = new Shared<Log>(new Log()); try { const a = new Part(copy(log), \"a\"); const b = new Part(copy(log), \"b\"); throw new Error(\"body\"); } catch (e) { return `${e.message} ${log.value.n.load()}`; } }"
+          ],
+          "library": true,
+          "accepted": ["elements", "replaced", "scope"],
+          "calls": [
+            { "call": "elements", "with": [], "gives": "a 111 true" },
+            { "call": "replaced", "with": [], "gives": "a 211 true" },
+            { "call": "scope", "with": [], "gives": "a 11" }
+          ]
+        }
+      ]
+    },
+    {
       "rule": "the new value is stored if the release of the old one fails",
       "cases": [
         {
