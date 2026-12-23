@@ -3,7 +3,7 @@
 [Documentation](../README.md) / [Checking](verification.md)
 
 A released Tsonic compiler builds this one. The frontend builds on its own. The JavaScript package adds its own sources
-and publishes one compiler.
+and publishes one compiler with the command `tsonic-js`.
 
 ## Starting compiler
 
@@ -141,6 +141,10 @@ node scripts/check-frontend.mjs .temp/input .temp/second --target .temp/third
 diff -qr .temp/first .temp/second
 diff -qr .temp/second .temp/third
 ```
+
+`npm run build` in `tsonic-js` also builds the command: the frontend, [`command`](../../command) and the backend as one
+program in `dist/command`. The command can build itself from the same sources. The
+[guide of the backend](https://github.com/tsoniclang/tsonic-js/blob/main/docs/rebuild.md#the-command) has the commands.
 
 The [exporter](../../scripts/frontend-project.mjs) writes the sources of the frontend and the declarations of its external
 functions. Use new folders for each run. The backend has a [list of the files](https://github.com/tsoniclang/tsonic-js/blob/main/docs/rebuild.md#without-a-checkout)

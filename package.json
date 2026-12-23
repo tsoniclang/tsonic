@@ -9,6 +9,7 @@
   "files": [
     "dist",
     "bootstrap",
+    "command",
     "src",
     "spec/LICENSE.md"
   ],
