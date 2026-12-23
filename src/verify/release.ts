@@ -1,7 +1,6 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
-import type { Body } from "../core/body.js";
 import { type Edge, wayCompleted, wayReleased } from "../core/edge.js";
 import type { ScopeId } from "../core/marks.js";
 import type { OperationId } from "../core/operation.js";

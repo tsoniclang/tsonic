@@ -8,7 +8,6 @@ import { Slot, type SlotId } from "../core/slot.js";
 import type { Region } from "../flow/regions.js";
 import { is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
-import type { TypeId } from "../types/type-rows.js";
 import { type Ledger, type Lending, Reached } from "./access.js";
 import { calleeOf, inputOf } from "./course.js";
 import { Entry, noSupport, type SupportId } from "./supports.js";

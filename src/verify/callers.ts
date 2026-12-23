@@ -1,7 +1,7 @@
 import type { Id } from "../base/id.js";
 import type { IdList } from "../base/id-list.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
-import { move, type mut, type uint32 } from "../platform/core.js";
+import { move, type uint32 } from "../platform/core.js";
 
 // For each row the calls of it, as a chain. Zero ends a chain, so a call is stored as its position plus one.
 export class Callers<Row> {
