@@ -8,6 +8,7 @@ import { appendRow, createList, rowAt, type List } from "../platform/list.js";
 import { Kind, kindApplication, kindCallable, kindInterface, kindNominal, kindSelf, kindStaticValue,
     kindRecord, kindTypeConstructor, kindUnion, kindVariable, kindWildcard } from "./domains.js";
 import { mutableMode, readMode, type ResultBindingId, type ResultMode, valueMode } from "./origins.js";
+import type { RecordNames } from "./steps.js";
 
 export type TypeId = Id<TypeRow>;
 export type TypeList = IdList<TypeRow>;
@@ -211,19 +212,6 @@ export class UnionType implements ImplicitlyCopyable {
     readonly alternatives: TypeRange;
 
     constructor(alternatives: TypeRange) { this.alternatives = alternatives; }
-}
-
-// A set of names, which `Records` keeps. Two records with the same names have the same set.
-export class RecordNames implements ImplicitlyCopyable {
-    readonly set: uint32;
-    readonly start: uint32;
-    readonly count: uint32;
-
-    constructor(set: uint32, start: uint32, count: uint32) {
-        this.set = set;
-        this.start = start;
-        this.count = count;
-    }
 }
 
 // The types of the fields stand in the order of the names.

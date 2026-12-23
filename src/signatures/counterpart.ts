@@ -14,6 +14,7 @@ import type { Syntax } from "../syntax/tree.js";
 import { children } from "../types/substitution.js";
 import type { Types } from "../types/formation.js";
 import type { LoanPath, ResultBinding } from "../types/origins.js";
+import { declaredField, type StepId } from "../types/steps.js";
 import type { Headers } from "./completed.js";
 import { Application, ClassType, ConstructorType, InterfaceType, LibraryType, Primitive, RecordType, SelfType, Signature, StaticValue,
     type TypeId, type TypeRow, UnionType, Variable, Wildcard } from "../types/type-rows.js";
@@ -260,9 +261,16 @@ export class Comparison {
         const width = left.at(slot).fieldCount();
         if (!left.at(slot).agrees(right.at(other))) return false;
         for (let depth: uint32 = 0; depth < width; depth += 1) {
-            if (!this.field(sides, left.field(slot, depth), right.field(other, depth))) return false;
+            if (!this.step(sides, left.field(slot, depth), right.field(other, depth))) return false;
         }
         return true;
+    }
+
+    // A name of a record is the same step in both forms. The types of its fields are compared with the record.
+    private step(this: mut<Comparison>, sides: Sides, left: StepId, right: StepId): boolean {
+        const field = declaredField(left);
+        const other = declaredField(right);
+        return field === null || other === null ? left.same(right) : this.field(sides, field, other);
     }
 
     private field(this: mut<Comparison>, sides: Sides, left: DeclarationId, right: DeclarationId): boolean {
@@ -301,7 +309,7 @@ export class Comparison {
         if (!left.access.same(right.access) || !left.shape.same(right.shape)
             || left.fields.count() !== right.fields.count()) return false;
         for (let depth: uint32 = 0; depth < left.fields.count(); depth += 1) {
-            if (!this.field(sides, left.fields.at(depth), right.fields.at(depth))) return false;
+            if (!this.step(sides, left.fields.at(depth), right.fields.at(depth))) return false;
         }
         return true;
     }

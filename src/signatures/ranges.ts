@@ -2,10 +2,11 @@ import { is, Error, type mut } from "../platform/core.js";
 import { WrittenRange } from "./requests.js";
 import { NamedTypes } from "./named-types.js";
 import { isStaticLiteral, staticLiteral } from "./static.js";
-import { TypeApplication } from "../syntax/type-syntax.js";
-import { type Primitive, type StaticAtom, openExtent, staticMagnitude, bindingNameRole, receiverNameRole, typeHeadName,
+import { sequenceRecordField } from "../syntax/declaration-roles.js";
+import { TypeApplication, TypeSequence } from "../syntax/type-syntax.js";
+import { type Primitive, type StaticAtom, openExtent, staticMagnitude, bindingNameRole, memberNameRole, receiverNameRole, typeHeadName,
     typeNameRole, primitiveSelfType } from "../syntax/leaves.js";
-import { Identifier } from "../syntax/production.js";
+import { Identifier, type Production } from "../syntax/production.js";
 import { sameTypeId, type TypeId, type TypeList } from "../types/type-rows.js";
 import { type TypeBinder, typeSource, extentInput } from "../names/symbol.js";
 import { kindVariable } from "../types/domains.js";
@@ -20,6 +21,16 @@ import { Kinds } from "./kinds.js";
 import { inputPosition, lentPosition, storagePosition, type ValuePosition } from "../types/requirements.js";
 import { Substitutions } from "../types/substitution.js";
 import { Annotations, TypeReader } from "./type-syntax.js";
+
+// A name, a field of a record type or a number that only its parent reads. It is no type of its own.
+function partOnly(kind: Production): boolean {
+    if (is<Identifier>(kind)) {
+        return kind.role.same(bindingNameRole) || kind.role.same(receiverNameRole) || kind.role.same(memberNameRole)
+            || kind.role.same(typeHeadName);
+    }
+    if (is<TypeSequence>(kind)) return kind.role.same(sequenceRecordField);
+    return is<StaticAtom>(kind) && (kind.same(staticMagnitude) || kind.same(openExtent));
+}
 
 // A prepared annotation uses the same type and kind rules in a signature and in a body.
 export class Ranges {
@@ -62,11 +73,8 @@ export class Ranges {
         const role = written.role;
         for (let after = end; after > start; after -= 1) {
             const node = new Id<Node>(after - 1);
-            if (bindings.originTerm(node)) continue;
             const kind = syntax.production(node);
-            if (is<Identifier>(kind) && (kind.role.same(bindingNameRole) || kind.role.same(receiverNameRole)
-                || kind.role.same(typeHeadName))) continue;
-            if (is<StaticAtom>(kind) && (kind.same(staticMagnitude) || kind.same(openExtent))) continue;
+            if (bindings.originTerm(node) || partOnly(kind)) continue;
             const input = bindings.extentArgument(node) ? extentInput : this.kinds.staticBinder(node) ?? bindings.staticInput(node);
             if (input !== null) {
                 if (this.annotations.get(node) !== null) continue;
