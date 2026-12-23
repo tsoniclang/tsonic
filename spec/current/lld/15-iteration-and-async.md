@@ -69,6 +69,22 @@ The scope of the item is that of one round. The source, the count and the index 
 
 `yield*` is the second loop with a `Yield` of the item instead of a body.
 
+### Proposal: where `Indexed` is declared, and who implements it
+
+*(Proposed on 2026-12-23, not agreed and not built.)* `Indexed` is the first name of the language with methods. The other names of the language have no declaration in Tsonic, and an interface without one would need a second way through claims, bounds, witnesses, slots and deliveries.
+
+1. **One source text inside of the compiler**, `src/names/language.ts`, contains the interface and the functions of point 3. It is parsed and checked like every source and has a module key that no package can have. It cannot be imported. The list of names of the language points to its declaration, so the name keeps its low rank and there is still one list.
+2. **It belongs to a program only if a file of the program says `Indexed`.** Every other program has the same modules, instances and budgets as now.
+3. **Arrays, lists and slices** implement it with six small functions in that text, `count` and `at` for each of the three, for example
+
+        function countOfList<T>(source: T[]): uint32 { return source.count; }
+        function atOfList<T>(source: T[], position: uint32): borrow<T, source> { return source[position]; }
+
+   The search for an implementation gives these for the three kinds of type, and a method for a class. A witness and a delivery are then an instance as always. A backend sees an ordinary module with an interface and functions.
+4. **A loop** over an array, a list or a slice never uses them: it keeps its own way without a check. A loop over a class, an interface value or a type parameter calls `count` once and `at` in each round, through the same targets as a written call.
+
+The alternative is a kind `Indexed` without a declaration. It needs a second case in conformance, in the search for witnesses, in slots, in deliveries and in the text of a type, and each backend has to make the methods of the three kinds itself.
+
 ## 2. Async methods and arrows
 
 - Instance methods, static methods and arrows can be `async`. The result is `Task<T>`, and the rules are those of an async function.
