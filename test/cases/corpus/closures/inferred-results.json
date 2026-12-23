@@ -404,7 +404,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 1 }]
+          "calls": [{ "call": "run", "with": [], "gives": 2 }]
         },
         {
           "name": "a-parameter-that-can-be-null",
