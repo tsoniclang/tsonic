@@ -20,6 +20,8 @@ export const roleReceiver = new OriginRole("receiver");
 export const roleResult = new OriginRole("result");
 export const roleClosing = new OriginRole("closing brace");
 export const roleCondition = new OriginRole("condition");
+// The `*` of a generator.
+export const roleSuspension = new OriginRole("suspension");
 export const roleCleanup = new OriginRole("cleanup");
 
 export class Origin implements ImplicitlyCopyable {

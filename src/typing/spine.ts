@@ -2,13 +2,16 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargeCandidate, chargeExpression } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
+import { routeClosed } from "../flow/routes.js";
 import { CoreDeclaration } from "../names/core.js";
+import { spelling } from "../names/declaration.js";
 import { ModuleConstant } from "../syntax/declaration.js";
 import { ClassValue, Family, LocalValue, ParameterValue } from "../names/symbol.js";
 import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
 import { Arrow, Binary, Call, Conditional, Construct, Index, Member, Unary } from "../syntax/expression.js";
-import { binaryCoalesce, binaryLogicalAnd, binaryLogicalOr, unaryLogicalNot } from "../syntax/operation-roles.js";
+import { binaryCoalesce, binaryLogicalAnd, binaryLogicalOr, unaryAwait, unaryLogicalNot } from "../syntax/operation-roles.js";
+import type { NodeId } from "../syntax/node.js";
 import { Identifier } from "../syntax/production.js";
 import { FieldHeader } from "../signatures/publication.js";
 import { comparison, shift } from "../syntax/operators.js";
@@ -24,8 +27,10 @@ import { PartialCall } from "./callee.js";
 import { type Context, type Expectation } from "./context.js";
 import { ScalarCall } from "./conversions.js";
 import { canFail, NewError } from "./errors.js";
-import { fail } from "./exits.js";
-import { Calculation, Conversion, DefaultObject, type ExpressionId, Faulty, Required, type TypedExpression,
+import { fail, go } from "./exits.js";
+import { acknowledged, performed } from "./externals.js";
+import { guardName, misplacedLock } from "./guards.js";
+import { Awaiting, Calculation, Conversion, DefaultObject, DirectCall, type ExpressionId, Faulty, lockMutex, Required, type TypedExpression,
     UnaryCalculation } from "./expressions.js";
 import { refine } from "./places.js";
 import { Explicit } from "./transfers.js";
@@ -35,6 +40,7 @@ import { Alternatives, Arms, Joined, Method, Otherwise, Pair, Prefix, Require, t
 import { instanceMember, member, SelectField } from "./members.js";
 import { domainFloat64 } from "../names/standard.js";
 import { Peers } from "./peers.js";
+import { hasPayload, operationOf, ResourceMember, ResourceUse } from "./resources.js";
 import { writtenNumber } from "./literals.js";
 import { faulty, Operands, Request } from "./operands.js";
 import { binaryOperator } from "./operators.js";
@@ -46,8 +52,14 @@ class Spine {
     private forks: List<Arms>;
     private failing: boolean;
     private peers: Peers;
+    // The call that may take a lock.
+    private readonly locking: NodeId | null;
+    // The receiver of the member that is being read.
+    private base: NodeId | null;
 
-    constructor() {
+    constructor(locking: NodeId | null) {
+        this.locking = locking;
+        this.base = null;
         this.pending = createList<Task>();
         this.results = new IdList<TypedExpression>();
         this.forks = createList<Arms>();
@@ -127,7 +139,7 @@ class Spine {
         data: Call | Construct, reports: mut<Reports>): void {
         const syntax = context.bindings.syntax();
         if (!reports.admitWork(chargeCandidate, 1, syntax.span(request.node))) return;
-        const invocation = new Invocation(request.node, data, request.checked, request.expected);
+        const invocation = new Invocation(request.node, request.node, data, request.checked, request.expected);
         if (is<Construct>(data)) {
             const selected = invocation.construct(context, data, reports);
             if (is<DefaultObject>(selected)) {
@@ -135,23 +147,33 @@ class Spine {
             } else this.arguments(context, rows, invocation, selected);
             return;
         }
-        const callee = data.callee.of(request.node);
+        this.invoke(context, rows, invocation, data, reports);
+    }
+
+    private invoke(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, invocation: Invocation, data: Call,
+        reports: mut<Reports>): void {
+        const syntax = context.bindings.syntax();
+        const callee = data.callee.of(invocation.call);
         const site = ungroup(syntax, callee);
         const form = syntax.production(site);
         if (!is<Member>(form)) {
             const name = is<Identifier>(form) ? context.bindings.value(site) : null;
             if (!is<Identifier>(form) || is<LocalValue | ParameterValue>(name)) {
                 this.push(new Through(invocation, callee));
-                this.push(request.child(callee, null));
+                this.push(new Request(callee, null, invocation.checked));
+                return;
+            }
+            if (is<CoreDeclaration>(name) && name.isUnsafeOperation()) {
+                this.acknowledge(context, rows, invocation, reports);
                 return;
             }
             const scope = context.bindings.definition(context.declaration);
             if (is<CoreDeclaration>(name) && name.isComptimeOperation() && context.arrow === null
                 && is<ModuleConstant>(syntax.production(scope))) {
                 if (invocation.arity(syntax, callee, 1, reports)) {
-                    this.push(new Require(request.node, name, rows.expressions.count()));
-                    this.push(request.child(invocation.argument(syntax, 0), request.expected));
-                } else this.results.append(faulty(context, rows, request.node));
+                    this.push(new Require(invocation.node, name, rows.expressions.count()));
+                    this.push(new Request(invocation.argument(syntax, 0), invocation.expected, invocation.checked));
+                } else this.results.append(faulty(context, rows, invocation.node));
                 return;
             }
             const selected = invocation.select(context, callee, reports);
@@ -163,7 +185,7 @@ class Spine {
         const name = form.name.of(site);
         const root = ungroup(syntax, receiver);
         const binding = is<Identifier>(syntax.production(root)) ? context.bindings.value(root) : null;
-        if (context.bindings.finFactory(request.node) !== null) {
+        if (context.bindings.finFactory(invocation.call) !== null) {
             const selected = invocation.factory(context, callee, reports);
             this.arguments(context, rows, invocation, selected);
         } else if (is<ClassValue>(binding)) {
@@ -171,17 +193,48 @@ class Spine {
             const selected = id === null ? null : invocation.declared(context, id, null, null, reports);
             this.arguments(context, rows, invocation, selected);
         } else {
+            this.base = root;
             this.push(new Method(invocation, site, name));
-            this.push(request.child(receiver, null));
+            this.push(new Request(receiver, null, invocation.checked));
         }
+    }
+
+    // `unsafe(() => call)` is the call itself, at this place.
+    private acknowledge(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, whole: Invocation,
+        reports: mut<Reports>): void {
+        const inner = acknowledged(context, whole, reports);
+        const data = inner === null ? null : context.bindings.syntax().production(inner.call);
+        if (inner === null || !is<Call>(data)) this.results.append(faulty(context, rows, whole.node));
+        else this.invoke(context, rows, inner, data, reports);
+    }
+
+    // An operation of a library type. A lock needs its own place.
+    private operate(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, task: Method, target: ResourceMember,
+        reports: mut<Reports>): void {
+        const call = task.invocation.call;
+        let selected = task.invocation.member(context, rows, task.callee, target, reports);
+        const locking = this.locking;
+        if (selected !== null && target.operation.same(lockMutex) && (locking === null || !locking.same(call))) {
+            misplacedLock(context, call, reports);
+            selected = null;
+        }
+        this.arguments(context, rows, task.invocation, selected);
     }
 
     private method(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, task: Method,
         reports: mut<Reports>): void {
         const receiver = this.results.pop();
         const value: TypedExpression = rows.expressions.at(receiver);
-        const id = is<Faulty>(value.meaning) ? null : instanceMember(context, value.type, task.name, reports);
-        if (id !== null && is<FieldHeader>(context.headers.at(id))) {
+        const written = spelling(context.bindings.syntax(), task.name);
+        const faulted = is<Faulty>(value.meaning);
+        const operation = faulted ? null : operationOf(context.headers.types(), value.type, written);
+        if (operation !== null) {
+            this.operate(context, rows, task, new ResourceMember(operation, receiver), reports);
+            return;
+        }
+        const inside = !faulted && hasPayload(context.headers.types(), value.type, written);
+        const id = faulted || inside ? null : instanceMember(context, value.type, task.name, reports);
+        if (inside || (id !== null && is<FieldHeader>(context.headers.at(id)))) {
             const field = new SelectField(task.callee, task.name).select(context, rows, receiver, reports);
             const place = field === null ? faulty(context, rows, task.callee) : field;
             const refined = refine(context, rows, place);
@@ -228,8 +281,8 @@ class Spine {
                 const known = pattern === null || context.headers.types().open(pattern) ? null : pattern;
                 this.push(new Request(node, known, invocation.checked));
             } else if (is<Collection>(target)) this.push(new Request(node, target.input.type, invocation.checked));
-            else if (is<DeclaredCall | FunctionValue | NewError>(target)) {
-                const input = is<NewError>(target) ? target.input
+            else if (is<DeclaredCall | FunctionValue | NewError | ResourceUse>(target)) {
+                const input = is<NewError>(target) ? target.input : is<ResourceUse>(target) ? target.destination()
                     : is<DeclaredCall>(target) ? target.input(context, position) : target.input(context, position);
                 const literal = writtenNumber(context.bindings.syntax(), node);
                 if (literal === null) this.push(new Request(node, input.type, invocation.checked));
@@ -252,7 +305,8 @@ class Spine {
             this.pair(context, request, data, reports);
         } else if (is<Unary>(data)) {
             this.push(new Prefix(request, data));
-            const expected = data.operator.same(unaryLogicalNot) ? null : request.expected;
+            const own = data.operator.same(unaryLogicalNot) || data.operator.same(unaryAwait);
+            const expected = own ? null : request.expected;
             this.push(request.child(data.operand.of(node), expected));
         } else if (is<Conditional>(data)) {
             const yes = request.child(data.consequent.of(node), request.expected);
@@ -265,14 +319,17 @@ class Spine {
             this.push(request.child(data.index.of(node), context.headers.types().existingPrimitive(kindUInt32)));
             this.push(request.child(data.receiver.of(node), null));
         } else if (is<Member>(data)) {
+            const receiver = data.receiver.of(node);
+            this.base = ungroup(syntax, receiver);
             this.push(new SelectField(node, data.name.of(node)));
-            this.push(request.child(data.receiver.of(node), null));
+            this.push(request.child(receiver, null));
         } else if (is<Call | Construct>(data)) {
             this.call(context, rows, request, data, reports);
         } else if (is<Arrow>(data)) {
             this.results.append(new ArrowSite(node, node, false).check(context, rows, request, reports));
         } else {
-            const value = request.leaf(context, rows, reports);
+            const name = request.leaf(context, rows, reports);
+            const value = guardName(context, rows, name, this.base, reports);
             const refined = refine(context, rows, value);
             this.results.append(noteFunction(context, rows, refined));
         }
@@ -326,17 +383,24 @@ class Spine {
     }
 
     // What the completed operation means for control. An operand that never returns ends the path.
-    private reach(this: mut<Spine>, context: mut<Context>, rows: TypedRows, before: uint32, result: ExpressionId,
+    private reach(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, before: uint32, result: ExpressionId,
         reports: mut<Reports>): void {
         let fails = false;
-        for (let i = before; i < rows.expressions.count(); i += 1) {
-            if (canFail(rows.expressions.at(new Id<TypedExpression>(i)).meaning)) fails = true;
-        }
         const value: TypedExpression = rows.expressions.at(result);
+        let suspends = false;
+        for (let i = before; i < rows.expressions.count(); i += 1) {
+            const meaning = rows.expressions.at(new Id<TypedExpression>(i)).meaning;
+            if (canFail(meaning)) fails = true;
+            if (is<Awaiting>(meaning)) suspends = true;
+            if (!is<DirectCall>(meaning)) continue;
+            const site = context.bindings.syntax().span(value.node);
+            if (performed(context, rows, meaning, site, reports)) this.failing = true;
+        }
         if (fails && context.exits.active) {
             const site = context.bindings.syntax().span(value.node);
             this.failing = true;
             fail(context, site, reports);
+            if (suspends) go(context, routeClosed, site, reports);
         }
         if (is<Faulty>(value.meaning) || !context.headers.types().kind(value.type).same(kindNever)) return;
         context.exits.active = false;
@@ -390,6 +454,12 @@ class Spine {
 
 export function checkExpression(context: mut<Context>, rows: mut<TypedRows>, request: Request,
     reports: mut<Reports>): ExpressionId | null {
-    let spine = new Spine();
+    let spine = new Spine(null);
     return spine.run(context, rows, request, reports);
+}
+
+// The initializer of `using` is the one place where a lock can be taken.
+export function checkLock(context: mut<Context>, rows: mut<TypedRows>, source: NodeId, reports: mut<Reports>): ExpressionId | null {
+    let spine = new Spine(ungroup(context.bindings.syntax(), source));
+    return spine.run(context, rows, new Request(source, null, false), reports);
 }

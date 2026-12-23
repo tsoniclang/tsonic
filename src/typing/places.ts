@@ -6,7 +6,7 @@ import { kindUnion } from "../types/domains.js";
 import { ownedPassing, readPassing, PassingMode, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
-import { type ExpressionId, Building, DirectCall, Element, ModuleRead, Present, Projection, View, Rights, Read, type TypedExpression, ValueCall } from "./expressions.js";
+import { type ExpressionId, Building, DirectCall, Element, ModuleRead, Payload, Present, Projection, View, Rights, Read, type TypedExpression, ValueCall } from "./expressions.js";
 
 export function refine(context: Context, rows: mut<TypedRows>, id: ExpressionId): ExpressionId {
     const type = context.flow.current(rows, id);
@@ -33,6 +33,7 @@ export function rights(context: Context, rows: TypedRows, value: TypedExpression
     if (is<Element>(meaning)) return meaning.rights;
     if (is<Projection>(meaning)) return meaning.rights;
     if (is<View>(meaning)) return meaning.rights;
+    if (is<Payload>(meaning)) return meaning.rights;
     if (is<Present>(meaning)) return meaning.access;
     if (is<Building>(meaning)) return new Rights(value.node, ownedPassing, true, false);
     if (is<DirectCall | ValueCall>(meaning)) {
@@ -62,7 +63,12 @@ export function writable(context: Context, rows: TypedRows, left: TypedExpressio
             return false;
         }
     }
-    if (is<Projection | Element>(place) && access.writable) return true;
+    if (is<Projection | Element | Payload>(place) && access.writable) return true;
+    if (is<Payload>(place)) {
+        const resource = syntax.span(rows.expressions.at(place.base).node);
+        reports.report(Finding.plain(issueFIELD06, syntax.span(place.rights.site), resource));
+        return false;
+    }
     const related = is<Projection | Element>(place) ? syntax.span(access.site) : null;
     reports.report(Finding.plain(issueFIELD06, site, related));
     return false;

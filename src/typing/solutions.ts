@@ -47,7 +47,7 @@ export class Solution {
         const syntax = context.bindings.syntax();
         const count = this.invocation.count();
         let remaining = this.typed.count();
-        if (!reports.admitWork(chargeCandidate, count, syntax.span(this.invocation.node))) return false;
+        if (!reports.admitWork(chargeCandidate, count, syntax.span(this.invocation.call))) return false;
         for (let i: uint32 = 0; i < count; i += 1) {
             const node = this.invocation.argument(syntax, i);
             if (writtenNumber(syntax, node) !== null) continue;
@@ -77,7 +77,7 @@ export class Solution {
     private infer(context: mut<Context>, rows: TypedRows, call: PartialCall, reports: mut<Reports>): DeclaredCall | null {
         let solution = new Inference(context.headers.types(), call);
         if (!this.evidence(context, rows, call, solution, reports)) return null;
-        const selected = solution.complete(context, this.invocation.node, reports);
+        const selected = solution.complete(context, this.invocation.call, reports);
         if (selected === null) return null;
         const type = context.headers.types().resultType(selected.header.signature);
         return new DeclaredCall(selected, type, call.receiver);

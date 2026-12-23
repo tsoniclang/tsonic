@@ -18,13 +18,14 @@ import { type Context, unwritten } from "./context.js";
 import { Building, DirectCall, Faulty, Projection, ValueCall, View, type TypedExpression } from "./expressions.js";
 import { fail } from "./exits.js";
 import { Destination } from "./findings.js";
+import { GuardSite } from "./guards.js";
 import { Local } from "./locals.js";
 import { Request } from "./operands.js";
 import { arithmetic, ArithmeticRequest, shiftInRange } from "./operators.js";
 import { rights, writable } from "./places.js";
 import { Grant, lasting } from "./transfers.js";
 import { remember, resolve } from "./static.js";
-import { checkExpression } from "./spine.js";
+import { checkExpression, checkLock } from "./spine.js";
 import { Declaration, Store, Update } from "./statements.js";
 
 function compound(role: AssignmentOperator): NumericOperator {
@@ -62,7 +63,10 @@ export function declare(context: mut<Context>, rows: mut<TypedRows>, node: NodeI
         const local = new Local(name, spelling(syntax, name), type, ownedPassing, true);
         return new Declaration(rows.locals.declare(node, local), null);
     }
-    if (data.role.same(localUsing)) return unwritten(node);
+    if (data.role.same(localUsing)) {
+        const taken = checkLock(context, rows, data.value.of(node), reports);
+        return taken === null ? null : new GuardSite(node, data).declare(context, rows, taken, reports);
+    }
     const name = data.name.of(node);
     const source = data.value.of(node);
     const annotation = data.annotation === null ? null : data.annotation.of(node);

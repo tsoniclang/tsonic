@@ -7,7 +7,7 @@ import type { Body } from "../core/body.js";
 import { Builder } from "../core/builder.js";
 import type { Constant } from "../core/constant.js";
 import { Scope } from "../core/control.js";
-import type { ClosureId, ClosureKey, InstanceId } from "../core/key.js";
+import type { ClosureId, ClosureKey, ExternalId, InstanceId } from "../core/key.js";
 import type { LoopId, ScopeId } from "../core/marks.js";
 import type { Operation, OperationRow } from "../core/operation.js";
 import { Origin, roleWritten } from "../core/origin.js";
@@ -69,7 +69,7 @@ export class Surroundings {
 
 export interface Targets {
     required(node: NodeId): uint32;
-    instance(target: Selected): InstanceId;
+    target(target: Selected): InstanceId | ExternalId;
     resultAccess(target: Selected): PassingMode;
     parameter(target: Selected, position: uint32): TypeId | null;
     alternativeCount(type: TypeId): uint32;

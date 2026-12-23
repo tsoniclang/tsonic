@@ -1,7 +1,7 @@
 import { issueBODY05, issueDROP02, issueFIELD02, issueFIELD04 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import type { DeclarationId } from "../names/declaration.js";
+import { type DeclarationId, spelling } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
 import { is, type borrow, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import { FieldHeader } from "../signatures/publication.js";
@@ -13,6 +13,7 @@ import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
 import { type ExpressionId, Faulty, Projection, type TypedExpression } from "./expressions.js";
 import { rights } from "./places.js";
+import { hasPayload, operationOf, payload } from "./resources.js";
 
 export function member(context: Context, owner: DeclarationId | null, name: NodeId, shared: boolean,
     reports: mut<Reports>): DeclarationId | null {
@@ -58,6 +59,14 @@ export class SelectField implements ImplicitlyCopyable {
     select(context: mut<Context>, rows: mut<TypedRows>, base: ExpressionId, reports: mut<Reports>): ExpressionId | null {
         const value: TypedExpression = rows.expressions.at(base);
         if (is<Faulty>(value.meaning)) return null;
+        const written = spelling(context.bindings.syntax(), this.name);
+        const types = context.headers.types();
+        if (hasPayload(types, value.type, written)) return payload(context, rows, this.node, this.name, base);
+        if (operationOf(types, value.type, written) !== null) {
+            const site = context.bindings.syntax().span(this.name);
+            reports.report(Finding.expected(issueBODY05, site, null, "Callable"));
+            return null;
+        }
         const field = instanceMember(context, value.type, this.name, reports);
         if (field === null) return null;
         const bindings: borrow<Bindings> = context.bindings;

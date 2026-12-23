@@ -11,7 +11,7 @@ import { Calculation as Arithmetic } from "../types/arithmetic.js";
 import { type NumericOperation, type Relation, relationEqual, relationNotEqual, relationLess,
     relationLessEqual, relationGreater, relationGreaterEqual } from "../types/operators.js";
 import { Scalar, truth } from "../types/value.js";
-import { ModuleRead, Required, StaticRead, type Building, type Projection, type View, Tested, type DefaultObject, Transfer, ArrowValue, FunctionReference, type KnownBody, type ValueCall, Calculation, Choice, Comparison,
+import { ModuleRead, Required, StaticRead, type Awaiting, type Building, type Payload, type Projection, type ResourceCall, type View, Tested, type DefaultObject, Transfer, ArrowValue, FunctionReference, type KnownBody, type ValueCall, Calculation, Choice, Comparison,
     Conversion, DirectCall, type ErrorValue, type ExpressionId, Faulty, type Meaning, Negation, ArrayValue, Element, FinFrom, Present, Read, ShortCircuit,
     type TypedExpression, UnaryCalculation } from "./expressions.js";
 import type { Local, LocalId, Locals } from "./locals.js";
@@ -54,7 +54,7 @@ function calculate(operation: NumericOperation, left: Scalar, right: Scalar | nu
     return result === null ? null : Scalar.number(operation.domain, result);
 }
 
-function unknown(_operation: StaticRead | ArrayValue | Element | FinFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Building | Projection | View | DefaultObject | Transfer
+function unknown(_operation: StaticRead | ArrayValue | Element | FinFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Building | Projection | View | Payload | ResourceCall | Awaiting | DefaultObject | Transfer
     | ErrorValue | Faulty): null { return null; }
 
 // What is known about a `const` around an arrow.

@@ -6,7 +6,8 @@ import { kindError, kindString } from "../types/domains.js";
 import { ownedPassing, type TypeId, type TypeRow } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
-import { Calculation, Conversion, DirectCall, Element, ErrorValue, type ExpressionId, Faulty, type Meaning,
+import { Awaiting, Calculation, Conversion, DirectCall, Element, ErrorValue, type ExpressionId, Faulty, lockMutex, type Meaning,
+    ResourceCall,
     UnaryCalculation, ValueCall } from "./expressions.js";
 import { Destination } from "./findings.js";
 import { Grant } from "./transfers.js";
@@ -17,7 +18,10 @@ export function errorType(context: mut<Context>): TypeId {
 
 // Each call is taken as one that can fail. Verify knows the bodies and is more exact.
 export function canFail(meaning: Meaning): boolean {
-    if (is<DirectCall | ValueCall>(meaning)) return true;
+    if (is<ValueCall | Awaiting>(meaning)) return true;
+    // The contract of an external operation says it. See `performed`.
+    if (is<DirectCall>(meaning)) return meaning.target.header.external === null;
+    if (is<ResourceCall>(meaning)) return meaning.operation.same(lockMutex);
     if (is<Element>(meaning)) return meaning.bound !== null;
     if (is<Calculation>(meaning)) return meaning.fails;
     if (is<UnaryCalculation>(meaning)) return meaning.fails;

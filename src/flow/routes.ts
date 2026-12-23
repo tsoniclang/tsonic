@@ -20,6 +20,7 @@ export const routeBreak = new Route("break");
 export const routeContinue = new Route("continue");
 export const routeReturn = new Route("return");
 export const routeError = new Route("error");
+export const routeClosed = new Route("closed");
 
 export interface Passage<K, V> {
     // The work for one more path.

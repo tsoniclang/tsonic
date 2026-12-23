@@ -46,11 +46,11 @@ This part covers `async`, `await`, `function*`, `yield`, the types of `tsonic/re
 | Type | Fields | Meaning |
 | --- | --- | --- |
 | `Awaiting` in typing/expressions | task | The expression has the type of the result |
-| `ResourceCall` in typing/expressions | operation, type, first, count | A built-in operation. A receiver is the first input. |
+| `ResourceCall` in typing/expressions | operation, type, first, count, input | A built-in operation of this resource. A receiver is the first input. `input` is the type of the value that is given, if there is one. |
 | `Payload` in typing/expressions | base, rights | The value inside a `Shared`, read only, or inside a guard, which can be changed. Nothing can be moved out of either. |
-| `Yielding` in typing/statements | value | |
+| `Yielding` in typing/statements | value, element | The element type is that of the sequence |
 | `Form` in typing/suspension | role, element | Ordinary, task or sequence, and what `return` or `yield` gives. It is computed from the declaration and from whether the walk is in an arrow, and not stored. An arrow is always ordinary. |
-| `Permit` in typing/operands | label | What the place of a request allows: nothing special, a lock, the name of a guard, or an operation with a condition. It belongs to the request and is not passed to the operands or arguments. |
+| `ResourceOperation` in typing/expressions | label | The built-in operation that was selected. Lowering gives the one of core. |
 | `Crossing` in verify/suspension | cut, earlier | A chain: this value was there before these suspensions. It is sorted by operation and equal chains are one row, so two paths meet by content. |
 | `Closing` in verify/suspension | protect | On some path the body is being closed, and this is the region whose finalizer ran first |
 
@@ -186,7 +186,7 @@ The payload has the region of field 0 under the region of the `Shared` or the gu
 
 An arrow that does not move borrows the `Shared` and not a part of its payload: the captured path ends before the payload. An arrow that moves takes the `Shared` if it is owned. A parameter that was passed by read is ARROW02 at the whole path.
 
-**Guards.** `using g = m.lock();` is the only place where a lock can be taken. LOCK01 is at another initializer, with the declaration, and at any other call of `lock`. The name of a guard is only allowed before `.value` and not in an arrow, else LOCK01 at the name, with the name in the declaration.
+**Guards.** `using g = m.lock();` is the only place where a lock can be taken. LOCK01 is at another initializer, with the declaration, and at any other call of `lock`. The walk over an expression keeps two nodes for this: the call that may take the lock, which only the initializer of `using` sets, and the receiver of the member that is being read. The name of a guard is only allowed before `.value` and not in an arrow, else LOCK01 at the name, with the name in the declaration.
 
 A guard is a slot that is released at the end of its block. Its payload is storage of this slot. So a loan of `g.value` cannot leave the block: that is ORIGIN02 with the declaration, from the rules of part 3.
 
