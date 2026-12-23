@@ -11,8 +11,10 @@ export async function start() {
     known = describe(client);
 }
 
-// Instances are { fails, completes }. A body that throws makes one fail.
-export function effectsOf(instances) {
+// Instances are { fails, completes }. A body that throws makes one fail. The body of the test has the first number, so there is
+// always one.
+export function effectsOf(given) {
+    const instances = given.length === 0 ? [{ fails: false, completes: true }] : given;
     const summaries = client.createSummaries(instances.length);
     for (const { completes } of instances) client.declare(summaries, completes, false);
     instances.forEach(({ fails }, instance) => {

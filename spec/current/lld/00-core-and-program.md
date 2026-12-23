@@ -232,7 +232,7 @@ The `released` edge describes this. An operation has one if control continues no
 
 If the last operation of a scope is a `Write` whose own releases can fail as well, the exit of that scope is for the first of the two points. For the scopes around it the lists are equal. A failure that is already on its way needs no edge: the lists of its `failed` edge stay valid, and the new error takes the place of the old one.
 
-A release can fail if the cleanup of its type reaches a task, a sequence, a function, an interface value or an open type, or a hook that can. For a hook, `escapes` of its body says it. A target skips the edge if the closed type has nothing to close. `fails(operation)` says it separately, because the rule for cleanup methods looks at written failures only.
+A release can fail if the cleanup of its type reaches a task, a sequence, a function, an interface value or an open type, or a hook that can. For a hook, `fails` of its body says it (section 6). A target skips the edge if the closed type has nothing to close. `fails(operation)` says it separately, because the rule for cleanup methods looks at written failures only.
 
 **Closing.** A body that is closed while it waits cannot go on. The `closed` edge goes out of all scopes and enters no handler around the suspension. This stays so if something on the way fails:
 
@@ -274,12 +274,14 @@ A target can use an unusual value of the place itself as the flag, if it has one
 | --- | --- |
 | `exits(scope)` | its `ScopeExit` rows |
 | `continuations(protect)` | the edges that wait for its finalizer |
-| `escapes` | whether an error can get out of the body, of an operation or of a release. For a task or a sequence it is the error that arrives at whoever waits. |
 | `replaced(write)` | first store, or the list of releases for the previous value |
 | `flags()` | all flags with the edges that set and clear them |
 | `fails(operation)` | can this operation leave through the error edge, with the effects of the called function included: not at all, only from a release, or from a written operation too. An operation that cannot fail can still be followed by a cleanup: on normal ends, on every `Leave` and on close. |
+| `fails` of the body | can a call of this body end with an error, of an operation or of a release. It is the answer that gives each call of the body its error edge. The errors of a task or a sequence stay inside. |
 | `completes(operation)` | can control reach what follows it |
 | `live(operation)` | places that live across a suspension, and whether each is an owner |
+
+`fails(operation)` is about one operation, and a target reads it where it writes that operation. `fails` of a body is read where no operation calls it: at a release, for the cleanup method of the type. Neither follows from the other: a handler can catch the error of an operation, so that the body does not fail, and a body whose operations all succeed fails if the release at its end does.
 
 A body is not written twice. Lowering fills `BodyRows`; `Body` takes them over, and whoever has a `Body` can only read it. The same holds for `Facts` and `Verified`, and for `ProgramRows` and `Program`.
 
