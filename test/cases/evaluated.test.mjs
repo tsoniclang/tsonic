@@ -1,6 +1,7 @@
 // The compiler evaluates the calls of the cases, and gets what a program gets.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import ts from "typescript";
 import { current } from "./current.mjs";
 import { projectOf, readCases } from "./read.mjs";
 
@@ -40,41 +41,30 @@ function differs(place, value, type) {
     return `${missing}${place} !== ${literal(value, type)}${zero}`;
 }
 
-// The parts of a text between commas that stand in no brackets.
-function partsOf(text) {
-    const parts = [];
-    let depth = 0, start = 0;
-    for (let i = 0; i <= text.length; i += 1) {
-        if (i === text.length || text[i] === "," && depth === 0) { parts.push(text.slice(start, i).trim()); start = i + 1; }
-        else if ("([{<".includes(text[i])) depth += 1;
-        else if (")]}>".includes(text[i]) && text[i - 1] !== "=") depth -= 1;
+// The declared types of the inputs and the result of the function with this name in one of these texts. The interface of the
+// compiler has no signatures, and the syntax of a declaration is that of TypeScript.
+function declared(texts, name) {
+    for (const text of texts) {
+        const file = ts.createSourceFile("case.ts", text, ts.ScriptTarget.Latest), written = node => node === undefined ? "" : node.getText(file);
+        const found = file.statements.find(row => ts.isFunctionDeclaration(row) && row.name?.text === name && row.body !== undefined);
+        if (found === undefined) continue;
+        const result = written(found.type), alias = file.statements.find(row => ts.isTypeAliasDeclaration(row) && row.name.text === result);
+        return { inputs: found.parameters.map(row => written(row.type)), result: alias === undefined ? result : written(alias.type) };
     }
-    return parts.filter(part => part !== "");
-}
-
-// The types of the inputs of a function, and that of its result if it is written.
-function header(text, name) {
-    const found = new RegExp(`function ${name}\\s*\\(`).exec(text);
-    if (found === null) return null;
-    const start = found.index + found[0].length;
-    let end = start;
-    for (let depth = 1; depth > 0; end += 1) depth += { "(": 1, ")": -1 }[text[end]] ?? 0;
-    const inputs = partsOf(text.slice(start, end - 1)).map(part => /^[^:=]*:\s*([^=]*)/.exec(part)?.[1].trim() ?? "");
-    const result = /^\s*:\s*([^{]*)/.exec(text.slice(end))?.[1].trim() ?? "";
-    const alias = /^\w+$/.test(result) ? new RegExp(`type ${result}\\s*=([^;]*);`).exec(text) : null;
-    return { inputs, result: alias?.[1].trim() ?? result };
+    throw new Error("no function " + name);
 }
 
 // A function that calls the case and compares, and a constant that asks for it.
 function check(types, { call, with: given = [], gives, throws }, index) {
     const use = `${call}(${given.map((value, i) => literal(value, types.inputs[i] ?? "")).join(", ")})`;
     const answer = "answer" + index, wrong = condition => `if (${condition}) throw new Error("wrong");`;
-    const body = throws !== undefined ? `let ${answer} = ""; try { ${use}; } catch (error) { ${answer} = error.message; } ${wrong(answer + " !== " + quoted(throws))}`
+    const body = throws !== undefined ? `let ${answer}: string | null = null; try { ${use}; } catch (error) { ${answer} = error.message; } ${wrong(`${answer} === null || ${answer} !== ${quoted(throws)}`)}`
         : gives === undefined ? use + ";" : `const ${answer} = ${use}; ${wrong(differs(answer, gives, types.result))}`;
     return `function check${index}(): boolean { ${body} return true; }\nconst checked${index}: boolean = check${index}();\n`;
 }
 
-// Why the compiler does not evaluate a call. Every call that it leaves out is of one of these cases or files.
+// Why the compiler does not evaluate a call. Every call that it leaves out is of one of these cases or files. An entry says that at
+// least one call of the case or file needs the reason. The other calls there run and are compared.
 const left = [
     ["It counts with an `Atomic`, which is only at run time.", [
         "failure/waiting:finalizer-gives-owner-away-1",
@@ -109,15 +99,21 @@ const left = [
 function evaluated(content) {
     const project = projectOf(content), [instance, module] = project.roots[0];
     const root = project.modules.find(row => row.instance === instance && row.module === module);
-    const checks = content.calls.map((row, index) => {
-        const types = project.modules.map(({ text }) => text === null ? null : header(text, row.call)).find(found => found !== null);
-        return check(types ?? { inputs: [], result: "" }, row, index);
-    });
+    const texts = project.modules.filter(row => row.text !== null).map(row => row.text);
+    const checks = content.calls.map((row, index) => check(declared(texts, row.call), row, index));
     const bytes = Buffer.from(root.text + "\n" + checks.join(""));
     const outcome = current.check({ ...project, modules: project.modules.map(row => row === root ? { ...row, bytes } : row) });
     if (outcome.accepted === undefined && outcome.refused === undefined) throw new Error(JSON.stringify(outcome));
     return (outcome.refused ?? []).map(({ code, start, end }) => ({ code, at: bytes.toString().slice(start, end) }));
 }
+
+test("a call is read from the declaration, and an error without a text is still an error", () => {
+    const source = "// function run(\nexport function run(): int32 { return 1; }\nexport function stop(): void { throw new Error(\"\"); }";
+    const of = (...calls) => evaluated({ source, library: true, calls }).map(({ code, at }) => code + " " + at);
+    assert.deepEqual(of({ call: "run", gives: 1 }, { call: "stop", throws: "" }), []);
+    assert.deepEqual(of({ call: "run", throws: "" }, { call: "run", gives: 2 }), ["CONST04 checked0", "CONST04 checked1"]);
+    assert.throws(() => of({ call: "missing", gives: 1 }), /no function missing/);
+});
 
 test("every call of a case has the same result in the compiler, or a reason why it is left out", async () => {
     const reasons = new Set(left.flatMap(([, names]) => names)), used = new Set(), wrong = [];
