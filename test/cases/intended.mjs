@@ -30,7 +30,6 @@ const value = "0.2.0 does not check the value if the place may not be written (h
 const applied = "0.2.0 refuses the generic body for every type. Only an application with an origin is refused (high-level design, section 11).";
 const parameter = "0.2.0 relates the name of a parameter of an arrow. It is the whole parameter (low-level design 06, section 10).";
 const language = "0.2.0 has the names of the language only by import, and passes them on as names of a module (low-level design 13, section 6).";
-const library = "0.2.0 reports LINK01 for every module that is missing. The name of a library has a finding of its own (low-level design 13).";
 const namespaces = "0.2.0 does not know `import * as` and imports without `.js` (low-level design 13).";
 const texts = "0.2.0 has no operations of a text (low-level design 18, section 1).";
 const slices = "0.2.0 has no `Slice` (low-level design 17, section 2).";
@@ -43,8 +42,11 @@ const left = "0.2.0 accepts it. The test of a union ends the duty only for the c
 const tasks = "0.2.0 has no `main` that gives a task (low-level design 15).";
 const result = "0.2.0 has no `main` that gives a task, and names only the kind of the result in ENTRY02 (low-level design 15).";
 const indexes = "0.2.0 has no `Indexed` (low-level design 15, section 1).";
-const inferred = "0.2.0 needs a written result for an arrow without an expected type. The body gives it (low-level design 20, section 8).";
 const unknowns = "0.2.0 has no `Unknown` (low-level design 15, section 6).";
+const rounds = "0.2.0 does not look at the body of an arrow for a type parameter. The arrows of a call are checked in rounds, before the numbers get their default types (low-level design 20, section 9).";
+const generic = applied + " And 0.2.0 does not look at the body of an arrow for a type parameter (low-level design 20, section 9).";
+const points = "0.2.0 has no token `...` and reports its first point (high-level design, section 11).";
+const heads = "0.2.0 also reports what follows a broken name in the head of a function (high-level design, section 11).";
 const nested = "0.2.0 ends such classes with the work. The number of instances has a ceiling of its own (high-level design, section 11).";
 const contextual = "closures/contextual-calls:";
 const waiting = "concurrency/waiting:";
@@ -235,9 +237,6 @@ export const intended = new Map([
     ...["a-method-of-an-interface", "a-function-value"].map(name => ["concurrency/one-thread:" + name,
         "0.2.0 relates the use in the arrow. The related place is the declaration of what is lent (high-level design, section 11)."]),
     ["concurrency/one-thread:an-unknown-value", unknowns],
-    ...["closures/arrow-context:missing-invalid-arrow-context-never-1", "closures/contextual-calls:arrow-waits-5",
-        "concurrency/async-arrows:nothing-says-it", "ownership/idle-owners:an-arrow-that-can-change-it",
-        "syntax/names:call-of-name-4"].map(name => [name, inferred]),
     ...["loan-inside-input-1", "loan-inside-input-2"].map(name => [threads + name,
         "0.2.0 reports SUSPEND03. The body keeps the input, and the place is its declaration (low-level design 09, section 9)."]),
     ["loans/absent-arms:arm-of-choice-1", hooks],
@@ -310,13 +309,24 @@ export const intended = new Map([
     ["concurrency/async-arrows:without-async", once],
     ...["a-task-of-an-interface-value", "a-task-of-an-open-type"].map(name => ["concurrency/async-generators:" + name, waits]),
     ["modules/modules:only-logical-package-inventory-can-3", "0.2.0 refuses an import that ends in `.ts` (low-level design 13)."],
-    ...["only-logical-package-inventory-can-4", "only-logical-package-inventory-can-5", "unmapped-module"]
-        .map(name => ["modules/modules:" + name, library]),
     ...["functions-constants-classes", "three-endings", "types-only", "a-local-name-hides-the-module", "behind-another-module",
         "a-missing-function", "a-missing-type", "not-exported", "the-module-alone"].map(name => ["modules/namespaces:" + name, namespaces]),
     ...["async-main", "async-main-without-await", "main-that-passes-a-task-on", "name-for-the-task", "name-for-the-value"]
         .map(name => ["modules/entries:" + name, tasks]),
     ["patterns/members:replace-a-text", texts],
+    ["closures/inferred-results:the-name-of-a-loan", slices],
+    ["closures/inferred-results:one-round-gives-the-input-of-the-next", copyable],
+    ["results/calls:a-method-of-a-generic-class", copyable],
+    ["closures/contextual-calls:arrow-waits-5", rounds],
+    ...["a-body-comes-before-the-default-of-a-number", "two-bodies-disagree", "a-body-without-a-value", "the-whole-arrow-is-the-evidence",
+        "the-bodies-of-a-round-are-all-checked", "arrows-inside-arrows"].map(name => ["closures/inferred-results:" + name, rounds]),
+    ...["a-default-gives-the-input", "a-finding-of-the-body-is-reported-once", "a-body-decides-between-two-functions",
+        "a-parameter-that-can-be-null", "arrows-inside-arrows-of-two-functions", "inside-the-same-function"]
+        .map(name => ["closures/inferred-results:" + name, generic]),
+    ...["an-argument-calls-a-later-function", "a-later-function-is-the-argument", "an-arrow-chooses-with-a-later-function"]
+        .map(name => ["results/calls:" + name, generic]),
+    ["functions/parameters:illicit-parameter-root-forms-cannot-7", points],
+    ...[4, 6].map(number => ["modules/names:escaped-punctuation-incomplete-escapes-cannot-" + number, heads]),
     ...["a-class-around-a-class-with-little-work", "a-union-in-each-class"].map(name => ["limits/instances:" + name, nested]),
     ...["other-types-of-the-language", "a-slice-has-no-size", "a-function-with-another-type",
         "an-element-that-is-owned", "the-same-one-twice", "without-an-argument"]
