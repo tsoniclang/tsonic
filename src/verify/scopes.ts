@@ -16,7 +16,7 @@ import { dutyNothing } from "./evidence.js";
 import type { Subject, SubjectId, Subjects } from "./subjects.js";
 
 // The slot that an operation writes as a whole.
-function filled(body: Body, id: Id<OperationRow>): SlotId | null {
+export function filled(body: Body, id: Id<OperationRow>): SlotId | null {
     const operation = body.rows.operations.at(id).operation;
     const result = resultOf(operation);
     if (result !== null || !is<Write>(operation)) return result;

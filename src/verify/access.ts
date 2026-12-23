@@ -6,8 +6,8 @@ import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
 import type { Constant } from "../core/constant.js";
 import type { OperationId, OperationRow } from "../core/operation.js";
-import { ArmStep, ElementStep, FieldStep, type Place, type PlaceId, type Step, stepType, TargetStep } from "../core/place.js";
-import { Slot, type SlotId } from "../core/slot.js";
+import { ArmStep, ElementStep, FieldStep, PayloadStep, type Place, type PlaceId, type Step, stepType, TargetStep } from "../core/place.js";
+import { InputSlot, Slot, type SlotId } from "../core/slot.js";
 import type { Facts } from "../flow/facts.js";
 import type { Region, RegionId } from "../flow/regions.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type origins, type uint32 } from "../platform/core.js";
@@ -71,6 +71,12 @@ export class Ledger {
     // The region of the loan that an operation has broken in a cell, and what made the loan of a region in a cell.
     private cuts: PairIndex;
     private makers: PairIndex;
+    // One for each slot with a guard, and the guards whose mutex the current operation has changed.
+    private guards: Uint32Vector;
+    private holders: IdList<Slot>;
+    unlocked: IdList<Slot>;
+    // The slots that can hold a loan.
+    private lenders: IdList<Slot>;
     // The operation that is being looked at. A scope that ends before it in the text is over.
     private now: uint32;
     // What the current operation has cost.
@@ -89,9 +95,20 @@ export class Ledger {
         this.listed = new Uint32Vector(0xffff_ffff);
         this.cuts = new PairIndex();
         this.makers = new PairIndex();
+        this.guards = new Uint32Vector(body.rows.slots.count());
+        this.holders = new IdList<Slot>();
+        this.unlocked = new IdList<Slot>();
+        this.lenders = new IdList<Slot>();
         this.now = 0;
         this.work = 0;
-        for (let slot: uint32 = 0; slot < body.rows.slots.count(); slot += 1) appendRow(this.dependents, new Uint32Vector(0xffff_ffff));
+        for (let position: uint32 = 0; position < body.rows.slots.count(); position += 1) {
+            const slot: Slot = body.rows.slots.at(new Id<Slot>(position));
+            const guard = slot.content.owned() && evidence.guard(slot.type);
+            appendRow(this.dependents, new Uint32Vector(0xffff_ffff));
+            this.guards.append(guard ? 1 : 0);
+            if (guard) this.holders.append(new Id<Slot>(position));
+            if (!slot.content.owned() || evidence.loanCount(slot.type) !== 0) this.lenders.append(new Id<Slot>(position));
+        }
     }
 
     rootOf(region: RegionId): SlotId { return new Id<Slot>(this.storage.regions.at(region).root); }
@@ -99,6 +116,7 @@ export class Ledger {
     begin(this: mut<Ledger>, operation: OperationId): void {
         this.now = operation.position;
         this.work = 0;
+        this.unlocked.clear();
     }
 
     // Without a row a cell has what the caller has put there, or nothing.
@@ -178,6 +196,8 @@ export class Ledger {
             content = this.evidence.field(reach.type, step.position).content;
             if (this.evidence.reference(reach.type)) reach.persists = true;
         }
+        // Another owner, or another task, can read what is inside.
+        if (is<PayloadStep>(step)) reach.persists = true;
         const direct = reach.direct();
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             const end = rowAt(reach.ends, position);
@@ -254,11 +274,71 @@ export class Ledger {
             // A change inside of a held place does not touch it.
             if (entry.pins && this.storage.regions.at(at.region).depth > this.storage.regions.at(entry.region).depth) continue;
             if (!this.storage.regions.overlaps(entry.region, at.region) && !(whole && this.passes(entry, at.region))) continue;
+            const root = this.rootOf(cell);
+            if (this.guards.at(root.position) !== 0) {
+                this.unlocked.append(root);
+                return;
+            }
             held.set(cell, this.supports.brokenBy(support, new Id<OperationRow>(this.now)));
             this.cuts.insert(cell.position, this.now, entry.region.position);
             this.list(cell);
             return;
         }
+    }
+
+    // Whether everything that the loan depends on came inside of an owned input. The frame of the body does not matter to it.
+    private carried(support: SupportId): boolean {
+        for (let position: uint32 = 0; position < this.supports.entryCount(support); position += 1) {
+            const region = this.supports.entryAt(support, position).region;
+            const slot: Slot = this.body.rows.slots.at(this.rootOf(region));
+            if (!is<InputSlot>(slot.role) || !slot.content.owned() || !this.storage.behind(region)) return false;
+        }
+        return true;
+    }
+
+    // The frame of a body that waits can move to another place. That breaks every loan of something in it, and every loan that
+    // came with a parameter.
+    suspend(this: mut<Ledger>, held: mut<Lending>): void {
+        for (let position: uint32 = 0; position < this.lenders.count(); position += 1) {
+            const slot = this.lenders.at(position);
+            const end = this.scopes.end(this.body.rows.slots.at(slot).scope);
+            this.work += 1;
+            if (end !== null && end.position < this.now) continue;
+            this.storage.ofSlot(slot);
+            for (let next: uint32 = 0; next < this.storage.cellCount(slot.position); next += 1) {
+                const cell = this.storage.cellAt(slot.position, next);
+                const support = this.supportOf(held, cell);
+                this.work += 1 + this.supports.entryCount(support);
+                if (this.supports.at(support).broken() || this.carried(support)) continue;
+                const cut = this.supports.brokenBy(support, new Id<OperationRow>(this.now));
+                this.store(held, cell, cut);
+                this.list(cell);
+            }
+        }
+    }
+
+    // The guard that surely holds the lock already which this one takes. Null if there is none, or if it is not sure.
+    locked(this: mut<Ledger>, held: Lending, taken: SlotId): SlotId | null {
+        const region = this.mutex(held, taken);
+        if (region === null || this.guards.at(taken.position) === 0) return null;
+        for (let position: uint32 = 0; position < this.holders.count(); position += 1) {
+            const other = this.holders.at(position);
+            this.work += 1;
+            if (other.same(taken)) continue;
+            const same = this.mutex(held, other);
+            if (same !== null && same.same(region)) return other;
+        }
+        return null;
+    }
+
+    // The one mutex that a guard has locked.
+    private mutex(this: mut<Ledger>, held: Lending, guard: SlotId): RegionId | null {
+        const cells = this.storage.ofSlot(guard);
+        if (cells.count() !== 1) return null;
+        const support = this.supportOf(held, cells.at(0));
+        if (this.supports.entryCount(support) !== 1) return null;
+        const region = this.supports.entryAt(support, 0).region;
+        return this.storage.exact(region) ? region : null;
     }
 
     // One arm of a choice stores its loan in the cell. The arm can be a choice again: `source` is its cell.

@@ -193,7 +193,7 @@ The `released` edge describes this. An operation has one if control continues no
 | Releases | State at the edge |
 | --- | --- |
 | at the end of a scope, on its `completed` edge | the scope is gone. The scopes around it have an exit for `(operation, released)`. |
-| of a `Leave` | all scopes that it leaves are gone. The scopes around its destination have an exit. |
+| of a `Leave` | all scopes that it leaves are gone. The scopes around its destination have an exit. For a return, the root scope has one that releases only the result, because nobody gets it. It runs after the list of the `left` edge. |
 | of the previous value of a `Write` | the new value is stored. The scope of the operation and those around it have an exit. |
 
 If the last operation of a scope is a `Write` whose own releases can fail as well, the exit of that scope is for the first of the two points. For the scopes around it the lists are equal. A failure that is already on its way needs no edge: the lists of its `failed` edge stay valid, and the new error takes the place of the old one.
@@ -208,7 +208,7 @@ A release can fail if the cleanup of its type reaches a task, a sequence, a func
 - A `break` or `continue` ends the close only if the destination is outside the finalizer that is running because of the close. The change takes effect on arrival after the loop or at its step. A release that fails on the way still belongs to the close. Handlers work normally after arrival. Verify rejects any reachable further suspension (CLOSE01), including one reached through a loop back edge.
 - The `failed` and the `closed` edge of one operation have the same list in every scope that both leave, because in both cases the operation has taken its inputs and given no result.
 
-        try { using child = start(); await other(); } catch (error) { note(1); }
+        try { const child = start(); await other(); } catch (error) { note(1); }
         await last();      // not reached while closing, also if closing `child` fails
 
 In this example the `break` exits the inner finalizer and its loop. Execution remains in the outer finalizer that is unwinding the suspension. Its error bypasses the handler, so the second wait cannot run during close.

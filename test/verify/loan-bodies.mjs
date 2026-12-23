@@ -41,7 +41,7 @@ const signatures = {
 export function describeLoans(client) {
     const types = client.createTypes();
     for (const { duty, array = false, fields } of loanTypes) {
-        client.addType(types, duty, array);
+        client.addType(types, duty, array, "");
         for (const [type, content] of fields) client.addField(types, type, content);
     }
     for (const [instance, rows] of Object.entries(promises)) for (const row of rows) client.addPromise(types, Number(instance), ...row);

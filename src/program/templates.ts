@@ -14,6 +14,7 @@ import { type borrow, Error, move, type mut, type uint32 } from "../platform/cor
 import { appendRow, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
 import { Demands } from "../verify/demands.js";
+import { Threads } from "../verify/threads.js";
 import { Demand } from "./demand.js";
 import { Groups } from "./groups.js";
 import { Expansion, Shared } from "./instantiate.js";
@@ -122,10 +123,11 @@ class Proof {
         if (effects === null) return false;
         const groups = new Groups(facts, effects);
         let demands = new Demands();
+        let threads = new Threads();
         for (let i: uint32 = 0; i < work.roots.count(); i += 1) {
             const open = work.pending.take(work.roots.at(i).position);
             if (open === null) continue;
-            const code = groups.check(move(open), constants, demands, reports);
+            const code = groups.check(move(open), constants, demands, threads, reports);
             if (reports.stopped()) return false;
             if (code === null || reports.hasErrors()) continue;
             const range = work.ranges.at(new Id<Range>(i));

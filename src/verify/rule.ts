@@ -16,6 +16,9 @@ export interface Rule<K, V> {
     give(this: mut<this>, facts: mut<Facts<K, V>>, operation: OperationId, reports: mut<Reports>): boolean;
     // Control goes out of the scope by this edge. That does not change the state.
     leave(this: mut<this>, facts: Facts<K, V>, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean;
+    // Whether one of the releases that belong to the last `leave` of the scope can fail, or without a scope one that the
+    // operation has done before it stored.
+    spills(scope: ScopeId | null, operation: OperationId): boolean;
     // Control goes on outside the scope because of this operation, so the slots of the scope hold nothing any more.
     forget(this: mut<this>, facts: mut<Facts<K, V>>, scope: ScopeId, operation: OperationId, reports: mut<Reports>): boolean;
     // What to record from now on.

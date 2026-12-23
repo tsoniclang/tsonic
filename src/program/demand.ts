@@ -1,6 +1,7 @@
 import { PairIndex } from "../base/pair-index.js";
 import { Table } from "../base/table.js";
 import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
 import { type InstanceId, InstanceKey } from "../core/key.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Keys } from "../instances/keys.js";
@@ -15,16 +16,18 @@ import type { Span } from "../source/span.js";
 import { Call } from "../syntax/expression.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import { kindCallable, kindNominal } from "../types/domains.js";
-import { noArguments, ParameterList, type TypeId } from "../types/type-rows.js";
+import { noArguments, ParameterList, type TypeId, type TypeRow } from "../types/type-rows.js";
 import type { TypedBody, TypedRows } from "../typing/body.js";
 import { Building, DirectCall, FunctionReference, type TypedExpression } from "../typing/expressions.js";
 import type { Local } from "../typing/locals.js";
 import { declaredOwner, Selected } from "../typing/targets.js";
 import { Conversion } from "../instances/template.js";
 import { signature } from "./applications.js";
+import { Externals } from "./externals.js";
 import { Layouts } from "./layouts.js";
 import type { ProgramRows } from "./program.js";
 import { Promises } from "./promises.js";
+import { reliedMethods, Reliances } from "./reliances.js";
 
 function selectedKey(target: Selected): InstanceKey {
     return new InstanceKey(target.declaration, target.owner, target.actuals);
@@ -35,6 +38,11 @@ export class Demand {
     readonly bindings: borrow<Bindings, bindings>;
     layouts: origins<Layouts, bindings>;
     promises: Promises;
+    externals: Externals;
+    reliances: Reliances;
+    // The types whose methods must not depend on their thread, and how many of them have been asked for their methods.
+    private relied: IdList<TypeRow>;
+    private asked: uint32;
     private readonly symbolic: boolean;
     private receivers: PairIndex;
     private methods: PairIndex;
@@ -51,6 +59,10 @@ export class Demand {
         this.bindings = bindings;
         this.layouts = new Layouts(bindings);
         this.promises = new Promises();
+        this.externals = new Externals();
+        this.reliances = new Reliances();
+        this.relied = new IdList<TypeRow>();
+        this.asked = 0;
         this.receivers = new PairIndex();
         this.methods = new PairIndex();
         this.keys = new Keys();
@@ -209,6 +221,26 @@ export class Demand {
         return true;
     }
 
+    // A value of the type can go to another thread, if the type allows it. False if the work is refused.
+    reliable(this: mut<Demand>, headers: Headers, type: TypeId, site: Span, reports: mut<Reports>): boolean {
+        if (this.reliances.known(type)) return true;
+        if (!this.reliances.include(this.bindings, headers, type, site, reports)) return false;
+        if (this.reliances.sendable(type)) this.relied.append(type);
+        return true;
+    }
+
+    // Requests the methods of the types that were noted since the last call. Nobody has to call them.
+    rely(this: mut<Demand>, headers: Headers, reports: mut<Reports>): boolean {
+        while (this.asked < this.relied.count()) {
+            const methods = reliedMethods(this.bindings, headers, this.layouts, this.relied.at(this.asked));
+            this.asked += 1;
+            for (let position: uint32 = 0; position < rowCount(methods); position += 1) {
+                if (this.reserve(rowAt(methods, position), reports) === null) return false;
+            }
+        }
+        return true;
+    }
+
     publish(headers: Headers, rows: mut<ProgramRows>): void {
         for (let i: uint32 = 0; i < this.layouts.count(); i += 1) {
             const type = this.layouts.at(i);
@@ -220,7 +252,7 @@ export class Demand {
 
     instance(target: Selected): InstanceId { return this.required(selectedKey(target)); }
 
-    private required(key: InstanceKey): InstanceId {
+    required(key: InstanceKey): InstanceId {
         const instance = this.keys.lookup(key);
         if (instance === null) throw new Error("Call was not reserved");
         return instance;

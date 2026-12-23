@@ -11,6 +11,7 @@ import { type Demands, ownerOf } from "../verify/demands.js";
 import type { Effects } from "../verify/effects.js";
 import { Handover } from "../verify/handover.js";
 import { convert } from "../verify/retention.js";
+import type { Threads } from "../verify/threads.js";
 import { verify } from "../verify/verify.js";
 import type { Facts, Group } from "./pending.js";
 import { BodyEvidence } from "./sites.js";
@@ -26,14 +27,15 @@ export class Groups {
     }
 
     // Null after a finding or if the work is refused.
-    check(input: owned<Group>, constants: Arena<Constant>, demands: mut<Demands>, reports: mut<Reports>): GroupCode | null {
+    check(input: owned<Group>, constants: Arena<Constant>, demands: mut<Demands>, threads: mut<Threads>,
+        reports: mut<Reports>): GroupCode | null {
         let group = move(input);
         const count = rowCount(group.bodies);
         let codes = createList<Verified>();
         for (let i = count; i > 0; i -= 1) {
             const id: BodyId = i === 1 ? group.instance : new Id<ClosureKey>(group.first + i - 2);
             const evidence = new BodyEvidence(constants, this.facts.demand, this.facts.headers, id);
-            let handover = new Handover(ownerOf(id), demands);
+            let handover = new Handover(ownerOf(id), demands, threads);
             const code = verify(popRow(group.bodies), this.effects, evidence, handover, reports);
             if (reports.stopped()) return null;
             if (code !== null) appendRow(codes, move(code));

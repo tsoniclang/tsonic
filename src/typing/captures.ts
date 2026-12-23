@@ -15,7 +15,7 @@ import { kindNominal, kindUnion } from "../types/domains.js";
 import { mutablePassing, ownedPassing, PassingMode, readPassing, type TypeId } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
 import { signature } from "./arrows.js";
-import { startReader } from "./callables.js";
+import { emptied, startReader } from "./callables.js";
 import { BodyResult, type TypedRows } from "./body.js";
 import { type Bodies, Context, Unit } from "./context.js";
 import { openArrow } from "./enclosing.js";
@@ -255,7 +255,7 @@ export class ArrowSite implements ImplicitlyCopyable {
             if (use.access.mutable()) context.flow.exclusive(outer, place, site, reports);
             return new CapturedPlace(place, use.access, use.region);
         }
-        context.flow.invalidate(outer, place, site, reports);
+        emptied(context, outer, place, site, reports);
         const taken = outer.expression(value.node, value.type, new Transfer(place, true));
         return new CapturedPlace(taken, ownedPassing, use.region);
     }

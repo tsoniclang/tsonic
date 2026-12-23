@@ -14,6 +14,7 @@ import { Routine } from "../syntax/declaration.js";
 import type { Selected } from "../typing/targets.js";
 import type { Effects } from "../verify/effects.js";
 import { Demands } from "../verify/demands.js";
+import { Threads } from "../verify/threads.js";
 import { publish, publishClosure } from "./declarations.js";
 import { Demand } from "./demand.js";
 import { Groups } from "./groups.js";
@@ -72,7 +73,8 @@ export class Bodies {
     verifyRequests(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, rows: mut<ProgramRows>,
         reports: mut<Reports>): boolean {
         this.templates.retain(true);
-        if (!this.publish(headers, demand, rows, reports) || !demand.contracts(headers, reports)) return false;
+        if (!this.publish(headers, demand, rows, reports)) return false;
+        if (!this.complete(headers, demand, reports) || !demand.contracts(headers, reports)) return false;
         this.templates.retain(false);
         this.finish(demand.bindings, headers, demand, rows, reports);
         this.pending = new Pending();
@@ -95,8 +97,16 @@ export class Bodies {
             if (headers.bodyResult(id) === null || this.templates.has(id)) continue;
             if (demand.reserveDefinition(headers, id, reports) === null) return false;
         }
+        return this.complete(headers, demand, reports);
+    }
+
+    // A method can bring new types, and those have methods too. Their rows stay outside the published prefix.
+    private complete(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, reports: mut<Reports>): boolean {
         let constants = new Arena<Constant>();
-        if (!this.drain(headers, demand, constants, reports)) return false;
+        while (true) {
+            if (!this.drain(headers, demand, constants, reports) || !demand.rely(headers, reports)) return false;
+            if (this.pending.count() === demand.count()) break;
+        }
         this.hidden = move(constants);
         return true;
     }
@@ -108,18 +118,19 @@ export class Bodies {
         if (effects === null) return;
         const groups = new Groups(facts, effects);
         let demands = new Demands();
+        let threads = new Threads();
         for (let i: uint32 = 0; i < demand.count(); i += 1) {
             const open = this.pending.take(i);
             if (open === null) continue;
             const published = i < this.pending.published;
-            const code = groups.check(move(open), published ? rows.constants : this.hidden, demands, reports);
+            const code = groups.check(move(open), published ? rows.constants : this.hidden, demands, threads, reports);
             if (reports.stopped()) return;
             if (code === null || !published || reports.hasErrors()) continue;
             const target = demand.selected(i);
             deliver(bindings, facts, target, move(code), rows);
         }
         groups.convert(rows.constants, demands);
-        if (this.hooks(bindings, demand, effects, reports)) demands.solve(reports);
+        if (this.hooks(bindings, demand, effects, reports) && demands.solve(reports)) threads.solve(reports);
     }
 
     // A cleanup method lets no error out. Nobody could catch it.
@@ -127,7 +138,7 @@ export class Bodies {
         const syntax = bindings.syntax();
         for (let i: uint32 = 0; i < demand.count(); i += 1) {
             const id = demand.at(i);
-            if (!demand.layouts.hooked(id) || !effects.fails(new Id<InstanceKey>(i))) continue;
+            if (!demand.layouts.hooked(id) || !effects.written(effects.row(new Id<InstanceKey>(i)))) continue;
             const node = bindings.definition(id);
             const data = syntax.production(node);
             if (!is<Routine>(data) || data.body === null) throw new Error("Expected the block of a cleanup method");

@@ -31,6 +31,7 @@ import { solve, Summaries } from "../../src/verify/effects.js";
 import { scan } from "../../src/verify/scan.js";
 import { Handover } from "../../src/verify/handover.js";
 import { Demands, instanceOwner } from "../../src/verify/demands.js";
+import { Threads } from "../../src/verify/threads.js";
 import { verify } from "../../src/verify/verify.js";
 
 // Check a single body with the declared completion of its direct callees.
@@ -48,13 +49,14 @@ function verified(context: mut<Context>, body: TypedBody, demand: mut<Demand>, r
     for (let i: uint32 = 0; i < count; i += 1) {
         const result = context.headers.bodyResult(demand.at(i));
         if (result === null) throw new Error("Missing result");
-        summaries.declare(!context.headers.types().kind(result).same(kindNever));
+        summaries.declare(!context.headers.types().kind(result).same(kindNever), false);
     }
     const evidence = new BodyEvidence(constants, demand, context.headers, instance);
     if (!scan(summaries, instance, lowered, evidence, reports)) throw new Error("Stopped collecting effects");
     const effects = solve(move(summaries));
     let demands = new Demands();
-    let handover = new Handover(instanceOwner(instance), demands);
+    let threads = new Threads();
+    let handover = new Handover(instanceOwner(instance), demands, threads);
     const checked = verify(move(lowered), effects, evidence, handover, reports);
     if (reports.stopped()) throw new Error("Stopped during verification");
     return checked !== null;

@@ -100,11 +100,12 @@ export class Pending {
         const demand: borrow<Demand> = facts.demand;
         let summaries = new Summaries(demand.count());
         for (let i: uint32 = 0; i < demand.count(); i += 1) {
-            summaries.declare(!types.kind(demand.selected(i).header.bodyResult).same(kindNever));
+            const own = new BodyEvidence(constants, demand, facts.headers, new Id<InstanceKey>(i));
+            summaries.declare(!types.kind(demand.selected(i).header.bodyResult).same(kindNever), own.suspends());
         }
         for (let i: uint32 = 0; i < demand.arrows.count(); i += 1) {
             const type = demand.arrows.type(new Id<ClosureKey>(i));
-            summaries.declare(!types.kind(types.resultType(type)).same(kindNever));
+            summaries.declare(!types.kind(types.resultType(type)).same(kindNever), false);
         }
         for (let i: uint32 = 0; i < demand.count(); i += 1) {
             const own: borrow<Arena<Constant>> = i < this.published ? constants : hidden;

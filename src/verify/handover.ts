@@ -18,6 +18,7 @@ import { captureNumber, closureOwner, type DemandId, type Demands, type Owner, o
     partLoan } from "./demands.js";
 import { Misuse } from "./journal.js";
 import type { SupportId } from "./supports.js";
+import type { Threads } from "./threads.js";
 
 // A region that a function gets, and which part of its input that is.
 class Exposed implements ImplicitlyCopyable {
@@ -95,15 +96,17 @@ class Exposure {
 export class Handover {
     readonly owner: Owner;
     demands: mut<Demands, demands>;
+    threads: mut<Threads, threads>;
     // The findings that are recorded already, by the called share and the operation.
     private refused: PairIndex;
     private kept: PairIndex;
     // False in a walk that only gives facts.
     active: boolean;
 
-    constructor(owner: Owner, demands: mut<Demands>) {
+    constructor(owner: Owner, demands: mut<Demands>, threads: mut<Threads>) {
         this.owner = owner;
         this.demands = demands;
+        this.threads = threads;
         this.refused = new PairIndex();
         this.kept = new PairIndex();
         this.active = true;

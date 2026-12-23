@@ -1,10 +1,45 @@
 import { Uint32Vector } from "../base/uint32-vector.js";
-import type { Edge } from "../core/edge.js";
+import type { Body } from "../core/body.js";
+import { type Exit, Leave, ThrowExit } from "../core/control.js";
+import { Edge, wayClosed, wayFailed, wayLeft, wayReleased } from "../core/edge.js";
+import type { OperationId } from "../core/operation.js";
 import type { SlotId } from "../core/slot.js";
 import type { Delta } from "../flow/deltas.js";
-import { type borrow, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { Recording } from "./recording.js";
+
+// An edge on its way out.
+export class Passage implements ImplicitlyCopyable {
+    readonly edge: Edge;
+    // How the source leaves. Null for an error, and if the body is closed.
+    readonly exit: Exit | null;
+    readonly failing: boolean;
+    // The body cannot go on, so no handler gets the error. The arrival at a loop ends this.
+    readonly closing: boolean;
+
+    constructor(edge: Edge, exit: Exit | null, closing: boolean) {
+        this.edge = edge;
+        this.exit = exit;
+        this.failing = edge.way.same(wayFailed) || edge.way.same(wayReleased) || is<ThrowExit>(exit);
+        this.closing = closing;
+    }
+
+    // Whether an error of a release makes another edge.
+    whole(): boolean { return !this.failing && !this.edge.way.same(wayClosed); }
+}
+
+export function passage(body: Body, edge: Edge, closing: boolean): Passage {
+    if (!edge.way.same(wayLeft)) return new Passage(edge, null, closing || edge.way.same(wayClosed));
+    const operation = body.rows.operations.at(edge.operation).operation;
+    if (!is<Leave>(operation)) throw new Error("Only a leave has this edge");
+    return new Passage(edge, operation.exit, closing);
+}
+
+// A release that follows the operation has failed.
+export function released(operation: OperationId, closing: boolean): Passage {
+    return new Passage(new Edge(operation, wayReleased), null, closing);
+}
 
 // An edge at a protected region.
 export class Departing implements ImplicitlyCopyable {
@@ -13,13 +48,16 @@ export class Departing implements ImplicitlyCopyable {
     // Where the error or the result waits.
     readonly slot: SlotId | null;
     readonly failing: boolean;
+    // The body is being closed.
+    readonly closing: boolean;
     // For a finalizer. Otherwise it has come to the handler.
     readonly waits: boolean;
 
-    constructor(edge: Edge | null, slot: SlotId | null, failing: boolean, waits: boolean) {
+    constructor(edge: Edge | null, slot: SlotId | null, failing: boolean, closing: boolean, waits: boolean) {
         this.edge = edge;
         this.slot = slot;
         this.failing = failing;
+        this.closing = closing;
         this.waits = waits;
     }
 }
@@ -42,7 +80,8 @@ export class Wait<K, V> {
     }
 
     joins(other: Wait<K, V>): boolean {
-        return this.departing.failing === other.departing.failing && this.state.same(other.state);
+        return this.departing.failing === other.departing.failing && this.departing.closing === other.departing.closing
+            && this.state.same(other.state);
     }
 }
 
@@ -52,12 +91,15 @@ export class Waiting<K, V> {
     // The last member of each group, and one more than the member before each one.
     private lasts: Uint32Vector;
     private links: Uint32Vector;
+    // The body is being closed on one of the edges.
+    closing: boolean;
     work: uint32;
 
     constructor() {
         this.waits = createList<Wait<K, V>>();
         this.lasts = new Uint32Vector(0xffff_ffff);
         this.links = new Uint32Vector(0xffff_ffff);
+        this.closing = false;
         this.work = 0;
     }
 
@@ -82,6 +124,7 @@ export class Waiting<K, V> {
     add(this: mut<Waiting<K, V>>, wait: owned<Wait<K, V>>): void {
         const position = rowCount(this.waits);
         const group = this.groupOf(wait);
+        if (wait.departing.closing) this.closing = true;
         appendRow(this.waits, move(wait));
         this.links.append(group === null ? 0 : this.lasts.at(group) + 1);
         if (group === null) this.lasts.append(position);

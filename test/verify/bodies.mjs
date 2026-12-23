@@ -9,7 +9,7 @@ export const failure = types.length - 1;
 export function describe(client) {
     const result = client.createTypes();
     for (const { duty, fields } of types) {
-        client.addType(result, duty, false);
+        client.addType(result, duty, false, "");
         for (const field of fields) client.addField(result, field, "owned");
     }
     return result;
@@ -78,6 +78,12 @@ export function build(client, known, body) {
             const first = block(row.body), handler = row.handler ? block(row.handler) + 1 : 0, last = row.finalizer ? block(row.finalizer) + 1 : 0;
             client.protect(draft, first, (row.error ?? -1) + 1, handler, (row.pending ?? -1) + 1, last);
         },
+        outside: row => { inputs(row.inputs); client.callExternal(draft, row.to ?? null, row.external); },
+        lock: row => { inputs(row.inputs); client.callBuiltIn(draft, row.to, true); },
+        share: row => { inputs(row.inputs); client.callBuiltIn(draft, row.to, false); },
+        start: () => client.starts(draft),
+        yield: row => client.yields(draft, row.value),
+        await: row => client.awaits(draft, row.to ?? null, row.task),
         return: () => client.leaveReturn(draft),
         break: row => client.leaveBreak(draft, row.mark),
         continue: row => client.leaveContinue(draft, row.mark),

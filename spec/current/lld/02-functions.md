@@ -104,7 +104,7 @@ Lower a conditional value to a choice whose reachable arms each install the same
 
 ## 5. Verification
 
-The input is a finished `Body`, the output a `Verified`. Verify knows no syntax and no typed body. Its files are listed above; liveness and the walk against control come with the first rule that needs them, in part 9.
+The input is a finished `Body`, the output a `Verified`. Verify knows no syntax and no typed body. Its files are listed above. There is no walk against control: [part 9](09-concurrency.md#5-what-lives-across-a-suspension) finds what lives across a suspension at the use.
 
 **Interface.** The caller works through all bodies three times:
 

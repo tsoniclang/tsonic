@@ -310,7 +310,7 @@ A capture of a closure is an input of its body. A function value and an interfac
     @drop end(this: mut<R>): void { reset(this); }      // DROP03 at `this`
     function reset(r: mut<R>): void { r = new R(); }
 
-**Suspension** needs to know which places live across it. This is the first question about later uses, so `verify/backward` and `verify/liveness` come with part 9.
+**Suspension** needs to know which places live across it. [Part 9](09-concurrency.md#5-what-lives-across-a-suspension) finds them while it goes forward, at the use.
 
 ## 6. Tests
 

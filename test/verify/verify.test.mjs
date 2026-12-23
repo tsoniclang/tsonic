@@ -15,7 +15,7 @@ before(async () => {
 // Instances are { fails, completes }. A body that throws makes one fail.
 function effectsOf(instances) {
     const summaries = client.createSummaries(instances.length);
-    for (const { completes } of instances) client.declare(summaries, completes);
+    for (const { completes } of instances) client.declare(summaries, completes, false);
     instances.forEach(({ fails }, instance) => {
         const operations = [{ kind: "set", to: 0 }];
         if (fails) operations.push({ kind: "throw", error: 0 });
@@ -210,8 +210,8 @@ test("failure goes from callee to caller through recursion, and not from calls t
         [call(4)], [{ kind: "fixed", test: false, yes: [call(3)], no: [] }], [{ kind: "return" }, call(3)], [call(8), call(3)], [],
     ];
     const summaries = client.createSummaries(bodies.length);
-    bodies.forEach((_, instance) => client.declare(summaries, instance !== 8));
-    bodies.forEach((operations, instance) => client.scanBody(summaries, instance, build(client, known, { slots: [temporary], operations })));
+    bodies.forEach((_, instance) => client.declare(summaries, instance !== 8, false));
+    bodies.forEach((operations, instance) => client.scanBody(summaries, instance, build(client, known, { slots: [temporary], operations }), known));
     const effects = client.solveAll(summaries);
     assert.deepEqual(bodies.map((_, instance) => client.instanceFails(effects, instance)), [true, true, true, true, false, false, false, false, false]);
 });
@@ -463,8 +463,8 @@ test("an error that a handler catches does not leave the function", () => {
         it => [it.guard({ body: [it.fail(0)], handler: [it.fail(0)] })], it => [it.guard({ body: [it.fail(1)], last: [it.fail(0)] })],
         it => [it.guard({ body: [it.fail(1)], handler: it.throws() })], it => [it.guard({ body: [it.fail(0)], last: [{ kind: "return" }] })],
     ];
-    bodies.forEach(() => client.declare(summaries, true));
-    bodies.forEach((operations, instance) => client.scanBody(summaries, instance, build(client, known, make(operations))));
+    bodies.forEach(() => client.declare(summaries, true, false));
+    bodies.forEach((operations, instance) => client.scanBody(summaries, instance, build(client, known, make(operations)), known));
     const effects = client.solveAll(summaries);
     // A handler counts as reached if anything in the body is called.
     assert.deepEqual(bodies.map((_, instance) => client.instanceFails(effects, instance)), [true, false, false, true, true, true, false]);
