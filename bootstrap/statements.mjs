@@ -6,19 +6,20 @@ const condition = value => typeof value === "string" ? [value, null] : ["text", 
 
 const wholeFacts = ["fails", "ends", "reenters", "category", "identity", "sendable", "shareable"];
 
-function* statementsOf(id, { inputs = [], receiver, contains, ...whole }) {
+function* statementsOf(id, { inputs = [], result = [], receiver, contains, ...whole }) {
     for (const name of wholeFacts) if (whole[name] !== undefined) yield ["stateFact", id, "whole", 0, name, word(whole[name])];
     for (const [part, name = null, access = null] of contains ?? []) yield ["stateContains", id, part, name, access];
     if (whole.requires !== undefined) yield ["stateRequires", id, "whole", 0, ...condition(whole.requires)];
     if (whole.thread !== undefined) yield ["stateThread", id, ...typeof whole.thread === "string" ? [whole.thread, 0] : ["input", whole.thread.input]];
-    for (const [subject, position, input] of [...receiver === undefined ? [] : [["receiver", 0, receiver]], ...inputs.map((input, i) => ["input", i, input])]) {
+    for (const [subject, position, input] of [...receiver === undefined ? [] : [["receiver", 0, receiver]], ...inputs.map((input, i) => ["input", i, input]),
+        ...result.map((place, i) => ["result", i, place])]) {
         for (const name of ["keeps", "escapes", "accepts"]) {
             if (input[name] !== undefined) yield ["stateFact", id, subject, position, name, word(input[name])];
         }
         if (input.writes !== undefined) yield ["stateWrites", id, subject, position, ...input.writes];
         if (input.requires !== undefined) yield ["stateRequires", id, subject, position, ...condition(input.requires)];
         if (input.calls !== undefined) {
-            yield ["stateCalls", id, position, ...["during", "later", "repeated", "foreign", "overlapping"].map(name => input.calls.includes(name))];
+            yield ["stateCalls", id, subject, position, ...["during", "later", "repeated", "foreign", "overlapping"].map(name => input.calls.includes(name))];
         }
         yield* valuesOf(id, position, input.values ?? []);
     }

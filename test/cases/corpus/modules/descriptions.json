@@ -387,9 +387,7 @@
           "libraries": [
             { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.run", "name": "run", "text": "export declare function run(call: owned<() => void>): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true, "calls": ["later", "repeated", "overlapping"], "accepts": "native" }] } }] }
           ],
-          "refused": [
-            { "code": "LINK10", "at": "run(() => {})", "start": 57, "end": 70, "spelling": "run", "reason": "a function whose calls can overlap is not supported yet" }
-          ]
+          "accepted": true
         },
         {
           "name": "function-that-must-not-fail",

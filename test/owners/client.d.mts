@@ -538,7 +538,7 @@ export function nameItem(project: mut<SourceProject>, name: string, id: string):
 export function stateFact(project: mut<SourceProject>, id: string, subject: string, position: uint32, fact: string, value: string): void;
 export function stateContains(project: mut<SourceProject>, id: string, part: string, name: string | null, access: string | null): void;
 export function stateWrites(project: mut<SourceProject>, id: string, subject: string, position: uint32, success: string, error: string): void;
-export function stateCalls(project: mut<SourceProject>, id: string, position: uint32, during: boolean, later: boolean, repeated: boolean, foreign: boolean, overlapping: boolean): void;
+export function stateCalls(project: mut<SourceProject>, id: string, subject: string, position: uint32, during: boolean, later: boolean, repeated: boolean, foreign: boolean, overlapping: boolean): void;
 export function stateRequires(project: mut<SourceProject>, id: string, subject: string, position: uint32, condition: string, text: string | null): void;
 export function stateThread(project: mut<SourceProject>, id: string, place: string, position: uint32): void;
 export function stateText(project: mut<SourceProject>, id: string, position: uint32, value: string): void;
