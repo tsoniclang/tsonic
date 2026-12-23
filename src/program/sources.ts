@@ -28,11 +28,11 @@ export class Sources {
         this.checked = new Arena<Source>();
         this.marked = new IdList<Declaration>();
         this.saving = false;
-        this.applied = true;
+        this.applied = false;
     }
 
-    prepare(this: mut<Sources>, bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
-        this.applied = false;
+    // The functions whose requests run with the program. If a generic function has some, every call can lead to one.
+    select(this: mut<Sources>, bindings: Bindings, headers: Headers): void {
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);
             if (!bindings.hasRequests(id) || !written(bindings, headers, id) || !generic(bindings, headers, id)) continue;
@@ -42,12 +42,11 @@ export class Sources {
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);
             if (!this.applied && !bindings.hasRequests(id)) continue;
-            if (!written(bindings, headers, id) || generic(bindings, headers, id)) continue;
-            this.marked.append(id);
-            if (!this.ensure(bindings, headers, id, reports)) return false;
+            if (written(bindings, headers, id) && !generic(bindings, headers, id)) this.marked.append(id);
         }
-        return true;
     }
+
+    has(id: DeclarationId): boolean { return this.positions.lookup(id.position, 0) !== null; }
 
     ensure(this: mut<Sources>, bindings: Bindings, headers: mut<Headers>, id: DeclarationId, reports: mut<Reports>): boolean {
         if (this.positions.lookup(id.position, 0) !== null) return true;
@@ -70,8 +69,11 @@ export class Sources {
         return true;
     }
 
-    count(): uint32 { return this.marked.count(); }
-    declaration(position: uint32): DeclarationId { return this.marked.at(position); }
+    selected(): IdList<Declaration> {
+        let result = new IdList<Declaration>();
+        for (let i: uint32 = 0; i < this.marked.count(); i += 1) result.append(this.marked.at(i));
+        return move(result);
+    }
 
     translate(this: mut<Sources>, headers: mut<Headers>, demand: mut<Demand>, id: DeclarationId,
         output: mut<Arena<Constant>>, reports: mut<Reports>): List<Body> | null {

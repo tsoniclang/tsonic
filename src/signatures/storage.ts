@@ -123,8 +123,11 @@ export class Storage {
     private schemas: List<Schema>;
     private visited: PairIndex;
     private substitutions: Substitutions;
+    // All fields have a type. From then on a body can bring new instances.
+    complete: boolean;
 
     constructor() {
+        this.complete = false;
         this.known = new PairIndex();
         this.schemas = createList<Schema>();
         this.visited = new PairIndex();

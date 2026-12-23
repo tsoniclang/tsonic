@@ -272,6 +272,9 @@ Example of the intended style (lowering/coalesce.ts):
 - A refused expression gives one finding. The previous compiler could add another one for its type arguments, for example KIND03 at the `4` in `FixedArray<boolean, 4>` if `FixedArray` is not imported, or for the arguments of a call whose function is unknown.
 - After `x += f(x)` the place `x` has the type of the result, also if the assignment itself is refused. The previous compiler took it as unknown.
 - In the choice between candidates, a missing return in the body of an arrow does not count if the body asks for a `comptime` answer that is not known yet. Two candidates that both stay are CALL04. The previous compiler reported CALL03 for some of these.
+- Calling a name that is no function is CALL01 at the name, also with type arguments: `n<int32>()` for a constant `n`. The previous compiler reported SIG03 at the type arguments.
+- Generic definitions are proved before the bodies that the program reaches. If a generic definition has an ownership finding, those of ordinary functions follow when it is corrected. The previous compiler reported both together. ([Evaluation](lld/07-evaluation.md))
+- If the shift width of a function that runs during evaluation is out of range, only NUM04 at the width is reported, not also the constant whose evaluation reached it.
 - Any other difference in acceptance, code or position is a defect until it is listed here.
 
 ## 12. Order of work

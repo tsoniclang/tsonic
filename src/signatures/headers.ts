@@ -29,7 +29,6 @@ import { BinderDomain, ConstantAnswer, Failed, Finished, HeaderInputs, NeedConst
 import { Witnesses } from "./interfaces.js";
 import { Applications } from "./applications.js";
 import { ResourceMethod, checkCapabilities, declareCapabilities, type Claim } from "./capabilities.js";
-import { Storage } from "./storage.js";
 import type { BodyAnnotation } from "./requests.js";
 import { SignatureFormation } from "./annotations.js";
 
@@ -46,7 +45,6 @@ export class HeaderMark implements ImplicitlyCopyable {
 }
 
 export class HeaderTasks {
-    private pendingStorage: Storage | null;
     private rows: Declarations;
     private table: Types;
     private signatures: SignatureFormation;
@@ -62,7 +60,6 @@ export class HeaderTasks {
         this.claimed = createList<ThreadClaim>();
         this.external = new ExternalBindings();
         this.claims = null;
-        this.pendingStorage = new Storage();
         this.rows = new Declarations(syntax.definitionCount());
         this.signatures = new SignatureFormation(syntax.count());
         this.table = new Types();
@@ -178,15 +175,8 @@ export class HeaderTasks {
         return this.members.contracts.collect(bindings, this.table, this.signatures, id.position, reports);
     }
 
-    // Only the completed records of the prerequisites are visible while checking their consumers.
-    available(this: mut<HeaderTasks>, request: NeedConstant): origins<Headers, this> {
-        this.signatures.requireOpen();
-        if (this.inputs.pending(request.constant)) throw new Error("Pending initializer type");
-        return new Headers(this.table, this.rows, this.signatures, this.members, this.claimed);
-    }
-
-    // For bodies that mention only completed records, after a stage was refused.
-    unfinished(this: mut<HeaderTasks>): origins<Headers, this> {
+    // For a source that mentions only completed records: a prerequisite, or a body after a stage was refused.
+    view(this: mut<HeaderTasks>): origins<Headers, this> {
         return new Headers(this.table, this.rows, this.signatures, this.members, this.claimed);
     }
 
@@ -194,10 +184,7 @@ export class HeaderTasks {
 
     term(id: DeclarationId): TypeId | null { return this.rows.term(id); }
 
-    answer(this: mut<HeaderTasks>, syntax: Syntax, id: DeclarationId, type: TypeId, term: TypeId): void {
-        if (!this.resolved(syntax, id)) this.inferConstant(syntax, id, type);
-        this.rows.answer(id, term);
-    }
+    learn(this: mut<HeaderTasks>, node: NodeId, term: TypeId): void { this.rows.learn(node, term); }
 
     taskCount(): uint32 { return this.inputs.count(); }
     consumer(site: NodeId): uint32 | null { return this.inputs.consumer(site); }
@@ -284,8 +271,8 @@ export class HeaderTasks {
         const syntax = bindings.syntax();
         const verified = checkOverloads(bindings, this.table, this.signatures, reports)
             && this.membersReady(bindings, reports);
-        if (this.claims === null || this.pendingStorage === null) throw new Error("Invalid header completion");
-        const valid = verified && this.pendingStorage.declare(syntax, bindings, this.table, this.signatures.annotations, reports)
+        if (this.claims === null || this.members.storage.complete) throw new Error("Invalid header completion");
+        const valid = verified && this.members.storage.declare(syntax, bindings, this.table, this.signatures.annotations, reports)
             && checkCapabilities(bindings, this.table, this.signatures.annotations, this.claims, reports)
             && this.signatures.substitutions.requirements().finishRequirements(this.table, reports);
         this.claims = null;
@@ -305,17 +292,17 @@ export class HeaderTasks {
     }
 
     finishStorage(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
-        if (this.pendingStorage === null) throw new Error("Storage already closed");
-        if (!reports.hasErrors() && !this.pendingStorage.components(bindings, this.table,
+        if (this.members.storage.complete) throw new Error("Storage already closed");
+        if (!reports.hasErrors() && !this.members.storage.components(bindings, this.table,
             this.signatures.annotations, reports)) return false;
-        const valid = this.pendingStorage.close(bindings.syntax(), bindings, this.table, this.signatures.annotations, reports);
-        this.pendingStorage = null;
+        const valid = this.members.storage.close(bindings.syntax(), bindings, this.table, this.signatures.annotations, reports);
+        this.members.storage.complete = true;
         return valid;
     }
 
     publish(this: mut<HeaderTasks>, reports: Reports): origins<Headers, this> {
         this.inputs.assertComplete();
-        if (this.claims !== null || this.pendingStorage !== null || reports.hasErrors() || reports.stopped()) {
+        if (this.claims !== null || !this.members.storage.complete || reports.hasErrors() || reports.stopped()) {
             throw new Error("Cannot publish unfinished headers");
         }
         this.signatures.requireClosed();

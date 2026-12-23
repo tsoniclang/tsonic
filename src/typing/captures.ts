@@ -6,6 +6,7 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { RegionId, Regions } from "../flow/regions.js";
 import { LocalValue, ParameterValue } from "../names/symbol.js";
+import { Routine } from "../syntax/declaration.js";
 import { Error, type borrow, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
 import { Literal } from "../syntax/leaves.js";
@@ -216,7 +217,10 @@ function declaration(context: Context, rows: TypedRows, place: ExpressionId): No
             const name = self ? null : context.bindings.value(row.node);
             if (is<LocalValue>(name)) return name.site;
             if (!is<Read>(part)) throw new Error("Expected a name from outside");
-            return rows.locals.at(part.local).site;
+            const method = context.bindings.definition(context.declaration);
+            const data = context.bindings.syntax().production(method);
+            // A method without a written receiver has it as a whole.
+            return self && is<Routine>(data) && data.parameters.receiver === null ? method : rows.locals.at(part.local).site;
         }
     }
 }
@@ -267,7 +271,7 @@ export class ArrowSite implements ImplicitlyCopyable {
         return new CapturedPlace(taken, ownedPassing, use.region);
     }
 
-    private body(context: mut<Context>, rows: TypedRows, type: TypeId, reports: mut<Reports>): TypedBody | null {
+    private body(context: mut<Context>, rows: TypedRows, type: TypeId, tried: boolean, reports: mut<Reports>): TypedBody | null {
         const result = context.headers.types().resultType(type);
         const access = new PassingMode(context.headers.types().resultBinding(type).access);
         let readers = new IdList<Local>();
@@ -275,6 +279,8 @@ export class ArrowSite implements ImplicitlyCopyable {
         const bodies: borrow<Bodies> = context.bodies;
         const unit = new Unit(context.declaration, this.arrow, result);
         let inner = new Context(context.bindings, context.headers, bodies, context.trials, unit);
+        inner.tried = tried || context.tried;
+        inner.asked = context.asked;
         for (let i: uint32 = 0; i < readers.count(); i += 1) startReader(inner, inputs, readers.at(i));
         return bodies.arrow(inner, move(inputs), new BodyResult(result, access, false), reports);
     }
@@ -288,8 +294,8 @@ export class ArrowSite implements ImplicitlyCopyable {
         if (known !== null) return known;
         const trial = new Attempt(context, rows, reports);
         const first = reports.findingCount();
-        const body = this.body(context, rows, type, reports);
-        const fits = body !== null || !contradicted(context.bindings, this.arrow, first, reports);
+        const body = this.body(context, rows, type, true, reports);
+        const fits = body !== null || !contradicted(first, reports);
         trial.discard(context, rows, reports);
         if (reports.stopped()) return false;
         if (path !== null) context.trials.record(path, type, fits);
@@ -304,7 +310,7 @@ export class ArrowSite implements ImplicitlyCopyable {
             reports.report(Finding.plain(issueARROW01, context.bindings.syntax().span(type), null));
             return faulty(context, rows, this.node);
         }
-        const body = this.body(context, rows, type, reports);
+        const body = this.body(context, rows, type, false, reports);
         if (body === null) return faulty(context, rows, this.node);
         let uses = new Uses();
         uses.collect(body.rows);

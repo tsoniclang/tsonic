@@ -5,7 +5,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import { routeClosed } from "../flow/routes.js";
 import { CoreDeclaration } from "../names/core.js";
 import { spelling } from "../names/declaration.js";
-import { ClassValue, LocalValue, ParameterValue } from "../names/symbol.js";
+import { ClassValue, Family, LocalValue, ParameterValue } from "../names/symbol.js";
 import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
 import { Arrow, Binary, Call, Conditional, Construct, Index, Member, Unary } from "../syntax/expression.js";
@@ -47,6 +47,7 @@ import { writtenNumber } from "./literals.js";
 import { waiting, waitingArrow } from "./waiting.js";
 import { faulty, Operands, Request } from "./operands.js";
 import { binaryOperator } from "./operators.js";
+import { recall } from "./static.js";
 
 class Spine {
     private pending: List<Task>;
@@ -97,9 +98,10 @@ class Spine {
         if (!shifted && first !== null && second !== null && expected === null) {
             expected = types.existingPrimitive(first.same(domainFloat64) || second.same(domainFloat64) ? kindFloat64 : kindInt32);
         }
-        const later = shifted ? types.existingPrimitive(kindUInt32) : expected;
+        // Only an operand that is written in literals has no type of its own.
+        const later = shifted ? types.existingPrimitive(kindUInt32) : (reverse ? first : second) === null ? null : expected;
         this.push(new Pair(request, data, reverse, later));
-        this.push(request.child(reverse ? right : left, expected));
+        this.push(request.child(reverse ? right : left, (reverse ? second : first) === null ? null : expected));
     }
 
     private next(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, task: Pair, reports: mut<Reports>): void {
@@ -159,7 +161,7 @@ class Spine {
         if (!reports.admitWork(chargeCandidate, 1, syntax.span(request.node))) return;
         const invocation = new Invocation(request.node, request.node, data, request.checked, request.expected);
         if (is<Construct>(data)) {
-            const selected = invocation.construct(context, data, reports);
+            const selected = invocation.construct(context, rows, data, reports);
             if (is<DefaultObject>(selected)) {
                 this.results.append(rows.expression(request.node, selected.type, selected));
             } else this.arguments(context, rows, invocation, selected, reports);
@@ -176,7 +178,7 @@ class Spine {
         const form = syntax.production(site);
         if (!is<Member>(form)) {
             const name = is<Identifier>(form) ? context.bindings.value(site) : null;
-            if (!is<Identifier>(form) || is<LocalValue | ParameterValue>(name)) {
+            if (!is<Identifier>(form) || !is<Family | CoreDeclaration>(name)) {
                 this.push(new Through(invocation, callee));
                 this.push(new Request(callee, null, invocation.checked,false));
                 return;
@@ -185,7 +187,7 @@ class Spine {
                 this.acknowledge(context, rows, invocation, reports);
                 return;
             }
-            if (is<CoreDeclaration>(name) && name.isComptimeOperation() && context.arrow === null) {
+            if (is<CoreDeclaration>(name) && name.isComptimeOperation()) {
                 if (invocation.arity(syntax, callee, 1, reports)) {
                     this.push(new Require(invocation.node, name, rows.expressions.count()));
                     this.push(new Request(invocation.argument(syntax, 0), invocation.expected, invocation.checked,false));
@@ -321,7 +323,11 @@ class Spine {
                 else this.push(new LiteralInput(node, input, literal));
             } else if (is<Pattern>(target)) this.push(new Request(node, null, invocation.checked,false));
             else if (is<ScalarCall>(target)) this.push(new Request(node, target.input(context, node), invocation.checked,false));
-            else this.push(new Request(node, invocation.expected, is<CheckedCall>(target) || invocation.checked,false));
+            else {
+                // The type of `copy(2)` comes from its operand alone.
+                const outer = is<CheckedCall>(target);
+                this.push(new Request(node, outer ? invocation.expected : null, outer || invocation.checked,false));
+            }
         }
     }
 
@@ -380,7 +386,9 @@ class Spine {
             const row = rows.expressions.at(value);
             if (is<Faulty>(row.meaning)) return value;
             const type = row.type;
-            return rows.expression(task.node, type, new Required(task.operation, task.first, value));
+            const id = rows.expression(task.node, type, new Required(task.operation, task.first, value));
+            recall(context, rows, task.node, id);
+            return id;
         }
         if (is<Subscript>(task)) {
             const element = task.select(context, rows, this.results.pop(), value, reports);

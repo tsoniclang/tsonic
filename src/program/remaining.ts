@@ -9,7 +9,7 @@ import { check, written } from "./translation.js";
 export function checkRemaining(bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): void {
     const intact = Intact.after(bindings, tasks, reports);
     if (reports.stopped()) return;
-    let headers = tasks.unfinished();
+    let headers = tasks.view();
     for (let i: uint32 = 0; i < bindings.count(); i += 1) {
         const id = bindings.declarationAt(i);
         if (!intact.body(id) || !written(bindings, headers, id)) continue;

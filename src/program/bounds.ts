@@ -5,17 +5,17 @@ import { Scalar } from "../types/value.js";
 import type { Completed } from "../typing/bounds.js";
 import { ModuleRead, type TypedExpression } from "../typing/expressions.js";
 import type { Value } from "../typing/known.js";
-import type { Initializers } from "./initializers.js";
+import type { PrivateGroup } from "./private.js";
 import type { ProgramRows } from "./program.js";
 import type { Values } from "./values.js";
 
 export class Results implements Completed {
     private readonly group: uint32;
-    private readonly requests: borrow<Initializers, requests>;
+    private readonly requests: borrow<PrivateGroup, requests>;
     private readonly rows: borrow<ProgramRows, rows>;
     private readonly values: borrow<Values, values>;
 
-    constructor(requests: Initializers, rows: ProgramRows, values: Values, group: uint32) {
+    constructor(requests: PrivateGroup, rows: ProgramRows, values: Values, group: uint32) {
         this.group = group;
         this.requests = requests;
         this.rows = rows;

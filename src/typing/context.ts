@@ -65,6 +65,10 @@ export class Context {
     readonly declaration: DeclarationId;
     readonly arrow: NodeId | null;
     readonly result: TypeId;
+    // In the trial of an arrow. The answers of requests are not used there.
+    tried: boolean;
+    // For a question by itself, which reads the locals of its function as answers.
+    asked: boolean;
 
     constructor(bindings: Bindings, headers: mut<Headers>, bodies: Bodies, trials: mut<Trials>, unit: Unit) {
         this.trials = trials;
@@ -77,10 +81,7 @@ export class Context {
         this.declaration = unit.declaration;
         this.arrow = unit.arrow;
         this.result = unit.result;
+        this.tried = false;
+        this.asked = false;
     }
-}
-
-// A missing compiler stage must never become a source diagnostic or silently grant acceptance.
-export function unwritten(_node: NodeId): never {
-    throw new Error("Unimplemented body form");
 }

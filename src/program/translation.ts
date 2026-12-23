@@ -14,10 +14,14 @@ import type { Headers } from "../signatures/completed.js";
 import { Constructor, ModuleConstant, Routine } from "../syntax/declaration.js";
 import { routineFunction, routineMethod, routineStaticMethod } from "../syntax/declaration-roles.js";
 import { kindVoid } from "../types/domains.js";
-import { initializer } from "../typing/fragment.js";
+import type { NodeId } from "../syntax/node.js";
+import { Id } from "../base/id.js";
+import { Scalar } from "../types/value.js";
+import { Return, type TypedStatement } from "../typing/statements.js";
+import { initializer, question } from "../typing/fragment.js";
 import type { TypedBody, TypedRows } from "../typing/body.js";
 import { ArrowBodies, checkBody } from "../typing/check.js";
-import { Context, Unit, unwritten } from "../typing/context.js";
+import { Context, Unit } from "../typing/context.js";
 import { declaredOwner } from "../typing/targets.js";
 import { Trials } from "../typing/trials.js";
 import type { Demand } from "./demand.js";
@@ -56,6 +60,15 @@ export class Source {
 
     result(): TypeId { return this.body.result.type; }
 
+    // What an initializer or a question is known to be without running it.
+    scalar(): Scalar | null {
+        const rows: borrow<TypedRows> = this.body.rows;
+        const action = rows.statements.at(new Id<TypedStatement>(0)).action;
+        if (!is<Return>(action) || action.value === null) throw new Error("Expected the result of an initializer");
+        const value = rows.known.value(rows.expressions, action.value);
+        return is<Scalar>(value) ? value : null;
+    }
+
     translate(headers: mut<Headers>, demand: mut<Demand>, constants: mut<Arena<Constant>>,
         reports: mut<Reports>): List<Body> | null {
         if (!demand.calls(headers, this.declaration, this.body, reports)) return null;
@@ -81,15 +94,34 @@ export function request(bindings: Bindings, headers: mut<Headers>, id: Declarati
     return new Source(id, move(body));
 }
 
+// Checks a local or a request by itself. The body around it reports what is wrong there.
+export function ask(bindings: Bindings, headers: mut<Headers>, owner: DeclarationId, node: NodeId, reports: mut<Reports>): Source | null {
+    const annotations = headers.annotationMark();
+    const requirements = headers.substitutionMark();
+    const claims = headers.claimMark();
+    const findings = reports.beginTrial();
+    const unit = new Unit(owner, null, headers.types().existingPrimitive(kindVoid));
+    const bodies = new ArrowBodies();
+    let trials = new Trials();
+    let context = new Context(bindings, headers, bodies, trials, unit);
+    context.asked = true;
+    const body = question(context, node, reports);
+    headers.rewindClaims(claims);
+    headers.rewindAnnotations(annotations);
+    headers.rewindSubstitutions(requirements);
+    reports.discardTrial(findings);
+    return body === null || reports.stopped() ? null : new Source(owner, move(body));
+}
+
 export function check(bindings: Bindings, headers: mut<Headers>, id: DeclarationId, reports: mut<Reports>): Source | null {
     const node = bindings.definition(id);
     const data = bindings.syntax().production(node);
     if (is<Routine>(data)) {
         const role = data.modifiers.role;
-        if (!role.same(routineFunction) && !role.same(routineMethod) && !role.same(routineStaticMethod)) return unwritten(node);
-    } else if (!is<Constructor>(data)) return unwritten(node);
+        if (!role.same(routineFunction) && !role.same(routineMethod) && !role.same(routineStaticMethod)) throw new Error("Expected a function with a body");
+    } else if (!is<Constructor>(data)) throw new Error("Expected a function with a body");
     const result = headers.bodyResult(id);
-    if (result === null) return unwritten(node);
+    if (result === null) throw new Error("Missing result of a function");
     const bodies = new ArrowBodies();
     let trials = new Trials();
     let context = new Context(bindings, headers, bodies, trials, new Unit(id, null, result));

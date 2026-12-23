@@ -1,18 +1,15 @@
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
-import { issueACCESS01, issueACCESS02, issueACCESS03, issueARROW02, issueBODY01, issueEXTERNAL01, issueEXTERNAL02, issueFIELD02,
+import { issueACCESS01, issueACCESS02, issueACCESS03, issueARROW02, issueEXTERNAL01, issueEXTERNAL02, issueFIELD02,
     issueFIELD03, issueFIELD06, issueLOAN01, issueLOAN02, issueLOCAL01, issueLOCAL02, issueLOCAL03, issueMOVE01, issueMOVE02,
     issueUNSAFE01, issueUNSAFE02, issueUNSAFE03 } from "../diagnostics/codes.js";
 import type { DiagnosticCode } from "../diagnostics/detail.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { Id } from "../base/id.js";
-import { CoreDeclaration } from "../names/core.js";
 import { LocalValue, ParameterValue } from "../names/symbol.js";
 import type { Bindings } from "../names/scopes.js";
 import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
-import { Call } from "../syntax/expression.js";
 import { Literal } from "../syntax/leaves.js";
-import type { Node, NodeId } from "../syntax/node.js";
+import type { NodeId } from "../syntax/node.js";
 import type { TypeId, TypeList, TypeRow } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 
@@ -77,25 +74,11 @@ function permission(code: DiagnosticCode): boolean {
         || name === issueEXTERNAL01.name || name === issueEXTERNAL02.name;
 }
 
-function requests(bindings: Bindings, arrow: NodeId): boolean {
-    const syntax = bindings.syntax();
-    const end = syntax.subtreeEnd(arrow);
-    for (let position = arrow.position; position < end; position += 1) {
-        const node = new Id<Node>(position);
-        if (!is<Call>(syntax.production(node))) continue;
-        const target = bindings.callTarget(node);
-        if (is<CoreDeclaration>(target) && target.isComptimeOperation()) return true;
-    }
-    return false;
-}
-
 // Whether a finding of a trial, from `first` on, says that the types do not fit.
-export function contradicted(bindings: Bindings, arrow: NodeId, first: uint32, reports: Reports): boolean {
+export function contradicted(first: uint32, reports: Reports): boolean {
     for (let i = first; i < reports.findingCount(); i += 1) {
         const code = reports.codeAt(i);
         if (permission(code)) continue;
-        // The answer of a request can still decide which way the body ends.
-        if (code.name === issueBODY01.diagnostic.name && requests(bindings, arrow)) continue;
         return true;
     }
     return false;

@@ -13,7 +13,7 @@ import type { Types } from "../types/formation.js";
 import type { TypeId } from "../types/type-rows.js";
 import { ModuleConstant } from "./boundary.js";
 import { definition } from "./declarations.js";
-import type { Initializers } from "./initializers.js";
+import type { PrivateGroup } from "./private.js";
 import type { ProgramRows } from "./program.js";
 
 // The machine has stopped. The result writer can now append without a live view into the rows.
@@ -61,9 +61,9 @@ export class Values {
         this.hidden.insert(first, 0, end);
     }
 
-    private relocate(id: ConstantId): ConstantId {
+    relocate(id: ConstantId): ConstantId {
         const position = this.published.lookup(id.position, 0);
-        if (position === null) throw new Error("Private operand in a module value");
+        if (position === null) throw new Error("Private value in a published one");
         return new Id<Constant>(position);
     }
 
@@ -86,7 +86,7 @@ export class Values {
         return row;
     }
 
-    publish(this: mut<Values>, bindings: Bindings, headers: Headers, requests: Initializers, source: ProgramRows, target: mut<ProgramRows>): void {
+    publish(this: mut<Values>, bindings: Bindings, headers: Headers, requests: PrivateGroup, source: ProgramRows, target: mut<ProgramRows>): void {
         if (target.constants.count() !== 0) throw new Error("Expected module values before executable operands");
         for (let i = this.first; i < source.constants.count(); i += 1) {
             const end = this.hidden.lookup(i, 0);

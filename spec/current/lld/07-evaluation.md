@@ -243,10 +243,12 @@ The compiler owns the order of requests. A declaration may be needed before the 
 
 | Owner | Responsibility |
 | --- | --- |
-| program/dependencies | Follow selected helper calls, keep active request sites and order the related locations of a cycle |
-| program/prerequisites | Walk the header and constant dependencies, submit each answer once, distinguish cycles and propagate the original failure |
+| program/dependencies | The steps of the driver, the path of the active steps with their sites, and the locations of a cycle |
+| program/needs | What a range of source needs before its types can be checked, in source order |
+| program/prerequisites | Run the steps, submit each answer once, give up what is only useful, report a cycle and propagate the original failure |
 | typing/fragment | Check an initializer with its declared expectation or infer a result, then check its transfer to a result slot |
-| program/fragments | Lower and verify the request and its callees in a private group |
+| program/fragments | Verify one early request with everything that it can reach, and run it |
+| program/private | The numbered roots of one private group: module constants, explicit operands and at most one question about a body |
 | program/evaluation | Read the verified rows on behalf of the machine |
 | program/outcomes | Translate the value, budget refusal or failure and its origins into the caller's vocabulary |
 
@@ -277,7 +279,7 @@ The entry graph fixes public ids in first-use order. Private ids can differ beca
 
 | Owner | Responsibility |
 | --- | --- |
-| program/initializers | Number constants in declaration order, walk missing types and collect checked requests |
+| program/initializers | Number constants in declaration order and keep their checked sources |
 | program/constants | Keep active machines and follow the module reads they reach |
 | program/values | Write materialized values and publish the result rows without private operands |
 
@@ -376,10 +378,44 @@ Number the operands of a single application consecutively. Use the first positio
 
 A wait for an explicit answer contributes no source operation to the diagnostic trail. Keep the real call frames and module reads. If the cycle closes on an applied operand, name that operand and the selecting call. A failure in a module read by a generic request belongs to that producer. A failure in the applied operand itself names the written request and relates the selecting call. An explicit operand of a module initializer belongs to that module declaration.
 
-### Bodies needed by an early request
+### Values before bodies
 
-A selected helper can depend on a static argument in its body even when execution skips that argument. Read the direct calls and function references of the checked source. Before lowering the request, prepare the inputs of these declarations and follow their selected calls. Store the source and reuse it for verification. A recursive call needs its existing header. Execution is still responsible for recursion and its costs.
+A value can decide how a body is checked: whether a statement is reached, whether a local has a value, which type an application has. Therefore the driver gives a body the scalar values that it can have before it checks the body. The result does not depend on who calls the body first.
 
-Keep each active call and value site on a path apart from the work list. A sibling still on the work list does not belong to the path. The first use of a named value in a module initializer starts with that consumer. A repeated active value gives CONST02. Relate the reads and calls after its first entry through the closing edge. Ordinary inference cycles between untyped initializers remain CONST01.
+One work list runs the whole order, before the headers are closed and after it. Each step has a site. Its needs come from the source range of the body or initializer, before its types are checked:
 
-An argument of an initializer records its consumer. If the prerequisite reads that initializer again, the first edge is the argument site. An argument inside a routine has no such consumer. A direct call that waits for a declaration header contributes the whole call to the path, and a use as a value contributes its own name.
+| In the range | Needed first | If it cannot be had |
+| --- | --- | --- |
+| A static argument that names a module constant | Its value | A finding |
+| A static argument that names an immutable local | The value of the initializer of the local | KIND03 at the argument, or the finding of a cycle or a fault |
+| A module constant without a written type | Its type | A finding |
+| In a test: a module constant | Its value | The body is checked without it |
+| In a test: an immutable local, or a `comptime` operand | Its value | The body is checked without it |
+
+A **test** is the condition of `if`, a loop or `? :`, and the left operand of `&&` and `||`. Every other read of a module constant takes the value when the code runs, so it needs only the type.
+
+A question about a local or an operand is checked by itself, as an initializer would be: the expression in the context of its function, with the written type as the expectation. Another immutable local in it is a question of its own, and has to be answered first. Anything else from the function (a parameter, `this`, a `let`, a binder) leaves the question without an answer, and says nothing. The body is checked afterwards with the answers at hand, by the node of the declaration or the call. An operand with an answer is not run again, because its own check covered its grants and its limits.
+
+**What a request can reach.** Before a request runs, the sources of the functions that it calls are checked, and their calls followed, whether execution gets there or not. The same holds for the initializers of the module constants that it reads. If the source of an initializer cannot be checked yet, because it needs something that is being checked now, the constant stays outside the group. Only when the machine reads it does this become a cycle. For example,
+
+```ts
+const out: uint32 = width<x>();
+const x: uint32 = true ? 3 : out;      // accepted: 3
+const y: uint32 = false ? 3 : out;     // with width<y>() CONST02
+```
+
+**Giving up.** A step is *useful* if its result only improves the check: the values for tests, and the initializers that a request may read. When a step needs a source that is being checked, the innermost useful step above that source is given up, with everything that was begun for it. If every step in between is necessary, this is a cycle: CONST01 if each asks for a type, otherwise CONST02. Findings of a question that is only useful are dropped, and the ordinary request reports them.
+
+**Answers that are not scalar.** An object, an array, a text or an absent value of a `comptime` operand in a function becomes a constant of the program, like the value of a module constant. The operand then reads this constant. The type of the operand has to be implicitly copyable, so each evaluation gives its own value. A scalar answer is written into the code.
+
+**Bounds in functions that run.** Before the machine runs a function that is not generic, the shift widths and indexes in it are checked with the answers at hand. A finding there, for example NUM04, ends the evaluation without a finding for the constant.
+
+**The locations of a cycle.** The path keeps the site of each active step. The first location is the declaration that is reached again. The related locations are the sites after its first entry, then the calls of the machine from the outside in, through the read that closes the cycle. The declaration of an initializer with a static argument is active while the argument is evaluated. A direct call that waits for a header contributes the whole call, a use as a value its own name.
+
+**Order.** Before the headers are closed: header tasks, static arguments, then the types of all initializers in declaration order. After it: what the initializers can reach, the functions with explicit requests, and generic definitions. A failed initializer marks the initializers on its path, and the others continue. The remaining constants run together in one group, as described above. A body that is checked after a refusal, and whose test reads a constant without a value, says nothing.
+
+### Requests in arrows, and trials
+
+An arrow can contain requests, like its function. Its operands belong to the declaration around it, in the order of their nodes, and are lowered from the rows of the arrow.
+
+The trial of an arrow for an overload does not use the answers of requests, since the choice of a declaration would otherwise depend on code that runs. In a trial such a test is open. The end of the body then counts as reached only if it is reached for all outcomes of the open tests. `typing/endings` decides this: for each statement it computes the set of the possible ways out, where one way out is a subset of *goes on*, `break`, `continue` and *fails*. An open test gives the union of the sets of both arms, an ordinary test combines each pair. The end is avoidable if some subset does not go on. The arrow of the chosen declaration is then checked with the answers, and gets BODY01 if its end is reached.

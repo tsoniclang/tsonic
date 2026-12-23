@@ -144,7 +144,7 @@ export class Proof {
                 ? sources.translate(headers, group, id, this.shared.constants, reports)
                 : work.operands.at(input).lower(headers, group, sources.at(id).rows(), this.shared.constants, reports);
             if (reports.stopped()) return false;
-            if (bodies !== null && open && input === null) work.operands.collect(group, id, sources.at(id).rows());
+            if (bodies !== null && open && input === null) work.operands.collect(headers, group, id, sources.at(id).rows());
             work.pending.add(closures, move(bodies));
             if (open) {
                 const constants = new Run<Constant>(first, this.shared.constants.count() - first);
@@ -230,7 +230,6 @@ export class Templates {
     }
 
     prove(this: mut<Templates>, bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
-        if (!this.sources.prepare(bindings, headers, reports)) return false;
         let group = new Demand(bindings, true);
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);

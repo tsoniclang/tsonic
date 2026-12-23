@@ -1,5 +1,5 @@
 import { EvaluationTarget, RequirementTarget, SlotTarget, type Target } from "../core/call.js";
-import type { Constant } from "../core/constant.js";
+import { type Constant, ScalarConstant } from "../core/constant.js";
 import type { DeliveryId, ExternalId, InstanceId, ModuleConstantId } from "../core/key.js";
 import type { Targets } from "../lowering/frame.js";
 import { Error, type borrow, type uint32 } from "../platform/core.js";
@@ -23,6 +23,10 @@ export class ResolvedTargets implements Targets {
     }
 
     required(node: NodeId): Constant | ModuleConstantId | EvaluationTarget {
+        // An early question has the answer already, also for the code of a generic function.
+        const term = this.headers.learned(node);
+        const type = term === null ? null : this.headers.types().staticDomain(term);
+        if (term !== null && type !== null) return new ScalarConstant(type, this.headers.types().staticValue(term));
         return this.demand.symbolic ? new EvaluationTarget(node) : this.demand.answers.at(node, null);
     }
 
