@@ -121,7 +121,7 @@ There is no fifth case, and no list of replacements in a configuration file.
 | Mojo | `src` as a folder for imports |
 | Rust | the crate in `out/rust` refers to the native files with `#[path]`, so they are edited in place |
 
-`tsonic new` writes these files once, and they belong to the project after that. TypeScript does not know the rules of Tsonic nor a name such as `"System.IO"`. An editor shows these correctly only with a language server for Tsonic. That is a later work, and it uses the stage of section 7.
+`tsonic-<target> new` writes these files once, and they belong to the project after that. TypeScript does not know the rules of Tsonic nor a name such as `"System.IO"`. An editor shows these correctly only with a language server for Tsonic. That is a later work, and it uses the stage of section 7.
 
 ## 5. Imports
 
@@ -182,7 +182,7 @@ A stage before the check. The compiler says what it needs, and the caller suppli
 
 Two compiles. Tsonic checks the program and translates it. The compiler of the platform makes the program from the output, the native files and the libraries. Tsonic does not start the second one.
 
-| Target | Before: install libraries | 1. `tsonic build <target>` writes | 2. The tool of the platform |
+| Target | Before: install libraries | 1. `tsonic-<target> build` writes | 2. The tool of the platform |
 | --- | --- | --- | --- |
 | js | `npm install` | modules in `out/js` | none, Node runs them |
 | cil | `dotnet restore` | IL and a project file in `out/cil` | `dotnet publish`, with NativeAOT |
@@ -191,7 +191,7 @@ Two compiles. Tsonic checks the program and translates it. The compiler of the p
 
 | Rule | |
 | --- | --- |
-| B1 | `tsonic build` never compiles the program with the compiler of a platform. To describe a library it can start the tool of the platform that reads it (part 14, section 6). |
+| B1 | `tsonic-<target> build` never compiles the program with the compiler of a platform. To describe a library it can start the tool of the platform that reads it (part 14, section 6). |
 | B2 | Native files are compiled in step 2 and in place. They are not copied or changed. The output refers to them. |
 | B3 | Settings of a platform stay in its project file. There is no field in `tsonic.json` for them. |
 | B4 | The output is complete: step 2 needs no part of Tsonic except the runtime that the output refers to. |
@@ -203,10 +203,12 @@ Two compiles. Tsonic checks the program and translates it. The compiler of the p
 
 | Program | Contains | Installed with |
 | --- | --- | --- |
-| `tsonic` for JavaScript | frontend, command line, backend js, reader for npm | npm, needs Node |
-| `tsonic` for .NET | the same frontend and command line, backend cil, reader for assemblies | `dotnet tool`, a native program |
-| `tsonic` for Mojo | the same, backend mojo, reader for `mojo doc` | pixi, a native program |
-| `tsonic` for Rust | the same, backend rust, reader for `rustdoc` | cargo, a native program |
+| `tsonic-js` | frontend, command line, backend js, reader for npm | npm, needs Node |
+| `tsonic-cil` | the same frontend and command line, backend cil, reader for assemblies | `dotnet tool`, a native program |
+| `tsonic-mojo` | the same, backend mojo, reader for `mojo doc` | pixi, a native program |
+| `tsonic-rust` | the same, backend rust, reader for `rustdoc` | cargo, a native program |
+
+**The command `tsonic`** is a small package on npm for those who have Node. `tsonic js build` starts `tsonic-js build`, with the same arguments, input, output and exit code. It looks for the program in `node_modules/.bin` of the project and then in the search path. If there is none, it says so and how to install it. It reads no settings, contains no compiler and does not depend on a flavor. Nobody needs it: `tsonic-cil build` is the same as `tsonic cil build`. It lives in the folder `launcher` of the repository `tsonic`.
 
 Each one builds for its own target. All of them have the same commands and the same messages. A project with two targets uses two of them. Until a backend can compile the compiler, its command runs on Node. That is a state of the work and not of the design: nothing in the frontend or in `command` may need Node.
 
@@ -255,14 +257,13 @@ For .NET the `.csproj` in the root is a library with the C# files and the packag
 
 **Tried with the compiler of today** (prototypes outside the repository): a project and a library with files for two targets; the layout of section 3 with five tools; library names of npm, .NET, Rust and Mojo as texts; described modules in memory with classes, methods and constructors; a handle held by two library objects and one object of the program; C# and CIL in one NativeAOT program. The second target was a stand-in that ran on JavaScript.
 
-**Decided on 2026-12-23:** no target needs Node or npm except JavaScript, and the compiler exists as a native program on the other platforms; each version of the compiler builds only for its own target; files of a target beside each other is the default and can be changed; a build has two compiles, and Tsonic does only the first.
+**Decided on 2026-12-23:** no target needs Node or npm except JavaScript, and the compiler exists as a native program on the other platforms; each version of the compiler builds only for its own target and is called `tsonic-<target>`; `tsonic` on npm only passes a command on; files of a target beside each other is the default and can be changed; a build has two compiles, and Tsonic does only the first.
 
 **To decide:**
 1. The prefix of the shared library for text, lists and maps.
 2. On JavaScript, whether `"fs"` without a prefix is Node's own module.
 3. Tsonic packages from the package manager of each platform, as proposed.
 4. `tsonic.json` as the place of the settings, as proposed.
-5. The names of the commands: `tsonic-js`, `tsonic-cil` and so on, so that several can be installed. `tsonic build <target>` in this part then becomes `tsonic-<target> build`.
 
 ## 11. Changes to the specification
 
