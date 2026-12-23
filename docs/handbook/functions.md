@@ -37,8 +37,10 @@ export function sign(n: int32): int32 {
 
 ```errors
 }
-^ BODY01 expected Int32 found Fallthrough A reachable path ends without returning a value.
+^ BODY01 expected int32 found Fallthrough A reachable path ends without returning a value.
 ```
+
+A list, a map or an object in a local variable is given back with `return move(list);`. See [Giving a result back](ownership.md#giving-a-result-back).
 
 ## The type of the result
 

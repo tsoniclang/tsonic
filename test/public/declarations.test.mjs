@@ -12,7 +12,7 @@ function declarations(file) {
 function publicType(type) {
     const names = new Map([
         ["uint32", "number"], ["float64", "number"], ["ByteWidth", "bigint"], ["InputBytes", "Uint8Array"],
-        ["Actual", "string | number"], ["Expected", "string | number"], ["RefusalKind", '"budget" | "capacity"'],
+        ["ActualText", "string"], ["ExpectedText", "string"], ["RefusalKind", '"budget" | "capacity"'],
         ["CollectingState", '"open" | "complete" | "stopped"'],
     ]);
     return type.getText().replace(/(?:mut|owned)<(\w+)>/g, "$1").replace(/List<(\w+)>/g, "readonly $1[]")

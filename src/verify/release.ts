@@ -21,6 +21,9 @@ import type { Holdings, Records } from "./records.js";
 import { givenBy, returnOf } from "./returns.js";
 import { empty, maybe, present, settled, type State, type StateId, unfinished, whole } from "./state.js";
 import type { Subject, SubjectId } from "./subjects.js";
+import type { TypeId } from "../types/type-rows.js";
+
+const anyClass = "A value of a type parameter can have a @finish method, so it is neither dropped nor overwritten. Hand it on with move, or write <T extends Copyable>.";
 
 // The way out of a scope for which the releases are asked.
 export class Request {
@@ -94,11 +97,18 @@ function relays(records: Records, subject: SubjectId, edge: Edge): boolean {
     return false;
 }
 
+// If no class says that the value has to be finished, a type parameter is the reason.
+function owed(records: mut<Records>, type: TypeId, loss: Loss): void {
+    const advice = records.evidence.obliged(type) === null ? anyClass : null;
+    records.blame(Misuse.advised(issueFINISH02, loss.site, loss.related, advice));
+}
+
 // Somebody had to finish this value before.
 function abandoned(records: mut<Records>, subject: SubjectId, call: Request): void {
     if (relays(records, subject, call.edge)) return;
     const loss = lossAt(records, subject, call);
-    records.blame(new Misuse(issueFINISH02, loss.site, loss.related));
+    const type = records.subjects.type(subject);
+    owed(records, type, loss);
 }
 
 // The release of a slot or a field that can be there.
@@ -262,7 +272,8 @@ export function abandoning(records: mut<Records>, subject: SubjectId, edge: Edge
     if (!duty.same(dutyFinish)) return records.lists.owner(subject, true);
     const site = records.span(edge.operation);
     const related = records.source(subject, site);
-    records.blame(new Misuse(issueFINISH02, site, related));
+    const type = records.subjects.type(subject);
+    owed(records, type, new Loss(site, related));
     return noReleases();
 }
 
@@ -274,7 +285,8 @@ export function replaced(records: mut<Records>, held: Holdings, subject: Subject
     if (!duty.same(dutyFinish)) return records.lists.owner(subject, state.same(maybe()));
     const site = records.span(operation);
     const related = records.source(subject, site);
-    records.blame(new Misuse(issueFINISH02, site, related));
+    const type = records.subjects.type(subject);
+    owed(records, type, new Loss(site, related));
     return noReleases();
 }
 
@@ -286,6 +298,7 @@ export function replacedPart(records: mut<Records>, place: PlaceId, operation: O
     const root = records.body.rows.places.at(place).root;
     const site = records.span(operation);
     const related = is<Id<Slot>>(root) ? records.source(records.subjects.slot(root), site) : site;
-    records.blame(new Misuse(issueFINISH02, site, related));
+    const type = records.body.rows.places.at(place).type;
+    owed(records, type, new Loss(site, related));
     return noReleases();
 }

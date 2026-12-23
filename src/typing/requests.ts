@@ -7,6 +7,8 @@ import type { Syntax } from "../syntax/tree.js";
 import type { TypedRows } from "./body.js";
 import { type ExpressionId, Read, Required } from "./expressions.js";
 
+export const runningValue = "It uses a value that is known only when the program runs.";
+
 // Each nested request belongs to its own body. Keep its result in the surrounding range.
 export class Range {
     readonly first: uint32;
@@ -42,7 +44,7 @@ export class Range {
             const site = syntax.span(rows.expressions.at(request).node);
             if (origin === null) continue;
             const related = rows.expressions.at(origin).node;
-            reports.report(Finding.plain(issueCONST03, site, syntax.span(related)));
+            reports.report(Finding.hinted(issueCONST03, site, syntax.span(related), runningValue));
             return false;
         }
         return true;

@@ -14,11 +14,20 @@ export class Misuse implements ImplicitlyCopyable {
     readonly code: DiagnosticCode;
     readonly site: Span;
     readonly related: Span | null;
+    // What to write instead, if the code alone does not say it.
+    readonly advice: string | null;
 
-    constructor(code: DiagnosticCode, site: Span, related: Span | null) {
+    private constructor(code: DiagnosticCode, site: Span, related: Span | null, advice: string | null) {
         this.code = code;
         this.site = site;
         this.related = related;
+        this.advice = advice;
+    }
+
+    static plain(code: DiagnosticCode, site: Span, related: Span | null): Misuse { return new Misuse(code, site, related, null); }
+
+    static advised(code: DiagnosticCode, site: Span, related: Span | null, advice: string | null): Misuse {
+        return new Misuse(code, site, related, advice);
     }
 }
 

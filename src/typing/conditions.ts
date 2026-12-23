@@ -1,29 +1,31 @@
 import { ClassHeader } from "../signatures/publication.js";
 import { issueBODY03 } from "../diagnostics/codes.js";
+import { Advice } from "../diagnostics/detail.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import { Binary, Conditional } from "../syntax/expression.js";
 import type { NodeId } from "../syntax/node.js";
 import { Part } from "../syntax/parts.js";
-import { kindBoolean, kindNever, kindPosition, kindString, kindUnion, kindVoid, numeric } from "../types/domains.js";
+import { kindArray, kindBoolean, kindNever, kindPosition, kindString, kindUnion, kindVoid, numeric } from "../types/domains.js";
 import { compareIdentity, comparePosition, compareText, compareTruth, type CompareSubject } from "../types/operators.js";
 import { accepts, joinAbsence } from "../types/relations.js";
-import { typeName } from "../types/type-names.js";
 import { ClassType, ownedPassing, type TypeId } from "../types/type-rows.js";
 import type { Context } from "./context.js";
 import type { TypedRows } from "./body.js";
 import { type ExpressionId, Faulty, type TypedExpression, Undecided } from "./expressions.js";
-import { invalidOperand } from "./findings.js";
+import { invalidOperand, term } from "./findings.js";
 import { common } from "./alternatives.js";
 import { shown } from "./interfaces.js";
 import { Grant } from "./transfers.js";
+
+const sizes = "The size is a part of the type of an array. Lists have one type for every size, as in const a: int32[] = [1, 2];";
 
 export function condition(context: Context, operand: TypedExpression, reports: mut<Reports>): boolean {
     if (is<Faulty>(operand.meaning)) return false;
     const kind = context.headers.types().kind(operand.type);
     if (kind.same(kindBoolean) || kind.same(kindNever)) return true;
-    invalidOperand(context, operand, "Boolean", null, reports);
+    invalidOperand(context, operand, term(context, context.headers.types().existingPrimitive(kindBoolean)), null, reports);
     return false;
 }
 
@@ -70,8 +72,12 @@ export class ChoiceSite implements ImplicitlyCopyable {
             second = data.other.of(this.node);
         } else throw new Error("Expected a choice");
         const types = context.headers.types();
-        reports.report(Finding.difference(issueBODY03, syntax.span(second), syntax.span(first),
-            typeName(types.kind(left)), typeName(types.kind(right))));
+        const wanted = term(context, left);
+        const given = term(context, right);
+        const sized = types.kind(left).same(kindArray) && types.kind(right).same(kindArray)
+            && types.argument(left, 0).same(types.argument(right, 0));
+        reports.report(sized ? Finding.advised(new Advice(issueBODY03.diagnostic, wanted, given, sizes), syntax.span(second), syntax.span(first))
+            : Finding.difference(issueBODY03, syntax.span(second), syntax.span(first), wanted, given));
         return null;
     }
 
@@ -144,7 +150,7 @@ export function equality(context: Context, left: TypedExpression, right: TypedEx
         return invalidOperand(context, left, "Scalar", null, reports);
     }
     if (!first.same(kindNever) && !second.same(kindNever) && !left.type.same(right.type)) {
-        return invalidOperand(context, right, typeName(first), left.node, reports);
+        return invalidOperand(context, right, term(context, left.type), left.node, reports);
     }
     if (domain !== null) return domain;
     if (identity) return compareIdentity;

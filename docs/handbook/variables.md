@@ -35,7 +35,7 @@ export function example(): void {
 
 ```errors
 last = null;
-       ^ BODY02 expected Int32 found Absence The return value does not match the declared result.
+       ^ BODY02 expected int32 found null The value does not have the type that this place asks for.
 ```
 
 ```ts run example() = null

@@ -6,7 +6,7 @@ import { kindBoolean, kindNever, kindString } from "../types/domains.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
 import { type ExpressionId, Faulty, type TypedExpression } from "./expressions.js";
-import { invalidOperand } from "./findings.js";
+import { invalidOperand, term } from "./findings.js";
 
 // Whether `+` joins these two. A wrong other side is reported with the text as the reason.
 export function joins(context: Context, left: TypedExpression, right: TypedExpression): boolean {
@@ -17,7 +17,7 @@ export function joins(context: Context, left: TypedExpression, right: TypedExpre
 export function sound(context: Context, left: TypedExpression, right: TypedExpression, reports: mut<Reports>): boolean {
     const kind = context.headers.types().kind(right.type);
     if (kind.same(kindString) || kind.same(kindNever)) return true;
-    invalidOperand(context, right, "String", left.node, reports);
+    invalidOperand(context, right, term(context, context.headers.types().existingPrimitive(kindString)), left.node, reports);
     return false;
 }
 

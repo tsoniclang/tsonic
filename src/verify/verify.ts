@@ -74,7 +74,7 @@ function clean(journal: Journal, reports: mut<Reports>): boolean {
         if (!is<Misuse>(entry)) continue;
         result = false;
         if (!told.add(entry)) continue;
-        if (!reports.report(Finding.plain(entry.code, entry.site, entry.related))) return false;
+        if (!reports.report(Finding.hinted(entry.code, entry.site, entry.related, entry.advice))) return false;
     }
     return result;
 }

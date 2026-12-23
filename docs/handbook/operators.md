@@ -13,7 +13,7 @@
 | `??` | A value that may be missing, and a fallback | The type without `null` |
 | `? :` | A condition and two values | The type of the values |
 
-`a += b` is `a = a + b`, but `a` is worked out only once. The same goes for `-=`, `*=`, `/=`, `%=`, `&=`, `|=`, `^=`, `<<=` and `>>=`.
+`a += b` is `a = a + b`, but the place `a` is worked out only once, before `b`. It is in use for changing from then on, so `b` cannot read it: `x += x`, `row[0] += row[1]` and `p.x += p.sum()` are refused with `ACCESS03`. Write `x = x + x`, or put the right side into a `const` first. The same goes for `-=`, `*=`, `/=`, `%=`, `&=`, `|=`, `^=`, `<<=` and `>>=`.
 
 [Numbers](numbers.md) describes overflow and division.
 
@@ -61,7 +61,7 @@ export function example(v: Vector): Vector {
 
 ```errors
 return 3 * v;
-       ^ CALL03 expected Nominal found Integer The argument does not match its parameter.
+       ^ CALL03 expected Vector found Integer The argument does not match its parameter.
 ```
 
 An operator reads its two sides. It does not take or change them, so an operand can be used again.
@@ -88,7 +88,7 @@ export function example(a: Matrix<2, 3>, b: Matrix<4, 5>): void {
 
 ```errors
 const c = a * b;
-              ^ CALL06 Generic arguments could not be determined consistently.
+              ^ CALL06 The type arguments cannot be worked out from this call, or two inputs contradict each other.
 ```
 
 ## Restrictions

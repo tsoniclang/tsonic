@@ -73,7 +73,7 @@ export class Groups {
             const owner = this.facts.headers.types().nominalOwner(type);
             const own = this.facts.headers.requiresFinish(owner);
             const related = demand.span(own ? demand.deliveries.claim(op.delivery) : demand.bindings.nameNode(owner));
-            demands.refuse(null, new Misuse(issueFINISH02, evidence.filled(row.origin), related), request);
+            demands.refuse(null, Misuse.plain(issueFINISH02, evidence.filled(row.origin), related), request);
         }
     }
 

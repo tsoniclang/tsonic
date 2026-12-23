@@ -5,7 +5,7 @@ import { issueSUSPEND01 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
-import { gives } from "../signatures/type-syntax.js";
+import { gives, wantedResult } from "../signatures/type-syntax.js";
 import { Parameter } from "../syntax/declaration.js";
 import { Arrow } from "../syntax/expression.js";
 import { kindCallable, kindUnion } from "../types/domains.js";
@@ -127,7 +127,7 @@ function formed(context: mut<Context>, node: NodeId, source: TypeId | null, repo
     if (modifier === null || !is<Id<TypeRow>>(type) || gives(context.headers.types(), type, modifier)) return type;
     const site = data.annotation === null ? node : data.annotation.of(node);
     const syntax = context.bindings.syntax();
-    reports.report(Finding.plain(issueSUSPEND01, syntax.span(site), modifier.word));
+    reports.report(Finding.hinted(issueSUSPEND01, syntax.span(site), modifier.word, wantedResult(modifier)));
     return null;
 }
 

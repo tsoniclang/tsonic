@@ -20,8 +20,8 @@ import type { NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
 import { ArrayType } from "../syntax/type-syntax.js";
 import { scalarDomain, hasEntries, libraryKind } from "../types/domains.js";
-import { typeName } from "../types/type-names.js";
 import type { TypeId, TypeRange, TypeRow } from "../types/type-rows.js";
+import { Scalar } from "../types/value.js";
 import { type Collection, factory, zeros } from "./arrays.js";
 import type { TypedRows } from "./body.js";
 import { FunctionValue, isFunction } from "./callables.js";
@@ -29,7 +29,7 @@ import type { Context } from "./context.js";
 import { ScalarCall } from "./conversions.js";
 import { DefaultObject, type ExpressionId, Faulty } from "./expressions.js";
 import { NewError } from "./errors.js";
-import { Destination } from "./findings.js";
+import { Destination, term } from "./findings.js";
 import { fitNumber, type WrittenNumber } from "./literals.js";
 import { LeftOut, leftOutMember, leftOut, Overloads } from "./overloads.js";
 import { accessible } from "./members.js";
@@ -217,7 +217,7 @@ export class Invocation implements ImplicitlyCopyable {
             const type = context.headers.typeAt(definition);
             if (type === null) throw new Error("Missing signature of a declaration");
             reports.report(Finding.difference(issueCALL01, syntax.span(this.call), null, "Callable",
-                typeName(context.headers.types().kind(type))));
+                term(context, type)));
             return null;
         }
         const count = context.headers.types().parameterCount(header.signature);
@@ -289,7 +289,7 @@ export class Invocation implements ImplicitlyCopyable {
         const syntax = context.bindings.syntax();
         const types = context.headers.types();
         if (!isFunction(context, value.type)) {
-            reports.report(Finding.difference(issueCALL01, syntax.span(callee), null, "Callable", typeName(types.kind(value.type))));
+            reports.report(Finding.difference(issueCALL01, syntax.span(callee), null, "Callable", term(context, value.type)));
             return null;
         }
         if (!this.arity(syntax, callee, types.parameterCount(value.type), reports)) return null;
@@ -445,7 +445,7 @@ export class LiteralInput implements ImplicitlyCopyable {
         const value = fitNumber(syntax, types, this.node, this.destination.type, reports);
         reports.discardTrial(mark);
         if (reports.stopped()) return null;
-        if (value === null) {
+        if (!is<Scalar>(value)) {
             this.destination.rejectLiteral(context, this.node, this.number.floating, reports);
             return null;
         }

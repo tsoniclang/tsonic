@@ -13,7 +13,7 @@ import type { ScopeId } from "../core/marks.js";
 import type { OperationId } from "../core/operation.js";
 import type { Parts } from "../core/parts.js";
 import type { Operand, Place, PlaceId } from "../core/place.js";
-import { isResult, Slot, type SlotId } from "../core/slot.js";
+import { isLoop, isResult, Slot, type SlotId } from "../core/slot.js";
 import { Split } from "../core/split.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../core/transfer.js";
 import { suspends } from "../core/walk.js";
@@ -51,6 +51,8 @@ import { loansIn } from "./uses.js";
 import type { Departing } from "./waiting.js";
 import { Closing } from "./closing.js";
 import { Cells, loanCells } from "./inside.js";
+
+const countInstead = "A loop over items borrows them. Count with an index, or take the items out with pop() until it gives null.";
 
 // What each loan depends on, and whether it can still be used.
 export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
@@ -278,8 +280,11 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     // The release of a guard and the next round of a loop are certain, so the operation itself is wrong.
     private certain(this: mut<Loans>, code: DiagnosticCode, operation: OperationId): void {
         const site = spanOf(this.ledger, operation);
+        const waits = code.name === issueSUSPEND03.name;
         for (let position: uint32 = 0; position < this.ledger.unlocked.count(); position += 1) {
-            this.blame.add(new Misuse(code, site, declared(this.ledger, this.ledger.unlocked.at(position), site)));
+            const holder = this.ledger.unlocked.at(position);
+            const advice = waits && isLoop(this.body.rows.slots.at(holder)) ? countInstead : null;
+            this.blame.add(Misuse.advised(code, site, declared(this.ledger, holder, site), advice));
         }
     }
 
@@ -426,7 +431,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
                 if (entry === null) continue;
                 const site = filledAt(this.ledger, value, spanOf(this.ledger, operation));
                 const related = declared(this.ledger, this.ledger.rootOf(entry.region), site);
-                this.blame.add(new Misuse(issueORIGIN02, site, related));
+                this.blame.add(Misuse.plain(issueORIGIN02, site, related));
                 this.refused = true;
                 return;
             }
@@ -465,7 +470,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         const other = this.ledger.locked(held, slot);
         if (other === null) return;
         const site = declared(this.ledger, slot, this.evidence.routine());
-        this.blame.add(new Misuse(issueLOCK02, site, declared(this.ledger, other, site)));
+        this.blame.add(Misuse.plain(issueLOCK02, site, declared(this.ledger, other, site)));
     }
 
     // The arms of a choice store different loans in one temporary.

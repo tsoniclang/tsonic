@@ -108,7 +108,8 @@ class Destined implements ImplicitlyCopyable {
         const expression = held(context, rows, grant, source, reports);
         const value: TypedExpression = rows.expressions.at(expression);
         if (is<Faulty>(value.meaning)) return null;
-        if (!this.initial && !grant.accepts(context, rows, value, reports)) return null;
+        // A place that cannot be written needs no value of its own.
+        if (this.allowed && !this.initial && !grant.accepts(context, rows, value, reports)) return null;
         if (!Destination.value(left.type, access.site).fits(context, rows, written, value, reports)) return null;
         // The value was checked in any case, so that both errors are known.
         if (!this.allowed || !stored(context, rows, this.id, expression, reports)) return null;

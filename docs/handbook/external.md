@@ -94,7 +94,7 @@ For a `mut` parameter of a number, a text or another value without a place of it
 There is no positive `int32` for the smallest `int32`, so `abs` has no correct result for it. The rules say so with `"minimum"`. This makes the function unsafe: the caller has to make sure of something that the compiler cannot check in every case.
 
 ```ts file src/magnitude.ts
-import { abs } from "./native.js";
+import { abs } from "./native.ts";
 
 export function magnitude(value: int32): int32 | null {
     if (value === -2147483648) return null;

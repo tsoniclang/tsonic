@@ -1,7 +1,7 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
-import { issueFIELD04, issuePATTERN01, issuePATTERN02, issuePATTERN03 } from "../diagnostics/codes.js";
+import { issuePATTERN01, issuePATTERN02, issuePATTERN03 } from "../diagnostics/codes.js";
 import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -27,6 +27,7 @@ import { Destination } from "./findings.js";
 import { NewName, present } from "./introductions.js";
 import { Local, type LocalId } from "./locals.js";
 import { SelectField } from "./members.js";
+import { unknownName } from "./missing.js";
 import { Request } from "./operands.js";
 import { Elements, PlacePart } from "./pattern-elements.js";
 import { accessibleField, divisible, fieldCount, fieldPlace, fieldType, lends, publicName, refuseParts, separable, stands } from "./pattern-sources.js";
@@ -211,7 +212,10 @@ export class Naming {
             const name = item.field.of(node);
             const text = spelling(context.bindings.syntax(), name);
             const half = text === "value" ? rows.locals.valueOf(whole.local) : text === "key" ? whole.local : null;
-            if (half === null) this.steps.refuse(context, issueFIELD04, name, reports);
+            if (half === null) {
+                this.steps.sound = false;
+                reports.report(unknownName(context.bindings.syntax(), name, null));
+            }
             else if (item.other !== null) this.steps.refuse(context, issuePATTERN02, item.other.of(node), reports);
             else {
                 const type = rows.locals.at(half).type;

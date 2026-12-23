@@ -1,5 +1,5 @@
 // The two operations around an `Unknown` whose types are not fixed: what goes in, and the number type that is asked for.
-import { issueFIELD04, issueRESOURCE01, issueUNKNOWN01 } from "../diagnostics/codes.js";
+import { issueRESOURCE01, issueUNKNOWN01 } from "../diagnostics/codes.js";
 import { onlyArgument } from "./callee.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -17,6 +17,7 @@ import type { TypedRows } from "./body.js";
 import { settled } from "./callables.js";
 import type { Context } from "./context.js";
 import { type ExpressionId, Faulty, type TypedExpression } from "./expressions.js";
+import { unknownName } from "./missing.js";
 import { argumentAt } from "./resources.js";
 import { Grant } from "./transfers.js";
 
@@ -51,7 +52,7 @@ export class Wrapping implements ImplicitlyCopyable {
     static select(context: Context, name: NodeId, reports: mut<Reports>): Wrapping | null {
         const syntax = context.bindings.syntax();
         if (spelling(syntax, name) === "from") return new Wrapping();
-        reports.report(Finding.plain(issueFIELD04, syntax.span(name), null));
+        reports.report(unknownName(syntax, name, null));
         return null;
     }
 

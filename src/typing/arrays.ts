@@ -15,7 +15,6 @@ import type { Span } from "../source/span.js";
 import type { Types } from "../types/formation.js";
 import { modeExact, NumericConversion } from "../types/operators.js";
 import { accepts } from "../types/relations.js";
-import { typeName } from "../types/type-names.js";
 import { ownedPassing, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
 import type { TypedRows } from "./body.js";
@@ -23,7 +22,7 @@ import { settled } from "./callables.js";
 import type { Context } from "./context.js";
 import { conversion } from "./conversions.js";
 import { Element, type ExpressionId, Faulty, IndexFrom, Rights, type TypedExpression } from "./expressions.js";
-import { Destination } from "./findings.js";
+import { Destination, term } from "./findings.js";
 import { rights } from "./places.js";
 import { resolve } from "./static.js";
 import { Grant } from "./transfers.js";
@@ -195,7 +194,7 @@ export class Subscript implements ImplicitlyCopyable {
         if (!right.type.same(wanted) && !types.kind(right.type).same(kindNever)) {
             const syntax = context.bindings.syntax();
             reports.report(Finding.difference(issueINDEX02, syntax.span(right.node), syntax.span(left.node),
-                typeName(types.kind(wanted)), typeName(types.kind(right.type))));
+                term(context, wanted), term(context, right.type)));
             return null;
         }
         const access = new Rights(left.node, ownedPassing, rights(context, rows, left).writable, false);
@@ -213,14 +212,15 @@ export class Subscript implements ImplicitlyCopyable {
         if (types.kind(left.type).same(kindMap)) return this.entry(context, rows, base, index, reports);
         const growing = lengthVaries(types.kind(left.type));
         if (!growing && !types.kind(left.type).same(kindArray)) {
-            reports.report(Finding.difference(issueINDEX02, site, null, "Array", typeName(types.kind(left.type))));
+            reports.report(Finding.difference(issueINDEX02, site, null, "Array", term(context, left.type)));
             return null;
         }
         const extent = growing ? null : types.extent(left.type);
         const domain = types.kind(right.type);
         const proved = extent !== null && domain.same(kindIndex) && types.extent(right.type).same(extent);
         if (!proved && !domain.same(kindUInt32) && !domain.same(kindNever)) {
-            reports.report(Finding.difference(issueINDEX02, syntax.span(right.node), site, "UInt32", typeName(domain)));
+            reports.report(Finding.difference(issueINDEX02, syntax.span(right.node), site,
+                term(context, types.existingPrimitive(kindUInt32)), term(context, right.type)));
             return null;
         }
         const fact = rows.known.constant(rows.expressions, index);

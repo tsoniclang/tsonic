@@ -9,13 +9,12 @@ import { Parameter } from "../syntax/declaration.js";
 import type { NodeId } from "../syntax/node.js";
 import { ForEach } from "../syntax/statement.js";
 import { kindSequence, kindString, kindUInt32, insideAt, kindArray, kindMap, kindAsyncSequence, steps } from "../types/domains.js";
-import { typeName } from "../types/type-names.js";
 import { ownedPassing, readPassing, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import { settled } from "./callables.js";
 import type { Context } from "./context.js";
 import { type ExpressionId, Faulty, type TypedExpression } from "./expressions.js";
-import { Destination } from "./findings.js";
+import { Destination, term } from "./findings.js";
 import { askedOf } from "./indexed.js";
 import { Local, type LocalId } from "./locals.js";
 import { Request } from "./operands.js";
@@ -66,7 +65,7 @@ export class Visited implements ImplicitlyCopyable {
         const first = insideAt(kind);
         if (!stepped && data.waits) {
             const site = context.bindings.syntax().span(value.node);
-            reports.report(Finding.difference(issueLOOP03, site, null, "AsyncSequence", typeName(kind)));
+            reports.report(Finding.difference(issueLOOP03, site, null, "AsyncSequence", term(context, value.type)));
             return null;
         }
         // The storage of a temporary lives as long as the loop.

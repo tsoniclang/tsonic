@@ -157,10 +157,10 @@ export function callable(bindings: Bindings, site: CallableSite, types: mut<Type
     const type = types.callable(items, result, binding);
     const modifier = suspensionOf(data);
     if (modifier === null || output === null) return type;
-    if (!gives(types, type, modifier)) return refused(syntax, output, modifier, reports);
+    if (!gives(types, type, modifier)) return refused(syntax, output, modifier, wantedResult(modifier), reports);
     if (modifier.yields() && is<Routine>(data)) {
         const wrong = lentInput(syntax, node, data, annotations);
-        if (wrong !== null) return refused(syntax, wrong, modifier, reports);
+        if (wrong !== null) return refused(syntax, wrong, modifier, lateInput, reports);
     }
     return type;
 }
@@ -172,8 +172,16 @@ export function gives(types: Types, type: TypeId, modifier: FunctionModifier): b
     return kind.same(expected) && types.resultBindingId(type).same(types.ownedBinding());
 }
 
-function refused(syntax: Syntax, site: NodeId, modifier: FunctionModifier, reports: mut<Reports>): null {
-    reports.report(Finding.plain(issueSUSPEND01, syntax.span(site), modifier.star ?? modifier.word));
+const lateInput = "A generator runs after its call, so it cannot borrow an input. Write owned<T> for it.";
+
+// What the marks before a function ask for.
+export function wantedResult(modifier: FunctionModifier): string {
+    if (!modifier.yields()) return "An async function gives a Task<T>, and the T is a value of its own and no borrow.";
+    return modifier.waits() ? "An async function with * gives an AsyncSequence<T>." : "A function with * gives a Sequence<T>.";
+}
+
+function refused(syntax: Syntax, site: NodeId, modifier: FunctionModifier, advice: string, reports: mut<Reports>): null {
+    reports.report(Finding.hinted(issueSUSPEND01, syntax.span(site), modifier.star ?? modifier.word, advice));
     return null;
 }
 

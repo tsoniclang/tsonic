@@ -37,6 +37,7 @@ import { GapPart, Part } from "../syntax/parts.js";
 import type { Syntax } from "../syntax/tree.js";
 import { kindGuard, kindNever, kindNominal, kindUnion, kindSlice, grows, insideAt } from "../types/domains.js";
 import { type Input, noArguments, readPassing, type TypeId } from "../types/type-rows.js";
+import { unknownName } from "../typing/missing.js";
 import { type Duty, type Evidence, LoanPosition, OriginPromise, type Placing } from "../verify/evidence.js";
 import { Contents } from "./contents.js";
 import { formOf } from "./declarations.js";
@@ -157,13 +158,13 @@ export class DimensionSites implements Sites {
         return this.syntax.span(node);
     }
 
-    member(origin: Origin): Span {
+    lacking(origin: Origin): Finding {
         const call = this.syntax.production(origin.node);
         if (!is<Call>(call)) throw new Error("Expected a call of a member");
         const callee = ungroup(this.syntax, call.callee.of(origin.node));
         const member = this.syntax.production(callee);
         if (!is<Member>(member)) throw new Error("Expected the name of a member");
-        return this.syntax.span(member.name.of(callee));
+        return unknownName(this.syntax, member.name.of(callee), null);
     }
 }
 

@@ -36,7 +36,7 @@ export function example(): void {
 
 ```errors
 const bad = product(b, a);
-                       ^ CALL06 Generic arguments could not be determined consistently.
+                       ^ CALL06 The type arguments cannot be worked out from this call, or two inputs contradict each other.
 ```
 
 The sizes are found from the arguments. Nothing is checked when the program runs, because nothing is left to check.

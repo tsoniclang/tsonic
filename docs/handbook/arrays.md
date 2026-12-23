@@ -130,7 +130,7 @@ export function example(row: mut<int32[3]>, i: uint32, j: uint32): void {
 
 ```errors
 exchange(row[i], row[j]);    // i and j could be equal
-                 ^ ACCESS03 Overlapping accesses require incompatible permissions.
+                 ^ ACCESS03 Two parts of this statement use the same value, and one of them changes it or takes it away.
 ```
 
 Read both values and write them back instead.

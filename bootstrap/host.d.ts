@@ -21,7 +21,9 @@ export interface DiagnosticRow {
     readonly spelling: string | null;
     readonly production: string | null;
     readonly expected: string | number | null;
+    readonly expectedSource: string | null;
     readonly actual: string | number | null;
+    readonly actualSource: string | null;
     readonly reason: string | null;
     readonly related: readonly SiteRow[];
 }
