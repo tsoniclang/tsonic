@@ -324,7 +324,7 @@ The size is the estimate of Codex.
 | `uses` of a type parameter, owners in libraries | large | Rust, Mojo |
 | owners and views of a library | large | Rust, Mojo |
 
-**The form of the answer is complete from the start. The checker learns the rows in this order.** A row that is not built yet leaves the declaration out, with the reason "not supported yet". So nothing is accepted without its proof, and no format changes when a target is added.
+**The form of the answer is complete from the start, except `protocol`, whose values part 9 fixes. The checker learns the rows in this order.** A row that is not built yet leaves the declaration out, with the reason "not supported yet". So nothing is accepted without its proof, and no format changes when a target is added.
 
 First steps:
 1. Ids and content, for one external function that exists: two users with two versions of a library, and an old row that is refused.

@@ -223,7 +223,14 @@ A stage before the check. The compiler says what it needs, and the caller suppli
 - For `import * as n` the names are those that stand behind `n.`. The names of all modules that use a library are put together, also through re-exports, until nothing is added. Every place of use is kept for messages.
 - `spelledMembers` gives every name that stands behind a point anywhere in the sources, once and sorted. A member that is not in this list cannot be used by the program. So a target describes only members with these names, and a type with 700 members becomes one with a few. The list is known when step 1 ends, so one question to the target is enough. What is described without being spelled is in part 14, section 2.
 - The caller answers with `addModule`, `mapModule` and the functions of part 14, with `answerMissing` for a path or with `answerUnknown` for a library name. The keys, the states and the order are in [the interface](11-interface.md). The compiler reads no file and calls no function of the caller.
-- `checkSource` on a project with open requests reports them as LINK01 or LINK07.
+- `checkSource` on a project with open requests reports them as LINK01 or LINK07, unless a source has a finding of its own. Then the caller could not answer everything, and only the finding of the source is reported. What the caller has answered with `answerMissing` or `answerUnknown` is always reported.
+- **Names of a request are not findings.** They can contain more than the program uses: a name behind a local `n` that hides a module, or a candidate for an ambient module. The compiler keeps for itself why each name was asked for. The check decides from the sources: a name in an import that the module does not have is LINK03, also if an ambient module has it; a candidate that no ambient module has is reported once, at its use, as an unknown name; a candidate alone loads nothing.
+
+**Inside.** One stage does this for every project, also if the caller never asks for `wanted`:
+
+1. *Admission* checks new rows of the caller and adds them to the catalog, the paths and the answers. A row is checked once. After the first `wanted`, roots and limits are fixed.
+2. *Closure* parses what is reached and not parsed yet, and connects each import with its module. An import without an answer stays open and is tried again after the next admission.
+3. At the end the files are put in the order of their keys. So nothing after this stage depends on the order of the answers. Totals of work and nodes do not depend on it either. If a limit is exhausted, the place that is named follows the order in which the sources came.
 
 ## 8. Building
 
@@ -267,14 +274,15 @@ For .NET the `.csproj` in the root is a library with the C# files and the packag
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| project/wanted (not written yet) | requests: modules that are missing, with the names used | finding them |
-| project/answers (not written yet) | unknown names with their reason | reading a library |
+| project/project (not written yet) | the project of a caller: its rows and the state of collecting | checking a row |
+| project/collection (not written yet) | the stage: admission, closure, state, the outcome that it ends with | the names of a request |
+| project/wanted (not written yet) | requests: modules that are missing, with the names used; spelled members | finding them |
 | names/namespaces (not written yet) | `import * as`: names behind a point | a value for a module |
 | signatures/form (not written yet) | compares a file of a target with its form | choosing the file |
 
 In the tree `n.File` in the place of a type or after `new` is one name with a point, because nothing else can stand there. `n.read` in an expression stays a member, because a local `n` can hide the module. `names` decides and records at the member which declaration it denotes. The later stages ask one function of `Bindings` whether a node is a name, and do not look at the form.
 
-Two files that exist change: `names/relative` takes paths with both endings and without one, and `names/closure` reads the parsed files of the collecting stage and does not parse.
+These files that exist change: `names/relative` takes paths with both endings and without one. `project/input` admits rows in several steps, and `source/catalog` finds a module by its key without a sorted list. `names/paths` has an index for paths, library names and answers. `names/closure` can go on after new modules.
 
 `ExternalSite` and every key of an external declaration contain the package. Today they contain only the module, and two packages with a module of the same name get each other's functions.
 

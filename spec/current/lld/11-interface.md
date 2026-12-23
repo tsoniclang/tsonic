@@ -177,8 +177,8 @@ The functions with which a caller answers the collecting stage and describes a l
 - **Key.** A path is wanted once for its package and its logical path. So `"./x"` in two folders is two rows, and `"./x"` and `"../a/x.ts"` for the same file are one. A library name is wanted once for its package and its text.
 - **Answer.** A row is there until it is answered, by `addModule` for a path, by `mapModule` for a library name, by `answerMissing` (LINK01) or by `answerUnknown` (LINK07). An answer is final. A second one is IN10.
 - **State.** `open`: rows are left. `complete`: nothing is left and nothing has failed so far. `stopped`: a source has a finding, an input is wrong or a limit is reached. There are no rows then, and `checkSource` gives the findings. So an empty list alone never means that all is well.
-- **Independent of the number of calls.** Each file is parsed once, and its work is counted once. The findings and the limits of a project depend on what it contains and not on how often the caller has asked.
-- `checkSource` on an open project reports the open rows as LINK01 or LINK07.
+- **Independent of the number of calls.** Each file is parsed once, and its work is counted once. The findings and the limits of a project do not depend on how often the caller has asked.
+- `checkSource` on an open project reports the open rows as LINK01 or LINK07. If a source has a finding, it reports that and not the open rows. `checkSource` ends the project; it cannot be used again.
 
 **Order.** The caller first answers everything that adds sources: paths, installed Tsonic libraries, forms. A source that is added can want more names of a library, also through a re-export, and can spell more members. When every row that is left belongs to the target, the set is saturated:
 
@@ -186,7 +186,7 @@ The functions with which a caller answers the collecting stage and describes a l
 2. The caller asks the target once, with all rows and `spelledMembers`.
 3. The target describes everything in one batch, with all types that a signature refers to, in whichever module they are.
 
-A description brings no source, so it opens no row. A name of a described module that was wanted and that the batch neither declares nor omits is LINK03 at the import. An id that a declaration refers to and that nothing declares is IN10. After the first `describeModule`, `addModule` and `mapModule` to a file are IN10.
+A description brings no source, so it opens no row. A name of a described module that was wanted and that the batch neither declares nor omits is LINK03 at the import. An id that a declaration refers to and that nothing declares is IN10. The first `describeModule` closes the request: from then on a root, `addModule`, `addForm`, `useAmbient`, `restrictModule` and `mapModule` to a file are IN10, and so is a path that is still open. Descriptions can name ids that come later; unknown ids are looked for when the answer is complete.
 
 **Descriptions.** A described module is a module like the others. `mapModule` connects a name with it.
 
@@ -206,7 +206,7 @@ A description brings no source, so it opens no row. A name of a described module
 - **Omitted overloads.** A call that no given overload and no omitted one fits is an ordinary error. An omitted overload is ruled out by the number of inputs, or by one input whose known type, with its `values`, cannot take the argument. If it is not ruled out, the call is LINK10 with the reason, also if a given overload fits. An unknown input rules nothing out.
 - **`nameItems`** compares `text` with the content of the module. A difference is IN10, so facts for yesterday's file are never used for today's. Each `name` has to fit exactly one declaration; none and several are IN10. This is for a native file and for the platform list.
 
-**Facts.** Each function states one fact about a subject of an id. A subject is `"whole"`, `"receiver"`, `"result"`, `"input"` or `"type"`. `position` is 0 for the first three.
+**Facts.** Each function states one fact about a subject of an id. A subject is `"whole"`, `"receiver"`, `"result"`, `"input"` or `"type"`. `position` counts inputs and type parameters and is 0 for the first three. A function without a subject below is about the input at `position`.
 
 | Function | Facts of part 14, section 4 |
 | --- | --- |
@@ -214,7 +214,7 @@ A description brings no source, so it opens no row. A name of a described module
 | `stateCondition(project, id, fact, parameter)` | one type parameter on which `sendable` or `shareable` with `if` depends |
 | `stateWrites(project, id, subject, position, success, error)` | `writes` |
 | `stateCalls(project, id, position, during, later, repeated, foreign, overlapping)` | `calls` |
-| `stateRequires(project, id, position, condition, text)` | `requires`: nothing, a condition that the compiler knows, or a text |
+| `stateRequires(project, id, subject, position, condition, text)` | `requires`: nothing, a condition that the compiler knows, or a text. The whole operation and each input can have one. |
 | `stateThread(project, id, place, position)` | `thread`: `"any"`, `"program"` for the thread on which the program runs, or `"input"` with its position |
 | `stateContains(project, id, kind, name, access)` | `contains`: `"nothing"`; `"parameter"` with its name; or `"loan"` with the name of its origin and `"read"` or `"mut"`. One row for each part. |
 | `stateRelease(project, id, fails, reachesLoan, required)` | `release` |
@@ -239,13 +239,13 @@ Before it writes anything, the backend compares these ids with its own table: ev
 
     describeModule(p, "node@26.13.1", "fs", "node:fs", "sha256:…")
     declareItem(p, "fs.statSync(string)", "statSync", "export declare function statSync(path: string): Stats;")
-    stateRequires(p, "fs.statSync(string)", 0, "nothing", null)
+    stateRequires(p, "fs.statSync(string)", "whole", 0, "nothing", null)
     stateThread(p, "fs.statSync(string)", "program", 0)
     declareItem(p, "fs.Stats", "Stats", "export declare class Stats implements ImplicitlyCopyable")
     stateFact(p, "fs.Stats", "whole", 0, "category", "handle")
     stateContains(p, "fs.Stats", "nothing", null, null)
     declareMember(p, "fs.Stats.size", "size", "size(): float64;")
-    stateRequires(p, "fs.Stats.size", 0, "nothing", null)
+    stateRequires(p, "fs.Stats.size", "whole", 0, "nothing", null)
     stateThread(p, "fs.Stats.size", "program", 0)
     omitItem(p, "fs.statSync(string,StatOptions)", null, "statSync", 2, "the options decide between two results")
     omittedInput(p, "fs.statSync(string,StatOptions)", 0, "string")
