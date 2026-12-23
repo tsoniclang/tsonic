@@ -1,3 +1,4 @@
+import type { PatternText } from "../patterns/pattern.js";
 import type { CoreDeclaration } from "../names/core.js";
 import type { Id } from "../base/id.js";
 import type { RegionId } from "../flow/regions.js";
@@ -429,7 +430,7 @@ export class Faulty implements ImplicitlyCopyable {
     constructor() {}
 }
 
-export type Meaning = Scalar | string | StaticRead | Required | ModuleRead | Read | Building | Projection | DefaultObject | Transfer
+export type Meaning = Scalar | string | PatternText | StaticRead | Required | ModuleRead | Read | Building | Projection | DefaultObject | Transfer
     | Element | ArrayValue | IndexFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Conversion | UnaryCalculation | Calculation
     | Comparison | Joining | Negation | ShortCircuit | Choice | Tested | Present | View | Payload | ResourceCall | Awaiting | ErrorValue | Shown | Undecided | Faulty;
 

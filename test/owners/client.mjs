@@ -21,7 +21,7 @@ export const {
     kindInt32, kindInt8, kindNever, kindString, kindVoid, leftValue, modeChecked, modeIEEE, modeWrapping,
     mutablePassing, newSpan, opAdd, opBitAnd, opBitOr, opBitXor, opComplement, opDivide, opGreater,
     opGreaterEqual, opLess, opLessEqual, opMultiply, opNegate, opRemainder, opShiftLeft, opShiftRight,
-    opSubtract, packFloat, parseModule, policy, readLiteral, readPassing, resolveHeaders,
+    opSubtract, packFloat, parseModule, policy, readLiteral, readPassing, readPattern, resolveHeaders,
     rightValue, rowCount, shift, tokenName, typeName, unitRejection, unpackFloat,
     validLabel,
 } = owners;

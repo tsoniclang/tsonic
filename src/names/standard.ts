@@ -58,6 +58,9 @@ export const libraryMap = new Library("Map", true, 2);
 export const librarySet = new Library("Set", true, 1);
 // A place in a text.
 export const libraryPosition = new Library("Position", false, 0);
+export const libraryRegExp = new Library("RegExp", true, 0);
+// What a pattern has found in a text.
+export const libraryMatch = new Library("Match", false, 0);
 
 export class ThreadCapability implements ImplicitlyCopyable {
     readonly name: ThreadName;

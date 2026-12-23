@@ -1,0 +1,268 @@
+{
+  "rules": [
+    {
+      "rule": "A pattern begins where an expression begins",
+      "cases": [
+        {
+          "name": "behind-return",
+          "source": "export function run(t: string): boolean { return /a/.test(t); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "beginning-with-an-equals-sign",
+          "source": "export function run(t: string): boolean { const x = /=/; return x.test(t) && /=a/.test(t); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "divisions",
+          "source": "export function run(a: int32, b: int32, c: int32[]): int32 { let x = a / b / 2; x /= b; return (x) / b + c[0] / c[1] / 2; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "at-the-beginning-of-a-statement",
+          "source": "export function run(t: string): void { const x = t;\n/a/.test(x); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "in-the-head-of-a-loop",
+          "source": "export function run(t: string): string { let r = \"\"; for (const m of /[)}`\"]/.findAll(t)) r += m.text; return r; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "behind-an-operator-less",
+          "source": "export function run(t: string, n: int32): boolean { return n < (/>(x)/.test(t) ? 1 : 0); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "no-type-arguments-before-a-slash",
+          "source": "export function run(a: int32, b: int32): boolean { return a < b / (a > (2) ? 1 : 2); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "behind-two-signs",
+          "source": "export function run(a: int32, b: int32): int32 { return a++ / b; }",
+          "library": true,
+          "refused": [{"code": "SYN06", "at": "++", "start": 57, "end": 59, "related": []}]
+        }
+      ]
+    },
+    {
+      "rule": "A pattern ends at a slash outside of a set",
+      "cases": [
+        {
+          "name": "a-slash-in-a-set",
+          "source": "export function run(t: string): boolean { return /[/]/.test(t); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-slash-behind-a-backslash",
+          "source": "export function run(t: string): boolean { return /\\//.test(t); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "two-backslashes",
+          "source": "export function run(t: string): boolean { return /\\\\/.test(t); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-bracket-in-a-set",
+          "source": "export function run(t: string): boolean { return /[\\]/]/.test(t); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "the-signs-of-comments",
+          "source": "export function run(t: string): boolean { return /[/*]/.test(t) && /a[//]b/.test(t); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-comment-behind-it",
+          "source": "export function run(t: string): boolean { return /a/ // c\n.test(t) && /a//* c */.test(t); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "no-end",
+          "source": "export function run(t: string): boolean { \nreturn /ab; }",
+          "library": true,
+          "refused": [{"code": "SYN13", "at": "/", "start": 50, "end": 51, "related": []}]
+        },
+        {
+          "name": "no-end-of-a-set",
+          "source": "export function run(t: string): boolean { \nreturn /[ab/.test(t); }",
+          "library": true,
+          "refused": [{"code": "SYN13", "at": "/", "start": 50, "end": 51, "related": []}]
+        },
+        {
+          "name": "a-line-break-behind-a-backslash",
+          "source": "export function run(t: string): boolean { \nreturn /a\\\n; }",
+          "library": true,
+          "refused": [{"code": "SYN13", "at": "/", "start": 50, "end": 51, "related": []}]
+        }
+      ]
+    },
+    {
+      "rule": "The flags are i, m and s",
+      "cases": [
+        {
+          "name": "all-of-them",
+          "source": "export function run(t: string): boolean { return /a/ims.test(t); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-digit",
+          "source": "export function run(t: string): boolean { return /a/i2.test(t); }",
+          "library": true,
+          "refused": [{"code": "REG02", "at": "2", "start": 53, "end": 54, "related": []}]
+        },
+        {
+          "name": "a-low-line",
+          "source": "export function run(t: string): boolean { return /a/_.test(t); }",
+          "library": true,
+          "refused": [{"code": "REG02", "at": "_", "start": 52, "end": 53, "related": []}]
+        },
+        {
+          "name": "a-greek-letter",
+          "source": "export function run(t: string): boolean { return /a/π.test(t); }",
+          "library": true,
+          "refused": [{"code": "REG02", "at": "π", "start": 52, "end": 53, "related": []}]
+        },
+        {
+          "name": "twice",
+          "source": "export function run(t: string): boolean { return /a/ii.test(t); }",
+          "library": true,
+          "refused": [{"code": "REG02", "at": "i", "start": 53, "end": 54, "related": []}]
+        },
+        {
+          "name": "the-flag-g",
+          "source": "export function run(t: string): boolean { return /a/g.test(t); }",
+          "library": true,
+          "refused": [{"code": "REG02", "at": "g", "start": 52, "end": 53, "related": []}]
+        },
+        {
+          "name": "the-flag-y",
+          "source": "export function run(t: string): boolean { return /a/y.test(t); }",
+          "library": true,
+          "refused": [{"code": "REG02", "at": "y", "start": 52, "end": 53, "related": []}]
+        },
+        {
+          "name": "the-flag-d",
+          "source": "export function run(t: string): boolean { return /a/d.test(t); }",
+          "library": true,
+          "refused": [{"code": "REG02", "at": "d", "start": 52, "end": 53, "related": []}]
+        },
+        {
+          "name": "the-flag-u",
+          "source": "export function run(t: string): boolean { return /a/u.test(t); }",
+          "library": true,
+          "refused": [{"code": "REG02", "at": "u", "start": 52, "end": 53, "related": []}]
+        },
+        {
+          "name": "the-flag-v",
+          "source": "export function run(t: string): boolean { return /a/v.test(t); }",
+          "library": true,
+          "refused": [{"code": "REG02", "at": "v", "start": 52, "end": 53, "related": []}]
+        }
+      ]
+    },
+    {
+      "rule": "A wrong pattern is reported at its place",
+      "cases": [
+        {
+          "name": "a-group-without-an-end",
+          "source": "export function run(t: string): boolean { return /a(b/.test(t); }",
+          "library": true,
+          "refused": [{"code": "REG01", "at": "(", "start": 51, "end": 52, "related": []}]
+        },
+        {
+          "name": "behind-a-character-of-two-units",
+          "source": "export function run(t: string): boolean { return /😀[b-a]/.test(t); }",
+          "library": true,
+          "refused": [{"code": "REG01", "at": "b-a", "start": 53, "end": 56, "related": []}]
+        },
+        {
+          "name": "the-parser-goes-on",
+          "source": "export function run(t: string): boolean { return /a**/.test(t) && /\\q/.test(t); }",
+          "library": true,
+          "refused": [{"code": "REG01", "at": "*", "start": 52, "end": 53, "related": []}, {"code": "REG01", "at": "\\q", "start": 67, "end": 69, "related": []}]
+        },
+        {
+          "name": "flags-for-a-part",
+          "source": "export function run(t: string): boolean { return /(?i:a)/.test(t); }",
+          "library": true,
+          "refused": [{"code": "REG01", "at": "(?i", "start": 50, "end": 53, "related": []}]
+        },
+        {
+          "name": "one-name-twice",
+          "source": "export function run(t: string): boolean { return /(?<a>b)|(?<a>c)/.test(t); }",
+          "library": true,
+          "refused": [{"code": "REG01", "at": "a>", "start": 61, "end": 63, "related": []}]
+        },
+        {
+          "name": "a-pattern-and-its-flag",
+          "source": "export function run(t: string): boolean { return /a]/x.test(t); }",
+          "library": true,
+          "refused": [{"code": "REG01", "at": "]", "start": 51, "end": 52, "related": []}, {"code": "REG02", "at": "x", "start": 53, "end": 54, "related": []}]
+        }
+      ]
+    },
+    {
+      "rule": "A template can contain patterns",
+      "cases": [
+        {
+          "name": "with-the-signs-of-a-template",
+          "source": "export function run(t: string): string { return `${/\\d/.test(t)}${/[}]/.test(t) ? `${/[`{]/.test(t)}` : \"n\"}!`; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "in-an-arrow-of-a-choice",
+          "source": "export function run(t: string): boolean { const f: (x: string) => boolean = t.isEmpty ? (x): boolean => /[:)]/.test(x) && `${/[}:]/.test(x)}` === \"true\" : (x) => x === \"\"; return f(t); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "behind-the-head-of-an-if",
+          "source": "export function run(t: string): boolean { const f: (x: string) => boolean = t.isEmpty ? (x): boolean => { if (t.isEmpty) /[}:]/.test(x); return x === \"\"; } : (x) => x === \"\"; return f(t); }",
+          "library": true,
+          "accepted": ["run"]
+        }
+      ]
+    },
+    {
+      "rule": "After a mistake the parser finds the next declaration",
+      "cases": [
+        {
+          "name": "behind-a-pattern",
+          "source": "export function run(t: string): boolean { return @ /[{\"`]/.test(t); }\nconst q = ;",
+          "library": true,
+          "refused": [{"code": "SYN03", "at": "@", "start": 49, "end": 50, "related": []}, {"code": "SYN03", "at": ";", "start": 80, "end": 81, "related": []}]
+        },
+        {
+          "name": "behind-a-template",
+          "source": "export function run(t: string): string { return `${ @ } ${`{`} ${/[`{]/.test(t)}`; }\nconst q = ;",
+          "library": true,
+          "refused": [{"code": "SYN03", "at": "@", "start": 52, "end": 53, "related": []}, {"code": "SYN03", "at": ";", "start": 95, "end": 96, "related": []}]
+        },
+        {
+          "name": "behind-an-escape-in-a-template",
+          "source": "export function run(t: string): string { return `ab${t} \\q `; }\nconst q = ;",
+          "library": true,
+          "refused": [{"code": "SYN11", "at": "\\q", "start": 56, "end": 58, "related": []}, {"code": "SYN03", "at": ";", "start": 74, "end": 75, "related": []}]
+        }
+      ]
+    }
+  ]
+}

@@ -13,4 +13,4 @@ export type TokenKind = "Export" | "Function" | "Void" | "BooleanType" | "Word"
     | "Plus" | "Minus" | "Star" | "Slash" | "Percent" | "Xor" | "Amp" | "Pipe"
     | AssignmentToken | "And" | "Or" | "Coalesce" | "Question"
     | "Bang" | "Equal" | "NotEqual" | "Arrow" | NumericToken | "String"
-    | "End" | "Error" | "Other";
+    | "Template" | "Pattern" | "End" | "Error" | "Other";

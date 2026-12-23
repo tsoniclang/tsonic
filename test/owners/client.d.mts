@@ -564,6 +564,13 @@ export class NumericConversion {
 }
 export function conversionFails(conversion: NumericConversion, operand: NumericBits | null): boolean;
 export function policy(operator: NumericOperator, domain: NumericDomain, checked: boolean): ArithmeticPolicy;
+export class PatternMistake {
+    private constructor(); private readonly brand: void;
+    readonly start: uint32;
+    readonly end: uint32;
+    readonly reason: string;
+}
+export function readPattern(text: string): PatternMistake | null;
 export function readLiteral(value: mut<Literal>, source: SourceText, begin: uint32, end: uint32): boolean;
 export function shift(operator: NumericOperator): boolean;
 export function tokenName(token: Terminal): TokenKind;

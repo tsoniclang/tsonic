@@ -29,6 +29,7 @@ export const faultKey = new Fault("Key", "The key is not in the map");
 export const faultForeign = new Fault("Foreign", "The position belongs to another text");
 export const faultOrder = new Fault("Order", "The end is before the start");
 export const faultSeparator = new Fault("Separator", "The separator is empty");
+export const faultGroup = new Fault("Group", "The pattern has no such group");
 // The program gives the text.
 export const faultThrow = new Fault("Throw", "");
 // No evaluation takes a lock, so this is no fault of one. A backend uses the text.

@@ -3,7 +3,7 @@ import type { SourceCursor } from "../source/cursor.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { SourceText } from "../platform/text.js";
 import { appendScalar, appendText, createText, finishText, type TextPieces } from "../platform/unicode.js";
-import { decimal, identifierPart, identifierStart } from "./characters.js";
+import { decimal, identifierPart, identifierStart } from "../patterns/characters.js";
 
 const backquote: uint32 = 0x60;
 const dollar: uint32 = 0x24;
@@ -196,6 +196,16 @@ class Decoding {
         const unsupported = this.unsupported;
         if (unsupported !== null) return unsupported;
         return new QuotedText(this.malformed || this.high !== null ? null : finishText(this.output), open);
+    }
+}
+
+// Goes over one piece of a template. Whether an expression follows.
+export function passedText(source: SourceText, cursor: mut<SourceCursor>): boolean {
+    while (true) {
+        const stop = delimiter(source, cursor, backquote);
+        if (stop === null) return false;
+        if (stop.scalar === 0x5c) cursor.read();
+        else if (stop.scalar !== 13) return stop.scalar === dollar;
     }
 }
 
