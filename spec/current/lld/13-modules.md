@@ -62,7 +62,7 @@ All languages share one folder. The files of a target stand beside the files tha
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `name` | the name of the folder | the name under which a library is imported |
+| `name` | none: it cannot be imported by name | the name under which a library is imported. A library must have it. |
 | `main` | none: a library | the module with the function `main` |
 | `targets` | required | a list of names, or an object with settings for each target |
 | `source` | `src` | the folder with the sources |
@@ -97,7 +97,7 @@ For the target `t` and the logical path `p.ts`:
 
 The identity of the module is `p.ts` in all cases. An import always writes `./p.ts`. An import of `./p.t.ts` is LINK01 with the name to write instead.
 
-**Form.** The exported names of `p.ts` with their kinds, types and rules. `p.t.ts` must have the same exports with the same types, parameter by parameter, including access, origins and bounds. Exported classes are compared by their public members and by everything that a user can rely on: values of constants, constructors, copying, loans, duty to finish, threads and whether a function can fail. What only a body shows, such as failure, has to be the same or stricter in the file of the target. It may not have more or fewer exports. A difference is LINK08 at the export in the file of the target, related to the one in `p.ts`.
+**Form.** The exported names of `p.ts` with their kinds, types and rules. `p.t.ts` must have the same exports with the same types, parameter by parameter, including access, origins and bounds. Exported classes are compared by their public members and by everything that a user can rely on: values of constants, constructors, copying, loans, duty to finish, threads and whether a function can fail. What only a body shows, such as that a function cannot fail, is no promise of the module for all targets, because the body of a file that is not in force is not checked. It may not have more or fewer exports. A difference is LINK08 at the export in the file of the target, related to the one in `p.ts`.
 
 If a file of the target is in force, only the headers of `p.ts` are resolved, not its bodies. A library name that only its bodies use is not asked for.
 
@@ -144,9 +144,9 @@ The answer depends on (package that asks, name, target). It is asked for once an
 | 1 | a Tsonic package: a shared library that comes with the backend, or an installed package with a `tsonic.json` | yes |
 | 2 | the target, for all names that no Tsonic package has | no |
 
-A Tsonic package says which names it has: its own name, or a prefix. This is known before the first question, so every name has one owner. Two packages with the same name or prefix in the same place are LINK02 before the check. The target never sees a name that has an owner. No owner is LINK07 with the reason, for example "not in node_modules". `node:` is the prefix of one shared library. The compiler and the targets treat it like any other.
+A Tsonic package says which names it has: its own name, or a prefix. This is known before the first question, so every name has one owner. Two owners whose names or prefixes overlap for the same package are LINK02 before the check, also if one prefix contains the other. The target never sees a name that has an owner. No owner is LINK07 with the reason, for example "not in node_modules". `node:` is the prefix of one shared library. The compiler and the targets treat it like any other.
 
-**Where Tsonic packages come from.** From the package manager of the platform that is built for: npm for JavaScript, NuGet for .NET, the channel of pixi for Mojo, a crate for Rust. The package contains the same Tsonic sources everywhere. The target says in which folders its platform has installed packages, and a folder with a `tsonic.json` is a Tsonic package. Its version stands in the file of the platform, like that of every other library. There is no registry of our own.
+**Where Tsonic packages come from.** From the package manager of the platform that is built for: npm for JavaScript, NuGet for .NET, the channel of pixi for Mojo, a crate for Rust. The package contains the same Tsonic sources everywhere. The target gives the resolved dependencies of a package: for each one the place, the version, the content and, if there is one, its `tsonic.json`. Only these files are read, and no folder is searched. The name for an import is the `name` in `tsonic.json` and not the name of the installed package or its folder. Its version stands in the file of the platform, like that of every other library. There is no registry of our own.
 
 **A shared library is a package.** It follows sections 3 and 4 and has no other rights. Its modules for all targets give its names and types, so these are the same everywhere.
 
@@ -174,7 +174,7 @@ A stage before the check. The compiler says what it needs, and the caller suppli
 - `wanted` parses only modules that were added since the last call and keeps the result for the check. No source is parsed twice.
 - The rows have the order of the modules and of the imports in them. The same project gives the same rows.
 - For `import * as n` the names are those that stand behind `n.`. The names of all modules that use a library are put together, also through re-exports, until nothing is added. Every place of use is kept for messages.
-- `spelledMembers` gives every name that stands behind a point anywhere in the sources, once and sorted. A member that is not in this list cannot be used by the program. So a target describes only members with these names, and a type with 700 members becomes one with a few. The list is known when step 1 ends, so one question to the target is enough.
+- `spelledMembers` gives every name that stands behind a point anywhere in the sources, once and sorted. A member that is not in this list cannot be used by the program. So a target describes only members with these names, and a type with 700 members becomes one with a few. The list is known when step 1 ends, so one question to the target is enough. What is described without being spelled is in part 14, section 2.
 - The caller answers with `addModule`, `mapModule` and the functions of part 14, or with `answerUnknown`. The compiler reads no file and calls no function of the caller.
 - `checkSource` on a project with open requests reports them as LINK01 or LINK07.
 
@@ -197,7 +197,7 @@ Two compiles. Tsonic checks the program and translates it. The compiler of the p
 | B4 | The output is complete: step 2 needs no part of Tsonic except the runtime that the output refers to. |
 | B5 | What the check accepted, step 2 has to accept, if the native files of the project are correct and step 2 uses the libraries and options of step 1. Otherwise an error in a file of the output is a defect of the backend or of a description. |
 | B6 | For JavaScript, `package.json` and `node_modules` stand in the root beside `tsonic.json`. The output in `out/js` and the native files belong to that one package, so an import of a library is found from there. No folder below the root has a `package.json`. |
-| B7 | A build for one target reads no project file of another target and needs none of its tools. |
+| B7 | A build for one target reads no project file of another target and needs none of its tools. It checks the package for this target only. Whether all targets of P1 fit is the result of one build for each. |
 
 **The compiler on each platform.** The compiler is written in Tsonic, so it is compiled for each platform like any other program:
 
@@ -239,12 +239,16 @@ For .NET the `.csproj` in the root is a library with the C# files and the packag
 | command/collect | the loop of section 7 |
 | command/target | the interface of part 14 and the check of an answer |
 
+What stays in a backend: its options, reading its libraries, the runtime, what its output has to fulfil, and starting it. For JavaScript a small entry gives `command` the arguments and the files of the computer. There is one way through `command` and no second search for modules.
+
+**tsonic/src/platform**: the frontend needs a few things that a language of a platform has to supply: lists, text, UTF-8, Unicode, wide numbers and the bits of a float. Today `bootstrap` puts 11 of these modules together, and only for JavaScript. This part moves their declarations with all their rules into one list for all targets, with one implementation for each target beside it as in section 4. The list with its loans and owners is the first test that a native file can say everything that the compiler relies on. The released compiler that builds the first generation keeps its own form of input.
+
 **A backend** adds a folder `libraries` beside `src`: `describe` and the readers for its platform. It imports nothing from `src`, and `src` nothing from it. A reader runs on its own platform and may use its tools: the reader for npm uses the compiler of TypeScript, the one for .NET reads metadata with the library of .NET. It is a native file in the sense of section 4. What it finds becomes a description in Tsonic code: `packages` finds a library, `forms` translates, `links` makes the links.
 
 **Tests that keep it generic:**
-1. No text in `tsonic/src` and `tsonic/command` contains the name or the prefix of a library or a target. The architecture test has the list.
+1. `tsonic/src` and `tsonic/command` make no decision by the name of a library, a prefix or a target, and import only from a list of allowed modules. The architecture test checks imports and comparisons.
 2. The tests of this part and of part 14 use an invented target and invented libraries. They run without a backend.
-3. `command` and `src` import no native file of a single platform. The architecture test checks it.
+3. A project with only `tsonic.json` and an invented target is built, with a computer that records every file and program that is asked for: two versions of a library, two names for one, and a message with characters outside ASCII. Nothing of Node is asked for. When a native version exists, the same test runs without Node on the computer.
 4. A shared library has the same names and types on every target. The build of the library compares them.
 
 ## 10. Codes, and what is open
