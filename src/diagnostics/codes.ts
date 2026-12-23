@@ -128,3 +128,5 @@ export const issueSUSPEND01 = new DiagnosticCode("SUSPEND01", 120);
 export const issueSUSPEND02 = new DiagnosticCode("SUSPEND02", 121);
 export const issueSUSPEND03 = new DiagnosticCode("SUSPEND03", 122);
 export const issueSEND01 = new DiagnosticCode("SEND01", 123);
+export const issueRECORD01 = new Code<Reference>("RECORD01", 140);
+export const issueRECORD02 = new DiagnosticCode("RECORD02", 141);

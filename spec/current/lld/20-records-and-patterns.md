@@ -35,7 +35,7 @@ Every form is valid syntax of TypeScript. A **shape** `{ name: string }` has two
 
 - A record has one owner and is moved or lent like a class. Its fields are read, lent, moved out and restored as public fields of a class are: after `move(row.file)` the hole has to be filled on every path (MOVE02). They change only through `let` or `mut`.
 - It is `Copyable` if all fields are, and is copied implicitly if all fields are. Whether it can go to another thread, and whether it has to be finished, follows from the fields too. Nothing is declared.
-- A complete record releases its fields in the reverse order of their positions. **Reason:** the order in which they are written is not part of the type. A record that is not complete yet releases what it has in the reverse order of the evaluation.
+- A complete record releases its fields in the reverse order of their positions. **Reason:** the order in which they are written is not part of the type. While the values of a literal are evaluated, there is no record yet: they are temporaries, and are released in the reverse order of the evaluation if one of them fails.
 - A record is no class, has no hook and implements no interface. `===` does not compare two records. There is no `a["name"]`.
 
 ## 4. `is` and `has`
@@ -290,7 +290,7 @@ How the grammar tells the forms apart:
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| typing/records (not written yet) | record literals, and the choice of a member of an expected union | the identity of a record |
+| typing/records | record literals, and the choice of a member of an expected union | the identity of a record |
 | typing/shared-fields (not written yet) | `has`, the fact of a shape, and a field that all remaining members have | which fields a type has |
 | typing/switches (not written yet) | the members left for each case, missing and dead cases, facts of each body | ways out of a body |
 | typing/pattern-sources (not written yet) | whether a pattern has a place or a new value, and what a name gets | order |

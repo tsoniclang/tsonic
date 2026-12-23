@@ -16,13 +16,13 @@ import { compareIdentity, PlainSubject } from "../types/operators.js";
 import { keyPassing } from "../types/keys.js";
 import { Scalar, truth } from "../types/value.js";
 import type { TypedRows } from "../typing/body.js";
-import { ArrayValue, ArrowValue, Awaiting, Building, Element, IndexFrom, Joining, Payload, Present, Projection, ResourceCall, Tested, View, Transfer, Calculation,
+import { ArrayValue, RecordValue, ArrowValue, Awaiting, Building, Element, IndexFrom, Joining, Payload, Present, Projection, ResourceCall, Tested, View, Transfer, Calculation,
     Choice, Comparison, Conversion, DefaultObject, DirectCall, ErrorValue, type ExpressionId, FunctionReference, ModuleRead, Required, Negation, Read, StaticRead,
     ShortCircuit, Shown, type TypedExpression, UnaryCalculation, ValueCall } from "../typing/expressions.js";
 import { buildArray, finite, Snapshot } from "./arrays.js";
 import { close } from "./closures.js";
 import { presentArm, retained } from "./coalesce.js";
-import { emptyObject } from "./construction.js";
+import { buildRecord, emptyObject } from "./construction.js";
 import { indexed, named, projected, rootOf, Segment } from "./places.js";
 import { deliver, read } from "./transfers.js";
 import { invoke, invokeValue, required } from "./calls.js";
@@ -145,6 +145,12 @@ class Expressions {
                 const id = rows.argument(op.first, i - 1);
                 this.push(new ConvertInput(id, op.element, ownedPassing));
                 this.push(new Visit(id, ownedPassing));
+            }
+        } else if (is<RecordValue>(op)) {
+            for (let i = op.count; i > 0; i -= 1) {
+                const part = rows.part(op, i - 1);
+                this.push(new ConvertInput(part.value, part.type, ownedPassing));
+                this.push(new Visit(part.value, ownedPassing));
             }
         } else if (is<Joining>(op)) {
             const parts = partsOf(rows, visit.id);
@@ -287,6 +293,8 @@ class Expressions {
             value = invokeValue(frame, row, rows.expressions.at(op.callee).type, op, this.values);
         } else if (is<ArrayValue>(op)) {
             value = buildArray(frame, row, op, this.values);
+        } else if (is<RecordValue>(op)) {
+            value = buildRecord(frame, rows, row, op, this.values);
         } else if (is<Joining>(op)) {
             value = join(frame, rows, visit.id, this.values);
         } else if (is<IndexFrom>(op)) {
