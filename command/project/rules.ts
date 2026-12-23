@@ -83,12 +83,15 @@ function whole(project: mut<SourceProject>, row: mut<Fields>, id: string): void 
         receiver.finish();
         row.absorb(receiver);
     }
-    inputs(project, row, id);
+    each(project, row, id, "inputs");
+    each(project, row, id, "result");
 }
 
-function inputs(project: mut<SourceProject>, row: mut<Fields>, id: string): void {
-    const list = row.list("inputs");
+// The rules of each input, or of each input of the functions that the result has.
+function each(project: mut<SourceProject>, row: mut<Fields>, id: string, name: string): void {
+    const list = row.list(name);
     if (list === null) return;
+    const result = name === "result";
     let items = move(list);
     let position = items.items.count;
     while (position > 0) {
@@ -97,11 +100,20 @@ function inputs(project: mut<SourceProject>, row: mut<Fields>, id: string): void
         const at = placeOf(item);
         if (is<ObjectValue>(item)) {
             let fields = new Fields(move(item), "");
-            input(project, fields, new Part(id, "input", position));
+            if (result) called(project, fields, new Part(id, "result", position));
+            else input(project, fields, new Part(id, "input", position));
             fields.finish();
             row.absorb(fields);
-        } else row.refuse(at, "The rules of an input are an object.");
+        } else row.refuse(at, result ? "The rules of an input of the result are an object." : "The rules of an input are an object.");
     }
+}
+
+// What is stated about a function that the platform gets.
+function called(project: mut<SourceProject>, row: mut<Fields>, part: Part): void {
+    const accepts = word(row, "accepts", ["no", "native", "passes"]);
+    if (accepts !== null) stateFact(project, part.id, part.subject, part.position, "accepts", accepts);
+    const calls = words(row, "calls", times);
+    if (calls !== null) callsOf(project, part.id, part.subject, part.position, calls);
 }
 
 function input(project: mut<SourceProject>, row: mut<Fields>, part: Part): void {
@@ -109,16 +121,13 @@ function input(project: mut<SourceProject>, row: mut<Fields>, part: Part): void 
     if (keeps !== null) stateFact(project, part.id, part.subject, part.position, "keeps", yes(keeps.value));
     const escapes = word(row, "escapes", ["no", "result"]);
     if (escapes !== null) stateFact(project, part.id, part.subject, part.position, "escapes", escapes);
-    const accepts = word(row, "accepts", ["no", "native", "passes"]);
-    if (accepts !== null) stateFact(project, part.id, part.subject, part.position, "accepts", accepts);
+    called(project, row, part);
     const writes = words(row, "writes", effects);
     if (writes !== null) {
         if (writes.count === 2) stateWrites(project, part.id, part.subject, part.position, writes[0], writes[1]);
         else refuseAt(row, "writes", "The field writes has two values: after success and after an error.");
     }
     requires(project, row, part);
-    const calls = words(row, "calls", times);
-    if (calls !== null) callsOf(project, part.id, part.position, calls);
     const values = row.list("values");
     if (values === null) return;
     for (const value of values.items) {
