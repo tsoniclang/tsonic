@@ -88,12 +88,11 @@ export class Remaining {
         }
     }
 
-    // Two fields that arrived in both orders.
+    // Two fields that arrived in both orders. A closed field is in no such pair.
     conflict(): Pair | null {
         for (let first: uint32 = 0; first < this.count(); first += 1) {
-            if (!this.isOpen(first)) continue;
             for (let second = first + 1; second < this.count(); second += 1) {
-                if (this.isOpen(second) && this.before(first, second) && this.before(second, first)) return new Pair(first, second);
+                if (this.before(first, second) && this.before(second, first)) return new Pair(first, second);
             }
         }
         return null;

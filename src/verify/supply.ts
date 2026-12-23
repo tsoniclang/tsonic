@@ -28,7 +28,6 @@ export function pooled(ledger: mut<Ledger>, held: Lending, inputs: Inputs, row: 
     let all = noSupport();
     for (let position: uint32 = 0; position < inputs.count(); position += 1) {
         const input = inputs.at(position);
-        if (!input.taken) continue;
         const slot: Slot = ledger.body.rows.slots.at(input.slot);
         const cells = ledger.storage.ofSlot(input.slot);
         for (let next: uint32 = 0; next < cells.count(); next += 1) {

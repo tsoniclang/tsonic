@@ -361,13 +361,9 @@ export class Ledger {
     }
 
     // Whether the loan in this cell is one of a temporary in which there is no loan.
-    private framed(this: mut<Ledger>, held: Lending, slot: SlotId, support: SupportId): boolean {
+    private framed(this: mut<Ledger>, held: Lending, slot: SlotId): boolean {
         const temporary = this.body.rows.slots.at(slot).content.owned() ? null : this.suppliers.temporary(slot);
         if (temporary === null) return false;
-        for (let position: uint32 = 0; position < this.supports.entryCount(support); position += 1) {
-            const region = this.supports.entryAt(support, position).region;
-            if (!this.rootOf(region).same(temporary) || this.storage.behind(region)) return false;
-        }
         const cells = this.storage.ofSlot(temporary);
         this.work += cells.count();
         for (let position: uint32 = 0; position < cells.count(); position += 1) {
@@ -392,7 +388,7 @@ export class Ledger {
                 next = this.storage.after(cell);
                 const support = this.supportOf(held, cell);
                 this.work += 1 + this.supports.entryCount(support);
-                if (this.supports.at(support).broken() || this.carried(support) || this.framed(held, slot, support)) continue;
+                if (this.supports.at(support).broken() || this.carried(support) || this.framed(held, slot)) continue;
                 const cut = this.supports.brokenBy(support, new Id<OperationRow>(this.now));
                 this.store(held, cell, cut);
                 this.list(cell);

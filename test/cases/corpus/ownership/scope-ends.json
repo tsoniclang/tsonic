@@ -116,6 +116,154 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "a release uses the loans of what it releases",
+      "cases": [
+        {
+          "name": "release-uses-loan-1",
+          "source": [
+            "class C { n: int32; constructor() { this.n = 0; } }",
+            "class R { c: borrow<C, c>; k: int32; constructor(c: C) { this.c = c; this.k = 1; } go(): int32 { return this.k; } @drop end(this: mut<R>): void { const k = this.c.n; } }",
+            "export function f(c: mut<C>): void { const r = new R(c); const g = move((): int32 => r.go()); c.n = 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "}", "start": 325, "end": 326, "related": [{ "at": "const g = move((): int32 => r.go());", "start": 279, "end": 315 }] }
+          ]
+        },
+        {
+          "name": "release-uses-loan-2",
+          "source": [
+            "class C { n: int32; constructor() { this.n = 0; } }",
+            "class R { c: borrow<C, c>; k: int32; constructor(c: C) { this.c = c; this.k = 1; } go(): int32 { return this.k; } @drop end(this: mut<R>): void { const k = this.c.n; } }",
+            "class B { k: () => int32; constructor(k: owned<() => int32>) { this.k = move(k); } }",
+            "export function f(c: mut<C>): void { const r = new R(c); const b = new B(move((): int32 => r.go())); c.n = 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "}", "start": 417, "end": 418, "related": [{ "at": "const b = new B(move((): int32 => r.go()…", "start": 364, "end": 407 }] }
+          ]
+        },
+        {
+          "name": "release-uses-loan-3",
+          "source": [
+            "class C { n: int32; constructor() { this.n = 0; } }",
+            "class R { c: borrow<C, c>; k: int32; constructor(c: C) { this.c = c; this.k = 1; } go(): int32 { return this.k; } @drop end(this: mut<R>): void { const k = this.c.n; } }",
+            "export function f(c: mut<C>): void {",
+            "  const r = new R(c); const k = move((): int32 => r.go()); const l = move((): int32 => k()); c.n = 1;",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "}", "start": 361, "end": 362, "related": [{ "at": "const l = move((): int32 => k());", "start": 318, "end": 351 }] }
+          ]
+        },
+        {
+          "name": "release-uses-loan-4",
+          "source": [
+            "interface I { go(): int32; }",
+            "class C { n: int32; constructor() { this.n = 0; } }",
+            "class R implements I { c: borrow<C, c>; k: int32; constructor(c: C) { this.c = c; this.k = 1; } go(): int32 { return this.k; } @drop end(this: mut<R>): void { const k = this.c.n; } }",
+            "export function f(c: mut<C>): void { const i: I = new R(c); c.n = 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "}", "start": 333, "end": 334, "related": [{ "at": "const i: I = new R(c);", "start": 301, "end": 323 }] }
+          ]
+        },
+        {
+          "name": "release-uses-loan-5",
+          "source": [
+            "class C { n: int32; constructor() { this.n = 0; } }",
+            "class R { c: borrow<C, c>; k: int32; constructor(c: C) { this.c = c; this.k = 1; } go(): int32 { return this.k; } @drop end(this: mut<R>): void { const k = this.c.n; } }",
+            "export function f(c: C): () => int32 { const r = new R(c); return move((): int32 => r.go()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ORIGIN02", "at": "(): int32 => r.go()", "start": 293, "end": 312, "related": [{ "at": "c: C", "start": 240, "end": 244 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "what the loan of a later release needs has ended",
+      "cases": [
+        {
+          "name": "needs-something-ended-1",
+          "source": [
+            "class C { n: int32; constructor() { this.n = 0; } }",
+            "class R { c: borrow<C, c>; k: int32; constructor(c: C) { this.c = c; this.k = 1; } go(): int32 { return this.k; } @drop end(this: mut<R>): void { const k = this.c.n; } }",
+            "class V { c: mut<C, c>; constructor(c: mut<C>) { this.c = c; } }",
+            "export function f(c: mut<C>, d: C): void { let r = new R(d); const p = new V(c); r = new R(p.c); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "}", "start": 384, "end": 385, "related": [{ "at": "let r = new R(d);", "start": 330, "end": 347 }] }
+          ]
+        },
+        {
+          "name": "needs-something-ended-2",
+          "source": [
+            "class C { n: int32; constructor() { this.n = 0; } }",
+            "class R { c: borrow<C, c>; k: int32; constructor(c: C) { this.c = c; this.k = 1; } go(): int32 { return this.k; } @drop end(this: mut<R>): void { const k = this.c.n; } }",
+            "class V { c: mut<C, c>; constructor(c: mut<C>) { this.c = c; } }",
+            "export function f(c: mut<C>, d: C): void { const p = new V(c); const r = new R(p.c); }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "needs-something-ended-3",
+          "source": [
+            "class C { n: int32; constructor() { this.n = 0; } }",
+            "class R { c: borrow<C, c>; k: int32; constructor(c: C) { this.c = c; this.k = 1; } go(): int32 { return this.k; } @drop end(this: mut<R>): void { const k = this.c.n; } }",
+            "class V { c: mut<C, c>; constructor(c: mut<C>) { this.c = c; } }",
+            "export function f(e: mut<C>, d: C): void { let r = new R(d); let p = new V(e); let c = new C(); p = new V(c); r = new R(p.c); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "}", "start": 413, "end": 414, "related": [{ "at": "let p = new V(e);", "start": 348, "end": 365 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a return in between ends nothing for the code after it",
+      "cases": [
+        {
+          "name": "return-in-between-1",
+          "source": [
+            "class C { n: int32; constructor() { this.n = 0; } }",
+            "class R { c: borrow<C, c>; k: int32; constructor(c: C) { this.c = c; this.k = 1; } go(): int32 { return this.k; } @drop end(this: mut<R>): void { const k = this.c.n; } }",
+            "export function f(d: mut<C>, b: boolean): int32 {",
+            "  const c = new C(); const r = new R(c); const v: borrow<C> = c;",
+            "  const w: borrow<C> = d; d.n = 1; if (b) return 0;",
+            "  return v.n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "fields that came in two orders are released on each path in reverse",
+      "cases": [
+        {
+          "name": "fields-in-two-orders-1",
+          "source": [
+            "import { Error } from \"tsonic/resources\";",
+            "class D { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<D>): void { const k = this.n; } }",
+            "class T { x: D; y: D; z: D; constructor(b: boolean, g: boolean) {",
+            "  if (b) { this.x = new D(1); this.y = new D(2); } else { this.y = new D(2); this.x = new D(1); }",
+            "  if (g) throw new Error(\"no\"); this.z = new D(3); } }",
+            "export function f(b: boolean, g: boolean): void { const t = new T(b, g); }"
+          ],
+          "library": true,
+          "accepted": true
+        }
+      ]
     }
   ]
 }

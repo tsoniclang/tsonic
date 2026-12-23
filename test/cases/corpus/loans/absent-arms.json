@@ -247,6 +247,56 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "a loan of one arm of a choice",
+      "cases": [
+        {
+          "name": "arm-of-choice-1",
+          "source": [
+            "class C { n: int32; constructor() { this.n = 0; } }",
+            "class R { c: borrow<C, c>; k: int32; constructor(c: C) { this.c = c; this.k = 1; } go(): int32 { return this.k; } @drop end(this: mut<R>): void { const k = this.c.n; } }",
+            "function make(c: C, b: boolean): origins<R | null, c> { return b ? new R(c) : null; }",
+            "function set(c: mut<C>): int32 { c.n = 1; return 1; }",
+            "export function f(c: mut<C>, b: boolean): int32 { return (make(c, b) ?? new R(c)).k + set(c); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS03", "at": "c", "start": 452, "end": 453, "related": [{ "at": "make(c, b)", "start": 420, "end": 430 }] },
+            { "code": "ACCESS03", "at": "c", "start": 452, "end": 453, "related": [{ "at": "new R(c)", "start": 434, "end": 442 }] }
+          ]
+        },
+        {
+          "name": "arm-of-choice-2",
+          "source": [
+            "class A { n: int32; constructor() { this.n = 0; } } class B { n: int32; constructor() { this.n = 0; } } class D { n: int32; constructor() { this.n = 0; } } class Box { u: A | B | D; constructor() { this.u = new A(); } }",
+            "function see(n: A): void { }",
+            "export function f(b: mut<Box>): void {",
+            "  const v: borrow<A | B | D> = b.u; if (is<D>(v)) return;",
+            "  const w: borrow<A | B> = v; if (is<A>(w)) { const x: borrow<A> = w; b.u = new D(); see(x); }",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "x", "start": 435, "end": 436, "related": [{ "at": "const v: borrow<A | B | D> = b.u;", "start": 290, "end": 323 }] }
+          ]
+        },
+        {
+          "name": "arm-of-choice-3",
+          "source": [
+            "class A { n: int32; constructor() { this.n = 0; } } class B { n: int32; constructor() { this.n = 0; } } class D { n: int32; constructor() { this.n = 0; } } class Box { u: A | B | D; constructor() { this.u = new A(); } }",
+            "function see(n: B | D): void { }",
+            "export function f(b: mut<Box>): void {",
+            "  const v: borrow<A | B | D> = b.u; if (is<D>(v)) return;",
+            "  const w: borrow<A | B | D> = v; if (!is<A>(w)) { const x: borrow<B | D> = w; b.u = new A(); see(x); }",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "x", "start": 448, "end": 449, "related": [{ "at": "const v: borrow<A | B | D> = b.u;", "start": 294, "end": 327 }] }
+          ]
+        }
+      ]
     }
   ]
 }
