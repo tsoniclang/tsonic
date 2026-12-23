@@ -96,6 +96,28 @@ It is no prelude ([part 13, section 6](13-modules.md)). The alternative is a kin
 - Constructors, `@drop` and `@finish` cannot be `async`. Arrows cannot be generators.
 - Whether a function is async and whether it is a generator are two facts in one place, for functions, methods and arrows alike. `await` and `yield` depend on these and not on the type of the result: a function that is not `async` can return a `Task`.
 
+### A `main` that waits
+
+*(Decided by Jeswin and agreed with Codex on 2026-12-23. Not built.)* A program that waits for something begins with a `main` that gives a task:
+
+    export async function main(): Task<void> {
+        const text = await readFile("notes.txt", "utf8");
+        console.log(text);
+    }
+
+- `main` has no inputs and no type parameters, and its result is `void` or exactly `Task<void>`, after names for types are resolved. Every other result is ENTRY02, also `Task<int32>`, `Task<never>`, a task of a task and a task that can be `null`. The type decides, as for every call: a `main` that is not `async` and returns a `Task<void>` is the same for the program.
+- **The start owns the task.** It calls `main` once on the first thread and waits until the task has ended. Nothing of the program is asked again after that. The task and what it owns are released before the program ends.
+- **An error** that `main` throws, before or after its first `await`, ends the program as one from a `main(): void` does: the same text on the error output and the same code.
+- **The end.** Every task has an owner. So after `main` has ended, with or without an error, no task of the program is left. Nothing is stopped by force. What a library keeps open itself, such as a server of Node, keeps the program alive to the same extent as after a `main(): void`.
+- **A wait that nothing can end.** A target reports it as an error if it can establish, while `main` has not ended, that there is no work to run, no result on its way and nothing registered that could bring one. An empty list of ready tasks alone does not show that. As long as something outside is registered, such as a timer or another thread, the program waits, and no target has to find out whether it will ever answer. There is no time limit. Node ends such a program with code 13. The clean-up of the program is not promised then.
+- The task goes on through the ordinary loop of the target (part 9). There is no second way to run it, and a target needs no mark in the program: the result type of the entry says it.
+
+| Layer | What changes |
+| --- | --- |
+| `program/entries` | accepts the two results. The text of ENTRY02 becomes "The application entry must return void or Task<void>." |
+| core, `verify` | nothing. `main` is a function like every other. |
+| start file of a target | reads the result of the entry from its signature, because the result of an `async` body itself is `void`. For `Task<void>` it takes the task once in the ordinary way and waits for it. |
+
 ### How the frontend does it
 
 **Syntax.** `FunctionModifier { word, star }` has the places of `async` and of `*`, each or null. Functions, methods and arrows have the same field for it, and `suspensionOf` in `syntax/production` reads it from any of them. Nothing else asks what kind of function a body is.

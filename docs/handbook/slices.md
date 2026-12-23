@@ -66,7 +66,7 @@ export function example(row: mut<int32[]>): int32 {
 
 ```errors
 return part[0];
-       ^ LOAN02 A loan is used after its place changed, or outlives what it refers to.
+       ^ LOAN02 This access conflicts with a loan that is still live.
 ```
 
 A function returns a part with its [origin](origins.md).

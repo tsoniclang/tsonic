@@ -32,7 +32,7 @@ export function greet(count: int32): string {
 
 ```errors
 return "Pages: " + count;
-                   ^^^^^ BODY03 expected String found Int32 An operand has an incompatible type for this operation.
+                   ^ BODY03 expected String found Int32 An operand has an incompatible type for this operation.
 ```
 
 A `float64` and a `float32` are written with the fewest digits that give the same number again, so `0.1` is `0.1`.
