@@ -165,10 +165,10 @@ Beside `Split` and `UnpackList`, core has no operation for a list or a slice oth
 
 ## 10. `split`
 
-Agreed with Codex on 2026-12-23, not built. Section 2 says what `split` means. No type stands for the pair, so the two results need names at once.
+Agreed with Codex on 2026-12-23. Section 2 says what `split` means. No type stands for the pair, so the two results need names at once.
 
     const [left, right] = data.split(at);                             // both read
-    const [low, high]: mut<Slice<int32>> = data.split(at);            // both can be changed
+    let [low, high]: mut<Slice<int32>> = data.split(at);              // both can be changed
     sort(low); sort(high);
 
 - This is a binding of its own that looks like the pattern for positions of [part 20](20-records-and-patterns.md#7-destructuring). It makes two loans. Nothing is copied, no owner changes, and no value for the pair exists.
@@ -176,7 +176,7 @@ Agreed with Codex on 2026-12-23, not built. Section 2 says what `split` means. N
 - A type after the pattern is the type of each half. Without it both read, as with `slice`. **Reason:** the place says today whether a part can change, and a pattern has no other place for it. A `let` that means "can be changed" would be a second rule. This is the only place where a type after a pattern does not describe the whole right side. A source that can only be read gives no halves that change (ACCESS01), as for a part.
 - `split(at)` stands only there: in a `const` or a `let` of a function, also in parentheses. Anywhere else, also as an argument, in an assignment by pattern and in a constant of a module, it is PATTERN04, whose text proposes the two names. A `let` with `mut<…>` means what it means for a part: a loan never stands for another place later.
 - It takes an array, a list or a slice. The source and `at` are evaluated once. `at` may be the count, so a half can be empty, also both. It fails like `a[i]` if `at` is greater, and then there is no half.
-- While `at` is evaluated, the source is held and not lent: `data.split(data.count / 2)` can read it, also for halves that change. As for an index, `at` cannot replace or move the source or change its number of elements (LOAN02), but it can change an element. A source that is a loan already, from a call or a `slice`, is lent from there on. The two loans begin when the operation has succeeded.
+- While `at` is evaluated, the source is held and not lent: `data.split(data.count / 2)` can read it, also for halves that change. As for an index, `at` cannot replace or move the source or change its number of elements (ACCESS03), but it can change an element. A source that is a loan already, from a call or a `slice`, is lent from there on. The two loans begin when the operation has succeeded.
 - Both halves are loans with the origin of `data`, also if `data` is itself a slice that a call returned. They end before what `data` refers to ends, and none can be used after an `await` or a `yield`. While a half that can be changed lives, `data` cannot be used at all, not even to read `data.count`. While a half that reads lives, `data` can be read and not changed. A half that was left out ends at once.
 - The text method `split` stays. It gives a `string[]`, for which the ordinary pattern holds. The type of `data` decides.
 
@@ -198,16 +198,16 @@ Agreed with Codex on 2026-12-23, not built. Section 2 says what `split` means. N
 - A name of a loan never stands for another place, so a loop splits a new part in each round:
 
       for (let start: uint32 = 0; start + 4 < data.count; start += 4) {
-          const [block, rest]: mut<Slice<int32>> = data.slice(start).split(4);
+          let [block, rest]: mut<Slice<int32>> = data.slice(start).split(4);
           fill(block);
           rest[0] = 0;
       }
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| typing/splits (not written yet) | finding the split behind a pattern, its two names and their type | patterns that take values |
-| lowering/splits (not written yet) | the pin, the loan, the `Split` and the names | |
-| core/split (not written yet) | the operation `Split` | |
-| verify/splits (not written yet) | the loans of the two halves, and what counts as their whole | loans in general, and what overlaps, which is in `flow/regions` |
+| typing/splits | finding the split behind a pattern, its two names and their type | patterns that take values |
+| lowering/splits | the pin, the loan, the `Split` and the names | |
+| core/split | the operation `Split` | |
+| verify/splits | the loans of the two halves, and what counts as their whole | loans in general, and what overlaps, which is in `flow/regions` |
 
 **Proof:** for an array, a list and a slice: both halves changed in turn while both live, the source refused meanwhile, 0 and the count as the position, one that is too large, and a half that is split again. Also a source without elements, an index that throws, one that reads the count and one that changes the source, a half left out, a change in each half that the source shows afterwards, two splits of one source, the last use of a half and the source after it, a loop, a half that is returned from a slice and one that would leave a local, `await` with a live half, and each refused form.

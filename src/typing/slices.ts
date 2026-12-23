@@ -6,7 +6,7 @@ import { is, type mut, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import { kindArray, kindList, kindSlice } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
-import { builtPart, builtPartToChange } from "../types/operations.js";
+import { builtHalves, builtHalvesToChange, builtPart, builtPartToChange } from "../types/operations.js";
 import type { TypeId } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
 import type { TypedRows } from "./body.js";
@@ -27,19 +27,20 @@ function sourceOf(rows: TypedRows, id: ExpressionId, parts: mut<IdList<TypedExpr
     let at = id;
     while (true) {
         const part = rows.expressions.at(at).meaning;
-        if (!is<ResourceCall>(part) || !part.operation.same(builtPart)) return at;
+        if (!is<ResourceCall>(part) || !(part.operation.same(builtPart) || part.operation.same(builtHalves))) return at;
         parts.append(at);
         at = rows.argument(part.first, 0);
     }
 }
 
-// The same part of another source, as one that can change.
+// The same part or the same halves of another source, as something that can change.
 function changing(rows: mut<TypedRows>, id: ExpressionId, part: ResourceCall, source: ExpressionId): ExpressionId {
     const row: TypedExpression = rows.expressions.at(id);
     let inputs = new IdList<TypedExpression>();
     inputs.append(source);
     for (let position: uint32 = 1; position < part.count; position += 1) inputs.append(rows.argument(part.first, position));
-    const call = rows.resource(builtPartToChange, part.type, inputs, part.input);
+    const operation = part.operation.same(builtHalves) ? builtHalvesToChange : builtPartToChange;
+    const call = rows.resource(operation, part.type, inputs, part.input);
     return rows.expression(row.node, row.type, call);
 }
 

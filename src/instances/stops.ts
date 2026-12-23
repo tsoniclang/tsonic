@@ -9,6 +9,7 @@ import { Advance, Choose, Finalizer, Handler, Loop, Protect, Scope, Stop } from 
 import { type Operation, OperationRow } from "../core/operation.js";
 import type { Operand, Place, PlaceId } from "../core/place.js";
 import type { Run } from "../core/run.js";
+import { Split } from "../core/split.js";
 import { Borrow, Copy, Move, Pin, type Transfer, Unpin, type Write } from "../core/transfer.js";
 import { blocksOf } from "../core/walk.js";
 import { type borrow, is, type mut, type uint32 } from "../platform/core.js";
@@ -87,6 +88,7 @@ export class Stops {
         if (is<Transfer>(operation)) return this.moves(operation);
         if (is<Compute>(operation)) return this.computes(operation);
         if (is<ClosureBuild>(operation)) return this.captures(operation.captures);
+        if (is<Split>(operation)) return this.operand(operation.at);
         return is<Choose>(operation) && this.operand(operation.test);
     }
 

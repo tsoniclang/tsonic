@@ -1,5 +1,5 @@
 import { IdList } from "../base/id-list.js";
-import { issueCAP04, issueFIELD04, issueRESOURCE01, issueSIG01, issueMAP01 } from "../diagnostics/codes.js";
+import { issueCAP04, issueFIELD04, issueRESOURCE01, issueSIG01, issueMAP01, issuePATTERN04 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { CoreDeclaration } from "../names/core.js";
@@ -14,7 +14,7 @@ import { atomicDomain, Kind, kindAbsence, kindBoolean, kindGuard, kindInt32, kin
     kindRegExp, kindMatch, kindSequence, kindCallable, kindUInt8, kindUInt32, kindVoid, kindWeak, libraryKind, scalarDomain, kindSlice, insideAt } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { type BuiltIn, builtAtomic, builtMutex, builtResize, builtShared, builtMap, builtSet, builtRegExp,
-    builtGet } from "../types/operations.js";
+    builtGet, builtHalves } from "../types/operations.js";
 import { isKey, passing } from "../types/keys.js";
 import { explicitCopy, supportsCopy, implicitCopy } from "../types/relations.js";
 import { ownedPassing, ParameterList, readPassing, type TypeId, type TypeRow } from "../types/type-rows.js";
@@ -396,6 +396,11 @@ export class ResourceUse implements ImplicitlyCopyable {
     apply(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, given: mut<IdList<TypedExpression>>,
         reports: mut<Reports>): ExpressionId | null {
         const work = this.chosen(context, rows, given);
+        const halves = context.halves;
+        if (work.operation.same(builtHalves) && (halves === null || !halves.same(node))) {
+            reports.report(Finding.plain(issuePATTERN04, context.bindings.syntax().span(node), null));
+            return null;
+        }
         let sound = this.admits(context, rows, node, reports);
         const written = given.count();
         let inputs = new IdList<TypedExpression>();

@@ -75,6 +75,8 @@ export class Context {
     tried: boolean;
     // For a question by itself, which reads the locals of its function as answers.
     asked: boolean;
+    // The call that can be a split, because names stand opposite to it.
+    halves: NodeId | null;
 
     constructor(bindings: Bindings, headers: mut<Headers>, bodies: Bodies, trials: mut<Trials>, unit: Unit) {
         this.trials = trials;
@@ -90,5 +92,6 @@ export class Context {
         this.result = unit.result;
         this.tried = false;
         this.asked = false;
+        this.halves = null;
     }
 }

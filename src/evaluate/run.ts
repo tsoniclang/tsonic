@@ -7,6 +7,7 @@ import { Advance, Await, Choose, Leave, Loop, Protect, Scope, Start, Yield } fro
 import type { ModuleConstantKey } from "../core/key.js";
 import type { Operation, OperationId } from "../core/operation.js";
 import type { Parts } from "../core/parts.js";
+import { Split } from "../core/split.js";
 import type { Operand, Place } from "../core/place.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../core/transfer.js";
 import type { Verified } from "../core/verified.js";
@@ -56,6 +57,7 @@ function needed(machine: mut<Machine>, source: Source, code: Verified,
     if (is<Choose>(operation)) return unready(machine, source, code, operation.test);
     if (is<Unary>(operation)) return unready(machine, source, code, operation.operand);
     if (is<Not>(operation)) return unready(machine, source, code, operation.operand);
+    if (is<Split>(operation)) return unready(machine, source, code, operation.at);
     if (is<Convert>(operation)) return unready(machine, source, code, operation.operand);
     if (is<Bound>(operation)) return unready(machine, source, code, operation.index) ?? unready(machine, source, code, operation.length);
     if (is<Arithmetic>(operation)) {
@@ -93,10 +95,7 @@ function simple(machine: mut<Machine>, source: Source, account: mut<Account>, co
         || is<Convert>(operation) || is<Bound>(operation) || is<Test>(operation) || is<Find>(operation)) {
         return compute(machine, source, code, operation);
     }
-    if (is<Parts>(operation)) {
-        divide(machine, source, account, code, operation);
-        return null;
-    }
+    if (is<Parts>(operation)) return divide(machine, source, account, code, operation);
     if (is<Pin>(operation) || is<Unpin>(operation)) return null;
     throw new Error("Unexpected operation");
 }

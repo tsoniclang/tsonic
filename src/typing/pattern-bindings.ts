@@ -34,6 +34,7 @@ import { Gathering } from "./pattern-records.js";
 import { constantNames, Facing, itemAt, moduleNames, partsAt, Steps, type Taker, taken, variableNames } from "./pattern-steps.js";
 import { refine } from "./places.js";
 import { checkExpression, checkFallback } from "./spine.js";
+import { halvesOf, Halving, splits } from "./splits.js";
 import { Expecting, type Sequence, Unpacking } from "./statements.js";
 import { resolve } from "./static.js";
 import { Grant } from "./transfers.js";
@@ -90,35 +91,41 @@ export class Naming {
         this.destinations = createList<Facing>();
     }
 
-    // A written type is that of the value, not of the names.
-    declared(this: mut<Naming>, context: mut<Context>, rows: mut<TypedRows>, given: Given, reports: mut<Reports>): void {
-        const pattern = given.pattern;
-        const source = given.source;
-        const annotation = given.annotation;
-        const required = given.required;
-        if (annotation === null || required === null) {
-            this.source(context, rows, pattern, source, reports);
-            return;
-        }
-        if (new PassingMode(context.headers.loanAccess(annotation)).mutable()) {
-            this.steps.refuse(context, issuePATTERN03, annotation, reports);
-            return;
-        }
-        const id = checkExpression(context, rows, new Request(source, required, false, false), reports);
-        if (id === null || !present(context, rows, id, pattern, reports)) this.steps.sound = false;
-        else if (!Destination.value(required, annotation).fits(context, rows, source, rows.expressions.at(id), reports)) this.steps.sound = false;
-        else this.divide(context, rows, pattern, id, reports);
-    }
-
     // A pattern opposite an expression of the source.
-    private source(this: mut<Naming>, context: mut<Context>, rows: mut<TypedRows>, pattern: NodeId, source: NodeId, reports: mut<Reports>): void {
-        if (this.steps.opposite(context, rows, pattern, source, reports)) {
+    declared(this: mut<Naming>, context: mut<Context>, rows: mut<TypedRows>, given: Given, reports: mut<Reports>): void {
+        const free = given.annotation === null || given.required === null;
+        if (free && this.steps.opposite(context, rows, given.pattern, given.source, reports)) {
             this.face(context, rows, reports);
             return;
         }
-        const id = checkExpression(context, rows, new Request(source, null, false, false), reports);
-        if (id === null || !present(context, rows, id, pattern, reports)) this.steps.sound = false;
-        else this.divide(context, rows, pattern, id, reports);
+        const id = checkExpression(context, rows, new Request(given.source, given.required, false, false), reports);
+        if (id === null) this.steps.sound = false;
+        else this.apart(context, rows, given, id, reports);
+    }
+
+    // A written type is that of the value, not of the names.
+    apart(this: mut<Naming>, context: mut<Context>, rows: mut<TypedRows>, given: Given, id: ExpressionId, reports: mut<Reports>): void {
+        const annotation = given.annotation;
+        const required = given.required;
+        if (!present(context, rows, id, given.pattern, reports)) this.steps.sound = false;
+        else if (annotation !== null && new PassingMode(context.headers.loanAccess(annotation)).mutable()) {
+            this.steps.refuse(context, issuePATTERN03, annotation, reports);
+        } else if (annotation !== null && required !== null
+            && !Destination.value(required, annotation).fits(context, rows, given.source, rows.expressions.at(id), reports)) this.steps.sound = false;
+        else this.divide(context, rows, given.pattern, id, reports);
+    }
+
+    // `split` of an array, a list or a slice gives two loans at once, and no value. That of a text gives a list.
+    halved(this: mut<Naming>, context: mut<Context>, rows: mut<TypedRows>, given: Given, call: NodeId, reports: mut<Reports>): void {
+        const outer = context.halves;
+        context.halves = call;
+        const id = checkExpression(context, rows, new Request(given.source, given.required, false, false), reports);
+        context.halves = outer;
+        if (id === null) this.steps.sound = false;
+        else if (splits(rows, id)) {
+            const halving = new Halving(given.pattern, given.annotation, this.steps.taker.mutable);
+            halving.bind(context, rows, this.steps, id, reports);
+        } else this.apart(context, rows, given, id, reports);
     }
 
     // The names get the values that were kept, from left to right.
@@ -427,7 +434,10 @@ export function named(context: mut<Context>, rows: mut<TypedRows>, node: NodeId,
     if (annotation !== null && !resolve(context, annotation, reports)) naming.steps.sound = false;
     else {
         const required = annotation === null ? null : context.headers.typeAt(annotation);
-        naming.declared(context, rows, new Given(pattern, data.value.of(node), annotation, required), reports);
+        const given = new Given(pattern, data.value.of(node), annotation, required);
+        const call = halvesOf(context, pattern, given.source);
+        if (call === null) naming.declared(context, rows, given, reports);
+        else naming.halved(context, rows, given, call, reports);
     }
     const group = naming.close(context, rows, pattern, reports);
     closeScope(context, site, reports);

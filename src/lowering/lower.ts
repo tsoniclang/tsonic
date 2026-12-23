@@ -19,7 +19,7 @@ import type { NodeId } from "../syntax/node.js";
 import { BodyResult, type TypedBody, type TypedRows } from "../typing/body.js";
 import { ArrowValue, type ExpressionId, type TypedExpression } from "../typing/expressions.js";
 import { Branch, Break, Combine, Continue, Declaration, Evaluation, Expecting, type Handler, Iteration, Loop, Protect, Relaying, Return, Sequence,
-    type StatementId, Store, Throw, Extend, Unpacking, UnpackingList, Update, Yielding } from "../typing/statements.js";
+    type StatementId, Store, Throw, Extend, Splitting, Unpacking, UnpackingList, Update, Yielding } from "../typing/statements.js";
 import { expect, unpack } from "./patterns.js";
 import { Arrows, enclosed } from "./closures.js";
 import { begin } from "./construction.js";
@@ -30,6 +30,7 @@ import { caught, thrown } from "./failure.js";
 import { type Enclosed, Frame, Numbers, Surroundings, type Targets } from "./frame.js";
 import { relay, Walk } from "./iteration.js";
 import { guard, jump } from "./loops.js";
+import { split } from "./splits.js";
 import { give, start } from "./suspension.js";
 import { widen } from "./unions.js";
 import { install } from "./values.js";
@@ -240,6 +241,7 @@ function statement(frame: mut<Frame>, rows: TypedRows, id: StatementId): void {
         sequence(frame, rows, action);
         if (!frame.stopped()) frame.endPattern(new Origin(row.node, roleWritten));
     } else if (is<Unpacking | UnpackingList>(action)) unpack(frame, rows, row.node, action);
+    else if (is<Splitting>(action)) split(frame, rows, row.node, action);
     else if (is<Expecting>(action)) expect(frame, row.node, action);
     else if (is<Sequence>(action)) {
         const scope = frame.builder.scope();

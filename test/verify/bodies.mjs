@@ -105,6 +105,7 @@ export function build(client, known, body) {
             for (const [position, slot] of row.named) client.named(draft, position, slot);
             client.unpackList(draft, row.from, row.count ?? null, row.width, row.skipped ?? null, row.tail ?? null);
         },
+        split: row => client.split(draft, row.from, row.at, row.first, row.second, row.fails ?? false),
         stop: () => client.stop(draft),
         start: () => client.starts(draft),
         yield: row => client.yields(draft, row.value),

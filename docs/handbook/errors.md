@@ -130,6 +130,7 @@ See [functions](functions.md), [overloads](overloads.md) and [numbers](numbers.m
 | `PATTERN01` | The value has no such parts. Test a union first, use names for a record or a class and positions for an array or a list, and write as many names as there are values. |
 | `PATTERN02` | This default is never used, no field is left for the rest, or the pattern of a module gives no name. Leave it out. |
 | `PATTERN03` | This value cannot be taken apart, because its parts belong together or to something else. |
+| `PATTERN04` | `split` makes two parts that need names at once: `const [head, tail] = list.split(at);`. One name can be left out. |
 | `RESULT02` | Some ways through the function give a value and others end without one. Write the result, or give a value on every way. |
 | `SHAPE01` | The answer of this `has` is known: no member of the value has these fields, or every member has them. |
 | `SHAPE02` | `has` asks for the fields of a record type, as in `has<{ age: int32 }>(x)`. For another type use `is`. |

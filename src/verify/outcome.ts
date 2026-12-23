@@ -4,6 +4,7 @@ import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Unary } from "
 import { Advance, Await, Start, Stop, Yield } from "../core/control.js";
 import type { Operation } from "../core/operation.js";
 import type { Slot } from "../core/slot.js";
+import { Split } from "../core/split.js";
 import { is, type ImplicitlyCopyable } from "../platform/core.js";
 import { positions } from "../types/operators.js";
 import { calleeOf, type Course } from "./course.js";
@@ -63,6 +64,7 @@ export function outcomeOf(course: Course, operation: Operation): Outcome {
         return new Outcome(true, settles, true);
     }
     if (is<Advance>(operation)) return new Outcome(true, true, operation.waits);
+    if (is<Split>(operation)) return new Outcome(operation.fails, true, false);
     if (is<Stop>(operation)) return nowhere;
     return new Outcome(false, true, suspends(operation));
 }

@@ -144,7 +144,7 @@ A body is a tree of regions holding flat operations. Every operand is a place or
 | Protect | body, handler, finalizer |
 | Leave | return, break, continue, throw, with the destination scope. The value was written to a result place before. |
 | Unpack | takes a whole record, object, array or list and gives each part to a slot of its own. It cannot fail, there is no state in between and no hook runs. An ordinary move of a field still leaves a hole that has to be filled. |
-| Split *(not built)* | makes two loans of the two halves of an array, a list or a slice. It fails if there are not so many elements. |
+| Split | makes two loans of the two halves of an array, a list or a slice. It fails if there are not so many elements. |
 | Complete | the fields of an object under construction become one object |
 
 **Releases.** Lowering says who owns what and until when, nothing more. Verify computes for every edge out of a scope (end, return, break, continue, the failure or close of a certain operation) an ordered list of releases: place, hook, and always or if present. Owners are released in reverse order of acquisition. Fields under construction are separate owners until `Complete`, so a failure after `this.tx = new Tx()` sees `tx`, not the object. If two paths install fields in a different order and reach the same exit, the plan names the marker that tells them apart. Backends print the plan and compute nothing.

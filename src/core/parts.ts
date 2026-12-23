@@ -2,6 +2,7 @@ import { type ImplicitlyCopyable, is, type uint32 } from "../platform/core.js";
 import type { Taken } from "./place.js";
 import type { Run } from "./run.js";
 import type { Slot, SlotId } from "./slot.js";
+import { Split } from "./split.js";
 
 // Takes a record or an object of a class and gives each field to a slot, in the order of the layout. No hook runs.
 export class Unpack implements ImplicitlyCopyable {
@@ -59,7 +60,11 @@ export class UnpackList implements ImplicitlyCopyable {
     }
 }
 
-export type Parts = Unpack | UnpackList;
+// The operations that fill several slots.
+export type Parts = Unpack | UnpackList | Split;
 
 // The value that the operation takes apart.
-export function partsOf(operation: Parts): Taken { return is<Unpack>(operation) ? operation.value : operation.value; }
+export function partsOf(operation: Parts): Taken {
+    if (is<Unpack>(operation)) return operation.value;
+    return is<Split>(operation) ? operation.source : operation.value;
+}

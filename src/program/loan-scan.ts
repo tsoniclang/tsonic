@@ -11,6 +11,7 @@ import type { OperationRow } from "../core/operation.js";
 import type { Operand, Taken } from "../core/place.js";
 import { Release, type ReleaseStep } from "../core/release.js";
 import type { Slot } from "../core/slot.js";
+import { Split } from "../core/split.js";
 import { Borrow, Copy, Move, Write } from "../core/transfer.js";
 import type { Facts } from "../core/verified.js";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../platform/core.js";
@@ -108,6 +109,15 @@ function scanCall(table: mut<LoanTable>, at: LoanBody, call: Call): void {
     if (target.operation.effect.elements.releases) table.same(list, at.nodes.released(target.type));
 }
 
+// Each half is a part of the source.
+function scanSplit(table: mut<LoanTable>, at: LoanBody, split: Split): void {
+    const source = at.loan(split.source);
+    if (source === null) return;
+    const grown = grows(at.program.types.kind(at.type(split.source)));
+    table.part(source, at.nodes.slot(at.number, split.first), grown);
+    table.part(source, at.nodes.slot(at.number, split.second), grown);
+}
+
 function scanClosure(table: mut<LoanTable>, at: LoanBody, build: ClosureBuild): void {
     const body = at.bodies.closure(build.body);
     for (let position: uint32 = 0; position < build.captures.count; position += 1) {
@@ -142,6 +152,7 @@ function scanOperation(table: mut<LoanTable>, at: LoanBody, id: Id<OperationRow>
         if (held !== null) table.same(at.loan(operation.value), held);
         else table.write(at.places.start(operation.place));
     } else if (is<Call>(operation)) scanCall(table, at, operation);
+    else if (is<Split>(operation)) scanSplit(table, at, operation);
     else if (is<ClosureBuild>(operation)) {
         scanClosure(table, at, operation);
     } else if (is<InterfaceBuild>(operation)) {

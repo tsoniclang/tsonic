@@ -1,7 +1,7 @@
 import { Id } from "../base/id.js";
 import { noMembers } from "../base/id-sets.js";
 import { partSlots } from "../core/inputs.js";
-import { type Parts, partsOf, Unpack } from "../core/parts.js";
+import { type Parts, partsOf, Unpack, type UnpackList } from "../core/parts.js";
 import type { Slot, SlotId } from "../core/slot.js";
 import type { Region } from "../flow/regions.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
@@ -27,7 +27,7 @@ function divided(ledger: mut<Ledger>, held: Lending, value: SlotId, row: Unpack,
 
 // The loans in the slots that the operation fills: those of each slot in the order of its loan positions. An array or a list
 // does not tell the loans of its elements apart, so each slot can have all of them.
-export function shares(ledger: mut<Ledger>, held: Lending, row: Parts, loans: mut<List<SupportId>>): void {
+export function shares(ledger: mut<Ledger>, held: Lending, row: Unpack | UnpackList, loans: mut<List<SupportId>>): void {
     const value = partsOf(row);
     if (!is<Id<Slot>>(value)) return;
     if (is<Unpack>(row)) {
