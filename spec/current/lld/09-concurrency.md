@@ -106,6 +106,14 @@ The errors of a task or a sequence stay inside of it, so nothing of this passes 
 
 **Loans** (SUSPEND03, in `verify/loans`). A suspension breaks every loan, as a change of its place does, with the suspension as the cause. The exception is a loan that came inside of an owned input: it does not refer to the frame, and section 6 decides about it. A loan of a parameter that was passed by read or for change is broken like the others.
 
+A second exception is an input that is prepared for a call and that has no name: `use(new P(1), await step())`. The frame owns the temporary `P`, nothing else can reach it, and the call that follows is the end of the loan. So the loan stays if all of this holds:
+
+- the loan is in a loan slot, and exactly one operation fills the slot (`Suppliers.temporary`);
+- that operation lends an owned slot without a name, or a part of it that is not behind a loan, or passes on such a loan;
+- no loan is in the temporary at the suspension. A `View` of something, and an arrow that borrows, have one.
+
+A named local is not a temporary, also if it is lent through one: `use(k, await step())` stays SUSPEND03. The temporary itself lives across the suspension, so SEND01 for its type applies to it, and the loan needs no answer of its own.
+
 | Held | Finding | Related |
 | --- | --- | --- |
 | in a temporary, which is always used later | at the suspension | where the temporary was filled |
@@ -115,6 +123,9 @@ The errors of a task or a sequence stay inside of it, so nothing of this passes 
     async function f(x: int32): Task<int32> { const y = await pause(); return x + y; }     // SUSPEND03 at x
     return read(new View(x), await pause());                                               // SUSPEND03 at the await
     using g = m.lock();  return await pause();                                             // SUSPEND03 at the await
+    return use(new P(1), await pause());                                                   // accepted
+    return use((): int32 => 1, await pause());                                             // accepted
+    return use((): int32 => z, await pause());                                             // SUSPEND03 at the await, the arrow borrows z
 
 A guard holds a loan of its mutex and has a release, so it needs no rule of its own. A dead loan is no finding. A new value of a local is not broken. If several operations have broken a loan, the first one gives the code.
 

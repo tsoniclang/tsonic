@@ -17,6 +17,7 @@ import { ownedPassing, type PassingMode, type TypeId } from "../types/type-rows.
 import type { Evidence } from "./evidence.js";
 import type { Scopes } from "./scopes.js";
 import { Storage } from "./storage.js";
+import type { Suppliers } from "./suppliers.js";
 import { Entry, noSupport, type Support, type SupportId, Supports } from "./supports.js";
 
 export type Lending = Facts<Region, Support>;
@@ -59,6 +60,7 @@ export class Ledger {
     readonly body: borrow<Body, body>;
     readonly evidence: borrow<Evidence, evidence>;
     readonly scopes: borrow<Scopes, scopes>;
+    private readonly suppliers: borrow<Suppliers, suppliers>;
     storage: origins<Storage, body | evidence>;
     supports: Supports;
     // The cells whose loans can depend on each root: one more than the first and the last pair of root and cell, and than the
@@ -88,10 +90,11 @@ export class Ledger {
     // What the current operation has cost.
     work: uint32;
 
-    constructor(body: Body, evidence: Evidence, scopes: Scopes) {
+    constructor(body: Body, evidence: Evidence, scopes: Scopes, suppliers: Suppliers) {
         this.body = body;
         this.evidence = evidence;
         this.scopes = scopes;
+        this.suppliers = suppliers;
         this.storage = new Storage(body, evidence);
         this.supports = new Supports();
         this.firsts = zeros(body.rows.slots.count());
@@ -340,6 +343,23 @@ export class Ledger {
         return true;
     }
 
+    // Whether the loan in this cell is one of a temporary in which there is no loan.
+    private framed(this: mut<Ledger>, held: Lending, slot: SlotId, support: SupportId): boolean {
+        const temporary = this.body.rows.slots.at(slot).content.owned() ? null : this.suppliers.temporary(slot);
+        if (temporary === null) return false;
+        for (let position: uint32 = 0; position < this.supports.entryCount(support); position += 1) {
+            const region = this.supports.entryAt(support, position).region;
+            if (!this.rootOf(region).same(temporary) || this.storage.behind(region)) return false;
+        }
+        const cells = this.storage.ofSlot(temporary);
+        this.work += cells.count();
+        for (let position: uint32 = 0; position < cells.count(); position += 1) {
+            const inside = this.supportOf(held, cells.at(position));
+            if (this.supports.entryCount(inside) !== 0) return false;
+        }
+        return true;
+    }
+
     // The frame of a body that waits can move to another place. That breaks every loan of something in it, and every loan that
     // came with a parameter.
     suspend(this: mut<Ledger>, held: mut<Lending>): void {
@@ -355,7 +375,7 @@ export class Ledger {
                 next = this.storage.after(cell);
                 const support = this.supportOf(held, cell);
                 this.work += 1 + this.supports.entryCount(support);
-                if (this.supports.at(support).broken() || this.carried(support)) continue;
+                if (this.supports.at(support).broken() || this.carried(support) || this.framed(held, slot, support)) continue;
                 const cut = this.supports.brokenBy(support, new Id<OperationRow>(this.now));
                 this.store(held, cell, cut);
                 this.list(cell);

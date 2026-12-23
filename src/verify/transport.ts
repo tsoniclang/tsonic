@@ -51,7 +51,8 @@ export class Transport {
         return true;
     }
 
-    // A loan never goes to another thread. The one that is left here came inside of an owned input.
+    // A loan never goes to another thread, except with the temporary that it refers to, which is asked for by itself. Any other
+    // one that is left here came inside of an owned input.
     slot(this: mut<Transport>, slot: SlotId, site: Span): boolean {
         const known = this.answers.at(slot.position);
         if (known === 1) return false;
@@ -61,7 +62,8 @@ export class Transport {
             this.answers.replace(slot.position, 2);
             return true;
         }
-        const allowed = this.closure(slot);
+        const framed = !row.content.owned() && this.suppliers.temporary(slot) !== null;
+        const allowed = framed || this.closure(slot);
         this.answers.replace(slot.position, allowed ? 3 : 1);
         return allowed;
     }

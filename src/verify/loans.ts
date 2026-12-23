@@ -31,7 +31,7 @@ import { Installation, Origins, settled } from "./origins.js";
 import type { Recording } from "./recording.js";
 import { suspends } from "./outcome.js";
 import { enclosed, passed, persist, started } from "./retention.js";
-import { wholeSlot } from "./suppliers.js";
+import { type Suppliers, wholeSlot } from "./suppliers.js";
 import type { Rule } from "./rule.js";
 import type { Scopes } from "./scopes.js";
 import type { Subject } from "./subjects.js";
@@ -85,7 +85,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     private readonly fallible: borrow<Fallible, fallible>;
     // The result of the body outlives what the caller has lent.
     private readonly lasting: boolean;
-    private ledger: origins<Ledger, course | scopes>;
+    private ledger: origins<Ledger, course | scopes | suppliers>;
     blame: Blame;
     private origins: Origins;
     private handover: mut<Handover, handover>;
@@ -102,7 +102,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     private readonly guarded: boolean;
     private returned: OperationId | null;
 
-    constructor(course: Course, scopes: Scopes, handover: mut<Handover>, fallible: Fallible) {
+    constructor(course: Course, scopes: Scopes, handover: mut<Handover>, fallible: Fallible, suppliers: Suppliers) {
         const body: borrow<Body> = course.body;
         const evidence: borrow<Evidence> = course.evidence;
         this.fallible = fallible;
@@ -110,7 +110,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         this.body = body;
         this.evidence = evidence;
         this.scopes = scopes;
-        this.ledger = new Ledger(body, evidence, scopes);
+        this.ledger = new Ledger(body, evidence, scopes, suppliers);
         this.blame = new Blame();
         this.origins = new Origins();
         this.handover = handover;
