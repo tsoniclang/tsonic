@@ -106,7 +106,7 @@ export class Apply implements ImplicitlyCopyable {
         let given = new IdList<TypedExpression>();
         let pending = new Solution(this.invocation, target);
         pending.collect(context, results);
-        const missing = is<Overloads>(target) ? omitted(context, rows, pending, target, reports) : null;
+        const missing = is<Overloads>(target) ? omitted(context, rows, pending, target.missing, reports) : null;
         if (missing !== null) {
             reports.report(move(missing));
             return faulty(context, rows, node);

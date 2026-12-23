@@ -36,7 +36,7 @@ import { Awaiting, Calculation, Conversion, DefaultObject, DirectCall, type Expr
     UnaryCalculation } from "./expressions.js";
 import { refine } from "./places.js";
 import { Explicit } from "./transfers.js";
-import { fixedInput, operatorOverloads, Overloads } from "./overloads.js";
+import { fixedInput, LeftOut, operatorOverloads, Overloads } from "./overloads.js";
 import { Pattern } from "./patterns.js";
 import { Apply } from "./application.js";
 import { Alternatives, Arms, FirstElement, Joined, Listed, Method, Otherwise, Pair, Prefix, Ready, Require, type Task, Then, Through, Weave } from "./tasks.js";
@@ -349,7 +349,7 @@ class Spine {
         const supplied = new Receiver(receiver, value.type, null);
         const bound = faulted || inside ? null : requiredMembers(context, supplied, task.name, rows.requirements, reports);
         if (bound !== null) {
-            const choices = new Overloads(bound, null, null, null);
+            const choices = new Overloads(bound, null, null, null, new LeftOut(null, null));
             if (bound.count() > 1) {
                 this.arguments(context, rows, task.invocation, choices, reports);
                 return;

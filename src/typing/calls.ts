@@ -29,7 +29,7 @@ import { DefaultObject, type ExpressionId, Faulty } from "./expressions.js";
 import { NewError } from "./errors.js";
 import { Destination } from "./findings.js";
 import { fitNumber, type WrittenNumber } from "./literals.js";
-import { leftOutMember, leftOut, Overloads } from "./overloads.js";
+import { LeftOut, leftOutMember, leftOut, Overloads } from "./overloads.js";
 import { accessible } from "./members.js";
 import { Pattern } from "./patterns.js";
 import { creates, namedOffer, type ResourceMember, ResourceUse } from "./resources.js";
@@ -215,10 +215,11 @@ export class Invocation implements ImplicitlyCopyable {
     chosen(context: mut<Context>, id: DeclarationId, receiver: Receiver | null, constructed: TypeId | null,
         reports: mut<Reports>): Overloads | DeclaredCall | PartialCall | null {
         const family = context.bindings.siblings(id);
-        if (family.count() === 1 && leftOut(context.bindings, id) === null) {
+        const missing = leftOut(context.bindings, id);
+        if (family.count() === 1 && missing === null) {
             return this.declared(context, id, receiver, constructed, reports);
         }
-        return new Overloads(family, null, receiver, constructed);
+        return new Overloads(family, null, receiver, constructed, new LeftOut(missing, null));
     }
 
     // The callee is a value that has been evaluated.
@@ -325,7 +326,8 @@ export class Invocation implements ImplicitlyCopyable {
         if (value === null) return null;
         if (is<Family>(value)) {
             // Also one overload is a choice if others were left out.
-            if (value.count() !== 1 || leftOut(context.bindings, value.first) !== null) return Overloads.functions(value);
+            const missing = leftOut(context.bindings, value.first);
+            if (value.count() !== 1 || missing !== null) return new Overloads(value, null, null, null, new LeftOut(missing, null));
             return this.declared(context, value.first, null, null, reports);
         }
         if (is<CoreDeclaration>(value)) {
