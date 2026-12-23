@@ -711,6 +711,7 @@ closures/captures:this-in-arrow-receiver-around-5
 closures/captures:this-in-arrow-receiver-around-6
 closures/captures:this-in-arrow-receiver-around-7
 closures/contextual-calls:arrow-waits-1
+closures/contextual-calls:arrow-waits-10
 closures/contextual-calls:arrow-waits-11
 closures/contextual-calls:arrow-waits-12
 closures/contextual-calls:arrow-waits-13

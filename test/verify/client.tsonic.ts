@@ -606,7 +606,7 @@ export function check(body: owned<Body>, effects: Effects, types: Types, role: s
     let reports = createReports(work);
     let demands = new Demands();
     let threads = new Threads();
-    let handover = new Handover(instanceOwner(new Id<InstanceKey>(0)), demands, threads);
+    let handover = new Handover(instanceOwner(new Id<InstanceKey>(0)), demands, threads, null);
     const verified = verify(move(body), effects, new Answers(text, types, role), handover, reports);
     const whole = demands.solve(reports) && threads.solve(reports);
     const stopped = reports.stopped();
@@ -632,7 +632,7 @@ export function createGroup(): Group { return new Group(); }
 
 // The body of an instance, or of a closure.
 export function include(group: mut<Group>, body: owned<Body>, id: BodyId, effects: Effects, evidence: Answers): void {
-    let handover = new Handover(ownerOf(id), group.demands, group.threads);
+    let handover = new Handover(ownerOf(id), group.demands, group.threads, null);
     const verified = verify(move(body), effects, evidence, handover, group.reports);
 }
 

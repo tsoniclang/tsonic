@@ -209,8 +209,8 @@ export function convert(demands: mut<Demands>, evidence: Evidence, body: BodyId 
         const misuse = new Misuse(issueORIGIN02, site, evidence.parameter(body, position));
         if (!is<Id<ExternalKey>>(body)) {
             const node = demands.node(ownerOf(body), position, partKept);
-            demands.refuse(node, misuse);
-        } else if (evidence.keeps(body, position)) demands.refuse(null, misuse);
+            demands.refuse(node, misuse, null);
+        } else if (evidence.keeps(body, position)) demands.refuse(null, misuse, null);
     }
 }
 

@@ -98,7 +98,7 @@ export class Apply implements ImplicitlyCopyable {
             const mark = context.flow.facts.mark();
             const result = this.direct(context, rows, resolved, given, reports);
             const call = rows.expressions.at(result).meaning;
-            if (is<DirectCall>(call) && call.target.header.external === null) bound(context, rows, node, call, mark, reports);
+            if (is<DirectCall>(call) && call.target.header.external === null) bound(context, rows, result, mark, reports);
             return result;
         }
         for (let i: uint32 = 0; i < this.invocation.count(); i += 1) given.append(results.pop());

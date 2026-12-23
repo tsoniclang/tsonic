@@ -57,7 +57,7 @@ function verified(context: mut<Context>, body: TypedBody, demand: mut<Demand>, r
     const effects = solve(move(summaries));
     let demands = new Demands();
     let threads = new Threads();
-    let handover = new Handover(instanceOwner(instance), demands, threads);
+    let handover = new Handover(instanceOwner(instance), demands, threads, null);
     const checked = verify(move(lowered), effects, evidence, handover, reports);
     if (reports.stopped()) throw new Error("Stopped during verification");
     return checked !== null;

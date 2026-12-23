@@ -2,14 +2,13 @@ import type { Reports } from "../diagnostics/reports.js";
 import type { RegionId } from "../flow/regions.js";
 import { is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
-import type { Span } from "../source/span.js";
 import type { NodeId } from "../syntax/node.js";
 import { kindNever } from "../types/domains.js";
 import type { TypedRows } from "./body.js";
 import type { DeclaredCall } from "./calls.js";
 import type { Context } from "./context.js";
 import { type Influence, influenceInside, influenceNone, influenceWhole, Outcome, Reach } from "./dependencies.js";
-import { type DirectCall, type ExpressionId, Read, View } from "./expressions.js";
+import { DirectCall, type ExpressionId, Read, View } from "./expressions.js";
 import type { Candidate } from "./overloads.js";
 import type { Solution } from "./solutions.js";
 
@@ -101,14 +100,16 @@ function apply(context: mut<Context>, rows: mut<TypedRows>, id: ExpressionId, ch
 }
 
 // Replaces what the call has done to the facts since the mark by what this run asks for.
-export function bound(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, call: DirectCall, mark: uint32,
-    reports: mut<Reports>): void {
-    const choice = context.choices.find(node);
+export function bound(context: mut<Context>, rows: mut<TypedRows>, id: ExpressionId, mark: uint32, reports: mut<Reports>): void {
+    const row = rows.expressions.at(id);
+    const call = row.meaning;
+    if (!is<DirectCall>(call)) return;
+    const choice = context.choices.find(row.node);
     if (choice === null) return;
     context.flow.facts.undo(mark);
     for (let i: uint32 = 0; i < call.count; i += 1) {
-        const id = rows.argument(call.first, i);
+        const input = rows.argument(call.first, i);
         const change = context.choices.change(choice, i);
-        apply(context, rows, id, change, reports);
+        apply(context, rows, input, change, reports);
     }
 }

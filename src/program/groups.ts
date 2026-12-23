@@ -13,7 +13,9 @@ import { Handover } from "../verify/handover.js";
 import { convert } from "../verify/retention.js";
 import type { Threads } from "../verify/threads.js";
 import { verify } from "../verify/verify.js";
+import type { Demand } from "./demand.js";
 import type { Facts, Group } from "./pending.js";
+import { generic } from "./translation.js";
 import { BodyEvidence } from "./sites.js";
 
 // Verifies a function together with its arrows. All share one graph of demands, which is solved after the last group.
@@ -30,12 +32,16 @@ export class Groups {
     check(input: owned<Group>, constants: Arena<Constant>, demands: mut<Demands>, threads: mut<Threads>,
         reports: mut<Reports>): GroupCode | null {
         let group = move(input);
+        const demand: borrow<Demand> = this.facts.demand;
+        const position = group.instance.position;
+        const applied = !demand.symbolic && generic(demand.bindings, this.facts.headers, demand.at(position));
+        const request = applied ? demand.requested(position) : null;
         const count = rowCount(group.bodies);
         let codes = createList<Verified>();
         for (let i = count; i > 0; i -= 1) {
             const id: BodyId = i === 1 ? group.instance : new Id<ClosureKey>(group.first + i - 2);
             const evidence = new BodyEvidence(constants, this.facts.demand, this.facts.headers, id);
-            let handover = new Handover(ownerOf(id), demands, threads);
+            let handover = new Handover(ownerOf(id), demands, threads, request);
             const code = verify(popRow(group.bodies), this.effects, evidence, handover, reports);
             if (reports.stopped()) return null;
             if (code !== null) appendRow(codes, move(code));

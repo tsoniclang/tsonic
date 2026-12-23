@@ -438,8 +438,7 @@ class Spine {
             const site = context.bindings.syntax().span(value.node);
             const mark = context.flow.facts.mark();
             if (performed(context, rows, meaning, site, reports)) this.failing = true;
-            const node = rows.expressions.at(new Id<TypedExpression>(i)).node;
-            if (meaning.target.header.external !== null) bound(context, rows, node, meaning, mark, reports);
+            if (meaning.target.header.external !== null) bound(context, rows, new Id<TypedExpression>(i), mark, reports);
         }
         if (fails && context.exits.active) {
             const site = context.bindings.syntax().span(value.node);
