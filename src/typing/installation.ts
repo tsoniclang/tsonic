@@ -17,7 +17,7 @@ import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
 import { Building, type ExpressionId, Projection } from "./expressions.js";
 import { Branch, Break, Continue, Declaration as Local, Evaluation, Iteration, Loop, Protect, Relaying, Return, Sequence,
-    type StatementId, asks, Combine, Expecting, Store, Throw, Extend, Unpacking, UnpackingList, type Update, Yielding } from "./statements.js";
+    type StatementId, asks, Combine, Expecting, Splitting, Store, Throw, Extend, Unpacking, UnpackingList, type Update, Yielding } from "./statements.js";
 import type { Local as Variable } from "./locals.js";
 import { Grant } from "./transfers.js";
 
@@ -218,12 +218,13 @@ class Installation {
     }
 
     private simple(this: mut<Installation>, action: Local | Store | Update | Extend | Combine | Evaluation | Return | Throw | Yielding
-        | Relaying | Unpacking | UnpackingList | Expecting, reports: mut<Reports>): void {
+        | Relaying | Unpacking | UnpackingList | Expecting | Splitting, reports: mut<Reports>): void {
         if (is<Local>(action)) {
             if (action.initializer !== null) this.evaluate(action.initializer);
         } else if (is<Evaluation>(action)) this.evaluate(action.expression);
         else if (is<Unpacking>(action)) this.evaluate(action.source);
         else if (is<UnpackingList>(action)) this.evaluate(action.source);
+        else if (is<Splitting>(action)) this.evaluate(action.call);
         else if (is<Expecting>(action)) {
             if (is<Id<Variable>>(action.limit)) this.exits.go(routeError, this.facts, this.join);
         }

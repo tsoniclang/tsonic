@@ -28,7 +28,7 @@ export function needsPin(rows: TypedRows, input: ExpressionId): boolean {
     }
 }
 
-function pin(frame: mut<Frame>, node: NodeId, place: PlaceId): SlotId {
+export function hold(frame: mut<Frame>, node: NodeId, place: PlaceId): SlotId {
     const type = frame.builder.rows.places.at(place).type;
     const scope = frame.scope();
     const slot = frame.builder.loan(type, readPassing, scope);
@@ -54,7 +54,7 @@ export function pinParent(frame: mut<Frame>, rows: TypedRows, target: Expression
     const type = count === 0 ? data.slots.at(root).type : stepType(data.steps.at(data.pool.at(path, count - 1)));
     const parent = new Place(root, new Run<Step>(path.first, count), type);
     const id = frame.builder.rows.places.add(parent);
-    return pin(frame, rows.expressions.at(target).node, id);
+    return hold(frame, rows.expressions.at(target).node, id);
 }
 
 // Keep the selected parts before the index. Later indices do not yet have snapshots.
@@ -84,5 +84,5 @@ export class ArrayPin implements ImplicitlyCopyable {
         return this.path.place(frame, rows, root, segments);
     }
 
-    hold(frame: mut<Frame>, place: PlaceId): SlotId { return pin(frame, this.site, place); }
+    hold(frame: mut<Frame>, place: PlaceId): SlotId { return hold(frame, this.site, place); }
 }

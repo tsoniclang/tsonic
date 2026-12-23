@@ -172,6 +172,13 @@ export class Ledger {
         return support.same(normal) ? null : support;
     }
 
+    // The cells that can hold a loan of something in the slot with this root.
+    dependents(root: uint32): IdList<Region> {
+        let cells = new IdList<Region>();
+        for (let next = this.firsts.at(root); next !== 0; next = this.nexts.at(next - 1)) cells.append(new Id<Region>(this.pairs.rightAt(next - 1)));
+        return move(cells);
+    }
+
     // Whether nothing can break or be broken when the slot as a whole is read or replaced.
     idle(slot: SlotId): boolean { return this.storage.bare(slot) && this.firsts.at(slot.position) === 0; }
 

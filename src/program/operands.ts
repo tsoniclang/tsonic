@@ -12,6 +12,7 @@ import { type Parts, partsOf } from "../core/parts.js";
 import type { Operand, PlaceId, Taken } from "../core/place.js";
 import type { Run } from "../core/run.js";
 import type { Slot } from "../core/slot.js";
+import { Split } from "../core/split.js";
 import { Borrow, Copy, Move, Pin, type Transfer, Unpin } from "../core/transfer.js";
 import { is, type mut, type uint32 } from "../platform/core.js";
 
@@ -31,7 +32,10 @@ export class Operands {
         if (is<Transfer>(operation)) this.transfer(rows, operation);
         else if (is<Compute>(operation)) this.compute(rows, operation);
         else if (is<Build>(operation)) this.build(rows, operation);
-        else if (is<Parts>(operation)) this.taken(partsOf(operation));
+        else if (is<Parts>(operation)) {
+            this.taken(partsOf(operation));
+            if (is<Split>(operation)) this.operand(rows, operation.at);
+        }
         else if (is<Call>(operation)) {
             const target = operation.target;
             if (is<ValueTarget>(target)) this.taken(target.callee);

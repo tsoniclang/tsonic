@@ -129,6 +129,13 @@ export class DimensionSites implements Sites {
         return new Locations(this.syntax.span(ungroup(this.syntax, data.index.of(node))), base);
     }
 
+    split(origin: Origin): Locations {
+        const call = this.syntax.production(origin.node);
+        if (!is<Call>(call)) throw new Error("Expected the call of a split");
+        const position = this.syntax.child(origin.node, call.inputs.first);
+        return new Locations(this.syntax.span(position), this.syntax.span(origin.node));
+    }
+
     shift(origin: Origin): Locations {
         const statement = this.syntax.production(origin.node);
         const node = is<Evaluation>(statement) ? statement.expression.of(origin.node) : origin.node;

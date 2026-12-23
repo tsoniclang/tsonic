@@ -2,20 +2,23 @@ import { Id } from "../base/id.js";
 import type { BodyRows } from "../core/body.js";
 import { type NamedElement, type Parts, partsOf, Unpack, type UnpackList } from "../core/parts.js";
 import type { Slot, SlotId } from "../core/slot.js";
+import { Split } from "../core/split.js";
 import type { Verified } from "../core/verified.js";
 import { domainUInt32 } from "../names/standard.js";
 import { NumericBits } from "../platform/bits.js";
 import { type borrow, Error, is, type mut, type uint32 } from "../platform/core.js";
 import { kindList } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
-import type { TypeId } from "../types/type-rows.js";
+import { type Fault, faultBounds } from "../types/operators.js";
+import { readPassing, type TypeId } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
 import type { Account } from "./account.js";
 import { isUnion, zeroOf } from "./constants.js";
-import { give, take } from "./location.js";
+import { countAt, location } from "./lists.js";
+import { give, lentConstant, scalarAt, take } from "./location.js";
 import type { Machine } from "./machine.js";
 import type { Source } from "./source.js";
-import { Cell, type ObjectId, ObjectMark, plainCell } from "./value.js";
+import { Cell, type ObjectId, ObjectMark, plainCell, SlicePlace } from "./value.js";
 
 function unpack(machine: mut<Machine>, code: Verified, object: ObjectId, operation: Unpack): void {
     if (machine.memory.count(object) !== operation.parts.count) throw new Error("A value is taken apart with other fields");
@@ -105,19 +108,39 @@ class Elements {
     }
 }
 
+// Two views of the same elements.
+function split(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified, operation: Split): Fault | null {
+    const at = scalarAt(machine, source, code, operation.at).bits.low;
+    const cell = lentConstant(operation.source, readPassing) ?? take(machine, source, account, code, operation.source);
+    if (cell === null) return null;
+    const place = location(cell);
+    const count = countAt(machine, source, place);
+    if (at > count) {
+        if (!operation.fails) throw new Error("A split has failed that cannot fail");
+        return faultBounds;
+    }
+    const whole = is<SlicePlace>(place) ? place.whole : place;
+    const start: uint32 = is<SlicePlace>(place) ? place.start : 0;
+    give(machine, operation.first, plainCell(new SlicePlace(whole, start, at)));
+    give(machine, operation.second, plainCell(new SlicePlace(whole, start + at, count - at)));
+    return null;
+}
+
 // Takes the value and fills the slots of its parts.
-export function divide(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified, operation: Parts): void {
+export function divide(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified, operation: Parts): Fault | null {
+    if (is<Split>(operation)) return split(machine, source, account, code, operation);
     const value = partsOf(operation);
     const cell = take(machine, source, account, code, value);
-    if (cell === null) return;
+    if (cell === null) return null;
     const object = cell.value;
     if (!is<Id<ObjectMark>>(object)) throw new Error("Expected an object");
     if (is<Unpack>(operation)) {
         unpack(machine, code, object, operation);
-        return;
+        return null;
     }
     if (!is<Id<Slot>>(value)) throw new Error("A constant is taken apart");
     const element = source.types().argument(code.body.rows.slots.at(value).type, 0);
     const elements = new Elements(code.body.rows, operation, object);
     elements.divide(machine, source, account, element);
+    return null;
 }

@@ -78,6 +78,21 @@ export class UnpackingList implements ImplicitlyCopyable {
     }
 }
 
+// Two loans of the halves of an array, a list or a slice. The call has the source and the position. Null is a half without a name.
+export class Splitting implements ImplicitlyCopyable {
+    readonly call: ExpressionId;
+    readonly first: LocalId | null;
+    readonly second: LocalId | null;
+    readonly fails: boolean;
+
+    constructor(call: ExpressionId, first: LocalId | null, second: LocalId | null, fails: boolean) {
+        this.call = call;
+        this.first = first;
+        this.second = second;
+        this.fails = fails;
+    }
+}
+
 // The value that is taken apart has an element at this position.
 export class Expecting implements ImplicitlyCopyable {
     // The count of a list, which fails as an index does, or the length of an array, which each instance decides.
@@ -284,7 +299,7 @@ export class Protect implements ImplicitlyCopyable {
 }
 
 export type Action = Sequence | Declaration | Store | Update | Extend | Combine | Evaluation | Branch | Loop | Iteration | Return
-    | Break | Continue | Throw | Yielding | Relaying | Protect | Unpacking | UnpackingList | Expecting;
+    | Break | Continue | Throw | Yielding | Relaying | Protect | Unpacking | UnpackingList | Expecting | Splitting;
 
 // The value that a simple statement evaluates last, or null for one that contains statements or leaves its scope.
 export function installed(action: Action): ExpressionId | null {
@@ -297,6 +312,7 @@ export function installed(action: Action): ExpressionId | null {
     if (is<Evaluation>(action)) return action.expression;
     if (is<Unpacking>(action)) return action.source;
     if (is<UnpackingList>(action)) return action.source;
+    if (is<Splitting>(action)) return action.call;
     return is<Relaying>(action) ? action.source : null;
 }
 

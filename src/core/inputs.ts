@@ -11,6 +11,7 @@ import { type Parts, partsOf, Unpack } from "./parts.js";
 import { type Operand, type Place, type PlaceId, selector, type Taken, TargetStep } from "./place.js";
 import type { Run } from "./run.js";
 import type { Slot, SlotId } from "./slot.js";
+import { Split } from "./split.js";
 import { Borrow, Copy, Move, Pin, type Transfer, Unpin } from "./transfer.js";
 import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
@@ -137,7 +138,10 @@ export class Inputs {
         if (is<Transfer>(operation)) this.transfer(body, operation);
         else if (is<Compute>(operation)) this.compute(body, operation);
         else if (is<Build>(operation)) this.build(body, operation);
-        else if (is<Parts>(operation)) this.taken(partsOf(operation));
+        else if (is<Parts>(operation)) {
+            this.taken(partsOf(operation));
+            if (is<Split>(operation)) this.operand(body, operation.at);
+        }
         else if (is<Call>(operation)) this.call(body, operation);
         else this.control(body, operation);
     }
@@ -167,7 +171,7 @@ function computedSlot(operation: Compute): SlotId | null {
     return is<Test>(operation) ? operation.result : null;
 }
 
-// The slot that an operation fills with its result. `Unpack` and `UnpackList` fill several, see `partSlots`.
+// The slot that an operation fills with its result. `Parts` fill several, see `partSlots`.
 export function resultOf(operation: Operation): SlotId | null {
     if (is<Copy>(operation)) return operation.result;
     if (is<Move>(operation)) return operation.result;
@@ -188,6 +192,11 @@ export function partSlots(rows: BodyRows, operation: Parts): IdList<Slot> {
     let result = new IdList<Slot>();
     if (is<Unpack>(operation)) {
         for (let position: uint32 = 0; position < operation.parts.count; position += 1) result.append(rows.pool.at(operation.parts, position));
+        return move(result);
+    }
+    if (is<Split>(operation)) {
+        result.append(operation.first);
+        result.append(operation.second);
         return move(result);
     }
     const count = operation.count;
