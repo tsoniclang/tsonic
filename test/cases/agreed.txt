@@ -5268,6 +5268,7 @@ records/literals:a-copy
 records/literals:a-field-cannot-be-finished-without-a-move
 records/literals:a-field-is-moved-and-restored
 records/literals:a-field-is-not-restored
+records/literals:a-function-in-a-field
 records/literals:a-lent-value-is-not-moved-in
 records/literals:a-literal-as-an-argument
 records/literals:a-name-is-missing
@@ -5280,6 +5281,8 @@ records/literals:a-try-in-a-loop
 records/literals:a-type-parameter
 records/literals:a-union-in-a-union
 records/literals:a-value-that-waits
+records/literals:after-a-test-of-the-union
+records/literals:after-a-wait
 records/literals:another-name
 records/literals:another-type
 records/literals:cases-of-a-switch
@@ -5287,14 +5290,18 @@ records/literals:has-to-be-finished
 records/literals:in-a-list
 records/literals:in-another-order
 records/literals:inferred
+records/literals:no-field-to-call
 records/literals:no-member-fits
 records/literals:no-member-has-the-names
 records/literals:no-such-field
 records/literals:nothing-remains-of-a-try
 records/literals:null-has-no-type
 records/literals:null-with-a-type
+records/literals:the-field-is-no-function
 records/literals:the-member-that-fits
 records/literals:the-order-of-the-source
+records/literals:the-record-is-evaluated-once
+records/literals:through-a-loan
 records/literals:two-loans-of-one-field
 records/literals:two-loans-of-two-fields
 records/literals:two-members-fit
