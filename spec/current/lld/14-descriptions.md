@@ -592,3 +592,21 @@ The same with every exported function and class, once each with the smallest num
 "Works" means that it was built and that the link names an export. For the packages that was read in their files. For 55 functions of `dayjs` and `typescript` the files do not show it to a reader. Of the 479 for Node, 7 are in the types and not in the installed Node, for example `StatsFs` of `node:fs`.
 
 A third run imported all names of these modules and named every member of their types. All 78 descriptions were accepted.
+
+**The same with 63 well-known packages**, on 2026-12-24. They were chosen for variety: servers, user interfaces, texts, dates, validation, HTTP, command lines, files, databases, streams, logging. Each was installed with its types in an empty project, and one ordinary use, close to the first example of its documentation, was built. No code of a package was run, so "builds" says nothing about the behaviour.
+
+| Outcome | Packages |
+| --- | --- |
+| builds | 39 |
+| refused because of a limit of this design | 24 |
+| refused although the rules can express it | 0, after the reader was corrected for 12 |
+| internal error | 0 |
+
+| Limit | Packages that it hits | Which |
+| --- | --- | --- |
+| a class or an interface with type parameters | 11 | express, fastify, koa, axios, undici, yup, papaparse, better-sqlite3, rxjs, eventemitter3, socket.io |
+| an object that can be called and also has members | 8 | express, unified, remark, axios, yargs, chalk, p-limit, cheerio |
+| plain data with a list, a function or other plain data in a field, as an input | 6 | react, react-dom, preact, hono, inquirer, esbuild |
+| a text with a pattern, such as `${number} days` | 1 | ms |
+
+express and axios are hit twice. A trial version of the reader for JavaScript described a class with known type arguments as a class of its own. That needs nothing from the frontend, and 6 of the 11 then build: undici, yup, papaparse, better-sqlite3, eventemitter3, socket.io.
