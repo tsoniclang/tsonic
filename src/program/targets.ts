@@ -22,7 +22,7 @@ export class ResolvedTargets implements Targets {
     }
 
     required(node: NodeId): Constant | ModuleConstantId | EvaluationTarget {
-        return this.demand.symbolic ? new EvaluationTarget(node) : this.demand.answers.at(node);
+        return this.demand.symbolic ? new EvaluationTarget(node) : this.demand.answers.at(node, null);
     }
 
     target(target: Selected): InstanceId | ExternalId {

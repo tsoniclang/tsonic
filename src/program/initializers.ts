@@ -23,7 +23,8 @@ import { Identifier } from "../syntax/production.js";
 import type { Bodies } from "./bodies.js";
 import { Demand } from "./demand.js";
 import type { Bounds } from "../typing/bounds.js";
-import { Requests } from "./requests.js";
+import { Activations } from "./activations.js";
+import { type Applied, Requests } from "./requests.js";
 import type { ProgramRows } from "./program.js";
 import { request, type Source } from "./translation.js";
 
@@ -88,6 +89,10 @@ export class Initializers {
 
     count(): uint32 { return this.declarations.count(); }
     position(node: NodeId): uint32 | null { return this.sites.lookup(node.position, 0); }
+
+    application(position: uint32): Applied | null {
+        return position < this.count() ? null : this.operands.at(position).application;
+    }
 
     caller(site: NodeId): NodeId | null { return this.operands.caller(site); }
     end(): uint32 { return this.operands.end(); }
@@ -198,11 +203,13 @@ export class Initializers {
         }
         const count = group.count();
         let operands = new Requests(this.count());
+        let keys = new Activations();
         for (let i: uint32 = 0; i < count; i += 1) {
             const id = group.at(i);
             operands.collect(group, id, this.source(id).rows());
+            if (bodies.applied() && !keys.read(headers, this.source(id).rows(), null, group.bindings, reports)) return false;
         }
-        bodies.requests(group, operands);
+        if (!bodies.requests(headers, group, operands, keys, reports)) return false;
         this.operands = move(operands);
         if (group.count() === 0) return true;
         for (let i: uint32 = 0; i < count; i += 1) {
@@ -211,6 +218,10 @@ export class Initializers {
         }
         for (let i = this.count(); i < this.end(); i += 1) {
             const input = this.operands.at(i);
+            if (input.application !== null) {
+                if (!bodies.appliedOperand(headers, group, input, rows, reports)) return false;
+                continue;
+            }
             this.sites.insert(input.site.position, 0, i);
             const data = this.positions.lookup(input.owner.position, 0);
             const first = group.arrows.count();

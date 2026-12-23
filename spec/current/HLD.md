@@ -262,6 +262,7 @@ Example of the intended style (lowering/coalesce.ts):
 - An owner of an open type that lives across an `await` is FINISH02 at the `await`. That it may not be sendable either follows only when that is fixed. An assignment `p.n = await load()` uses `p` after the `await`, so SUSPEND03 is at the assignment.
 - `await` of something that is not a task is SUSPEND02, also if the operand could not be moved. Each lock call at a wrong place has its own LOCK01.
 - A constructor that calls a method before all fields are set, as in `this.height = this.area()`, gets FIELD03 at `this.area`, the place that needs the whole object.
+- For `const x = true || input`, a rejected `comptime(x)` identifies the runtime input `input`. This location stays the same if an earlier `if (x)` tested the value. In that case 0.2.0 pointed to the whole initializer.
 - Any other difference in acceptance, code or position is a defect until it is listed here.
 
 ## 12. Order of work

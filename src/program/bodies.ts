@@ -1,6 +1,7 @@
 import type { DeclarationId } from "../names/declaration.js";
 import type { Bounds } from "../typing/bounds.js";
-import type { Requests } from "./requests.js";
+import type { Activations } from "./activations.js";
+import type { Operand, Requests } from "./requests.js";
 import type { Body } from "../core/body.js";
 import { type List } from "../platform/list.js";
 import { type Source, symbolic, written } from "./translation.js";
@@ -26,6 +27,7 @@ import { Demand } from "./demand.js";
 import { Groups } from "./groups.js";
 import { ProgramRows } from "./program.js";
 import { Facts, Pending } from "./pending.js";
+import { Expansion } from "./instantiate.js";
 import { Templates } from "./templates.js";
 
 // The function, then its arrows in the order of their numbers.
@@ -86,8 +88,29 @@ export class Bodies {
         return true;
     }
 
-    requests(group: mut<Demand>, inputs: mut<Requests>): void {
-        this.templates.sources.collect(group, inputs);
+    applied(): boolean { return this.templates.sources.applied; }
+
+    requests(this: mut<Bodies>, headers: mut<Headers>, group: mut<Demand>, inputs: mut<Requests>,
+        keys: mut<Activations>, reports: mut<Reports>): boolean {
+        for (let i: uint32 = 0; i < this.templates.sources.count(); i += 1) {
+            const id = this.templates.sources.declaration(i);
+            const source: borrow<Source> = this.templates.sources.at(id);
+            inputs.collect(group, id, source.rows());
+            if (this.applied() && !keys.read(headers, source.rows(), null, group.bindings, reports)) return false;
+        }
+        return keys.expand(headers, group, inputs, this.templates, reports);
+    }
+
+    appliedOperand(this: mut<Bodies>, headers: mut<Headers>, group: mut<Demand>, input: Operand,
+        rows: mut<ProgramRows>, reports: mut<Reports>): boolean {
+        const first = group.arrows.count();
+        const proof = this.templates.at(input.owner);
+        const closed = new Expansion(proof.operand(input.site), proof.shared, group.requested(input.root.position));
+        const key = group.key(input.root.position);
+        const body = closed.build(headers, key, group, rows.constants, reports);
+        if (body === null) return false;
+        this.pending.add(first, move(body));
+        return true;
     }
 
     bounds(check: Bounds, reports: mut<Reports>): boolean { return this.templates.sources.bounds(check, reports); }

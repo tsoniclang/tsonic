@@ -2,7 +2,7 @@ import type { Arena } from "../base/arena.js";
 import { IdList } from "../base/id-list.js";
 import { Id } from "../base/id.js";
 import { Table } from "../base/table.js";
-import { builtAtomic, BuiltInTarget, builtLock, builtMutex, builtShared, type Target, ValueTarget } from "../core/call.js";
+import { builtAtomic, BuiltInTarget, builtLock, builtMutex, builtShared, EvaluationTarget, type Target, ValueTarget } from "../core/call.js";
 import { CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant } from "../core/constant.js";
 import { type BodyId, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
 import type { Field } from "../core/layout.js";
@@ -291,6 +291,7 @@ export class BodyEvidence implements Evidence {
     }
 
     promiseCount(target: Target | null, callee: TypeId | null): uint32 {
+        if (is<EvaluationTarget>(target)) return 0;
         if (is<BuiltInTarget>(target)) return target.operation.same(builtLock) ? 1 : 0;
         return rowCount(this.promises(target, callee));
     }

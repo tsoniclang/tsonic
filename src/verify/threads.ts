@@ -3,7 +3,7 @@ import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { BodyRows } from "../core/body.js";
 import { ClosureBuild } from "../core/build.js";
-import { BuiltInTarget, Call, ValueTarget } from "../core/call.js";
+import { BuiltInTarget, Call, EvaluationTarget, ValueTarget } from "../core/call.js";
 import { type BodyId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
 import { OperationRow } from "../core/operation.js";
 import type { Taken } from "../core/place.js";
@@ -223,7 +223,7 @@ class Reader {
 
     call(this: mut<Reader>, row: Call, site: Span): void {
         const target = row.target;
-        if (is<BuiltInTarget>(target)) return;
+        if (is<BuiltInTarget | EvaluationTarget>(target)) return;
         if (is<Id<InstanceKey> | Id<ExternalKey>>(target)) this.runs(target, site);
         else if (is<ValueTarget>(target)) {
             if (target.known === null) this.value(target.callee, site);

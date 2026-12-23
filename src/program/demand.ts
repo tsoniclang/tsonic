@@ -35,7 +35,7 @@ import type { ProgramRows } from "./program.js";
 import { Promises } from "./promises.js";
 import { reliedMethods, Reliances } from "./reliances.js";
 
-function selectedKey(target: Selected): InstanceKey {
+export function selectedKey(target: Selected): InstanceKey {
     return new InstanceKey(target.declaration, target.owner, target.actuals);
 }
 

@@ -243,7 +243,8 @@ export class Execution {
             const id = this.results.value(i);
             const value = this.rows.constants.at(id);
             if (is<AggregateConstant | FilledConstant>(value)) return unwritten(site);
-            answers.add(site, value);
+            const owner = this.requests.application(i);
+            answers.add(site, value, owner === null ? null : owner.key);
         }
         return move(answers);
     }

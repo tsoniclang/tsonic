@@ -1,3 +1,4 @@
+import type { NodeId } from "../syntax/node.js";
 import { Requests } from "./requests.js";
 import { Sources } from "./sources.js";
 import { Arena } from "../base/arena.js";
@@ -95,6 +96,12 @@ export class Proof {
             }
         }
         return new Reach(reason, move(calls));
+    }
+
+    operand(node: NodeId): borrow<Template, this> {
+        const position = this.fragments.lookup(node.position, 0);
+        if (position === null) throw new Error("Missing proof for a required value");
+        return this.bodies.at(new Id<Template>(position));
     }
 
     template(id: DeclarationId): borrow<Template, this> {

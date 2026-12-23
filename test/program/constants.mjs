@@ -193,6 +193,33 @@ export function checkConstants(client, check, accepted) {
         assert.deepEqual(overlap.diagnostics.map(d => d.code), ["ACCESS03"]);
     });
 
+    test("the template counts failure and thread dependence only for the adjacent callback", () => {
+        function failure(call) {
+            return check({ "entry.ts": `
+                class Item { @finish finish(this: owned<Item>): void {} }
+                function f<T>(k: () => void): void {
+                    const x = new Item();
+                    const n = comptime(3);
+                    ${call}
+                    move(x).finish();
+                }
+                export function run(): void {}
+            ` });
+        }
+        function thread(call) {
+            return check({ "entry.ts": `
+                class Box { m<T>(k: () => void): int32 { const n = comptime(3); ${call} return n; } }
+                function send<T extends Sendable>(value: T): void {}
+                function demand(box: Box): void { send(box); }
+                export function run(): void {}
+            ` });
+        }
+        accepted(failure(""));
+        accepted(thread(""));
+        assert.deepEqual(failure("k();").diagnostics.map(d => d.code), ["FINISH02"]);
+        assert.deepEqual(thread("k();").diagnostics.map(d => d.code), ["SEND01"]);
+    });
+
     function free(operand) {
         return check({ "entry.ts": `
             function read(n: int32): int32 { return n; }

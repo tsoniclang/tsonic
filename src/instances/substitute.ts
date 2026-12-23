@@ -1,15 +1,17 @@
 import { Id } from "../base/id.js";
 import { Body, BodyRows } from "../core/body.js";
 import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, InterfaceBuild, Widen } from "../core/build.js";
-import { Call } from "../core/call.js";
+import { Call, EvaluationTarget } from "../core/call.js";
 import { Arithmetic, Bound, Compare, Convert, Not, Test, Unary } from "../core/compute.js";
 import type { Constant } from "../core/constant.js";
 import { Await, Choose, Leave, ThrowExit, Yield } from "../core/control.js";
 import { LoopMark, ScopeMark } from "../core/marks.js";
 import { type Operation, OperationRow } from "../core/operation.js";
-import { ArmStep, ElementStep, FieldStep, PayloadStep, type Place, type Step, type Taken, TargetStep } from "../core/place.js";
+import { ArmStep, ElementStep, FieldStep, PayloadStep, Place, type Step, type Taken, TargetStep } from "../core/place.js";
+import { Run } from "../core/run.js";
+import { ModuleConstantKey } from "../core/key.js";
 import { Slot } from "../core/slot.js";
-import { Write } from "../core/transfer.js";
+import { Copy, Write } from "../core/transfer.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
 import type { Types } from "../types/formation.js";
 import { NumericConversion, NumericOperation } from "../types/operators.js";
@@ -24,9 +26,21 @@ function step(map: Relocation, row: Step): Step {
     return new PayloadStep(map.type(row.type));
 }
 
+function call(map: Relocation, op: Call, rows: mut<BodyRows>): Operation {
+    const target = op.target;
+    if (!is<EvaluationTarget>(target)) return new Call(op.result, map.target(target), op.inputs);
+    const value = map.answer(target);
+    const result = op.result;
+    if (result === null) throw new Error("A required expression must have a value");
+    const type = rows.slots.at(result).type;
+    const steps = new Run<Step>(0, 0);
+    if (is<Id<ModuleConstantKey>>(value)) return new Copy(result, rows.places.add(new Place(value, steps, type)), false);
+    return new Write(rows.places.add(new Place(result, steps, type)), value);
+}
+
 function operation(types: Types, map: Relocation, op: Operation, rows: mut<BodyRows>, position: uint32): Operation {
     if (is<Write>(op)) return new Write(op.place, map.taken(op.value));
-    if (is<Call>(op)) return new Call(op.result, map.target(op.target), op.inputs);
+    if (is<Call>(op)) return call(map, op, rows);
     if (is<Arithmetic>(op)) {
         const pair = new NumericOperation(op.operator, op.domain, op.policy);
         return new Arithmetic(op.result, pair, map.operand(op.left), map.operand(op.right), map.fails(position, op.fails));

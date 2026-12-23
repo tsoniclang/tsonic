@@ -38,6 +38,7 @@ const terminal = "ownership/terminal-ownership:";
 const numbered = (name, count, reason) => Array.from({ length: count }, (_, i) => [name + "-" + (i + 1), reason]);
 
 export const intended = new Map([
+    ["constants/comptime:immutable-statically-known-input-not-4", "A flow query used to change the related site. Both forms name the runtime input (high-level design, section 11)."],
     ...numbered("functions/return-expressions:split-return-rejected-at-expression", 19, breaks),
     ...numbered("syntax/source-surfaces:unknown-escapes-have-exact-source", 3, escapes),
     ...[fields + "2", fields + "4", branches + "4", branches + "7", "functions/loops:zero-iterations-continue-step-constructor-10",

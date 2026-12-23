@@ -131,3 +131,13 @@ For conversion to an interface, record the concrete type, applied interface and 
 ## 8. Review points
 
 The first implementation covers application identity, explicit arguments and template substitution. The second adds inference, overloads and loop dependencies. The third closes interface deliveries and declared operators. Contextual bodies and capture storage use part 6. Evaluation requests use part 7. Identity, remapping and full closed verification are agreed. Selection, loop dependencies and delivery are approved for implementation.
+
+### Finding closed evaluation requests
+
+| Owner | Responsibility |
+| --- | --- |
+| program/activations | Follow the retained selections of ordinary sources and applied templates to find the closed keys that request a value |
+
+When a project contains generic operands, keep the typed sources of ordinary definitions that can start an application, including unused definitions. Start from these and the module initializers. Follow the selected calls and function values, including those in arrows and nested requests. Intern the complete key before continuing the walk. Charge the edges, project actuals through the selected application, and keep the requesting site separately. This walk allocates no executable id. It uses the same selected keys as substitution. A proof alone cannot start a closed evaluation.
+
+Reserve the projected result types in operand order. Expand each operand from its verified template and its own range, with the owner's applied key. A private reader copies the module value from its reserved position. A public reader installs the completed constant in the original result slot. Neither reader contains a call after substitution. An evaluation result promises no origin from inputs.
