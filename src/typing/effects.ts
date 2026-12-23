@@ -1,6 +1,5 @@
 import type { Reports } from "../diagnostics/reports.js";
 import type { RegionId } from "../flow/regions.js";
-import type { DeclarationId } from "../names/declaration.js";
 import { is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";
@@ -11,6 +10,7 @@ import type { DeclaredCall } from "./calls.js";
 import type { Context } from "./context.js";
 import { type Change, changeInside, changeNone, changeWhole, Outcome, Reach } from "./dependencies.js";
 import { type DirectCall, type ExpressionId, Read, View } from "./expressions.js";
+import type { Candidate } from "./overloads.js";
 import type { Solution } from "./solutions.js";
 
 function storage(rows: TypedRows, id: ExpressionId): ExpressionId {
@@ -78,7 +78,7 @@ function receiverReach(context: Context, rows: TypedRows, calls: List<DeclaredCa
 
 // The effects of all candidates of a call in a loop. The receiver comes first.
 export function note(context: mut<Context>, rows: TypedRows, inputs: Solution, calls: List<DeclaredCall>,
-    selected: DeclarationId): void {
+    selected: Candidate): void {
     let returns = false;
     for (let i: uint32 = 0; i < rowCount(calls); i += 1) if (!never(context, rowAt(calls, i))) returns = true;
     let stops = false;
@@ -88,7 +88,8 @@ export function note(context: mut<Context>, rows: TypedRows, inputs: Solution, c
     if (receiver !== null) appendRow(list, receiverReach(context, rows, calls, receiver));
     for (let i: uint32 = 0; i < inputs.invocation.count(); i += 1) appendRow(list, reach(context, rows, calls, i, inputs.value(i)));
     const site = context.bindings.syntax().span(inputs.invocation.call);
-    context.choices.note(inputs.invocation.node, site, new Outcome(selected, move(list), returns, stops));
+    const requirement = selected.receiver === null ? null : selected.receiver.requirement;
+    context.choices.note(inputs.invocation.node, site, new Outcome(selected.declaration, requirement === null ? null : requirement.signature, move(list), returns, stops));
 }
 
 function apply(context: mut<Context>, rows: mut<TypedRows>, id: ExpressionId, change: Change, site: Span, reports: mut<Reports>): void {

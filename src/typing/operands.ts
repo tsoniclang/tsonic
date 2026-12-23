@@ -126,7 +126,7 @@ export class Request implements ImplicitlyCopyable {
             reports.report(Finding.expected(issueBODY05, syntax.span(this.node), name, "Callable"));
             return faulty(context, rows, this.node);
         }
-        const target = new Selected(family.first, null, noArguments, header);
+        const target = new Selected(family.first, null, noArguments, header, null);
         if (conditional(context, target)) {
             const name = syntax.span(context.bindings.nameNode(family.first));
             reports.report(Finding.plain(issueUNSAFE01, syntax.span(this.node), name));

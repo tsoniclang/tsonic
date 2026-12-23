@@ -53,17 +53,27 @@ export class Reach implements ImplicitlyCopyable {
 
 // What one run says about a choice.
 export class Outcome {
-    readonly selected: DeclarationId;
+    private readonly selected: DeclarationId;
+    // The projected signature of a requirement, because two bounds can share a declaration.
+    private readonly signature: TypeId | null;
     readonly inputs: List<Reach>;
     // Whether a candidate returns, and whether one does not.
     readonly returns: boolean;
     readonly stops: boolean;
 
-    constructor(selected: DeclarationId, inputs: owned<List<Reach>>, returns: boolean, stops: boolean) {
+    constructor(selected: DeclarationId, signature: TypeId | null, inputs: owned<List<Reach>>, returns: boolean, stops: boolean) {
         this.selected = selected;
+        this.signature = signature;
         this.inputs = move(inputs);
         this.returns = returns;
         this.stops = stops;
+    }
+
+    selects(other: Outcome): boolean {
+        const left = this.signature;
+        const right = other.signature;
+        if (left === null || right === null) return left === null && right === null && this.selected.same(other.selected);
+        return this.selected.same(other.selected) && left.same(right);
     }
 
     change(input: uint32, low: boolean): Change {
@@ -107,11 +117,9 @@ class Choice {
     change(input: uint32, low: boolean): Change {
         const high: borrow<Outcome | null> = this.high;
         const now: borrow<Outcome | null> = this.now;
-        if (high === null || now === null) {
-            const only = high ?? now;
-            if (only === null) throw new Error("Missing outcome of a choice");
-            return only.change(input, low);
-        }
+        if (high === null && now === null) throw new Error("Missing outcome of a choice");
+        if (high === null) return now === null ? changeNone : now.change(input, low);
+        if (now === null) return high.change(input, low);
         const first = high.change(input, low);
         const second = now.change(input, low);
         return low && second.exceeds(first) ? second : first;
@@ -129,7 +137,7 @@ class Choice {
         const high: borrow<Outcome | null> = this.high;
         const now: borrow<Outcome | null> = this.now;
         if (high === null || now === null) return high === null && now === null;
-        return high.selected.same(now.selected);
+        return high.selects(now);
     }
 
     // The place of the first input whose type is another one than under the high bound.

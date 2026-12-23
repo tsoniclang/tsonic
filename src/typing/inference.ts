@@ -10,7 +10,7 @@ import type { DeclarationId } from "../names/declaration.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";
-import type { NodeId } from "../syntax/node.js";
+import type { Node, NodeId } from "../syntax/node.js";
 import { kindCallable, kindUnion } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { Application, ClassType, InterfaceType, LibraryType, PassingMode, Signature, type TypeId, type TypeList, type TypeRow,
@@ -284,6 +284,7 @@ export class Inference {
         const list = typeParameters(context.bindings.syntax(), context.bindings.definition(declaration));
         if (list === null) throw new Error("Missing type parameters");
         let actuals = new IdList<TypeRow>();
+        let inferred = new IdList<Node>();
         for (let i: uint32 = 0; i < this.slots.count(); i += 1) {
             const slot = this.slots.at(i);
             actuals.append(slot.type);
@@ -295,9 +296,10 @@ export class Inference {
                 reports.report(Finding.plain(issueCALL06, syntax.span(node), syntax.span(binder)));
                 return null;
             }
+            inferred.append(site);
             const valid = new Argument(declaration, i).check(context, slot.type, site, binder, reports);
             if (valid === null) return null;
         }
-        return this.call.callee.apply(context, node, actuals, reports);
+        return this.call.callee.apply(context, node, actuals, inferred, reports);
     }
 }

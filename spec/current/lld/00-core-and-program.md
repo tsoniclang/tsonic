@@ -136,7 +136,7 @@ Not in core: a load of a constant, because a constant is an operand; `while`, `f
 | `ValueTarget` | a function value, as `Taken`, and `known`: the instance or the closure that it is, or null. Lowering reads the place before it evaluates the inputs, because they could change it. |
 | `ExternalTarget` | the external operation |
 | `BuiltInTarget` | one of the constants below, with the type it works on |
-| `RequirementTarget` | declaration and member of a requirement on an open type |
+| `RequirementTarget` | Head of the selected bound, receiver type, requirement declaration, method arguments and projected signature. This target exists only inside a proof. |
 | `EvaluationTarget` | a compile-time request that depends on open types |
 
 Built in: create `Shared`, `Atomic`, `Mutex` and `Error`; `weaken`, `upgrade`, `load`, `store`, `lock`. Releasing a guard or an owner is not a call but part of a release.

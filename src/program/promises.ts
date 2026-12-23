@@ -77,6 +77,7 @@ export class Promises {
     // The same for each function type.
     private callables: List<List<OriginPromise>>;
     private positions: PairIndex;
+    private methods: PairIndex;
 
     constructor() {
         this.loans = new Loans();
@@ -84,6 +85,7 @@ export class Promises {
         this.externals = new Table<ExternalKey, List<OriginPromise>>();
         this.callables = createList<List<OriginPromise>>();
         this.positions = new PairIndex();
+        this.methods = new PairIndex();
     }
 
     private project(this: mut<Promises>, bindings: Bindings, headers: Headers, contract: Contract, site: Span,
@@ -120,6 +122,25 @@ export class Promises {
         if (selected === null) return false;
         this.externals.append(move(selected));
         return true;
+    }
+
+    bound(this: mut<Promises>, bindings: Bindings, headers: Headers, target: Selected, reports: mut<Reports>): boolean {
+        const receiver = target.owner;
+        if (receiver === null) throw new Error("A requirement needs a receiver");
+        const signature = target.header.signature;
+        if (this.methods.lookup(receiver.position, signature.position) !== null) return true;
+        const site = bindings.syntax().span(bindings.nameNode(target.declaration));
+        const selected = this.project(bindings, headers, contractOf(bindings, headers, target), site, reports);
+        if (selected === null) return false;
+        this.methods.insert(receiver.position, signature.position, rowCount(this.callables));
+        appendRow(this.callables, move(selected));
+        return true;
+    }
+
+    ofMethod(receiver: TypeId, signature: TypeId): borrow<List<OriginPromise>, this> {
+        const position = this.methods.lookup(receiver.position, signature.position);
+        if (position === null) throw new Error("Missing receiver contract");
+        return rowAt(this.callables, position);
     }
 
     callable(this: mut<Promises>, bindings: Bindings, headers: Headers, type: TypeId, site: Span, reports: mut<Reports>): boolean {

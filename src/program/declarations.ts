@@ -1,5 +1,7 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
+import { Call, type OpenTarget } from "../core/call.js";
+import type { OperationRow } from "../core/operation.js";
 import type { Body } from "../core/body.js";
 import { type BodyForm, Closure, Instance, ordinaryForm, sequenceForm, taskForm } from "../core/function.js";
 import { Origin, roleWritten } from "../core/origin.js";
@@ -29,6 +31,10 @@ export function formOf(bindings: Bindings, id: DeclarationId): BodyForm {
 // The body has the receiver before the written inputs and gives the constructed value.
 function signature(headers: Headers, type: TypeId, body: Body, form: BodyForm, rows: mut<ProgramRows>): CallSignature {
     const types = headers.types();
+    for (let i: uint32 = 0; i < body.rows.operations.count(); i += 1) {
+        const row = body.rows.operations.at(new Id<OperationRow>(i)).operation;
+        if (is<Call>(row) && is<OpenTarget>(row.target)) throw new Error("Open target in a closed body");
+    }
     const count = body.inputs.count;
     let inputs = new IdList<Input>();
     for (let i: uint32 = 0; i < count; i += 1) {
