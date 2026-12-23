@@ -16,7 +16,7 @@ import type { Types } from "../types/formation.js";
 import { children } from "../types/substitution.js";
 import { Application, ClassType, InterfaceType, LibraryType, ownedPassing, ParameterList, PassingMode, RecordType, Signature, type TypeId,
     type TypeList, type TypeRow, Variable } from "../types/type-rows.js";
-import { BodyCheck, parameterCount, waits, written } from "./arrows.js";
+import { BodyCheck, leftOut, parameterCount, waits, written } from "./arrows.js";
 import { Argument, type PartialCall } from "./callee.js";
 import type { Context } from "./context.js";
 import type { Selected } from "./targets.js";
@@ -151,11 +151,11 @@ class Equations {
         this.values.append(actual);
     }
 
-    // The written parts of an arrow. The others say nothing.
+    // The written parts of an arrow. The others say nothing, and neither do the inputs that it leaves out.
     arrow(this: mut<Equations>, context: Context, pattern: TypeId, arrow: NodeId): void {
         const types = context.headers.types();
         const count = parameterCount(context, arrow);
-        if (!types.kind(pattern).same(kindCallable) || types.parameterCount(pattern) !== count) {
+        if (!types.kind(pattern).same(kindCallable) || types.parameterCount(pattern) < count) {
             this.misfit = true;
             return;
         }
@@ -326,13 +326,22 @@ export class Inference {
         return true;
     }
 
+    // An arm with the inputs of the arrow comes before those with more.
     private fits(context: Context, site: Site, reports: mut<Reports>): Fits {
+        const exact = this.arms(context, site, false, reports);
+        return exact.count === 0 && !is<Id<TypeRow>>(site.operand) && !reports.stopped() ? this.arms(context, site, true, reports) : move(exact);
+    }
+
+    private arms(context: Context, site: Site, longer: boolean, reports: mut<Reports>): Fits {
         const types = context.headers.types();
         const count = types.alternativeCount(site.pattern);
+        const operand = site.operand;
         let found = new Fits();
         if (!reports.admitWork(chargeCandidate, count, context.bindings.syntax().span(site.node))) return move(found);
         for (let position: uint32 = 0; position < count && found.count < 2; position += 1) {
             const arm = types.alternative(site.pattern, position);
+            const rest = is<Id<TypeRow>>(operand) ? null : leftOut(context, operand, arm);
+            if (((rest ?? 0) !== 0) !== longer) continue;
             let slots = this.slots.copy();
             if (!site.fits(context, arm, slots, reports)) continue;
             found.count += 1;
@@ -368,7 +377,7 @@ export class Inference {
             return new ReadyArrow(arm, BodyCheck.written(context, arrow));
         }
         const types = context.headers.types();
-        if (!types.kind(arm).same(kindCallable) || types.parameterCount(arm) !== count) return null;
+        if (!types.kind(arm).same(kindCallable) || types.parameterCount(arm) < count) return null;
         const result = types.resultType(arm);
         const access = waits(context, arrow) ? ownedPassing : new PassingMode(types.resultBinding(arm).access);
         if (!this.slots.waits(types, result, site, reports)) return null;

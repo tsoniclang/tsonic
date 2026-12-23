@@ -145,9 +145,4 @@ export class Advance implements ImplicitlyCopyable {
     }
 }
 
-// Control cannot get here in this instance. Nothing comes after it, and nothing is released.
-export class Stop implements ImplicitlyCopyable {
-    constructor() {}
-}
-
-export type Control = Scope | Choose | Loop | Protect | Leave | Stop | Start | Await | Yield | Advance;
+export type Control = Scope | Choose | Loop | Protect | Leave | Start | Await | Yield | Advance;

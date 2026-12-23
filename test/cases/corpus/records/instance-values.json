@@ -1,0 +1,158 @@
+{
+  "rules": [
+    {
+      "rule": "a value for the compiler is asked for only where the instance can get",
+      "cases": [
+        {
+          "name": "a-request-in-a-branch-that-never-runs",
+          "source": [
+            "function f<T, N extends comptime<int32>>(x: T): int32 { if (has<{ v: int32 }>(x)) { const k = comptime(100 / N); return k; } return 3; }",
+            "export function run(): int32 { return f<int32, 0>(1) * 10 + f<{ v: int32 }, 50>({ v: 1 }); }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 32
+            }
+          ]
+        },
+        {
+          "name": "a-request-that-fails-where-it-runs",
+          "source": [
+            "function f<T, N extends comptime<int32>>(x: T): int32 { if (has<{ v: int32 }>(x)) { const k = comptime(100 / N); return k; } return 3; }",
+            "export function run(): int32 { return f<{ v: int32 }, 0>({ v: 1 }); }"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "CONST04",
+              "at": "comptime(100 / N)",
+              "start": 94,
+              "end": 111,
+              "related": [
+                {
+                  "at": "100 / N",
+                  "start": 103,
+                  "end": 110
+                },
+                {
+                  "at": "f<{ v: int32 }, 0>({ v: 1 })",
+                  "start": 175,
+                  "end": 203
+                }
+              ],
+              "actual": "ZeroDivisor"
+            }
+          ]
+        },
+        {
+          "name": "a-call-inside-of-a-request",
+          "source": [
+            "function count<T>(x: T): int32 { if (has<{ v: int32 }>(x)) return 1 + count<T[]>([]); return 1; }",
+            "const N: int32 = comptime(count(1) * 10 + count({ v: 1 }));",
+            "export function run(): int32 { return N; }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 12
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a declared name that nothing uses, and what only a dead branch declares",
+      "cases": [
+        {
+          "name": "the-result-of-a-call-that-never-happens",
+          "source": [
+            "class Part { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function make(n: int32): Part { throw new Error(\"never\"); }",
+            "function f<T>(x: T): int32 { if (has<{ v: int32 }>(x)) { const p: Part = make(x.v); return p.n; } return 6; }",
+            "export function run(): int32 { return f(1); }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 6
+            }
+          ]
+        },
+        {
+          "name": "the-result-of-a-call-that-happens",
+          "source": [
+            "class Part { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function make(n: int32): Part { throw new Error(\"never\"); }",
+            "function f<T>(x: T): int32 { if (has<{ v: int32 }>(x)) { const p: Part = make(x.v); return p.n; } return 6; }",
+            "export function run(): int32 { try { return f({ v: 1 }); } catch (e) { return 8; } }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 8
+            }
+          ]
+        },
+        {
+          "name": "a-name-without-a-value",
+          "source": [
+            "class Part { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function make(n: int32): Part { throw new Error(\"never\"); }",
+            "export function run(): int32 { let z: Part; return 1; }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 1
+            }
+          ]
+        },
+        {
+          "name": "an-owner-released-in-one-branch",
+          "source": [
+            "function count(all: string[]): int32 { let n: int32 = 0; for (const one of all) n += 1; return n; }",
+            "function f<T>(x: T, given: owned<string[]>): int32 { let all = move(given); if (has<{ v: int32 }>(x)) { const gone = move(all); return x.v + count(gone); } all.add(\"b\"); return count(all); }",
+            "export function run(): int32 { return f(1, [\"a\"]) * 10 + f({ v: 1 }, [\"a\"]); }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 22
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

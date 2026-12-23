@@ -3,7 +3,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import type { Subscript } from "./arrays.js";
 import type { TypedRows } from "./body.js";
-import { Fork } from "./narrowing.js";
+import { type Fork, forked } from "./narrowing.js";
 import { move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { ArrayLiteral, Binary, RecordLiteral, Unary } from "../syntax/expression.js";
 import type { CoreDeclaration } from "../names/core.js";
@@ -147,7 +147,7 @@ export class Arms {
         this.reached = false;
         this.entered = context.exits.active;
         this.continues = false;
-        this.answers = new Fork(incoming.yes.mark);
+        this.answers = forked(incoming.yes.mark);
         this.incoming = move(incoming);
     }
 
@@ -180,7 +180,7 @@ export class Arms {
 
     finish(this: owned<Arms>, context: mut<Context>, id: ExpressionId, reports: mut<Reports>): void {
         context.exits.active = this.entered && this.continues;
-        const empty = new Fork(0);
+        const empty = forked(0);
         const answers = move(this.answers);
         this.answers = move(empty);
         context.flow.remember(id, move(answers), context.headers.editTypes(), this.site, reports);

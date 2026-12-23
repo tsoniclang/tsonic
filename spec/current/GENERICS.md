@@ -169,7 +169,9 @@ distinguish signatures. Imports of the same declaration do not add candidates.
    coercions or optional parameters invented during applicability.
    An arrow missing annotations needs one callable expectation. In a
    union consider only callable arms of that arity consistent with every
-   written component, including grants and result origins. Exactly one
+   written component, including grants and result origins. If there is none,
+   consider the arms with more inputs, because an arrow may leave out the
+   last ones. Exactly one
    such arm supplies the missing information. Do not use the body to
    choose an arm; add annotations to disambiguate. If an arrow has no
    written result and the types of its inputs are known, its body gives a
@@ -177,7 +179,8 @@ distinguish signatures. Imports of the same declaration do not add candidates.
    via a union ranks by inclusion, not exact match. Distinct overloads
    still test their respective callable expectations independently.
 4. Per argument prefer exact to inclusion or interface delivery. Both
-   nonexact fits have equal rank. For a literal, prefer its
+   nonexact fits have equal rank. An arrow that leaves out inputs comes after
+   both, and the fewer it leaves out the better. For a literal, prefer its
    fitting default over other fitting nondefault types; those tie. Compare
    elementwise, not by summing costs: a better candidate must be no worse
    everywhere and better somewhere. Apply the same test to literal injection

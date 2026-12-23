@@ -70,7 +70,7 @@ Beside `src`, in the same repository:
 | command | the command line of every backend, written in Tsonic: `tsonic.json`, files of a target, installed packages, the loop of collecting | use anything but our libraries `node:` and `js:`; be imported by `src` |
 | launcher | the npm package `tsonic`, which passes `tsonic js build` on to `tsonic-js build` | contain a compiler or read settings |
 
-`flow` is the one implementation of facts over control: `Facts<K, V>` with fork, join, loop round, collected exits and undo. Narrowing in typing and every rule in verify use it with their own `V`. Nobody writes a second join.
+`flow` is the one implementation of facts over control: `Facts<K, V>` with fork, join, loop round, collected exits and undo. Narrowing in typing, every rule in verify and the answers of tests in instances use it with their own `V`. Nobody writes a second join.
 
 `typing` and `evaluate` need each other's results (array sizes, `comptime`), not each other's code. `typing` declares the interface `Constants`; `program` implements it.
 
@@ -329,7 +329,7 @@ The other differences:
 - DROP03 for a hook that hands its receiver on is at the argument or the arrow that carries it, for example at `other` in `let other = reborrow(this); reset(other);`. If the hook can also fail, that is a finding of its own.
 - If a place may not be written, the value of the assignment is checked too: `fixed = true;` with `const fixed: int32` is LOCAL02 and BODY02. The previous compiler reported only the first. A trial of an arrow needs this, because the type of the value can decide between two overloads and the permission cannot.
 - A generic body is refused for an origin only where an application has one. In `next(step(value))` with `step: (x: T) => U` and `next: (y: owned<U>) => int32`, the body is valid. An application whose `U` is a view of `value` is ORIGIN02 at `step(value)`, related to `value` and to the application. The previous compiler refused the body for every `U`. ([Generics](lld/05-generics.md), section 5)
-- An arrow with the wrong number of parameters is ARROW01 at the first parameter without a type, in a generic and an overloaded call as in a plain one. The previous compiler reported CALL03 there.
+- An arrow with more parameters than its type is ARROW01 at the first parameter without a type, in a generic and an overloaded call as in a plain one. The previous compiler reported CALL03 there.
 - A hole in the receiver of a method call is at the receiver, without the name of the method. The place of an argument does not include the parentheses around it.
 - An access in a branch that never returns does not conflict with an argument that is already prepared, because the call is never made: `write(value, flag ? stop(value) : 0)`. The same holds for a call behind `true ||`.
 - The thread rule decides a closed type by its closed methods. If `A<T>` calls a method of `T` that is tied to its thread for one `T` and not for another, only the first `A` is refused. The previous compiler refused both. ([Concurrency](lld/09-concurrency.md))

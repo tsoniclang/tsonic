@@ -30,6 +30,10 @@ function parameters(context: Context, rows: mut<TypedRows>, node: NodeId, inputs
         const name = hasParts(syntax, written) ? null : spelling(syntax, written);
         rows.locals.parameter(site, new Local(site, name, inputs.types().at(slot), access, !access.read()));
     }
+    for (let slot = data.parameters.count; slot < inputs.types().count(); slot += 1) {
+        const access = inputs.access(slot);
+        rows.locals.omit(new Local(node, null, inputs.types().at(slot), access, false));
+    }
 }
 
 // The declared type and access hold inside. What a test outside has shown does not, because the arrow can run later.

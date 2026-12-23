@@ -2,8 +2,9 @@ import { Id } from "../base/id.js";
 import type { IdList } from "../base/id-list.js";
 import { Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { BodyRows } from "../core/body.js";
+import { Not, Test } from "../core/compute.js";
 import { Inputs, resultOf, partSlots } from "../core/inputs.js";
-import type { OperationRow } from "../core/operation.js";
+import type { Operation, OperationId, OperationRow } from "../core/operation.js";
 import type { Parts } from "../core/parts.js";
 import { type PlaceId, selector } from "../core/place.js";
 import { type Continuation, type LivePlace, Release, type ReleaseStep } from "../core/release.js";
@@ -39,14 +40,24 @@ export class SlotNumbers {
     }
 }
 
+// The slot that the operation fills if it has no effect and cannot fail: a test, its opposite, and a loan for reading.
+function silent(operation: Operation): SlotId | null {
+    if (is<Test>(operation)) return operation.result;
+    if (is<Not>(operation)) return operation.result;
+    return is<Borrow>(operation) && !operation.access.mutable() ? operation.result : null;
+}
+
 // How often each slot is written and read, and which slots something outside the operations refers to.
 export class SlotAccess {
     writes: SlotNumbers;
     reads: SlotNumbers;
     // A release, a suspension or a finalizer needs the slot.
     kept: SlotNumbers;
+    // One for each operation that computes what nobody uses. A backend writes nothing for it.
+    private spared: Uint32Vector;
 
     constructor(count: uint32) {
+        this.spared = zeros(0);
         this.writes = new SlotNumbers(count);
         this.reads = new SlotNumbers(count);
         this.kept = new SlotNumbers(count);
@@ -96,4 +107,26 @@ export class SlotAccess {
             if (value !== null) this.kept.set(value, 1);
         }
     }
+
+    // After both of the others. What only such an operation reads is not read at all. An operation is numbered before those
+    // that read its result.
+    spare(this: mut<SlotAccess>, body: BodyRows): void {
+        const count = body.operations.count();
+        let inputs = new Inputs();
+        this.spared = zeros(count);
+        for (let row = count; row > 0; row -= 1) {
+            const operation = body.operations.at(new Id<OperationRow>(row - 1)).operation;
+            const result = silent(operation);
+            if (result === null || this.reads.at(result) !== 0 || this.kept.at(result) !== 0) continue;
+            this.spared.replace(row - 1, 1);
+            inputs.read(body, operation);
+            for (let position: uint32 = 0; position < inputs.count(); position += 1) {
+                const slot = inputs.at(position).slot;
+                const left = this.reads.at(slot) - 1;
+                this.reads.set(slot, left);
+            }
+        }
+    }
+
+    spares(id: OperationId): boolean { return this.spared.at(id.position) !== 0; }
 }

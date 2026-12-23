@@ -9,7 +9,7 @@ import type { ScopeId } from "../core/marks.js";
 import type { OperationRow } from "../core/operation.js";
 import { Origin, roleClosing } from "../core/origin.js";
 import type { Parts } from "../core/parts.js";
-import { CaptureSlot, isResult, Slot, type SlotId, temporarySlot, SlotUse } from "../core/slot.js";
+import { CaptureSlot, isResult, isTemporary, Slot, type SlotId } from "../core/slot.js";
 import { Write } from "../core/transfer.js";
 import { type borrow, Error, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt } from "../platform/list.js";
@@ -27,11 +27,6 @@ export function filled(body: Body, id: Id<OperationRow>): SlotId | null {
     const place = body.rows.places.at(operation.place);
     const root = place.root;
     return is<Id<Slot>>(root) && place.steps.count === 0 ? root : null;
-}
-
-function isTemporary(slot: Slot): boolean {
-    const role = slot.role;
-    return is<SlotUse>(role) && role.same(temporarySlot);
 }
 
 // The slots of each scope. None of this depends on the path.

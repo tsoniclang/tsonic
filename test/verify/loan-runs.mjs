@@ -101,7 +101,8 @@ export function lendings(body, most = 4000, ruled = false) {
         for (const { place, changes } of loan.entries) {
             if (!changes) continue;
             for (const { loan: pin } of loans(state)) for (const entry of pin.entries) {
-                if (entry.pin && (within(entry.place, place) || entry.through.some(link => within(link.cell, place)))) throw new Bad([{ kills: pin.made, use: String(id) }]);
+                // What has broken it before is a finding of its own.
+                if (entry.pin && !state.dead.has(pin) && (within(entry.place, place) || entry.through.some(link => within(link.cell, place)))) throw new Bad([{ kills: pin.made, use: String(id) }]);
             }
             for (const { loan } of cellsIn(state, place)) hidden(state, loan, id, seen);
         }

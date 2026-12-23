@@ -1,4 +1,4 @@
-import { issueCALL03, issueSHAPE02, issueSIG03 } from "../diagnostics/codes.js";
+import { issueCALL03, issueSHAPE01, issueSHAPE02, issueSIG03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
@@ -57,11 +57,23 @@ export class Pattern implements ImplicitlyCopyable {
         const shape = shapeTest(context, rows, id, new Asked(this.annotation, this.type), reports);
         if (shape === null) return null;
         const question = new Question(this.type, false, shape.test);
-        const logical = context.headers.types().existingPrimitive(kindBoolean);
-        return rows.expression(node, logical, new Tested(id, shape.split, null, question));
+        const types = context.headers.types();
+        const empty = types.existingPrimitive(kindNever);
+        return rows.expression(node, types.existingPrimitive(kindBoolean), new Tested(id, shape.split, answer(shape.split, empty), question));
     }
 
+    // The test where an answer that is known is a mistake if it asks for fields. A `switch` has its own rule for this.
     apply(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, id: ExpressionId, reports: mut<Reports>): ExpressionId | null {
+        const test = this.test(context, rows, node, id, reports);
+        if (test === null || !this.shape) return test;
+        const meaning = rows.expressions.at(test).meaning;
+        if (!is<Tested>(meaning) || meaning.known === null) return test;
+        const site = context.bindings.syntax().span(this.annotation);
+        reports.report(Finding.named(issueSHAPE01, site, meaning.known ? "Always" : "Never", null));
+        return null;
+    }
+
+    test(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, id: ExpressionId, reports: mut<Reports>): ExpressionId | null {
         const value = rows.expressions.at(id);
         if (is<Faulty>(value.meaning)) return null;
         const syntax = context.bindings.syntax();
@@ -79,9 +91,13 @@ export class Pattern implements ImplicitlyCopyable {
     }
 }
 
+// Null if the program has to find out.
+function answer(split: Partition, empty: TypeId): boolean | null {
+    return split.matched.same(empty) ? false : split.remaining.same(empty) ? true : null;
+}
+
 function checked(id: ExpressionId, split: Partition, pattern: TypeId, empty: TypeId): Tested {
-    const known = split.matched.same(empty) ? false : split.remaining.same(empty) ? true : null;
-    return new Tested(id, split, known, new Question(pattern, false, null));
+    return new Tested(id, split, answer(split, empty), new Question(pattern, false, null));
 }
 
 export function absenceTest(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, operand: ExpressionId,

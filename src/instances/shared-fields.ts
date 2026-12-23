@@ -3,7 +3,7 @@ import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { BodyRows } from "../core/body.js";
 import { FieldStep, MemberField, SharedStep } from "../core/place.js";
-import { type borrow, move, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, Error, move, type mut, type uint32 } from "../platform/core.js";
 import { kindUnion } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
@@ -32,8 +32,8 @@ export class SharedFields {
     }
 
     // The step below a place of the type `parent`, or below a module constant if that is null. The types in `row` are closed
-    // already. Null if no member has the field, so control cannot get there.
-    step(row: SharedStep, parent: TypeId | null, rows: mut<BodyRows>): FieldStep | SharedStep | null {
+    // already. A test has made sure that a member has the field, or this place would not be in the instance.
+    step(row: SharedStep, parent: TypeId | null, rows: mut<BodyRows>): FieldStep | SharedStep {
         const single = parent !== null && !this.types.kind(parent).same(kindUnion);
         let found = new IdList<MemberField>();
         let seen = new PairIndex();
@@ -48,7 +48,8 @@ export class SharedFields {
                 found.append(rows.members.add(new MemberField(member, place)));
             }
         }
-        return found.count() === 0 ? null : new SharedStep(row.name, row.type, rows.pool.run(found));
+        if (found.count() === 0) throw new Error("No member has a common field");
+        return new SharedStep(row.name, row.type, rows.pool.run(found));
     }
 
     // The members of the type that have the shape.

@@ -106,7 +106,6 @@ export function build(client, known, body) {
             client.unpackList(draft, row.from, row.count ?? null, row.width, row.skipped ?? null, row.tail ?? null);
         },
         split: row => client.split(draft, row.from, row.at, row.first, row.second, row.fails ?? false),
-        stop: () => client.stop(draft),
         start: () => client.starts(draft),
         yield: row => client.yields(draft, row.value),
         await: row => client.awaits(draft, row.to ?? null, row.task),

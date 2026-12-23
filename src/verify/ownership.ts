@@ -271,7 +271,11 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     // The old value ends before the new one is stored.
     private replace(this: mut<Ownership>, held: Holdings, row: Write, operation: OperationId): void {
         const target = this.examine(held, row.place, operation, true);
-        if (target === null || this.lacking || this.refused) return;
+        if (target === null) return;
+        if (this.lacking || this.refused) {
+            this.presume(row, operation);
+            return;
+        }
         if (!target.whole) {
             const releases = replacedPart(this.records, row.place, operation);
             this.supersede(operation, releases);
@@ -282,10 +286,16 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         if (missing !== null) {
             const site = this.records.evidence.place(this.body.rows.operations.at(operation).origin);
             this.refuse(issueMOVE02, site, missing);
+            this.presume(row, operation);
             return;
         }
         const releases = replaced(this.records, held, target.subject, operation);
         this.supersede(operation, releases);
+    }
+
+    // The store is refused as it was reached here. It can be right for a type that does not take one of the ways.
+    private presume(this: mut<Ownership>, row: Write, operation: OperationId): void {
+        if (this.fallible.type(this.body.rows.places.at(row.place).type)) this.fallible.note(null, operation);
     }
 
     private supersede(this: mut<Ownership>, operation: OperationId, releases: ListId): void {

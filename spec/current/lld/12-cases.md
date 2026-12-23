@@ -27,7 +27,7 @@ A case is a program and what the language says about it: accepted, refused with 
 
 `released.mjs` and `current.mjs` make an object with the same two functions, `check(project)` and `call(project, calls)`. They are the only files that know a compiler.
 
-`compiler(api, emit)` of `current.mjs` makes it from the functions of the frontend and of a backend. `emit(program, root, names)` writes the output for these exported functions of the module at the position `root`. It returns `{ folder, exports }` with the rows `{ name, module }` of the exported functions, or `{ failed }` with a text. `current` is the compiler without a backend. A backend imports the files of this folder and runs the same cases with its own `emit`, so this repository does not depend on it. `released.mjs` and `intended.mjs` are removed when no comparison with 0.2.0 is needed any more.
+`compiler(api, emit)` of `current.mjs` makes it from the functions of the frontend and of a backend. `emit(program, root, names)` writes the output for these exported functions of the module at the position `root`. It returns `{ folder, exports }` with the rows `{ name, module }` of the exported functions, or `{ failed }` with a text. It can also return `outcome`, a function that makes the result, or a promise of it, from what a call has given. A backend needs it for tasks. `current` is the compiler without a backend. A backend imports the files of this folder and runs the same cases with its own `emit`, so this repository does not depend on it. `released.mjs` and `intended.mjs` are removed when no comparison with 0.2.0 is needed any more.
 
 ### Groups
 
@@ -122,7 +122,7 @@ An accepted library can have `calls`. They run in their order in one instance of
 ]
 ```
 
-Numbers up to 32 bits and floats are JSON numbers. A 64-bit integer is `{ "integer": "9007199254740993" }`. A float that JSON has no number for is `{ "float": "NaN" }`, also `Infinity`, `-Infinity` and `-0`. A fixed array is a list. `throws` is the text of the error, for example `Division by zero` ([failure](08-failure.md)). A `void` result is absent. An object cannot be an argument: the program makes it. A result that depends on order is best a number or text that the program builds step by step.
+Numbers up to 32 bits and floats are JSON numbers. A 64-bit integer is `{ "integer": "9007199254740993" }`. A float that JSON has no number for is `{ "float": "NaN" }`, also `Infinity`, `-Infinity` and `-0`. A fixed array is a list. `throws` is the text of the error, for example `Division by zero` ([failure](08-failure.md)). A `void` result is absent. If the function is `async`, the result is that of its task, and the next call starts afterwards. An object cannot be an argument: the program makes it. A result that depends on order is best a number or text that the program builds step by step.
 
 The calls need a backend. The frontend alone has none, so its cases with calls agree in their check and the calls are counted as not run. `evaluated.test.mjs` therefore lets the interpreter of the compiler run the calls of all cases: each one stands in a constant of the module. A call that the interpreter does not run, such as one with a generator, belongs to a case in the list `left` of that file, with the reason. Any other call that it does not run is a failure, and so is an entry of the list without such a call. The test of a backend runs all cases that have calls and expects that all agree. For JavaScript this is `test/cases.test.mjs` in `tsonic-js`.
 

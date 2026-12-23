@@ -1,0 +1,223 @@
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
+import type { Block } from "../core/block.js";
+import type { BodyRows } from "../core/body.js";
+import { ArrayBuild, ArrayFill, Begin, type Build, Capture, ClosureBuild, Complete, InterfaceBuild, Join, Widen } from "../core/build.js";
+import { Call, type Target, ValueTarget } from "../core/call.js";
+import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Not, Test, Unary } from "../core/compute.js";
+import type { Constant } from "../core/constant.js";
+import { Advance, Await, BreakExit, Choose, ContinueExit, type Control, type Exit, Finalizer, Handler, Leave, Loop, Protect,
+    ReturnExit, Scope, ThrowExit, Yield } from "../core/control.js";
+import { resultOf } from "../core/inputs.js";
+import type { ScopeId } from "../core/marks.js";
+import { type Operation, type OperationId, OperationRow } from "../core/operation.js";
+import { NamedElement, OtherElements, type Parts, Unpack, UnpackList } from "../core/parts.js";
+import { ElementStep, EntryStep, type Operand, Place, type PlaceId, SharedStep, type Step, type Taken } from "../core/place.js";
+import type { Pool } from "../core/pool.js";
+import type { Run } from "../core/run.js";
+import { Slot, type SlotId } from "../core/slot.js";
+import { Split } from "../core/split.js";
+import { Borrow, Copy, Move, Pin, type Transfer, Unpin, Write } from "../core/transfer.js";
+import { type borrow, Error, is, move, type mut, type uint32 } from "../platform/core.js";
+import { rowAt } from "../platform/list.js";
+import { NumericConversion, NumericOperation } from "../types/operators.js";
+import type { Kept } from "./kept.js";
+import type { Uses } from "./uses.js";
+
+// One more than the new number of each row, or zero if it is not left.
+function numbered(marks: Uint32Vector): Uint32Vector {
+    let result = new Uint32Vector(marks.count());
+    let next: uint32 = 0;
+    for (let i: uint32 = 0; i < marks.count(); i += 1) {
+        if (marks.at(i) !== 0) next += 1;
+        result.append(marks.at(i) === 0 ? 0 : next);
+    }
+    return move(result);
+}
+
+function renumbered<Row>(numbers: Uint32Vector, id: Id<Row>): Id<Row> {
+    const number = numbers.at(id.position);
+    if (number === 0) throw new Error("A row that is left names one that is not");
+    return new Id<Row>(number - 1);
+}
+
+// The rows of a body with the numbers that they have once the others are gone. The runs go into the pool of the new body.
+export class Renumbering {
+    private readonly rows: borrow<BodyRows, rows>;
+    private readonly kept: borrow<Kept, kept>;
+    private readonly slots: Uint32Vector;
+    private readonly steps: Uint32Vector;
+    private readonly members: Uint32Vector;
+    private readonly places: Uint32Vector;
+    private readonly taken: Uint32Vector;
+    private readonly captures: Uint32Vector;
+    private readonly elements: Uint32Vector;
+    private readonly scopes: Uint32Vector;
+    private readonly loops: Uint32Vector;
+    private readonly operations: Uint32Vector;
+
+    constructor(rows: BodyRows, uses: Uses, kept: Kept) {
+        this.rows = rows;
+        this.kept = kept;
+        this.slots = numbered(uses.slots);
+        this.steps = numbered(uses.steps);
+        this.members = numbered(uses.members);
+        this.places = numbered(uses.places);
+        this.taken = numbered(uses.taken);
+        this.captures = numbered(uses.captures);
+        this.elements = numbered(uses.elements);
+        this.scopes = numbered(uses.scopes);
+        this.loops = numbered(uses.loops);
+        let left = new Uint32Vector(rows.operations.count());
+        for (let i: uint32 = 0; i < rows.operations.count(); i += 1) left.append(kept.has(new Id<OperationRow>(i)) ? 1 : 0);
+        this.operations = numbered(left);
+    }
+
+    private slot(id: SlotId): SlotId { return renumbered(this.slots, id); }
+    private filled(op: Compute | Build): SlotId {
+        const result = resultOf(op);
+        if (result === null) throw new Error("An operation without a result");
+        return this.slot(result);
+    }
+
+    private maybe(id: SlotId | null): SlotId | null { return id === null ? null : this.slot(id); }
+    private place(id: PlaceId): PlaceId { return renumbered(this.places, id); }
+    private value(value: Taken): Taken { return is<Id<Constant>>(value) ? value : this.slot(value); }
+    private operand(value: Operand): Operand { return is<Id<Constant>>(value) ? value : this.place(value); }
+
+    scope(id: ScopeId): ScopeId { return renumbered(this.scopes, id); }
+
+    private run<Row>(pool: mut<Pool>, numbers: Uint32Vector, run: Run<Row>): Run<Row> {
+        let ids = new IdList<Row>();
+        for (let i: uint32 = 0; i < run.count; i += 1) ids.append(renumbered(numbers, this.rows.pool.at(run, i)));
+        return pool.run(ids);
+    }
+
+    slotsOf(pool: mut<Pool>, run: Run<Slot>): Run<Slot> { return this.run(pool, this.slots, run); }
+
+    list(result: mut<BodyRows>, list: uint32): Block {
+        const operations: borrow<IdList<OperationRow>> = rowAt(this.kept.lists, list);
+        let ids = new IdList<OperationRow>();
+        for (let i: uint32 = 0; i < operations.count(); i += 1) {
+            const id = operations.at(i);
+            if (this.kept.has(id)) ids.append(renumbered(this.operations, id));
+        }
+        return result.block(ids);
+    }
+
+    private block(result: mut<BodyRows>, id: OperationId, part: uint32): Block { return this.list(result, this.kept.list(id, part)); }
+
+    step(pool: mut<Pool>, row: Step): Step {
+        if (is<ElementStep>(row)) return new ElementStep(this.value(row.index), row.type);
+        if (is<EntryStep>(row)) return new EntryStep(this.slot(row.entry), row.key, row.type);
+        if (is<SharedStep>(row)) return new SharedStep(row.name, row.type, this.run(pool, this.members, row.fields));
+        return row;
+    }
+
+    placed(pool: mut<Pool>, row: Place): Place {
+        const root = row.root;
+        return new Place(is<Id<Slot>>(root) ? this.slot(root) : root, this.run(pool, this.steps, row.steps), row.type);
+    }
+
+    input(value: Taken): Taken { return this.value(value); }
+    captured(row: Capture): Capture { return new Capture(this.value(row.value), this.place(row.source), row.use); }
+    element(row: NamedElement): NamedElement { return new NamedElement(row.position, this.slot(row.slot)); }
+
+    private transfer(op: Transfer): Transfer {
+        if (is<Move>(op)) return new Move(this.slot(op.result), this.place(op.place));
+        if (is<Copy>(op)) return new Copy(this.slot(op.result), this.place(op.place), op.written);
+        if (is<Borrow>(op)) return new Borrow(this.slot(op.result), this.place(op.place), op.access, op.view);
+        if (is<Pin>(op)) return new Pin(this.slot(op.result), this.place(op.place));
+        if (is<Unpin>(op)) return new Unpin(this.slot(op.pin));
+        return new Write(this.place(op.place), this.value(op.value));
+    }
+
+    private compute(pool: mut<Pool>, op: Compute): Compute {
+        if (is<Bound>(op)) return new Bound(this.operand(op.index), this.operand(op.length), op.source, op.fails);
+        const result = this.filled(op);
+        if (is<Arithmetic>(op)) {
+            const pair = new NumericOperation(op.operator, op.domain, op.policy);
+            return new Arithmetic(result, pair, this.operand(op.left), this.operand(op.right), op.fails);
+        }
+        if (is<Unary>(op)) {
+            return new Unary(result, new NumericOperation(op.operator, op.domain, op.policy), this.operand(op.operand), op.fails);
+        }
+        if (is<Compare>(op)) return new Compare(result, op.relation, op.subject, this.operand(op.left), this.operand(op.right));
+        if (is<Not>(op)) return new Not(result, this.operand(op.operand));
+        if (is<Convert>(op)) {
+            return new Convert(result, new NumericConversion(op.from, op.to, op.policy), this.operand(op.operand), op.fails);
+        }
+        if (is<Find>(op)) return new Find(result, this.place(op.map), this.operand(op.key), op.fails);
+        // The arms are types, and those have no new numbers.
+        return new Test(result, this.place(op.place), pool.copyRun(this.rows.pool, op.arms), op.shape);
+    }
+
+    private build(pool: mut<Pool>, op: Build): Build {
+        if (is<Complete>(op)) return new Complete(this.slot(op.object));
+        const result = this.filled(op);
+        if (is<Begin>(op)) return new Begin(result, op.type);
+        if (is<ArrayFill>(op)) return new ArrayFill(result, op.type);
+        if (is<ArrayBuild>(op)) return new ArrayBuild(result, op.type, this.run(pool, this.taken, op.elements));
+        if (is<Join>(op)) return new Join(result, this.run(pool, this.taken, op.parts));
+        if (is<InterfaceBuild>(op)) return new InterfaceBuild(result, op.delivery, this.value(op.value), op.access);
+        if (is<Widen>(op)) return new Widen(result, op.from, op.to, this.value(op.value));
+        return new ClosureBuild(result, op.body, this.run(pool, this.captures, op.captures));
+    }
+
+    private parts(pool: mut<Pool>, op: Parts): Parts {
+        if (is<Unpack>(op)) return new Unpack(this.value(op.value), this.run(pool, this.slots, op.parts));
+        if (is<Split>(op)) return new Split(this.slot(op.first), this.slot(op.second), this.value(op.source), this.operand(op.at), op.fails);
+        const others = new OtherElements(this.maybe(op.others.skipped), this.maybe(op.others.tail));
+        return new UnpackList(this.value(op.value), this.maybe(op.count), op.width, this.run(pool, this.elements, op.named), others);
+    }
+
+    private call(pool: mut<Pool>, op: Call): Call {
+        const target = op.target;
+        const chosen: Target = is<ValueTarget>(target) ? new ValueTarget(this.value(target.callee), target.known) : target;
+        return new Call(this.maybe(op.result), chosen, this.run(pool, this.taken, op.inputs));
+    }
+
+    private exit(exit: Exit): Exit {
+        if (is<ReturnExit>(exit)) return new ReturnExit(this.maybe(exit.value));
+        if (is<BreakExit>(exit)) return new BreakExit(renumbered(this.loops, exit.loop));
+        if (is<ContinueExit>(exit)) return new ContinueExit(renumbered(this.loops, exit.loop));
+        return new ThrowExit(this.value(exit.error));
+    }
+
+    private protect(result: mut<BodyRows>, id: OperationId, op: Protect): Protect {
+        const body = this.block(result, id, 0);
+        const handler = op.handler;
+        const caught = handler === null || !this.kept.handles(id) ? null : new Handler(this.slot(handler.error), this.block(result, id, 1));
+        const last: uint32 = handler === null ? 1 : 2;
+        const finalizer = op.finalizer;
+        return new Protect(body, caught, finalizer === null ? null
+            : new Finalizer(this.slot(finalizer.pending), this.block(result, id, last)));
+    }
+
+    private control(result: mut<BodyRows>, id: OperationId, op: Control): Control {
+        if (is<Scope>(op)) return new Scope(this.scope(op.mark), this.block(result, id, 0));
+        if (is<Choose>(op)) {
+            const yes = this.block(result, id, 0);
+            return new Choose(this.operand(op.test), yes, this.block(result, id, 1));
+        }
+        if (is<Loop>(op)) {
+            const body = this.block(result, id, 0);
+            return new Loop(renumbered(this.loops, op.mark), body, this.block(result, id, 1));
+        }
+        if (is<Protect>(op)) return this.protect(result, id, op);
+        if (is<Leave>(op)) return new Leave(this.exit(op.exit));
+        if (is<Await>(op)) return new Await(this.maybe(op.result), this.value(op.task));
+        if (is<Yield>(op)) return new Yield(this.value(op.value));
+        if (!is<Advance>(op)) return op;
+        return new Advance(this.slot(op.result), this.slot(op.sequence), this.block(result, id, 0), op.waits);
+    }
+
+    operation(result: mut<BodyRows>, id: OperationId, op: Operation): Operation {
+        if (is<Transfer>(op)) return this.transfer(op);
+        if (is<Compute>(op)) return this.compute(result.pool, op);
+        if (is<Build>(op)) return this.build(result.pool, op);
+        if (is<Parts>(op)) return this.parts(result.pool, op);
+        return is<Call>(op) ? this.call(result.pool, op) : this.control(result, id, op);
+    }
+}

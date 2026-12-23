@@ -43,13 +43,16 @@ const keyRefused: uint32 = 1;
 const keyParameter: uint32 = 2;
 const keyReceiver: uint32 = 3;
 
-// Parameters occupy the initial slots in signature order. In an arrow the names from outside follow.
+// Parameters occupy the initial slots in signature order. In an arrow those that it does not write are the last ones, and
+// the names from outside follow.
 // All other uses name the declaring statement.
 export class Locals {
     private declarations: PairIndex;
     private rows: Arena<Local>;
     private inputs: uint32;
     private receivers: uint32;
+    // The last inputs, which an arrow does not write.
+    private omitted: uint32;
     private outsides: List<Outside>;
     // For the name of an entry of a map, which is the local of its key, the local of its value.
     private entries: PairIndex;
@@ -59,6 +62,7 @@ export class Locals {
         this.rows = new Arena<Local>();
         this.inputs = 0;
         this.receivers = 0;
+        this.omitted = 0;
         this.outsides = createList<Outside>();
         this.entries = new PairIndex();
     }
@@ -86,6 +90,13 @@ export class Locals {
         const id = this.input(local);
         this.declarations.insert(site.position, keyLocal, id.position);
     }
+
+    omit(this: mut<Locals>, local: Local): void {
+        this.input(local);
+        this.omitted += 1;
+    }
+
+    isOmitted(id: LocalId): boolean { return id.position < this.inputs && id.position >= this.inputs - this.omitted; }
 
     // Null stands for the receiver.
     enclose(this: mut<Locals>, value: LocalValue | ParameterValue | null, local: Local, outside: Outside): LocalId {

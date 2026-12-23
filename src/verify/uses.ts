@@ -231,7 +231,6 @@ export function loansIn(ledger: mut<Ledger>, held: Lending, region: RegionId, fo
         ledger.work += 1;
         if (held.get(cell) === null) continue;
         const part = holder !== null && holder.same(cell);
-        const below = ledger.storage.regions.at(cell).depth >= ledger.storage.regions.at(region).depth;
-        if (part || (below && ledger.storage.regions.overlaps(cell, region))) found.append(cell);
+        if (part || ledger.storage.regions.reaches(cell, region)) found.append(cell);
     }
 }

@@ -1,5 +1,4 @@
 import { Id } from "../base/id.js";
-import { IdList } from "../base/id-list.js";
 import { Body, BodyRows, Result } from "../core/body.js";
 import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, InterfaceBuild, Widen } from "../core/build.js";
 import { Call, EvaluationTarget } from "../core/call.js";
@@ -19,7 +18,7 @@ import { NumericConversion, NumericOperation } from "../types/operators.js";
 import { build, place, test, widen } from "./normalize.js";
 import type { Relocation } from "./relocate.js";
 import type { SharedFields } from "./shared-fields.js";
-import { Stops } from "./stops.js";
+import { withoutIdleRows } from "./tidy.js";
 
 function step(map: Relocation, row: Step): Step {
     if (is<FieldStep>(row)) return new FieldStep(row.position, map.type(row.type));
@@ -98,9 +97,8 @@ export function substitute(fields: SharedFields, body: Body, map: Relocation): B
         result.members.add(new MemberField(map.type(member.member), member.position));
     }
     for (let i: uint32 = 0; i < rows.steps.count(); i += 1) result.steps.add(step(map, rows.steps.at(new Id<Step>(i))));
-    let lost = new IdList<Place>();
     for (let i: uint32 = 0; i < rows.places.count(); i += 1) {
-        const projected = place(map, fields, rows.places.at(new Id<Place>(i)), result, lost);
+        const projected = place(map, fields, rows.places.at(new Id<Place>(i)), result);
         result.places.add(projected);
     }
     for (let i: uint32 = 0; i < rows.taken.count(); i += 1) result.taken.add(map.taken(rows.taken.at(new Id<Taken>(i))));
@@ -109,15 +107,14 @@ export function substitute(fields: SharedFields, body: Body, map: Relocation): B
         result.captures.add(new Capture(map.taken(capture.value), capture.source, capture.use));
     }
     for (let i: uint32 = 0; i < rows.elements.count(); i += 1) result.elements.add(rows.elements.at(new Id<NamedElement>(i)));
-    const stops = lost.count() === 0 ? null : new Stops(rows, body.root, lost);
     for (let i: uint32 = 0; i < rows.operations.count(); i += 1) {
         const row = rows.operations.at(new Id<OperationRow>(i));
         const closed = operation(fields, map, row.operation, result, i);
-        result.operations.add(new OperationRow(row.origin, stops === null ? closed : stops.close(closed, i)));
+        result.operations.add(new OperationRow(row.origin, closed));
     }
     for (let i: uint32 = 0; i < rows.scopes.count(); i += 1) result.scopes.add(new ScopeMark());
     for (let i: uint32 = 0; i < rows.loops.count(); i += 1) result.loops.add(new LoopMark());
     const given = body.result;
     const closed = given === null ? null : new Result(map.type(given.type), given.content);
-    return new Body(move(result), body.inputs, body.captures, closed, stops === null ? body.root : stops.block(body.root));
+    return withoutIdleRows(new Body(move(result), body.inputs, body.captures, closed, body.root));
 }

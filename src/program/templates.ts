@@ -184,7 +184,9 @@ export class Proof {
             if (reports.stopped()) return false;
             if (code === null || reports.findingCount() !== before) continue;
             const range = work.ranges.at(new Id<Range>(i));
-            const position = this.bodies.add(new Template(move(code), constants, range));
+            const template = Template.of(headers.types(), move(code), constants, range, reports);
+            if (template === null) return false;
+            const position = this.bodies.add(move(template));
             if (!position.same(new Id<Template>(i))) throw new Error("Missing verified template");
         }
         groups.convert(constants, demands);

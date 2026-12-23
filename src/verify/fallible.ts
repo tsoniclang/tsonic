@@ -15,14 +15,14 @@ import { ForkStep, type ListId, type ListRow, type ListStep, OwnerStep } from ".
 import type { Records } from "./records.js";
 import type { Suppliers } from "./suppliers.js";
 
-// Whether the release of a value of this type can fail.
+// Whether the release of a value of this type can fail, as far as the course asks.
 function releaseFails(course: Course, type: TypeId): boolean {
     if (course.evidence.unreliable(type)) return true;
     const hooks = course.evidence.hooks(type);
     for (let position: uint32 = 0; position < hooks.count(); position += 1) {
-        if (course.effects.leaks(hooks.at(position))) return true;
+        if (course.leaks(hooks.at(position))) return true;
     }
-    return false;
+    return course.possible && course.evidence.doubtful(type);
 }
 
 // Whether the body has a slot of such a type.
@@ -47,6 +47,8 @@ export class Fallible {
     private lists: Uint32Vector;
     // One more than the scope that is left, or zero for what a write releases, and the operation.
     private places: PairIndex;
+    // For each scope one more than the first operation that was noted for it.
+    private starts: Uint32Vector;
     // Whether a slot of the body has such a release, or leads to a value that has one.
     any: boolean;
 
@@ -55,6 +57,7 @@ export class Fallible {
         this.suppliers = suppliers;
         this.types = new PairIndex();
         this.places = new PairIndex();
+        this.starts = zeros(course.body.rows.scopes.count());
         this.any = false;
         const count = course.body.rows.slots.count();
         this.slots = zeros(count);
@@ -132,7 +135,13 @@ export class Fallible {
 
     note(this: mut<Fallible>, scope: ScopeId | null, operation: OperationId): void {
         this.places.insert(scope === null ? 0 : scope.position + 1, operation.position, 0);
+        if (scope === null) return;
+        const known = this.starts.at(scope.position);
+        if (known === 0 || operation.position + 1 < known) this.starts.replace(scope.position, operation.position + 1);
     }
+
+    // One more than the first operation that was noted for the scope, or zero.
+    first(scope: ScopeId): uint32 { return this.starts.at(scope.position); }
 
     // Whether that was noted.
     at(scope: ScopeId | null, operation: OperationId): boolean {

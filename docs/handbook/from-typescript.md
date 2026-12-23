@@ -159,7 +159,7 @@ export function mute(settings: Settings): void {
 
 ```errors
 settings.volume = 0;
-^ FIELD06 The field does not allow this write.
+^ FIELD06 The field cannot be changed here. The variable needs let, or the input mut<T>, and nothing on the way may be read-only.
 ```
 
 The same is true of `this`. A method that changes its object declares it.

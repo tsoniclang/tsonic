@@ -28,7 +28,7 @@ export class BodyType implements ImplicitlyCopyable {
 export class Trials {
     // A path from an arrow through the types of its names from outside. An arrow always has the same names.
     private steps: PairIndex;
-    // By the end of a path and the signature: 1 if the body fits.
+    // By the end of a path through the inputs and the type of the result: 1 if the body fits.
     private answers: PairIndex;
     // By the end of a path through the inputs: what the body gives.
     private results: PairIndex;
@@ -68,10 +68,10 @@ export class Trials {
         return text;
     }
 
-    // The path goes on through what the body gets and how its result leaves it.
-    opened(this: mut<Trials>, path: uint32, inputs: ParameterList, access: PassingMode): uint32 {
+    // The path goes on through the first inputs, which the arrow writes, and how the result of the body leaves it.
+    opened(this: mut<Trials>, path: uint32, inputs: ParameterList, count: uint32, access: PassingMode): uint32 {
         let end = this.step(path, token(access));
-        for (let slot: uint32 = 0; slot < inputs.types().count(); slot += 1) {
+        for (let slot: uint32 = 0; slot < count; slot += 1) {
             end = this.step(end, inputs.types().at(slot).position);
             end = this.step(end, token(inputs.access(slot)));
         }

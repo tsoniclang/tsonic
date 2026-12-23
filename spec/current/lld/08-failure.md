@@ -57,7 +57,7 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 | Type | Answer |
 | --- | --- |
 | a task, a sequence, a function type, an interface | can fail. For the last two nobody knows what they own. |
-| a type parameter `T` | can fail, unless `T extends ImplicitlyCopyable`: a type with this bound has no release. Verify asks again for each instance, and only that answer counts for the instance. |
+| a type parameter `T` | can fail, unless `T extends ImplicitlyCopyable`: a type with this bound has no release. Verify asks again for each instance, and only that answer counts for the instance. In the template it makes no finding out of it, and [an instance](05-generics.md#what-an-instance-takes-from-its-template) counts it as possible. |
 | `F<T>` with an open `F` | can fail, also if `T extends ImplicitlyCopyable`. The bound says nothing about what `F` puts around `T`. Verify asks again for each instance. |
 | a class with `@drop` | as far as its method can. Typing takes the method like every call: it can fail. Verify knows its body. |
 | a class, a union, a list, a map, a set, an array that is not empty, `Shared`, `Mutex`, `Atomic` | what its owned parts answer. A type argument counts only if the class owns something of this type. |

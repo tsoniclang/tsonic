@@ -34,9 +34,8 @@ export function test(fields: SharedFields, map: Relocation, row: Test, rows: mut
     return new Test(row.result, row.place, rows.pool.run(arms), null);
 }
 
-// When the source and projected arm have become the same storage, there is no payload step. If no member has a shared field,
-// the place ends before it and is `lost`: control cannot get to an operation that names it.
-export function place(map: Relocation, fields: SharedFields, row: Place, rows: mut<BodyRows>, lost: mut<IdList<Place>>): Place {
+// When the source and projected arm have become the same storage, there is no payload step.
+export function place(map: Relocation, fields: SharedFields, row: Place, rows: mut<BodyRows>): Place {
     const root = row.root;
     let parent = is<Id<Slot>>(root) ? rows.slots.at(root).type : null;
     let steps = new IdList<Step>();
@@ -46,10 +45,6 @@ export function place(map: Relocation, fields: SharedFields, row: Place, rows: m
         const step: Step = rows.steps.at(id);
         if (is<SharedStep>(step)) {
             const found = fields.step(step, parent, rows);
-            if (found === null) {
-                lost.append(new Id<Place>(rows.places.count()));
-                return new Place(root, rows.pool.run(steps), parent ?? map.type(row.type));
-            }
             steps.append(rows.steps.add(found));
             changed = true;
         } else if (!is<ArmStep>(step) || parent === null || !parent.same(step.type)) steps.append(id);

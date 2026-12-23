@@ -105,7 +105,6 @@ class Code {
         for (const [position, slot] of named) client.namedPart(this.draft, position, slot);
         client.unpacksList(this.draft, value, count + 1, width, skipped + 1, tail + 1);
     }
-    stop() { client.stops(this.draft); }
 
     inside(write) { client.opens(this.draft); write(); client.ends(this.draft); }
     // The operand of the test is read after the blocks are written, because the client gathers it last.

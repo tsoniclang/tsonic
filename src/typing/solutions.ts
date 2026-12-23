@@ -11,7 +11,7 @@ import type { NodeId } from "../syntax/node.js";
 import { kindFloat64, kindInt32, kindNever } from "../types/domains.js";
 import type { TypeId, TypeList, TypeRow } from "../types/type-rows.js";
 import { ArrowResults } from "./arrow-results.js";
-import { parameterCount, signature, written } from "./arrows.js";
+import { parameterCount, written } from "./arrows.js";
 import type { TypedRows } from "./body.js";
 import { ArrowSite } from "./captures.js";
 import { PartialCall } from "./callee.js";
@@ -148,7 +148,7 @@ export class Solution {
         return input.fit(context, rows, reports);
     }
 
-    // The types that the arguments have for this candidate. An arrow has a signature, and nobody looks at its body.
+    // The types that the arguments have for this candidate. An arrow has a signature. Its body matters only for the arms of a union.
     offer(context: mut<Context>, rows: mut<TypedRows>, candidate: PartialCall | DeclaredCall, offered: mut<TypeList>,
         reports: mut<Reports>): DeclaredCall | null {
         const target = is<PartialCall>(candidate) ? this.infer(context, rows, candidate, reports) : candidate;
@@ -157,7 +157,7 @@ export class Solution {
             const operand = this.operand(i);
             if (is<ArrowSite>(operand)) {
                 const input = target.input(context, i).type;
-                const type = signature(context, operand.arrow, input, reports);
+                const type = operand.signature(context, rows, input, reports);
                 if (!is<Id<TypeRow>>(type)) return null;
                 offered.append(type);
                 continue;
