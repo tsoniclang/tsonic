@@ -54,17 +54,27 @@ function calculate(operation: NumericOperation, left: Scalar, right: Scalar | nu
     return result === null ? null : Scalar.number(operation.domain, result);
 }
 
-function unknown(_operation: StaticRead | ArrayValue | Element | FinFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Building | Projection | View | Payload | ResourceCall | Awaiting | DefaultObject | Transfer
+function unknown(_operation: StaticRead | ArrayValue | Element | FinFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Building | Projection | View | Payload | ResourceCall | Awaiting | DefaultObject
     | ErrorValue | Shown | Undecided | Faulty): null { return null; }
+
+// What decides a value: running code, the source alone, or also the answer of a request.
+const varying: uint32 = 0;
+const fixed: uint32 = 1;
+const awaited: uint32 = 2;
+
+function joined(left: uint32, right: uint32): uint32 {
+    if (left === varying || right === varying) return varying;
+    return left > right ? left : right;
+}
 
 // What is known about a `const` around an arrow.
 class KnownOutside implements ImplicitlyCopyable {
     readonly value: Value;
     readonly body: KnownBody | null;
-    readonly closed: boolean;
+    readonly standing: uint32;
 
-    constructor(value: Value, body: KnownBody | null, closed: boolean) {
-        this.closed = closed;
+    constructor(value: Value, body: KnownBody | null, standing: uint32) {
+        this.standing = standing;
         this.value = value;
         this.body = body;
     }
@@ -73,14 +83,14 @@ class KnownOutside implements ImplicitlyCopyable {
 // Facts refer to the initializer in this same body, so a local and its initializer cannot disagree.
 export class Known {
     private values: Table<TypedExpression, Value>;
-    private closed: Table<TypedExpression, boolean>;
+    private standings: Table<TypedExpression, uint32>;
     private locals: Facts<Local, TypedExpression>;
     private outsides: PairIndex;
     private outside: List<KnownOutside>;
 
     constructor() {
         this.values = new Table<TypedExpression, Value>();
-        this.closed = new Table<TypedExpression, boolean>();
+        this.standings = new Table<TypedExpression, uint32>();
         this.locals = new Facts<Local, TypedExpression>();
         this.outsides = new PairIndex();
         this.outside = createList<KnownOutside>();
@@ -91,7 +101,7 @@ export class Known {
     rewind(this: mut<Known>, expressions: uint32, mark: uint32): void {
         while (this.values.count() > expressions) {
             this.values.pop();
-            this.closed.pop();
+            this.standings.pop();
         }
         this.locals.undo(mark);
     }
@@ -102,9 +112,9 @@ export class Known {
         this.locals.set(local, value);
     }
 
-    enclose(this: mut<Known>, local: LocalId, value: Value, body: KnownBody | null, closed: boolean): void {
+    enclose(this: mut<Known>, local: LocalId, value: Value, body: KnownBody | null, standing: uint32): void {
         this.outsides.insert(local.position, 0, rowCount(this.outside));
-        appendRow(this.outside, new KnownOutside(value, body, closed));
+        appendRow(this.outside, new KnownOutside(value, body, standing));
     }
 
     private around(local: LocalId): KnownOutside | null {
@@ -128,8 +138,8 @@ export class Known {
                 const earlier = this.locals.get(form.local);
                 if (earlier === null) return id;
                 id = earlier;
-            } else if (is<ShortCircuit>(form) && !this.closed.at(id)) {
-                id = this.closed.at(form.left) ? form.right : form.left;
+            } else if (is<ShortCircuit>(form) && !this.settled(id)) {
+                id = this.settled(form.left) ? form.right : form.left;
             } else return id;
         }
         return null;
@@ -169,36 +179,48 @@ export class Known {
     }
 
     constant(rows: Arena<TypedExpression>, id: ExpressionId): Value {
-        return this.closed.at(id) ? this.value(rows, id) : null;
+        return this.settled(id) ? this.value(rows, id) : null;
     }
 
-    localClosed(locals: Locals, local: LocalId): boolean {
+    standing(locals: Locals, local: LocalId): uint32 {
         const initializer = this.locals.get(local);
-        if (initializer !== null) return locals.at(local).content.owned() && this.closed.at(initializer);
+        if (initializer !== null) return locals.at(local).content.owned() ? this.standings.at(initializer) : varying;
         const outer = this.around(local);
-        return outer !== null && outer.closed;
+        return outer === null ? varying : outer.standing;
     }
 
-    // Eligibility follows all operands. A fault matters only if the selected path reaches it.
-    private eligible(locals: Locals, meaning: Meaning): boolean {
-        if (is<Scalar>(meaning) || is<string>(meaning) || is<ModuleRead>(meaning) || is<StaticRead>(meaning)) return true;
-        if (is<Required>(meaning)) return true;
-        if (is<Read>(meaning)) return this.localClosed(locals, meaning.local);
-        if (is<Present>(meaning)) return this.closed.at(meaning.source);
-        if (is<Tested>(meaning)) return this.closed.at(meaning.subject);
-        if (is<Negation>(meaning)) return this.closed.at(meaning.operand);
-        if (is<UnaryCalculation>(meaning)) return this.closed.at(meaning.operand);
-        if (is<Conversion>(meaning)) return this.closed.at(meaning.operand);
-        if (is<Choice>(meaning)) return this.closed.at(meaning.test) && this.closed.at(meaning.yes) && this.closed.at(meaning.no);
+    // It follows all operands. A fault matters only if the selected path reaches it.
+    private measure(locals: Locals, meaning: Meaning): uint32 {
+        if (is<Scalar>(meaning) || is<string>(meaning) || is<StaticRead>(meaning)) return fixed;
+        if (is<ModuleRead | Required>(meaning)) return awaited;
+        if (is<Read>(meaning)) return this.standing(locals, meaning.local);
+        if (is<Present>(meaning)) return this.standings.at(meaning.source);
+        if (is<Tested>(meaning)) return this.standings.at(meaning.subject);
+        if (is<Negation>(meaning)) return this.standings.at(meaning.operand);
+        if (is<Transfer>(meaning)) return meaning.moving ? varying : this.standings.at(meaning.operand);
+        if (is<UnaryCalculation>(meaning)) return this.standings.at(meaning.operand);
+        if (is<Conversion>(meaning)) return this.standings.at(meaning.operand);
+        if (is<Choice>(meaning)) return joined(this.standings.at(meaning.test), this.both(meaning.yes, meaning.no));
         if (is<Comparison>(meaning)) return this.both(meaning.left, meaning.right);
         if (is<Calculation>(meaning)) return this.both(meaning.left, meaning.right);
         if (is<ShortCircuit>(meaning)) return this.both(meaning.left, meaning.right);
-        return false;
+        return varying;
     }
 
-    private both(left: ExpressionId, right: ExpressionId): boolean {
-        return this.closed.at(left) && this.closed.at(right);
+    private both(left: ExpressionId, right: ExpressionId): uint32 {
+        return joined(this.standings.at(left), this.standings.at(right));
     }
+
+    // Whether running code has no part in the value.
+    settled(id: ExpressionId): boolean { return this.standings.at(id) !== varying; }
+
+    // Whether only the answer of a request is missing.
+    open(rows: Arena<TypedExpression>, id: ExpressionId): boolean {
+        return this.standings.at(id) === awaited && this.value(rows, id) === null;
+    }
+
+    // The answer of an earlier request.
+    learn(this: mut<Known>, id: ExpressionId, value: Scalar): void { this.values.exchange(id, value); }
 
     bits(rows: Arena<TypedExpression>, id: ExpressionId): NumericBits | null {
         const value = this.value(rows, id);
@@ -213,28 +235,28 @@ export class Known {
     // Read a previously selected request through immutable aliases without replaying its computation.
     deferred(rows: Arena<TypedExpression>, id: ExpressionId): ExpressionId | null {
         const read = rows.at(id).meaning;
-        if (!is<Read>(read) || !this.closed.at(id)) return null;
+        if (!is<Read>(read) || !this.settled(id)) return null;
         const source = this.reason(rows, read.local);
         if (source === null) return null;
         return is<ModuleRead | Required>(rows.at(source).meaning) ? source : null;
     }
 
     update(this: mut<Known>, original: Known, rows: Arena<TypedExpression>, id: ExpressionId, answer: Value): void {
-        this.closed.append(original.closed.at(id));
+        this.standings.append(original.standings.at(id));
         const form = rows.at(id).meaning;
         if (is<Read>(form)) {
             const initial = original.locals.get(form.local);
             const value = initial === null ? original.value(rows, id) : this.value(rows, initial);
             this.values.append(value);
         } else {
-            const value = answer ?? this.derive(rows, form);
+            const value = answer ?? this.derive(rows, form) ?? original.values.at(id);
             this.values.append(value);
         }
     }
 
     record(this: mut<Known>, rows: Arena<TypedExpression>, locals: Locals, meaning: Meaning): void {
-        const closed = this.eligible(locals, meaning);
-        this.closed.append(closed);
+        const standing = this.measure(locals, meaning);
+        this.standings.append(standing);
         const proof = this.derive(rows, meaning);
         this.values.append(proof);
     }
@@ -250,6 +272,7 @@ export class Known {
             const value = this.test(rows, meaning.operand);
             return value === null ? null : truth(!value);
         }
+        if (is<Transfer>(meaning)) return meaning.moving ? null : this.value(rows, meaning.operand);
         if (is<Choice>(meaning)) {
             const value = this.test(rows, meaning.test);
             return value === null ? null : this.value(rows, value ? meaning.yes : meaning.no);

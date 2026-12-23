@@ -50,14 +50,16 @@ class Projection {
     reserve(headers: mut<Headers>, group: mut<Demand>, inputs: mut<Requests>, rows: TypedRows,
         reports: mut<Reports>): boolean {
         const application = this.application;
-        if (!rows.hasRequests) return true;
-        for (let i: uint32 = 0; i < rows.expressions.count(); i += 1) {
+        for (let i: uint32 = 0; rows.hasRequests && i < rows.expressions.count(); i += 1) {
             const id = rows.expressionAt(i);
             const row = rows.expressions.at(id);
-            if (!is<Required>(row.meaning)) continue;
+            if (!is<Required>(row.meaning) || headers.learned(row.node) !== null) continue;
             const type = this.context.project(headers, row.type, application.site, reports);
             if (type === null) return false;
             inputs.applied(group, application, row.node, id, type);
+        }
+        for (let i: uint32 = 0; i < rowCount(rows.arrows); i += 1) {
+            if (!this.reserve(headers, group, inputs, rowAt(rows.arrows, i).rows, reports)) return false;
         }
         return true;
     }

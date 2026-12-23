@@ -87,7 +87,7 @@ export class ChoiceSite implements ImplicitlyCopyable {
         const second = rows.expressions.at(no).type;
         const types = context.headers.types();
         if (!accepts(types, to, first, reports, site) || !accepts(types, to, second, reports, site)) return null;
-        const type = common(types, to, first, second, reports, site);
+        const type = common(types, first, second, reports, site) ?? to;
         return reports.stopped() ? null : new Join(type, yes, no);
     }
 

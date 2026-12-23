@@ -22,7 +22,8 @@ import { type BodyResult, TypedBody, TypedRows } from "./body.js";
 import { expressionBody, Result } from "./fragment.js";
 import { bindInputs } from "./construction.js";
 import { condition } from "./conditions.js";
-import { type Bodies, type Context, unwritten } from "./context.js";
+import { type Bodies, type Context } from "./context.js";
+import { avoidable } from "./endings.js";
 import { errorType } from "./errors.js";
 import { closeGuard, go, jump, leave, openFinalizer, openHandler, step } from "./exits.js";
 import type { ExpressionId } from "./expressions.js";
@@ -230,7 +231,7 @@ class Checker {
             return result;
         }
         if (data.role.same(evaluateYield)) return this.yielded(context, node, data, reports);
-        if (!data.role.same(evaluateStatement) && !data.role.same(evaluateForUpdate)) return unwritten(node);
+        if (!data.role.same(evaluateStatement) && !data.role.same(evaluateForUpdate)) throw new Error("Expected a statement");
         const source = data.expression.of(node);
         const value = context.bindings.syntax().production(source);
         if (is<Assignment>(value)) return assign(context, this.rows, source, value, reports);
@@ -276,7 +277,7 @@ class Checker {
             return binding;
         }
         if (is<Evaluate>(data)) return this.evaluate(context, node, data, reports);
-        return unwritten(node);
+        throw new Error("Expected a statement");
     }
 
     statement(this: mut<Checker>, context: mut<Context>, node: NodeId,
@@ -293,7 +294,7 @@ function completed(context: mut<Context>, checker: owned<Checker>, body: NodeId,
     reports: mut<Reports>): TypedBody | null {
     if (root === null || reports.stopped()) return null;
     const kind = context.headers.types().kind(context.result);
-    if (context.exits.active && !kind.same(kindVoid)) {
+    if (context.exits.active && !kind.same(kindVoid) && !(context.tried && avoidable(context, checker.rows, root))) {
         const written = context.bindings.syntax();
         const span = written.span(body);
         const closing = new Span(span.key(), span.end() - 1, span.end());
@@ -332,10 +333,10 @@ export function checkBody(context: mut<Context>, reports: mut<Reports>): TypedBo
     const syntax = context.bindings.syntax();
     const definition = context.bindings.definition(context.declaration);
     const data = syntax.production(definition);
-    if (!is<Routine>(data) && !is<Constructor>(data)) return unwritten(definition);
+    if (!is<Routine>(data) && !is<Constructor>(data)) throw new Error("Expected a function with a body");
     const body = is<Constructor>(data) ? data.body.of(definition)
         : data.body === null ? null : data.body.of(definition);
-    if (body === null) return unwritten(definition);
+    if (body === null) throw new Error("Expected a function with a body");
     const annotation = is<Routine>(data) ? data.result.of(definition) : data.name.of(definition);
     let inputs = new TypedRows();
     const output = bindInputs(context, data, inputs);

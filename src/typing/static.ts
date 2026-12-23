@@ -5,7 +5,7 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Region } from "../flow/regions.js";
 import { ConstantValue, LocalValue } from "../names/symbol.js";
-import { is, type mut, type uint32 } from "../platform/core.js";
+import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import { isStaticLiteral, staticLiteral } from "../signatures/static.js";
 import type { NodeId } from "../syntax/node.js";
 import { kindBoolean } from "../types/domains.js";
@@ -14,7 +14,15 @@ import { Scalar } from "../types/value.js";
 import type { TypedRows } from "./body.js";
 import { type ExpressionId, StaticRead } from "./expressions.js";
 import type { LocalId } from "./locals.js";
-import { type Context, unwritten } from "./context.js";
+import type { Context } from "./context.js";
+
+// The answer that the driver has for this declaration or request.
+export function recall(context: Context, rows: mut<TypedRows>, node: NodeId, id: ExpressionId): void {
+    const term = context.tried ? null : context.headers.learned(node);
+    if (term === null) return;
+    const domain = context.headers.types().staticDomain(term);
+    if (domain !== null && domain.same(rows.expressions.at(id).type)) rows.known.learn(id, context.headers.types().staticValue(term));
+}
 
 // Store the term on the ordinary root region. A move or a join can invalidate it.
 export function remember(context: mut<Context>, rows: mut<TypedRows>, local: LocalId, node: NodeId, id: ExpressionId): void {
@@ -23,7 +31,8 @@ export function remember(context: mut<Context>, rows: mut<TypedRows>, local: Loc
     if (!kind.numeric() && !kind.same(kindBoolean)) return;
     const known = rows.known.constant(rows.expressions, id);
     const meaning = rows.expressions.at(id).meaning;
-    const term = is<StaticRead>(meaning) ? meaning.term : is<Scalar>(known) ? context.headers.editTypes().constant(known) : null;
+    const term = is<StaticRead>(meaning) ? meaning.term : is<Scalar>(known) ? context.headers.editTypes().constant(known)
+        : context.headers.learned(node);
     if (term === null) return;
     const domain = context.headers.types().staticDomain(term);
     if (domain === null || !domain.same(rows.locals.at(local).type)) return;
@@ -79,7 +88,7 @@ export function writtenType(context: mut<Context>, site: NodeId, binder: NodeId,
     const written = context.headers.typeAt(site);
     if (written !== null) return written;
     const syntax = context.bindings.syntax();
-    if (!isStaticLiteral(syntax, site)) return unwritten(site);
+    if (!isStaticLiteral(syntax, site)) throw new Error("Expected a static literal");
     const term = domain === null ? null : staticLiteral(syntax, context.headers.editTypes(), site, domain, reports);
     if (term === null && !reports.stopped()) reports.report(Finding.plain(issueKIND03, syntax.span(site), syntax.span(binder)));
     return term;

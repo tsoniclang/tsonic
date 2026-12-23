@@ -1,0 +1,240 @@
+{
+  "rules": [
+    {
+      "rule": "a name that is no function is refused at the name when it is called",
+      "cases": [
+        {
+          "name": "call-of-name-1",
+          "source": [
+            "const n: uint32 = 3;",
+            "export function f(): void { n(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL01", "at": "n", "start": 49, "end": 50, "related": [] }
+          ]
+        },
+        {
+          "name": "call-of-name-2",
+          "source": [
+            "function g<N extends comptime<uint32>>(): void { N(); }",
+            "export function f(): void { g<2>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL01", "at": "N", "start": 49, "end": 50, "related": [] }
+          ]
+        },
+        {
+          "name": "call-of-name-3",
+          "source": [
+            "const n = 1;",
+            "export function f(): void { n<int32>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL01", "at": "n", "start": 41, "end": 42, "related": [] }
+          ]
+        },
+        {
+          "name": "call-of-name-4",
+          "source": [
+            "export function f(): void { const g = () => {}; g<int32>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ARROW01", "at": "() => {}", "start": 38, "end": 46, "related": [] }
+          ]
+        },
+        {
+          "name": "call-of-name-5",
+          "source": [
+            "export function f(): void { undefined(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL01", "at": "undefined", "start": 28, "end": 37, "related": [] }
+          ]
+        },
+        {
+          "name": "call-of-name-6",
+          "source": [
+            "class A {}",
+            "export function f(): void { A.x(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "x", "start": 41, "end": 42, "related": [{ "at": "A", "start": 6, "end": 7 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "new needs a class",
+      "cases": [
+        {
+          "name": "new-of-name-1",
+          "source": [
+            "function g(x: int32): void { new x(); }",
+            "export function f(): void { g(1); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL05", "at": "x", "start": 33, "end": 34, "related": [{ "at": "x", "start": 11, "end": 12 }] }
+          ]
+        },
+        {
+          "name": "new-of-name-2",
+          "source": [
+            "function g<N extends comptime<uint32>>(): void { new N(); }",
+            "export function f(): void { g<2>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL05", "at": "N", "start": 53, "end": 54, "related": [{ "at": "N", "start": 11, "end": 12 }] }
+          ]
+        },
+        {
+          "name": "new-of-name-3",
+          "source": [
+            "const n: uint32 = 3;",
+            "export function f(): void { new n(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL05", "at": "n", "start": 53, "end": 54, "related": [{ "at": "n", "start": 6, "end": 7 }] }
+          ]
+        },
+        {
+          "name": "new-of-name-4",
+          "source": [
+            "export function f(): void { new undefined(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL05", "at": "undefined", "start": 32, "end": 41, "related": [] }
+          ]
+        },
+        {
+          "name": "new-of-name-5",
+          "source": [
+            "export function f(): void { new comptime(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL05", "at": "comptime", "start": 32, "end": 40, "related": [] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a class or an operation is no value",
+      "cases": [
+        {
+          "name": "name-as-value-1",
+          "source": [
+            "class A {}",
+            "export function f(): void { const a = A; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY05", "at": "A", "start": 49, "end": 50, "related": [{ "at": "A", "start": 6, "end": 7 }] }
+          ]
+        },
+        {
+          "name": "name-as-value-2",
+          "source": [
+            "export function f(): void { const a = int32; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY05", "at": "int32", "start": 38, "end": 43, "related": [] }
+          ]
+        },
+        {
+          "name": "name-as-value-3",
+          "source": [
+            "export function f(): void { const a = comptime; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY05", "at": "comptime", "start": 38, "end": 46, "related": [] }
+          ]
+        },
+        {
+          "name": "name-as-value-4",
+          "source": [
+            "const a = int32;",
+            "export function f(): void {}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY05", "at": "int32", "start": 10, "end": 15, "related": [] }
+          ]
+        },
+        {
+          "name": "name-as-value-5",
+          "source": [
+            "class A {}",
+            "export function f(): int32 { return A + 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY05", "at": "A", "start": 47, "end": 48, "related": [{ "at": "A", "start": 6, "end": 7 }] }
+          ]
+        },
+        {
+          "name": "name-as-value-6",
+          "source": [
+            "class A {}",
+            "export function f(): void { A = 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY05", "at": "A", "start": 39, "end": 40, "related": [{ "at": "A", "start": 6, "end": 7 }] }
+          ]
+        },
+        {
+          "name": "name-as-value-7",
+          "source": [
+            "function g(): void {}",
+            "export function f(): void { g = 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD06", "at": "g", "start": 50, "end": 51, "related": [] },
+            { "code": "BODY02", "at": "1", "start": 54, "end": 55, "related": [{ "at": "g", "start": 50, "end": 51 }] }
+          ]
+        },
+        {
+          "name": "name-as-value-8",
+          "source": [
+            "export function f(): void { (int32)(3); }"
+          ],
+          "library": true,
+          "accepted": ["f"]
+        },
+        {
+          "name": "name-as-value-9",
+          "source": [
+            "export function f(): void { comptime(1, 2); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL02", "at": "comptime(1, 2)", "start": 28, "end": 42, "related": [{ "at": "comptime", "start": 28, "end": 36 }] }
+          ]
+        },
+        {
+          "name": "name-as-value-10",
+          "source": [
+            "export function f(): void { copy(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL02", "at": "copy()", "start": 28, "end": 34, "related": [{ "at": "copy", "start": 28, "end": 32 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

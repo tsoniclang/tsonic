@@ -7,7 +7,7 @@ import { Parameter } from "../syntax/declaration.js";
 import { Arrow } from "../syntax/expression.js";
 import { kindCallable, kindUnion } from "../types/domains.js";
 import { ParameterList, PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
-import { type Context, type Expectation, unwritten } from "./context.js";
+import { type Context, type Expectation } from "./context.js";
 
 // The type of an arrow, or the node whose type is missing. Null after a finding.
 export type Signature = TypeId | NodeId | null;
@@ -38,7 +38,7 @@ export function written(context: Context, node: NodeId, position: uint32): Writt
         if (data.annotation === null) return null;
         const annotation = data.annotation.of(node);
         const type = context.headers.typeAt(annotation);
-        if (type === null) return unwritten(annotation);
+        if (type === null) throw new Error("Missing type of an annotation");
         return new WrittenPart(type, new PassingMode(context.headers.loanAccess(annotation)), annotation);
     }
     const site = syntax.child(node, data.parameters.first + position);
@@ -46,7 +46,7 @@ export function written(context: Context, node: NodeId, position: uint32): Writt
     if (!is<Parameter>(parameter)) throw new Error("Expected arrow parameter");
     if (parameter.annotation === null) return null;
     const type = context.headers.typeAt(site);
-    if (type === null) return unwritten(site);
+    if (type === null) throw new Error("Missing type of a parameter");
     return new WrittenPart(type, context.headers.parameterAccess(syntax, site), site);
 }
 

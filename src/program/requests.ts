@@ -13,7 +13,7 @@ import type { Span } from "../source/span.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { DeclarationId } from "../names/declaration.js";
-import { Error, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, Error, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
 import type { Node, NodeId } from "../syntax/node.js";
@@ -40,23 +40,57 @@ export class Applied implements ImplicitlyCopyable {
     }
 }
 
+// A body with its arrows, each before the ones inside it.
+export function bodyCount(rows: TypedRows): uint32 {
+    let count: uint32 = 1;
+    for (let i: uint32 = 0; i < rowCount(rows.arrows); i += 1) count += bodyCount(rowAt(rows.arrows, i).rows);
+    return count;
+}
+
+function bodyAt(rows: TypedRows, position: uint32): borrow<TypedRows, rows> {
+    let rest = position;
+    if (rest === 0) return rows;
+    rest -= 1;
+    for (let i: uint32 = 0; i < rowCount(rows.arrows); i += 1) {
+        const inner: borrow<TypedRows> = rowAt(rows.arrows, i).rows;
+        const count = bodyCount(inner);
+        if (rest < count) return bodyAt(inner, rest);
+        rest -= count;
+    }
+    throw new Error("Missing body of a request");
+}
+
+export class Origin implements ImplicitlyCopyable {
+    readonly owner: DeclarationId;
+    readonly body: uint32;
+
+    constructor(owner: DeclarationId, body: uint32) {
+        this.owner = owner;
+        this.body = body;
+    }
+}
+
 export class Operand implements ImplicitlyCopyable {
     readonly owner: DeclarationId;
     readonly site: NodeId;
     readonly row: ExpressionId;
     readonly root: InstanceId;
     readonly application: Applied | null;
+    // Which body of the function wrote it. The function is the first.
+    readonly body: uint32;
 
-    constructor(owner: DeclarationId, site: NodeId, row: ExpressionId, root: InstanceId, application: Applied | null) {
+    constructor(origin: Origin, site: NodeId, row: ExpressionId, root: InstanceId, application: Applied | null) {
         this.application = application;
-        this.owner = owner;
+        this.owner = origin.owner;
+        this.body = origin.body;
         this.site = site;
         this.row = row;
         this.root = root;
     }
 
-    lower(headers: mut<Headers>, demand: mut<Demand>, rows: TypedRows, constants: mut<Arena<Constant>>,
+    lower(headers: mut<Headers>, demand: mut<Demand>, outer: TypedRows, constants: mut<Arena<Constant>>,
         reports: mut<Reports>): List<Body> | null {
+        const rows: borrow<TypedRows> = bodyAt(outer, this.body);
         const form = rows.expressions.at(this.row).meaning;
         if (!is<Required>(form)) throw new Error("Missing required operand");
         const range = new Range(rows, form.first, this.row.position);
@@ -104,20 +138,27 @@ export class Requests {
     applied(this: mut<Requests>, group: mut<Demand>, owner: Applied, node: NodeId, id: ExpressionId, type: TypeId): void {
         const root = group.reserveFragment(owner.key, type, owner.site);
         group.answers.reserve(node, this.end(), root, owner.key);
-        appendRow(this.operands, new Operand(owner.key.declaration, node, id, root, owner));
+        appendRow(this.operands, new Operand(new Origin(owner.key.declaration, 0), node, id, root, owner));
     }
 
-    collect(this: mut<Requests>, group: mut<Demand>, owner: DeclarationId, rows: TypedRows): void {
+    // The requests of the function, then those of its arrows. A request with an answer has been checked and run.
+    collect(this: mut<Requests>, headers: Headers, group: mut<Demand>, owner: DeclarationId, rows: TypedRows): void {
+        this.own(headers, group, new Origin(owner, 0), rows);
+        const count: uint32 = rowCount(rows.arrows) === 0 ? 1 : bodyCount(rows);
+        for (let i: uint32 = 1; i < count; i += 1) this.own(headers, group, new Origin(owner, i), bodyAt(rows, i));
+    }
+
+    private own(this: mut<Requests>, headers: Headers, group: mut<Demand>, origin: Origin, rows: TypedRows): void {
         if (!rows.hasRequests) return;
         for (let i: uint32 = 0; i < rows.expressions.count(); i += 1) {
             const row = rows.expressions.at(new Id<TypedExpression>(i));
             const operation = row.meaning;
             if (is<DirectCall>(operation)) this.inputs(rows, row.node, operation.first, operation.count);
             if (is<ValueCall>(operation)) this.inputs(rows, row.node, operation.first, operation.count);
-            if (!is<Required>(operation)) continue;
-            const root = group.fragment(owner, row.type);
+            if (!is<Required>(operation) || headers.learned(row.node) !== null) continue;
+            const root = group.fragment(origin.owner, row.type);
             group.answers.reserve(row.node, this.end(), root, null);
-            appendRow(this.operands, new Operand(owner, row.node, rows.expressionAt(i), root, null));
+            appendRow(this.operands, new Operand(origin, row.node, rows.expressionAt(i), root, null));
         }
     }
 }

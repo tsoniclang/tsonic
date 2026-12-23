@@ -40,8 +40,13 @@ export class Required implements ImplicitlyCopyable {
 
 export class StaticRead implements ImplicitlyCopyable {
     readonly term: TypeId;
+    // The type parameter.
+    readonly site: NodeId;
 
-    constructor(term: TypeId) { this.term = term; }
+    constructor(term: TypeId, site: NodeId) {
+        this.term = term;
+        this.site = site;
+    }
 }
 
 export class Read implements ImplicitlyCopyable {

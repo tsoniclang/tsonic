@@ -1,10 +1,9 @@
 import { Constants } from "./constants.js";
-import { Initializers } from "./initializers.js";
 import { Bodies } from "./bodies.js";
 import { type InstanceId } from "../core/key.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Bindings } from "../names/scopes.js";
-import { type ImplicitlyCopyable, move, type mut, type owned } from "../platform/core.js";
+import { type ImplicitlyCopyable, move, type mut } from "../platform/core.js";
 import { type HeaderTasks, resolveHeaders } from "../signatures/headers.js";
 import { checkConstructors } from "../typing/construction.js";
 import { preparePrimitives } from "../typing/context.js";
@@ -12,37 +11,36 @@ import { Demand } from "./demand.js";
 import { application, library, type Roots } from "./entries.js";
 import { Intact } from "./intact.js";
 import { Evaluations } from "./outcomes.js";
-import { prerequisites } from "./prerequisites.js";
+import { Order } from "./prerequisites.js";
 import { Program, ProgramRows } from "./program.js";
 import { checkRemaining } from "./remaining.js";
 import { sites } from "./sites.js";
 
-// The initializers that do not depend on a refused declaration.
-function independent(bindings: Bindings, tasks: mut<HeaderTasks>, requests: owned<Initializers>, evaluations: owned<Evaluations>,
-    reports: mut<Reports>): void {
-    const next = requests.remaining(bindings);
-    if (next === null) return;
-    let headers = tasks.available(next);
-    let bodies = new Bodies();
-    let rest = new Constants(move(requests), move(evaluations));
-    rest.independent(bindings, headers, bodies, reports);
+// Every value that a declaration needs, and the types of all initializers. False after a finding.
+function declarations(bindings: Bindings, tasks: mut<HeaderTasks>, bodies: mut<Bodies>, constants: mut<Constants>,
+    reports: mut<Reports>): boolean {
+    constants.requests.number(bindings, tasks);
+    let order = new Order(constants.evaluations, bodies, constants.requests);
+    const ready = !reports.hasErrors() && order.headers(bindings, tasks, reports);
+    if (reports.stopped()) return false;
+    const intact = ready ? null : Intact.after(bindings, tasks, reports);
+    return !reports.stopped() && order.types(bindings, tasks, intact, reports);
 }
 
-// Every value that a declaration needs, and the types of all initializers. Null after a finding.
-function declarations(bindings: Bindings, tasks: mut<HeaderTasks>, bodies: mut<Bodies>, reports: mut<Reports>): Constants | null {
-    let evaluations = new Evaluations(reports.evaluation());
-    const ready = !reports.hasErrors() && prerequisites(bindings, tasks, bodies, evaluations, reports);
-    if (reports.stopped()) return null;
-    const intact = ready ? null : Intact.after(bindings, tasks, reports);
-    let requests = new Initializers();
-    if (reports.stopped() || !requests.prepare(bindings, tasks, intact, reports)) return null;
-    if (reports.hasErrors()) {
-        independent(bindings, tasks, move(requests), move(evaluations), reports);
-        return null;
-    }
-    const syntax = bindings.syntax();
-    if (!tasks.finishDomains(syntax, reports) || !tasks.finishStorage(bindings, reports)) return null;
-    return reports.hasErrors() ? null : new Constants(move(requests), move(evaluations));
+// The code that runs with the constants of the project. It is checked before any of it runs.
+function reachable(bindings: Bindings, tasks: mut<HeaderTasks>, bodies: mut<Bodies>, constants: mut<Constants>,
+    reports: mut<Reports>): boolean {
+    let order = new Order(constants.evaluations, bodies, constants.requests);
+    if (!order.initializers(bindings, tasks, reports)) return false;
+    if (reports.hasErrors()) return true;
+    const headers = tasks.view();
+    order.select(bindings, headers);
+    return order.functions(bindings, tasks, reports);
+}
+
+function constructors(bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): boolean {
+    let headers = tasks.publish(reports);
+    return checkConstructors(bindings, headers, reports);
 }
 
 // Where the program starts. A library has no main function.
@@ -55,11 +53,18 @@ class Start implements ImplicitlyCopyable {
 // Null after a finding.
 function build(bindings: Bindings, tasks: mut<HeaderTasks>, roots: Roots, rows: mut<ProgramRows>, reports: mut<Reports>): Start | null {
     let bodies = new Bodies();
-    const found = declarations(bindings, tasks, bodies, reports);
-    if (found === null) return null;
-    let constants = move(found);
-    let headers = tasks.publish(reports);
-    if (!checkConstructors(bindings, headers, reports)) return null;
+    let constants = new Constants(new Evaluations(reports.evaluation()));
+    if (!declarations(bindings, tasks, bodies, constants, reports)) return null;
+    if (reports.hasErrors()) {
+        if (!reachable(bindings, tasks, bodies, constants, reports)) return null;
+        let headers = tasks.view();
+        constants.independent(bindings, headers, bodies, reports);
+        return null;
+    }
+    if (!tasks.finishDomains(bindings.syntax(), reports) || !tasks.finishStorage(bindings, reports)) return null;
+    if (reports.hasErrors()) return null;
+    if (!constructors(bindings, tasks, reports) || !reachable(bindings, tasks, bodies, constants, reports)) return null;
+    let headers = tasks.view();
     let demand = new Demand(bindings, false);
     let main: InstanceId | null = null;
     if (roots.application) {

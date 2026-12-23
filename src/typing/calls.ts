@@ -5,9 +5,10 @@ import { CoreDeclaration } from "../names/core.js";
 import { type DeclarationId, spelling } from "../names/declaration.js";
 import { parameters } from "../names/inputs.js";
 import { libraryError, libraryFixedArray } from "../names/standard.js";
-import { ClassValue, Family } from "../names/symbol.js";
+import { BinderValue, ClassValue, Family, firstSource, LocalValue, ParameterValue, type ValueBinding } from "../names/symbol.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { CallableHeader, ClassHeader } from "../signatures/publication.js";
+import type { Span } from "../source/span.js";
 import { type Child, Siblings } from "../syntax/children.js";
 import { Routine } from "../syntax/declaration.js";
 import { Call, Construct, Unary } from "../syntax/expression.js";
@@ -21,7 +22,7 @@ import { type TypeId } from "../types/type-rows.js";
 import { array, type Collection, factory } from "./arrays.js";
 import type { TypedRows } from "./body.js";
 import { FunctionValue, isFunction } from "./callables.js";
-import { type Context, unwritten } from "./context.js";
+import type { Context } from "./context.js";
 import { ScalarCall } from "./conversions.js";
 import { DefaultObject, type ExpressionId, Faulty, storeAtomic } from "./expressions.js";
 import { NewError } from "./errors.js";
@@ -35,6 +36,17 @@ import { type Receiver, requiredHeader } from "./interfaces.js";
 import { Callee, constructed, PartialCall } from "./callee.js";
 import { declaredOwner, type Selected } from "./targets.js";
 import { Grant, Explicit } from "./transfers.js";
+
+// The name that a value was declared with, for what can only be called or constructed in another way.
+function named(context: Context, rows: TypedRows, value: ValueBinding): Span | null {
+    const syntax = context.bindings.syntax();
+    const owner = firstSource(value);
+    if (owner !== null) return syntax.span(context.bindings.nameNode(owner));
+    if (is<BinderValue>(value)) return syntax.span(syntax.child(value.site, 0));
+    if (is<LocalValue>(value)) return syntax.span(syntax.child(value.site, 0));
+    const local = is<ParameterValue>(value) ? rows.locals.resolve(value) : null;
+    return local === null ? null : syntax.span(syntax.child(rows.locals.at(local).site, 0));
+}
 
 export class DeclaredCall implements ImplicitlyCopyable {
     readonly target: Selected;
@@ -164,7 +176,7 @@ export class Invocation implements ImplicitlyCopyable {
         const header = context.headers.at(id);
         if (!is<CallableHeader>(header)) {
             const type = context.headers.typeAt(definition);
-            if (type === null) return unwritten(definition);
+            if (type === null) throw new Error("Missing signature of a declaration");
             reports.report(Finding.difference(issueCALL01, syntax.span(this.call), null, "Callable",
                 typeName(context.headers.types().kind(type))));
             return null;
@@ -207,7 +219,7 @@ export class Invocation implements ImplicitlyCopyable {
         return factory(context, this.call, callee, list, reports);
     }
 
-    construct(context: mut<Context>, data: Construct, reports: mut<Reports>): DeclaredCall | PartialCall | DefaultObject | Collection | NewError | ResourceUse | null {
+    construct(context: mut<Context>, rows: TypedRows, data: Construct, reports: mut<Reports>): DeclaredCall | PartialCall | DefaultObject | Collection | NewError | ResourceUse | null {
         const syntax = context.bindings.syntax();
         const target = data.target.of(this.call);
         const name = syntax.child(target, 0);
@@ -220,7 +232,11 @@ export class Invocation implements ImplicitlyCopyable {
         }
         if (is<CoreDeclaration>(value) && value.denotes(libraryError)) return this.error(context, target, reports);
         if (is<CoreDeclaration>(value) && creates(value)) return this.resource(context, target, value, reports);
-        if (!is<ClassValue>(value)) return unwritten(name);
+        if (!is<ClassValue>(value)) {
+            const related = named(context, rows, value);
+            reports.report(Finding.expectedName(issueCALL05, syntax.span(name), related, "Constructor", spelling(syntax, name)));
+            return null;
+        }
         const header = context.headers.at(value.owner);
         if (!is<ClassHeader>(header)) throw new Error("Missing class header");
         const type = constructed(context, value.owner, header.type, target, reports);
@@ -267,7 +283,6 @@ export class Invocation implements ImplicitlyCopyable {
     select(context: mut<Context>, callee: NodeId, reports: mut<Reports>): Selection | null {
         const syntax = context.bindings.syntax();
         const name = ungroup(syntax, callee);
-        if (!is<Identifier>(syntax.production(name))) return unwritten(name);
         const value = context.bindings.requireValue(name, reports);
         if (value === null) return null;
         if (is<Family>(value)) {
@@ -293,12 +308,11 @@ export class Invocation implements ImplicitlyCopyable {
                 if (!this.arity(syntax, callee, 1, reports)) return null;
                 return new Explicit(this.call, callee, this.argument(syntax, 0), value.isMoveOperation());
             }
-            if (value.isComptimeOperation()) return unwritten(name);
             if (!this.arity(syntax, callee, 1, reports)) return null;
             if (value.isOverflowScope()) return new CheckedCall();
             return new ScalarCall(this.call, callee, scalarDomain(value), this.checked);
         }
-        return unwritten(name);
+        throw new Error("Expected a declared function");
     }
 }
 

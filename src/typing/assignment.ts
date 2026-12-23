@@ -2,7 +2,7 @@ import { issueLOCAL03, issueLOAN01 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { spelling } from "../names/declaration.js";
-import { is, type mut } from "../platform/core.js";
+import { Error, is, type mut } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import { localLet, localUsing, simpleAssignment } from "../syntax/operation-roles.js";
 import { type Assignment, Local as Binding, type Uninitialized } from "../syntax/statement.js";
@@ -10,7 +10,7 @@ import { kindVoid } from "../types/domains.js";
 import { ownedPassing, PassingMode, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import { declareFunction, factAfter, settled, stored } from "./callables.js";
-import { type Context, unwritten } from "./context.js";
+import type { Context } from "./context.js";
 import { Building, DirectCall, Faulty, Projection, ValueCall, View, type TypedExpression } from "./expressions.js";
 import { Destination } from "./findings.js";
 import { GuardSite } from "./guards.js";
@@ -19,14 +19,14 @@ import { Local } from "./locals.js";
 import { Request } from "./operands.js";
 import { rights, writable } from "./places.js";
 import { Grant, lasting } from "./transfers.js";
-import { remember, resolve } from "./static.js";
+import { recall, remember, resolve } from "./static.js";
 import { checkExpression, checkLock } from "./spine.js";
 import { type Combine, Declaration, Store, type Update } from "./statements.js";
 import { compound, CompoundWrite } from "./updates.js";
 
 function declaredType(context: Context, annotation: NodeId): TypeId {
     const type = context.headers.typeAt(annotation);
-    if (type === null) return unwritten(annotation);
+    if (type === null) throw new Error("Missing type of an annotation");
     return type;
 }
 
@@ -82,6 +82,7 @@ export function declare(context: mut<Context>, rows: mut<TypedRows>, node: NodeI
     if (mutable) declareFunction(context, rows, id, expression);
     else {
         rows.known.bind(id, expression);
+        if (mode.owned()) recall(context, rows, node, expression);
         if (mode.owned()) remember(context, rows, id, node, expression);
     }
     return new Declaration(id, input);

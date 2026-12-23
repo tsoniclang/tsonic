@@ -1,4 +1,5 @@
-import type { DeclarationId } from "../names/declaration.js";
+import type { IdList } from "../base/id-list.js";
+import type { Declaration, DeclarationId } from "../names/declaration.js";
 import type { Bounds } from "../typing/bounds.js";
 import type { Activations } from "./activations.js";
 import type { Operand, Requests } from "./requests.js";
@@ -88,16 +89,19 @@ export class Bodies {
         return true;
     }
 
+    select(this: mut<Bodies>, bindings: Bindings, headers: Headers): void { this.templates.sources.select(bindings, headers); }
+    selected(): IdList<Declaration> { return this.templates.sources.selected(); }
     applied(): boolean { return this.templates.sources.applied; }
 
-    requests(this: mut<Bodies>, headers: mut<Headers>, group: mut<Demand>, inputs: mut<Requests>,
+    // A request that failed can have left bodies behind.
+    begin(this: mut<Bodies>): void {
+        this.templates.retain(false);
+        this.pending = new Pending();
+        this.bonds = new Bonds();
+    }
+
+    expand(this: mut<Bodies>, headers: mut<Headers>, group: mut<Demand>, inputs: mut<Requests>,
         keys: mut<Activations>, reports: mut<Reports>): boolean {
-        for (let i: uint32 = 0; i < this.templates.sources.count(); i += 1) {
-            const id = this.templates.sources.declaration(i);
-            const source: borrow<Source> = this.templates.sources.at(id);
-            inputs.collect(group, id, source.rows());
-            if (this.applied() && !keys.read(headers, source.rows(), null, group.bindings, reports)) return false;
-        }
         return keys.expand(headers, group, inputs, this.templates, reports);
     }
 
@@ -119,6 +123,7 @@ export class Bodies {
         return this.templates.sources.ensure(bindings, headers, id, reports);
     }
 
+    has(id: DeclarationId): boolean { return this.templates.sources.has(id); }
     source(id: DeclarationId): borrow<Source, this> { return this.templates.sources.at(id); }
 
     operand(this: mut<Bodies>, first: uint32, group: owned<List<Body>>): void {
@@ -164,7 +169,8 @@ export class Bodies {
     private complete(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, last: boolean, reports: mut<Reports>): boolean {
         let constants = new Arena<Constant>();
         while (true) {
-            if (!this.drain(headers, demand, constants, reports) || !demand.rely(headers, reports)) return false;
+            if (!this.drain(headers, demand, constants, reports) || !headers.contained(demand.bindings, reports)
+                || !demand.rely(headers, reports)) return false;
             if (last && !this.bonds.collect(headers, demand, this.templates, reports)) return false;
             if (this.pending.count() === demand.count()) break;
         }

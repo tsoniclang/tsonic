@@ -1,5 +1,5 @@
 import { roleArgument } from "../core/origin.js";
-import type { Initializers } from "./initializers.js";
+import type { PrivateGroup } from "./private.js";
 import { Charge } from "../diagnostics/charge.js";
 import { issueCONST02, issueCONST03 } from "../diagnostics/codes.js";
 import { budgetEvaluationBytes, budgetEvaluationFrames, budgetEvaluationSteps } from "../diagnostics/dimensions.js";
@@ -43,7 +43,7 @@ export function failure(syntax: Syntax, site: Span, trail: Trail, result: Prohib
 }
 
 // The missing runtime place is the cause. Its call has no frame yet.
-export function argumentFailure(inputs: Initializers, syntax: Syntax, site: Span, machine: Machine, result: Prohibited): Finding | null {
+export function argumentFailure(inputs: PrivateGroup, syntax: Syntax, site: Span, machine: Machine, result: Prohibited): Finding | null {
     if (result.trail === null) return null;
     const trail = machine.trail(result.trail);
     if (trail.count() !== 1) return null;

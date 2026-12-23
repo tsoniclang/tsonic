@@ -44,7 +44,9 @@ export function bindInputs(context: Context, data: Routine | Constructor, rows: 
     const receiver = header.receiver;
     if (is<Routine>(data) && receiver !== null) {
         const written = data.parameters.receiver;
-        const site = written === null ? definition : written.of(definition);
+        const owner = context.bindings.parent(context.declaration);
+        if (owner === null) throw new Error("Method without a class");
+        const site = written === null ? context.bindings.nameNode(owner) : written.of(definition);
         rows.locals.receiver(new Local(site, "this", enclosingType(context), receiver, !receiver.read()));
     }
     const types = context.headers.types();

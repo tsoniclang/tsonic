@@ -74,12 +74,15 @@ export class Declarations {
     private headers: Table<Declaration, Header | null>;
     private terms: PairIndex;
     private modules: PairIndex;
+    // The value of a local by its declaration, and of a request by its call.
+    private answers: PairIndex;
     hooks: PairIndex;
 
     constructor(count: uint32) {
         this.headers = new Table<Declaration, Header | null>();
         this.terms = new PairIndex();
         this.modules = new PairIndex();
+        this.answers = new PairIndex();
         this.hooks = new PairIndex();
         for (let index: uint32 = 0; index < count; index += 1) this.headers.append(null);
     }
@@ -105,6 +108,13 @@ export class Declarations {
 
     answer(this: mut<Declarations>, id: DeclarationId, term: TypeId): void {
         if (this.terms.insert(id.position, 0, term.position) !== null) throw new Error("Repeated initializer");
+    }
+
+    learn(this: mut<Declarations>, node: NodeId, term: TypeId): void { this.answers.insert(node.position, 0, term.position); }
+
+    learned(node: NodeId): TypeId | null {
+        const position = this.answers.lookup(node.position, 0);
+        return position === null ? null : new Id<TypeRow>(position);
     }
 
     dropHook(id: DeclarationId): DeclarationId | null {
