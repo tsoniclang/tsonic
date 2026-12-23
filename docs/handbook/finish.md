@@ -48,8 +48,8 @@ export function save(amount: int32, accept: boolean): void {
 ```
 
 ```errors
-export function save(amount: int32, accept: boolean): void {
-                                                           ^ FINISH02 Consume the required owner on every path, including failure and cancellation.
+}
+^ FINISH02 Consume the required owner on every path, including failure and cancellation.
 ```
 
 ## Errors count as paths

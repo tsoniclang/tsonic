@@ -8,7 +8,7 @@ import { kindNever } from "../types/domains.js";
 import type { TypedRows } from "./body.js";
 import type { DeclaredCall } from "./calls.js";
 import type { Context } from "./context.js";
-import { type Change, changeInside, changeNone, changeWhole, Outcome, Reach } from "./dependencies.js";
+import { type Influence, influenceInside, influenceNone, influenceWhole, Outcome, Reach } from "./dependencies.js";
 import { type DirectCall, type ExpressionId, Read, View } from "./expressions.js";
 import type { Candidate } from "./overloads.js";
 import type { Solution } from "./solutions.js";
@@ -35,31 +35,31 @@ function never(context: Context, call: DeclaredCall): boolean {
 }
 
 // What a candidate does to an argument. A parameter for one arm cannot store another arm.
-function effect(context: Context, rows: TypedRows, call: DeclaredCall, position: uint32, id: ExpressionId): Change {
+function effect(context: Context, rows: TypedRows, call: DeclaredCall, position: uint32, id: ExpressionId): Influence {
     const header = call.target.header;
     const input = context.headers.types().input(header.signature, position);
-    if (!input.access.mutable()) return changeNone;
+    if (!input.access.mutable()) return influenceNone;
     const external = header.external;
     if (external !== null) {
         const write = context.bindings.syntax().external(external).parameter(position).normal;
-        return write.whole() ? changeWhole : write.changes() ? changeInside : changeNone;
+        return write.whole() ? influenceWhole : write.changes() ? influenceInside : influenceNone;
     }
-    return input.type.same(rows.expressions.at(storage(rows, id)).type) ? changeWhole : changeInside;
+    return input.type.same(rows.expressions.at(storage(rows, id)).type) ? influenceWhole : influenceInside;
 }
 
 // One input over all candidates that return. Null for an input without a value of its own.
 function reach(context: Context, rows: TypedRows, calls: List<DeclaredCall>, position: uint32, id: ExpressionId | null): Reach {
-    let least: Change | null = null;
-    let most = changeNone;
+    let least: Influence | null = null;
+    let most = influenceNone;
     for (let i: uint32 = 0; i < rowCount(calls); i += 1) {
         const call = rowAt(calls, i);
         if (never(context, call)) continue;
-        const change = id === null ? changeNone : effect(context, rows, call, position, id);
+        const change = id === null ? influenceNone : effect(context, rows, call, position, id);
         if (least === null || least.exceeds(change)) least = change;
         if (change.exceeds(most)) most = change;
     }
-    if (id === null) return new Reach(null, null, changeNone, changeNone);
-    return new Reach(rows.expressions.at(id).type, origin(rows, id), least ?? changeNone, most);
+    if (id === null) return new Reach(null, null, influenceNone, influenceNone);
+    return new Reach(rows.expressions.at(id).type, origin(rows, id), least ?? influenceNone, most);
 }
 
 function receiverReach(context: Context, rows: TypedRows, calls: List<DeclaredCall>, id: ExpressionId): Reach {
@@ -72,8 +72,8 @@ function receiverReach(context: Context, rows: TypedRows, calls: List<DeclaredCa
         if (access !== null && access.mutable()) some = true;
         else every = false;
     }
-    const most = some ? changeWhole : changeNone;
-    return new Reach(rows.expressions.at(id).type, origin(rows, id), every ? most : changeNone, most);
+    const most = some ? influenceWhole : influenceNone;
+    return new Reach(rows.expressions.at(id).type, origin(rows, id), every ? most : influenceNone, most);
 }
 
 // The effects of all candidates of a call in a loop. The receiver comes first.
@@ -89,13 +89,15 @@ export function note(context: mut<Context>, rows: TypedRows, inputs: Solution, c
     for (let i: uint32 = 0; i < inputs.invocation.count(); i += 1) appendRow(list, reach(context, rows, calls, i, inputs.value(i)));
     const site = context.bindings.syntax().span(inputs.invocation.call);
     const requirement = selected.receiver === null ? null : selected.receiver.requirement;
-    context.choices.note(inputs.invocation.node, site, new Outcome(selected.declaration, requirement === null ? null : requirement.signature, move(list), returns, stops));
+    const signature = requirement === null ? null : requirement.signature;
+    context.choices.note(inputs.invocation.node, site, new Outcome(selected.declaration, signature, move(list), returns, stops));
 }
 
-function apply(context: mut<Context>, rows: mut<TypedRows>, id: ExpressionId, change: Change, site: Span, reports: mut<Reports>): void {
+function apply(context: mut<Context>, rows: mut<TypedRows>, id: ExpressionId, change: Influence, reports: mut<Reports>): void {
+    const site = context.bindings.syntax().span(rows.expressions.at(id).node);
     const place = storage(rows, id);
-    if (change.same(changeWhole)) context.flow.exclusive(rows, place, site, reports);
-    else if (change.same(changeInside)) context.flow.contents(rows, place, site, reports);
+    if (change.same(influenceWhole)) context.flow.exclusive(rows, place, site, reports);
+    else if (change.same(influenceInside)) context.flow.contents(rows, place, site, reports);
 }
 
 // Replaces what the call has done to the facts since the mark by what this run asks for.
@@ -103,11 +105,10 @@ export function bound(context: mut<Context>, rows: mut<TypedRows>, node: NodeId,
     reports: mut<Reports>): void {
     const choice = context.choices.find(node);
     if (choice === null) return;
-    const site = context.bindings.syntax().span(node);
     context.flow.facts.undo(mark);
     for (let i: uint32 = 0; i < call.count; i += 1) {
         const id = rows.argument(call.first, i);
         const change = context.choices.change(choice, i);
-        apply(context, rows, id, change, site, reports);
+        apply(context, rows, id, change, reports);
     }
 }

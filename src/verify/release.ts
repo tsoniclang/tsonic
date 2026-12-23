@@ -77,7 +77,7 @@ function lossAt(records: Records, subject: SubjectId, call: Request): Loss {
     const own = records.returns.of(slot) !== null;
     const filler = own || records.body.rows.slots.at(slot).name !== null ? null : records.scopes.filler(slot);
     const site = call.site(records);
-    const filled = filler === null ? site : records.span(filler);
+    const filled = filler === null ? site : records.evidence.filled(records.body.rows.operations.at(filler).origin);
     return new Loss(call.normal() ? filled : site, records.source(subject, filled));
 }
 

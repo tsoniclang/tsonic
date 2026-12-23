@@ -19,29 +19,29 @@ import type { TypedRows } from "./body.js";
 import { Tested, type TypedExpression } from "./expressions.js";
 
 // What a call does to the fact of a place.
-class Change implements ImplicitlyCopyable {
+class Influence implements ImplicitlyCopyable {
     private readonly label: string;
 
     constructor(label: string) { this.label = label; }
-    same(other: Change): boolean { return this.label === other.label; }
-    exceeds(other: Change): boolean { return !this.same(other) && (this.label === "whole" || other.label === "none"); }
+    same(other: Influence): boolean { return this.label === other.label; }
+    exceeds(other: Influence): boolean { return !this.same(other) && (this.label === "whole" || other.label === "none"); }
 }
 
-export type { Change };
-export const changeNone = new Change("none");
+export type { Influence };
+export const influenceNone = new Influence("none");
 // The place keeps its arm.
-export const changeInside = new Change("inside");
-export const changeWhole = new Change("whole");
+export const influenceInside = new Influence("inside");
+export const influenceWhole = new Influence("whole");
 
 // One input of a call, over all applicable candidates.
 export class Reach implements ImplicitlyCopyable {
     readonly type: TypeId | null;
     // The place whose fact gives the type.
     readonly place: RegionId | null;
-    readonly least: Change;
-    readonly most: Change;
+    readonly least: Influence;
+    readonly most: Influence;
 
-    constructor(type: TypeId | null, place: RegionId | null, least: Change, most: Change) {
+    constructor(type: TypeId | null, place: RegionId | null, least: Influence, most: Influence) {
         this.type = type;
         this.place = place;
         this.least = least;
@@ -76,7 +76,7 @@ export class Outcome {
         return this.selected.same(other.selected) && left.same(right);
     }
 
-    change(input: uint32, low: boolean): Change {
+    change(input: uint32, low: boolean): Influence {
         const reach = rowAt(this.inputs, input);
         return low ? reach.most : reach.least;
     }
@@ -114,11 +114,11 @@ class Choice {
     }
 
     // The low bound takes the candidates of both runs.
-    change(input: uint32, low: boolean): Change {
+    change(input: uint32, low: boolean): Influence {
         const high: borrow<Outcome | null> = this.high;
         const now: borrow<Outcome | null> = this.now;
         if (high === null && now === null) throw new Error("Missing outcome of a choice");
-        if (high === null) return now === null ? changeNone : now.change(input, low);
+        if (high === null) return now === null ? influenceNone : now.change(input, low);
         if (now === null) return high.change(input, low);
         const first = high.change(input, low);
         const second = now.change(input, low);
@@ -237,7 +237,7 @@ export class Choices {
         return false;
     }
 
-    change(position: uint32, input: uint32): Change { return rowAt(this.rows, position).change(input, this.low(position)); }
+    change(position: uint32, input: uint32): Influence { return rowAt(this.rows, position).change(input, this.low(position)); }
     // Whether the path ends at the call.
     ends(position: uint32): boolean { return rowAt(this.rows, position).ends(this.low(position)); }
 

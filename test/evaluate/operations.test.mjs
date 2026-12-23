@@ -200,7 +200,7 @@ test("unions: widening, tests, payloads and narrower unions", () => {
         const it = code.local(large), loan = code.temporary(int32, "change");
         code.write([it], code.widen(code.temporary(large), int32, { constant: program.number(4) }));
         code.lend(loan, [it, arm(int32)]);
-        code.write([loan, target(int32)], code.compute(code.temporary(int32), "Add", [it, arm(int32)], 6));
+        code.write([loan, target(int32)], code.compute(code.temporary(int32), "Add", [loan, target(int32)], 6));
         return [it];
     })[0], 10);
     const last = make();
