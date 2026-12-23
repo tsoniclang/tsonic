@@ -29,8 +29,8 @@ A program uses a library of a platform that has no Tsonic source. The target rea
             identity       the installed library: place, version, content; and the native module
             declarations   list of (id, native name, Tsonic text), members inside their class
             facts          list of (id, subject, fact)
-            links          list of (id, link)
-            omitted        list of (id or name, reason)
+            links          list of (id, link), for the backend only
+            omitted        list of (id, name, what is known of the inputs, reason)
 
 - Members have ids of their own, inside the entry of their class. If one native function becomes several forms, for example `f()` and `f(x)` for an optional input, each form has its own id that names the form.
 - An **id** is made by the target from the native identity: library, module, owner, name and native signature. It does not depend on what else is described. The compiler compares ids and does not read them.
@@ -68,8 +68,8 @@ A test compares the selected with the full description: the same program has the
 | signatures | receiver and access of each input | text |
 | signatures | what a result depends on, and by which path | text: origins |
 | signatures | **where a loan can go**: only this call, the result, another input, a place that stays | fact `escapes` |
-| signatures | overloads, and which exact native function each one is | text, link |
-| signatures | can an interface be a value or only a bound; which function supplies each requirement | text of the whole interface, fact `satisfies` with a link for each requirement |
+| signatures | overloads, and which exact native function each one is | text; the id of each |
+| signatures | can an interface be a value or only a bound; which function supplies each requirement | text of the whole interface, fact `satisfies` with the id of the supplier for each requirement |
 | typing | what has changed after success and after an error | fact `writes` |
 | typing | can it end normally | fact `ends` |
 | typing | can it be used as a function value; which condition has to be acknowledged | fact `requires` |
@@ -103,7 +103,7 @@ A test compares the selected with the full description: the same program has the
 | `reenters` | `no`, `yes` | yes |
 | `sendable`, `shareable` | `no`, `yes`, `if` with type parameters | no |
 | `uses` of a type parameter | can release, can keep, can call its operations | all |
-| `provided` | a requirement has a default, with its link | no |
+| `provided` | a requirement has a default | no |
 | `open` | a class of the program can implement the interface | no |
 
 **To be stated.** There is no value that is safe for all. Without a statement the declaration is left out.
