@@ -130,7 +130,7 @@ There is no fifth case, and no list of replacements in a configuration file.
 | N1 | A path starts with `./` or `../` and ends with `.ts` or `.js`. Both endings mean the module `.ts`, and both give the same module. `.ts` is the form in our own code. |
 | N2 | A path stays inside its package. |
 | N3 | A module of the language is found by `names/standard` and is never asked for. |
-| N4 | Every other text is a library name, in the spelling of the platform. It is passed on unchanged. |
+| N4 | Every other text is a library name. It is passed on unchanged. A target accepts every form that is natural on its platform and decides alone what it means: `"fs"` and `"@scope/name/part"` on JavaScript, `"System.IO"` on .NET, `"std.os.path"` on Mojo, `"std::fs"` on Rust. No form is prescribed or forbidden by the compiler. |
 | N5 | `import { a }`, `import { a as b }`, `import type`, `export { a } from` and `import * as n` work for paths and for library names. |
 | N6 | `import * as n` makes `n` a name for a module, not a value. It can stand only before a point: `n.read()`, `n.File`. It has no type and cannot be passed on (BODY05). It costs nothing when the program runs. |
 | N7 | An import of a Tsonic module runs nothing. `import "x"` does not exist. |
@@ -265,8 +265,9 @@ What stays in a backend: its options, reading its libraries, the runtime, what i
 
 Also decided on 2026-12-23: the settings are in `tsonic.json`; Tsonic packages come from the package manager of each platform; an npm package can be imported directly, and what it does while it is loaded is outside the promises of the language ([part 14](14-descriptions.md), section 12); our own modules are named `tsonic/…`; a closed type for unknown values ([part 15](15-iteration-and-async.md), section 6).
 
-**To decide:**
-1. On JavaScript, whether `"fs"` without a prefix is Node's own complete module.
+A target accepts every form of name that is natural on its platform (N4), so `"fs"` on JavaScript is Node's own module.
+
+**To decide:** whether the standard library is in the repository `tsonic`, as proposed in [part 16](16-standard-library.md).
 
 ## 11. Changes to the specification
 
