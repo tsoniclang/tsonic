@@ -10,12 +10,10 @@ import type { Syntax } from "../syntax/tree.js";
 export class CaptureUse implements ImplicitlyCopyable {
     readonly occurrence: NodeId;
     readonly root: NodeId;
-    readonly through: NodeId | null;
 
-    constructor(occurrence: NodeId, root: NodeId, through: NodeId | null) {
+    constructor(occurrence: NodeId, root: NodeId) {
         this.occurrence = occurrence;
         this.root = root;
-        this.through = through;
     }
 }
 
@@ -41,7 +39,6 @@ export class Captures {
 
     record(this: mut<Captures>, syntax: Syntax, arrows: NodeList, occurrence: NodeId,
         root: NodeId, reports: mut<Reports>): boolean {
-        let through: NodeId | null = null;
         for (let depth = arrows.count(); depth > 0; depth -= 1) {
             const arrow = arrows.at(depth - 1);
             if (root.position >= arrow.position && root.position < syntax.subtreeEnd(arrow)) break;
@@ -49,8 +46,7 @@ export class Captures {
             const next = rowCount(this.rows);
             const slot = this.slots.insert(arrow.position, 0, next);
             if (slot === null) appendRow(this.rows, createList<CaptureUse>());
-            appendRow(editRow(this.rows, slot ?? next), new CaptureUse(occurrence, root, through));
-            through = arrow;
+            appendRow(editRow(this.rows, slot ?? next), new CaptureUse(occurrence, root));
         }
         return true;
     }

@@ -57,7 +57,7 @@ export function pinParent(frame: mut<Frame>, rows: TypedRows, node: NodeId, dest
 }
 
 // Keep the selected parts before the index. Later indices do not yet have snapshots.
-export function arrayPath(rows: TypedRows, segments: mut<Arena<Segment>>, prefix: IdList<TypedExpression>,
+export function arrayPath(segments: mut<Arena<Segment>>, prefix: IdList<TypedExpression>,
     base: ExpressionId): Segment {
     let path = new Segment(base, null);
     for (let i = prefix.count(); i > 0; i -= 1) {

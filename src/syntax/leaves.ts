@@ -58,7 +58,6 @@ class Modifier implements ImplicitlyCopyable {
     readonly label: NodeKind;
 
     constructor(label: NodeKind) { this.label = label; }
-    same(other: Modifier): boolean { return this.label === other.label; }
 }
 
 export type { Modifier };

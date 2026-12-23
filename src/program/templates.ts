@@ -26,7 +26,6 @@ import { Expansion, Shared } from "./instantiate.js";
 import { Facts, Pending } from "./pending.js";
 import { generic, written } from "./translation.js";
 
-
 class ProofWork {
     operands: Requests;
     pending: Pending;
@@ -238,7 +237,6 @@ export class Templates {
             && !reports.hasErrors();
     }
 
-    count(): uint32 { return this.groups.count(); }
     proof(position: uint32): borrow<Proof, this> { return this.groups.at(new Id<Proof>(position)); }
 
     at(id: DeclarationId): borrow<Proof, this> {

@@ -256,7 +256,7 @@ class Spine {
             const row = rows.expressions.at(value);
             if (is<Faulty>(row.meaning)) return value;
             const type = row.type;
-            const id = rows.expression(task.node, type, new Required(task.operation, task.first, value));
+            const id = rows.expression(task.node, type, new Required(task.first, value));
             recall(context, rows, task.node, id);
             return id;
         }

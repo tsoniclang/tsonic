@@ -162,7 +162,7 @@ export function scheduleIndices(frame: Frame, rows: TypedRows, segments: mut<Are
                 const kind = frame.targets.kind(rows.expressions.at(op.base).type);
                 if (needsPin(rows, op.index) || lengthVaries(kind) || hasEntries(kind)) {
                     const site = leaves.count() === 0 ? row.node : rows.expressions.at(leaves.at(0)).node;
-                    pin = new ArrayPin(site, arrayPath(rows, segments, leaves, op.base));
+                    pin = new ArrayPin(site, arrayPath(segments, leaves, op.base));
                 }
                 appendRow<Task>(tasks, new IndexInput(current, op, pin));
                 current = op.base;

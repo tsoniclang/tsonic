@@ -1,5 +1,4 @@
 import type { PatternText } from "../patterns/pattern.js";
-import type { CoreDeclaration } from "../names/core.js";
 import type { Id } from "../base/id.js";
 import type { RegionId } from "../flow/regions.js";
 import type { DeclarationId } from "../names/declaration.js";
@@ -29,12 +28,10 @@ export class ModuleRead implements ImplicitlyCopyable {
 
 // The operand is checked in place and runs only as a private request.
 export class Required implements ImplicitlyCopyable {
-    readonly operation: CoreDeclaration;
     readonly first: uint32;
     readonly operand: ExpressionId;
 
-    constructor(operation: CoreDeclaration, first: uint32, operand: ExpressionId) {
-        this.operation = operation;
+    constructor(first: uint32, operand: ExpressionId) {
         this.first = first;
         this.operand = operand;
     }

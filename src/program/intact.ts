@@ -101,7 +101,6 @@ export class Intact {
         }
     }
 
-    header(id: DeclarationId): boolean { return this.levels.at(id.position) < wrongHeader; }
     // The declaration, and everything that its code can reach.
     whole(id: DeclarationId): boolean { return this.levels.at(id.position) === 0; }
     body(id: DeclarationId): boolean { return this.blocked.at(id.position) === 0; }

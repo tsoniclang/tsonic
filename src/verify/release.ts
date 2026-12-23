@@ -115,12 +115,10 @@ function single(records: mut<Records>, held: Holdings, subject: SubjectId, call:
 
 // The fields of an unfinished object in order of declaration, and the state of each one.
 class Fields {
-    readonly object: SubjectId;
     subjects: IdList<Subject>;
     states: IdList<State>;
 
-    constructor(object: SubjectId) {
-        this.object = object;
+    constructor() {
         this.subjects = new IdList<Subject>();
         this.states = new IdList<State>();
     }
@@ -143,7 +141,7 @@ class Fields {
 }
 
 function fieldsOf(records: mut<Records>, held: Holdings, object: SubjectId): Fields {
-    let fields = new Fields(object);
+    let fields = new Fields();
     const count = records.subjects.fieldCount(object);
     for (let position: uint32 = 0; position < count; position += 1) {
         const field = records.subjects.field(object, position);

@@ -101,8 +101,6 @@ test("completed declarations expose callable, class, field, hook and inferred co
     const signature = result.at(fn)?.callable();
     assert.ok(signature);
     assert.equal(typeName(result.types().kind(signature)), "Callable");
-    assert.equal(result.domain(fn), result.types().domain(signature));
-    assert.equal(result.domain(field), null);
 });
 
 test("one declaration advances through two constant requests without accepting an earlier answer again", () => {

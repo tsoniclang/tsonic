@@ -9,7 +9,7 @@ import { Identifier } from "../syntax/production.js";
 import type { Syntax } from "../syntax/tree.js";
 import { Captures } from "./captures.js";
 import type { CoreDeclaration } from "./core.js";
-import { Scopes, spelling, type Declaration, type DeclarationId } from "./declaration.js";
+import { spelling, type Declaration, type DeclarationId } from "./declaration.js";
 import { Inputs } from "./inputs.js";
 import { Operators } from "./members.js";
 import type { ValueBinding } from "./symbol.js";
@@ -30,7 +30,6 @@ export function variableName(syntax: Syntax, node: NodeId): boolean {
 
 // What the names of the program lead to. Only this outlives the walk of the resolver.
 export class Resolution {
-    scopes: Scopes;
     owners: Table<Node, DeclarationId | null>;
     inputs: Inputs;
     values: Table<Node, ValueBinding | null>;
@@ -44,7 +43,6 @@ export class Resolution {
     indexed: NodeId | null;
 
     constructor(syntax: Syntax) {
-        this.scopes = new Scopes(syntax);
         this.owners = new Table<Node, DeclarationId | null>();
         this.inputs = new Inputs();
         this.values = new Table<Node, ValueBinding | null>();

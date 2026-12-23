@@ -52,7 +52,6 @@ export class Circles {
         }
     }
 
-    count(): uint32 { return this.found; }
     // Null if no edge leads back to the node.
     of(node: uint32): uint32 | null {
         const group = this.groups.at(node);

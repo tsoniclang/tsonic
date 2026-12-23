@@ -26,12 +26,10 @@ export type Signature = TypeId | NodeId | ResultMissing | null;
 export class WrittenPart implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly access: PassingMode;
-    readonly node: NodeId;
 
-    constructor(type: TypeId, access: PassingMode, node: NodeId) {
+    constructor(type: TypeId, access: PassingMode) {
         this.type = type;
         this.access = access;
-        this.node = node;
     }
 }
 
@@ -50,7 +48,7 @@ export function written(context: Context, node: NodeId, position: uint32): Writt
         const annotation = data.annotation.of(node);
         const type = context.headers.typeAt(annotation);
         if (type === null) throw new Error("Missing type of an annotation");
-        return new WrittenPart(type, new PassingMode(context.headers.loanAccess(annotation)), annotation);
+        return new WrittenPart(type, new PassingMode(context.headers.loanAccess(annotation)));
     }
     const site = syntax.child(node, data.parameters.first + position);
     const parameter = syntax.production(site);
@@ -58,7 +56,7 @@ export function written(context: Context, node: NodeId, position: uint32): Writt
     if (parameter.annotation === null) return null;
     const type = context.headers.typeAt(site);
     if (type === null) throw new Error("Missing type of a parameter");
-    return new WrittenPart(type, context.headers.parameterAccess(syntax, site), site);
+    return new WrittenPart(type, context.headers.parameterAccess(syntax, site));
 }
 
 export function complete(context: Context, node: NodeId): boolean {

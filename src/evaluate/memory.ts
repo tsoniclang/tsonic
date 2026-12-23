@@ -41,13 +41,11 @@ class Open implements ImplicitlyCopyable {
 
 class Element implements ImplicitlyCopyable {
     readonly position: uint32;
-    readonly cell: uint32;
     // One more than the element that was written before, or zero.
     readonly before: uint32;
 
-    constructor(position: uint32, cell: uint32, before: uint32) {
+    constructor(position: uint32, before: uint32) {
         this.position = position;
-        this.cell = cell;
         this.before = before;
     }
 }
@@ -187,7 +185,7 @@ export class Memory {
         const place = rowCount(this.cells);
         const list = row.elements;
         this.written.insert(object.position, position, place);
-        appendRow(this.elements, new Element(position, place, this.last.at(list)));
+        appendRow(this.elements, new Element(position, this.last.at(list)));
         this.last.replace(list, rowCount(this.elements));
         appendRow(this.cells, value);
     }

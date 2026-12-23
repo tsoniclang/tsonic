@@ -25,8 +25,6 @@ export class Sequences {
         this.signatures = new PairIndex();
     }
 
-    lookup(prefix: uint32, type: TypeId): uint32 | null { return this.prefixes.lookup(prefix, type.position); }
-
     extend(this: mut<Sequences>, prefix: uint32, type: TypeId): uint32 {
         const next = this.prefixes.count() + 1;
         return this.prefixes.insert(prefix, type.position, next) ?? next;

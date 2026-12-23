@@ -168,7 +168,7 @@ function select(syntax: Syntax, heads: Heads, edge: Edge, available: Targets | n
             spelling(syntax, edge.requested), name === null ? null : syntax.span(name)));
         return null;
     }
-    return new NamedLink(source, available.type, edge.typeOnly ? null : available.value);
+    return new NamedLink(available.type, edge.typeOnly ? null : available.value);
 }
 
 // The meaning of both, or null if they are different declarations. One of them can offer the type only.
@@ -189,8 +189,6 @@ export class Links {
     private imports: PairIndex;
     private exports: PairIndex;
     private groups: List<Group>;
-    private sites: PairIndex;
-    private resolved: List<NamedLink>;
     // The names that lists export, and the functions behind them by their first declaration.
     private lists: IdList<Group>;
     private passed: PairIndex;
@@ -203,8 +201,6 @@ export class Links {
         this.imports = new PairIndex();
         this.exports = new PairIndex();
         this.groups = createList<Group>();
-        this.sites = new PairIndex();
-        this.resolved = createList<NamedLink>();
         this.lists = new IdList<Group>();
         this.passed = new PairIndex();
         this.indexed = null;
@@ -307,8 +303,6 @@ export class Links {
                 continue;
             }
             editRow(this.groups, position).advance(null);
-            this.sites.insert(edge.node.position, 0, rowCount(this.resolved));
-            appendRow(this.resolved, link);
             if (this.indexed === null && heads.isIndexed(link.type)) this.indexed = edge.requested;
         }
         return true;
@@ -317,7 +311,7 @@ export class Links {
     private follow(syntax: Syntax, heads: Heads, edge: Edge, target: uint32 | null, reports: mut<Reports>): NamedLink | null {
         const source = edge.source;
         if (source === null) return null;
-        if (edge.whole) return new NamedLink(source, null, new NamespaceValue(edge.bound, source, edge.typeOnly));
+        if (edge.whole) return new NamedLink(null, new NamespaceValue(edge.bound, source, edge.typeOnly));
         if (target !== null) {
             const group = rowAt(this.groups, target);
             if (group.failed()) return null;
@@ -339,11 +333,6 @@ export class Links {
         const finding = ambientFinding(match, syntax.span(edge.requested), name);
         if (finding !== null) reports.report(move(finding));
         return null;
-    }
-
-    link(node: NodeId): NamedLink | null {
-        const index = this.sites.lookup(node.position, 0);
-        return index === null ? null : rowAt(this.resolved, index);
     }
 
     broken(name: NameId, external: boolean): boolean {

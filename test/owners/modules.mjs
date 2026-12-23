@@ -17,7 +17,7 @@ export const modules = {
     "source/items.ts": "Items",
     "base/id.ts": "Id",
     "base/id-list.ts": "IdList",
-    "names/declaration.ts": "Declaration Scope DeclarationId ScopeId exported nameId spelling definitionName",
+    "names/declaration.ts": "Declaration DeclarationId exported nameId spelling definitionName",
     "names/inputs.ts": "parameters headOf",
     "names/locals.ts": "bodyOf",
     "syntax/production.ts": "Module Identifier",

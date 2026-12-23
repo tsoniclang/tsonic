@@ -55,12 +55,12 @@ class Known implements ImplicitlyCopyable {
     }
 }
 
-// The steps of the calls and of the array literals in one expression.
 // The function that is called has no meaning, so it can be one that never gives control back.
 function doubt(context: mut<Context>, rows: mut<TypedRows>): void {
     context.flow.doubt(rows, context.headers.types().existingPrimitive(kindNever));
 }
 
+// The steps of the calls and of the array literals in one expression.
 export class Calls {
     stack: Stack;
     // The call that may take a lock.
@@ -120,7 +120,7 @@ export class Calls {
             }
             if (is<CoreDeclaration>(name) && name.isComptimeOperation()) {
                 if (invocation.arity(syntax, callee, 1, reports)) {
-                    this.stack.push(new Require(invocation.node, name, rows.expressions.count()));
+                    this.stack.push(new Require(invocation.node, rows.expressions.count()));
                     this.stack.push(new Request(invocation.argument(syntax, 0), invocation.expected, invocation.checked,false));
                 } else this.stack.results.append(faulty(context, rows, invocation.node));
                 return;

@@ -106,7 +106,6 @@ export class Regions {
         this.rest = new Uint32Vector(0xffff_ffff);
     }
 
-    count(): uint32 { return this.rows.count(); }
     at(id: RegionId): Region { return this.rows.at(id); }
     firstBelow(id: RegionId): RegionId | null { return listed(this.below.at(id.position)); }
     next(id: RegionId): RegionId | null { return listed(this.rest.at(id.position)); }

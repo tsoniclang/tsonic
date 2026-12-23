@@ -154,13 +154,11 @@ export class Targets implements ImplicitlyCopyable {
 }
 
 export class NamedLink implements ImplicitlyCopyable {
-    readonly module: Id<SyntaxFile>;
     readonly type: TypeTarget | null;
     readonly value: ValueBinding | null;
 
-    constructor(module: Id<SyntaxFile>, type: TypeTarget | null, value: ValueBinding | null) {
+    constructor(type: TypeTarget | null, value: ValueBinding | null) {
         if (type === null && value === null) throw new Error("Empty named binding");
-        this.module = module;
         this.type = type;
         this.value = value;
     }

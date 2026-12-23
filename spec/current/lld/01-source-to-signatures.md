@@ -11,7 +11,7 @@ A project can contain files that no root reaches. Check the inventory first. The
 | Admission | Source records, roots, package routes, descriptions, statements and limits | The admitted rows (`Admitted`), an input issue or the first refusal |
 | `Discovery.close` | Admitted project, selected roots, module paths and reports | Ordered `Syntax` and the edges in the closure, or refusal |
 | `parseModule` | One owned `UnitSource` and reports | A `ParsedFile` with its cursor and completeness bit, or refusal |
-| `bindProject` | Owned syntax, closure and reports | `Bindings` with declarations, scopes, links and resolved references |
+| `bindProject` | Owned syntax, closure and reports | `Bindings` with declarations and resolved references |
 | `resolveHeaders` | Bindings and reports | `Headers` with interned types, header tasks, claims and checked signatures |
 | Finish pending headers | Ready prerequisite and its typed constant value, or a failed prerequisite | Completed header or a recorded failure, with dependants made ready |
 

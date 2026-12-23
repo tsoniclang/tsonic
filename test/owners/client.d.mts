@@ -172,8 +172,6 @@ export class Bindings {
     declarationAt(position: uint32): DeclarationId;
     expressionValue(owner: DeclarationId, node: NodeId): ValueBinding | null;
     definition(id: DeclarationId): NodeId;
-    scopeOf(block: NodeId): ScopeId;
-    scopeCount(): uint32;
     ownerOf(node: NodeId): DeclarationId | null;
     value(node: NodeId): ValueBinding | null;
     nameNode(id: DeclarationId): NodeId;
@@ -233,7 +231,6 @@ export class Family {
 }
 export class Fault {
     private constructor(); private readonly brand: void;
-    same(other: Fault): boolean;
 }
 export class Finding {
     private constructor(); private readonly brand: void;
@@ -370,10 +367,6 @@ export class Scanner {
     lineBefore(): boolean;
 }
 export class StepId {
-    private constructor(); private readonly brand: void;
-    readonly position: uint32;
-}
-export class ScopeId {
     private constructor(); private readonly brand: void;
     readonly position: uint32;
 }

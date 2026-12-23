@@ -99,7 +99,7 @@ export class Resolver {
         }
         const slot = operatorKey(spelling(syntax, row.name));
         if (slot === null) return this.reports.report(Finding.plain(issueOP01, syntax.span(row.name), syntax.span(site)));
-        this.rows.operators.register(this.declared.heads, owner, method, slot, table.id);
+        this.rows.operators.register(this.declared.heads, owner, method, slot);
         return true;
     }
 
@@ -546,7 +546,6 @@ export class Resolver {
                 this.rows.decorators.append(null);
                 this.next += 1;
             }
-            this.rows.scopes.visit(this.syntax, site, this.next);
             this.rows.owners.append(owner);
             this.rows.inputs.types.append(null);
             this.rows.values.append(null);

@@ -175,12 +175,6 @@ export class Needs {
     push(work: mut<List<Step>>): void {
         for (let i = rowCount(this.found); i > 0; i -= 1) appendRow<Step>(work, rowAt(this.found, i - 1));
     }
-
-    // Whether a test here waits for a value.
-    waits(): boolean {
-        for (let i: uint32 = 0; i < rowCount(this.found); i += 1) if (is<Useful | Question>(rowAt(this.found, i))) return true;
-        return false;
-    }
 }
 
 // Finds the code that checked rows can run.
