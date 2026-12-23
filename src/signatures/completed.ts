@@ -35,6 +35,9 @@ export class Headers {
         this.formation.substitutions.rewind(mark);
     }
 
+    module(id: DeclarationId): uint32 | null { return this.declarations.module(id); }
+    answer(this: mut<Headers>, id: DeclarationId, term: TypeId): void { this.declarations.answer(id, term); }
+
     term(id: DeclarationId): TypeId | null { return this.declarations.term(id); }
 
     annotationMark(): uint32 { return this.formation.mark(); }

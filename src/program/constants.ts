@@ -1,0 +1,211 @@
+import { PairIndex } from "../base/pair-index.js";
+import { ScalarConstant } from "../core/constant.js";
+import { issueCONST03 } from "../diagnostics/codes.js";
+import { chargeDependency } from "../diagnostics/dimensions.js";
+import { Finding } from "../diagnostics/finding.js";
+import type { Reports } from "../diagnostics/reports.js";
+import { codeOf } from "../evaluate/frame.js";
+import { Machine } from "../evaluate/machine.js";
+import { Escaped, NeededConstant, NeededInstance, Produced, Prohibited, Refused, Trail } from "../evaluate/outcome.js";
+import { constantOf } from "../evaluate/result.js";
+import { run } from "../evaluate/run.js";
+import type { Bindings } from "../names/scopes.js";
+import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "../platform/list.js";
+import type { Headers } from "../signatures/completed.js";
+import type { Span } from "../source/span.js";
+import { ModuleConstant } from "../syntax/declaration.js";
+import type { NodeId } from "../syntax/node.js";
+import { kindBoolean } from "../types/domains.js";
+import type { Bodies } from "./bodies.js";
+import { Demand } from "./demand.js";
+import { Evaluation } from "./evaluation.js";
+import type { Initializers } from "./initializers.js";
+import { type Evaluations, failure } from "./outcomes.js";
+import { ProgramRows } from "./program.js";
+import { Values, Writer } from "./values.js";
+
+class Running {
+    readonly position: uint32;
+    machine: Machine;
+
+    constructor(position: uint32) {
+        this.position = position;
+        this.machine = new Machine();
+    }
+}
+
+function current(machine: Machine, source: Evaluation): NodeId {
+    const id = machine.current;
+    if (id === null) throw new Error("Expected a suspended read");
+    const code = codeOf(source, machine.frame().code);
+    return code.body.rows.operations.at(id).origin.node;
+}
+
+// A suspended machine owns its frames. No borrow of code, a type or a value survives a call of run.
+class Execution {
+    private readonly bindings: borrow<Bindings, bindings>;
+    private readonly requests: borrow<Initializers, requests>;
+    private rows: ProgramRows;
+    private results: Values;
+    private failed: PairIndex;
+    private active: PairIndex;
+    private work: List<Running>;
+
+    constructor(bindings: Bindings, requests: Initializers, rows: owned<ProgramRows>) {
+        this.bindings = bindings;
+        this.requests = requests;
+        this.results = new Values(rows.constants.count());
+        this.rows = move(rows);
+        this.failed = new PairIndex();
+        this.active = new PairIndex();
+        this.work = createList<Running>();
+    }
+
+    // A previous request for a header input already paid for its evaluation.
+    private previous(this: mut<Execution>, headers: Headers): void {
+        for (let i: uint32 = 0; i < this.requests.count(); i += 1) {
+            const term = headers.term(this.requests.at(i));
+            if (term === null) continue;
+            const type = headers.types().staticDomain(term);
+            if (type === null) throw new Error("Missing domain of a header input");
+            const row = new ScalarConstant(type, headers.types().staticValue(term));
+            const id = this.rows.constants.add(row);
+            this.results.ready.insert(i, 0, id.position);
+        }
+    }
+
+    private name(position: uint32): Span {
+        const site = this.bindings.nameNode(this.requests.at(position));
+        return this.bindings.syntax().span(site);
+    }
+
+    // Gather the suspended calls only on failure. The machine stores a trail from the innermost operation out.
+    private trace(this: mut<Execution>, headers: Headers, from: uint32, trail: mut<Trail>, reports: mut<Reports>): boolean {
+        for (let i = rowCount(this.work); i > from; i -= 1) {
+            let parent = editRow(this.work, i - 1);
+            const owner = this.requests.at(parent.position);
+            const site = this.bindings.syntax().span(this.bindings.nameNode(owner));
+            if (!reports.admitWork(chargeDependency, parent.machine.depth(), site)) return false;
+            const input = new Evaluation(this.rows, headers.types(), this.requests.root(owner), this.results.ready);
+            const id = parent.machine.keepTrail(input);
+            const path = parent.machine.trail(id);
+            for (let j: uint32 = 0; j < path.count(); j += 1) trail.add(path.at(j));
+        }
+        return true;
+    }
+
+    private start(this: mut<Execution>, headers: Headers, position: uint32, site: NodeId, reports: mut<Reports>): boolean {
+        if (this.failed.lookup(position, 0) !== null) return false;
+        if (!reports.admitWork(chargeDependency, 1, this.bindings.syntax().span(site))) return false;
+        const prior = this.active.insert(position, 0, rowCount(this.work));
+        if (prior !== null) {
+            const primary = this.name(rowAt(this.work, 0).position);
+            let trail = new Trail();
+            if (!this.trace(headers, prior, trail, reports)) return false;
+            reports.report(failure(this.bindings.syntax(), primary, trail, null));
+            return false;
+        }
+        appendRow(this.work, new Running(position));
+        return true;
+    }
+
+    private discard(this: mut<Execution>, evaluations: mut<Evaluations>): void {
+        while (rowCount(this.work) !== 0) {
+            const pending = popRow(this.work);
+            for (let i = pending.machine.depth(); i > 0; i -= 1) evaluations.account.leave();
+            this.failed.insert(pending.position, 0, 0);
+            this.active.pop();
+        }
+    }
+
+    private step(this: mut<Execution>, headers: mut<Headers>, evaluations: mut<Evaluations>, reports: mut<Reports>): boolean {
+        const syntax = this.bindings.syntax();
+        const last = rowCount(this.work) - 1;
+        let active = editRow(this.work, last);
+        const position = active.position;
+        const id = this.requests.at(position);
+        const site = syntax.span(this.bindings.nameNode(id));
+        const input = new Evaluation(this.rows, headers.types(), this.requests.root(id), this.results.ready);
+        const result = run(active.machine, input, evaluations.account);
+        if (is<NeededInstance>(result)) throw new Error("Missing instance after closing initializer calls");
+        if (is<NeededConstant>(result)) {
+            const read = current(active.machine, input);
+            return this.start(headers, result.constant.position, read, reports);
+        }
+        const primary = this.name(rowAt(this.work, 0).position);
+        const done = popRow(this.work);
+        this.active.pop();
+        if (!is<Produced>(result)) {
+            if (is<Escaped>(result) && rowCount(this.work) !== 0) {
+                let trail = new Trail();
+                const here = done.machine.trail(result.trail);
+                for (let i: uint32 = 0; i < here.count(); i += 1) trail.add(here.at(i));
+                if (!this.trace(headers, 0, trail, reports)) return false;
+                reports.report(failure(this.bindings.syntax(), primary, trail, result));
+            } else evaluations.failed(syntax, site, done.machine, result, reports);
+            this.failed.insert(position, 0, 0);
+            return false;
+        }
+        if (result.type === null) {
+            reports.report(Finding.plain(issueCONST03, site, null));
+            this.failed.insert(position, 0, 0);
+            return false;
+        }
+        let output = new Writer(this.rows, headers.types());
+        const value = constantOf(done.machine.memory, output, evaluations.account, result);
+        if (is<Prohibited | Refused>(value)) {
+            const node = this.bindings.definition(id);
+            const data = syntax.production(node);
+            if (is<Prohibited>(value) && value.trail === null && is<ModuleConstant>(data)) {
+                reports.report(Finding.plain(issueCONST03, primary, syntax.span(data.value.of(node))));
+            } else evaluations.failed(syntax, site, done.machine, value, reports);
+            this.failed.insert(position, 0, 0);
+            return false;
+        }
+        this.results.ready.insert(position, 0, value.position);
+        const row = this.rows.constants.at(value);
+        if (is<ScalarConstant>(row) && (row.value.kind.numeric() || row.value.kind.same(kindBoolean))) {
+            const term = headers.editTypes().constant(row.value);
+            headers.answer(id, term);
+        }
+        return true;
+    }
+
+    finish(this: mut<Execution>, headers: mut<Headers>, evaluations: mut<Evaluations>, rows: mut<ProgramRows>,
+        reports: mut<Reports>): boolean {
+        this.previous(headers);
+        for (let i: uint32 = 0; i < this.requests.count(); i += 1) {
+            if (this.results.ready.lookup(i, 0) !== null || this.failed.lookup(i, 0) !== null) continue;
+            const name = this.bindings.nameNode(this.requests.at(i));
+            if (!this.start(headers, i, name, reports)) return false;
+            while (rowCount(this.work) !== 0) {
+                if (!this.step(headers, evaluations, reports)) this.discard(evaluations);
+                if (reports.stopped()) return false;
+            }
+        }
+        if (reports.hasErrors()) return false;
+        this.results.publish(this.bindings, headers, this.requests, this.rows, rows);
+        return true;
+    }
+}
+
+export class Constants {
+    private requests: Initializers;
+    private evaluations: Evaluations;
+
+    constructor(requests: owned<Initializers>, evaluations: owned<Evaluations>) {
+        this.requests = move(requests);
+        this.evaluations = move(evaluations);
+    }
+
+    finish(this: mut<Constants>, bindings: Bindings, headers: mut<Headers>, bodies: mut<Bodies>, rows: mut<ProgramRows>,
+        reports: mut<Reports>): boolean {
+        if (this.requests.count() === 0) return true;
+        let group = new Demand(bindings, false);
+        let code = new ProgramRows();
+        if (!this.requests.verify(headers, bodies, group, code, reports)) return false;
+        let execution = new Execution(bindings, this.requests, move(code));
+        return execution.finish(headers, this.evaluations, rows, reports);
+    }
+}

@@ -11,6 +11,19 @@ import type { Selected } from "./targets.js";
 
 export type ExpressionId = Id<TypedExpression>;
 
+// Read access lasts for the program. A known scalar also supplies a fact to subsequent checking.
+export class ModuleRead implements ImplicitlyCopyable {
+    readonly position: uint32;
+    readonly site: NodeId;
+    readonly value: Scalar | null;
+
+    constructor(position: uint32, site: NodeId, value: Scalar | null) {
+        this.position = position;
+        this.site = site;
+        this.value = value;
+    }
+}
+
 export class StaticRead implements ImplicitlyCopyable {
     readonly term: TypeId;
 
@@ -323,7 +336,7 @@ export class Faulty implements ImplicitlyCopyable {
     constructor() {}
 }
 
-export type Meaning = Scalar | string | StaticRead | Read | Building | Projection | DefaultObject | Transfer
+export type Meaning = Scalar | string | StaticRead | ModuleRead | Read | Building | Projection | DefaultObject | Transfer
     | Element | ArrayValue | FinFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Conversion | UnaryCalculation | Calculation
     | Comparison | Negation | ShortCircuit | Choice | Tested | Present | View | ErrorValue | Faulty;
 

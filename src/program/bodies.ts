@@ -55,13 +55,28 @@ export class Bodies {
         return true;
     }
 
-    // The root is a checked expression. Each subsequent request is a declaration selected by its body.
+    prove(this: mut<Bodies>, bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
+        return this.templates.prove(bindings, headers, reports);
+    }
+
+    // All request ids precede the first callee. Neither arrows nor calls can change their order.
     fragment(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, source: Source,
         rows: mut<ProgramRows>, reports: mut<Reports>): boolean {
-        const first = source.translate(headers, demand, rows.constants, reports);
-        if (first === null) return false;
-        this.pending.add(0, move(first));
-        return this.publish(headers, demand, rows, reports);
+        const arrows = demand.arrows.count();
+        const body = source.translate(headers, demand, rows.constants, reports);
+        if (body === null) return false;
+        this.pending.add(arrows, move(body));
+        return true;
+    }
+
+    verifyRequests(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, rows: mut<ProgramRows>,
+        reports: mut<Reports>): boolean {
+        this.templates.retain(true);
+        if (!this.publish(headers, demand, rows, reports) || !demand.contracts(headers, reports)) return false;
+        this.templates.retain(false);
+        this.finish(demand.bindings, headers, demand, rows, reports);
+        this.pending = new Pending();
+        return !reports.stopped() && !reports.hasErrors();
     }
 
     private publish(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, rows: mut<ProgramRows>,
@@ -74,7 +89,6 @@ export class Bodies {
 
     collect(this: mut<Bodies>, bindings: Bindings, headers: mut<Headers>, demand: mut<Demand>,
         rows: mut<ProgramRows>, reports: mut<Reports>): boolean {
-        if (!this.templates.prove(bindings, headers, reports)) return false;
         if (!this.publish(headers, demand, rows, reports)) return false;
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);
@@ -87,7 +101,7 @@ export class Bodies {
         return true;
     }
 
-    finish(this: owned<Bodies>, bindings: Bindings, headers: Headers, demand: Demand,
+    finish(this: mut<Bodies>, bindings: Bindings, headers: Headers, demand: Demand,
         rows: mut<ProgramRows>, reports: mut<Reports>): void {
         const facts = new Facts(headers, demand);
         const effects = this.pending.effects(facts, rows.constants, this.hidden, reports);

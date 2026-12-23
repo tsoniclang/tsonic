@@ -188,6 +188,8 @@ export class HeaderTasks {
         return new Headers(this.table, this.rows, this.signatures, this.conformance.evidence);
     }
 
+    number(this: mut<HeaderTasks>, id: DeclarationId, position: uint32): void { this.rows.number(id, position); }
+
     term(id: DeclarationId): TypeId | null { return this.rows.term(id); }
 
     answer(this: mut<HeaderTasks>, syntax: Syntax, id: DeclarationId, type: TypeId, term: TypeId): void {
@@ -196,6 +198,8 @@ export class HeaderTasks {
     }
 
     taskCount(): uint32 { return this.inputs.count(); }
+    argumentCount(): uint32 { return this.inputs.argumentCount(); }
+    argument(position: uint32): NeedConstant { return this.inputs.argument(position); }
     state(key: HeaderId): HeaderState { return this.inputs.state(key); }
     dependency(id: DeclarationId): HeaderId | null { return this.inputs.forDeclaration(id); }
 

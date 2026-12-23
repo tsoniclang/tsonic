@@ -5,7 +5,7 @@ import { Closure, Instance, ordinaryForm } from "../core/function.js";
 import { Origin, roleWritten } from "../core/origin.js";
 import { CallSignature, Definition, Input } from "../core/signature.js";
 import type { Verified } from "../core/verified.js";
-import { spelling } from "../names/declaration.js";
+import { spelling, type DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
 import { move, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/completed.js";
@@ -30,16 +30,19 @@ function signature(headers: Headers, type: TypeId, body: Body, rows: mut<Program
     return new CallSignature(rows.pool.run(inputs), result, mode, types.resultBindingId(type));
 }
 
-export function publish(bindings: Bindings, headers: Headers, target: Selected, code: owned<Verified>,
-    rows: mut<ProgramRows>): void {
-    const id = target.declaration;
+export function definition(bindings: Bindings, id: DeclarationId): Definition {
     const syntax = bindings.syntax();
     const site = bindings.definition(id);
     const module = new Id<ModuleKey>(syntax.fileOf(site).position);
     const name = spelling(syntax, bindings.nameNode(id));
-    const definition = new Definition(new Origin(site, roleWritten), module, name);
+    return new Definition(new Origin(site, roleWritten), module, name);
+}
+
+export function publish(bindings: Bindings, headers: Headers, target: Selected, code: owned<Verified>,
+    rows: mut<ProgramRows>): void {
+    const source = definition(bindings, target.declaration);
     const contract = signature(headers, target.header.signature, code.body, rows);
-    rows.instances.append(new Instance(definition, ordinaryForm, contract, move(code)));
+    rows.instances.append(new Instance(source, ordinaryForm, contract, move(code)));
 }
 
 // The captures are not inputs of the signature. They belong to the value.

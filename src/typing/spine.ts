@@ -2,6 +2,8 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargeCandidate, chargeExpression } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
+import { CoreDeclaration } from "../names/core.js";
+import { ModuleConstant } from "../syntax/declaration.js";
 import { ClassValue, Family, LocalValue, ParameterValue } from "../names/symbol.js";
 import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
@@ -31,6 +33,8 @@ import { Pattern } from "./patterns.js";
 import { Apply } from "./application.js";
 import { Alternatives, Arms, Joined, Method, Otherwise, Pair, Prefix, type Task, Then, Through } from "./tasks.js";
 import { instanceMember, member, SelectField } from "./members.js";
+import { domainFloat64 } from "../names/standard.js";
+import { Peers } from "./peers.js";
 import { writtenNumber } from "./literals.js";
 import { faulty, Operands, Request } from "./operands.js";
 import { binaryOperator } from "./operators.js";
@@ -41,18 +45,20 @@ class Spine {
     private checks: uint32;
     private forks: List<Arms>;
     private failing: boolean;
+    private peers: Peers;
 
     constructor() {
         this.pending = createList<Task>();
         this.results = new IdList<TypedExpression>();
         this.forks = createList<Arms>();
+        this.peers = new Peers();
         this.checks = 0;
         this.failing = false;
     }
 
     private push(this: mut<Spine>, task: Task): void { appendRow(this.pending, task); }
 
-    private pair(this: mut<Spine>, context: Context, request: Request, data: Binary): void {
+    private pair(this: mut<Spine>, context: Context, request: Request, data: Binary, reports: mut<Reports>): void {
         const types = context.headers.types();
         const syntax = context.bindings.syntax();
         const operator = binaryOperator(data.operator);
@@ -65,14 +71,16 @@ class Spine {
         }
         const shifted = operator !== null && shift(operator);
         const logical = data.operator.same(binaryLogicalAnd) || data.operator.same(binaryLogicalOr);
-        const first = writtenNumber(syntax, left);
-        const second = writtenNumber(syntax, right);
+        const first = this.peers.inspect(syntax, left, reports);
+        if (reports.stopped()) return;
+        const second = this.peers.inspect(syntax, right, reports);
+        if (reports.stopped()) return;
         const reverse = !shifted && !logical && first !== null && second === null;
         let expected: Expectation = null;
         if (operator !== null && !comparison(operator) && request.expected !== null
             && types.kind(request.expected).numeric()) expected = request.expected;
         if (!shifted && first !== null && second !== null && expected === null) {
-            expected = types.existingPrimitive(first.floating || second.floating ? kindFloat64 : kindInt32);
+            expected = types.existingPrimitive(first.same(domainFloat64) || second.same(domainFloat64) ? kindFloat64 : kindInt32);
         }
         const later = shifted ? types.existingPrimitive(kindUInt32) : expected;
         this.push(new Pair(request, data, reverse, later));
@@ -110,7 +118,7 @@ class Spine {
         const operator = binaryOperator(task.data.operator);
         let expected = task.second;
         if ((operator === null || !shift(operator)) && context.headers.types().kind(type).numeric()
-            && writtenNumber(context.bindings.syntax(), other) !== null) expected = type;
+            && this.peers.at(other) !== null) expected = type;
         this.push(new Joined(task, first));
         this.push(request.child(other, expected));
     }
@@ -135,6 +143,13 @@ class Spine {
             if (!is<Identifier>(form) || is<LocalValue | ParameterValue>(name)) {
                 this.push(new Through(invocation, callee));
                 this.push(request.child(callee, null));
+                return;
+            }
+            const scope = context.bindings.definition(context.declaration);
+            if (is<CoreDeclaration>(name) && name.isComptimeOperation() && context.arrow === null
+                && is<ModuleConstant>(syntax.production(scope))) {
+                if (invocation.arity(syntax, callee, 1, reports)) this.push(request.child(invocation.argument(syntax, 0), request.expected));
+                else this.results.append(faulty(context, rows, request.node));
                 return;
             }
             const selected = invocation.select(context, callee, reports);
@@ -232,7 +247,7 @@ class Spine {
         if (writtenNumber(syntax, node) !== null) {
             this.results.append(request.number(context, rows, reports));
         } else if (is<Binary>(data)) {
-            this.pair(context, request, data);
+            this.pair(context, request, data, reports);
         } else if (is<Unary>(data)) {
             this.push(new Prefix(request, data));
             const expected = data.operator.same(unaryLogicalNot) ? null : request.expected;

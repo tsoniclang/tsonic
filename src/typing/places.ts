@@ -3,10 +3,10 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { is, type mut } from "../platform/core.js";
 import { kindUnion } from "../types/domains.js";
-import { ownedPassing, PassingMode, type TypeId } from "../types/type-rows.js";
+import { ownedPassing, readPassing, PassingMode, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
-import { type ExpressionId, Building, DirectCall, Element, Present, Projection, View, Rights, Read, type TypedExpression, ValueCall } from "./expressions.js";
+import { type ExpressionId, Building, DirectCall, Element, ModuleRead, Present, Projection, View, Rights, Read, type TypedExpression, ValueCall } from "./expressions.js";
 
 export function refine(context: Context, rows: mut<TypedRows>, id: ExpressionId): ExpressionId {
     const type = context.flow.current(rows, id);
@@ -25,6 +25,7 @@ export function calledSignature(rows: TypedRows, call: DirectCall | ValueCall): 
 // A computed result is writable only through a mutable result loan.
 export function rights(context: Context, rows: TypedRows, value: TypedExpression): Rights {
     const meaning = value.meaning;
+    if (is<ModuleRead>(meaning)) return new Rights(meaning.site, readPassing, false, false);
     if (is<Read>(meaning)) {
         const local = rows.locals.at(meaning.local);
         return new Rights(local.site, local.content, local.mutable, local.content.owned());
@@ -47,6 +48,10 @@ export function writable(context: Context, rows: TypedRows, left: TypedExpressio
     const selected = left.meaning;
     const place = is<View>(selected) ? rows.expressions.at(selected.base).meaning : selected;
     const site = syntax.span(left.node);
+    if (is<ModuleRead>(place)) {
+        reports.report(Finding.plain(issueLOCAL02, site, syntax.span(place.site)));
+        return false;
+    }
     if (is<Read>(place)) {
         const self = rows.locals.self();
         if (self === null || !self.same(place.local)) {

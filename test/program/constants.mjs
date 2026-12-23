@@ -1,0 +1,96 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+export function checkConstants(client, check, accepted) {
+    test("module initializers share a single private helper and retain only the values", () => {
+        const declarations = Array.from({ length: 100 }, (_, i) => `const n${i}: int32 = twice(${i});`).join("\n");
+        const program = accepted(check({ "entry.ts": `
+            function twice(n: int32): int32 { return n + n; }
+            ${declarations}
+            export function run(): int32 { return n99; }
+        ` }, { instances: 2 }));
+        assert.equal(client().instanceCount(program), 1);
+        assert.equal(client().moduleConstantCount(program), 100);
+        assert.equal(client().constantCount(program), 100);
+    });
+
+    test("a typed read in a skipped arm does not request the value", () => {
+        accepted(check({ "entry.ts": `
+            const left: boolean = true || right;
+            const right = left;
+            const self: int32 = right ? 5 : self;
+            export function run(): int32 { return self; }
+        ` }));
+        const invalid = check({ "entry.ts": "const bad = true || missing; export function run(): void {}" });
+        assert.deepEqual(invalid.diagnostics.map(d => d.code), ["BIND04"]);
+    });
+
+    test("inferred and evaluated cycles identify every read in order", () => {
+        for (const [type, code] of [["", "CONST01"], [": int32", "CONST02"]]) {
+            const text = `const x${type} = y; const y${type} = z; const z${type} = x; export function run(): void {}`;
+            const result = check({ "entry.ts": text });
+            assert.equal(result.program, null);
+            const where = s => text.slice(s.start, s.end);
+            assert.deepEqual(result.diagnostics.map(d => [d.code, where(d.site), d.related.map(where)]),
+                [[code, "x", ["y", "z", "x"]]]);
+        }
+    });
+
+    test("an unused failed constant is diagnosed once, and an unrelated initializer still executes", () => {
+        const text = "const one = 7/0; const two = one; const three = 1%0; export function run(): void {}";
+        const result = check({ "entry.ts": text });
+        assert.equal(result.program, null);
+        assert.deepEqual(result.diagnostics.map(d => [d.code, text.slice(d.site.start, d.site.end)]),
+            [["CONST04", "one"], ["CONST04", "three"]]);
+    });
+
+    test("a module constant cannot be moved even after learning its scalar value", () => {
+        const result = check({ "entry.ts": "const n = 6; export function run(): int32 { return move(n); }" });
+        assert.equal(result.program, null);
+        assert.deepEqual(result.diagnostics.map(d => d.code), ["MOVE01"]);
+    });
+
+    test("all requests draw from the same evaluation budget", () => {
+        const setup = n => check({ "entry.ts": Array.from({ length: n }, (_, i) =>
+            `const n${i}: int32 = 2 + 3;`).join("\n") + "export function run(): void {}" }, { steps: 20 });
+        accepted(setup(1));
+        const result = setup(25);
+        assert.equal(result.program, null);
+        assert.equal(result.limit.dimension, "evaluationSteps");
+    });
+
+    test("a suspended read reports the calling helper and each read on the cycle", () => {
+        const text = "const a = b; const b = f(); function f(): boolean { return c; } const c = b; export function run(): void {}";
+        const result = check({ "entry.ts": text });
+        const where = s => text.slice(s.start, s.end);
+        assert.equal(result.program, null);
+        assert.deepEqual(result.diagnostics.map(d => [d.code, where(d.site), d.related.map(where)]),
+            [["CONST02", "a", ["f()", "c", "b"]]]);
+    });
+
+    test("a direct static argument resolves its value across a type of the same name", () => {
+        accepted(check({ "entry.ts": `
+            interface width {}
+            const n = identity<width>();
+            const width: uint32 = 4;
+            function identity<N extends comptime<uint32>>(): uint32 { return N; }
+            export function run(): uint32 { return n; }
+        ` }));
+    });
+
+    test("early static calls use closed helpers and later calls reuse the same proof", () => {
+        const program = accepted(check({ "entry.ts": `
+            type size = string;
+            const size = uint32(3);
+            const isText = matches<size>();
+            const next = first<size>();
+            const total = first<next>();
+            function matches<T>(): boolean { return is<T>("abc"); }
+            function first<N extends comptime<uint32>>(): uint32 { return second<N>() + 1; }
+            function second<N extends comptime<uint32>>(): uint32 { return N; }
+            export function run(): uint32 { return isText ? total + first<size>() : 0; }
+        ` }));
+        assert.equal(client().moduleConstantCount(program), 4);
+        assert.equal(client().instanceCount(program), 3);
+    });
+}

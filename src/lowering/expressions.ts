@@ -1,6 +1,9 @@
 import { Arena } from "../base/arena.js";
 import { CallableConstant, StaticConstant } from "../core/constant.js";
-import type { Taken } from "../core/place.js";
+import { Id } from "../base/id.js";
+import { ModuleConstantKey } from "../core/key.js";
+import { Place, type Step, type Taken } from "../core/place.js";
+import { Run } from "../core/run.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
 import { kindNever, kindUnion, kindVoid } from "../types/domains.js";
@@ -8,7 +11,7 @@ import { mutablePassing, ownedPassing, readPassing, type PassingMode } from "../
 import { Scalar, truth } from "../types/value.js";
 import type { TypedRows } from "../typing/body.js";
 import { ArrayValue, ArrowValue, Building, Element, FinFrom, Present, Projection, Tested, View, Transfer, Calculation,
-    Choice, Comparison, Conversion, DefaultObject, DirectCall, ErrorValue, type ExpressionId, FunctionReference, Negation, Read, StaticRead,
+    Choice, Comparison, Conversion, DefaultObject, DirectCall, ErrorValue, type ExpressionId, FunctionReference, ModuleRead, Negation, Read, StaticRead,
     ShortCircuit, type TypedExpression, UnaryCalculation, ValueCall } from "../typing/expressions.js";
 import { buildArray, finite, Snapshot } from "./arrays.js";
 import { close } from "./closures.js";
@@ -40,18 +43,30 @@ class Expressions {
     private push(this: mut<Expressions>, task: Task): void { appendRow(this.pending, task); }
     private put(this: mut<Expressions>, value: Taken | null): void { appendRow(this.values, value); }
 
+    private constant(this: mut<Expressions>, frame: mut<Frame>, row: TypedExpression, visit: Visit): boolean {
+        const op = row.meaning;
+        if (is<Scalar>(op) || is<string>(op)) {
+            this.put(constant(frame, row.type, op));
+            return true;
+        }
+        if (is<ModuleRead>(op)) {
+            const key = new Id<ModuleConstantKey>(op.position);
+            const place = frame.builder.rows.places.add(new Place(key, new Run<Step>(0, 0), row.type));
+            this.put(read(frame, row.node, place, visit.mode ?? readPassing));
+            return true;
+        }
+        if (is<StaticRead>(op)) {
+            this.put(frame.constants.add(new StaticConstant(row.type, op.term)));
+            return true;
+        }
+        return false;
+    }
+
     private visit(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, visit: Visit): void {
         const row = rows.expressions.at(visit.id);
         if (!frame.admit(row.node)) return;
         const op = row.meaning;
-        if (is<Scalar>(op) || is<string>(op)) {
-            this.put(constant(frame, row.type, op));
-            return;
-        }
-        if (is<StaticRead>(op)) {
-            this.put(frame.constants.add(new StaticConstant(row.type, op.term)));
-            return;
-        }
+        if (this.constant(frame, row, visit)) return;
         if (is<DefaultObject>(op)) {
             const result = emptyObject(frame, row);
             this.put(deliver(frame, row.node, result, visit.mode));
@@ -82,7 +97,7 @@ class Expressions {
         else if (is<ArrayValue>(op)) {
             for (let i = op.count; i > 0; i -= 1) {
                 const id = rows.argument(op.first, i - 1);
-                this.push(new ConvertInput(id, op.element));
+                this.push(new ConvertInput(id, op.element, ownedPassing));
                 this.push(new Visit(id, ownedPassing));
             }
         } else if (is<FinFrom>(op)) this.push(new Visit(op.conversion.operand, ownedPassing));
@@ -102,7 +117,7 @@ class Expressions {
             const mode = frame.targets.access(call.target, i - 1);
             const id = rows.argument(call.first, i - 1);
             const to = frame.targets.parameter(call.target, i - 1);
-            if (to !== null && frame.targets.kind(to).same(kindUnion)) this.push(new ConvertInput(id, to));
+            if (to !== null && frame.targets.kind(to).same(kindUnion)) this.push(new ConvertInput(id, to, mode));
             this.push(new Visit(id, mode));
         }
     }
@@ -113,7 +128,7 @@ class Expressions {
         for (let i: uint32 = call.count; i > 0; i -= 1) {
             const input = frame.targets.input(type, i - 1);
             const id = rows.argument(call.first, i - 1);
-            if (frame.targets.kind(input.type).same(kindUnion)) this.push(new ConvertInput(id, input.type));
+            if (frame.targets.kind(input.type).same(kindUnion)) this.push(new ConvertInput(id, input.type, input.access));
             this.push(new Visit(id, input.access));
         }
         this.push(new Visit(call.callee, call.exclusive ? mutablePassing : readPassing));
@@ -277,7 +292,8 @@ class Expressions {
             } else if (is<ConvertInput>(task)) {
                 const source = rows.expressions.at(task.input);
                 const input = popRow(this.values);
-                this.put(widen(frame, source, source.type, task.to, input));
+                const value = widen(frame, source, source.type, task.to, input);
+                this.put(deliver(frame, source.node, value, task.mode));
             } else if (is<Finish>(task)) this.finish(frame, rows, task.visit);
             else if (is<Project>(task)) this.project(frame, rows, task);
             else if (is<Selection>(task)) this.select(frame, rows, task);

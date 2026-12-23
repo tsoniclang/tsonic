@@ -19,13 +19,13 @@ import { receiver } from "./construction.js";
 import { absenceTest } from "./patterns.js";
 import { ChoiceSite, choiceType, condition, equality } from "./conditions.js";
 import { type Context, type Expectation, unwritten } from "./context.js";
-import { Calculation, Choice, Comparison, type ExpressionId, Faulty, FunctionReference, Negation, Present, Read, ShortCircuit, StaticRead,
+import { Calculation, Choice, Comparison, type ExpressionId, Faulty, FunctionReference, ModuleRead, Negation, Present, Read, ShortCircuit, StaticRead,
     type TypedExpression, UnaryCalculation } from "./expressions.js";
 import { invalidOperand } from "./findings.js";
 import { fitNumber } from "./literals.js";
 import { Selected } from "./targets.js";
 import { noArguments } from "../types/type-rows.js";
-import { CallableHeader } from "../signatures/publication.js";
+import { CallableHeader, ConstantHeader } from "../signatures/publication.js";
 import { typeParameterCount } from "../names/inputs.js";
 import { arithmetic, ArithmeticRequest, binaryOperator, orderedRelation, shiftInRange, unaryOperator } from "./operators.js";
 
@@ -82,6 +82,14 @@ export class Request implements ImplicitlyCopyable {
         if (is<Absence>(value)) return rows.expression(this.node, types.existingPrimitive(kindAbsence), Scalar.absent());
         if (is<ConstantValue>(value)) {
             const term = context.headers.term(value.owner);
+            const position = context.headers.module(value.owner);
+            if (position !== null) {
+                const header = context.headers.at(value.owner);
+                if (!is<ConstantHeader>(header)) return faulty(context, rows, this.node);
+                const known = term === null ? null : types.staticValue(term);
+                const read = new ModuleRead(position, context.bindings.nameNode(value.owner), known);
+                return rows.expression(this.node, header.type, read);
+            }
             if (term === null) return unwritten(this.node);
             const domain = types.staticDomain(term);
             if (domain === null) throw new Error("Expected the domain of a module constant");
