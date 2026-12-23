@@ -296,6 +296,7 @@ Three lanes work at the same time. A file has one owner. A lane that needs a cha
 | types/steps | one step of a path of loans, and the record types of the source with their sets of names | the type of a field |
 | types/records | the sets of names of record types, the order of the names, and the position of a name | the types of the fields, classes |
 | signatures/shapes | the public field of a type by name, whether a type has a shape, and the members of a union that have it | narrowing |
+| signatures/shape-bounds | whether the types that stand for type parameters have the shapes of their bounds | where a shape comes from, which is in `signatures/contracts` |
 | signatures/results (not written yet) | open results, the reasons for a written one, completing a header once | checking a body |
 | program/results (not written yet) | the step `NeedResult`: its needs, the check, the second attempt | the rules of a result |
 

@@ -72,7 +72,7 @@ export class HeaderTasks {
     at(id: DeclarationId): Header | null;
     complete(this: mut<HeaderTasks>, bindings: Bindings, key: HeaderId, reply: PrerequisiteAnswer, reports: mut<Reports>): HeaderState;
     validate(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean;
-    finishDomains(this: mut<HeaderTasks>, syntax: Syntax, reports: mut<Reports>): boolean;
+    finishDomains(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean;
     finishStorage(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean;
     publish(this: mut<HeaderTasks>, reports: Reports): origins<Headers, this>;
     inferConstant(this: mut<HeaderTasks>, syntax: Syntax, id: DeclarationId, type: TypeId): void;

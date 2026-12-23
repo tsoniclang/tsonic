@@ -1,15 +1,15 @@
 import { is, Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
-import { TypeApplication } from "../syntax/type-syntax.js";
-import { routineStaticMethod, contractInterface } from "../syntax/declaration-roles.js";
-import { Contract as Aggregate, Routine } from "../syntax/declaration.js";
+import { TypeApplication, TypeSequence } from "../syntax/type-syntax.js";
+import { routineStaticMethod, contractInterface, sequenceRecord } from "../syntax/declaration-roles.js";
+import { Contract as Aggregate, Routine, TypeAlias } from "../syntax/declaration.js";
 import { typeParameters, typeParameterCount, headOf } from "../names/inputs.js";
 import { type TypeId, type TypeRow, type TypeList } from "../types/type-rows.js";
 import { typeSource } from "../names/symbol.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargeConformance } from "../diagnostics/dimensions.js";
-import { issueBIND01, issueSIG03, issueSIG04 } from "../diagnostics/codes.js";
-import { kindInterface, kindNominal, kindVariable } from "../types/domains.js";
+import { issueBIND01, issueKIND01, issueSIG03, issueSIG04 } from "../diagnostics/codes.js";
+import { kindInterface, kindNominal, kindRecord, kindVariable } from "../types/domains.js";
 import { matchPattern } from "../types/patterns.js";
 import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
@@ -22,6 +22,7 @@ import { Uint32Vector } from "../base/uint32-vector.js";
 import { PairIndex } from "../base/pair-index.js";
 import { type Environment } from "../types/environments.js";
 import type { Types } from "../types/formation.js";
+import { RecordFields } from "../types/records.js";
 import { Implementation, type Substitutions } from "../types/substitution.js";
 import type { SignatureFormation } from "./annotations.js";
 
@@ -81,6 +82,45 @@ class ProvidedClaim implements ImplicitlyCopyable {
         this.contract = contract;
         this.source = source;
     }
+}
+
+// The class or the interface around a method, whose type `this` a bound of the method can name.
+function selfOf(bindings: Bindings, types: Types, formation: SignatureFormation, receiver: TypeId): TypeId | null {
+    if (!types.kind(receiver).same(kindVariable)) return null;
+    const declaration = types.variable(receiver).declaration;
+    const parent = bindings.parent(declaration);
+    const declaring = bindings.syntax().production(bindings.definition(declaration));
+    if (parent === null || (is<Routine>(declaring) && declaring.modifiers.role.same(routineStaticMethod))) return null;
+    return formation.annotations.get(bindings.definition(parent));
+}
+
+// Whether the bound is written as a type and not as the name of an interface or a capability.
+function writtenAsType(bindings: Bindings, bound: NodeId): boolean {
+    const syntax = bindings.syntax();
+    const form = syntax.production(bound);
+    if (is<TypeSequence>(form)) return form.role.same(sequenceRecord);
+    const head = headOf(syntax, bound);
+    if (bindings.coreType(head) !== null) return false;
+    const source = bindings.sourceType(head);
+    return source !== null && is<TypeAlias>(syntax.production(typeSource(source).site));
+}
+
+// Adds the fields of a record type. False if one of them is there with another type.
+function join(types: Types, record: TypeId, fields: mut<RecordFields>): boolean {
+    let same = true;
+    const known = fields.count();
+    for (let position: uint32 = 0; position < types.argumentCount(record); position += 1) {
+        const name = types.fieldName(record, position);
+        const type = types.argument(record, position);
+        let found = false;
+        for (let at: uint32 = 0; at < known; at += 1) {
+            if (fields.names.at(at) !== name) continue;
+            found = true;
+            if (!fields.type(at).same(type)) same = false;
+        }
+        if (!found) fields.append(name, type);
+    }
+    return same;
 }
 
 export class Contracts {
@@ -147,11 +187,7 @@ export class Contracts {
         if (count !== 0 && arity === 0) return reports.report(Finding.difference(issueSIG04, syntax.span(head),
             declared, "TypeConstructor", "Type"));
         if (count !== arity) return reports.report(Finding.difference(issueSIG03, site, declared, arity, count));
-        const variable = types.kind(receiver).same(kindVariable) ? types.variable(receiver) : null;
-        const parent = variable === null ? null : bindings.parent(variable.declaration);
-        const declaring = variable === null ? null : syntax.production(bindings.definition(variable.declaration));
-        const self = parent !== null && !(is<Routine>(declaring) && declaring.modifiers.role.same(routineStaticMethod))
-            ? formation.annotations.get(bindings.definition(parent)) : null;
+        const self = selfOf(bindings, types, formation, receiver);
         const argumentsList = formation.constraintArguments(bindings, types, claim, self, reports);
         if (argumentsList === null) return !reports.stopped();
         const contract = formation.annotations.get(typeSource(role).site);
@@ -172,6 +208,38 @@ export class Contracts {
         return true;
     }
 
+    // The shape of a type parameter: the fields of all record types in its bound.
+    private shape(bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>, binder: NodeId, reports: mut<Reports>): boolean {
+        const syntax = bindings.syntax();
+        const variable = formation.annotations.get(binder);
+        if (variable === null) throw new Error("Missing parameter declaration");
+        const self = selfOf(bindings, types, formation, variable);
+        let fields = new RecordFields();
+        let first: NodeId | null = null;
+        for (let slot: uint32 = 1; slot < syntax.childCount(binder); slot += 1) {
+            const bound = syntax.child(binder, slot);
+            if (!writtenAsType(bindings, bound)) continue;
+            const type = formation.boundType(bindings, types, bound, self, reports);
+            if (reports.stopped()) return false;
+            if (type === null) continue;
+            if (!types.kind(type).same(kindRecord)) {
+                if (!reports.report(Finding.plain(issueKIND01, syntax.span(bound), null))) return false;
+                continue;
+            }
+            if (!reports.admitWork(chargeConformance, types.argumentCount(type) * (fields.count() + 1), syntax.span(bound))) return false;
+            const related = first;
+            if (first === null) first = bound;
+            if (join(types, type, fields) || related === null) continue;
+            if (!reports.report(Finding.plain(issueBIND01, syntax.span(bound), syntax.span(related)))) return false;
+        }
+        if (fields.count() === 0) return true;
+        const record = types.record(fields, reports, syntax.span(binder));
+        if (record === null) return !reports.stopped();
+        const parameter = types.variable(variable);
+        types.bounds.declareShape(parameter.declaration, parameter.position, record);
+        return true;
+    }
+
     collect(this: mut<Contracts>, bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,
         index: uint32, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
@@ -182,6 +250,7 @@ export class Contracts {
                 const binder = syntax.child(parameters, position);
                 const variable = formation.annotations.get(binder);
                 if (variable === null) throw new Error("Missing parameter declaration");
+                if (!this.shape(bindings, types, formation, binder, reports)) return false;
                 for (let slot: uint32 = 1; slot < syntax.childCount(binder); slot += 1) {
                     if (!this.record(bindings, types, formation, new WrittenClaim(variable, syntax.child(binder, slot)), reports)) return false;
                 }
