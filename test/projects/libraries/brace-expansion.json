@@ -1,0 +1,39 @@
+{
+  "rules": [
+    {
+      "rule": "a numeric range generator normalizes the stride magnitude, uses one for zero, and walks inclusively in the direction from start to end",
+      "cases": [
+        {
+          "name": "expand-normalizes-stride-and-direction",
+          "source": [
+            "import { Sequence } from \"tsonic/resources\";",
+            "",
+            "function stride(step: int32): int32 {",
+            "    if (step < 0) return -step;",
+            "    if (step === 0) return 1;",
+            "    return step;",
+            "}",
+            "",
+            "export function* expand(start: owned<int32>, end: owned<int32>, step: owned<int32>): Sequence<int32> {",
+            "    const width: int32 = stride(step);",
+            "    let value: int32 = start;",
+            "    if (start <= end) {",
+            "        while (value <= end) {",
+            "            yield value;",
+            "            value += width;",
+            "        }",
+            "        return;",
+            "    }",
+            "    while (value >= end) {",
+            "        yield value;",
+            "        value -= width;",
+            "    }",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["expand"]
+        }
+      ]
+    }
+  ]
+}

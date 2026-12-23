@@ -25,7 +25,8 @@ async function compile(project, times) {
     const input = compiler.prepare(project);
     const result = timed(times, "check", () => compiler.check(input));
     if (!compiler.accepted(result)) return { outcome: compiler.outcome(result, project) };
-    return { outcome: { accepted: true }, output: timed(times, "emit", () => compiler.emit(result, project)) };
+    const outcome = project.observe === undefined ? { accepted: true } : compiler.outcome(result, project);
+    return { outcome, output: timed(times, "emit", () => compiler.emit(result, project)) };
 }
 
 async function handle(name) {

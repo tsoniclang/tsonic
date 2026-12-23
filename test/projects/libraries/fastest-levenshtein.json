@@ -1,0 +1,76 @@
+{
+  "rules": [
+    {
+      "rule": "the edit distance counts insertions, deletions and substitutions",
+      "cases": [
+        {
+          "name": "levenshtein-bounded-bitvector",
+          "source": [
+            "export function distance(a: int32, n: int32, b: int32, m: int32): int32 {",
+            "    let pattern: int32 = a;",
+            "    let patternLength: int32 = n;",
+            "    let text: int32 = b;",
+            "    let textLength: int32 = m;",
+            "    if (patternLength > textLength) {",
+            "        const savedPattern: int32 = pattern;",
+            "        const savedPatternLength: int32 = patternLength;",
+            "        pattern = text;",
+            "        patternLength = textLength;",
+            "        text = savedPattern;",
+            "        textLength = savedPatternLength;",
+            "    }",
+            "    if (patternLength === 0) {",
+            "        return textLength;",
+            "    }",
+            "    let peq0: int32 = 0;",
+            "    let peq1: int32 = 0;",
+            "    for (let i: int32 = 0; i < patternLength; i += 1) {",
+            "        if (((pattern >> uint32(i)) & 1) === 0) {",
+            "            peq0 |= (1 << uint32(i));",
+            "        } else {",
+            "            peq1 |= (1 << uint32(i));",
+            "        }",
+            "    }",
+            "    const last: int32 = 1 << uint32(patternLength - 1);",
+            "    let pv: int32 = -1;",
+            "    let mv: int32 = 0;",
+            "    let score: int32 = patternLength;",
+            "    for (let j: int32 = 0; j < textLength; j += 1) {",
+            "        const digit: int32 = (text >> uint32(j)) & 1;",
+            "        let eq: int32 = peq0;",
+            "        if (digit !== 0) {",
+            "            eq = peq1;",
+            "        }",
+            "        const xv: int32 = eq | mv;",
+            "        const change = ((eq & pv) + pv) ^ pv;",
+            "        eq |= change;",
+            "        mv |= ~(eq | pv);",
+            "        pv &= eq;",
+            "        if ((mv & last) !== 0) {",
+            "            score += 1;",
+            "        }",
+            "        if ((pv & last) !== 0) {",
+            "            score -= 1;",
+            "        }",
+            "        mv = (mv << 1) | 1;",
+            "        pv = (pv << 1) | ~(xv | mv);",
+            "        mv &= xv;",
+            "    }",
+            "    return score;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["distance"],
+          "calls": [
+            {"call": "distance", "with": [0, 0, 0, 0], "gives": 0},
+            {"call": "distance", "with": [0, 1, 1, 1], "gives": 1},
+            {"call": "distance", "with": [0, 1, 2, 2], "gives": 1},
+            {"call": "distance", "with": [2, 2, 0, 1], "gives": 1},
+            {"call": "distance", "with": [2, 2, 1, 2], "gives": 2},
+            {"call": "distance", "with": [5, 4, 10, 4], "gives": 2}
+          ]
+        }
+      ]
+    }
+  ]
+}

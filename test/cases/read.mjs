@@ -62,9 +62,9 @@ function checkCase(name, content) {
 }
 
 // All cases of a file with their full names.
-async function readFileOfCases(file) {
+export async function readFileOfCases(folder, file) {
     const names = new Set();
-    const { rules } = JSON.parse(await readFile(new URL(file + ".json", corpus), "utf8"));
+    const { rules } = JSON.parse(await readFile(new URL(file + ".json", folder), "utf8"));
     return rules.flatMap(({ cases }) => cases.map(content => {
         const name = file + ":" + content.name;
         if (names.has(name)) complain(name, "second case with this name");
@@ -78,7 +78,7 @@ async function readFileOfCases(file) {
 export async function readCases(choices = []) {
     const files = (await readdir(corpus, { recursive: true })).filter(path => path.endsWith(".json"))
         .map(path => path.replaceAll("\\", "/").slice(0, -5)).sort();
-    const cases = (await Promise.all(files.map(readFileOfCases))).flat();
+    const cases = (await Promise.all(files.map(file => readFileOfCases(corpus, file)))).flat();
     const selected = (name, choice) => name === choice || name.startsWith(choice + ":") || name.startsWith(choice + "/");
     for (const choice of choices) if (!cases.some(({ name }) => selected(name, choice))) complain(choice, "no such case");
     return choices.length === 0 ? cases : cases.filter(({ name }) => choices.some(choice => selected(name, choice)));

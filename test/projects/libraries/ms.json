@@ -1,0 +1,56 @@
+{
+  "rules": [
+    {
+      "rule": "recognized lowercase units scale a signed integer to milliseconds",
+      "cases": [
+        {
+          "name": "ms-duration",
+          "source": [
+            "export function duration(amount: int32, unit: string): int32 {",
+            "    if (unit === \"\" || unit === \"ms\" || unit === \"msec\" ||",
+            "        unit === \"msecs\" || unit === \"millisecond\" || unit === \"milliseconds\") {",
+            "        return amount;",
+            "    }",
+            "    if (unit === \"s\" || unit === \"sec\" || unit === \"secs\" ||",
+            "        unit === \"second\" || unit === \"seconds\") {",
+            "        return amount * 1000;",
+            "    }",
+            "    if (unit === \"m\" || unit === \"min\" || unit === \"mins\" ||",
+            "        unit === \"minute\" || unit === \"minutes\") {",
+            "        return amount * 60000;",
+            "    }",
+            "    if (unit === \"h\" || unit === \"hr\" || unit === \"hrs\" ||",
+            "        unit === \"hour\" || unit === \"hours\") {",
+            "        return amount * 3600000;",
+            "    }",
+            "    if (unit === \"d\" || unit === \"day\" || unit === \"days\") {",
+            "        return amount * 86400000;",
+            "    }",
+            "    if (unit === \"w\" || unit === \"week\" || unit === \"weeks\") {",
+            "        return amount * 604800000;",
+            "    }",
+            "    return 0;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["duration"],
+          "calls": [
+            {"call": "duration", "with": [2, "w"], "gives": 1209600000},
+            {"call": "duration", "with": [-2, "weeks"], "gives": -1209600000},
+            {"call": "duration", "with": [3, "ms"], "gives": 3},
+            {"call": "duration", "with": [3, ""], "gives": 3},
+            {"call": "duration", "with": [10, "s"], "gives": 10000},
+            {"call": "duration", "with": [-10, "seconds"], "gives": -10000},
+            {"call": "duration", "with": [2, "m"], "gives": 120000},
+            {"call": "duration", "with": [-5, "mins"], "gives": -300000},
+            {"call": "duration", "with": [1, "h"], "gives": 3600000},
+            {"call": "duration", "with": [-2, "hrs"], "gives": -7200000},
+            {"call": "duration", "with": [1, "d"], "gives": 86400000},
+            {"call": "duration", "with": [5, "msec"], "gives": 5},
+            {"call": "duration", "with": [0, "w"], "gives": 0}
+          ]
+        }
+      ]
+    }
+  ]
+}
