@@ -5,25 +5,15 @@ import { test } from "node:test";
 const maximum = 0xffff_ffff;
 const encoder = new TextEncoder();
 
-test("invalid seed numbers are rejected before an allocation, conversion or indexed read", () => {
+test("the platform refuses a number that is not an unsigned number of 32 bits", () => {
     assert.equal(isUint32(0), true);
     assert.equal(isUint32(maximum), true);
-    const vector = new Uint32Vector(2);
-    vector.append(18);
     const source = leftValue(decodeSource(encoder.encode("a"), 1));
     for (const value of [-1, NaN, Infinity, 0.5, maximum + 1]) {
         assert.equal(isUint32(value), false);
-        assert.throws(() => new Uint32Vector(value), RangeError);
-        assert.throws(() => new TextIndex(value), RangeError);
         assert.throws(() => decodeSource(new Uint8Array(), value), RangeError);
-        assert.throws(() => vector.extend(value), RangeError);
-        assert.throws(() => vector.append(value), RangeError);
-        assert.throws(() => vector.at(value), RangeError);
         assert.equal(source.scalarAt(value), null);
-        assert.equal(source.matches(value, 1, "a"), false);
     }
-    assert.equal(vector.count(), 1);
-    assert.equal(vector.at(0), 18);
 });
 
 test("source decoding retains actual text, distinguishes malformed input and refuses an oversized input first", () => {

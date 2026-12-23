@@ -1,4 +1,4 @@
-import { invalidRange, isUint32, type int32, type mut, type uint32 } from "../platform/core.js";
+import type { int32, mut, uint32 } from "../platform/core.js";
 import { type Uint32Vector, zeros } from "./uint32-vector.js";
 
 type Compare = (first: uint32, second: uint32) => int32;
@@ -65,8 +65,5 @@ export class OrderedPositions {
 
     count(): uint32 { return this.positions.count(); }
 
-    at(index: uint32): uint32 {
-        if (!isUint32(index) || index >= this.count()) invalidRange("Invalid ordered position");
-        return this.positions.at(index);
-    }
+    at(index: uint32): uint32 { return this.positions.at(index); }
 }

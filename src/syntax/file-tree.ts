@@ -2,7 +2,7 @@ import { Id } from "../base/id.js";
 import { Table } from "../base/table.js";
 import { TextIndex } from "../base/text-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
-import { is, invalidRange, isUint32, move, Error, type mut, type owned, type uint32 } from "../platform/core.js";
+import { is, invalidRange, move, Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { UnitSource } from "../source/project.js";
 import { Span } from "../source/span.js";
 import { Siblings } from "./children.js";
@@ -60,7 +60,7 @@ export class FileTree {
 
     // The position of a child in this file.
     child(index: uint32, slot: uint32): uint32 {
-        if (!isUint32(slot) || slot >= this.childCount(index)) invalidRange("Invalid child position");
+        if (slot >= this.childCount(index)) invalidRange("Invalid child position");
         return index + this.offsets.at(this.firsts.at(index) + slot);
     }
 

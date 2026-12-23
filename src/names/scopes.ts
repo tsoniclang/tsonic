@@ -1,7 +1,7 @@
 import { Id } from "../base/id.js";
 import { chargeBinding } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { Error, invalidRange, is, isUint32, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, invalidRange, is, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { constructorNameRole, decoratorNameRole, operatorBaseName, valueNameRole } from "../syntax/leaves.js";
 import type { NameId, NodeId } from "../syntax/node.js";
 import type { SlotOperator } from "../syntax/operators.js";
@@ -56,7 +56,7 @@ export class Bindings {
     count(): uint32 { return this.declared.rows.count(); }
 
     declarationAt(position: uint32): DeclarationId {
-        if (!isUint32(position) || position >= this.count()) invalidRange("Invalid declaration");
+        if (position >= this.count()) invalidRange("Invalid declaration");
         return new Id<Declaration>(position);
     }
 
