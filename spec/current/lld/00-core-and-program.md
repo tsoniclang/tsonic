@@ -363,7 +363,7 @@ A node is one of these. An owned slot or field stands for the place itself, and 
 | `released(type)` | a value of the type while it is released |
 | `outside` | everything that external code gets or gives |
 
-An edge goes from a loan to what comes from it. If the edge is a `Borrow` or a release in a body, it names the body and the place. `steps` is the number of the last steps of the place that belong to the edge: those after the last `TargetStep`, or all of them. `crosses` is true if one of these steps goes into another object: a field of a `@reference` object, an element of a list, or the value in a `Shared` or in a guard. A field, an element of an array and an arm stay in the same object. A target that stores an array apart from its owner adds its own edges to those that cross.
+An edge goes from a loan to what comes from it. If the edge is a `Borrow` or a release in a body, it names the body and the place. `steps` is the number of the last steps of the place that belong to the edge: those after the last `TargetStep`, or all of them. `crosses` is true if one of these steps goes into another object: a field of a `@reference` object, an element of a list, or the value in a `Shared` or in a guard. A field, an element of an array, an element of a slice and an arm stay in the same object. An operation that lends a slice is an edge without a place from the loan of the list, array or slice, and it crosses if that is a list. A target that stores an array apart from its owner adds its own edges to those that cross.
 
 `towardsOrigins(marks, stops)` and `towardsUses(marks, stops)` spread marks along the edges and do not follow an edge with a mark in `stops`. `crossings()` is the usual start for `stops`.
 

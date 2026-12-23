@@ -21,7 +21,7 @@ export class LoanEdge implements ImplicitlyCopyable {
     readonly to: uint32;
     // The way goes into another object: the field of a `@reference` object, an element of a list, or a shared value.
     readonly crosses: boolean;
-    // What is lent. Null if both are the same loan, or if a release lends a part.
+    // What is lent. Null if both are the same loan, or if a release or an operation lends a part.
     readonly place: BodyPlace | null;
     // The last steps of the place that belong to the way.
     readonly steps: uint32;
@@ -65,7 +65,7 @@ export class LoanTable {
         appendRow(this.edges, new LoanEdge(start.node, to, start.crosses, place, start.rest));
     }
 
-    // The part of a value is released with it.
+    // The part of a value is released with it, or an operation lends it.
     part(this: mut<LoanTable>, from: uint32, to: uint32, crosses: boolean): void {
         appendRow(this.edges, new LoanEdge(from, to, crosses, null, 0));
     }

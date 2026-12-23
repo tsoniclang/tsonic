@@ -92,9 +92,17 @@ function scanCall(table: mut<LoanTable>, at: LoanBody, call: Call): void {
         if (loan !== null) table.same(at.output(call), loan);
     }
     const target = call.target;
-    if (!is<BuiltInTarget>(target) || !target.operation.inputs.at(0).mutable() || call.inputs.count === 0) return;
-    const list = at.loan(at.taken(call, 0));
+    if (!is<BuiltInTarget>(target) || call.inputs.count === 0) return;
+    const first = at.taken(call, 0);
+    const list = at.loan(first);
     if (list === null) return;
+    if (target.operation.effect.lends) {
+        // A part of a list, an array or another part.
+        const part = result === null ? null : at.loan(result);
+        if (part !== null) table.part(list, part, at.program.types.kind(at.type(first)).same(kindList));
+        return;
+    }
+    if (!target.operation.inputs.at(0).mutable()) return;
     table.changed.replace(list, 1);
     // Elements that go away are released in their place.
     if (target.operation.effect.elements.releases) table.same(list, at.nodes.released(target.type));

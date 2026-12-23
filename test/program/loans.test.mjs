@@ -211,6 +211,24 @@ export function run(): uint32 { let list: int32[] = []; grow(list); return count
     assert.deepEqual([flow.changed("grow.list"), flow.changed("count.list")], [true, false]);
 });
 
+test("a slice is a loan of a part", () => {
+    const flow = flowOf(`
+function set(part: mut<Slice<int32>>): void { part[0] = 1; }
+function first(part: Slice<int32>): int32 { return part[0]; }
+export function run(): int32 {
+    let list: int32[] = [1, 2, 3];
+    let array: int32[3] = [1, 2, 3];
+    let other: int32[3] = [1, 2, 3];
+    set(list.slice(1));
+    set(array);
+    return first(other.slice(1));
+}
+`);
+    assert.deepEqual(flow.origins("set.part"), ["run.array", "run.list"]);
+    assert.deepEqual(flow.origins("set.part", false), ["run.array"]);
+    assert.deepEqual(["set.part", "first.part", "run.other"].map(flow.changed), [true, false, false]);
+});
+
 // `run` is looked at. Slots have their names, and a slot without one is left out.
 function sourcesOf(text) {
     const program = compile(text);

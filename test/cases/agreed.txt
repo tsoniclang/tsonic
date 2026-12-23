@@ -3237,8 +3237,20 @@ modules/libraries:root-order-not-declaration-order-1
 modules/libraries:root-order-not-declaration-order-2
 modules/libraries:selected-body-checked-identical-paths-1
 modules/libraries:selected-body-checked-identical-paths-2
+modules/library-classes:a-class-that-has-only-the-omission
+modules/library-classes:a-comparison
+modules/library-classes:a-method-with-the-same-name
+modules/library-classes:a-written-number
+modules/library-classes:a-written-number-before-the-value
+modules/library-classes:an-assignment-with-an-operator
+modules/library-classes:an-omission-that-does-not-fit
+modules/library-classes:an-omission-with-another-count
+modules/library-classes:an-operator-with-one-operand
+modules/library-classes:another-operator-was-left-out
 modules/library-classes:argument-does-not-inherit-the-permission
 modules/library-classes:array-of-the-language
+modules/library-classes:both-classes-have-an-omission
+modules/library-classes:both-operands-of-one-class
 modules/library-classes:call-of-a-function-value
 modules/library-classes:class-of-the-program
 modules/library-classes:class-without-a-constructor
@@ -3251,6 +3263,8 @@ modules/library-classes:handle-without-contents-stated
 modules/library-classes:in-a-field-a-union-and-an-array
 modules/library-classes:in-the-place-of-any-value
 modules/library-classes:left-out-constructor
+modules/library-classes:left-out-of-the-first-class
+modules/library-classes:left-out-of-the-second-class
 modules/library-classes:loan-of-a-handle
 modules/library-classes:made-and-used
 modules/library-classes:member-with-a-body
@@ -3259,6 +3273,8 @@ modules/library-classes:method-with-a-condition
 modules/library-classes:method-with-a-condition-that-nobody-acknowledged
 modules/library-classes:method-with-a-statement-of-a-class
 modules/library-classes:no-category
+modules/library-classes:no-class-has-it-and-the-omission-does-not-fit
+modules/library-classes:no-class-has-the-operator
 modules/library-classes:no-constructor-at-all
 modules/library-classes:no-statement
 modules/library-classes:nobody-acknowledged
@@ -3280,6 +3296,7 @@ modules/library-classes:shared-of-the-language
 modules/library-classes:stated
 modules/library-classes:statement-of-a-function
 modules/library-classes:static-method-and-type-arguments
+modules/library-classes:the-class-of-the-omission-first
 modules/library-classes:two-members-in-one-text
 modules/library-classes:two-methods-with-the-same-types
 modules/library-classes:type-arguments-that-nobody-acknowledged
