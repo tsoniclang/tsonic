@@ -29,15 +29,15 @@ A program uses a library of a platform that has no Tsonic source. The target rea
             identity       the installed library: place, version, content; and the native module
             declarations   list of (id, native name, Tsonic text), members inside their class
             facts          list of (id, subject, fact)
-            links          list of (id, link)
-            omitted        list of (id or name, reason)
+            links          list of (id, link), for the backend only
+            omitted        list of (id, name, what is known of the inputs, reason)
 
 - Members have ids of their own, inside the entry of their class. If one native function becomes several forms, for example `f()` and `f(x)` for an optional input, each form has its own id that names the form.
 - An **id** is made by the target from the native identity: library, module, owner, name and native signature. It does not depend on what else is described. The compiler compares ids and does not read them.
 - A **subject** is the part of a declaration that a fact is about: the whole, the receiver, an input, a type parameter, the result. Two `mut` inputs have two rows.
 - The text of a module is the list of its declarations. The compiler puts it together and so knows the place of each id. It needs no second parser.
 - A row that is double, that names an unknown id, or that contradicts another row is IN10.
-- A **link** is for the backend: the exact native function, how it is called (function, method, constructor, reading, writing), the native type of each input and of the result, how each is converted, and how an error arrives. The compiler passes it on.
+- A **link** is for the backend: the exact native function, how it is called (function, method, constructor, reading, writing), the native type of each input and of the result, how each is converted, and how an error arrives. The compiler does not get it. `Program` has the id of the operation, and the backend finds the link by it ([interface](11-interface.md)).
 
 **Identity of a library** is the installed instance and not its name. If `a` uses `p` 1 and `b` uses `p` 2, these are two libraries with different types. The output has to load the right one for each. A target that cannot guarantee this for its output refuses the program.
 
@@ -68,8 +68,8 @@ A test compares the selected with the full description: the same program has the
 | signatures | receiver and access of each input | text |
 | signatures | what a result depends on, and by which path | text: origins |
 | signatures | **where a loan can go**: only this call, the result, another input, a place that stays | fact `escapes` |
-| signatures | overloads, and which exact native function each one is | text, link |
-| signatures | can an interface be a value or only a bound; which function supplies each requirement | text of the whole interface, fact `satisfies` with a link for each requirement |
+| signatures | overloads, and which exact native function each one is | text; the id of each |
+| signatures | can an interface be a value or only a bound; which function supplies each requirement | text of the whole interface, fact `satisfies` with the id of the supplier for each requirement |
 | typing | what has changed after success and after an error | fact `writes` |
 | typing | can it end normally | fact `ends` |
 | typing | can it be used as a function value; which condition has to be acknowledged | fact `requires` |
@@ -103,7 +103,7 @@ A test compares the selected with the full description: the same program has the
 | `reenters` | `no`, `yes` | yes |
 | `sendable`, `shareable` | `no`, `yes`, `if` with type parameters | no |
 | `uses` of a type parameter | can release, can keep, can call its operations | all |
-| `provided` | a requirement has a default, with its link | no |
+| `provided` | a requirement has a default | no |
 | `open` | a class of the program can implement the interface | no |
 
 **To be stated.** There is no value that is safe for all. Without a statement the declaration is left out.
@@ -279,7 +279,7 @@ The facts are shortened to what is special.
 2. The text goes through the same parser, names and signatures as a file. A finding in it is IN10 with the native name and the rule.
 3. `signatures/external` matches facts with declarations, adds the careful values, refuses a contradiction or a missing statement, and makes one contract for each operation.
 4. The use of something left out is LINK10 at the use, with the reason. An overload that is left out keeps the number of its inputs and what is known of their types. If it could fit a call, the call is refused. So no other overload is chosen silently in its place.
-5. `Program` has for each use: id, link, contract, and the closed receiver, type and static arguments. The backend calls exactly the linked function. If the platform compiler selects overloads again, as for Mojo and Rust, the output has to be written so that only the linked one fits. Otherwise the target refuses.
+5. `Program` has for each use: id, contract, and the closed receiver, type and static arguments. The backend calls exactly the linked function. If the platform compiler selects overloads again, as for Mojo and Rust, the output has to be written so that only the linked one fits. Otherwise the target refuses.
 
 **Loading.** The rule that a described library does nothing that can be noticed when it is loaded is in BOUNDARIES. A `.d.ts` file does not say this. See section 12.
 
@@ -324,7 +324,7 @@ The size is the estimate of Codex.
 | `uses` of a type parameter, owners in libraries | large | Rust, Mojo |
 | owners and views of a library | large | Rust, Mojo |
 
-**The form of the answer is complete from the start. The checker learns the rows in this order.** A row that is not built yet leaves the declaration out, with the reason "not supported yet". So nothing is accepted without its proof, and no format changes when a target is added.
+**The form of the answer is complete from the start, except `protocol`, whose values part 9 fixes. The checker learns the rows in this order.** A row that is not built yet leaves the declaration out, with the reason "not supported yet". So nothing is accepted without its proof, and no format changes when a target is added.
 
 First steps:
 1. Ids and content, for one external function that exists: two users with two versions of a library, and an old row that is refused.
