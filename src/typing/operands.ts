@@ -240,10 +240,10 @@ export class Operands implements ImplicitlyCopyable {
             if (!sound(context, first, second, reports)) return faulty(context, rows, node);
             return join(context, rows, node, this.left, this.right);
         }
-        const placed = orderedRelation(operator);
-        if (placed !== null && types.kind(first.type).same(kindPosition)) {
+        const relation = orderedRelation(operator);
+        if (relation !== null && types.kind(first.type).same(kindPosition)) {
             if (first.type.same(second.type)) {
-                return rows.expression(node, logical, new Comparison(placed, comparePosition, this.left, this.right));
+                return rows.expression(node, logical, new Comparison(relation, comparePosition, this.left, this.right));
             }
             invalidOperand(context, second, "Position", first.node, reports);
             return faulty(context, rows, node);
@@ -256,7 +256,6 @@ export class Operands implements ImplicitlyCopyable {
             reports.report(move(outOfRange));
             return faulty(context, rows, node);
         }
-        const relation = orderedRelation(operator);
         if (relation !== null) {
             return rows.expression(node, logical, new Comparison(relation, operation.domain, this.left, this.right));
         }

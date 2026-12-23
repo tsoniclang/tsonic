@@ -71,7 +71,7 @@ const sentences = [
     "BODY02", "The value does not have the type that this place asks for.",
     "BODY03", "An operand has an incompatible type for this operation.",
     "BODY04", "This place needs a value of its own, and a value of this type is not copied by itself.",
-    "BODY05", "Select a concrete callable before using it as a value.",
+    "BODY05", "This name cannot be a value here. Call the function, write new for a class, or name what the module contains.",
     "CALL01", "This expression cannot be called.",
     "CALL02", "No signature accepts this number of arguments, or an array has another number of elements.",
     "CALL03", "The argument does not match its parameter.",

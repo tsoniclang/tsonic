@@ -1,7 +1,7 @@
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
-import { Uint32Vector } from "../base/uint32-vector.js";
+import { Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { EdgeWay } from "../core/edge.js";
 import type { InstanceKey } from "../core/key.js";
 import type { ScopeId } from "../core/marks.js";
@@ -108,12 +108,6 @@ class Changes {
             states.replace(base + change.flag.position, change.value);
         }
     }
-}
-
-function zeros(count: uint32): Uint32Vector {
-    let vector = new Uint32Vector(0xffff_ffff);
-    for (let position: uint32 = 0; position < count; position += 1) vector.append(0);
-    return move(vector);
 }
 
 function family(code: CodeId): uint32 {

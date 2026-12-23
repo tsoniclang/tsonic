@@ -47,16 +47,14 @@ export class Scopes {
         const scopes = body.rows.scopes.count();
         this.slots = createList<IdList<Subject>>();
         this.owners = createList<IdList<Subject>>();
-        this.operations = new Uint32Vector(scopes);
+        this.operations = zeros(scopes);
         this.ranks = zeros(body.rows.slots.count());
-        this.fillers = new Uint32Vector(body.rows.slots.count());
+        this.fillers = zeros(body.rows.slots.count());
         this.builds = false;
         for (let scope: uint32 = 0; scope < scopes; scope += 1) {
             appendRow(this.slots, new IdList<Subject>());
             appendRow(this.owners, new IdList<Subject>());
-            this.operations.append(0);
         }
-        for (let slot: uint32 = 0; slot < body.rows.slots.count(); slot += 1) this.fillers.append(0);
         // One more than the slot that each operation fills, `parts`, or zero.
         let filling = zeros(body.rows.operations.count());
         this.read(body, filling);
@@ -147,9 +145,9 @@ export class Scopes {
 
     // The closing brace of the block. The root scope is left only by operations of its own.
     closing(body: Body, scope: ScopeId): Origin {
-        const entry = this.operations.at(scope.position);
-        if (entry === 0) throw new Error("Scope without an operation");
-        return new Origin(body.rows.operations.at(new Id<OperationRow>(entry - 1)).origin.node, roleClosing);
+        const end = this.end(scope);
+        if (end === null) throw new Error("Scope without an operation");
+        return new Origin(body.rows.operations.at(end).origin.node, roleClosing);
     }
 
     filler(slot: SlotId): Id<OperationRow> | null {

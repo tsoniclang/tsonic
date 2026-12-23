@@ -38,6 +38,8 @@ function issueLines(lines: mut<string[]>, issue: IssueRow): void {
     let parts = [issue.path ?? issue.module ?? "The project", issue.code, issue.field];
     let words: string[] = [];
     for (const part of parts) words.add(part);
+    const native = issue.native;
+    if (native !== null) words.add(`"${native}"`);
     const item = issue.item;
     if (item !== null) words.add(item);
     words.add(sentenceOf(issue.code));

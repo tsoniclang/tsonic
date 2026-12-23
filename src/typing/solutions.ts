@@ -9,7 +9,7 @@ import { parameters } from "../names/inputs.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { NodeId } from "../syntax/node.js";
-import { kindFloat64, kindInt32, kindNever } from "../types/domains.js";
+import { Kind, kindNever } from "../types/domains.js";
 import type { TypeId, TypeList, TypeRow } from "../types/type-rows.js";
 import { ArrowResults } from "./arrow-results.js";
 import { parameterCount, written } from "./arrows.js";
@@ -153,7 +153,7 @@ export class Solution {
             const number = this.number(i);
             if (number === null) continue;
             const types = context.headers.types();
-            const type = types.existingPrimitive(number.floating ? kindFloat64 : kindInt32);
+            const type = types.existingPrimitive(new Kind(number.preferred()));
             const node = this.invocation.argument(context.bindings.syntax(), i);
             if (solution.literal(types, input, type, node)) continue;
             this.conflict(context, call, i, reports);

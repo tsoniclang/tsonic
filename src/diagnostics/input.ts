@@ -3,6 +3,17 @@ import type { EnvelopeField, InputCode, InvalidField, RowField } from "../platfo
 import type { ModuleKey } from "../source/project.js";
 import type { Budget } from "./dimensions.js";
 
+// The id that is wrong in a description. The name in the library is only there for a finding in the text of an item.
+export class ItemLabel implements ImplicitlyCopyable {
+    readonly id: string;
+    readonly native: string | null;
+
+    constructor(id: string, native: string | null) {
+        this.id = id;
+        this.native = native;
+    }
+}
+
 // The first thing that is wrong with a project. `key` is null if it is not about one module.
 export class InputIssue implements ImplicitlyCopyable {
     readonly code: InputCode;
@@ -10,11 +21,11 @@ export class InputIssue implements ImplicitlyCopyable {
     readonly key: ModuleKey | null;
     // Only for a text that cannot be decoded: the path to show.
     readonly path: string | null;
-    // Only for a description: the id that is wrong.
-    readonly item: string | null;
+    // Only for a description.
+    readonly item: ItemLabel | null;
 
     private constructor(code: InputCode, field: InvalidField, key: ModuleKey | null, path: string | null,
-        item: string | null) {
+        item: ItemLabel | null) {
         this.code = code;
         this.field = field;
         this.key = key;
@@ -32,8 +43,10 @@ export class InputIssue implements ImplicitlyCopyable {
     static mapping(key: ModuleKey | null): InputIssue { return new InputIssue("IN08", "mappings", key, null, null); }
     // Something was added after its time, or a second answer was given.
     static late(field: string, key: ModuleKey | null): InputIssue { return new InputIssue("IN10", field, key, null, null); }
-    // What a target has described. The field is the rule, or the code of a finding in a described module.
+    // A finding in the text of a described module.
+    static inside(key: ModuleKey, item: ItemLabel | null, code: string): InputIssue { return new InputIssue("IN10", code, key, null, item); }
+    // What a target has described. The field is the rule.
     static description(key: ModuleKey | null, item: string | null, rule: string): InputIssue {
-        return new InputIssue("IN10", rule, key, null, item);
+        return new InputIssue("IN10", rule, key, null, item === null ? null : new ItemLabel(item, null));
     }
 }
