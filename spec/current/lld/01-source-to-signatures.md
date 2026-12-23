@@ -173,6 +173,7 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 | File | Data and work | Excludes |
 | --- | --- | --- |
 | types/domains | Numeric and primitive domains, library arity, atomics and conversions | resolving a spelling |
+| types/keys | which types are keys of a map, and how a key is passed | reporting a wrong key |
 | types/operators | Arithmetic policy, scalar faults and selected numeric and comparison descriptors | syntax lookup |
 | types/operations | One constant for each operation of a type of the library: how inputs are passed, whether it fails, what it does with elements | names of members |
 | types/type-names | Display names for types and scalar domains | equality by display name |

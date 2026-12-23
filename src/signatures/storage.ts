@@ -6,7 +6,7 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargePublication, chargeStorage } from "../diagnostics/dimensions.js";
 import { issueSIG06 } from "../diagnostics/codes.js";
-import { kindArray, kindList, kindNominal, kindUnion, kindVariable } from "../types/domains.js";
+import { kindArray, kindNominal, kindUnion, kindVariable, grows, insideAt } from "../types/domains.js";
 import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type TypeId, type TypeRow } from "../types/type-rows.js";
@@ -199,7 +199,10 @@ export class Storage {
             const kind = types.kind(type);
             if (kind.same(kindArray)) {
                 if (!types.emptyExtent(types.extent(type))) pending.append(types.argument(type, 0));
-            } else if (kind.same(kindList)) pending.append(types.argument(type, 0));
+            } else if (grows(kind)) {
+                const at = insideAt(kind);
+                if (at !== null) pending.append(types.argument(type, at));
+            }
             else if (kind.same(kindUnion)) {
                 const width = types.alternativeCount(type);
                 if (!reports.admitWork(chargePublication, width, origin)) return false;

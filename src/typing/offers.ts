@@ -1,13 +1,14 @@
 import type { CoreDeclaration } from "../names/core.js";
 import { type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
 import { type Kind, kindAbsence, kindAtomic, kindError, kindList, kindMutex, kindPosition, kindShared, kindString, kindUnion,
-    kindWeak, lengthVaries, hasElements } from "../types/domains.js";
+    kindWeak, lengthVaries, hasElements, hasEntries, kindMap } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { type BuiltIn, builtAdd, builtAfter, builtAt16, builtByteCount, builtCharacterCount, builtClear, builtCode, builtCompare,
     builtContains, builtCount, builtEnd, builtEndsWith, builtErrorText, builtFind, builtFindLast, builtFromBytes, builtFromCode,
     builtIsEmpty, builtJoin, builtLoad, builtLock, builtLower, builtNext, builtOffset16, builtParse, builtPop, builtPrevious,
     builtRemove, builtReserve, builtResize, builtSlice, builtSplit, builtStart, builtStartsWith, builtStore, builtToBytes,
-    builtTrim, builtUpgrade, builtUpper, builtWeaken, builtPart } from "../types/operations.js";
+    builtTrim, builtUpgrade, builtUpper, builtWeaken, builtPart, builtPut, builtGet, builtReplace, builtTake, builtHas,
+    builtInclude, builtExclude } from "../types/operations.js";
 import type { TypeId } from "../types/type-rows.js";
 
 // A type as a member of a library type sees it.
@@ -21,8 +22,10 @@ class Shape implements ImplicitlyCopyable {
 export type { Shape };
 
 export const shapeNothing = new Shape("nothing");
-// What is inside of the receiver: the element of a list, the payload of a `Shared`.
+// What is inside of the receiver: the element of a list, the value in a map, the payload of a `Shared`.
 export const shapeInside = new Shape("inside");
+// The key of a map or a set.
+export const shapeKey = new Shape("key");
 // The number type in front of the member.
 export const shapeNumber = new Shape("number");
 export const shapeCount = new Shape("count");
@@ -74,6 +77,8 @@ class Takes implements ImplicitlyCopyable {
 const none = new Takes(0, null, null);
 const element = new Takes(1, shapeInside, null);
 const number = new Takes(1, shapeCount, null);
+const key = new Takes(1, shapeKey, null);
+const entry = new Takes(2, shapeKey, shapeInside);
 const texts = new Takes(1, shapeText, null);
 
 // A member of a type of the language.
@@ -133,6 +138,25 @@ function ofElements(types: Types, type: TypeId, name: string): Offer | null {
     return kind.same(kindList) ? ofList(types, element, name) : null;
 }
 
+// A value that can be `null` would not say whether there was an entry.
+function ofMap(types: Types, inside: TypeId, name: string): Offer | null {
+    if (name === "set") return method(builtPut, entry, nothing);
+    if (absent(types, inside)) return null;
+    if (name === "get") return method(builtGet, key, new Result(shapeInside, true));
+    if (name === "replace") return method(builtReplace, entry, new Result(shapeInside, true));
+    return name === "remove" ? method(builtTake, key, new Result(shapeInside, true)) : null;
+}
+
+function ofEntries(types: Types, type: TypeId, name: string): Offer | null {
+    if (name === "count") return property(builtCount, count);
+    if (name === "has") return method(builtHas, key, truth);
+    if (name === "clear") return method(builtClear, none, nothing);
+    if (name === "reserve") return method(builtReserve, number, nothing);
+    if (types.kind(type).same(kindMap)) return ofMap(types, types.argument(type, 1), name);
+    if (name === "add") return method(builtInclude, key, truth);
+    return name === "remove" ? method(builtExclude, key, truth) : null;
+}
+
 function ofText(name: string): Offer | null {
     if (name === "isEmpty") return property(builtIsEmpty, truth);
     if (name === "byteCount") return property(builtByteCount, count);
@@ -178,6 +202,7 @@ export function offered(types: Types, type: TypeId, name: string): Offer | null 
     if (kind.same(kindString)) return ofText(name);
     if (kind.same(kindPosition)) return ofPosition(name);
     if (hasElements(kind)) return ofElements(types, type, name);
+    if (hasEntries(kind)) return ofEntries(types, type, name);
     return ofResource(kind, name);
 }
 

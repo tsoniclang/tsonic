@@ -9,9 +9,10 @@ import { Run } from "../core/run.js";
 import type { SlotId } from "../core/slot.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
-import { kindNever, kindUnion, kindVoid } from "../types/domains.js";
+import { kindNever, kindUnion, kindVoid, hasEntries } from "../types/domains.js";
 import { mutablePassing, ownedPassing, readPassing, type PassingMode } from "../types/type-rows.js";
 import { compareIdentity, PlainSubject } from "../types/operators.js";
+import { keyPassing } from "../types/keys.js";
 import { Scalar, truth } from "../types/value.js";
 import type { TypedRows } from "../typing/body.js";
 import { ArrayValue, ArrowValue, Awaiting, Building, Element, IndexFrom, Joining, Payload, Present, Projection, ResourceCall, Tested, View, Transfer, Calculation,
@@ -177,7 +178,7 @@ class Expressions {
         const to = call.input;
         for (let i: uint32 = call.count; i > 0; i -= 1) {
             const id = rows.argument(call.first, i - 1);
-            const mode = call.operation.inputs.at(i - 1);
+            const mode = frame.targets.passing(call.operation, call.type, i - 1);
             if (to !== null && i === call.count && frame.targets.kind(to).same(kindUnion)) this.push(new ConvertInput(id, to, mode));
             this.push(new Visit(id, mode));
         }
@@ -360,7 +361,10 @@ class Expressions {
             else if (is<IndexInput>(task)) {
                 const snapshot = task.begin(frame, rows, this.segments, this.values);
                 this.push(snapshot);
-                this.push(new Visit(task.element.index, ownedPassing));
+                const bound = task.element.bound;
+                const key = bound !== null && hasEntries(frame.targets.kind(bound));
+                const kind = frame.targets.kind(rows.expressions.at(task.element.index).type);
+                this.push(new Visit(task.element.index, key ? keyPassing(kind) : ownedPassing));
             } else if (is<Snapshot>(task)) {
                 const index = popRow(this.values);
                 if (index === null) {

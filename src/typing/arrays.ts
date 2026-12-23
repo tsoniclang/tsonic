@@ -8,8 +8,8 @@ import { domainUInt32 } from "../names/standard.js";
 import { NumericBits } from "../platform/bits.js";
 import { is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
-import { kindAbsence, kindArray, kindBoolean, kindIndex, kindNever, kindUInt32, kindUnion, kindList, kindSlice,
-    lengthVaries } from "../types/domains.js";
+import { kindAbsence, kindArray, kindBoolean, kindIndex, kindNever, kindUInt32, kindUnion, kindList, kindSlice, lengthVaries,
+    kindMap } from "../types/domains.js";
 import type { Span } from "../source/span.js";
 import type { Types } from "../types/formation.js";
 import { modeExact, NumericConversion } from "../types/operators.js";
@@ -170,6 +170,23 @@ export class Subscript implements ImplicitlyCopyable {
 
     constructor(node: NodeId) { this.node = node; }
 
+    // The value behind a key.
+    private entry(context: Context, rows: mut<TypedRows>, base: ExpressionId, key: ExpressionId,
+        reports: mut<Reports>): ExpressionId | null {
+        const left: TypedExpression = rows.expressions.at(base);
+        const right = rows.expressions.at(key);
+        const types = context.headers.types();
+        const wanted = types.argument(left.type, 0);
+        if (!right.type.same(wanted) && !types.kind(right.type).same(kindNever)) {
+            const syntax = context.bindings.syntax();
+            reports.report(Finding.difference(issueINDEX02, syntax.span(right.node), syntax.span(left.node),
+                typeName(types.kind(wanted)), typeName(types.kind(right.type))));
+            return null;
+        }
+        const access = new Rights(left.node, ownedPassing, rights(context, rows, left).writable, false);
+        return rows.expression(this.node, types.argument(left.type, 1), new Element(base, key, null, left.type, access));
+    }
+
     select(context: Context, rows: mut<TypedRows>, base: ExpressionId, index: ExpressionId,
         reports: mut<Reports>): ExpressionId | null {
         const left = rows.expressions.at(base);
@@ -178,6 +195,7 @@ export class Subscript implements ImplicitlyCopyable {
         const types = context.headers.types();
         const syntax = context.bindings.syntax();
         const site = syntax.span(left.node);
+        if (types.kind(left.type).same(kindMap)) return this.entry(context, rows, base, index, reports);
         const growing = lengthVaries(types.kind(left.type));
         if (!growing && !types.kind(left.type).same(kindArray)) {
             reports.report(Finding.difference(issueINDEX02, site, null, "Array", typeName(types.kind(left.type))));

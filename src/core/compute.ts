@@ -121,4 +121,20 @@ export class Test implements ImplicitlyCopyable {
     }
 }
 
-export type Compute = Arithmetic | Unary | Compare | Not | Convert | Bound | Test;
+// Searches a map or a set. The result is the entry, or none.
+export class Find implements ImplicitlyCopyable {
+    readonly result: SlotId;
+    readonly map: PlaceId;
+    readonly key: Operand;
+    // It fails if there is none.
+    readonly fails: boolean;
+
+    constructor(result: SlotId, map: PlaceId, key: Operand, fails: boolean) {
+        this.result = result;
+        this.map = map;
+        this.key = key;
+        this.fails = fails;
+    }
+}
+
+export type Compute = Arithmetic | Unary | Compare | Not | Convert | Bound | Test | Find;

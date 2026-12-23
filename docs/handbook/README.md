@@ -40,6 +40,7 @@ The samples are complete programs. Those with a result are compiled and run, and
 - [Fixed arrays and checked indexes](arrays.md)
 - [Lists](lists.md)
 - [Parts of arrays and lists](slices.md)
+- [Maps and sets](maps.md)
 
 ### Ownership
 

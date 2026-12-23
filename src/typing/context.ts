@@ -7,8 +7,8 @@ import { type borrow, type ImplicitlyCopyable, type mut, type owned } from "../p
 import type { Headers } from "../signatures/completed.js";
 import { Releases } from "../signatures/releases.js";
 import type { NodeId } from "../syntax/node.js";
-import { kindAbsence, kindBoolean, kindFloat32, kindFloat64, kindInt8, kindInt16, kindInt32, kindInt64, kindNever,
-    kindString, kindUInt8, kindUInt16, kindUInt32, kindUInt64, kindVoid } from "../types/domains.js";
+import { kindAbsence, kindBoolean, kindFloat32, kindFloat64, kindInt8, kindInt16, kindInt32, kindInt64, kindNever, kindString,
+    kindUInt8, kindUInt16, kindUInt32, kindUInt64, kindVoid, kindEntry } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import type { BodyResult, TypedBody, TypedRows } from "./body.js";
 import { Choices } from "./dependencies.js";
@@ -33,6 +33,7 @@ export function preparePrimitives(types: mut<Types>): void {
     types.primitive(kindAbsence);
     types.primitive(kindVoid);
     types.primitive(kindNever);
+    types.primitive(kindEntry);
 }
 
 export type Expectation = TypeId | null;

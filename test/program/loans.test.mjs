@@ -229,6 +229,27 @@ export function run(): int32 {
     assert.deepEqual(["set.part", "first.part", "run.other"].map(flow.changed), [true, false, false]);
 });
 
+test("a value of a map is in another object than the map", () => {
+    const flow = flowOf(`
+class Item { n: int32; constructor() { this.n = 1; } @drop close(this: mut<Item>): void {} }
+function read(item: Item): int32 { return item.n; }
+function forget(items: mut<Map<string, Item>>): void { items.clear(); }
+export function run(): int32 {
+    let all = new Map<string, Item>();
+    all.set("a", new Item());
+    let sum = read(all["a"]);
+    for (const entry of all) sum += read(entry.value);
+    forget(all);
+    return sum;
+}
+`);
+    assert.deepEqual(flow.origins("read.item"), ["run.all", "run.entry"]);
+    assert.deepEqual(flow.origins("read.item", false), ["run.entry"]);
+    assert.equal(flow.changed("forget.items"), true);
+    assert.ok(flow.origins("Item.close.this").includes("forget.items"));
+    assert.ok(!flow.origins("Item.close.this", false).includes("forget.items"));
+});
+
 // `run` is looked at. Slots have their names, and a slot without one is left out.
 function sourcesOf(text) {
     const program = compile(text);

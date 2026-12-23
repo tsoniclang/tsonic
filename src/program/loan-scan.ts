@@ -14,7 +14,7 @@ import type { Slot } from "../core/slot.js";
 import { Borrow, Copy, Move, Write } from "../core/transfer.js";
 import type { Facts } from "../core/verified.js";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../platform/core.js";
-import { kindList } from "../types/domains.js";
+import { grows } from "../types/domains.js";
 import { compareIdentity, PlainSubject } from "../types/operators.js";
 import { builtLock } from "../types/operations.js";
 import type { TypeId } from "../types/type-rows.js";
@@ -99,7 +99,7 @@ function scanCall(table: mut<LoanTable>, at: LoanBody, call: Call): void {
     if (target.operation.effect.lends) {
         // A part of a list, an array or another part.
         const part = result === null ? null : at.loan(result);
-        if (part !== null) table.part(list, part, at.program.types.kind(at.type(first)).same(kindList));
+        if (part !== null) table.part(list, part, grows(at.program.types.kind(at.type(first))));
         return;
     }
     if (!target.operation.inputs.at(0).mutable()) return;
@@ -226,7 +226,7 @@ class LoanProgram {
 
     private crosses(type: TypeId, part: CleanupPart): boolean {
         if (is<PayloadPart>(part)) return true;
-        if (is<ElementsPart>(part)) return this.program.types.kind(type).same(kindList);
+        if (is<ElementsPart>(part)) return grows(this.program.types.kind(type));
         const layout = this.program.rows.classLayout(type);
         return is<FieldPart>(part) && layout !== null && layout.form.reference;
     }

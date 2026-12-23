@@ -4,7 +4,7 @@ import { type Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
 import { ArrayBuild, Begin, ClosureBuild, Complete } from "../core/build.js";
 import { Call, elementUse } from "../core/call.js";
-import { Test } from "../core/compute.js";
+import { Find, Test } from "../core/compute.js";
 import { Leave } from "../core/control.js";
 import { type Edge, wayCompleted, wayLeft, wayReleased } from "../core/edge.js";
 import { Inputs, resultOf, returnedTo } from "../core/inputs.js";
@@ -45,6 +45,7 @@ function readPlace(operation: Operation): PlaceId | null {
     if (is<Copy>(operation)) return operation.place;
     if (is<Move>(operation)) return operation.place;
     if (is<Borrow>(operation)) return operation.place;
+    if (is<Find>(operation)) return operation.map;
     return is<Test>(operation) ? operation.place : null;
 }
 

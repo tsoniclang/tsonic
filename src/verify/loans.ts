@@ -4,7 +4,7 @@ import { noMembers, type SetId } from "../base/id-sets.js";
 import type { Body } from "../core/body.js";
 import { ClosureBuild } from "../core/build.js";
 import { type BuiltInTarget, Call, elementUse } from "../core/call.js";
-import { Arithmetic, Bound, Compare, Convert, Not, Test, Unary } from "../core/compute.js";
+import { Arithmetic, Bound, Compare, Convert, Find, Not, Test, Unary } from "../core/compute.js";
 import { Protect, Start, Yield } from "../core/control.js";
 import type { Edge } from "../core/edge.js";
 import { Inputs, resultOf } from "../core/inputs.js";
@@ -159,6 +159,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         else if (is<Compare>(row)) this.pair(held, row.left, row.right, operation);
         else if (is<Arithmetic>(row)) this.pair(held, row.left, row.right, operation);
         else if (is<Bound>(row)) this.pair(held, row.index, row.length, operation);
+        else if (is<Find>(row)) this.pair(held, row.map, row.key, operation);
         else if (is<Unary>(row)) this.operand(held, row.operand, operation);
         else if (is<Not>(row)) this.operand(held, row.operand, operation);
         else if (is<Convert>(row)) this.operand(held, row.operand, operation);
