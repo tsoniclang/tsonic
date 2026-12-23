@@ -294,6 +294,8 @@ Whether a place of type `P` can be meant by a loan of type `X` is answered by `p
 - `X` is an interface, a type parameter or its application. Any place can be behind these, so every cell counts,
 - `P` is an interface, a type parameter or its application, because it can contain a place of any type.
 
+If the place has a type without loans, nothing is looked for: nothing that is written there can bring one.
+
 If one object has two places of the type, the call does not say which of them it was. A method that takes a function out of `this.all()` and puts it back is ORIGIN02 if the class has two such lists: the function could come from one and go into the other. An origin names a parameter and no field, so it cannot tell them apart. There are three ways around it:
 
 - use the field itself, `this.first.pop()` and `this.first.add(…)`,

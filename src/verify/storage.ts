@@ -165,7 +165,9 @@ export class Storage {
         const parent = this.regions.at(region).inside() ? this.regions.at(region).parent : null;
         const base = parent ?? region;
         const outer = this.typeOf(base);
-        const placing = outer === null ? null : this.placing(outer, type);
+        // Without a loan in the place nobody asks whether it stays. Then only a value of the same type can be the region itself.
+        const plain = type !== null && this.evidence.loanCount(type) === 0 && (outer === null || !outer.same(type));
+        const placing = plain || outer === null ? null : this.placing(outer, type);
         if (type !== null && outer !== null && outer.same(type) && placing !== null && !placing.nested) return base;
         const inner = this.regions.inner(base, type === null ? 0 : type.position + 1);
         const lasting = this.stays(base) || placing === null || placing.lasts;
