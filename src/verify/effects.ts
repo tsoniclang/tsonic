@@ -63,10 +63,10 @@ export class Effects {
     leaks(body: BodyId): boolean { return !this.open && this.known(this.row(body)); }
     known(row: EffectId): boolean { return this.rows.at(row).fails; }
     written(row: EffectId): boolean { return this.rows.at(row).written; }
-    // Whether a type of the caller can let an error out of this body, as far as that is known.
+    // Whether a type of the caller can let an error out of this body. Before they are solved, one always can.
     doubtful(body: BodyId): boolean {
         const row = this.row(body);
-        return this.doubted(row);
+        return this.open || this.doubted(row);
     }
 
     doubted(row: EffectId): boolean { return this.doubts.at(row.position) !== 0; }
@@ -137,7 +137,7 @@ export class Summaries {
     }
 
     call(this: mut<Summaries>, caller: BodyId, callee: BodyId): void { this.link(caller, callee, linkCall); }
-    // The body has a value with this cleanup method.
+    // An error of this cleanup method gets out of the body.
     release(this: mut<Summaries>, caller: BodyId, hook: BodyId): void { this.link(caller, hook, linkRelease); }
 
     // The body releases a value of an open type. Each instance knows whether that can fail.

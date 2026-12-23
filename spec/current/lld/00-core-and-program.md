@@ -218,7 +218,7 @@ In a function that acquires `n` owners and can leave after each one, the list of
 
 An edge that goes out of several scopes has one exit for each, inside out. A finalizer between two of them runs between their releases. `closed` does not enter a handler. So the `closed` edge of an operation can leave scopes that its `failed` edge does not leave. A target with `finally` and a target with jumps read the same table.
 
-**Releases that fail.** A cleanup method cannot let an error out. Closing a task or a sequence can still end with an error, from a written finalizer or from a task that the platform supplies. The error goes the way of any other failure: the rest of the same list is released, then the scopes around it, and a handler of the source catches it.
+**Releases that fail.** An operation of the source in a cleanup method cannot let an error out (DROP03). Closing a task or a sequence can still end with an error, from a written finalizer or from a task that the platform supplies, and so can a cleanup method that closes one. The error goes the way of any other failure: the rest of the same list is released, then the scopes around it, and a handler of the source catches it.
 
     try { const task = start(); } catch (error) { … }   // catches an error of closing `task`
 
@@ -232,7 +232,7 @@ The `released` edge describes this. An operation has one if control continues no
 
 If the last operation of a scope is a `Write` whose own releases can fail as well, the exit of that scope is for the first of the two points. For the scopes around it the lists are equal. A failure that is already on its way needs no edge: the lists of its `failed` edge stay valid, and the new error takes the place of the old one.
 
-A release can fail if the cleanup of its type reaches a task, a sequence, a function, an interface value or an open type. A target skips the edge if the closed type has nothing to close. `fails(operation)` says it separately, because the rule for cleanup methods looks at written failures only.
+A release can fail if the cleanup of its type reaches a task, a sequence, a function, an interface value or an open type, or a hook that can. For a hook, `escapes` of its body says it. A target skips the edge if the closed type has nothing to close. `fails(operation)` says it separately, because the rule for cleanup methods looks at written failures only.
 
 **Closing.** A body that is closed while it waits cannot go on. The `closed` edge goes out of all scopes and enters no handler around the suspension. This stays so if something on the way fails:
 
@@ -274,6 +274,7 @@ A target can use an unusual value of the place itself as the flag, if it has one
 | --- | --- |
 | `exits(scope)` | its `ScopeExit` rows |
 | `continuations(protect)` | the edges that wait for its finalizer |
+| `escapes` | whether an error can get out of the body, of an operation or of a release. For a task or a sequence it is the error that arrives at whoever waits. |
 | `replaced(write)` | first store, or the list of releases for the previous value |
 | `flags()` | all flags with the edges that set and clear them |
 | `fails(operation)` | can this operation leave through the error edge, with the effects of the called function included: not at all, only from a release, or from a written operation too. An operation that cannot fail can still be followed by a cleanup: on normal ends, on every `Leave` and on close. |
