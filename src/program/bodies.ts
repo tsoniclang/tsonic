@@ -1,4 +1,5 @@
 import type { DeclarationId } from "../names/declaration.js";
+import type { Bounds } from "../typing/bounds.js";
 import type { Requests } from "./requests.js";
 import type { Body } from "../core/body.js";
 import { appendRow, createList } from "../platform/list.js";
@@ -77,6 +78,8 @@ export class Bodies {
     requests(headers: mut<Headers>, group: mut<Demand>, inputs: mut<Requests>, reports: mut<Reports>): boolean {
         return this.templates.sources.collect(headers, group, inputs, reports);
     }
+
+    bounds(check: Bounds, reports: mut<Reports>): boolean { return this.templates.sources.bounds(check, reports); }
 
     source(id: DeclarationId): borrow<Source, this> { return this.templates.sources.at(id); }
 

@@ -1,3 +1,4 @@
+import type { Bounds } from "../typing/bounds.js";
 import type { Requests } from "./requests.js";
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
@@ -46,6 +47,13 @@ export class Sources {
         const position = this.positions.lookup(id.position, 0);
         if (position === null) throw new Error("Missing source for a required operand");
         return this.checked.at(new Id<Source>(position));
+    }
+
+    bounds(check: Bounds, reports: mut<Reports>): boolean {
+        for (let i: uint32 = 0; i < this.marked.count(); i += 1) {
+            if (!check.check(this.at(this.marked.at(i)).rows(), reports)) return false;
+        }
+        return true;
     }
 
     collect(headers: mut<Headers>, demand: mut<Demand>, requests: mut<Requests>, reports: mut<Reports>): boolean {

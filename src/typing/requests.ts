@@ -37,6 +37,7 @@ export class Range {
             const row = rows.expressions.at(id);
             const value = row.meaning;
             if (!is<Read>(value) || rows.known.constant(rows.expressions, id) !== null) continue;
+            if (rows.known.deferred(rows.expressions, id) !== null) continue;
             const origin = rows.known.reason(rows.expressions, value.local);
             const site = syntax.span(rows.expressions.at(request).node);
             const related = origin === null ? row.node : rows.expressions.at(origin).node;

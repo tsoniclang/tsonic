@@ -22,6 +22,7 @@ import type { Node, NodeId } from "../syntax/node.js";
 import { Identifier } from "../syntax/production.js";
 import type { Bodies } from "./bodies.js";
 import { Demand } from "./demand.js";
+import type { Bounds } from "../typing/bounds.js";
 import { Requests } from "./requests.js";
 import type { ProgramRows } from "./program.js";
 import { request, type Source } from "./translation.js";
@@ -78,7 +79,7 @@ export class Initializers {
     }
 
     count(): uint32 { return this.declarations.count(); }
-    explicit(node: NodeId): boolean { return this.sites.lookup(node.position, 0) !== null; }
+    position(node: NodeId): uint32 | null { return this.sites.lookup(node.position, 0); }
 
     end(): uint32 { return this.operands.end(); }
 
@@ -95,6 +96,12 @@ export class Initializers {
     early(this: mut<Initializers>, id: DeclarationId, source: owned<Source>): void {
         this.declarations.append(id);
         this.positions.insert(id.position, 0, this.sources.add(move(source)).position);
+    }
+
+    checked(position: uint32, bounds: Bounds, reports: mut<Reports>): boolean {
+        if (position >= this.count()) return true;
+        const id = this.positions.lookup(this.at(position).position, 0);
+        return id === null || bounds.check(this.sources.at(new Id<Source>(id)).rows(), reports);
     }
 
     private source(id: DeclarationId): borrow<Source, this> {

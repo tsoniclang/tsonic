@@ -314,3 +314,12 @@ Reserve each operand's callees only in the private graph. When collecting a runt
 | --- | --- |
 | program/answers | Associate a selected operation with its private read or its completed value |
 | typing/requests | Walk the typed range of a request, excluding nested operands, and check the free locals |
+
+### Bounds after evaluation
+
+| Owner | Responsibility |
+| --- | --- |
+| program/bounds | Supply only completed answers to pending static scalar checks for a selected body |
+| typing/bounds | Apply one shift and fixed-index rule during selection and after a pending operand becomes known |
+
+Walk selected operations once in their original order when a count or index may depend on an answer. Read the machine's completed scalars by module position or the request's source site. Use the recorded eligibility, lexical initializer identity and scalar operations. Do not select another expression, replay a call or assume a value for a missing answer. Check even a disabled occurrence. A bad count or index is a source finding, including when the machine first encounters it as a fault. A later explicit request can read a previously requested scalar through an immutable alias using its existing private slot.
