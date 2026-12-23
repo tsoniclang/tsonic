@@ -52,8 +52,12 @@ class Order {
             const site = new Id<Node>(i - 1);
             const part = syntax.production(site);
             if (!is<Identifier>(part)) continue;
-            const value = part.role.same(valueNameRole) ? bindings.value(site)
-                : bindings.staticInput(site) === null ? null : bindings.inputSource(site);
+            if (!part.role.same(valueNameRole)) {
+                const need = tasks.input(site);
+                if (need !== null) appendRow<Prerequisite>(this.work, need);
+                continue;
+            }
+            const value = bindings.value(site);
             if (is<ConstantValue>(value)) appendRow<Prerequisite>(this.work, new NeedConstant(site, value.owner));
             if (is<Family>(value)) {
                 for (let j = value.count(); j > 0; j -= 1) this.dependency(tasks, bindings.overload(value, j - 1), site);
