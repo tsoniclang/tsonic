@@ -262,20 +262,24 @@ For .NET the `.csproj` in the root is a library with the C# files and the packag
 
 **tsonic/src**, relative to `src`:
 
-| File | Owns | Excludes |
-| --- | --- | --- |
-| project/wanted | requests: modules that are missing, with the names used | finding them |
-| project/answers | unknown names with their reason | reading a library |
-| names/relative | paths with both endings (changed) | library names |
-| names/namespaces | `import * as`: names behind a point | a value for a module |
-| names/closure | reads the parsed files of the collecting stage (changed) | parsing |
-| signatures/form | compares a file of a target with its form | choosing the file |
+| File | State | Owns | Excludes |
+| --- | --- | --- | --- |
+| project/wanted | planned | requests: modules that are missing, with the names used | finding them |
+| project/answers | planned | unknown names with their reason | reading a library |
+| names/relative | revised | paths with both endings and without one | library names |
+| names/namespaces | planned | `import * as`: names behind a point | a value for a module |
+| names/closure | revised | reads the parsed files of the collecting stage | parsing |
+| signatures/form | planned | compares a file of a target with its form | choosing the file |
+
+`planned` is a file that is not written yet. `revised` is one that exists, and its row here says what is new. When it is built, its row moves to the part that owns the stage.
 
 `ExternalSite` and every key of an external declaration contain the package. Today they contain only the module, and two packages with a module of the same name get each other's functions.
 
 **tsonic/command**, new. The command line of every backend, written in Tsonic. It uses `node:fs`, `node:path` and `node:process` and nothing else, so it can be compiled for every platform. Nothing in `src` imports it.
 
-| File | Owns |
+The files stand in the folder `command`, beside `src` and not in it. All are planned.
+
+| File outside `src` | Owns |
 | --- | --- |
 | command/package | `tsonic.json` and the form of a package, P1 to P5 |
 | command/files | the file of a module, section 4 |
