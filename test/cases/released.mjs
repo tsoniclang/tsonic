@@ -2,6 +2,7 @@
 import { writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { contract } from "../../bootstrap/project.mjs";
 import { callAll, caseFolder } from "./emitted.mjs";
 
 const dimensions = ["modules", "bytes", "nodes", "diagnostics", "depth", "work", "instances", "evaluationSteps", "evaluationFrames", "evaluationBytes"];
@@ -24,7 +25,7 @@ const marked = (path, position) => path === "" ? "" : position + ":" + path;
 const unmarked = path => path === null ? null : path.replace(/^\d+:/, "");
 
 // An error of 0.2.0 has the kind of the fault as its message. The language has a text for each kind now.
-const faults = {
+export const faults = {
     Bounds: "The index is out of range", ConversionRange: "The value does not fit the type", Overflow: "The result does not fit the type",
     ShiftRange: "The shift count is out of range", ZeroDivisor: "Division by zero",
 };
@@ -38,6 +39,8 @@ const declares = (text, name) => new RegExp(`\\b(?:class|interface|type|function
 const sourceOf = ({ text, bytes }) => text === undefined ? Buffer.from(bytes).toString() : text;
 
 function header(row) {
+    // The compilers themselves have their imports, and the places in a contract are those of its text.
+    if (row.contract !== undefined) return "";
     const text = sourceOf(row);
     if (text === null) return "";
     const code = bare(text), names = imported.filter(name => new RegExp(`\\b${name}\\b`).test(code) && !declares(code, name));
@@ -56,9 +59,12 @@ const waiting = /\bAsyncSequence\b|\bfor await\b|\basync\s+(?!function\s+\w)\S|\
 // It has no operations of a text either: no templates, members or positions. A case with `+` for a text is in intended.mjs.
 const textual = /`|\bPosition\b|\bstring\.|\bat16\(|\.(?:isEmpty|byteCount|characterCount)\b|\.(?:compare|contains|startsWith|endsWith|split|trim|upper|lower|toBytes|find|findLast)\(/;
 
-function hasNewSyntax(text) { return [later, textual, waiting].some(row => row.test(text)); }
+// A pattern, also one that a finding is about, and what a program makes from one.
+const patterned = /(?:[(,=:?&|<>{;]|\breturn)\s*\/|\bRegExp\b|\bRegExpMatch\b/;
 
-// It takes a function without a body in another form.
+function hasNewSyntax(text) { return [later, textual, waiting, patterned].some(row => row.test(text)); }
+
+// It takes a function without a body in another form, which only the compilers themselves have here, as `contract`.
 export function comparable({ modules, libraries = [] }) {
     return libraries.length === 0 && modules.every(row => !row.named && (sourceOf(row) === null || !hasNewSyntax(bare(sourceOf(row)))));
 }
@@ -67,7 +73,7 @@ export function build(api, { modules, roots, library, maps, limits, libraries = 
     if (libraries.length !== 0 || modules.some(row => row.named)) throw Error("0.2.0 has another form for functions without a body");
     const keys = new Map(modules.map(row => [row.instance + "\0" + row.module, api.moduleKey(row.instance, row.module)]));
     const key = ([instance, module]) => keys.get(instance + "\0" + module) ?? api.moduleKey(instance, module);
-    const inputs = modules.map(readied).map((row, i) => api.projectSource(key([row.instance, row.module]), row.logical, marked(row.path, i), row.bytes, null));
+    const inputs = modules.map(readied).map((row, i) => api.projectSource(key([row.instance, row.module]), row.logical, marked(row.path, i), row.bytes, contract(api, key([row.instance, row.module]), row.contract)));
     const mappings = maps.map(([owner, specifier, target]) => api.mapModule(owner, specifier, key(target)));
     const ceilings = api.projectLimits(...dimensions.map(name => limits[name]));
     return library ? api.library(roots.map(key), inputs, mappings, ceilings, true)

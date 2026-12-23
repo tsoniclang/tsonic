@@ -39,20 +39,21 @@ async function platform(backend) {
     return files;
 }
 
-function moduleOf(instance, module, bytes, external) {
-    return { instance, module, logical: module, path: module, bytes, ...external && namesOf(external) };
+function moduleOf(instance, module, bytes, external, seed) {
+    return { instance, module, logical: module, path: module, bytes, ...external && (seed ? { contract: external } : namesOf(external)) };
 }
 
 // `seed` is for 0.2.0, which needs declarations of the names that the language has now.
 async function compiler(backend, combined, seed) {
     const { files, spec } = await frontend(undefined, undefined, seed), { modules: declared } = spec, maps = [];
-    const modules = files.map(({ path, bytes, external }) => moduleOf(host, path, bytes, external));
+    const modules = files.map(({ path, bytes, external }) => moduleOf(host, path, bytes, external, seed));
     const provided = [...declared], roots = [[host, "index.ts"]];
     if (combined) {
         const { target } = await import(pathToFileURL(join(backend, "scripts/target.mjs")));
-        await target.extend((path, bytes, external) => modules.push(moduleOf(target.instance, path, bytes, external)),
+        const { extend, contracts } = seed ? target : target.today;
+        await extend((path, bytes, external) => modules.push(moduleOf(target.instance, path, bytes, external, seed)),
             (specifier, path) => maps.push([target.instance, specifier, [host, path]]));
-        provided.push(...target.contracts);
+        provided.push(...contracts);
         roots.push([target.instance, target.target]);
     }
     return {
