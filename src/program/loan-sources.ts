@@ -78,10 +78,23 @@ class LoanSlots {
         this.loans.lent.connect(loan.position, storage.position);
     }
 
-    private pass(this: mut<LoanSlots>, from: Taken, to: SlotId): void {
-        if (!is<Id<Slot>>(from) || !this.holds(from) || !this.holds(to)) return;
+    // Whether a loan can be put, through the slot, into what the slot refers to. A function cannot do it with its inputs
+    // or captures.
+    private fills(id: SlotId): boolean {
+        const slot = this.rows.slots.at(id);
+        return slot.content.mutable() ? this.inside(slot.type) : slot.content.owned() && this.contents.changes(slot.type);
+    }
+
+    private connect(this: mut<LoanSlots>, from: SlotId, to: SlotId): void {
         this.loans.passes.connect(from.position, to.position);
         this.loans.comes.connect(to.position, from.position);
+    }
+
+    // Two slots with the same loan for change both have what is put in through one of them.
+    private pass(this: mut<LoanSlots>, from: Taken, to: SlotId): void {
+        if (!is<Id<Slot>>(from) || !this.holds(from) || !this.holds(to)) return;
+        this.connect(from, to);
+        if (this.fills(from) && this.fills(to)) this.connect(to, from);
     }
 
     // What the caller has lent is a source of its own.
@@ -104,11 +117,10 @@ class LoanSlots {
         const root = place.root;
         if (!is<Id<Slot>>(root)) return;
         const direct = !this.targeted(place);
-        // Through a loan for change another loan can be put into the place.
-        const changes = operation.access.mutable() && this.inside(place.type);
         if (direct) this.lend(root, operation.result);
         this.pass(root, operation.result);
-        if (changes) this.pass(operation.result, root);
+        // Through a loan for change another loan can be put into the place.
+        if (this.holds(root) && this.fills(operation.result)) this.connect(operation.result, root);
     }
 
     private taken(call: Call, position: uint32): Taken { return this.rows.taken.at(this.rows.pool.at(call.inputs, position)); }

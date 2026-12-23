@@ -241,7 +241,7 @@ function sourcesOf(text) {
     const last = api.lastUses(program, sources, body);
     return {
         of: name => [...slots].filter(([, slot]) => api.refers(sources, slots.get(name), slot)).map(([other]) => other).sort(),
-        last: name => api.value(last, slots.get(name)),
+        last: name => { assert.ok(slots.has(name), name); return api.value(last, slots.get(name)); },
         size: name => api.blockSize(program, body, slots.get(name)),
     };
 }
@@ -282,6 +282,39 @@ export function run(): uint32 {
 `);
     // A list that is lent for change also names itself.
     assert.deepEqual([run.of("list"), run.of("plain")], [["list", "one", "two"], []]);
+});
+
+const alias = body => `
+class View { text: borrow<string, text>; constructor(text: string) { this.text = text; } }
+class Adder { list: mut<View[], list>; constructor(list: mut<View[]>) { this.list = list; } }
+function same(list: mut<View[]>): mut<View[]> { return list; }
+function look(text: string): void {}
+export function run(): void {
+    const one = "a";
+    const two = "b";
+    const other = "c";
+    const plain = new View(other);
+    ${body}
+    look("end");
+}
+`;
+const aliases = {
+    "a named loan of a list": "let kept: View[] = [new View(one)]; { let loan: mut<View[]> = kept; loan.add(new View(two)); } look(kept[1].text);",
+    "a loan of a loan": "let kept: View[] = [new View(one)]; { let first: mut<View[]> = kept; let loan: mut<View[]> = first; loan.add(new View(two)); } look(kept[1].text);",
+    "a named loan of a variable": "let kept = new View(one); { let loan: mut<View> = kept; loan = new View(two); } look(kept.text);",
+    "a named loan of an arm": "let kept: View | null = new View(one); if (kept !== null) { let loan: mut<View> = kept; loan = new View(two); } look(kept === null ? \"\" : kept.text);",
+    "the result of a call": "let kept: View[] = [new View(one)]; same(kept).add(new View(two)); look(kept[1].text);",
+    "a named result of a call": "let kept: View[] = [new View(one)]; { let loan: mut<View[]> = same(kept); loan.add(new View(two)); } look(kept[1].text);",
+    "a field of an object": "let kept: View[] = [new View(one)]; { let loan = new Adder(kept); loan.list.add(new View(two)); } look(kept[1].text);",
+};
+for (const [name, body] of Object.entries(aliases)) test("what is put in through a loan for change: " + name, () => {
+    const run = sourcesOf(alias(body));
+    const found = run.of("kept");
+    assert.deepEqual(found.filter(slot => slot === "one" || slot === "two" || slot === "other"), ["one", "two"]);
+    // Both are used by the last read of `kept`, and `other` is not used after its own loan.
+    assert.equal(run.last("one"), run.last("kept"));
+    assert.equal(run.last("two"), run.last("kept"));
+    assert.ok(run.last("other") < run.last("two"));
 });
 
 test("the last use of a slot is the last use of a loan of it", () => {
