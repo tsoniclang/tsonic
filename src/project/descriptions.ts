@@ -46,6 +46,12 @@ function aliasName(omission: uint32, position: uint32): string {
     return finishText(name);
 }
 
+function numeral(value: uint32): string {
+    let text = createText();
+    appendNumber(text, value);
+    return finishText(text);
+}
+
 // Where the modules of an answer begin in the catalog. They have the order of the rows.
 class Batch {
     readonly start: uint32;
@@ -182,22 +188,33 @@ function state(row: StatementInput, items: mut<Items>): InputIssue | null {
 
 // The text of a described module: its declarations, the types of omitted inputs, and its imports and exports.
 class Description {
+    private readonly module: ModuleKey;
     private output: TextPieces;
+    private length: uint32;
     private references: IdList<ModuleKey>;
 
-    constructor() {
+    constructor(module: ModuleKey) {
+        this.module = module;
         this.output = createText();
+        this.length = 0;
         this.references = new IdList<ModuleKey>();
     }
 
-    private write(this: mut<Description>, text: string): void { appendText(this.output, text); }
+    private write(this: mut<Description>, text: string): void {
+        appendText(this.output, text);
+        this.length += unitLength(text);
+    }
 
-    declare(this: mut<Description>, row: DescribedInput): void {
+    // What follows is written for this id.
+    begin(id: string, items: mut<Items>): void { items.begin(this.module, this.length, id); }
+
+    declare(this: mut<Description>, row: DescribedInput, items: mut<Items>): void {
         let open = false;
         for (let slot: uint32 = 0; slot < rowCount(row.items); slot += 1) {
             const item = rowAt(row.items, slot);
             if (open && !item.form.same(itemMember)) this.write("}\n");
             open = !item.form.same(itemWhole);
+            this.begin(item.id, items);
             this.write(item.text);
             this.write(item.form.same(itemType) ? " {\n" : "\n");
         }
@@ -223,7 +240,8 @@ class Description {
         this.write(" as ");
         this.write(reference.name);
         this.write(" } from \"");
-        appendNumber(this.output, this.references.count());
+        const target = numeral(this.references.count());
+        this.write(target);
         this.write("\";\n");
         this.references.append(module);
         return true;
@@ -258,17 +276,20 @@ function byteLength(text: string): uint32 | null {
 }
 
 // Null if a reference is wrong. The problem says which.
-function compose(input: ProjectInput, position: uint32, items: Items, batch: Batch, problems: mut<Problems>): Description | null {
+function compose(input: ProjectInput, position: uint32, items: mut<Items>, batch: Batch, problems: mut<Problems>): Description | null {
     const row = rowAt(input.descriptions, position);
-    let text = new Description();
-    text.declare(row);
+    let text = new Description(row.key);
+    text.declare(row, items);
     for (let slot = batch.first(position); slot !== 0; slot = batch.next(slot)) {
         const omitted = rowAt(input.omitted, slot - 1);
         const omission = items.findOmission(omitted.id);
-        if (omission !== null) text.omit(aliasName(omission, omitted.position), omitted.text);
+        if (omission === null) continue;
+        text.begin(omitted.id, items);
+        text.omit(aliasName(omission, omitted.position), omitted.text);
     }
     for (let slot: uint32 = 0; slot < rowCount(row.references); slot += 1) {
         const reference = rowAt(row.references, slot);
+        text.begin(reference.id, items);
         if (text.refer(reference, items, batch)) continue;
         problems.invalid(invalid(row, reference.id, "reference"));
         return null;

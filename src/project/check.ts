@@ -41,8 +41,7 @@ function fault(admitted: Admitted, syntax: Syntax, reports: Reports): InputIssue
         const key = span.key();
         for (let row: uint32 = 0; row < admitted.described.count(); row += 1) {
             if (admitted.catalog.key(admitted.described.at(row)).compare(key) !== 0) continue;
-            const item = syntax.items.around(key, span.start());
-            return InputIssue.description(key, item === null ? null : syntax.items.at(item).id, reports.codeAt(position).name);
+            return InputIssue.description(key, syntax.items.around(key, span.start()), reports.codeAt(position).name);
         }
     }
     return null;

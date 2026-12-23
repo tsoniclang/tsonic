@@ -495,7 +495,7 @@ At first `owner` and `view`, type parameters of a class and interfaces in its he
 | File in tsonic/src | Owns | Excludes |
 | --- | --- | --- |
 | source/facts | `Fact` as a union, one class for each row of section 4, and the names of their values | careful values |
-| source/items | the ids of a project with their names and statements, and what was left out | the meaning of a statement |
+| source/items | the ids of a project with their names and statements, what was left out, and where the text of each id begins, for the `item` of an IN10 | the meaning of a statement |
 | project/descriptions | the form of an answer, the text of a module, the place of each id | meaning of a fact |
 | typing/omissions | whether a call could mean something that was left out | the choice of an overload |
 | signatures/categories | the category of each class of a library, whether its head agrees, and what follows from it | layout |
