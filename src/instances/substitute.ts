@@ -1,4 +1,5 @@
 import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
 import { Body, BodyRows, Result } from "../core/body.js";
 import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, InterfaceBuild, Widen } from "../core/build.js";
 import { Call, EvaluationTarget } from "../core/call.js";
@@ -6,19 +7,22 @@ import { Arithmetic, Bound, Compare, Convert, Find, Not, Test, Unary } from "../
 import { Await, Choose, Leave, ThrowExit, Yield } from "../core/control.js";
 import { LoopMark, ScopeMark } from "../core/marks.js";
 import { type Operation, OperationRow } from "../core/operation.js";
-import { ArmStep, ElementStep, EntryStep, FieldStep, PayloadStep, Place, type Step, type Taken, TargetStep } from "../core/place.js";
+import { NamedElement, Unpack, UnpackList } from "../core/parts.js";
+import { ArmStep, ElementStep, EntryStep, FieldStep, MemberField, PayloadStep, Place, SharedStep, type Step, type Taken, TargetStep } from "../core/place.js";
 import { Run } from "../core/run.js";
 import { ModuleConstantKey } from "../core/key.js";
 import { Slot } from "../core/slot.js";
 import { Copy, Write } from "../core/transfer.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
-import type { Types } from "../types/formation.js";
 import { NumericConversion, NumericOperation } from "../types/operators.js";
 import { build, place, test, widen } from "./normalize.js";
 import type { Relocation } from "./relocate.js";
+import type { SharedFields } from "./shared-fields.js";
+import { Stops } from "./stops.js";
 
 function step(map: Relocation, row: Step): Step {
     if (is<FieldStep>(row)) return new FieldStep(row.position, map.type(row.type));
+    if (is<SharedStep>(row)) return new SharedStep(row.name, map.type(row.type), row.fields);
     if (is<ElementStep>(row)) return new ElementStep(map.taken(row.index), map.type(row.type));
     if (is<EntryStep>(row)) return new EntryStep(row.entry, row.key, map.type(row.type));
     if (is<ArmStep>(row)) return new ArmStep(map.type(row.type));
@@ -38,7 +42,7 @@ function call(map: Relocation, op: Call, rows: mut<BodyRows>): Operation {
     return new Write(rows.places.add(new Place(result, steps, type)), value);
 }
 
-function operation(types: Types, map: Relocation, op: Operation, rows: mut<BodyRows>, position: uint32): Operation {
+function operation(fields: SharedFields, map: Relocation, op: Operation, rows: mut<BodyRows>, position: uint32): Operation {
     if (is<Write>(op)) return new Write(op.place, map.taken(op.value));
     if (is<Call>(op)) return call(map, op, rows);
     if (is<Arithmetic>(op)) {
@@ -59,7 +63,7 @@ function operation(types: Types, map: Relocation, op: Operation, rows: mut<BodyR
         return new Bound(map.operand(op.index), map.operand(op.length), map.fails(position, op.fails));
     }
     if (is<Find>(op)) return new Find(op.result, op.map, map.operand(op.key), op.fails);
-    if (is<Test>(op)) return test(types, map, op, rows.pool);
+    if (is<Test>(op)) return test(fields, map, op, rows);
     if (is<Begin>(op)) return new Begin(op.result, map.type(op.type));
     if (is<ArrayBuild>(op)) return new ArrayBuild(op.result, map.type(op.type), op.elements);
     if (is<ArrayFill>(op)) return new ArrayFill(op.result, map.type(op.type));
@@ -71,13 +75,15 @@ function operation(types: Types, map: Relocation, op: Operation, rows: mut<BodyR
         const exit = op.exit;
         if (is<ThrowExit>(exit)) return new Leave(new ThrowExit(map.taken(exit.error)));
     }
+    if (is<Unpack>(op)) return new Unpack(map.taken(op.value), op.parts);
+    if (is<UnpackList>(op)) return new UnpackList(map.taken(op.value), op.count, op.width, op.named, op.others);
     if (is<Await>(op)) return new Await(op.result, map.taken(op.task));
     if (is<Yield>(op)) return new Yield(map.taken(op.value));
     return op;
 }
 
 // Preserve every local id, including references from nested blocks. Verify will recompute exits and releases.
-export function substitute(types: Types, body: Body, map: Relocation): Body {
+export function substitute(fields: SharedFields, body: Body, map: Relocation): Body {
     const rows: borrow<BodyRows> = body.rows;
     let result = new BodyRows();
     result.pool = rows.pool.copy();
@@ -85,9 +91,14 @@ export function substitute(types: Types, body: Body, map: Relocation): Body {
         const slot = rows.slots.at(new Id<Slot>(i));
         result.slots.add(new Slot(slot.role, map.type(slot.type), slot.content, slot.name, slot.scope));
     }
+    for (let i: uint32 = 0; i < rows.members.count(); i += 1) {
+        const member = rows.members.at(new Id<MemberField>(i));
+        result.members.add(new MemberField(map.type(member.member), member.position));
+    }
     for (let i: uint32 = 0; i < rows.steps.count(); i += 1) result.steps.add(step(map, rows.steps.at(new Id<Step>(i))));
+    let lost = new IdList<Place>();
     for (let i: uint32 = 0; i < rows.places.count(); i += 1) {
-        const projected = place(map, rows.places.at(new Id<Place>(i)), result);
+        const projected = place(map, fields, rows.places.at(new Id<Place>(i)), result, lost);
         result.places.add(projected);
     }
     for (let i: uint32 = 0; i < rows.taken.count(); i += 1) result.taken.add(map.taken(rows.taken.at(new Id<Taken>(i))));
@@ -95,14 +106,16 @@ export function substitute(types: Types, body: Body, map: Relocation): Body {
         const capture = rows.captures.at(new Id<Capture>(i));
         result.captures.add(new Capture(map.taken(capture.value), capture.source, capture.use));
     }
+    for (let i: uint32 = 0; i < rows.elements.count(); i += 1) result.elements.add(rows.elements.at(new Id<NamedElement>(i)));
+    const stops = lost.count() === 0 ? null : new Stops(rows, lost);
     for (let i: uint32 = 0; i < rows.operations.count(); i += 1) {
         const row = rows.operations.at(new Id<OperationRow>(i));
-        const closed = operation(types, map, row.operation, result, i);
-        result.operations.add(new OperationRow(row.origin, closed));
+        const closed = operation(fields, map, row.operation, result, i);
+        result.operations.add(new OperationRow(row.origin, stops === null ? closed : stops.close(closed, i)));
     }
     for (let i: uint32 = 0; i < rows.scopes.count(); i += 1) result.scopes.add(new ScopeMark());
     for (let i: uint32 = 0; i < rows.loops.count(); i += 1) result.loops.add(new LoopMark());
     const given = body.result;
     const closed = given === null ? null : new Result(map.type(given.type), given.content);
-    return new Body(move(result), body.inputs, body.captures, closed, body.root);
+    return new Body(move(result), body.inputs, body.captures, closed, stops === null ? body.root : stops.block(body.root));
 }

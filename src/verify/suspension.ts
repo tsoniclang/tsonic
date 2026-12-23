@@ -6,8 +6,9 @@ import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
 import { Start, Advance, Await, Yield } from "../core/control.js";
 import type { Edge } from "../core/edge.js";
-import { Inputs, resultOf, returnedTo } from "../core/inputs.js";
+import { Inputs, resultOf, returnedTo, partSlots } from "../core/inputs.js";
 import type { ScopeId } from "../core/marks.js";
+import type { Parts } from "../core/parts.js";
 import type { Taken } from "../core/place.js";
 import type { Operation, OperationId, OperationRow } from "../core/operation.js";
 import { Slot, type SlotId, CaptureSlot } from "../core/slot.js";
@@ -371,6 +372,11 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
 
     give(this: mut<Suspension>, facts: mut<Facts<Slot, Mark>>, operation: OperationId, reports: mut<Reports>): boolean {
         const row = this.body.rows.operations.at(operation).operation;
+        if (is<Parts>(row)) {
+            const slots = partSlots(this.body.rows, row);
+            for (let position: uint32 = 0; position < slots.count(); position += 1) this.store(facts, slots.at(position));
+            return true;
+        }
         const slot = is<Write>(row) ? wholeSlot(this.body, row.place) : resultOf(row);
         if (slot !== null) this.store(facts, slot);
         const back = returnedTo(row);

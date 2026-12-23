@@ -7,7 +7,7 @@ import type { Body } from "../core/body.js";
 import type { Constant } from "../core/constant.js";
 import type { ScopeId } from "../core/marks.js";
 import type { OperationId, OperationRow } from "../core/operation.js";
-import { ArmStep, ElementStep, EntryStep, FieldStep, PayloadStep, type Place, type PlaceId, type Step, stepType, TargetStep } from "../core/place.js";
+import { ArmStep, ElementStep, EntryStep, FieldStep, PayloadStep, type Place, type PlaceId, SharedStep, type Step, stepType, TargetStep } from "../core/place.js";
 import { InputSlot, isLoop, Slot, type SlotId } from "../core/slot.js";
 import type { Facts } from "../flow/facts.js";
 import type { Region, RegionId } from "../flow/regions.js";
@@ -275,6 +275,15 @@ export class Ledger {
         return false;
     }
 
+    // Whether a member with this field is a class with shared objects.
+    private referred(step: SharedStep): boolean {
+        for (let position: uint32 = 0; position < step.fields.count; position += 1) {
+            const row = this.body.rows.members.at(this.body.rows.pool.at(step.fields, position));
+            if (this.evidence.reference(row.member)) return true;
+        }
+        return false;
+    }
+
     private descend(this: mut<Ledger>, reach: mut<Reach>, step: Step): void {
         let content = ownedPassing;
         if (is<ArmStep>(step)) this.keep(reach, step.type);
@@ -283,7 +292,7 @@ export class Ledger {
             if (this.evidence.reference(reach.type)) reach.persists = true;
         }
         // Another owner, or another task, can read what is inside.
-        if (is<PayloadStep>(step)) reach.persists = true;
+        if (is<PayloadStep>(step) || (is<SharedStep>(step) && this.referred(step))) reach.persists = true;
         const direct = reach.direct();
         // An index in a part that this body has made does not count from the start of the source.
         const shifted = is<ElementStep>(step) && !reach.unchanged && this.evidence.partial(reach.type);
@@ -320,6 +329,7 @@ export class Ledger {
 
     private below(this: mut<Ledger>, region: RegionId, step: Step, owned: boolean, shifted: boolean): RegionId {
         if (is<FieldStep>(step)) return this.storage.field(region, step.position, step.type, owned);
+        if (is<SharedStep>(step)) return this.storage.shared(region, step);
         if (is<ElementStep>(step)) {
             const index = step.index;
             const known = !shifted && is<Id<Constant>>(index) ? this.evidence.index(index) : null;

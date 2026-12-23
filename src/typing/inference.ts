@@ -13,20 +13,22 @@ import type { Span } from "../source/span.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import { kindCallable, kindUnion, hasElements, kindSlice } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
-import { Application, ClassType, InterfaceType, LibraryType, PassingMode, Signature, type TypeId, type TypeList, type TypeRow,
+import { Application, ClassType, InterfaceType, LibraryType, PassingMode, RecordType, Signature, type TypeId, type TypeList, type TypeRow,
     Variable } from "../types/type-rows.js";
 import { parameterCount, written } from "./arrows.js";
 import { Argument, type PartialCall } from "./callee.js";
 import type { Context } from "./context.js";
 import type { Selected } from "./targets.js";
 
-// A constructor supplied in the prefix has already expanded. Never guess one by reversing an alias.
+// A constructor supplied in the prefix has already expanded. Never guess one by reversing an alias. Records have the same head
+// if they have the same names.
 function sameHead(types: Types, pattern: TypeId, actual: TypeId): boolean {
     const p = types.at(pattern).shape;
     const a = types.at(actual).shape;
     if (is<ClassType>(p)) return is<ClassType>(a) && p.declaration.same(a.declaration);
     if (is<InterfaceType>(p)) return is<InterfaceType>(a) && p.declaration.same(a.declaration);
     if (is<LibraryType>(p)) return is<LibraryType>(a) && p.family.same(a.family);
+    if (is<RecordType>(p)) return is<RecordType>(a) && p.names.set === a.names.set;
     return is<Application>(p) && is<Application>(a) && p.head.same(a.head);
 }
 

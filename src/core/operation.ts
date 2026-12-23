@@ -5,9 +5,10 @@ import type { Call } from "./call.js";
 import type { Compute } from "./compute.js";
 import type { Control } from "./control.js";
 import type { Origin } from "./origin.js";
+import type { Parts } from "./parts.js";
 import type { Transfer } from "./transfer.js";
 
-export type Operation = Transfer | Compute | Build | Call | Control;
+export type Operation = Transfer | Compute | Build | Parts | Call | Control;
 
 export class OperationRow implements ImplicitlyCopyable {
     readonly origin: Origin;

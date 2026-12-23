@@ -156,7 +156,7 @@ export function testedArm(draft: mut<Draft>, arm: uint32): void { draft.arms.app
 export function testsArms(draft: mut<Draft>, result: uint32, source: uint32): void {
     const run = draft.code.pool.run(draft.arms);
     draft.arms.clear();
-    add(draft, new Test(slotAt(result), placeAt(source), run));
+    add(draft, new Test(slotAt(result), placeAt(source), run, null));
 }
 
 export function take(draft: mut<Draft>, value: uint32): void { draft.taken.append(draft.code.taken.add(slotAt(value))); }

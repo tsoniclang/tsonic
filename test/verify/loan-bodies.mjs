@@ -14,6 +14,12 @@ export const loanTypes = [
     { duty: "release", fields: [[int, "owned"]] },
     { duty: "plain", array: true, fields: [[int, "read"]] },
     { duty: "plain", array: true, fields: [[int, "owned"]] },
+    { duty: "plain", array: true, fields: [[editor, "owned"]] },
+    // A union, and a class with shared objects. No random body has one.
+    { duty: "plain", array: true, fields: [] },
+    { duty: "plain", trait: "reference", fields: [[editor, "owned"]] },
+    // A record of two editors.
+    { duty: "plain", trait: "together", fields: [[editor, "owned"], [editor, "owned"]] },
 ];
 
 // What the signature of each instance says: [result, input, source, access]. Instance 0 takes everything and lends nothing.
@@ -42,8 +48,8 @@ const signatures = {
 
 export function describeLoans(client) {
     const types = client.createTypes();
-    for (const { duty, array = false, fields } of loanTypes) {
-        client.addType(types, duty, array, "");
+    for (const { duty, array = false, trait = "", fields } of loanTypes) {
+        client.addType(types, duty, array, trait);
         for (const [type, content] of fields) client.addField(types, type, content);
     }
     for (const [instance, rows] of Object.entries(promises)) for (const row of rows) client.addPromise(types, Number(instance), ...row);

@@ -58,7 +58,7 @@ If the number is a static parameter, the count is checked for each closed use.
 - A whole array or list fits an input `Slice<T>`. `a.slice(start, end)` lends a part, and `a.slice(start)` everything from there on. The end is not included, both are checked once, and an empty part is allowed. An end behind the last element fails like `a[i]`, and an end before the start fails like that of a text.
 - The place says whether a part can change: `a.slice(1, 3)` for a `mut<Slice<T>>` is one that can, and everywhere else it reads. Without an annotation a local gets one that reads. A part that can change is only given by a source that can be changed. A `const` never gives one (ACCESS01). The source is then lent for change before `start` and `end` are read, as for any method, so `a.slice(1, a.count)` needs a name for the count there.
 - While a part is lent for reading, nobody can change the elements, and a list cannot grow, shrink or move. While a part is lent for change, the source cannot be used at all. Single elements with known, different indexes are separate places, as in an array. This also holds for the elements of an input `data: Slice<T>`. But the check of an index of a list or a slice reads the count, and this ends a loan for change of another element. So two such loans at once need an array, or `split`. For a part that the same body has made it does not: `part[0]` is not the first element of the source, so all elements of such a part count as one place.
-- `a.split(at)` lends both halves at once, and both can be changed. Only the two halves of one split, and parts of them, are known to be separate. Two calls of `slice` never are.
+- `a.split(at)` lends both halves at once, and both can be changed. Only the two halves of one split, and parts of them, are known to be separate. Two calls of `slice` never are. How a program gets the two is in [section 10](#10-split).
 
 **Elements with an owner** can be taken out of a list with `pop` or `remove`, and not out of a fixed array. Elements that must be finished cannot be in a list.
 
@@ -162,3 +162,44 @@ Core has no operation for a list or a slice beside a `Call` with a `BuiltInTarge
 - `clear` and a smaller `resize` release elements after the operation. If a release fails, the others still run, and the error leaves by the `released` edge.
 - `ArrayBuild` and `AggregateConstant` can have the type of a list. `ArrayFill` of an array of arrays gives each inner array its own object.
 - `for…of` over an array, a list or a slice is a `Loop` with an index slot of the role `loop`, a `Compare` with the count from before the loop and an `ElementStep` without a `Bound`. Its index step cannot fail. Over a sequence it is an `Advance`.
+
+## 10. `split`
+
+Agreed with Codex on 2026-12-23, not built. Section 2 says what `split` means. No type stands for the pair, so the two results need names at once.
+
+    const [left, right] = data.split(at);                             // both read
+    const [low, high]: mut<Slice<int32>> = data.split(at);            // both can be changed
+    sort(low); sort(high);
+
+- This is a binding of its own that looks like the pattern for positions of [part 20](20-records-and-patterns.md#7-destructuring). It makes two loans. Nothing is copied, no owner changes, and no value for the pair exists.
+- The left side has one or two names. `const [, tail] = data.split(at)` leaves out the first half. `const [head] = data.split(at)` leaves out the second one, and `[head, ]` is the same. No name, three names, a default, a rest and a pattern in place of a name are errors.
+- A type after the pattern is the type of each half. Without it both read, as with `slice`. **Reason:** the place says today whether a part can change, and a pattern has no other place for it. A `let` that means "can be changed" would be a second rule. This is the only place where a type after a pattern does not describe the whole right side. A source that can only be read gives no halves that change (ACCESS02).
+- `split(at)` stands only there. Anywhere else, also as an argument, it is an error that proposes the two names.
+- It takes an array, a list or a slice. The source and `at` are evaluated once. `at` may be the count, so a half can be empty, also both. It fails like `a[i]` if `at` is greater, and then there is no half.
+- While `at` is evaluated, the source is held and not lent: `data.split(data.count / 2)` can read it, also for halves that change, and nothing in `at` can change it. The two loans begin when the operation has succeeded.
+- Both halves are loans with the origin of `data`, also if `data` is itself a slice that a call returned. They end before what `data` refers to ends, and none can be used after an `await` or a `yield`. While a half that can be changed lives, `data` cannot be used at all, not even to read `data.count`. While a half that reads lives, `data` can be read and not changed. A half that was left out ends at once.
+- The text method `split` stays. It gives a `string[]`, for which the ordinary pattern holds. The type of `data` decides.
+
+**How the stages do it.**
+
+| Stage | Does |
+| --- | --- |
+| typing | the pattern finds the split and makes one row for it, with two locals that hold loans |
+| core | `Split { first, second, source, at, fails }`: two results in two slots, and one edge of failure. The slot of a half that was left out is a temporary. A `Pin` holds the source until then. |
+| verify | below the place of the source, a split has two places, its first and its second half. Two places are apart if they are the two halves of the same split. A half overlaps with everything else in the source: an element, a part, and a half of another split. The facts start at the way on which the split succeeded. |
+| program | the loan in each slot refers to the source, as that of a part does |
+| evaluator, backend | two views: `0` to `at`, and `at` to the count |
+
+- An element of a half has an index that is not known in the source, as in every part that the body has made.
+- A second split of a half gives halves below that half. They are apart from each other and from the other half. Two splits of the same source are not apart, whatever their numbers are.
+- The same `split` in two rounds of a loop is not the same split. If a loop splits what it got from it in the round before, the inner halves count as the outer half, so that the number of places stays limited. A loop that gives `low` away in one round and goes on with `high` is then refused if both can be changed. It uses `slice` with two numbers instead.
+
+| File | Owns | Excludes |
+| --- | --- | --- |
+| typing/splits (not written yet) | finding the split behind a pattern, its two names and their type | patterns that take values |
+| core/split (not written yet) | the operation `Split` | |
+| verify/splits (not written yet) | the two places of a split and what they overlap with | loans in general |
+
+It comes after patterns for positions on a place, and does not wait for taking lists apart.
+
+**Proof:** both ends, a source without elements, an index that is too large and one that throws, an index that reads the count and one that changes the source, a half left out, a change in each half that the source shows afterwards, a split in a split, two splits of one source, the last use of a half and the source after it, a loop, a half that is returned from a slice and one that would leave a local, `await` with a live half, and each refused form.

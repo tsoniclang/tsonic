@@ -5,7 +5,7 @@ import type { Declaration } from "../../src/names/declaration.js";
 import { domainFloat32, domainFloat64, domainInt16, domainInt32, domainInt64, domainInt8, domainUInt16, domainUInt32, domainUInt64, domainUInt8,
     type NumericDomain } from "../../src/names/standard.js";
 import { ArmPart, ClassForm, ClassLayout, Cleanup, ElementsPart, Field, FieldPart, PayloadPart } from "../../src/core/layout.js";
-import { Kind, kindAbsence, kindAtomic, kindBoolean, kindError, kindIndex, kindArray, kindGuard, kindInterface, kindMutex, kindNominal,
+import { Kind, kindAbsence, kindAtomic, kindBoolean, kindError, kindIndex, kindArray, kindGuard, kindInterface, kindList, kindMutex, kindNominal,
     kindSequence, kindShared, kindString, kindTask, kindVoid, kindWeak } from "../../src/types/domains.js";
 import { leafOrigin, mutableMode, Provider, readMode, ResultBinding, type ResultBindingId } from "../../src/types/origins.js";
 import type { TypeId, TypeRow } from "../../src/types/type-rows.js";
@@ -53,6 +53,8 @@ export function array(builder: mut<Builder>, element: uint32, length: uint32): u
     actuals.append(size);
     return builder.types.library(kindArray, actuals).position;
 }
+
+export function listType(builder: mut<Builder>, element: uint32): uint32 { return resource(builder, kindList, element); }
 
 function resource(builder: mut<Builder>, kind: Kind, payload: uint32): uint32 {
     let actuals = new IdList<TypeRow>();

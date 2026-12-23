@@ -6,6 +6,7 @@ import { Arithmetic, Bound, Compare, Convert, Find, Not, Test, Unary } from "../
 import { Advance, Await, Choose, Leave, Loop, Protect, Scope, Start, Yield } from "../core/control.js";
 import type { ModuleConstantKey } from "../core/key.js";
 import type { Operation, OperationId } from "../core/operation.js";
+import type { Parts } from "../core/parts.js";
 import type { Operand, Place } from "../core/place.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../core/transfer.js";
 import type { Verified } from "../core/verified.js";
@@ -24,6 +25,7 @@ import type { Machine } from "./machine.js";
 import { enter, ofMap } from "./maps.js";
 import { NeededConstant, type NeededInstance, type Outcome, Prohibited, Refused } from "./outcome.js";
 import { capture, discard, element, release } from "./release.js";
+import { divide } from "./parts.js";
 import type { Source } from "./source.js";
 import { store, transfer } from "./transfer.js";
 
@@ -90,6 +92,10 @@ function simple(machine: mut<Machine>, source: Source, account: mut<Account>, co
     if (is<Arithmetic>(operation) || is<Unary>(operation) || is<Compare>(operation) || is<Not>(operation)
         || is<Convert>(operation) || is<Bound>(operation) || is<Test>(operation) || is<Find>(operation)) {
         return compute(machine, source, code, operation);
+    }
+    if (is<Parts>(operation)) {
+        divide(machine, source, account, code, operation);
+        return null;
     }
     if (is<Pin>(operation) || is<Unpin>(operation)) return null;
     throw new Error("Unexpected operation");

@@ -2,7 +2,7 @@ import { compileClient } from "../../bootstrap/client.mjs";
 
 let client, compiled;
 
-const parts = ["builder", "types", "bodies", "operations", "releases", "functions", "constants"];
+const parts = ["builder", "types", "bodies", "operations", "releases", "functions", "constants", "parts", "instances"];
 
 // Compiles the client once for a test process, also if several files ask for it at the same time.
 export async function load() {
@@ -33,15 +33,22 @@ class Code {
     constantPlace(constant, type, ...steps) { return [{ constant, type }, ...steps]; }
     place([root, ...steps]) {
         let type = root.type ?? this.types[root];
-        for (const [kind, first, next] of steps) {
+        for (const [kind, first, next, members] of steps) {
             type = next ?? first;
             if (kind === "field") client.fieldStep(this.draft, first, next);
             else if (kind === "element") client.elementStep(this.draft, first, next);
             else if (kind === "constant") client.constantStep(this.draft, first, next);
             else if (kind === "arm") client.armStep(this.draft, first);
+            else if (kind === "shared") this.common(first, next, members);
             else client.targetStep(this.draft, first);
         }
         return root.type === undefined ? client.place(this.draft, root, type) : client.constantPlace(this.draft, root.constant, type);
+    }
+
+    // A field that several members have. `members` has the position for each type, or null.
+    common(name, type, members) {
+        for (const [member, position] of members) client.memberField(this.draft, member, position === null ? 0 : position + 1);
+        client.sharedStep(this.draft, name, type);
     }
 
     move(result, place) { client.moves(this.draft, result, this.place(place)); return result; }
@@ -84,6 +91,21 @@ class Code {
         client.testsArms(this.draft, result, this.place(place));
         return result;
     }
+
+    // Whether the value has the fields of this record.
+    testShape(result, place, shape) { client.testsShape(this.draft, result, this.place(place), shape); return result; }
+    // A slot for each field.
+    unpack(value, parts) {
+        for (const part of parts) client.part(this.draft, part);
+        client.unpacks(this.draft, value);
+        return parts;
+    }
+    // `named` is a list of [position, slot].
+    unpackList(value, { count = -1, width, named = [], skipped = -1, tail = -1 }) {
+        for (const [position, slot] of named) client.namedPart(this.draft, position, slot);
+        client.unpacksList(this.draft, value, count + 1, width, skipped + 1, tail + 1);
+    }
+    stop() { client.stops(this.draft); }
 
     inside(write) { client.opens(this.draft); write(); client.ends(this.draft); }
     // The operand of the test is read after the blocks are written, because the client gathers it last.
@@ -198,6 +220,12 @@ class Code {
         if (result < 0) this.end();
         return client.instance(this.program.builder, this.draft, name, result + 1, result < 0 ? type : this.types[result], mode[content]);
     }
+    // The body is a template. `types` has the closed type for each open one.
+    applied(name, result, types) {
+        const projection = client.createProjection();
+        for (const [open, closed] of types) client.projects(projection, open, closed);
+        return client.applied(this.program.builder, this.draft, projection, name, result + 1);
+    }
     doneClosure(result = -1, content = "value") {
         if (result < 0) this.end();
         return client.closure(this.program.builder, this.draft, result + 1, result < 0 ? this.program.nothing : this.types[result], mode[content]);
@@ -231,6 +259,8 @@ export class Program {
     }
     union(...arms) { for (const arm of [...arms].sort((a, b) => a - b)) client.typeItem(this.builder, arm); return client.union(this.builder); }
     array(element, length) { return client.array(this.builder, element, length); }
+    list(element) { return client.listType(this.builder, element); }
+    open() { return client.openType(this.builder); }
     shared(payload) { return client.shared(this.builder, payload); }
     sequence(payload) { return client.sequence(this.builder, payload); }
     task(payload) { return client.task(this.builder, payload); }
@@ -358,6 +388,7 @@ export const element = (index, type) => ["element", index, type];
 // An element whose index is a constant.
 export const fixed = (constant, type) => ["constant", constant, type];
 export const arm = type => ["arm", type];
+export const shared = (name, type, members) => ["shared", name, type, members];
 export const target = type => ["target", type];
 
 // An account without an evaluation.

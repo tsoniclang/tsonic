@@ -6,7 +6,8 @@ import type { Constant } from "../../src/core/constant.js";
 import type { ModuleConstantKey } from "../../src/core/key.js";
 import { ScopeMark } from "../../src/core/marks.js";
 import { OperationRow } from "../../src/core/operation.js";
-import { ArmStep, ElementStep, FieldStep, type Operand, Place, type Step, type Taken, TargetStep } from "../../src/core/place.js";
+import type { NamedElement } from "../../src/core/parts.js";
+import { ArmStep, ElementStep, FieldStep, MemberField, type Operand, Place, SharedStep, type Step, type Taken, TargetStep } from "../../src/core/place.js";
 import { CaptureSlot, InputSlot, localSlot, resultSlot, Slot, type SlotRole, temporarySlot } from "../../src/core/slot.js";
 import { FlagChange, ScopeExit } from "../../src/core/release.js";
 import type { Run } from "../../src/core/run.js";
@@ -27,6 +28,9 @@ export class Draft {
     // The scopes that are open now, from outside to inside.
     scopes: IdList<ScopeMark>;
     steps: IdList<Step>;
+    members: IdList<MemberField>;
+    parts: IdList<Slot>;
+    named: IdList<NamedElement>;
     taken: IdList<Taken>;
     captured: IdList<Capture>;
     inputSlots: IdList<Slot>;
@@ -67,6 +71,9 @@ export class Draft {
         this.scopes = new IdList<ScopeMark>();
         this.scopes.append(this.code.scopes.add(new ScopeMark()));
         this.steps = new IdList<Step>();
+        this.members = new IdList<MemberField>();
+        this.parts = new IdList<Slot>();
+        this.named = new IdList<NamedElement>();
         this.taken = new IdList<Taken>();
         this.captured = new IdList<Capture>();
         this.inputSlots = new IdList<Slot>();
@@ -113,6 +120,15 @@ export function constantStep(draft: mut<Draft>, index: uint32, type: uint32): vo
     draft.steps.append(draft.code.steps.add(new ElementStep(new Id<Constant>(index), typeAt(type))));
 }
 export function armStep(draft: mut<Draft>, type: uint32): void { draft.steps.append(draft.code.steps.add(new ArmStep(typeAt(type)))); }
+// The members come first. `position` is one more than the position of the field, or zero if it is not known.
+export function memberField(draft: mut<Draft>, type: uint32, position: uint32): void {
+    draft.members.append(draft.code.members.add(new MemberField(typeAt(type), position === 0 ? null : position - 1)));
+}
+export function sharedStep(draft: mut<Draft>, name: string, type: uint32): void {
+    const run = draft.code.pool.run(draft.members);
+    draft.members.clear();
+    draft.steps.append(draft.code.steps.add(new SharedStep(name, typeAt(type), run)));
+}
 export function targetStep(draft: mut<Draft>, type: uint32): void {
     draft.steps.append(draft.code.steps.add(new TargetStep(typeAt(type))));
 }

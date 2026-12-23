@@ -2,7 +2,7 @@ import { type TypeId, type TypeRow, Partition, type TypeList } from "./type-rows
 import { IdList } from "../base/id-list.js";
 import { chargeRelation } from "../diagnostics/dimensions.js";
 import { issueSIG10 } from "../diagnostics/codes.js";
-import { kindAbsence, kindApplication, kindInterface, kindNever, kindNominal, kindUnion, kindVariable, kindWildcard } from "./domains.js";
+import { kindAbsence, kindApplication, kindInterface, kindNever, kindNominal, kindRecord, kindUnion, kindVariable, kindWildcard } from "./domains.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
@@ -21,7 +21,7 @@ function width(types: Types, root: TypeId): uint32 {
 
 function concreteHead(types: Types, type: TypeId): boolean {
     const kind = types.kind(type);
-    return kind.same(kindNominal) || kind.same(kindInterface) || kind.library();
+    return kind.same(kindNominal) || kind.same(kindInterface) || kind.same(kindRecord) || kind.library();
 }
 
 function validate(types: Types, partials: TypeList, reports: mut<Reports>, site: Span): boolean {
@@ -96,6 +96,7 @@ export function matchPattern(types: Types, subject: TypeId, pattern: TypeId, rep
         }
         if (!types.kind(source).same(types.kind(target))) return differs;
         if ((types.kind(source).same(kindNominal) || types.kind(source).same(kindInterface)) && types.nominalOwner(source).position !== types.nominalOwner(target).position) return differs;
+        if (types.kind(source).same(kindRecord) && types.recordNames(source).set !== types.recordNames(target).set) return differs;
         if (seen.insert(source.position, target.position, 0) !== null) continue;
         const count = types.argumentCount(target);
         if (!reports.admitWork(chargeRelation, count, site)) return null;

@@ -133,7 +133,9 @@ export function checks(types: mut<Types>, rows: BodyRows, map: mut<Relocation>, 
         }
         if (is<ArrayBuild>(op) && !dimensions.array(types, map, op, row.origin, reports)) valid = false;
         if (!dimensions.called(types, map, numbers, row, reports)) valid = false;
+        // The closed members are asked for a shape later.
         if (!is<Test>(op)) continue;
+        if (op.shape !== null) continue;
         const source = map.type(rows.places.at(op.place).type);
         let arms = new IdList<TypeRow>();
         for (let j: uint32 = 0; j < op.arms.count; j += 1) arms.append(map.type(rows.pool.at(op.arms, j)));

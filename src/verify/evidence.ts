@@ -115,6 +115,8 @@ export interface Evidence {
     // The fields of a class. Other types have none.
     fieldCount(type: TypeId): uint32;
     field(type: TypeId, position: uint32): Field;
+    // The loans of all fields have one origin, as in a record.
+    together(type: TypeId): boolean;
     // The type of what is inside of a list, a map or a set. Null for any other type.
     element(type: TypeId): TypeId | null;
     // The type is a slice. The numbers of its elements are not those of its source.

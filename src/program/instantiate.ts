@@ -11,6 +11,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import { checks, Dimensions } from "../instances/checks.js";
 import { Relocation } from "../instances/relocate.js";
 import { witness } from "../instances/witnesses.js";
+import { SharedFields, type Shapes } from "../instances/shared-fields.js";
 import { substitute } from "../instances/substitute.js";
 import { Conversion, type GroupCode, type References, type Template } from "../instances/template.js";
 import { Arrows } from "../lowering/closures.js";
@@ -20,12 +21,20 @@ import type { Headers } from "../signatures/completed.js";
 import type { Specialization } from "../signatures/specialize.js";
 import type { Span } from "../source/span.js";
 import type { Types } from "../types/formation.js";
+import type { TypeId } from "../types/type-rows.js";
 import { Selected } from "../typing/targets.js";
 import { bind, Methods, project, signature } from "./applications.js";
 import type { Demand } from "./demand.js";
 import { Externals } from "./externals.js";
 import { Deliveries } from "./deliveries.js";
 import { DimensionSites } from "./sites.js";
+
+// Typing makes no shared step and no test of a shape yet. `signatures/shapes` gives the answers when it does.
+class NoShapes implements Shapes {
+    constructor() {}
+    field(_type: TypeId, _name: string, _content: TypeId): uint32 | null { throw new Error("Shapes have no answers yet"); }
+    fits(_type: TypeId, _shape: TypeId): boolean { throw new Error("Shapes have no answers yet"); }
+}
 
 // What the templates of one graph share. An application here can be open.
 export class Shared {
@@ -188,13 +197,14 @@ export class Expansion {
         this.answers(key, demand, map, output);
         const sites = new DimensionSites(demand.bindings, demand.externals);
         const dimensions = new Dimensions(this.shared.constants, sites, this.site);
+        const shapes = new NoShapes();
         let bodies = createList<Body>();
         let valid = true;
         for (let i: uint32 = 0; i < code.count(); i += 1) {
             const body: borrow<Body> = code.at(i).body;
             if (!reports.admitWork(chargeSpecialization, body.rows.operations.count(), this.site)) return null;
             map.begin();
-            if (checks(headers.editTypes(), body.rows, map, dimensions, reports)) appendRow(bodies, substitute(headers.types(), body, map));
+            if (checks(headers.editTypes(), body.rows, map, dimensions, reports)) appendRow(bodies, substitute(new SharedFields(headers.types(), shapes), body, map));
             else valid = false;
             if (reports.stopped()) return null;
         }

@@ -15,7 +15,7 @@ import { children } from "../types/substitution.js";
 import type { Types } from "../types/formation.js";
 import type { LoanPath, ResultBinding } from "../types/origins.js";
 import type { Headers } from "./completed.js";
-import { Application, ClassType, ConstructorType, InterfaceType, LibraryType, Primitive, SelfType, Signature, StaticValue,
+import { Application, ClassType, ConstructorType, InterfaceType, LibraryType, Primitive, RecordType, SelfType, Signature, StaticValue,
     type TypeId, type TypeRow, UnionType, Variable, Wildcard } from "../types/type-rows.js";
 
 export class Counterparts {
@@ -231,6 +231,7 @@ export class Comparison {
         if (is<LibraryType>(left)) return is<LibraryType>(right) && left.family.same(right.family);
         if (is<Application>(left)) return is<Application>(right) && left.actuals.count === right.actuals.count;
         if (is<UnionType>(left)) return is<UnionType>(right) && left.alternatives.count === right.alternatives.count;
+        if (is<RecordType>(left)) return is<RecordType>(right) && left.names.set === right.names.set;
         const types: borrow<Types> = sides.headers.types();
         return is<Signature>(right) && this.passing(sides, pair, left.inputs.count, right.inputs.count)
             && this.binding(sides, types.binding(left.binding), types.binding(right.binding));

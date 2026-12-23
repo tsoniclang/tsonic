@@ -76,6 +76,7 @@ export const kindStaticValue = new Kind(new Builtin("StaticValue"));
 export const kindCallable = new Kind(new Builtin("Callable"));
 export const kindVariable = new Kind(new Builtin("Variable"));
 export const kindUnion = new Kind(new Builtin("Union"));
+export const kindRecord = new Kind(new Builtin("Record"));
 export const kindNominal = new Kind(new Builtin("Nominal"));
 export const kindInterface = new Kind(new Builtin("Interface"));
 export const kindApplication = new Kind(new Builtin("Application"));

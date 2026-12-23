@@ -8,7 +8,7 @@ import { Test } from "../core/compute.js";
 import { AbsentConstant, CallableConstant, type Constant, ScalarConstant, StaticConstant, TextConstant, PatternConstant } from "../core/constant.js";
 import { type DeliveryKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
 import type { Operation, OperationRow } from "../core/operation.js";
-import { type Place, type Step, stepType } from "../core/place.js";
+import { type MemberField, type Place, type Step, stepType } from "../core/place.js";
 import type { Run } from "../core/run.js";
 import type { Slot } from "../core/slot.js";
 import type { Verified } from "../core/verified.js";
@@ -45,6 +45,8 @@ export class References {
             else if (is<EvaluationTarget>(target)) appendRow(this.evaluations, target);
         } else if (is<Test>(op)) {
             for (let i: uint32 = 0; i < op.arms.count; i += 1) this.types.append(rows.pool.at(op.arms, i));
+            const shape = op.shape;
+            if (shape !== null) this.types.append(shape);
         } else if (is<Begin>(op)) this.types.append(op.type);
         else if (is<ArrayFill>(op)) this.types.append(op.type);
         else if (is<ArrayBuild>(op)) this.types.append(op.type);
@@ -61,6 +63,7 @@ export class References {
         if (result !== null) this.types.append(result.type);
         for (let i: uint32 = 0; i < rows.slots.count(); i += 1) this.types.append(rows.slots.at(new Id<Slot>(i)).type);
         for (let i: uint32 = 0; i < rows.steps.count(); i += 1) this.types.append(stepType(rows.steps.at(new Id<Step>(i))));
+        for (let i: uint32 = 0; i < rows.members.count(); i += 1) this.types.append(rows.members.at(new Id<MemberField>(i)).member);
         for (let i: uint32 = 0; i < rows.places.count(); i += 1) this.types.append(rows.places.at(new Id<Place>(i)).type);
         for (let i: uint32 = 0; i < rows.operations.count(); i += 1) {
             this.operation(rows, rows.operations.at(new Id<OperationRow>(i)).operation);

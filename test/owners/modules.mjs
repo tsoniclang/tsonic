@@ -42,7 +42,7 @@ export const modules = {
     "source/position.ts": "LineLookup Position BeyondScan",
     "source/span.ts": "Span",
     "syntax/terminals.ts": "Terminal tokenName",
-    "types/domains.ts": "Kind kindBoolean kindGuard kindInt16 kindInt32 kindInt8 kindNever kindString kindVoid",
+    "types/domains.ts": "Kind kindBoolean kindGuard kindInt16 kindInt32 kindInt8 kindNever kindShared kindString kindVoid",
     "names/standard.ts": "NumericDomain domainFloat32 domainFloat64 domainInt16 domainInt32 domainInt64 domainInt8 domainUInt16 domainUInt32 domainUInt64 domainUInt8",
     "types/type-names.ts": "typeName",
     "patterns/pattern.ts": "PatternMistake",
@@ -80,6 +80,8 @@ export const modules = {
     "types/origins.ts": "LoanPath OriginLayouts OriginExtent ResultBinding ResultBindingId ResultMode",
     "types/environments.ts": "Environment",
     "types/substitution.ts": "Substitutions",
+    "types/records.ts": "RecordFields",
+    "types/relations.ts": "CopyRequirement explicitCopy implicitCopy supportsCopy",
     "types/requirements.ts": "ValueRequirements",
     "types/type-rows.ts": "TypeRow TypeId ParameterList PassingMode TypeList mutablePassing readPassing",
 };

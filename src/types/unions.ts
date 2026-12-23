@@ -9,6 +9,14 @@ import { kindNever, kindVoid } from "./domains.js";
 import type { Sequences } from "./sequences.js";
 import { Primitive, UnionType, type TypeList, type TypeRow } from "./type-rows.js";
 
+// Pays for the comparisons that put this many rows in order.
+export function admitOrdering(count: uint32, reports: mut<Reports>, span: Span): boolean {
+    for (let width: uint32 = 1; width < count; width = nextMergeWidth(width, count)) {
+        if (!reports.admitWork(chargeOrdering, count, span)) return false;
+    }
+    return true;
+}
+
 // Interned unions are already flat. Reading a member therefore takes either
 // one step or one pass over its arms, even for deeply nested source syntax.
 export function normalized(rows: Arena<TypeRow>, sequences: Sequences, members: TypeList,
@@ -31,11 +39,7 @@ export function normalized(rows: Arena<TypeRow>, sequences: Sequences, members: 
     }
     if (flat.count() < 2) return move(flat);
     const count = flat.count();
-    let width: uint32 = 1;
-    while (width < count) {
-        if (!reports.admitWork(chargeOrdering, count, span)) return null;
-        width = nextMergeWidth(width, count);
-    }
+    if (!admitOrdering(count, reports, span)) return null;
     const order = new OrderedPositions(count, (left, right) => {
         const first = flat.at(left).position;
         const second = flat.at(right).position;

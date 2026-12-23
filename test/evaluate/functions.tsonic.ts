@@ -34,16 +34,21 @@ export function plainFacts(facts: mut<Facts>, count: uint32): void {
     while (facts.operations.count() < count) facts.operations.append(new OperationFacts(true, true, null, live, continuations));
 }
 
+// The rows that the test has written, as a body. They are no longer in the draft.
+export function written(code: owned<BodyRows>, draft: Draft, result: uint32): Body {
+    const root = code.block(draft.operations);
+    const inputs = code.pool.run(draft.inputSlots);
+    const captures = code.pool.run(draft.captureSlots);
+    const slot = result === 0 ? null : code.slots.at(slotAt(result - 1));
+    const given = slot === null ? null : new Result(slot.type, slot.content);
+    return new Body(move(code), inputs, captures, given, root);
+}
+
 function finish(draft: owned<Draft>, result: uint32, rows: ProgramRows): Verified {
-    const root = draft.code.block(draft.operations);
-    const inputs = draft.code.pool.run(draft.inputSlots);
-    const captures = draft.code.pool.run(draft.captureSlots);
     const empty = new BodyRows();
     const code = move(draft.code);
     draft.code = move(empty);
-    const slot = result === 0 ? null : code.slots.at(slotAt(result - 1));
-    const given = slot === null ? null : new Result(slot.type, slot.content);
-    const body = new Body(move(code), inputs, captures, given, root);
+    const body = written(move(code), draft, result);
     if (!draft.byHand) return checked(move(body), rows);
     const none = new Facts();
     let facts = move(draft.facts);
