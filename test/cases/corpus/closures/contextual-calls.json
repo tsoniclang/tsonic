@@ -50,9 +50,7 @@
             "export function f(): int32 { return two(true, x => x, y => 3); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "CALL06", "at": "two(true, x => x, y => 3)", "start": 205, "end": 230, "related": [{ "at": "U extends ImplicitlyCopyable", "start": 43, "end": 71 }] }
-          ]
+          "accepted": true
         },
         {
           "name": "arrow-waits-6",

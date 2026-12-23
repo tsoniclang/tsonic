@@ -171,7 +171,9 @@ distinguish signatures. Imports of the same declaration do not add candidates.
    union consider only callable arms of that arity consistent with every
    written component, including grants and result origins. Exactly one
    such arm supplies the missing information. Do not use the body to
-   choose an arm; add annotations to disambiguate. A callable that fits
+   choose an arm; add annotations to disambiguate. If an arrow has no
+   written result and the types of its inputs are known, its body gives a
+   type for the result of the parameter, before the defaults of literals. A callable that fits
    via a union ranks by inclusion, not exact match. Distinct overloads
    still test their respective callable expectations independently.
 4. Per argument prefer exact to inclusion or interface delivery. Both

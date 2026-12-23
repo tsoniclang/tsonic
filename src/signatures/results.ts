@@ -1,12 +1,15 @@
 import { IdList } from "../base/id-list.js";
 import { Id } from "../base/id.js";
 import { issueRESULT01, issueSUSPEND01 } from "../diagnostics/codes.js";
+import { Unavailable } from "../diagnostics/detail.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type DeclarationId, nameId, spelling } from "../names/declaration.js";
 import { bodyOf } from "../names/locals.js";
 import type { Bindings } from "../names/scopes.js";
-import { is, type mut } from "../platform/core.js";
+import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
+import type { Span } from "../source/span.js";
 import { Routine } from "../syntax/declaration.js";
 import { routineMethod, routineRequirement, routineStaticMethod } from "../syntax/declaration-roles.js";
 import { Arrow } from "../syntax/expression.js";
@@ -27,9 +30,18 @@ const operator = "An operator writes its result.";
 const method = "A public method writes its result.";
 const exported = "An exported function writes its result.";
 const lent = "A result that is a loan, or can hold one from more than one input, is written with its origin.";
-// Used where the entry of a program is known.
-export const entry = "The function `main` writes its result.";
-export const circular = "The result depends on itself. One function in the circle has to write its result.";
+const circular = "The result depends on itself. One function in the circle has to write its result.";
+
+// The expression of a `return` that counts, with its type.
+export class ReturnSource implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly node: NodeId;
+
+    constructor(type: TypeId, node: NodeId) {
+        this.type = type;
+        this.node = node;
+    }
+}
 
 // Why the result of this function has to be written. Null if its body decides.
 function reasonFor(bindings: Bindings, id: DeclarationId, data: Routine): string | null {
@@ -44,6 +56,16 @@ function reasonFor(bindings: Bindings, id: DeclarationId, data: Routine): string
     if (family !== null && family.count() > 1) return several;
     if ((role.same(routineMethod) || role.same(routineStaticMethod)) && !data.modifiers.restricted) return method;
     return !member && bindings.exportsFunction(id) ? exported : null;
+}
+
+// The finding for a function whose result depends on itself, with the uses that lead around the circle.
+export function circularResult(bindings: Bindings, id: DeclarationId, sites: List<Span>, reports: mut<Reports>): boolean {
+    const syntax = bindings.syntax();
+    const name = bindings.nameNode(id);
+    let rest = createList<Span>();
+    for (let i: uint32 = 1; i < rowCount(sites); i += 1) appendRow(rest, rowAt(sites, i));
+    const detail = new Unavailable(issueRESULT01.diagnostic, spelling(syntax, name), circular);
+    return reports.report(Finding.explained(detail, syntax.span(name), rowAt(sites, 0), move(rest)));
 }
 
 // The finding at the name of a function whose result has to be written. An arrow has no name, so it stands at the whole arrow.

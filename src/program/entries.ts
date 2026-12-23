@@ -13,7 +13,6 @@ import { Error, is, type borrow, type mut, type uint32 } from "../platform/core.
 import type { Headers } from "../signatures/completed.js";
 import { declaredText } from "../signatures/declared-text.js";
 import { CallableHeader } from "../signatures/publication.js";
-import { demandResult, entry as entryResult } from "../signatures/results.js";
 import type { ModuleKey } from "../source/project.js";
 import { Span } from "../source/span.js";
 import { externalOperation, Routine } from "../syntax/declaration.js";
@@ -48,13 +47,10 @@ function signature(bindings: Bindings, headers: Headers, id: DeclarationId, repo
     const node = bindings.definition(id);
     const data = syntax.production(node);
     const header = headers.at(id);
-    if (!is<Routine>(data) || !is<CallableHeader>(header)) throw new Error("Missing main signature");
+    // An exported function has a written result.
+    if (!is<Routine>(data) || data.result === null || !is<CallableHeader>(header)) throw new Error("Missing main signature");
     if (externalOperation(data)) {
         reports.report(Finding.plain(issueENTRY01, syntax.span(bindings.nameNode(id)), null));
-        return null;
-    }
-    if (data.result === null) {
-        demandResult(bindings, id, entryResult, reports);
         return null;
     }
     const list = data.parameters.typeParameters;

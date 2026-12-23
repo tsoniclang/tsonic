@@ -57,6 +57,7 @@ export class Headers {
     }
 
     substitutionMark(this: mut<Headers>): SubstitutionMark { return this.formation.substitutions.mark(); }
+    keepSubstitutions(this: mut<Headers>, mark: SubstitutionMark): void { this.formation.substitutions.requirements().keep(mark); }
     rewindSubstitutions(this: mut<Headers>, mark: SubstitutionMark): void {
         this.formation.substitutions.rewind(mark);
     }
@@ -233,7 +234,7 @@ export class Headers {
     }
 
     // Whether the function has no result yet, because its body was not checked. It has no type, but its inputs are known.
-    openResult(id: DeclarationId): boolean { return this.declarations.waits(id); }
+    openResult(id: DeclarationId): boolean { return this.declarations.unfinished(id); }
 
     parameter(id: DeclarationId, position: uint32): Input {
         const header = this.at(id);

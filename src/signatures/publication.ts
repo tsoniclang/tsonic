@@ -207,10 +207,11 @@ export class Declarations {
         appendRow(this.openings, move(header));
     }
 
+    // Whether the function has no result, because its body was not checked or was refused.
+    unfinished(id: DeclarationId): boolean { return this.opened.lookup(id.position, 0) !== null && this.at(id) === null; }
+
     // Whether the function waits for the result of its body.
-    waits(id: DeclarationId): boolean {
-        return this.opened.lookup(id.position, 0) !== null && this.at(id) === null && this.refused.lookup(id.position, 0) === null;
-    }
+    waits(id: DeclarationId): boolean { return this.unfinished(id) && this.refused.lookup(id.position, 0) === null; }
 
     opening(id: DeclarationId): borrow<OpenFunction, this> {
         const row = this.opened.lookup(id.position, 0);

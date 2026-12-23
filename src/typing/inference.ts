@@ -16,7 +16,7 @@ import type { Types } from "../types/formation.js";
 import { children } from "../types/substitution.js";
 import { Application, ClassType, InterfaceType, LibraryType, ownedPassing, ParameterList, PassingMode, RecordType, Signature, type TypeId,
     type TypeList, type TypeRow, Variable } from "../types/type-rows.js";
-import { OpenBody, parameterCount, waits, writtenInputs, written } from "./arrows.js";
+import { BodyCheck, parameterCount, waits, written } from "./arrows.js";
 import { Argument, type PartialCall } from "./callee.js";
 import type { Context } from "./context.js";
 import type { Selected } from "./targets.js";
@@ -273,9 +273,9 @@ class Fits {
 // An arrow whose body can be asked. `pattern` is what its answer is compared with.
 export class ReadyArrow {
     readonly pattern: TypeId;
-    readonly body: OpenBody;
+    readonly body: BodyCheck;
 
-    constructor(pattern: TypeId, body: owned<OpenBody>) {
+    constructor(pattern: TypeId, body: owned<BodyCheck>) {
         this.pattern = pattern;
         this.body = move(body);
     }
@@ -367,7 +367,7 @@ export class Inference {
         if (slot !== null) {
             if (this.slots.at(slot).site !== null) return null;
             for (let i: uint32 = 0; i < count; i += 1) if (written(context, arrow, i) === null) return null;
-            return new ReadyArrow(arm, new OpenBody(writtenInputs(context, arrow), ownedPassing, true));
+            return new ReadyArrow(arm, BodyCheck.written(context, arrow));
         }
         const types = context.headers.types();
         if (!types.kind(arm).same(kindCallable) || types.parameterCount(arm) !== count) return null;
@@ -387,7 +387,7 @@ export class Inference {
             if (type === null) return null;
             inputs.append(type, input.access);
         }
-        return new ReadyArrow(result, new OpenBody(move(inputs), access, false));
+        return new ReadyArrow(result, new BodyCheck(move(inputs), access, false));
     }
 
     // What a body gives. If it contradicts an earlier argument, that one.

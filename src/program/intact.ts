@@ -187,8 +187,8 @@ export class Intact {
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);
             const data = syntax.production(bindings.definition(id));
-            // An inferred type comes from the value, and the value has its own findings.
-            const inferred = is<ModuleConstant>(data) && data.annotation === null;
+            // An inferred type comes from the value or the body, which has its own findings.
+            const inferred = (is<ModuleConstant>(data) && data.annotation === null) || tasks.waitsForResult(id);
             if (!inferred && tasks.at(id) === null) result.refuse(id, wrongHeader);
             result.names(bindings, id, reports);
         }

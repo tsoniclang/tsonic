@@ -11,7 +11,7 @@ import { Arrow } from "../syntax/expression.js";
 import { kindCallable, kindUnion } from "../types/domains.js";
 import { ownedPassing, ParameterList, PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { BodyResult } from "./body.js";
-import { type Context, type Expectation } from "./context.js";
+import type { Context, Expectation, Output } from "./context.js";
 
 // Everything about the arrow is known except its result, which only the body can say.
 export class ResultMissing implements ImplicitlyCopyable {
@@ -69,22 +69,30 @@ export function complete(context: Context, node: NodeId): boolean {
 
 export function parameterCount(context: Context, node: NodeId): uint32 { return arrowAt(context, node).parameters.count; }
 
-// A look at the body of an arrow whose result is not known.
-export class OpenBody {
+// What a look at the body of an arrow starts with.
+export class BodyCheck {
     readonly inputs: ParameterList;
-    readonly access: PassingMode;
-    // Whether the arrow itself is the evidence, and not only its result.
+    readonly output: Output;
+    // Without a result: whether the arrow itself is the evidence, and not only what its body gives.
     readonly whole: boolean;
 
-    constructor(inputs: owned<ParameterList>, access: PassingMode, whole: boolean) {
+    constructor(inputs: owned<ParameterList>, output: Output, whole: boolean) {
         this.inputs = move(inputs);
-        this.access = access;
+        this.output = output;
         this.whole = whole;
+    }
+
+    static signature(context: Context, node: NodeId, type: TypeId): BodyCheck {
+        return new BodyCheck(inputsOf(context, type), bodyResult(context, node, type), false);
+    }
+
+    static written(context: Context, node: NodeId): BodyCheck {
+        return new BodyCheck(writtenInputs(context, node), ownedPassing, true);
     }
 }
 
 // The inputs of the arrow, which are all written.
-export function writtenInputs(context: Context, node: NodeId): ParameterList {
+function writtenInputs(context: Context, node: NodeId): ParameterList {
     let items = new ParameterList();
     for (let slot: uint32 = 0; slot < parameterCount(context, node); slot += 1) {
         const own = written(context, node, slot);
@@ -94,7 +102,7 @@ export function writtenInputs(context: Context, node: NodeId): ParameterList {
     return move(items);
 }
 
-export function inputsOf(context: Context, type: TypeId): ParameterList {
+function inputsOf(context: Context, type: TypeId): ParameterList {
     const types = context.headers.types();
     let items = new ParameterList();
     for (let slot: uint32 = 0; slot < types.parameterCount(type); slot += 1) {
@@ -107,7 +115,7 @@ export function inputsOf(context: Context, type: TypeId): ParameterList {
 export function waits(context: Context, node: NodeId): boolean { return arrowAt(context, node).suspension !== null; }
 
 // The result of the body. An arrow that waits gives a task of it.
-export function bodyResult(context: Context, node: NodeId, type: TypeId): BodyResult {
+function bodyResult(context: Context, node: NodeId, type: TypeId): BodyResult {
     const types = context.headers.types();
     const given = types.resultType(type);
     if (arrowAt(context, node).suspension !== null) return new BodyResult(types.argument(given, 0), ownedPassing, false);

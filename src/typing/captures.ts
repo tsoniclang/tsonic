@@ -15,11 +15,11 @@ import type { Id } from "../base/id.js";
 import { outcome } from "../signatures/results.js";
 import { mutablePassing, ownedPassing, type ParameterList, PassingMode, readPassing, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
-import { bodyResult, inputsOf, type OpenBody, signature, writtenInputs } from "./arrows.js";
+import { BodyCheck, signature } from "./arrows.js";
 import { Attempt } from "./attempt.js";
 import { emptied, startReader } from "./callables.js";
 import { BodyResult, type TypedBody, type TypedRows } from "./body.js";
-import { type Bodies, Context, type Expectation, type Output, Unit } from "./context.js";
+import { type Bodies, Context, type Expectation, Unit } from "./context.js";
 import { openArrow, outerPath } from "./enclosing.js";
 import { CapturedPlace, Element, type ExpressionId, FieldAt, Payload, Projection, Read, Transfer, type TypedExpression, View } from "./expressions.js";
 import { faulty } from "./findings.js";
@@ -268,11 +268,11 @@ export class ArrowSite implements ImplicitlyCopyable {
         return new CapturedPlace(taken, ownedPassing, use.region, use.site);
     }
 
-    private body(context: mut<Context>, rows: TypedRows, items: ParameterList, output: Output, tried: boolean,
-        reports: mut<Reports>): TypedBody | null {
+    private body(context: mut<Context>, rows: TypedRows, check: BodyCheck, tried: boolean, reports: mut<Reports>): TypedBody | null {
         let readers = new IdList<Local>();
-        let inputs = openArrow(context, rows, this.arrow, items, readers);
+        let inputs = openArrow(context, rows, this.arrow, check.inputs, readers);
         const bodies: borrow<Bodies> = context.bodies;
+        const output = check.output;
         const unit = new Unit(context.declaration, this.arrow, is<BodyResult>(output) ? output.type : null);
         let inner = new Context(context.bindings, context.headers, bodies, context.trials, unit);
         inner.tried = tried || context.tried;
@@ -287,14 +287,16 @@ export class ArrowSite implements ImplicitlyCopyable {
     }
 
     // What the body gives for these inputs. Null after a finding. The outer body stays as it is.
-    private opened(context: mut<Context>, rows: mut<TypedRows>, wanted: OpenBody, reports: mut<Reports>): BodyType | null {
+    private opened(context: mut<Context>, rows: mut<TypedRows>, wanted: BodyCheck, reports: mut<Reports>): BodyType | null {
+        const access = wanted.output;
+        if (!is<PassingMode>(access)) throw new Error("Expected an open body");
         if (!this.admit(context, reports)) return null;
         const names = outerPath(context, rows, this.arrow);
-        const path = names === null ? null : context.trials.opened(names, wanted.inputs, wanted.access);
+        const path = names === null ? null : context.trials.opened(names, wanted.inputs, access);
         const known = path === null ? null : context.trials.given(path);
         if (known !== null) return known;
         const trial = new Attempt(context, rows, reports);
-        const type = found(this.body(context, rows, wanted.inputs, wanted.access, true, reports));
+        const type = found(this.body(context, rows, wanted, true, reports));
         if (type === null) {
             trial.report(context, rows, reports);
             return null;
@@ -305,7 +307,7 @@ export class ArrowSite implements ImplicitlyCopyable {
     }
 
     // The result of the arrow, or its whole type if `whole`. The type is null if every way throws.
-    given(context: mut<Context>, rows: mut<TypedRows>, wanted: OpenBody, reports: mut<Reports>): BodyType | null {
+    given(context: mut<Context>, rows: mut<TypedRows>, wanted: BodyCheck, reports: mut<Reports>): BodyType | null {
         const body = this.opened(context, rows, wanted, reports);
         const result = body === null ? null : body.type;
         if (result === null || reports.stopped()) return body;
@@ -329,9 +331,8 @@ export class ArrowSite implements ImplicitlyCopyable {
         if (known !== null) return known;
         const trial = new Attempt(context, rows, reports);
         const first = reports.findingCount();
-        const output = bodyResult(context, this.arrow, type);
-        const items = inputsOf(context, type);
-        const body = this.body(context, rows, items, output, true, reports);
+        const check = BodyCheck.signature(context, this.arrow, type);
+        const body = this.body(context, rows, check, true, reports);
         const fits = body !== null || !contradicted(first, reports);
         trial.discard(context, rows, reports);
         if (reports.stopped()) return false;
@@ -348,11 +349,10 @@ export class ArrowSite implements ImplicitlyCopyable {
             return faulty(context, rows, this.node);
         }
         const known = is<Id<TypeRow>>(own) ? own : null;
-        const items = known === null ? writtenInputs(context, this.arrow) : inputsOf(context, known);
-        const output: Output = known === null ? ownedPassing : bodyResult(context, this.arrow, known);
-        const body = this.body(context, rows, items, output, false, reports);
+        const check = known === null ? BodyCheck.written(context, this.arrow) : BodyCheck.signature(context, this.arrow, known);
+        const body = this.body(context, rows, check, false, reports);
         if (body === null) return faulty(context, rows, this.node);
-        const type = known ?? this.typed(context, items, body.result.type, reports);
+        const type = known ?? this.typed(context, check.inputs, body.result.type, reports);
         if (type === null) return faulty(context, rows, this.node);
         let uses = new Uses();
         uses.collect(body.rows);

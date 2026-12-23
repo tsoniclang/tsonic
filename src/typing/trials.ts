@@ -7,7 +7,7 @@ import { issueACCESS01, issueACCESS02, issueACCESS03, issueARROW02, issueEXTERNA
 import type { DiagnosticCode } from "../diagnostics/detail.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { DeclarationId } from "../names/declaration.js";
-import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import type { ParameterList, PassingMode, TypeId, TypeRow } from "../types/type-rows.js";
 import { Unresolved } from "./returned.js";

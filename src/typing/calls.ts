@@ -1,14 +1,16 @@
+import { IdList } from "../base/id-list.js";
 import { issueLINK10, issueBODY05, issueCALL01, issueCALL02, issueCALL05, issueSIG03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { CoreDeclaration } from "../names/core.js";
 import { type DeclarationId, spelling } from "../names/declaration.js";
-import { parameters } from "../names/inputs.js";
+import { parameters, typeParameterCount } from "../names/inputs.js";
 import { libraryError, libraryRegExp, libraryUnknown } from "../names/standard.js";
 import type { Bindings } from "../names/scopes.js";
 import { BinderValue, ClassValue, Family, firstSource, LocalValue, ParameterValue, type ValueBinding } from "../names/symbol.js";
 import { type borrow, Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { CallableHeader, ClassHeader } from "../signatures/publication.js";
+import { Application } from "../signatures/specialize.js";
 import type { Span } from "../source/span.js";
 import { type Child, Siblings } from "../syntax/children.js";
 import { Routine } from "../syntax/declaration.js";
@@ -19,7 +21,7 @@ import type { Syntax } from "../syntax/tree.js";
 import { ArrayType } from "../syntax/type-syntax.js";
 import { scalarDomain, hasEntries, libraryKind } from "../types/domains.js";
 import { typeName } from "../types/type-names.js";
-import { type TypeId } from "../types/type-rows.js";
+import type { TypeId, TypeRange, TypeRow } from "../types/type-rows.js";
 import { type Collection, factory, zeros } from "./arrays.js";
 import type { TypedRows } from "./body.js";
 import { FunctionValue, isFunction } from "./callables.js";
@@ -51,6 +53,14 @@ function named(context: Context, rows: TypedRows, value: ValueBinding): Span | n
     return local === null ? null : syntax.span(syntax.child(rows.locals.at(local).site, 0));
 }
 
+function parameterNode(context: Context, declaration: DeclarationId, position: uint32): NodeId {
+    const syntax = context.bindings.syntax();
+    const definition = context.bindings.definition(declaration);
+    const inputs = parameters(syntax, definition);
+    if (inputs === null) throw new Error("Missing parameters for selected function");
+    return syntax.child(definition, inputs.first + position);
+}
+
 export class DeclaredCall implements ImplicitlyCopyable {
     readonly target: Selected;
     readonly result: TypeId;
@@ -62,22 +72,14 @@ export class DeclaredCall implements ImplicitlyCopyable {
         this.target = target;
     }
 
-    private parameter(context: Context, position: uint32): NodeId {
-        const syntax = context.bindings.syntax();
-        const definition = context.bindings.definition(this.target.declaration);
-        const inputs = parameters(syntax, definition);
-        if (inputs === null) throw new Error("Missing parameters for selected function");
-        return syntax.child(definition, inputs.first + position);
-    }
-
     input(context: Context, position: uint32): Destination {
         return Destination.parameter(context.headers.types().parameterType(this.target.header.signature, position),
-            this.parameter(context, position));
+            parameterNode(context, this.target.declaration, position));
     }
 
     grant(context: Context, position: uint32): Grant {
         const input = context.headers.types().input(this.target.header.signature, position);
-        return Grant.argument(input.access, input.type, this.parameter(context, position));
+        return Grant.argument(input.access, input.type, parameterNode(context, this.target.declaration, position));
     }
 
     acceptsReceiver(context: Context, rows: TypedRows, reports: mut<Reports>): boolean {
@@ -94,6 +96,26 @@ export class DeclaredCall implements ImplicitlyCopyable {
     }
 }
 
+// A call of a function whose result is not known yet. Only its inputs are checked.
+export class OpenCall implements ImplicitlyCopyable {
+    readonly declaration: DeclarationId;
+    private readonly inputs: TypeRange;
+
+    constructor(declaration: DeclarationId, inputs: TypeRange) {
+        this.declaration = declaration;
+        this.inputs = inputs;
+    }
+
+    input(context: Context, position: uint32): Destination {
+        return Destination.parameter(context.headers.types().argument(this.inputs, position), parameterNode(context, this.declaration, position));
+    }
+
+    grant(context: Context, position: uint32): Grant {
+        const access = context.headers.parameter(this.declaration, position).access;
+        return Grant.argument(access, context.headers.types().argument(this.inputs, position), parameterNode(context, this.declaration, position));
+    }
+}
+
 export class CheckedCall implements ImplicitlyCopyable {
     constructor() {}
 }
@@ -104,8 +126,8 @@ function called(value: CoreDeclaration): boolean {
         || value.isScalar() || value.isOverflowScope();
 }
 
-export type Construction = Overloads | DeclaredCall | PartialCall | DefaultObject | Collection | NewError | ResourceUse;
-export type Selection = Overloads | FunctionValue | PartialCall | Collection | NewError | ResourceUse | DeclaredCall | ScalarCall | CheckedCall
+export type Construction = Overloads | DeclaredCall | OpenCall | PartialCall | DefaultObject | Collection | NewError | ResourceUse;
+export type Selection = Overloads | FunctionValue | PartialCall | Collection | NewError | ResourceUse | DeclaredCall | OpenCall | ScalarCall | CheckedCall
     | Explicit | Pattern | Wrapping;
 
 export function ungroup(syntax: Syntax, site: NodeId): NodeId {
@@ -187,9 +209,10 @@ export class Invocation implements ImplicitlyCopyable {
     }
 
     declared(context: mut<Context>, id: DeclarationId, receiver: Receiver | null, constructed: TypeId | null,
-        reports: mut<Reports>): DeclaredCall | PartialCall | null {
+        reports: mut<Reports>): DeclaredCall | OpenCall | PartialCall | null {
         const syntax = context.bindings.syntax();
         const definition = context.bindings.definition(id);
+        if (context.headers.openResult(id)) return this.open(context, id, receiver, reports);
         const header = context.headers.at(id);
         if (!is<CallableHeader>(header)) {
             const type = context.headers.typeAt(definition);
@@ -212,10 +235,45 @@ export class Invocation implements ImplicitlyCopyable {
         return new DeclaredCall(selected, result, input);
     }
 
+    // As `declared`, for a candidate. It ends the check if the result is not known.
+    candidate(context: mut<Context>, id: DeclarationId, receiver: Receiver | null, constructed: TypeId | null,
+        reports: mut<Reports>): DeclaredCall | PartialCall | null {
+        const call = this.declared(context, id, receiver, constructed, reports);
+        if (!is<OpenCall>(call)) return call;
+        context.trials.need(this.call, id, reports);
+        return null;
+    }
+
+    // A call that its inputs exclude does not ask for the result.
+    private open(context: mut<Context>, id: DeclarationId, receiver: Receiver | null, reports: mut<Reports>): OpenCall | null {
+        const syntax = context.bindings.syntax();
+        const definition = context.bindings.definition(id);
+        const inputs = parameters(syntax, definition);
+        const count: uint32 = inputs === null ? 0 : inputs.count;
+        if (!this.runtimeArity(syntax, context.bindings.nameNode(id), count, reports)) return null;
+        if (typeParameterCount(syntax, definition) !== 0) {
+            context.trials.need(this.call, id, reports);
+            return null;
+        }
+        if (!this.noTypeArguments(syntax, context.bindings.nameNode(id), reports)) return null;
+        const owner = receiver === null ? null : receiver.type;
+        const site = syntax.span(this.call);
+        const projection = new Application(id, owner).bind(context.headers, new IdList<TypeRow>(), site, reports);
+        if (projection === null) return null;
+        let items = new IdList<TypeRow>();
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const input = context.headers.parameter(id, i);
+            const type = projection.project(context.headers, input.type, site, reports);
+            if (type === null) return null;
+            items.append(type);
+        }
+        return new OpenCall(id, context.headers.editTypes().list(items));
+    }
+
     // One of the functions, methods or constructors that share the name of this one. Also a single one is a choice if the
     // target has left out others.
     chosen(context: mut<Context>, id: DeclarationId, receiver: Receiver | null, constructed: TypeId | null,
-        reports: mut<Reports>): Overloads | DeclaredCall | PartialCall | null {
+        reports: mut<Reports>): Overloads | DeclaredCall | OpenCall | PartialCall | null {
         const family = context.bindings.siblings(id);
         const missing = leftOut(context.bindings, id);
         if (family.count() === 1 && missing === null) {

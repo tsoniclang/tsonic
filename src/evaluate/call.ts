@@ -16,7 +16,7 @@ import { give, lentConstant, owned, slotCell, Spot, take } from "./location.js";
 import type { Machine } from "./machine.js";
 import { NeededInstance, Prohibited } from "./outcome.js";
 import type { Source } from "./source.js";
-import { type Cell, CellPlace, emptyCell, ErrorValue, FunctionValue, type ObjectId, plainCell, ShownValue, TextValue,
+import { type Cell, CellPlace, ConstantPlace, emptyCell, ErrorValue, FunctionValue, type ObjectId, plainCell, ShownValue, TextValue,
     type Value } from "./value.js";
 
 type Target = InstanceId | ClosureId | ExternalId | BuiltIn;
@@ -36,12 +36,12 @@ function shown(machine: Machine, code: Verified, call: Call): ShownValue {
 
 function functionOf(machine: Machine, source: Source, code: Verified, target: ValueTarget): FunctionValue {
     const callee = target.callee;
-    if (is<Id<Slot>>(callee)) {
-        const value = behind(machine, slotCell(machine, code, callee).value);
-        if (!is<FunctionValue>(value)) throw new Error("Expected a function");
-        return value;
-    }
-    const constant = source.value(callee);
+    const held = is<Id<Slot>>(callee) ? behind(machine, slotCell(machine, code, callee).value) : null;
+    if (is<FunctionValue>(held)) return held;
+    // A declared function that is lent stays a constant.
+    const id = is<Id<Slot>>(callee) ? is<ConstantPlace>(held) ? held.constant : null : callee;
+    if (id === null) throw new Error("Expected a function");
+    const constant = source.value(id);
     if (!is<CallableConstant>(constant)) throw new Error("Expected a function");
     return new FunctionValue(constant.target, null);
 }

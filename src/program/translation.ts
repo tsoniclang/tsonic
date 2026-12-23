@@ -1,13 +1,14 @@
+import type { SubstitutionMark } from "../types/requirements.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { Arena } from "../base/arena.js";
 import type { Body } from "../core/body.js";
 import type { Constant } from "../core/constant.js";
-import type { Reports } from "../diagnostics/reports.js";
+import type { Reports, TrialFindings } from "../diagnostics/reports.js";
 import { arrowsOf, lower } from "../lowering/lower.js";
 import type { DeclarationId } from "../names/declaration.js";
 import { typeParameterCount } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
-import { type borrow, Error, is, move, type mut, type owned } from "../platform/core.js";
+import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { type List } from "../platform/list.js";
 import type { InstanceKey } from "../core/key.js";
 import type { Headers } from "../signatures/completed.js";
@@ -22,8 +23,8 @@ import { initializer, question } from "../typing/fragment.js";
 import type { TypedBody, TypedRows } from "../typing/body.js";
 import { ArrowBodies, checkBody } from "../typing/check.js";
 import { Context, Unit } from "../typing/context.js";
-import { declaredOwner } from "../typing/targets.js";
 import { Unresolved } from "../typing/returned.js";
+import { declaredOwner } from "../typing/targets.js";
 import { Trials } from "../typing/trials.js";
 import type { Demand } from "./demand.js";
 import { ResolvedTargets } from "./targets.js";
@@ -83,45 +84,71 @@ export class Source {
     }
 }
 
-// No declaration has an open result yet.
-function complete(body: owned<TypedBody | Unresolved>): TypedBody {
-    if (is<Unresolved>(body)) throw new Error("Missing result of another function");
-    return move(body);
+// What a check adds to the headers. An attempt that came to a function without a result leaves nothing but its work.
+class Traces {
+    private readonly annotations: uint32;
+    private readonly requirements: SubstitutionMark;
+    private readonly claims: uint32;
+    private readonly findings: TrialFindings;
+
+    constructor(headers: mut<Headers>, reports: mut<Reports>) {
+        this.annotations = headers.annotationMark();
+        this.requirements = headers.substitutionMark();
+        this.claims = headers.claimMark();
+        this.findings = reports.beginTrial();
+    }
+
+    keep(headers: mut<Headers>, reports: mut<Reports>): void {
+        headers.keepSubstitutions(this.requirements);
+        reports.commitFlow(this.findings.count);
+    }
+
+    drop(headers: mut<Headers>, reports: mut<Reports>): void {
+        headers.rewindClaims(this.claims);
+        headers.rewindAnnotations(this.annotations);
+        headers.rewindSubstitutions(this.requirements);
+        reports.discardTrial(this.findings);
+    }
 }
 
 // First check the exact initializer expression. No return statement in the surrounding source can supply evidence.
-export function request(bindings: Bindings, headers: mut<Headers>, id: DeclarationId, reports: mut<Reports>): Source | null {
+export function request(bindings: Bindings, headers: mut<Headers>, id: DeclarationId,
+    reports: mut<Reports>): Source | Unresolved | null {
     const node = bindings.definition(id);
     const data = bindings.syntax().production(node);
     if (!is<ModuleConstant>(data)) throw new Error("Expected a module initializer");
     const unit = new Unit(id, null, headers.types().existingPrimitive(kindVoid));
     const bodies = new ArrowBodies();
     let trials = new Trials();
+    const traces = new Traces(headers, reports);
     let context = new Context(bindings, headers, bodies, trials, unit);
     const body = initializer(context, node, data, reports);
-    return body === null ? null : new Source(id, complete(move(body)));
+    if (is<Unresolved>(body)) {
+        traces.drop(headers, reports);
+        return body;
+    }
+    traces.keep(headers, reports);
+    return body === null ? null : new Source(id, move(body));
 }
 
 // Checks a local or a request by itself. The body around it reports what is wrong there.
-export function ask(bindings: Bindings, headers: mut<Headers>, owner: DeclarationId, node: NodeId, reports: mut<Reports>): Source | null {
-    const annotations = headers.annotationMark();
-    const requirements = headers.substitutionMark();
-    const claims = headers.claimMark();
-    const findings = reports.beginTrial();
+export function ask(bindings: Bindings, headers: mut<Headers>, owner: DeclarationId, node: NodeId,
+    reports: mut<Reports>): Source | Unresolved | null {
+    const traces = new Traces(headers, reports);
     const unit = new Unit(owner, null, headers.types().existingPrimitive(kindVoid));
     const bodies = new ArrowBodies();
     let trials = new Trials();
     let context = new Context(bindings, headers, bodies, trials, unit);
     context.asked = true;
     const body = question(context, node, reports);
-    headers.rewindClaims(claims);
-    headers.rewindAnnotations(annotations);
-    headers.rewindSubstitutions(requirements);
-    reports.discardTrial(findings);
-    return body === null || reports.stopped() ? null : new Source(owner, complete(move(body)));
+    traces.drop(headers, reports);
+    if (is<Unresolved>(body)) return body;
+    return body === null || reports.stopped() ? null : new Source(owner, move(body));
 }
 
-export function check(bindings: Bindings, headers: mut<Headers>, id: DeclarationId, reports: mut<Reports>): Source | null {
+// The body of a function. If its result is open, the body decides it.
+export function check(bindings: Bindings, headers: mut<Headers>, id: DeclarationId,
+    reports: mut<Reports>): Source | Unresolved | null {
     const node = bindings.definition(id);
     const data = bindings.syntax().production(node);
     if (is<Routine>(data)) {
@@ -129,10 +156,16 @@ export function check(bindings: Bindings, headers: mut<Headers>, id: Declaration
         if (!role.same(routineFunction) && !role.same(routineMethod) && !role.same(routineStaticMethod)) throw new Error("Expected a function with a body");
     } else if (!is<Constructor>(data)) throw new Error("Expected a function with a body");
     const result = headers.bodyResult(id);
-    if (result === null) throw new Error("Missing result of a function");
+    if (result === null && !headers.openResult(id)) throw new Error("Missing result of a function");
     const bodies = new ArrowBodies();
     let trials = new Trials();
+    const traces = new Traces(headers, reports);
     let context = new Context(bindings, headers, bodies, trials, new Unit(id, null, result));
     const body = checkBody(context, reports);
-    return body === null ? null : new Source(id, complete(move(body)));
+    if (is<Unresolved>(body)) {
+        traces.drop(headers, reports);
+        return body;
+    }
+    traces.keep(headers, reports);
+    return body === null ? null : new Source(id, move(body));
 }

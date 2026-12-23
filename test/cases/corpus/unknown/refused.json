@@ -54,7 +54,9 @@
           "name": "function",
           "source": "export function f(): Unknown { return Unknown.from((x: int32) => x); }",
           "library": true,
-          "refused": [{ "code": "ARROW01", "at": "(x: int32) => x", "start": 51, "end": 66 }]
+          "refused": [
+            { "code": "UNKNOWN01", "at": "(x: int32) => x", "start": 51, "end": 66, "related": [] }
+          ]
         },
         {
           "name": "a-value-that-can-be-null",

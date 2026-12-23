@@ -11,7 +11,8 @@ import { type borrow, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { HeaderTasks } from "../signatures/headers.js";
 import { NeedHeader } from "../signatures/inputs.js";
-import { Binary, Call, Conditional } from "../syntax/expression.js";
+import { Binary, Call, Conditional, Member } from "../syntax/expression.js";
+import { Routine } from "../syntax/declaration.js";
 import { Literal, literalThis, typeHeadName, typeNameRole, valueNameRole } from "../syntax/leaves.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import { binaryLogicalAnd, binaryLogicalOr, localConst } from "../syntax/operation-roles.js";
@@ -23,7 +24,7 @@ import type { TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "../typing/body.js";
 import { DirectCall, FunctionReference, ModuleRead, Shown, type TypedExpression } from "../typing/expressions.js";
 import { requirements } from "./deliveries.js";
-import { Helper, NeedType, Question, Reach, type Step, Useful } from "./dependencies.js";
+import { Helper, NeedResult, NeedType, Question, Reach, type Step, Useful } from "./dependencies.js";
 import type { Initializers } from "./initializers.js";
 
 // What decides whether another part is reached.
@@ -59,6 +60,12 @@ export function decides(tasks: HeaderTasks, type: TypeId): boolean {
     return kind.numeric() || kind.same(kindBoolean);
 }
 
+// A function that does not write its result and has none yet, also if its inputs are not formed yet or its body was refused.
+function unwritten(tasks: HeaderTasks, bindings: Bindings, id: DeclarationId): boolean {
+    const data = bindings.syntax().production(bindings.definition(id));
+    return tasks.at(id) === null && is<Routine>(data) && data.result === null;
+}
+
 // Finds what a part of a source needs before its types are checked.
 export class Needs {
     private readonly owner: DeclarationId;
@@ -71,9 +78,18 @@ export class Needs {
         this.found = createList<Step>();
     }
 
-    private header(this: mut<Needs>, tasks: HeaderTasks, id: DeclarationId, site: NodeId): void {
+    private header(this: mut<Needs>, bindings: Bindings, tasks: HeaderTasks, id: DeclarationId, site: NodeId): void {
         const key = tasks.dependency(id);
         if (key !== null) appendRow<Step>(this.found, new NeedHeader(site, key));
+        if (unwritten(tasks, bindings, id)) appendRow<Step>(this.found, new NeedResult(site, id, false));
+    }
+
+    // The type of the object decides which method this is. One of the same class with this name is a good guess.
+    private member(this: mut<Needs>, bindings: Bindings, tasks: HeaderTasks, name: NodeId): void {
+        const owner = bindings.parent(this.owner);
+        if (owner === null) return;
+        const method = bindings.instanceMember(owner, name) ?? bindings.staticMember(owner, name);
+        if (method !== null && tasks.waitsForResult(method)) appendRow<Step>(this.found, new NeedResult(name, method, true));
     }
 
     // Prepare the signature of every candidate before an ordinary selection sees the family.
@@ -81,7 +97,7 @@ export class Needs {
         const parent = new Id<Node>(site.position - 1);
         const operation = bindings.syntax().production(parent);
         const call = is<Call>(operation) && operation.callee.of(parent).same(site) ? parent : site;
-        for (let i: uint32 = 0; i < value.count(); i += 1) this.header(tasks, bindings.overload(value, i), call);
+        for (let i: uint32 = 0; i < value.count(); i += 1) this.header(bindings, tasks, bindings.overload(value, i), call);
     }
 
     private typeName(this: mut<Needs>, tasks: HeaderTasks, site: NodeId): void {
@@ -133,6 +149,7 @@ export class Needs {
             const data = syntax.production(node);
             if (names(bindings, node)) this.name(bindings, tasks, node, tested);
             else if (is<Identifier>(data)) this.typeName(tasks, node);
+            else if (is<Member>(data)) this.member(bindings, tasks, data.name.of(node));
             else if (is<Local>(data)) {
                 if (data.role.same(localConst) && bindings.inputLocal(node)) this.ask(bindings, tasks, node, true);
             } else if (tested && is<Call>(data) && requests(bindings, node)) this.ask(bindings, tasks, node, false);

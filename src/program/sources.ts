@@ -8,12 +8,12 @@ import type { Constant } from "../core/constant.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
-import { type borrow, Error, move, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { type List } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
+import { Unresolved } from "../typing/returned.js";
 import type { Demand } from "./demand.js";
 import { check, generic, type Source, written } from "./translation.js";
-
 
 // A helper can enter a template, one or more private requests, and the executable.
 export class Sources {
@@ -48,12 +48,9 @@ export class Sources {
 
     has(id: DeclarationId): boolean { return this.positions.lookup(id.position, 0) !== null; }
 
-    ensure(this: mut<Sources>, bindings: Bindings, headers: mut<Headers>, id: DeclarationId, reports: mut<Reports>): boolean {
-        if (this.positions.lookup(id.position, 0) !== null) return true;
-        const source = check(bindings, headers, id, reports);
-        if (source === null) return false;
+    // A body is checked once, for its result or for what it can run.
+    keep(this: mut<Sources>, id: DeclarationId, source: owned<Source>): void {
         this.positions.insert(id.position, 0, this.checked.add(move(source)).position);
-        return true;
     }
 
     at(id: DeclarationId): borrow<Source, this> {
@@ -80,9 +77,10 @@ export class Sources {
         const prior = this.positions.lookup(id.position, 0);
         if (prior !== null) return this.checked.at(new Id<Source>(prior)).translate(headers, demand, output, reports);
         const source = check(demand.bindings, headers, id, reports);
+        if (is<Unresolved>(source)) throw new Error("A function without a result in a program");
         if (source === null) return null;
         const result = source.translate(headers, demand, output, reports);
-        if (this.saving) this.positions.insert(id.position, 0, this.checked.add(move(source)).position);
+        if (this.saving) this.keep(id, move(source));
         return move(result);
     }
 }

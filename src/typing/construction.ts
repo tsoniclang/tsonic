@@ -43,9 +43,7 @@ export function enclosingType(context: Context): TypeId {
 export function bindInputs(context: Context, data: Routine | Constructor, rows: mut<TypedRows>): Output {
     const syntax = context.bindings.syntax();
     const definition = context.bindings.definition(context.declaration);
-    const header = context.headers.at(context.declaration);
-    if (!is<CallableHeader>(header)) throw new Error("Missing callable signature");
-    const receiver = header.receiver;
+    const receiver = context.headers.receiverAccess(context.declaration);
     if (is<Routine>(data) && receiver !== null) {
         const written = data.parameters.receiver;
         const owner = context.bindings.parent(context.declaration);
@@ -66,6 +64,8 @@ export function bindInputs(context: Context, data: Routine | Constructor, rows: 
     if (is<Constructor>(data)) return new BodyResult(enclosingType(context), ownedPassing, true);
     const result = context.result;
     if (result === null) return ownedPassing;
+    const header = context.headers.at(context.declaration);
+    if (!is<CallableHeader>(header)) throw new Error("Missing callable signature");
     const mode = types.resultBinding(header.signature).access;
     return new BodyResult(result, new PassingMode(mode), false);
 }
