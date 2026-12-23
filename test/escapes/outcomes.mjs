@@ -5,17 +5,19 @@ import { projectOf } from "../cases/read.mjs";
 
 function outcome(project) {
     const answer = current.check(projectOf(project));
-    return answer.accepted ? "accepted" : answer.refused ? answer.refused.map(row => row.code).join(" ") : JSON.stringify(answer);
+    return answer.accepted ? "accepted" : answer.refused ? answer.refused.map(row => row.code) : JSON.stringify(answer);
 }
 
 // `right` is null if the language refuses the program with every value. The result is the number of pairs.
 export function check(programs, project) {
     const failed = [];
     let count = 0;
-    for (const { name, code, wrong, right } of programs) {
+    for (const { name, code, more = false, wrong, right } of programs) {
         count += 1;
         const first = outcome(project(wrong));
-        if (first !== code) failed.push(`${name}: the wrong program is ${first}`);
+        // With `more` other findings can follow from the first one.
+        const refused = Array.isArray(first) && first[0] === code && (more || first.length === 1);
+        if (!refused) failed.push(`${name}: the wrong program is ${first}`);
         const second = right === null ? "accepted" : outcome(project(right));
         if (second !== "accepted") failed.push(`${name}: the right program is ${second}`);
     }

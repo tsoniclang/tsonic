@@ -330,6 +330,17 @@ These say nothing, and are right:
 | a value with fewer loans than its place has positions | a call names only positions that its signature promises |
 | `program/loan-flow` and `program/loan-scan` | they describe the form of a loan for a backend and decide nothing |
 
+For what a place holds (section 2) it is the same question: is there a value that is moved, lost or released, and nobody notes it?
+
+| Place | Answer |
+| --- | --- |
+| a move of a constant, of an element, from behind a loan, or of a part of an arm | stops the compiler. Typing refuses these moves (MOVE01), and `verify/ownership` would have no state for them |
+| a slot without a row is empty, a field without a row is full | a row is only left out if it says this. The end of a scope removes the rows |
+| a write to a place without a state of its own | the old value is released as a part (`replacedPart`), the container stays as it is |
+| an operation that is refused | the place counts as `Maybe`, so what follows is reported, and the body has a finding already |
+| a result that nobody gets because a release has failed | it is kept in `abandoned` and released with the scope that is left next |
+| a closure that can run again and lacks something at its end | ARROW02 (`keepCaptures`). A capture for which the arrow was refused has its finding there |
+
 ### Accesses
 
 An operation reads or changes the place that it names. To **reach** a place is to follow its steps. At a `TargetStep` the walk continues at each entry of the cell. The result is a list of regions, each with the cells that were **used** on the way: these cells and the sets of their entries. Every cell on the way is accessed as well, in the same way as the place: `d.b = 5` through a loan in `d.b` is not possible while somebody reads `d`.

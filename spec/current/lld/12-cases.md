@@ -161,7 +161,11 @@ A name selects a case, a file or a group. Both print each difference and a table
 | `test/escapes/threads.mjs` | what cannot go to another thread, in every container, by every way that asks: a handle, `Shared`, `Weak` and `Mutex` of one, an object with identity, a function, an interface value, a task, a sequence, `Unknown`, a class with a loan, and a class whose method or release is tied |
 | `test/escapes/thread-bodies.mjs` | what a method does that ties it to its thread: calls, functions as values, functions for a library, every way to release something, and what stays unknown. Each in a method, behind a function, in a part, in a generic class and in its definition |
 | `test/escapes/library.mjs` | the library that these two use |
+| `test/escapes/given-away.mjs` | what can happen to a place after its value was given away: 19 kinds of places, 35 ways to give a value away or to give it on some paths, and 13 uses, with 4 more for an object that has lost a part. The right program fills the place before |
+| `test/escapes/no-owner.mjs` | places that do not own their value, or whose owner needs it later: elements, everything behind a loan, shared values, captures of a function that can run again, the fields of an object with a hook |
 | `test/escapes/outcomes.mjs`, `test/escapes/escapes.test.mjs` | the comparison, and the tests |
+
+**Released exactly once.** Every object in the programs of `given-away.mjs` counts when it is made, when it is released, and when it is released again. A backend runs the right programs, for both values of a condition, and compares. The JavaScript target does this in `test/given-away.test.mjs`. The ordinary tests take every eighth program, so that each pair of a place and a way, of a place and a use, and of a way and one of the 13 uses occurs. `EVERY=1` takes all of them.
 
 **What cannot be written.** These combinations have no program, because the language does not have them:
 
@@ -180,6 +184,10 @@ A name selects a case, a file or a group. Both print each difference and a table
 | an error that goes to another thread with something inside | `Error` holds a text |
 | a class with a type parameter bounded by `Sendable`, as the input of a type function | the kinds do not fit (KIND02) |
 | a function type whose result has a loan, for the result of a thread | it would have to name the origin (ORIGIN01) |
+| a value that is given away by a `throw` | `Error` holds a text. The programs give it away and throw afterwards |
+| a value that is given away by a `split` | a `split` only lends |
+| an item that a loop takes and gives away | the loop owns the items and lends them (MOVE01) |
+| a field that a constructor gives away | the object is not finished (MOVE01). It is in `no-owner.mjs` |
 
 A combination that the language cannot write has its reason beside the list. The positions of the findings are in the corpus, in `loans/lent-places.json`.
 
