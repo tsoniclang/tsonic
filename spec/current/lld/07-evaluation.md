@@ -243,6 +243,7 @@ The compiler owns the order of requests. A declaration may be needed before the 
 
 | Owner | Responsibility |
 | --- | --- |
+| program/dependencies | Follow selected helper calls, keep active request sites and order the related locations of a cycle |
 | program/prerequisites | Walk the header and constant dependencies, submit each answer once, distinguish cycles and propagate the original failure |
 | typing/fragment | Check an initializer with its declared expectation or infer a result, then check its transfer to a result slot |
 | program/fragments | Lower and verify the request and its callees in a private group |
@@ -286,7 +287,7 @@ Reserve all checked expressions of the ordinary module group before translating 
 
 A named static argument in the initializer, like one in a signature, needs the value before selection. A required expression within an initializer is checked in the same compile-time context. Runtime reads still wait for the operation. In a call to a reading parameter, widening a literal to a union first yields a new owned slot. Apply the selected grant to that slot. This keeps the callee's place valid for both a direct call and a call through a function value.
 
-For a direct call with one declaration, names already knows which binder each explicit argument occupies. Retain that association when collecting a static dependency, even if a type of the same name is in scope. An overload retains the choice until the candidate is tried. A cycle requested through a helper is diagnosed on the requesting declaration, with every call and read on the cycle in execution order.
+For a direct call with one declaration, names already knows which binder each explicit argument occupies. Retain that association when collecting a static dependency, even if a type of the same name is in scope. An overload retains the choice until the candidate is tried. For each explicit argument that can name a module constant, inspect the binders of overloads with matching runtime count and enough type parameters. If any matching binder is static, request the value once at that argument. Keep the type binding. Only the trial of the static binder consumes the value and decides its domain. Record the dependency by argument site, so a nested early request follows the same edge as the initial collection. A cycle requested through a helper is diagnosed on the requesting declaration, with every call and read on the cycle in execution order.
 
 A header input can be the first use of a generic function. Build a proof group starting with that declaration, following newly selected generic declarations through their ordinary helpers as well. Reserve a representative for each declaration, including a recursive call whose arguments differ from the first use. The group's application ids, closure ids and constants travel with its proof. Keep a project index from declarations to these groups. A later request uses the existing proof with its own closed arguments. Once headers are published, seed the remaining group with all as yet unchecked generic definitions. Every group uses the same cache of typed sources.
 
@@ -374,3 +375,11 @@ Keep the expression id with its checked source. Index each private template by t
 Number the operands of a single application consecutively. Use the first position to distinguish its answers when checking deferred bounds in the original typed rows. Check each application once, with its own results, and attach the call that selected it to any finding. The same written operand can have a valid count in one instance and an invalid count in another.
 
 A wait for an explicit answer contributes no source operation to the diagnostic trail. Keep the real call frames and module reads. If the cycle closes on an applied operand, name that operand and the selecting call. A failure in a module read by a generic request belongs to that producer. A failure in the applied operand itself names the written request and relates the selecting call. An explicit operand of a module initializer belongs to that module declaration.
+
+### Bodies needed by an early request
+
+A selected helper can depend on a static argument in its body even when execution skips that argument. Read the direct calls and function references of the checked source. Before lowering the request, prepare the inputs of these declarations and follow their selected calls. Store the source and reuse it for verification. A recursive call needs its existing header. Execution is still responsible for recursion and its costs.
+
+Keep each active call and value site on a path apart from the work list. A sibling still on the work list does not belong to the path. The first use of a named value in a module initializer starts with that consumer. A repeated active value gives CONST02. Relate the reads and calls after its first entry through the closing edge. Ordinary inference cycles between untyped initializers remain CONST01.
+
+An argument of an initializer records its consumer. If the prerequisite reads that initializer again, the first edge is the argument site. An argument inside a routine has no such consumer. A direct call that waits for a declaration header contributes the whole call to the path, and a use as a value contributes its own name.

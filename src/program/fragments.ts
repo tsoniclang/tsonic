@@ -1,10 +1,10 @@
 import { Execution } from "./constants.js";
 import { Initializers } from "./initializers.js";
-import { request } from "./translation.js";
+import type { Source } from "./translation.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
-import { type borrow, move, type mut } from "../platform/core.js";
+import { type borrow, move, type mut, type owned } from "../platform/core.js";
 import type { Headers } from "../signatures/completed.js";
 import type { TypeId } from "../types/type-rows.js";
 import { unwritten } from "../typing/context.js";
@@ -32,9 +32,8 @@ export class Early {
         this.id = id;
     }
 
-    evaluate(headers: mut<Headers>, bodies: mut<Bodies>, evaluations: mut<Evaluations>, reports: mut<Reports>): Answer | null {
-        const source = request(this.bindings, headers, this.id, reports);
-        if (source === null) return null;
+    evaluate(headers: mut<Headers>, bodies: mut<Bodies>, source: owned<Source>, evaluations: mut<Evaluations>,
+        reports: mut<Reports>): Answer | null {
         const result = source.result();
         let rows = new ProgramRows();
         let demand = new Demand(this.bindings, false);
