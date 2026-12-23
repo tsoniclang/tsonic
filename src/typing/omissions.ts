@@ -1,0 +1,158 @@
+// Whether a call could mean something that the target has left out. It only ever refuses a call. The choice between the
+// given overloads does not know what is missing.
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
+import { issueLINK10 } from "../diagnostics/codes.js";
+import { Finding } from "../diagnostics/finding.js";
+import type { Reports } from "../diagnostics/reports.js";
+import type { Declaration } from "../names/declaration.js";
+import { type borrow, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { AliasHeader } from "../signatures/publication.js";
+import { AllowedNumber, AllowedText, AllowedTruth } from "../source/facts.js";
+import { type InputForm, inputFunction, inputList, inputNull, inputNumber, inputObject, inputText, inputTruth, type Omission,
+    type OmittedInput } from "../source/items.js";
+import type { Span } from "../source/span.js";
+import { kindAbsence, kindApplication, kindBoolean, kindCallable, kindFin, kindFixedArray, kindNever, kindString, kindUnion,
+    kindVariable } from "../types/domains.js";
+import type { Types } from "../types/formation.js";
+import { accepts } from "../types/relations.js";
+import type { TypeId } from "../types/type-rows.js";
+import { Scalar } from "../types/value.js";
+import type { TypedRows } from "./body.js";
+import type { Context } from "./context.js";
+import { Choice, type ExpressionId, type TypedExpression, Undecided } from "./expressions.js";
+import { converts } from "./interfaces.js";
+import { leftOut, type Overloads } from "./overloads.js";
+import type { Solution } from "./solutions.js";
+
+// Null for a type that can still be everything.
+function kindOf(types: Types, type: TypeId): InputForm | null {
+    const kind = types.kind(type);
+    if (types.open(type) || kind.same(kindVariable) || kind.same(kindApplication) || kind.same(kindNever)) return null;
+    if (kind.same(kindString)) return inputText;
+    if (kind.numeric() || kind.same(kindFin)) return inputNumber;
+    if (kind.same(kindBoolean)) return inputTruth;
+    if (kind.same(kindFixedArray)) return inputList;
+    if (kind.same(kindCallable)) return inputFunction;
+    return kind.same(kindAbsence) ? inputNull : inputObject;
+}
+
+class Question {
+    private readonly input: OmittedInput;
+    // The type of the input, if it has one in the language.
+    private readonly type: TypeId | null;
+
+    constructor(input: owned<OmittedInput>, type: TypeId | null) {
+        this.input = move(input);
+        this.type = type;
+    }
+
+    private listed(kind: InputForm | null): boolean {
+        if (kind === null) return true;
+        for (let slot: uint32 = 0; slot < this.input.kindCount(); slot += 1) if (this.input.kind(slot).same(kind)) return true;
+        return false;
+    }
+
+    // Whether the input takes something of this kind that has no type yet: a written number or an arrow.
+    waiting(types: Types, kind: InputForm): boolean {
+        const type = this.type;
+        if (type === null) return this.input.kindCount() === 0 || this.listed(kind);
+        const count: uint32 = types.kind(type).same(kindUnion) ? types.alternativeCount(type) : 1;
+        for (let arm: uint32 = 0; arm < count; arm += 1) {
+            const own = kindOf(types, types.kind(type).same(kindUnion) ? types.alternative(type, arm) : type);
+            if (own === null || own.same(kind)) return !types.kind(type).same(kindNever);
+        }
+        return false;
+    }
+
+    private arm(context: mut<Context>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
+        const types = context.headers.types();
+        const wanted = this.type;
+        if (wanted === null) return this.input.kindCount() === 0 || this.listed(kindOf(types, type));
+        if (types.kind(wanted).same(kindNever)) return false;
+        if (types.open(type) || types.open(wanted)) return true;
+        return accepts(types, wanted, type, reports, site) || converts(context, wanted, type, site, reports);
+    }
+
+    // Whether some arm of the argument fits. Only an argument without such an arm rules the input out.
+    takes(context: mut<Context>, rows: TypedRows, id: ExpressionId, reports: mut<Reports>): boolean {
+        let pending = new IdList<TypedExpression>();
+        pending.append(id);
+        while (pending.count() !== 0) {
+            const value: TypedExpression = rows.expressions.at(pending.pop());
+            const form = value.meaning;
+            if (is<Choice | Undecided>(form)) {
+                pending.append(is<Choice>(form) ? form.no : form.no);
+                pending.append(is<Choice>(form) ? form.yes : form.yes);
+                continue;
+            }
+            const site = context.bindings.syntax().span(value.node);
+            const union = context.headers.types().kind(value.type).same(kindUnion);
+            const count: uint32 = union ? context.headers.types().alternativeCount(value.type) : 1;
+            for (let arm: uint32 = 0; arm < count; arm += 1) {
+                const type = union ? context.headers.types().alternative(value.type, arm) : value.type;
+                if (this.arm(context, type, site, reports) || reports.stopped()) return true;
+            }
+        }
+        return false;
+    }
+
+    // A known value that is not in the list of the input.
+    excludes(rows: TypedRows, id: ExpressionId): boolean {
+        if (this.input.valueCount() === 0) return false;
+        const value = rows.known.constant(rows.expressions, id);
+        if (value === null) return false;
+        const truth = is<Scalar>(value) ? value.booleanValue() : null;
+        for (let slot: uint32 = 0; slot < this.input.valueCount(); slot += 1) {
+            const allowed = this.input.value(slot);
+            if (is<AllowedText>(allowed) && is<string>(value) && value === allowed.text) return false;
+            if (is<AllowedTruth>(allowed) && truth !== null && truth === allowed.value) return false;
+            // Numbers are not compared yet, so any number could be this one.
+            if (is<AllowedNumber>(allowed) && !is<string>(value) && truth === null) return false;
+        }
+        return true;
+    }
+}
+
+function typeOf(context: Context, input: OmittedInput): TypeId | null {
+    const alias = input.alias;
+    if (alias === null) return null;
+    const header = context.headers.at(new Id<Declaration>(context.bindings.syntax().items.definition(alias)));
+    return is<AliasHeader>(header) ? header.target : null;
+}
+
+function possible(context: mut<Context>, rows: TypedRows, inputs: Solution, position: uint32, reports: mut<Reports>): boolean {
+    const omission: borrow<Omission> = context.bindings.syntax().items.omission(position);
+    const count = omission.count;
+    const known = omission.inputCount();
+    if (count !== null && count !== inputs.invocation.count()) return false;
+    for (let slot: uint32 = 0; slot < known; slot += 1) {
+        const input = context.bindings.syntax().items.omission(position).input(slot).copied();
+        const place = input.position;
+        const type = typeOf(context, input);
+        const question = new Question(move(input), type);
+        const value = inputs.value(place);
+        if (value === null) {
+            const kind = inputs.number(place) === null ? inputFunction : inputNumber;
+            if (!question.waiting(context.headers.types(), kind)) return false;
+        } else if (question.excludes(rows, value) || !question.takes(context, rows, value, reports)) return false;
+    }
+    return true;
+}
+
+// The finding for the first omission that the arguments do not rule out.
+export function omitted(context: mut<Context>, rows: TypedRows, inputs: Solution, overloads: Overloads,
+    reports: mut<Reports>): Finding | null {
+    const first = overloads.declared();
+    let next = first === null ? null : leftOut(context.bindings, first);
+    while (next !== null) {
+        if (possible(context, rows, inputs, next, reports)) {
+            const syntax = context.bindings.syntax();
+            const omission = syntax.items.omission(next);
+            const site = syntax.span(inputs.invocation.call);
+            return Finding.unavailable(issueLINK10, site, omission.name, omission.reason);
+        }
+        next = context.bindings.syntax().items.another(next);
+    }
+    return null;
+}

@@ -51,7 +51,7 @@ function modules(n) {
 }
 
 function project(files) {
-    const moduleOf = ([module, text]) => ({ instance: "app", module, logical: module, path: module, bytes: Buffer.from(text), contract: null });
+    const moduleOf = ([module, text]) => ({ instance: "app", module, logical: module, path: module, bytes: Buffer.from(text) });
     return { modules: files.map(moduleOf), roots: [["app", files[0][0]]], library: true, maps: [], prelude: true, limits, exports: { roots: [["app", files[0][0]]] }, worker: false,
         providers: [], files: {}, runs: [] };
 }

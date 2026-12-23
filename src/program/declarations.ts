@@ -81,6 +81,6 @@ export function publishExternal(bindings: Bindings, headers: Headers, id: Declar
     }
     const mode = new PassingMode(types.resultBinding(type).access);
     const contract = new CallSignature(rows.pool.run(inputs), types.resultType(type), mode, types.resultBindingId(type));
-    const rules = bindings.syntax().external(header.external).copied();
+    const rules = headers.rules(header.external).copied();
     rows.externals.append(new External(definition(bindings, id), contract, move(rules)));
 }

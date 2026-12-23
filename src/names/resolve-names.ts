@@ -1,7 +1,8 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { Table } from "../base/table.js";
-import { issueBIND01, issueBIND02, issueBIND04, issueLINK03, issueLINK06, issueOP01, issueSIG08, issueSIG10 } from "../diagnostics/codes.js";
+import { issueBIND01, issueBIND02, issueBIND04, issueLINK03, issueLINK06, issueLINK10, issueOP01, issueSIG08,
+    issueSIG10 } from "../diagnostics/codes.js";
 import { chargeBinding } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import { PairIndex } from "../base/pair-index.js";
@@ -29,7 +30,7 @@ import { MissingMember, type Links } from "./links.js";
 import { LexicalNames, Region } from "./locals.js";
 import { Operators, type Declarations } from "./members.js";
 import { namespaceNamed, pointed, type PointedName } from "./namespaces.js";
-import { coreModule, libraryFin } from "./standard.js";
+import { coreModule, libraryFin, StandardModule } from "./standard.js";
 import { Absence, BinderValue, ClassValue, ConstantValue, DeclaredType, Family, LocalValue, NamespaceValue, ParameterValue,
     firstSource, type Targets, type TypeTarget, type ValueBinding } from "./symbol.js";
 
@@ -196,6 +197,13 @@ export class Resolver {
     private through(this: mut<Resolver>, space: NamespaceValue, name: string, span: Span): Targets | null {
         const found = this.links.member(this.syntax, this.declared.heads, space, name);
         if (!is<MissingMember>(found)) return found;
+        const module = space.module;
+        const left = is<StandardModule>(module) ? null
+            : this.syntax.items.left(this.syntax.file(module.position).parsed.unit().key(), name);
+        if (left !== null) {
+            this.reports.report(Finding.unavailable(issueLINK10, span, name, this.syntax.items.omission(left).reason));
+            return null;
+        }
         const hidden = found.hidden;
         this.reports.report(Finding.named(issueLINK03, span, name, hidden === null ? null : this.syntax.span(hidden)));
         return null;

@@ -104,7 +104,7 @@ export function closureText(seed) {
 }
 
 function closure(seed) {
-    const place = ["app", "entry"], row = { instance: "app", module: "entry", logical: "entry", path: "entry.ts", bytes: Buffer.from(closureText(seed)), contract: null };
+    const place = ["app", "entry"], row = { instance: "app", module: "entry", logical: "entry", path: "entry.ts", bytes: Buffer.from(closureText(seed)) };
     return { modules: [row], roots: [place], library: true, maps: [], prelude: true, limits, exports: ["run"], worker: false, providers: [],
         files: { "client.mjs": 'import { run } from "./out/@entry";\nfor (const a of [1, 6]) for (const b of [true, false]) console.log(run(a, b));\n' }, runs: [{ arguments: ["client.mjs"] }] };
 }

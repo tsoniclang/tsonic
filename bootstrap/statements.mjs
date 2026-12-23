@@ -1,0 +1,127 @@
+// The facts of one declaration in a short form, and the calls of the interface for them. The functions of the platform, the
+// cases and the projects of the tests use this form. The seed compiler has its own form, which `namedOf` reads.
+
+const word = value => typeof value === "boolean" ? value ? "yes" : "no" : value;
+const condition = value => typeof value === "string" ? [value, null] : ["text", value.text];
+
+function* statementsOf(id, { inputs = [], ...whole }) {
+    for (const name of ["fails", "ends", "reenters"]) if (whole[name] !== undefined) yield ["stateFact", id, "whole", 0, name, word(whole[name])];
+    if (whole.requires !== undefined) yield ["stateRequires", id, "whole", 0, ...condition(whole.requires)];
+    if (whole.thread !== undefined) yield ["stateThread", id, ...typeof whole.thread === "string" ? [whole.thread, 0] : ["input", whole.thread.input]];
+    for (const [position, input] of inputs.entries()) {
+        for (const name of ["keeps", "escapes", "accepts"]) {
+            if (input[name] !== undefined) yield ["stateFact", id, "input", position, name, word(input[name])];
+        }
+        if (input.writes !== undefined) yield ["stateWrites", id, "input", position, ...input.writes];
+        if (input.requires !== undefined) yield ["stateRequires", id, "input", position, ...condition(input.requires)];
+        if (input.calls !== undefined) {
+            yield ["stateCalls", id, position, ...["during", "later", "repeated", "foreign", "overlapping"].map(name => input.calls.includes(name))];
+        }
+        yield* valuesOf(id, position, input.values ?? []);
+    }
+}
+
+function* valuesOf(id, position, values) {
+    const names = { string: "stateText", number: "stateNumber", boolean: "stateTruth" };
+    for (const value of values) yield [names[typeof value], id, position, value];
+}
+
+export function state(api, project, rows) { for (const [name, ...values] of rows) api[name](project, ...values); }
+export function stateFacts(api, project, id, facts) { state(api, project, statementsOf(id, facts)); }
+
+// The functions of a file that have no body: `named` has the id, the name and the facts of each.
+export function nameAll(api, project, instance, module, text, named) {
+    api.nameItems(project, instance, module, text);
+    for (const { id, name } of named) api.nameItem(project, name, id);
+    for (const { id, facts } of named) stateFacts(api, project, id, facts);
+}
+
+// A library as a target describes it.
+export function describe(api, project, { instance, module, native, content, items = [], refers = [], passes = [], omitted = [] }) {
+    api.describeModule(project, instance, module, native, content);
+    for (const { id, name, native: known = name, text } of items) api.declareItem(project, id, name, known, text);
+    for (const [name, id] of refers) api.referTo(project, name, id);
+    for (const [name, id] of passes) api.passOn(project, name, id);
+    for (const { id, owner = null, name, count = null, reason } of omitted) api.omitItem(project, id, owner, name, count, reason);
+    for (const { id, inputs = [] } of omitted) {
+        for (const { at, type, kinds = [], values = [] } of inputs) {
+            if (type !== undefined) api.omittedInput(project, id, at, type);
+            for (const kind of kinds) api.omittedKind(project, id, at, kind);
+            state(api, project, valuesOf(id, at, values));
+        }
+    }
+    for (const { id, facts = {} } of items) stateFacts(api, project, id, facts);
+}
+
+// The parts of a list between commas that are in no bracket.
+function split(text) {
+    const parts = [""];
+    let depth = 0;
+    for (const [i, char] of [...text].entries()) {
+        if ("<([{".includes(char)) depth += 1;
+        else if (")]}".includes(char) || (char === ">" && text[i - 1] !== "=")) depth -= 1;
+        if (char === "," && depth === 0) parts.push("");
+        else parts[parts.length - 1] += char;
+    }
+    return parts.map(part => part.trim()).filter(part => part !== "");
+}
+
+function closing(text, open) {
+    let depth = 0;
+    for (let i = open; i < text.length; i += 1) {
+        if (text[i] === "(") depth += 1;
+        else if (text[i] === ")" && (depth -= 1) === 0) return i;
+    }
+    throw Error("No end of the inputs in " + text);
+}
+
+function declarationAt(text, start) {
+    const declaration = /^export declare function (\w+)[^;]*;/.exec(text.slice(start));
+    if (declaration === null) throw Error("No function without a body at " + start);
+    const generic = /^export declare function \w+(<[^(]*>)?\(/.exec(declaration[0]);
+    const open = generic[0].length - 1, end = closing(declaration[0], open);
+    const inputs = split(declaration[0].slice(open + 1, end)).map(input => {
+        const [, name, type] = /^(\w+)\s*:\s*([^]*)$/.exec(input);
+        return { name, type };
+    });
+    return { name: declaration[1], inputs, result: declaration[0].slice(end + 1).replace(/^\s*:\s*/, "").slice(0, -1) };
+}
+
+// The loan of an input is a part of the result if the result names it, or if it names no origin and this is the only input.
+function escapes(result, name, alone) {
+    const loan = /\b(?:borrow|mut|origins)<[^]*>/.exec(result);
+    if (loan === null) return "no";
+    const [, ...origins] = split(loan[0].slice(loan[0].indexOf("<") + 1, -1));
+    return origins.includes(name) || (origins.length === 0 && alone) ? "result" : "no";
+}
+
+function inputFacts({ name, type }, row, { mayFail, result, alone }) {
+    const { normal = "None", failure = "None", retained = false, callback = "Never", condition: required = "None", obligation = null } = row;
+    const words = { None: "none", Contents: "contents", Replace: "replace" };
+    const facts = { escapes: escapes(result, name, alone) };
+    if (type.startsWith("mut<") || normal !== "None" || failure !== "None") facts.writes = [words[normal], words[failure]];
+    if (type.startsWith("owned<") || retained) facts.keeps = retained;
+    if (type.includes("=>") || callback !== "Never") {
+        facts.calls = callback === "Never" ? [] : callback === "Retained" ? ["later", "repeated"] : ["during", "repeated"];
+        facts.accepts = mayFail && callback === "DuringCall" ? "passes" : "native";
+    }
+    if (required !== "None") facts.requires = required === "Residual" ? { text: obligation } : "minimum";
+    return facts;
+}
+
+// What the seed compiler knows by the place of a declaration, as named functions with facts. The ids begin with `prefix`.
+export function namedOf(prefix, text, operations) {
+    const found = operations.map(row => ({ row, ...declarationAt(text, row.start) }));
+    return found.map(({ row, name, inputs, result }) => {
+        const several = found.filter(other => other.name === name).length > 1;
+        const written = several ? name + "(" + inputs.map(({ type }) => type).join(",") + ")" : name;
+        const { mayFail = false, independent = false, reentrant = false, obligation = null, parameters } = row;
+        return {
+            id: prefix + written, name: written,
+            facts: {
+                fails: mayFail, reenters: reentrant, thread: independent ? "any" : "program", requires: obligation === null ? "nothing" : { text: obligation },
+                inputs: inputs.map((input, i) => inputFacts(input, parameters[i] ?? {}, { mayFail, result, alone: inputs.length === 1 })),
+            },
+        };
+    });
+}

@@ -11,7 +11,7 @@ function declarations(file) {
 
 function publicType(type) {
     const names = new Map([
-        ["uint32", "number"], ["ByteWidth", "bigint"], ["InputBytes", "Uint8Array"],
+        ["uint32", "number"], ["float64", "number"], ["ByteWidth", "bigint"], ["InputBytes", "Uint8Array"],
         ["Actual", "string | number"], ["Expected", "string | number"], ["RefusalKind", '"budget" | "capacity"'],
         ["CollectingState", '"open" | "complete" | "stopped"'],
     ]);

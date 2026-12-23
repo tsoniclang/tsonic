@@ -12,7 +12,7 @@ import { chargeDependency, chargeHeaders } from "../diagnostics/dimensions.js";
 import { issueKIND03 } from "../diagnostics/codes.js";
 import { kindVoid } from "../types/domains.js";
 import { type ThreadClaim } from "./threads.js";
-import { ExternalBindings } from "./external.js";
+import { contractOf } from "./external.js";
 import { declareLayouts } from "./origin-paths.js";
 import { typeOrder } from "../names/type-order.js";
 import type { Bindings } from "../names/scopes.js";
@@ -20,6 +20,7 @@ import type { StaticInput } from "../names/symbol.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
+import type { RulesId } from "../source/external.js";
 import { createList, popRow, rowCount, type List } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
 import { Types } from "../types/formation.js";
@@ -50,14 +51,12 @@ export class HeaderTasks {
     private members: Members;
     private inputs: HeaderInputs;
     private claimed: List<ThreadClaim>;
-    private external: ExternalBindings;
     private claims: List<Claim> | null;
     at(id: DeclarationId): Header | null { return this.rows.at(id); }
     constructor(syntax: Syntax) {
         this.members = new Members();
         this.inputs = new HeaderInputs();
         this.claimed = createList<ThreadClaim>();
-        this.external = new ExternalBindings();
         this.claims = null;
         this.rows = new Declarations(syntax.definitionCount());
         this.signatures = new SignatureFormation(syntax.count());
@@ -87,8 +86,6 @@ export class HeaderTasks {
             const id = bindings.declarationAt(position);
             const definition = bindings.definition(id);
             const data = syntax.production(definition);
-            if (is<Routine>(data) && data.modifiers.role.same(routineExternalFunction)
-                && !this.external.bind(syntax, definition, reports)) return false;
             if (is<Field>(data)) {
                 this.signatures.annotations.loans.authorize(bindings, data.annotation.of(definition), true);
             }
@@ -98,7 +95,6 @@ export class HeaderTasks {
             }
         }
         if (!declareLayouts(bindings, this.table.layouts, reports)) return false;
-        if (!this.external.advance(syntax, syntax.fileCount(), reports)) return false;
         for (let position: uint32 = 0; position < order.count(); position += 1) {
             const id = order.at(position);
             if (!this.inputs.domains(bindings, id, reports)) return false;
@@ -146,6 +142,7 @@ export class HeaderTasks {
         else if (is<TypeAlias>(data)) this.rows.publish(id, new AliasHeader(type));
         else {
             let receiver: PassingMode | null = null;
+            let external: RulesId | null = null;
             if (is<Routine>(data)) {
                 const role = data.modifiers.role;
                 if (role.same(routineMethod) || role.same(routineRequirement)) {
@@ -155,13 +152,15 @@ export class HeaderTasks {
                         if (!hook.check(bindings, this.rows.hooks, reports)) return false;
                     }
                 }
-                if (role.same(routineExternalFunction) && !this.external.check(syntax, definition, this.table, type, reports)) {
-                    return !reports.stopped();
+                if (role.same(routineExternalFunction)) {
+                    const rules = contractOf(syntax, definition, this.table, type, reports);
+                    if (rules === null) return !reports.stopped();
+                    external = this.rows.contract(move(rules));
                 }
             }
             if (reports.findingCount() !== before) return true;
             const body = this.bodyResult(syntax, id, type);
-            this.rows.publish(id, new CallableHeader(type, receiver, body, this.external.lookup(definition)));
+            this.rows.publish(id, new CallableHeader(type, receiver, body, external));
         }
         return !reports.stopped();
     }

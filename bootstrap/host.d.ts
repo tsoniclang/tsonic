@@ -31,6 +31,7 @@ export interface IssueRow {
     readonly instance: string | null;
     readonly module: string | null;
     readonly path: string | null;
+    readonly item: string | null;
 }
 
 export interface TrailRow {
@@ -90,16 +91,28 @@ export function addModule(project: SourceProject, instance: string, module: stri
 export function nameModule(project: SourceProject, logical: string, diagnostic: string): void;
 export function addRoot(project: SourceProject, instance: string, module: string): void;
 export function mapModule(project: SourceProject, owner: string, specifier: string, instance: string, module: string): void;
-export function addContract(project: SourceProject, instance: string, module: string, revision: string, text: string): void;
-export function addOperation(project: SourceProject, start: number, mayFail: boolean, independent: boolean, reentrant: boolean): void;
-export function addParameter(project: SourceProject, normal: string, failure: string, retained: boolean, callback: string): void;
-export function requireCondition(project: SourceProject, condition: string, obligation: string | null): void;
-export function requireObligation(project: SourceProject, obligation: string): void;
 export function restrictModule(project: SourceProject, instance: string, module: string): void;
 export function wantedModules(project: SourceProject): Wanted;
 export function spelledMembers(project: SourceProject): readonly string[];
 export function answerMissing(project: SourceProject, instance: string, path: string): void;
 export function answerUnknown(project: SourceProject, instance: string, specifier: string, reason: string): void;
+export function describeModule(project: SourceProject, instance: string, module: string, native: string, content: string): void;
+export function declareItem(project: SourceProject, id: string, name: string, native: string, text: string): void;
+export function referTo(project: SourceProject, name: string, id: string): void;
+export function passOn(project: SourceProject, name: string, id: string): void;
+export function omitItem(project: SourceProject, id: string, owner: string | null, name: string, count: number | null, reason: string): void;
+export function omittedInput(project: SourceProject, id: string, position: number, type: string): void;
+export function omittedKind(project: SourceProject, id: string, position: number, name: string): void;
+export function nameItems(project: SourceProject, instance: string, module: string, text: string): void;
+export function nameItem(project: SourceProject, name: string, id: string): void;
+export function stateFact(project: SourceProject, id: string, subject: string, position: number, fact: string, value: string): void;
+export function stateWrites(project: SourceProject, id: string, subject: string, position: number, success: string, error: string): void;
+export function stateCalls(project: SourceProject, id: string, position: number, during: boolean, later: boolean, repeated: boolean, foreign: boolean, overlapping: boolean): void;
+export function stateRequires(project: SourceProject, id: string, subject: string, position: number, condition: string, text: string | null): void;
+export function stateThread(project: SourceProject, id: string, place: string, position: number): void;
+export function stateText(project: SourceProject, id: string, position: number, value: string): void;
+export function stateNumber(project: SourceProject, id: string, position: number, value: number): void;
+export function stateTruth(project: SourceProject, id: string, position: number, value: boolean): void;
 export function checkSource(project: SourceProject): Check;
 export function programModules(program: Program): readonly ModuleRow[];
 export function programEntries(program: Program): readonly EntryRow[];

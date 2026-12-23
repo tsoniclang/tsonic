@@ -10,7 +10,7 @@ function placeOf(project, { module = project.roots[0], start, end }) { return [m
 function shown(project, row) {
     if (row === undefined) return "nothing";
     const [instance, module] = row.module ?? project.roots[0];
-    const text = project.modules.find(unit => unit.instance === instance && unit.module === module)?.text ?? "";
+    const text = [...project.modules, ...project.libraries ?? []].find(unit => unit.instance === instance && unit.module === module)?.text ?? "";
     return row.code + " at " + row.start + "-" + row.end + " " + show(excerpt(text, row.start, row.end));
 }
 
@@ -22,7 +22,7 @@ function compareDiagnostic(project, expected, found, position) {
     const differences = [];
     const wanted = (expected.related ?? []).map(row => placeOf(project, row)), related = found.related.map(row => placeOf(project, row));
     if (!same(wanted, related)) differences.push(at + "related " + show(wanted) + " expected, " + show(related) + " found");
-    for (const detail of ["expected", "actual", "spelling", "production"]) {
+    for (const detail of ["expected", "actual", "spelling", "production", "reason"]) {
         if (expected[detail] !== undefined && !same(expected[detail], found[detail])) {
             differences.push(at + detail + " " + show(expected[detail]) + " expected, " + show(found[detail]) + " found");
         }

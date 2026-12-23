@@ -42,7 +42,7 @@ Imports go only to folders further up in this list. No cycles between files eith
 | --- | --- | --- |
 | platform | declarations of what the host supplies, and the source that belongs to them | - |
 | base | Id, Arena, Table, List use, text, exact numbers | data structure |
-| source | files, spans, line positions | - |
+| source | files, spans, line positions, the ids of functions without a body and what is stated about them | - |
 | diagnostics | Diagnostic union, collection, order, limits | area of the language |
 | syntax | tokens, scanner, trees, parser | grammar area |
 | names | modules, scopes, symbols, resolution | - |
@@ -56,7 +56,7 @@ Imports go only to folders further up in this list. No cycles between files eith
 | instances | core template -> closed core body | - |
 | evaluate | interpreter for verified closed core bodies | operation group |
 | program | the driver, the closed program, queries for tools | - |
-| project | input inventory, limits, external contracts | - |
+| project | input inventory, limits, collecting, the answers of a target | - |
 | public | rows of the result for a caller in JavaScript | kind of result |
 
 Beside `src`, in the same repository *(not built)*:
@@ -100,7 +100,7 @@ Sets without data (punctuation, operators, numeric domains) are not unions of em
 
 **Phases as types.** Lowering makes a `Body`. Verify makes a `Verified`, which owns a `Body` and the facts about it. Only a `Verified` can be evaluated, instantiated or published. Only verify can create one.
 
-**A library of a platform** *(not built)* is a module like every other one after collecting: text, one contract for each external operation, and a link for the backend. No stage asks where a module came from. A question that a stage has about a declaration has a place in the description, and a missing answer is either a careful value that only forbids more, or the declaration is left out with a reason. ([Descriptions](lld/14-descriptions.md))
+**A library of a platform** *(functions and constants are built, classes are not)* is a module like every other one after collecting: text, one contract for each external operation, and a link for the backend. No stage asks where a module came from. A question that a stage has about a declaration has a place in the description, and a missing answer is either a careful value that only forbids more, or the declaration is left out with a reason. ([Descriptions](lld/14-descriptions.md))
 
 **Names of the language** *(not built)* are in no module. A name is looked up in the file, then in the language, then in the ambient modules of the package. Syntax leads to a role of the language directly and not through a name.
 
@@ -255,7 +255,7 @@ It makes no ownership decision. Release, copy, move and borrow come from the pro
 ## 10. Rules for the code
 
 1. One concept per file, named after it. One feature per file in typing and lowering, one rule per file in verify.
-2. Functions up to about 60 lines and 5 inputs. Inputs that belong together become a class with a purpose. No class that collects "everything".
+2. Functions up to about 60 lines and 5 inputs. Only the functions of `index.ts` may have up to 8, because their callers can pass only texts, numbers and truth values. Inputs that belong together become a class with a purpose. No class that collects "everything".
 3. No mode flags that change what a function does. Different work is a different type or function.
 4. If a type can exclude a state, no runtime check for it. An internal `throw` needs a reason that the type system cannot express.
 5. Generic code where the same algorithm serves several types (Arena, Table, drivers). Interfaces where several implementations exist (Rule, Constants). Nowhere else.

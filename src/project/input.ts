@@ -12,13 +12,14 @@ import { standardModule } from "../names/standard.js";
 import { isLeft, leftValue, rightValue } from "../platform/choice.js";
 import { isUint32, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { byteWidth, holdBytes } from "../platform/input.js";
-import { rowAt, rowCount, type List } from "../platform/list.js";
+import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { validLabel } from "../platform/strings.js";
 import { decodeSource } from "../platform/utf8.js";
 import { Catalog, type Route } from "../source/catalog.js";
+import { Items } from "../source/items.js";
 import { type AnalysisLimits, type EvaluationLimits, ProjectLimits, type SourceLimits } from "../source/limits.js";
 import { type ModuleId, type ModuleKey, validFlag } from "../source/project.js";
-import { admitContracts } from "./contracts.js";
+import { admitDescriptions } from "./descriptions.js";
 import type { InputLimits, ProjectInput, SourceInput } from "./input-data.js";
 
 function invalidSource(limits: SourceLimits): InputIssue | null {
@@ -95,6 +96,9 @@ export class Admitted {
     catalog: Catalog;
     paths: ModulePaths;
     roots: IdList<ModuleKey>;
+    // What a target has described, after the last round.
+    private items: List<Items>;
+    described: IdList<ModuleKey>;
     // Roots and mappings that were read, to refuse a second one.
     private chosen: PairIndex;
     private routes: PairIndex;
@@ -108,6 +112,8 @@ export class Admitted {
         this.catalog = new Catalog();
         this.paths = new ModulePaths();
         this.roots = new IdList<ModuleKey>();
+        this.items = createList<Items>();
+        this.described = new IdList<ModuleKey>();
         this.chosen = new PairIndex();
         this.routes = new PairIndex();
         this.round = 0;
@@ -118,7 +124,8 @@ export class Admitted {
     }
 
     // The keys of several roots are read only after the number of modules was admitted, because it bounds them.
-    admit(this: mut<Admitted>, input: ProjectInput, problems: mut<Problems>, reports: mut<Reports>): boolean {
+    // `last`: the check follows.
+    admit(this: mut<Admitted>, input: ProjectInput, last: boolean, problems: mut<Problems>, reports: mut<Reports>): boolean {
         if (problems.stopped()) return false;
         const late = input.late;
         if (late !== null) return this.refused(InputIssue.late(late, null), problems);
@@ -138,11 +145,17 @@ export class Admitted {
         for (let position = this.mappings; position < rows; position += 1) {
             if (!validRoute(rowAt(input.mappings, position))) return this.refused(InputIssue.mapping(null), problems);
         }
-        if (!this.readModules(input.inputs, problems, reports)) return false;
+        if (!this.readModules(input.inputs, problems)) return false;
         if (first && !this.selectRoots(input, problems)) return false;
+        // The description of a target is read once, and a mapping can lead to one of its modules.
+        if (last) appendRow(this.items, admitDescriptions(input, this.catalog, this.described, problems, reports));
+        if (problems.stopped()) return false;
         return this.readMappings(input.mappings, problems) && this.readRestrictions(input.restrictions, problems, reports)
             && this.readRefusals(input, problems, reports);
     }
+
+    // Only once, for the check.
+    take(this: mut<Admitted>): Items { return popRow(this.items); }
 
     private refused(issue: owned<InputIssue>, problems: mut<Problems>): boolean {
         problems.invalid(move(issue));
@@ -150,7 +163,7 @@ export class Admitted {
     }
 
     // The modules of a round in the order of their keys.
-    private readModules(this: mut<Admitted>, inputs: List<SourceInput>, problems: mut<Problems>, reports: mut<Reports>): boolean {
+    private readModules(this: mut<Admitted>, inputs: List<SourceInput>, problems: mut<Problems>): boolean {
         const start = this.modules;
         const invalid = invalidRow(inputs, start);
         if (invalid !== null) return this.refused(move(invalid), problems);
@@ -165,13 +178,13 @@ export class Admitted {
             }
         }
         for (let position: uint32 = 0; position < count; position += 1) {
-            if (!this.decode(rowAt(inputs, start + order.at(position)), problems, reports)) return false;
+            if (!this.decode(rowAt(inputs, start + order.at(position)), problems)) return false;
         }
         this.modules = start + count;
         return true;
     }
 
-    private decode(this: mut<Admitted>, input: SourceInput, problems: mut<Problems>, reports: mut<Reports>): boolean {
+    private decode(this: mut<Admitted>, input: SourceInput, problems: mut<Problems>): boolean {
         const key = input.key;
         const remaining = problems.remainingBytes();
         const size = problems.admitBytes(key, byteWidth(input.bytes));
@@ -182,14 +195,7 @@ export class Admitted {
             else problems.invalid(InputIssue.encoding(key, input.paths.diagnostic));
             return false;
         }
-        const text = leftValue(decoded);
-        if (input.contract === null) {
-            const plain = this.catalog.add(key, input.paths, text, null);
-            return this.connect(plain, input, problems);
-        }
-        const rules = admitContracts(input.contract, key, text, problems, reports);
-        if (rules === null) return false;
-        const id = this.catalog.add(key, input.paths, text, move(rules));
+        const id = this.catalog.add(key, input.paths, leftValue(decoded), null);
         return this.connect(id, input, problems);
     }
 

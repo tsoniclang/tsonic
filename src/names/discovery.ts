@@ -9,7 +9,8 @@ import type { Reports } from "../diagnostics/reports.js";
 import { is, move, Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, exchangeRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Catalog } from "../source/catalog.js";
-import type { ModuleId, ModuleKey } from "../source/project.js";
+import type { Items } from "../source/items.js";
+import { type ModuleId, ModuleKey } from "../source/project.js";
 import type { Span } from "../source/span.js";
 import { parseModule } from "../syntax/declarations.js";
 import type { ParsedFile, SyntaxFile } from "../syntax/file.js";
@@ -19,8 +20,9 @@ import { Address, type AddressId, type ModulePaths } from "./paths.js";
 import { relative, sourcePath, validPackagePath } from "./relative.js";
 import { standardModule, StandardModule } from "./standard.js";
 
-// The text of an import has an address, belongs to the language, or has a finding (null).
-export type Request = AddressId | StandardModule | null;
+// The text of an import has an address, belongs to the language, leads to a module that a description names, or has a
+// finding (null).
+export type Request = AddressId | StandardModule | ModuleId | null;
 
 // What is reached from the roots so far. It can go on whenever the caller has added modules. A file is parsed once.
 export class Discovery {
@@ -54,6 +56,9 @@ export class Discovery {
         this.roots.append(id);
         this.reach(id);
     }
+
+    // A described module is read also if only another description leads to it.
+    describe(this: mut<Discovery>, id: ModuleId): void { this.reach(id); }
 
     private reach(this: mut<Discovery>, id: ModuleId): void {
         while (this.visits.count() <= id.position) this.visits.append(0);
@@ -93,6 +98,11 @@ export class Discovery {
         for (let slot: uint32 = 0; slot < file.pathCount(); slot += 1) {
             const site = file.pathSpan(slot);
             if (!reports.admitWork(chargeResolution, 1, site)) return null;
+            const known = file.unit().reference(slot);
+            if (known !== null) {
+                appendRow<Request>(row, known);
+                continue;
+            }
             const text = file.pathText(slot);
             const standard = standardModule(text);
             if (standard !== null) {
@@ -121,9 +131,9 @@ export class Discovery {
         else if (!paths.answered(id)) this.waiting.append(id);
     }
 
-    // Puts the files in the order of their keys and gives each import its file. `positions` are the files of the roots.
-    close(this: mut<Discovery>, catalog: Catalog, paths: ModulePaths, positions: mut<Uint32Vector>,
-        closure: mut<Closure>, reports: mut<Reports>): Syntax | null {
+    // Puts the files in the order of their keys and gives each root and each import its file.
+    close(this: mut<Discovery>, catalog: Catalog, paths: ModulePaths, closure: mut<Closure>, items: owned<Items>,
+        reports: mut<Reports>): Syntax | null {
         const count = rowCount(this.files);
         if (count !== this.modules.count()) throw new Error("Unfinished discovery");
         const open = !reports.hasErrors();
@@ -146,9 +156,9 @@ export class Discovery {
             closure.add(move(row));
         }
         for (let index: uint32 = 0; index < this.roots.count(); index += 1) {
-            positions.append(ranks.at(this.visits.at(this.roots.at(index).position) - 1));
+            closure.roots.append(ranks.at(this.visits.at(this.roots.at(index).position) - 1));
         }
-        return new Syntax(ordered(this.files, order));
+        return new Syntax(ordered(this.files, order), move(items));
     }
 
     // `open`: an import that nobody has answered is a finding.
@@ -156,7 +166,7 @@ export class Discovery {
         reports: mut<Reports>): ModuleId | StandardModule | null {
         const request = this.request(from, slot);
         if (request === null) return null;
-        if (is<StandardModule>(request)) return request;
+        if (is<StandardModule | Id<ModuleKey>>(request)) return request;
         const destination = paths.destination(request);
         if (destination !== null) return destination;
         const file: borrow<ParsedFile> = rowAt(this.files, from);

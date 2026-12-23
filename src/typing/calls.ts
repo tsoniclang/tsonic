@@ -27,7 +27,7 @@ import { DefaultObject, type ExpressionId, Faulty, storeAtomic } from "./express
 import { NewError } from "./errors.js";
 import { Destination } from "./findings.js";
 import { fitNumber, type WrittenNumber } from "./literals.js";
-import { Overloads } from "./overloads.js";
+import { leftOut, Overloads } from "./overloads.js";
 import { accessible } from "./members.js";
 import { Pattern } from "./patterns.js";
 import { creates, type ResourceMember, ResourceUse } from "./resources.js";
@@ -285,7 +285,8 @@ export class Invocation implements ImplicitlyCopyable {
         const value = context.bindings.requireValue(name, reports);
         if (value === null) return null;
         if (is<Family>(value)) {
-            if (value.count() !== 1) return new Overloads(value, null);
+            // Also one overload is a choice if others were left out.
+            if (value.count() !== 1 || leftOut(context.bindings, value.first) !== null) return new Overloads(value, null);
             return this.declared(context, value.first, null, null, reports);
         }
         if (is<CoreDeclaration>(value)) {

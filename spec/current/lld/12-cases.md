@@ -79,16 +79,20 @@ The name of a case is unique in its file. Its full name is `group/file:name`.
 | Field | Meaning | If absent |
 | --- | --- | --- |
 | `source` | the text of the only module: `app`, `entry`, with the paths `entry.ts` and `src/entry.ts` | `modules` is present |
-| `modules` | a list of `{ instance, module, logical, path, text or bytes, contract }`. `bytes` is base64, for texts that are not UTF-8. | `source` is present |
+| `modules` | a list of `{ instance, module, logical, path, text or bytes, named, said }`. `bytes` is base64, for texts that are not UTF-8. | `source` is present |
 | `roots` | a list of `[instance, module]` | `[["app", "entry"]]` |
 | `library` | `true` for a library | an application |
 | `maps` | a list of `[instance, specifier, [instance, module]]` | none |
 | `prelude` | `false` without the prelude | with it |
+| `libraries` | a list of described modules: `{ instance, module, native, content, items, refers, passes, omitted }` | none |
+| `statements` | further calls of the interface after all others, each `[function, input, …]`, for statements that are wrong | none |
 | `limits` | the limits that matter, by dimension | the limits of the command of 0.2.0, with 10000 diagnostics |
 
 A text is a string, a list of lines, or `{ "parts": [...] }`. A part is a string or `{ "repeat": text, "times": n }`; `{i}` in the repeated text is the position of the repetition from 0, `{i+1}` a later number, and `{399-i}` a number that falls. A row of `modules` can also be `{ "repeat": module, "times": n }`, with the position in its texts. Large programs are written with parts.
 
-A contract is `{ instance, module, revision, text, operations }`, with the words of section 3 of the interface design. `text` is absent if it is the text of the module.
+`named` lists the functions of a file that have no body, each `{ id, name, facts }`. `said` is the text for which they were written, if it is not the text of the module. An item of a library is `{ id, name, native, text, facts }`. `refers` and `passes` are lists of `[name, id]`. `omitted` is a list of `{ id, name, count, reason, inputs }`, where an input is `{ at, type or kinds, values }`.
+
+`facts` is `{ fails, ends, reenters, thread, requires, inputs }`, and each input `{ keeps, escapes, accepts, writes, calls, requires, values }`. The words are those of [the interface](11-interface.md); `true` and `false` stand for `yes` and `no`, `{ "text": … }` for a condition with a text, `{ "input": n }` for the thread of an input, and `calls` lists what is possible. A field that is absent is not stated. `bootstrap/statements.mjs` turns this form into calls, also for the functions of the platform.
 
 ### Expectation
 
@@ -99,9 +103,9 @@ A case has exactly one of these:
 | `accepted` | `true`, or the list of exported names of the roots in the order of the program |
 | `refused` | all diagnostics in their order |
 | `limited` | `{ dimension }`, and `used` and `requested` for `modules`, `bytes` and `diagnostics`. `requested` is a text, because the number can be larger than 2^53. |
-| `invalid` | `{ code, field, instance, module, path }` of the issue; absent fields are null |
+| `invalid` | `{ code, field, instance, module, path, item }` of the issue; absent fields are null |
 
-A diagnostic has `code`, `start`, `end` and `related`. `module` is present if it is not the first root. `at` repeats the text between `start` and `end`, shortened with `…` after 40 characters, so that a reader does not have to count. The reader of the cases compares it with the source. `expected`, `actual`, `spelling` and `production` are present where the detail is part of the rule. A field that is absent is not compared, except `module` and `related`.
+A diagnostic has `code`, `start`, `end` and `related`. `module` is present if it is not the first root. `at` repeats the text between `start` and `end`, shortened with `…` after 40 characters, so that a reader does not have to count. The reader of the cases compares it with the source. `expected`, `actual`, `spelling`, `production` and `reason` are present where the detail is part of the rule. A field that is absent is not compared, except `module` and `related`.
 
 ### Lower limits
 
@@ -163,7 +167,7 @@ The cases compare what the language says about small programs. A second command 
 | `libraries/*.json`, `libraries/*.LICENSE`, `libraries/README.md` | small adaptations, their notices, versions, source hashes and input domains | third-party dependencies |
 | `libraries.mjs`, `libraries/domains.mjs`, `libraries/sequences.mjs` | clients, independent calculations and the recorded digests of upstream results | network access |
 | `closures.mjs` | random programs with closures, each selected by a number | |
-| `providers.mjs` | contracts and providers in the form of a project | |
+| `providers.mjs` | named functions and providers in the form of a project | |
 | `command.mjs` | a project from the arguments and files of the command of a backend | |
 | `released.mjs`, `current.mjs` | compiling a project with one kind of compiler: outcome, output, times | running the output |
 | `worker.mjs` | one process that compiles projects and runs their output, one line of JSON for each | comparing |

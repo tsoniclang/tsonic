@@ -1,7 +1,6 @@
 import { Arena } from "../../src/base/arena.js";
 import type { Constant } from "../../src/core/constant.js";
 import type { InstanceKey } from "../../src/core/key.js";
-import { Uint32Vector } from "../../src/base/uint32-vector.js";
 import { Reports } from "../../src/diagnostics/reports.js";
 import { addModule, addRoot, createProject, limitAnalysis, limitEvaluation, limitSource } from "../../src/index.js";
 import { arrowsOf, lower } from "../../src/lowering/lower.js";
@@ -122,10 +121,10 @@ function bindInput(progress: owned<Progress>): Input {
     let reports = move(progress.reports);
     progress.reports = null;
     if (reports === null) throw new Error("Admission failed");
-    let positions = new Uint32Vector(progress.collection.admitted.roots.count());
     let closure = new Closure();
+    const items = progress.collection.admitted.take();
     const syntax = progress.collection.discovery.close(progress.collection.admitted.catalog,
-        progress.collection.admitted.paths, positions, closure, reports);
+        progress.collection.admitted.paths, closure, move(items), reports);
     if (syntax === null) throw new Error("Discovery failed");
     const bindings = bindProject(move(syntax), closure, true, reports);
     if (bindings === null) throw new Error("Binding failed");

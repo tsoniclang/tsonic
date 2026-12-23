@@ -1,13 +1,12 @@
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
+import type { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Table } from "../base/table.js";
 import { TextIndex } from "../base/text-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import { Error, move, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
-import type { List } from "../platform/list.js";
 import type { SourceText } from "../platform/text.js";
-import type { ExternalRules } from "./external.js";
 import { UnitSource, type ModuleId, type ModuleKey, type SourcePaths } from "./project.js";
 
 // The modules of a project in the order in which they came. Their identities survive the transfer of their text to
@@ -31,13 +30,13 @@ export class Catalog {
     }
 
     add(this: mut<Catalog>, key: ModuleKey, paths: SourcePaths, text: SourceText,
-        contracts: owned<List<ExternalRules> | null>): ModuleId {
+        references: owned<IdList<ModuleKey> | null>): ModuleId {
         const owner = this.packages.intern(key.instance);
         const name = this.names.intern(key.module);
         if (owner === null || name === null) throw new Error("Too many names of modules");
         const id = this.keys.add(key);
         if (this.positions.insert(owner, name, id.position) !== null) throw new Error("Repeated module");
-        this.files.append(new UnitSource(id, key, paths, text, move(contracts)));
+        this.files.append(new UnitSource(id, key, paths, text, move(references)));
         this.restrictions.append(0);
         return id;
     }

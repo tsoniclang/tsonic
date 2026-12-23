@@ -8,8 +8,8 @@ A project can contain files that no root reaches. Check the inventory first. The
 
 | Operation | Input | Result |
 | --- | --- | --- |
-| Admission | Source records, roots, package routes, provider contracts and limits | The admitted rows (`Admitted`), an input issue or the first refusal |
-| `Closure.discover` | Admitted project, selected roots, module paths and reports | Ordered `Syntax` and the edges in the closure, or refusal |
+| Admission | Source records, roots, package routes, descriptions, statements and limits | The admitted rows (`Admitted`), an input issue or the first refusal |
+| `Discovery.close` | Admitted project, selected roots, module paths and reports | Ordered `Syntax` and the edges in the closure, or refusal |
 | `parseModule` | One owned `UnitSource` and reports | A `ParsedFile` with its cursor and completeness bit, or refusal |
 | `bindProject` | Owned syntax, closure, prelude selection and reports | `Bindings` with declarations, scopes, links and resolved references |
 | `resolveHeaders` | Bindings and reports | `Headers` with interned types, header tasks, claims and checked signatures |
@@ -25,7 +25,6 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | --- | --- | --- |
 | project/input-data | Guarded source, root, mapping and project records at the host boundary | trusting unvalidated fields |
 | project/input | `admitLimits` checks what is known before the first module. `Admitted.admit` reads the new rows of the caller: it checks them, charges bytes, decodes, and fills the catalog, the paths and the answers | following imports |
-| project/contracts | Validate module and operation identity, effects and parameter records, returning ordered external rules | signature compatibility |
 
 ## 2. Base and source
 
@@ -44,15 +43,13 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | base/range | Check a slice without overflowing its end | allocation |
 | base/digits | Digit and radix recognition | choosing a numeric type |
 | base/stack | Mutable access to the last element | owning the stack |
-| source/project | `ModuleKey(instance, module)`, paths, `UnitSource(identity, key, paths, text, contracts)` | module lookup |
+| source/project | `ModuleKey(instance, module)`, paths, `UnitSource(identity, key, paths, text, references)`, with the references of a described module | module lookup |
 | source/catalog | Modules in the order in which they came, found by their key; transferable units; which modules are for one target only | parsing unreachable files |
 | source/span | Module key and half-open UTF-16 interval, comparison | line lookup |
 | source/cursor | Byte and UTF-16 offsets and line starts. Restore all three from a mark | token classification |
 | source/position | `Position(line, column)` or `BeyondScan(limit)` | rescanning missing text |
 | source/limits | Source bounds, analysis bounds and evaluation bounds in the public record | spending a limit |
-| source/external | Revision, operation start, ordered rules and effects | choosing a host provider |
-| source/parameter | Normal and failure writes, retention, callback and condition, with obligation only on a residual condition | accepting unchecked parameter text as evidence |
-| source/provider-effects | Write, callback and operation effects including failure, affinity and reentry | deriving effects of source bodies |
+| source/external | The one contract of an external operation: `ExternalRules(id, effects, parameters)` | who stated it |
 
 **Modules of the platform.** Text, bytes, exact arithmetic and growing lists come from `platform`. A module in this table has no file in `src`. `bootstrap/declarations.mjs` declares it, and a backend supplies its functions. So it declares only what the source uses.
 
@@ -135,7 +132,6 @@ Speculative angle parsing restores the scanner, event suffix, provisional findin
 | syntax/builder | Commit complete items in preorder, intern spellings, record child offsets | guessing a production from its children |
 | syntax/file-tree | File-local columns of the nodes, keyed production table, path offsets and spellings | assigning global ids |
 | syntax/file | Parsed file and its placement with node and name bases | resolution |
-| syntax/external-slot | Declaration site and provider operation position | choosing a provider |
 | syntax/tree | Global traversal, spans, definitions and typed production lookup | projecting a form for new consumers |
 
 A node has no object of its own. `FileTree` keeps the start and end of its text, the width of its subtree, its first child and its number of children in five columns of `uint32`. All nodes of a file have the same module, so `span(index)` makes a `Span` from the module of the file and two columns. The tree lives until the program is complete, because every later finding needs its spans. With one object for each node and one for its span, it was the largest part of the front end's memory after the bodies.
@@ -151,7 +147,7 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 | names/standard | Recognize the standard module specifiers and their vocabulary | type interning |
 | names/core | Index standard declarations by module, namespace and spelling | inferring a standard operation from a user name |
 | names/discovery | Reached modules, parsed files, their requests, and the order of the files at the end | reading rows of the caller |
-| names/closure | The file behind each import | finding it |
+| names/closure | The files of the roots, and the file behind each import | finding it |
 | names/components | Iterative visit, low links, component order and limits | resolving symbols |
 | names/declaration | Declaration and scope rows, ids and declaration lists | type information |
 | names/symbol | Closed type and value targets, families and static input alternatives | candidate choice |
@@ -344,8 +340,8 @@ These are the read interfaces. Grouped names share the stated input or result. A
 | Numeric semantics | Signed minima, exact rounding, checked and wrapping arithmetic, conversion and comparison |
 | Binder sorts, arity and storage, KIND01–03, SIG03–04, SIG06–10, RESOURCE01 and BIND01 | Wrong atomic domain, forbidden wrappers, invalid self, recursive fields and equal overload domains |
 | Origins, claims and operators, ORIGIN01, CAP01–03, BOUND01, BIND01, IMPL01–02 and OP01–03 | Nested origins, exclusive views, forwarded constraints, member matching and operand ownership |
-| Hooks, suspension, providers and storage, DROP01, FINISH01, SUSPEND01, EXTERNAL01–02 and SIG06 | Invalid hook shapes, generator inputs, provider modes, zero extents and substituted conventions |
-| Project boundary, IN01–09 | Existing admission checks, especially contract identity, ordered offsets, conditions and parameter records |
+| Hooks, suspension, providers and storage, DROP01, FINISH01, SUSPEND01, EXTERNAL01–03 and SIG06 | Invalid hook shapes, generator inputs, provider modes, zero extents and substituted conventions |
+| Project boundary, IN01–08 and IN10 | Admission checks, and every double, unknown or contradicting row of a description |
 
 ## 10. Limits of depth
 

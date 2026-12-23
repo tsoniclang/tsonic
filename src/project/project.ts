@@ -21,14 +21,14 @@ export class Progress {
         this.collection = new Collection();
     }
 
-    advance(this: mut<Progress>, input: mut<ProjectInput>): void {
+    advance(this: mut<Progress>, input: mut<ProjectInput>, last: boolean): void {
         if (this.problems === null || this.problems.stopped()) return;
         if (this.reports === null) {
             const limits = admitLimits(input, this.problems);
             if (limits === null) return;
             this.reports = new Reports(limits, new Counter(budgetWork, limits.analysis.work));
         }
-        this.collection.advance(input, this.problems, this.reports);
+        this.collection.advance(input, this.problems, last, this.reports);
     }
 
     failed(): boolean {
@@ -51,7 +51,8 @@ export class SourceProject {
     wanted(this: mut<SourceProject>): Wanted {
         if (rowCount(this.progress) === 0) return new Wanted(true, createList<WantedModule>());
         let progress = editRow(this.progress, 0);
-        progress.advance(this.input);
+        this.input.source("wanted");
+        progress.advance(this.input, false);
         if (progress.failed()) return new Wanted(true, createList<WantedModule>());
         return new Wanted(false, progress.collection.complete() ? createList<WantedModule>() : progress.collection.open());
     }
@@ -59,7 +60,8 @@ export class SourceProject {
     spelled(this: mut<SourceProject>): List<string> {
         if (rowCount(this.progress) === 0) return createList<string>();
         let progress = editRow(this.progress, 0);
-        progress.advance(this.input);
+        this.input.source("wanted");
+        progress.advance(this.input, false);
         return progress.collection.spelled();
     }
 
@@ -67,7 +69,7 @@ export class SourceProject {
     finish(this: mut<SourceProject>): Progress | null {
         if (rowCount(this.progress) === 0) return null;
         let progress = popRow(this.progress);
-        progress.advance(this.input);
+        progress.advance(this.input, true);
         return move(progress);
     }
 }

@@ -3,12 +3,12 @@ import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Activity } from "../diagnostics/dimensions.js";
 import type { Location, SourceIndex } from "../diagnostics/location.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { is, Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { is, Error, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
-import type { ExternalRules } from "../source/external.js";
+import type { Items } from "../source/items.js";
+import type { ModuleKey } from "../source/project.js";
 import type { Span } from "../source/span.js";
 import { Contract, ModuleConstant, Routine, TypeAlias } from "./declaration.js";
-import type { ExternalSlot } from "./external-slot.js";
 import { type ParsedFile, SyntaxFile } from "./file.js";
 import type { NameId, Node, NodeId } from "./node.js";
 import type { Identifier, Production } from "./production.js";
@@ -20,8 +20,13 @@ export class Syntax implements SourceIndex {
     private ends: Uint32Vector;
     private parents: Uint32Vector;
     private readonly names: uint32;
+    // The first definition of each file, and behind them the count of all.
+    private firsts: Uint32Vector;
+    // What is described and stated about declarations of these files.
+    items: Items;
 
-    constructor(sources: owned<List<ParsedFile>>) {
+    constructor(sources: owned<List<ParsedFile>>, items: owned<Items>) {
+        this.items = move(items);
         this.files = createList<SyntaxFile>();
         const count = rowCount(sources);
         if (count === 0) throw new Error("Missing project roots");
@@ -47,7 +52,9 @@ export class Syntax implements SourceIndex {
             for (let index: uint32 = 0; index < file.count(); index += 1) this.units.append(position);
         }
         this.names = names;
+        this.firsts = new Uint32Vector(count + 1);
         for (let position: uint32 = 0; position < count; position += 1) {
+            this.firsts.append(this.definitions.count());
             const start = rowAt(this.files, position).start;
             const file: borrow<ParsedFile> = rowAt(this.files, position).parsed;
             const items = file.rows.childCount(0);
@@ -71,6 +78,7 @@ export class Syntax implements SourceIndex {
                 this.ends.append(end);
             }
         }
+        this.firsts.append(this.definitions.count());
     }
 
     count(): uint32 { return this.units.count(); }
@@ -78,10 +86,6 @@ export class Syntax implements SourceIndex {
     fileCount(): uint32 { return rowCount(this.files); }
     file(position: owned<uint32>): borrow<SyntaxFile> { return rowAt(this.files, position); }
     fileOf(node: owned<NodeId>): borrow<SyntaxFile> { return rowAt(this.files, this.units.at(node.position)); }
-
-    external(slot: owned<ExternalSlot>): borrow<ExternalRules> {
-        return this.fileOf(slot.definition).parsed.unit().external(slot.position);
-    }
 
     belongsTo(position: uint32, owner: uint32): boolean {
         const parent = this.containingDeclaration(position);
@@ -94,6 +98,7 @@ export class Syntax implements SourceIndex {
     }
 
     definitionEnd(position: uint32): uint32 { return this.ends.at(position); }
+    firstDefinition(file: uint32): uint32 { return this.firsts.at(file); }
     definitionCount(): uint32 { return this.definitions.count(); }
     definition(position: uint32): NodeId { return new Id<Node>(this.definitions.at(position)); }
 
@@ -106,19 +111,24 @@ export class Syntax implements SourceIndex {
     }
 
     location(span: Span): Location {
-        const key = span.key();
+        const position = this.find(span.key());
+        if (position === null) throw new Error("Unreached source");
+        return this.file(position).parsed.location(span);
+    }
+
+    // The files have the order of their keys. Null for a module that nothing reaches.
+    find(key: ModuleKey): uint32 | null {
         let start: uint32 = 0;
         let limit = this.fileCount();
         while (start < limit) {
             const width = limit - start;
             const middle = start + (width - width % 2) / 2;
-            const file: borrow<ParsedFile> = this.file(middle).parsed;
-            const order = file.unit().key().compare(key);
-            if (order === 0) return file.location(span);
+            const order = this.file(middle).parsed.unit().key().compare(key);
+            if (order === 0) return middle;
             if (order < 0) start = middle + 1;
             else limit = middle;
         }
-        throw new Error("Unreached source");
+        return null;
     }
 
     production(node: NodeId): Production {

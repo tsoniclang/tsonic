@@ -66,7 +66,7 @@ export class DimensionSites implements Sites {
     }
 
     excludes(target: ExternalId, input: uint32): boolean {
-        return this.syntax.external(this.externals.slot(target)).parameter(input).excludesMinimum();
+        return this.externals.rules(target).parameter(input).excludesMinimum();
     }
 
     // The acknowledged call is inside of the expression that has the result.
@@ -269,9 +269,12 @@ export class BodyEvidence implements Evidence {
     }
 
     returns(target: Target, callee: TypeId | null): boolean {
-        if (!is<ValueTarget>(target) || callee === null) return true;
+        if (is<BuiltInTarget | EvaluationTarget | Id<InstanceKey>>(target)) return true;
+        if (is<Id<ExternalKey>>(target)) return this.rules(target).effects.ends;
+        let signature = is<RequirementTarget>(target) ? target.signature : null;
+        if (is<SlotTarget>(target) && callee !== null) signature = this.demand.promises.signatureOfSlot(callee, target.position);
         const types = this.headers.types();
-        return !types.kind(types.resultType(callee)).same(kindNever);
+        return !types.kind(types.resultType(signature ?? this.calleeType(target, callee))).same(kindNever);
     }
 
     // A constant is a declared function with its type.
@@ -334,9 +337,7 @@ export class BodyEvidence implements Evidence {
     }
 
     private rules(external: ExternalId): borrow<ExternalRules, this> {
-        const slot = this.headers.external(this.demand.externals.at(external));
-        if (slot === null) throw new Error("Missing external contract");
-        return this.syntax().external(slot);
+        return this.demand.externals.rules(external);
     }
 
     mayFail(external: ExternalId): boolean { return this.rules(external).effects.mayFail; }

@@ -1,4 +1,4 @@
-import type { DeclarationId } from "../names/declaration.js";
+import { type DeclarationId, spelling } from "../names/declaration.js";
 import { typeParameterCount } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
 import type { Family } from "../names/symbol.js";
@@ -53,6 +53,12 @@ export class Overloads implements ImplicitlyCopyable {
         return new Candidate(receiver.requirement.member, receiver);
     }
 
+    // The first function of a written name. Null for the member of a bound.
+    declared(): DeclarationId | null {
+        const first = this.first;
+        return is<BoundFamily>(first) ? null : first.first;
+    }
+
     at(bindings: Bindings, position: uint32): DeclarationId {
         const first = this.first;
         if (is<BoundFamily>(first)) throw new Error("Expected an ordinary family");
@@ -62,6 +68,14 @@ export class Overloads implements ImplicitlyCopyable {
         if (second === null) throw new Error("Missing candidate");
         return bindings.overload(second, position - count);
     }
+}
+
+// Something with the name of this function that the target has left out.
+export function leftOut(bindings: Bindings, declaration: DeclarationId): uint32 | null {
+    const syntax = bindings.syntax();
+    if (syntax.items.omissionCount() === 0 || bindings.parent(declaration) !== null) return null;
+    const file = syntax.fileOf(bindings.definition(declaration));
+    return syntax.items.left(file.parsed.unit().key(), spelling(syntax, bindings.nameNode(declaration)));
 }
 
 function declared(context: Context, slot: SlotOperator, type: TypeId | null): Family | null {

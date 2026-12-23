@@ -5,9 +5,9 @@ import { Id } from "../base/id.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { IdList } from "../base/id-list.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
-import { Error, is, type borrow, type mut, type uint32 } from "../platform/core.js";
+import { Error, is, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
-import type { ExternalSlot } from "../syntax/external-slot.js";
+import type { ExternalRules, RulesId } from "../source/external.js";
 import type { NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
 import { kindNominal } from "../types/domains.js";
@@ -221,10 +221,8 @@ export class Headers {
         return is<CallableHeader>(header) ? header.bodyResult : null;
     }
 
-    external(id: DeclarationId): ExternalSlot | null {
-        const header = this.at(id);
-        return is<CallableHeader>(header) ? header.external : null;
-    }
+    // The contract of a function without a body.
+    rules(id: owned<RulesId>): borrow<ExternalRules> { return this.declarations.rules(id); }
 
     domain(id: DeclarationId): uint32 | null {
         const header = this.at(id);

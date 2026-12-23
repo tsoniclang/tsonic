@@ -1,7 +1,7 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
-import { issueBIND01, issueBODY05, issueLINK03, issueLINK04, issueLINK05 } from "../diagnostics/codes.js";
+import { issueBIND01, issueBODY05, issueLINK03, issueLINK04, issueLINK05, issueLINK10 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { is, move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
@@ -134,9 +134,15 @@ class Group {
 
 function missing(syntax: Syntax, heads: Heads, edge: Edge, source: Destination, reports: mut<Reports>): void {
     if (!is<StandardModule>(source) && !syntax.file(source.position).parsed.complete()) return;
+    const name = spelling(syntax, edge.requested);
+    const left = is<StandardModule>(source) ? null : syntax.items.left(syntax.file(source.position).parsed.unit().key(), name);
+    if (left !== null) {
+        reports.report(Finding.unavailable(issueLINK10, syntax.span(edge.requested), name, syntax.items.omission(left).reason));
+        return;
+    }
     const hidden = edge.key === null ? null : heads.definition(syntax, edge.key);
     const related = hidden === null ? null : syntax.span(definitionName(syntax, hidden));
-    reports.report(Finding.named(issueLINK03, syntax.span(edge.requested), spelling(syntax, edge.requested), related));
+    reports.report(Finding.named(issueLINK03, syntax.span(edge.requested), name, related));
 }
 
 function select(syntax: Syntax, heads: Heads, edge: Edge, available: Targets | null,

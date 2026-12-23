@@ -105,6 +105,7 @@ A test compares the selected with the full description: the same program has the
 | `uses` of a type parameter | can release, can keep, can call its operations | all |
 | `provided` | a requirement has a default | no |
 | `open` | a class of the program can implement the interface | no |
+| `copies` | an `owner` can be copied by a call of the library, and the copy is independent. A clone that can see the same object is no copy; it is a function of its own or is left out. No implicit copy, copy of the bits or right to cross threads follows. | no |
 
 **To be stated.** There is no value that is safe for all. Without a statement the declaration is left out.
 
@@ -129,10 +130,10 @@ Who can state facts: the target from the platform's data, and the author of a na
 
 | Category | Meaning | Rules |
 | --- | --- | --- |
-| `value` | plain data. A copy is independent. | visible fields as in any class |
+| `value` | plain data. A copy is independent. | visible fields as in any class, or none, such as `DateTime` of .NET |
 | `owner` | one owner, the platform releases it | only movable. Native code destroys it, exactly once, and the plan of releases says when. |
 | `view` | contains a loan | the origin is in the result type, `origins<Iter, a>`. The rules for views hold. |
-| `handle` | a name for an object of the platform that can have many names | see below |
+| `handle` | a name for an object of the platform that can have many names, or a value whose copies are not known to be independent, such as `CancellationToken` | see below |
 
 `contains` is about the rules only: storage, loans, completion, threads. It is no field, has no layout and no release of its own. An empty `Vec<T>` contains `T` as a full one does.
 
@@ -142,7 +143,7 @@ Who can state facts: the target from the platform's data, and the author of a na
 - `mut<Handle>` can only put another object into the place.
 - it is sendable or shareable only if this is safe while other names exist, for every method that takes it by read, also the changing ones
 - it cannot be marked with `@drop` or `@finish`. If an object has to be closed, `Dispose` or `close` is an ordinary method. Whoever wants the duty checked puts the handle into a class of the program with `@finish`.
-- it is copied without a duty, and `===` compares the objects. This does not hold for `Unknown`.
+- it is copied without a duty, and `===` compares the objects. This does not hold for `Unknown` and for a value whose copies are not known to be independent: neither can be compared.
 
 **Values that cross.** On a platform that shares and copies freely, only these can be passed and returned: numbers, truth values, texts, handles, functions, and values made of these. A value of a class is copied field by field on the way in and on the way out, so a change afterwards on one side is not seen on the other. This copy is an operation in the core program and not hidden in the backend.
 
@@ -169,7 +170,7 @@ Checked with a small library in each language and the platform's own tool: `Syst
 
 | Platform | Guarantee |
 | --- | --- |
-| .NET | Objects are handles. `requires` is `nothing` if all inputs and the result are numbers, texts, truth values, handles, functions or plain values. If a `ref`, a `Span` or a pointer takes part, the signature proves nothing, as `MemoryMarshal.CreateSpan` shows, and the function is left out. `out` is set if the call ends normally. `accepts` is `native`: a library can catch an exception. |
+| .NET | Objects are handles. In a module that follows version 2 of the memory safety rules (.NET 11), `requires` is `nothing` for a function without `RequiresUnsafe`, and the rules of C# for references say where a loan goes. In every other module nothing is known from the attributes. The target then needs one of these: (1) the module belongs to the framework of the pinned version, for which the target itself states `nothing`, except for functions with a `ref`, a `Span`, a pointer or an address as a number and for the types whose purpose is unchecked memory, which it lists; (2) the metadata prove that the module has no unchecked code: no `UnverifiableCode`, no import of native functions and no reference to a member of (1) that is excluded; (3) a C# file with `rules.json`. Without one of them the function is left out. `out` is set if the call ends normally. `accepts` is `native`: a library can catch an exception. |
 | Rust | Safe functions need nothing. A loan escapes only if its lifetime also stands in the result, in another input, in the receiver or is `'static`. In the first case the origin is in the text. In the others the function is left out. |
 | Mojo | The same with origins. A type that cannot be moved is left out. |
 | JavaScript | Objects are handles, `requires` is `nothing`, `accepts` is `native`. The profile states one thread for the program, which can be a worker. A function is called on it, but can overlap with itself. |
@@ -215,7 +216,7 @@ Checked with a small library in each language and the platform's own tool: `Syst
 | base class | inherited members, and `asBase()` for the same handle as its base class |
 | static parameter | `N extends comptime<int64>` |
 | operator | the same operator, or a method with a name |
-| iteration | the interface that `for…of` uses |
+| iteration | the interface that `for…of` uses. Without an index, a member with the result `Sequence<T>` or `AsyncSequence<T>`, such as `GetEnumerator()`. The link says how a step and the close are made, and a step can fail. |
 | asynchronous result | `Task<T>` with `protocol` |
 | input with a fixed list of values, such as `"utf8" \| "hex"` | a `string`, a number or a `boolean` with the fact `values`. Such a function cannot be passed on as a value or fulfil an interface, because the list would be lost. |
 | type that has only fields, such as the options of a call | a class of the category `value` with these fields. The constructor takes the required ones. A field that can be left out is `T \| null`, and `null` means that it is not passed. If a field decides about the result, such as `withFileTypes: true`, each value of it is a class of its own, and the field is fixed there and cannot be written. |
@@ -281,6 +282,40 @@ The facts are shortened to what is special.
 4. The use of something left out is LINK10 at the use, with the reason. An overload that is left out keeps the number of its inputs and what is known of their types. If it could fit a call, the call is refused. So no other overload is chosen silently in its place.
 5. `Program` has for each use: id, contract, and the closed receiver, type and static arguments. The backend calls exactly the linked function. If the platform compiler selects overloads again, as for Mojo and Rust, the output has to be written so that only the linked one fits. Otherwise the target refuses.
 
+**Inside**
+
+1. *Collecting the answer.* `project/input-data` keeps the rows as they come. The first `describeModule` ends collecting: a later `wantedModules` or a new source is IN10. The answer is admitted once, by `checkSource`.
+2. *Items.* `source/items` has one row for each id: its name, native name, module and statements. An id that comes twice is IN10. The rows do not move. Later stages refer to them with `ItemId`.
+3. *Text.* `project/descriptions` makes one source for each described module:
+
+        export declare function statSync(path: string): Stats;
+        import type { Stats } from "…";                  // a referTo
+        export { Stats as FileStats } from "…";          // a passOn
+
+    The k-th path in it is the module of the k-th id, so the text behind `from` is never looked up, and no source of a program can write it. The compiler keeps where the text of each item begins. This source is parsed, bound and counted for the limits like a file.
+4. *Place.* After parsing, each item gets its declaration: in a described module by its beginning, in a file by the name of `nameItem`. An item with no declaration or with two is IN10. So is a declaration in a described module without an item.
+5. *Contract.* When the signature of an operation is formed, `signatures/external` makes its contract from the statements, once. The contract is a row beside the header. No stage after this one sees a statement.
+6. *Findings.* A finding inside a described module is no fault of the program. The whole answer is then IN10, with the id and the code of the finding. A missing or wrong statement about a function in a file is EXTERNAL01 or EXTERNAL02 at its declaration, because the author of the file can correct it.
+
+**The contract of one operation**
+
+| Part | From | Without a statement |
+| --- | --- | --- |
+| can fail | `fails` | yes |
+| can end | `ends`; has to agree with the result `never` | as the result says |
+| condition of the whole and of each input | `requires`: `"nothing"`, `"minimum"` (the smallest number of the type is excluded), `"text"` | EXTERNAL02 |
+| thread | `thread` | EXTERNAL02 |
+| what happens to an input after success and after an error | `writes`; only for a `mut` input | `replace`; after an error only if it can fail |
+| whether an input is kept | `keeps`; only for an `owned` input | yes |
+| where a loan goes | `escapes`: `"no"`, or `"result"` if the result has the input as its origin | EXTERNAL02 for an input that is a loan and no plain value |
+| calls of a function | `calls`, `accepts` | an input that is lent is not called later. Everything else is possible, and the function must not fail. |
+| fixed values of an input | `values` | every value |
+| other calls of the program | `reenters` | yes. What a library has kept owns what it uses, so no loan or fact of the caller depends on it. |
+
+**Not supported yet.** The contract then has a reason instead of a permission, and each use of the operation is LINK10 with it, as a call and as a value. At first these are: a function that can be called on another thread or overlapping with itself, a function that must not fail (`accepts` is `no`), and `thread` with an input. An operation that is not used is no fault.
+
+**Omissions.** The known types of omitted inputs are aliases in the text of the module that nothing can name, so they are resolved like every other type. `typing/omissions` compares them with the arguments before an overload is chosen. The choice itself does not know them.
+
 **Loading.** The rule that a described library does nothing that can be noticed when it is loaded is in BOUNDARIES. A `.d.ts` file does not say this. See section 12.
 
 **The same answer every time.** A cache is valid for the same content of the libraries, profile, versions of the tool and of this interface, and request.
@@ -289,12 +324,14 @@ The facts are shortened to what is special.
 
 | File in tsonic/src | Owns | Excludes |
 | --- | --- | --- |
-| source/facts (not written yet) | `Fact` as a union, one class for each row of section 4 | careful values |
-| project/descriptions (not written yet) | the form of an answer, limits, the place of each id | meaning of a fact |
+| source/facts | `Fact` as a union, one class for each row of section 4, and the names of their values | careful values |
+| source/items | the ids of a project with their names and statements, and what was left out | the meaning of a statement |
+| project/descriptions | the form of an answer, the text of a module, the place of each id | meaning of a fact |
+| typing/omissions | whether a call could mean something that was left out | the choice of an overload |
 | signatures/categories (not written yet) | what follows from the category of a class | layout |
 | signatures/conformance (not written yet) | external suppliers of requirements, in the mechanism that exists | a second search |
 
-`signatures/external` exists and changes: it makes the contract of an operation and does not know who stated a fact.
+`signatures/external` exists and changes: it makes the contract of an operation and does not know who stated a fact. `source/external` holds the finished contract.
 
 | Test | Shows |
 | --- | --- |

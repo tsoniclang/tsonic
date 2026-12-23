@@ -1,5 +1,5 @@
 import {
-    Closure, type SourceProject, Uint32Vector, bindProject, parseModule, resolveHeaders,
+    Closure, type SourceProject, bindProject, parseModule, resolveHeaders,
 } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { projectOf, root } from "./project.ts";
@@ -23,11 +23,10 @@ export function discovered(project: SourceProject) {
     const progress = project.finish();
     if (progress === null || progress.reports === null) assert.fail("The input is not valid");
     const { collection: { admitted, discovery }, reports } = progress;
-    const positions = new Uint32Vector(admitted.roots.count());
     const closure = new Closure();
-    const syntax = discovery.close(admitted.catalog, admitted.paths, positions, closure, reports);
+    const syntax = discovery.close(admitted.catalog, admitted.paths, closure, admitted.take(), reports);
     assert.ok(syntax);
-    return { closure, syntax, positions, prelude, reports };
+    return { closure, syntax, prelude, reports };
 }
 
 export function bound(text: string, diagnostics = 0xffff_ffff) {

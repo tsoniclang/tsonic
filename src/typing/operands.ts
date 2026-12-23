@@ -1,4 +1,4 @@
-import { issueBODY05, issueLOCAL01, issueUNSAFE01 } from "../diagnostics/codes.js";
+import { issueBODY05, issueLOCAL01 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { CoreDeclaration } from "../names/core.js";
@@ -23,7 +23,7 @@ import { Calculation, Choice, Comparison, type ExpressionId, Faulty, FunctionRef
     type TypedExpression, UnaryCalculation, Undecided } from "./expressions.js";
 import { invalidOperand } from "./findings.js";
 import { fitNumber } from "./literals.js";
-import { conditional } from "./externals.js";
+import { refusedValue } from "./externals.js";
 import { AwaitSite } from "./suspension.js";
 import { Selected } from "./targets.js";
 import { noArguments } from "../types/type-rows.js";
@@ -136,9 +136,9 @@ export class Request implements ImplicitlyCopyable {
             return faulty(context, rows, this.node);
         }
         const target = new Selected(family.first, null, noArguments, header, null);
-        if (conditional(context, target)) {
-            const name = syntax.span(context.bindings.nameNode(family.first));
-            reports.report(Finding.plain(issueUNSAFE01, syntax.span(this.node), name));
+        const refusal = refusedValue(context, target, syntax.span(this.node));
+        if (refusal !== null) {
+            reports.report(move(refusal));
             return faulty(context, rows, this.node);
         }
         return rows.expression(this.node, header.signature, new FunctionReference(target));

@@ -19,12 +19,15 @@ export class Collection {
         this.requests = new Requests();
     }
 
-    advance(this: mut<Collection>, input: mut<ProjectInput>, problems: mut<Problems>, reports: mut<Reports>): void {
-        if (reports.stopped() || !this.admitted.admit(input, problems, reports)) return;
+    advance(this: mut<Collection>, input: mut<ProjectInput>, problems: mut<Problems>, last: boolean, reports: mut<Reports>): void {
+        if (reports.stopped() || !this.admitted.admit(input, last, problems, reports)) return;
         if (input.settle()) {
             for (let position: uint32 = 0; position < this.admitted.roots.count(); position += 1) {
                 this.discovery.begin(this.admitted.roots.at(position));
             }
+        }
+        for (let position: uint32 = 0; position < this.admitted.described.count(); position += 1) {
+            this.discovery.describe(this.admitted.described.at(position));
         }
         this.discovery.advance(this.admitted.catalog, this.admitted.paths, reports);
     }

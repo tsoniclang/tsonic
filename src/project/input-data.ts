@@ -3,42 +3,99 @@ import type { InputBytes } from "../platform/input.js";
 import { appendRow, createList, editRow, rowCount, type List } from "../platform/list.js";
 import { Route } from "../source/catalog.js";
 import type { AnalysisLimits, EvaluationLimits, SourceLimits } from "../source/limits.js";
-import type { ParameterRule } from "../source/parameter.js";
+import type { Statement } from "../source/facts.js";
 import { type ModuleKey, SourcePaths } from "../source/project.js";
 
 // What the caller wrote. Nothing here has been checked.
 
-// `parameters` has null for a description that names something unknown.
-export class ContractOperation {
-    readonly start: uint32;
-    readonly mayFail: boolean;
-    readonly independent: boolean;
-    readonly reentrant: boolean;
-    obligation: string | null;
-    parameters: List<ParameterRule | null>;
+// A declaration of a described module, or with an empty text the name of one in a file.
+export class ItemInput {
+    readonly id: string;
+    readonly name: string;
+    readonly native: string;
+    readonly text: string;
 
-    constructor(start: uint32, mayFail: boolean, independent: boolean, reentrant: boolean) {
-        this.start = start;
-        this.mayFail = mayFail;
-        this.independent = independent;
-        this.reentrant = reentrant;
-        this.obligation = null;
-        this.parameters = createList<ParameterRule | null>();
+    constructor(id: string, name: string, native: string, text: string) {
+        this.id = id;
+        this.name = name;
+        this.native = native;
+        this.text = text;
     }
 }
 
-// The key and the text say for which module, and for which state of it, the contract was written.
-export class ModuleContract {
-    readonly key: ModuleKey;
-    readonly revision: string;
-    readonly text: string;
-    operations: List<ContractOperation>;
+// Another name for a declaration: inside of a described module, or as an export of it.
+export class ReferenceInput {
+    readonly name: string;
+    readonly id: string;
+    readonly exported: boolean;
 
-    constructor(key: ModuleKey, revision: string, text: string) {
-        this.key = key;
-        this.revision = revision;
+    constructor(name: string, id: string, exported: boolean) {
+        this.name = name;
+        this.id = id;
+        this.exported = exported;
+    }
+}
+
+export class OmissionInput {
+    readonly id: string;
+    readonly owner: string | null;
+    readonly name: string;
+    readonly count: uint32 | null;
+    readonly reason: string;
+
+    constructor(id: string, owner: string | null, name: string, count: uint32 | null, reason: string) {
+        this.id = id;
+        this.owner = owner;
+        this.name = name;
+        this.count = count;
+        this.reason = reason;
+    }
+}
+
+// What is known of one input of something left out: a type in the language, or one kind.
+export class OmittedRow {
+    readonly id: string;
+    readonly position: uint32;
+    readonly text: string;
+    readonly typed: boolean;
+
+    constructor(id: string, position: uint32, text: string, typed: boolean) {
+        this.id = id;
+        this.position = position;
         this.text = text;
-        this.operations = createList<ContractOperation>();
+        this.typed = typed;
+    }
+}
+
+export class StatementInput {
+    readonly id: string;
+    readonly name: string;
+    // Null if the caller has named something that is not known.
+    readonly row: Statement | null;
+
+    constructor(id: string, name: string, row: Statement | null) {
+        this.id = id;
+        this.name = name;
+        this.row = row;
+    }
+}
+
+// The declarations of one module. `native` is null if the module is a file of the project. Then `content` is its text.
+export class DescribedInput {
+    readonly key: ModuleKey;
+    readonly native: string | null;
+    readonly content: string;
+    items: List<ItemInput>;
+    references: List<ReferenceInput>;
+    omissions: List<OmissionInput>;
+
+    constructor(key: ModuleKey, native: string | null, content: string) {
+        this.key = key;
+        this.native = native;
+        this.content = content;
+        this.items = createList<ItemInput>();
+        this.references = createList<ReferenceInput>();
+        this.omissions = createList<OmissionInput>();
     }
 }
 
@@ -46,13 +103,11 @@ export class SourceInput {
     readonly key: ModuleKey;
     paths: SourcePaths;
     readonly bytes: InputBytes;
-    contract: ModuleContract | null;
 
     constructor(key: ModuleKey, bytes: owned<InputBytes>) {
         this.key = key;
         this.paths = new SourcePaths(key.module, key.module);
         this.bytes = move(bytes);
-        this.contract = null;
     }
 }
 
@@ -98,6 +153,10 @@ export class ProjectInput {
     mappings: List<Route>;
     restrictions: List<ModuleKey>;
     refusals: List<Refusal>;
+    descriptions: List<DescribedInput>;
+    statements: List<StatementInput>;
+    omitted: List<OmittedRow>;
+    described: boolean;
     // Modules before this position were read already. Then roots and limits are fixed.
     private settled: uint32;
     private begun: boolean;
@@ -113,6 +172,10 @@ export class ProjectInput {
         this.mappings = createList<Route>();
         this.restrictions = createList<ModuleKey>();
         this.refusals = createList<Refusal>();
+        this.descriptions = createList<DescribedInput>();
+        this.statements = createList<StatementInput>();
+        this.omitted = createList<OmittedRow>();
+        this.described = false;
         this.settled = 0;
         this.begun = false;
         this.late = null;
@@ -130,12 +193,19 @@ export class ProjectInput {
         if (this.begun && this.late === null) this.late = field;
     }
 
+    // A question or a source after the first description.
+    source(this: mut<ProjectInput>, field: string): void {
+        if (this.described && this.late === null) this.late = field;
+    }
+
     module(this: mut<ProjectInput>, key: ModuleKey, bytes: owned<InputBytes>): void {
+        this.source("module");
         appendRow(this.inputs, new SourceInput(key, move(bytes)));
     }
 
     root(this: mut<ProjectInput>, key: ModuleKey): void {
         this.fixed("root");
+        this.source("root");
         appendRow(this.roots, key);
     }
 
@@ -145,7 +215,11 @@ export class ProjectInput {
     }
 
     mapping(this: mut<ProjectInput>, route: Route): void { appendRow(this.mappings, route); }
-    restrict(this: mut<ProjectInput>, key: ModuleKey): void { appendRow(this.restrictions, key); }
+    restrict(this: mut<ProjectInput>, key: ModuleKey): void {
+        this.source("restriction");
+        appendRow(this.restrictions, key);
+    }
+
     refuse(this: mut<ProjectInput>, refusal: owned<Refusal>): void { appendRow(this.refusals, move(refusal)); }
 
     // The next functions add to what was added last.
@@ -154,11 +228,13 @@ export class ProjectInput {
         return lastRow(this.inputs);
     }
 
-    lastContract(this: mut<ProjectInput>): mut<ModuleContract, this> {
-        let input = this.lastModule();
-        if (input.contract === null) throw new Error("The module has no contract");
-        return input.contract;
+    // From the first description on nothing can be added to the sources.
+    describe(this: mut<ProjectInput>, module: owned<DescribedInput>): void {
+        if (module.native !== null) this.described = true;
+        appendRow(this.descriptions, move(module));
     }
 
-    lastOperation(this: mut<ProjectInput>): mut<ContractOperation, this> { return lastRow(this.lastContract().operations); }
+    lastDescribed(this: mut<ProjectInput>): mut<DescribedInput, this> { return lastRow(this.descriptions); }
+    state(this: mut<ProjectInput>, row: owned<StatementInput>): void { appendRow(this.statements, move(row)); }
+    know(this: mut<ProjectInput>, row: owned<OmittedRow>): void { appendRow(this.omitted, move(row)); }
 }

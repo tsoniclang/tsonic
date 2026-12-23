@@ -65,7 +65,7 @@ function free(m) {
 
 export async function probes() {
     const methods = [], fields = {};
-    const lines = ['import { is, move, type int32, type uint32, type owned, type mut, type borrow, type origins } from "tsonic/core";'];
+    const lines = ['import { is, move, type int32, type uint32, type float64, type owned, type mut, type borrow, type origins } from "tsonic/core";'];
     lines.push('import { Error, invalidRange } from "@platform/core";',
         'import type { Literal as SyntaxLiteral } from "@syntax/leaves";');
     const values = new Set([

@@ -4,7 +4,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { limits } from "../cases/read.mjs";
-import { contractOf, providersFor } from "./providers.mjs";
+import { namesOf, providersFor } from "./providers.mjs";
 
 const instance = "project";
 const entries = ["renderMarkdown", "convertData", "renderTemplate", "fillArchetype", "buildSite"];
@@ -42,14 +42,14 @@ async function sitesOf(folder) {
 async function project(folder) {
     const { modules: declared } = await import(pathToFileURL(join(folder, "native/library.mjs")));
     const files = await natives(folder), modules = [], providers = [];
-    const add = (module, bytes, contract) => modules.push({ instance, module, logical: module, path: module, bytes, contract });
+    const add = (module, bytes, names = {}) => modules.push({ instance, module, logical: module, path: module, bytes, ...names });
     const sources = (await readdir(join(folder, "src"), { recursive: true })).filter(path => path.endsWith(".ts") && path !== "main.ts").sort();
-    for (const path of ["main.ts", ...sources]) add("src/" + path, await readFile(join(folder, "src", path)), null);
+    for (const path of ["main.ts", ...sources]) add("src/" + path, await readFile(join(folder, "src", path)));
     for (const { name, text, operations } of declared) {
         const source = "src/native/" + name + ".ts", artifact = digest(files["native/" + name + ".mjs"]);
         const row = { source, revision: digest(text), text, operations: operations.map(({ start, parameters, failure }) =>
             ({ start, parameters, failure, affinity: "Independent", reentrant: false, obligation: null })) };
-        add(source, Buffer.from(text), contractOf(instance, row));
+        add(source, Buffer.from(text), namesOf(row));
         const evidence = { artifact, dependencyClosure: artifact, importOnlyRun: process.version, inert: true, profile: "Node" };
         providers.push(...providersFor(row, "../native/" + name + ".mjs", evidence));
     }

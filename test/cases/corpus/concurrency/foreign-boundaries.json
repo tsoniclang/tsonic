@@ -21,7 +21,10 @@
                 "        }",
                 "        function g(flag:boolean):boolean { return abs(flag); }export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "independent": true, "reentrant": true, "parameters": [{ "condition": "ExcludeSignedMinimum" }] }, { "start": 44, "mayFail": true, "independent": true, "reentrant": true, "parameters": [{  }] }] }
+              "named": [
+                { "id": "abs(int32)", "name": "abs(int32)", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } },
+                { "id": "abs(boolean)", "name": "abs(boolean)", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }
+              ]
             }
           ],
           "accepted": true
@@ -39,7 +42,10 @@
                 "export declare function abs(x:boolean):boolean;",
                 "function f(x:int32):int32 { return abs(x); }export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "independent": true, "reentrant": true, "parameters": [{ "condition": "ExcludeSignedMinimum" }] }, { "start": 44, "mayFail": true, "independent": true, "reentrant": true, "parameters": [{  }] }] }
+              "named": [
+                { "id": "abs(int32)", "name": "abs(int32)", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } },
+                { "id": "abs(boolean)", "name": "abs(boolean)", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }
+              ]
             }
           ],
           "refused": [
@@ -59,7 +65,10 @@
                 "export declare function abs(x:boolean):boolean;",
                 "function g():boolean { return unsafe(() => abs(true)); }export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "independent": true, "reentrant": true, "parameters": [{ "condition": "ExcludeSignedMinimum" }] }, { "start": 44, "mayFail": true, "independent": true, "reentrant": true, "parameters": [{  }] }] }
+              "named": [
+                { "id": "abs(int32)", "name": "abs(int32)", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } },
+                { "id": "abs(boolean)", "name": "abs(boolean)", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }
+              ]
             }
           ],
           "refused": [
@@ -83,7 +92,9 @@
                 "export declare function abs(x:int32):int32;",
                 "function f():int32 { return unsafe(() => abs(-2147483648)); }export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "independent": true, "reentrant": true, "parameters": [{ "condition": "ExcludeSignedMinimum" }] }] }
+              "named": [
+                { "id": "abs", "name": "abs", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } }
+              ]
             }
           ],
           "refused": [
@@ -107,7 +118,9 @@
                 "export declare function abs(x:int32):int32;",
                 "function f():(v:int32)=>int32 { return abs; }export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "independent": true, "reentrant": true, "parameters": [{ "condition": "ExcludeSignedMinimum" }] }] }
+              "named": [
+                { "id": "abs", "name": "abs", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } }
+              ]
             }
           ],
           "refused": [{ "code": "UNSAFE01", "at": "abs", "start": 83, "end": 86, "related": [{ "at": "abs", "start": 24, "end": 27 }] }]
@@ -129,7 +142,9 @@
                 "export declare function abs(x:int32):int32;",
                 "function f(x:int32):int32 { return unsafe(() => abs(abs(x))); }export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "independent": true, "reentrant": true, "parameters": [{ "condition": "ExcludeSignedMinimum" }] }] }
+              "named": [
+                { "id": "abs", "name": "abs", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } }
+              ]
             }
           ],
           "refused": [{ "code": "UNSAFE01", "at": "abs(x)", "start": 96, "end": 102, "related": [{ "at": "abs", "start": 24, "end": 27 }] }]
@@ -151,7 +166,9 @@
                 "export declare function abs(x:int32):int32;",
                 "function f(x:int32):int32 { const cb=():int32=>abs(x); return unsafe(() => abs(cb())); }export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "independent": true, "reentrant": true, "parameters": [{ "condition": "ExcludeSignedMinimum" }] }] }
+              "named": [
+                { "id": "abs", "name": "abs", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } }
+              ]
             }
           ],
           "refused": [
@@ -177,7 +194,9 @@
                 "        function unsafe(cb:()=>int32):int32 { return cb(); }",
                 "        function f(x:int32):int32 { return unsafe(() => abs(x)); }export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "independent": true, "reentrant": true, "parameters": [{ "condition": "ExcludeSignedMinimum" }] }] }
+              "named": [
+                { "id": "abs", "name": "abs", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } }
+              ]
             }
           ],
           "refused": [
@@ -201,7 +220,9 @@
                 "export declare function abs(x:int32):int32;",
                 "function f(cb:()=>int32):int32 { return unsafe(cb); }export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "independent": true, "reentrant": true, "parameters": [{ "condition": "ExcludeSignedMinimum" }] }] }
+              "named": [
+                { "id": "abs", "name": "abs", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } }
+              ]
             }
           ],
           "refused": [{ "code": "UNSAFE02", "at": "unsafe(cb)", "start": 84, "end": 94 }]
@@ -223,7 +244,9 @@
                 "export declare function abs(x:int32):int32;",
                 "function f(x:int32):int32 { return unsafe(() => x.abs()); }export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "independent": true, "reentrant": true, "parameters": [{ "condition": "ExcludeSignedMinimum" }] }] }
+              "named": [
+                { "id": "abs", "name": "abs", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } }
+              ]
             }
           ],
           "refused": [{ "code": "FIELD04", "at": "abs", "start": 94, "end": 97 }]
@@ -250,7 +273,9 @@
                 "export declare function abs(x:int32):int32;",
                 "function f(n:int32):int32 { return abs(n); }export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "independent": true, "reentrant": true, "parameters": [{ "condition": "ExcludeSignedMinimum" }] }] }
+              "named": [
+                { "id": "abs", "name": "abs", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } }
+              ]
             }
           ],
           "refused": [{ "code": "UNSAFE01", "at": "abs(n)", "start": 79, "end": 85, "related": [{ "at": "abs", "start": 24, "end": 27 }] }]
@@ -273,7 +298,9 @@
                 "function invoke():int32 { return readFile(1); }",
                 "                function f():int32 { return comptime(readFile(1)); }export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "independent": true, "reentrant": true, "parameters": [{  }] }] }
+              "named": [
+                { "id": "readFile", "name": "readFile", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }
+              ]
             }
           ],
           "refused": [
@@ -298,7 +325,9 @@
                 "function invoke():int32 { return readFile(1); }",
                 "                function f():int32 { return comptime(invoke()); }export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "independent": true, "reentrant": true, "parameters": [{  }] }] }
+              "named": [
+                { "id": "readFile", "name": "readFile", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }
+              ]
             }
           ],
           "refused": [
@@ -323,7 +352,9 @@
                 "function invoke():int32 { return clock(1); }",
                 "                function f():int32 { return comptime(clock(1)); }export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "independent": true, "reentrant": true, "parameters": [{  }] }] }
+              "named": [
+                { "id": "clock", "name": "clock", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }
+              ]
             }
           ],
           "refused": [
@@ -348,7 +379,9 @@
                 "function invoke():int32 { return clock(1); }",
                 "                function f():int32 { return comptime(invoke()); }export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "independent": true, "reentrant": true, "parameters": [{  }] }] }
+              "named": [
+                { "id": "clock", "name": "clock", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }
+              ]
             }
           ],
           "refused": [
@@ -373,7 +406,9 @@
                 "function invoke():int32 { return random(1); }",
                 "                function f():int32 { return comptime(random(1)); }export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "independent": true, "reentrant": true, "parameters": [{  }] }] }
+              "named": [
+                { "id": "random", "name": "random", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }
+              ]
             }
           ],
           "refused": [
@@ -398,7 +433,9 @@
                 "function invoke():int32 { return random(1); }",
                 "                function f():int32 { return comptime(invoke()); }export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "independent": true, "reentrant": true, "parameters": [{  }] }] }
+              "named": [
+                { "id": "random", "name": "random", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }
+              ]
             }
           ],
           "refused": [
@@ -423,7 +460,9 @@
                 "function invoke():int32 { return native(1); }",
                 "                function f():int32 { return comptime(native(1)); }export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "independent": true, "reentrant": true, "parameters": [{  }] }] }
+              "named": [
+                { "id": "native", "name": "native", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }
+              ]
             }
           ],
           "refused": [
@@ -448,7 +487,9 @@
                 "function invoke():int32 { return native(1); }",
                 "                function f():int32 { return comptime(invoke()); }export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "independent": true, "reentrant": true, "parameters": [{  }] }] }
+              "named": [
+                { "id": "native", "name": "native", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }
+              ]
             }
           ],
           "refused": [
@@ -473,7 +514,9 @@
                 "function invoke():int32 { return unsafe(() => abs(1)); }",
                 "                function f():int32 { return comptime(unsafe(() => abs(1))); }export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "independent": true, "reentrant": true, "parameters": [{ "condition": "ExcludeSignedMinimum" }] }] }
+              "named": [
+                { "id": "abs", "name": "abs", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } }
+              ]
             }
           ],
           "refused": [
@@ -498,7 +541,9 @@
                 "function invoke():int32 { return unsafe(() => abs(1)); }",
                 "                function f():int32 { return comptime(invoke()); }export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "independent": true, "reentrant": true, "parameters": [{ "condition": "ExcludeSignedMinimum" }] }] }
+              "named": [
+                { "id": "abs", "name": "abs", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "requires": "minimum" }] } }
+              ]
             }
           ],
           "refused": [
@@ -522,7 +567,9 @@
                 "export declare function store(cb:()=>int32):void;",
                 "export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "independent": true, "reentrant": true, "parameters": [{ "retained": true, "callback": "Retained" }] }] }
+              "named": [
+                { "id": "store", "name": "store", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "keeps": true, "calls": ["later", "repeated"], "accepts": "native" }] } }
+              ]
             }
           ],
           "refused": [
@@ -541,7 +588,9 @@
                 "export declare function store(x:mut<int32>):void;",
                 "export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "independent": true, "reentrant": true, "parameters": [{ "normal": "Replace", "retained": true }] }] }
+              "named": [
+                { "id": "store", "name": "store", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "writes": ["replace", "none"], "keeps": true }] } }
+              ]
             }
           ],
           "refused": [
@@ -560,7 +609,9 @@
                 "export declare function read(x:int32):int32;",
                 "export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "independent": true, "reentrant": true, "parameters": [{ "normal": "Replace", "failure": "Replace" }] }] }
+              "named": [
+                { "id": "read", "name": "read", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "writes": ["replace", "replace"] }] } }
+              ]
             }
           ],
           "refused": [
@@ -579,7 +630,9 @@
                 "export declare function read(x:int32):int32;",
                 "export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "independent": true, "reentrant": true, "parameters": [{ "callback": "DuringCall" }] }] }
+              "named": [
+                { "id": "read", "name": "read", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "calls": ["during", "repeated"], "accepts": "passes" }] } }
+              ]
             }
           ],
           "refused": [
@@ -598,7 +651,9 @@
                 "export declare function keep(f:owned<()=>int32>):void;",
                 "function f(x:int32):void { keep(() => x); }export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "independent": true, "reentrant": true, "parameters": [{ "retained": true, "callback": "Retained" }] }] }
+              "named": [
+                { "id": "keep", "name": "keep", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "keeps": true, "calls": ["later", "repeated"], "accepts": "native" }] } }
+              ]
             }
           ],
           "refused": [
@@ -617,7 +672,9 @@
                 "export declare function keep(f:owned<()=>int32>):void;",
                 "function f(x:owned<int32>):void { keep(move(() => x)); }export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "independent": true, "reentrant": true, "parameters": [{ "retained": true, "callback": "Retained" }] }] }
+              "named": [
+                { "id": "keep", "name": "keep", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "keeps": true, "calls": ["later", "repeated"], "accepts": "native" }] } }
+              ]
             }
           ],
           "accepted": true
@@ -639,7 +696,9 @@
                 "export declare function place(x:mut<int32>):mut<int32>;",
                 "function f(x:mut<int32>):mut<int32> { let n=1; return place(n); }export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "independent": true, "reentrant": true, "parameters": [{ "normal": "Replace", "failure": "Replace" }] }] }
+              "named": [
+                { "id": "place", "name": "place", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "result", "writes": ["replace", "replace"] }] } }
+              ]
             }
           ],
           "refused": [
@@ -667,7 +726,9 @@
                 "        function send<T extends Sendable>(x:T):void {}",
                 "        function f(h:Handle):void { send<Handle>(h); }export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "independent": true, "reentrant": true, "parameters": [] }] }
+              "named": [
+                { "id": "local", "name": "local", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [] } }
+              ]
             }
           ],
           "accepted": true
@@ -688,7 +749,9 @@
                 "        function send<T extends Sendable>(x:T):void {}",
                 "        function f(h:Handle):void { send<Handle>(h); }export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "reentrant": true, "parameters": [] }] }
+              "named": [
+                { "id": "local", "name": "local", "facts": { "fails": true, "reenters": true, "thread": "program", "requires": "nothing", "inputs": [] } }
+              ]
             }
           ],
           "refused": [

@@ -21,7 +21,9 @@
                 "    }",
                 "export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 5, "independent": true, "parameters": [{ "normal": "Replace" }] }] }
+              "named": [
+                { "id": "reset", "name": "reset", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "writes": ["replace", "none"] }] } }
+              ]
             }
           ],
           "refused": [
@@ -46,7 +48,9 @@
                 "    }",
                 "export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 5, "mayFail": true, "independent": true, "parameters": [{ "normal": "Replace" }] }] }
+              "named": [
+                { "id": "reset", "name": "reset", "facts": { "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "writes": ["replace", "none"] }] } }
+              ]
             }
           ],
           "refused": [
@@ -71,7 +75,9 @@
                 "    }",
                 "export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 5, "mayFail": true, "independent": true, "parameters": [{ "failure": "Replace" }] }] }
+              "named": [
+                { "id": "reset", "name": "reset", "facts": { "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "writes": ["none", "replace"] }] } }
+              ]
             }
           ],
           "refused": [
@@ -96,7 +102,9 @@
                 "    }",
                 "export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 5, "mayFail": true, "independent": true, "parameters": [{ "normal": "Contents", "failure": "Replace" }] }] }
+              "named": [
+                { "id": "reset", "name": "reset", "facts": { "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "writes": ["contents", "replace"] }] } }
+              ]
             }
           ],
           "refused": [
@@ -126,7 +134,9 @@
                 "    }",
                 "export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 5, "independent": true, "parameters": [{ "normal": "Contents" }] }] }
+              "named": [
+                { "id": "reset", "name": "reset", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "writes": ["contents", "none"] }] } }
+              ]
             }
           ],
           "accepted": true
@@ -149,7 +159,9 @@
                 "    }",
                 "export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 5, "mayFail": true, "independent": true, "parameters": [{ "failure": "Contents" }] }] }
+              "named": [
+                { "id": "reset", "name": "reset", "facts": { "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "writes": ["none", "contents"] }] } }
+              ]
             }
           ],
           "accepted": true
@@ -172,7 +184,9 @@
                 "    }",
                 "export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 5, "mayFail": true, "independent": true, "parameters": [{ "normal": "Contents", "failure": "Contents" }] }] }
+              "named": [
+                { "id": "reset", "name": "reset", "facts": { "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "writes": ["contents", "contents"] }] } }
+              ]
             }
           ],
           "accepted": true

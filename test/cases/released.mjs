@@ -18,23 +18,15 @@ export async function released(directory) {
     };
 }
 
-function contractOf(api, { instance, module, revision, text, operations }) {
-    const parameter = ({ normal = "None", failure = "None", retained = false, callback = "Never", condition = "None", obligation = null }) =>
-        api.parameter(normal, failure, retained, callback, condition, obligation);
-    return api.contract(api.moduleKey(instance, module), revision, text, operations.map(row => api.operation(row.start,
-        row.parameters.map(parameter), row.mayFail ? "MayFail" : "Never", row.independent ? "Independent" : "CallingThread",
-        row.reentrant ?? false, row.obligation ?? null)));
-}
-
 // A diagnostic names its module only by its path, and two modules can have the same one.
 const marked = (path, position) => path === "" ? "" : position + ":" + path;
 const unmarked = path => path === null ? null : path.replace(/^\d+:/, "");
 
-export function build(api, { modules, roots, library, maps, prelude, limits }) {
+export function build(api, { modules, roots, library, maps, prelude, limits, libraries = [] }) {
+    if (libraries.length !== 0 || modules.some(row => row.named)) throw Error("0.2.0 has another form for functions without a body");
     const keys = new Map(modules.map(row => [row.instance + "\0" + row.module, api.moduleKey(row.instance, row.module)]));
     const key = ([instance, module]) => keys.get(instance + "\0" + module) ?? api.moduleKey(instance, module);
-    const inputs = modules.map((row, i) => api.projectSource(key([row.instance, row.module]), row.logical, marked(row.path, i), row.bytes,
-        row.contract === null ? null : contractOf(api, row.contract)));
+    const inputs = modules.map((row, i) => api.projectSource(key([row.instance, row.module]), row.logical, marked(row.path, i), row.bytes, null));
     const mappings = maps.map(([owner, specifier, target]) => api.mapModule(owner, specifier, key(target)));
     const ceilings = api.projectLimits(...dimensions.map(name => limits[name]));
     return library ? api.library(roots.map(key), inputs, mappings, ceilings, prelude)

@@ -1,8 +1,8 @@
 import {
-    Admitted, Check, Counter, ModuleId, ModuleKey, Problems, Reports, type SourceProject, addContract, addModule, addOperation,
-    addParameter, addRoot, admitLimits, budgetWork,
-    createProject, limitAnalysis, limitEvaluation, limitSource, mapModule, nameModule, requireCondition,
-    requireObligation,
+    Admitted, Check, Counter, ModuleId, ModuleKey, Problems, Reports, type SourceProject, addModule, addRoot, admitLimits, budgetWork,
+    createProject, limitAnalysis, limitEvaluation, limitSource, mapModule, nameModule,
+    declareItem, describeModule, nameItem, nameItems, omitItem, omittedInput, omittedKind, referTo, stateCalls, stateFact, stateNumber,
+    stateRequires, stateText, stateThread, stateTruth, stateWrites,
 } from "../owners/client.mjs";
 import { type Limits, type ModuleText, limit, projectOf, root } from "../fixtures/project.ts";
 import { test } from "node:test";
@@ -17,7 +17,7 @@ function admit(project: SourceProject, problems: Problems) {
     const limits = admitLimits(project.input, problems);
     if (limits === null) return null;
     const admitted = new Admitted();
-    return admitted.admit(project.input, problems, new Reports(limits, new Counter(budgetWork, limits.analysis.work))) ? admitted : null;
+    return admitted.admit(project.input, true, problems, new Reports(limits, new Counter(budgetWork, limits.analysis.work))) ? admitted : null;
 }
 
 function accept(project: SourceProject) {
@@ -43,7 +43,7 @@ function issueOf(project: SourceProject) {
 
 function invalid(project: SourceProject, code: string, field: string, key: ModuleKey | null = null, path: string | null = null): void {
     assert.deepEqual(issueOf(project),
-        { code, field, instance: key?.instance ?? null, module: key?.module ?? null, path });
+        { code, field, instance: key?.instance ?? null, module: key?.module ?? null, path, item: null });
 }
 
 function limitOf(problems: Problems) {
@@ -199,87 +199,122 @@ test("a mapping needs an owner, a specifier and a key, and all are counted befor
 });
 
 const declared = "export declare function use(value: string): void;\nexport declare function end(): void;\n";
-const second = declared.indexOf("export", 1);
+const twice = "export declare function use(value: string): void;\n";
 
-interface Written {
-    readonly key: ModuleKey;
-    readonly revision: string;
-    readonly text: string;
-    readonly operation: (project: SourceProject) => void;
-}
-
-function contracted(change: Partial<Written> = {}, limits: Limits = {}): SourceProject {
+// Describes the only module as a file with two named functions, or as a library beside it.
+function named(state: (project: SourceProject) => void = () => {}, limits: Limits = {}, key = root(), text = declared): SourceProject {
     const project = projectOf(root(), [{ key: root(), bytes: declared }], limits);
-    const { key, revision, text, operation } = { key: root(), revision: "1", text: declared, operation: () => {}, ...change };
-    addContract(project, key.instance, key.module, revision, text);
-    addOperation(project, 0, true, true, false);
-    addParameter(project, "None", "Contents", true, "Retained");
-    operation(project);
+    nameItems(project, key.instance, key.module, text);
+    nameItem(project, "use", "a");
+    nameItem(project, "end", "b");
+    state(project);
     return project;
 }
 
-test("a contract says for which module and text it was written", () => {
-    assert.equal(accept(contracted()).count(), 1);
-    for (const change of [{ key: new ModuleKey("app", "other") }, { key: new ModuleKey("", "entry") }, { revision: "" },
-        { text: declared + " " }]) invalid(contracted(change), "IN09", "external", root());
+function wrongItem(project: SourceProject, field: string, item: string | null, key: ModuleKey | null = root()): void {
+    assert.deepEqual(issueOf(project), { code: "IN10", field, instance: key?.instance ?? null, module: key?.module ?? null, path: null, item });
+}
+
+test("the functions of a file have ids that differ, and names", () => {
+    assert.equal(accept(named()).count(), 1);
+    wrongItem(named(project => { nameItem(project, "other", "a"); }), "id", "a");
+    wrongItem(named(project => { nameItem(project, "other", ""); }), "id", null);
+    wrongItem(named(project => { nameItem(project, "", "c"); }), "name", "c");
+    wrongItem(named(project => { referTo(project, "Other", "a"); }), "reference", null);
+    wrongItem(named(undefined, {}, new ModuleKey("", "entry")), "key", null, new ModuleKey("", "entry"));
 });
 
-test("the operations of a contract have offsets in the text that rise, and flags that are truth values", () => {
-    assert.equal(accept(contracted({ operation: project => addOperation(project, second, false, false, true) })).count(), 1);
-    for (const start of [0, declared.length, ...wrongNumbers]) {
-        invalid(contracted({ operation: project => addOperation(project, start, false, false, false) }), "IN09", "external", root());
-    }
-    for (const position of [0, 1, 2]) {
-        const flags = [true, true, true];
-        flags[position] = wrong<boolean>(1);
-        const [first = true, middle = true, last = true] = flags;
-        invalid(contracted({ operation: project => addOperation(project, second, first, middle, last) }), "IN09", "external", root());
-    }
-    invalid(contracted({ operation: project => requireObligation(project, "") }), "IN09", "external", root());
-    assert.equal(accept(contracted({ operation: project => requireObligation(project, "the file is open") })).count(), 1);
+test("each statement has a known name and value, and belongs to its subject", () => {
+    const good: ((project: SourceProject) => void)[] = [
+        ...["fails", "ends", "reenters"].flatMap(fact => ["yes", "no"].map(value => (project: SourceProject) => { stateFact(project, "a", "whole", 0, fact, value); })),
+        ...[["keeps", "yes"], ["escapes", "no"], ["escapes", "result"], ["accepts", "native"], ["accepts", "passes"], ["accepts", "no"]].map(([fact = "", value = ""]) =>
+            (project: SourceProject) => { stateFact(project, "a", "input", 0, fact, value); }),
+        ...["none", "contents", "replace"].map(word => (project: SourceProject) => { stateWrites(project, "a", "input", 0, word, "none"); }),
+        project => { stateCalls(project, "a", 0, true, false, true, false, false); },
+        ...["nothing", "minimum"].map(word => (project: SourceProject) => { stateRequires(project, "a", "input", 0, word, null); }),
+        project => { stateRequires(project, "a", "whole", 0, "text", "the file is open"); },
+        ...["any", "program"].map(place => (project: SourceProject) => { stateThread(project, "a", place, 0); }),
+        project => { stateThread(project, "a", "input", 1); },
+        project => { stateText(project, "a", 0, "x"); stateText(project, "a", 0, "y"); },
+        project => { stateNumber(project, "a", 0, 1); stateNumber(project, "a", 0, 2); },
+        project => { stateTruth(project, "a", 0, true); stateTruth(project, "a", 0, false); },
+    ];
+    for (const state of good) assert.equal(accept(named(state)).count(), 1);
+    const bad: [string, (project: SourceProject) => void][] = [
+        ["fails", project => { stateFact(project, "a", "whole", 0, "fails", "maybe"); }],
+        ["fails", project => { stateFact(project, "a", "input", 0, "fails", "no"); }],
+        ["fails", project => { stateFact(project, "a", "body", 0, "fails", "no"); }],
+        ["keeps", project => { stateFact(project, "a", "whole", 0, "keeps", "no"); }],
+        ["accepts", project => { stateFact(project, "a", "input", 0, "accepts", "yes"); }],
+        ["sleeps", project => { stateFact(project, "a", "whole", 0, "sleeps", "no"); }],
+        ["writes", project => { stateWrites(project, "a", "input", 0, "all", "none"); }],
+        ["writes", project => { stateWrites(project, "a", "whole", 0, "none", "none"); }],
+        ["requires", project => { stateRequires(project, "a", "whole", 0, "text", null); }],
+        ["requires", project => { stateRequires(project, "a", "whole", 0, "text", ""); }],
+        ["requires", project => { stateRequires(project, "a", "whole", 0, "nothing", "x"); }],
+        ["thread", project => { stateThread(project, "a", "any", 1); }],
+        ["thread", project => { stateThread(project, "a", "some", 0); }],
+        ["values", project => { stateText(project, "a", 0, "x"); stateText(project, "a", 0, "x"); }],
+        ["fails", project => { stateFact(project, "a", "whole", 0, "fails", "no"); stateFact(project, "a", "whole", 0, "fails", "yes"); }],
+        ["thread", project => { stateThread(project, "a", "any", 0); stateThread(project, "a", "program", 0); }],
+    ];
+    for (const [field, state] of bad) wrongItem(named(state), field, "a");
+    wrongItem(named(project => { stateFact(project, "c", "whole", 0, "fails", "no"); }), "id", "c", null);
 });
 
-test("a parameter uses the known names, and an obligation belongs to the condition that needs one", () => {
-    const parameters: [string, string, boolean, string][] = [["None", "None", false, "Never"], ["Contents", "Replace", true, "DuringCall"]];
-    for (const row of parameters) {
-        assert.equal(accept(contracted({ operation: project => addParameter(project, ...row) })).count(), 1);
-        for (const position of [0, 1, 2, 3]) {
-            const changed: [string, string, boolean, string] = [...row];
-            changed[position] = wrong<never>("other");
-            invalid(contracted({ operation: project => addParameter(project, ...changed) }), "IN09", "external", root());
-        }
-    }
-    const conditions: [string, string | null, boolean][] = [["None", null, true], ["None", "x", false], ["ExcludeSignedMinimum", null, true],
-        ["ExcludeSignedMinimum", "x", false], ["Residual", "x", true], ["Residual", "", false], ["Residual", null, false], ["other", null, false]];
-    for (const [name, obligation, valid] of conditions) {
-        const project = contracted({ operation: written => requireCondition(written, name, obligation) });
-        if (valid) assert.equal(accept(project).count(), 1);
-        else invalid(project, "IN09", "external", root());
-    }
-    invalid(contracted({ operation: project => {
-        addParameter(project, "other", "None", false, "Never");
-        requireCondition(project, "None", null);
-    } }), "IN09", "external", root());
+test("what is left out has an id, a name and a reason, and an input has a type or kinds", () => {
+    const left = (state: (project: SourceProject) => void, count: number | null = 1) => named(project => {
+        omitItem(project, "c", null, "use", count, "no form");
+        state(project);
+    });
+    assert.equal(accept(left(project => { omittedKind(project, "c", 0, "text"); omittedKind(project, "c", 0, "null"); })).count(), 1);
+    assert.equal(accept(left(project => { omittedKind(project, "c", 0, "text"); stateText(project, "c", 0, "x"); })).count(), 1);
+    wrongItem(left(project => { omittedInput(project, "c", 0, "string"); omittedKind(project, "c", 0, "text"); }), "input", "c");
+    wrongItem(left(project => { omittedKind(project, "c", 0, "text"); omittedKind(project, "c", 0, "text"); }), "input", "c");
+    wrongItem(left(project => { omittedKind(project, "c", 0, "word"); }), "input", "c");
+    wrongItem(left(project => { omittedKind(project, "c", 1, "text"); }), "input", "c");
+    wrongItem(left(project => { omittedInput(project, "c", 0, "string"); }, null), "input", "c");
+    wrongItem(left(project => { omittedInput(project, "d", 0, "string"); }), "id", "d", null);
+    wrongItem(left(project => { stateText(project, "c", 0, "x"); }), "values", "c");
+    wrongItem(left(project => { stateFact(project, "c", "whole", 0, "fails", "no"); }), "fails", "c");
+    wrongItem(named(project => { omitItem(project, "a", null, "use", 1, "no form"); }), "id", "a");
+    wrongItem(named(project => { omitItem(project, "c", "a", "use", 1, "no form"); }), "owner", "c");
+    wrongItem(named(project => { omitItem(project, "c", null, "use", 1, ""); }), "reason", "c");
 });
 
-test("the operations and the parameters are paid before they are read", () => {
-    const wrongRow = (project: SourceProject) => addParameter(project, "other", "None", false, "Never");
-    for (const work of [0, 1, 2]) {
-        assert.equal(limitOf(refused(contracted({ operation: wrongRow }, { work }))).dimension, "work");
-    }
-    invalid(contracted({ operation: wrongRow }, { work: 3 }), "IN09", "external", root());
+test("a described module is a source of the project and its text counts", () => {
+    const key = new ModuleKey("sys", "files");
+    const project = (change: Partial<{ native: string; text: string; instance: string }> = {}, limits: Limits = {}) => {
+        const { native, text, instance } = { native: "Files", text: twice.trim(), instance: "sys", ...change };
+        const written = projectOf(root(), [main], limits);
+        describeModule(written, instance, "files", native, "1");
+        declareItem(written, "files.use", "use", "Use", text);
+        return written;
+    };
+    const catalog = accept(project());
+    assert.equal(catalog.count(), 2);
+    const unit = catalog.unit(new ModuleId(1));
+    assert.deepEqual([unit.key().compare(key), unit.diagnosticPath(), unit.text().content()], [0, "Files", twice]);
+    wrongItem(project({ native: "" }), "module", null, key);
+    wrongItem(project({ text: "\ud800" }), "text", null, key);
+    assert.equal(limitOf(refused(project({}, { modules: 1 }))).dimension, "modules");
+    assert.equal(limitOf(refused(project({}, { bytes: String(main.bytes).length + twice.length - 1 }))).dimension, "bytes");
+});
+
+test("every row of an answer is paid before it is read", () => {
+    const state = (project: SourceProject) => { stateFact(project, "a", "whole", 0, "fails", "maybe"); };
+    const enough = [0, 1, 2, 3, 4, 5, 6, 7, 8].find(work => refused(named(state, { work })).issue().limit === null);
+    if (enough === undefined) assert.fail("no limit is enough");
+    for (let work = 0; work < enough; work += 1) assert.equal(limitOf(refused(named(state, { work }))).dimension, "work");
+    wrongItem(named(state, { work: enough }), "fails", "a");
 });
 
 test("what adds to the last row throws without one", () => {
     const project = createProject(true, true);
     assert.throws(() => nameModule(project, "a", "b"), /Nothing was added/);
-    assert.throws(() => addContract(project, "app", "entry", "1", ""), /Nothing was added/);
-    addModule(project, "app", "entry", encoder.encode(""));
-    assert.throws(() => addOperation(project, 0, true, true, true), /no contract/);
-    addContract(project, "app", "entry", "1", "");
-    assert.throws(() => addParameter(project, "None", "None", false, "Never"), /Nothing was added/);
-    addOperation(project, 0, true, true, true);
-    assert.throws(() => requireCondition(project, "None", null));
+    assert.throws(() => declareItem(project, "a", "a", "a", ""), /Nothing was added/);
+    assert.throws(() => nameItem(project, "a", "a"), /Nothing was added/);
+    assert.throws(() => omitItem(project, "a", null, "a", 1, "b"), /Nothing was added/);
 });
 
 test("a part of a buffer is decoded exactly and is not needed afterwards", () => {
