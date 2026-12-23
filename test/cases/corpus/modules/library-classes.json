@@ -174,7 +174,7 @@
             {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.new", "text": "constructor(path: string);", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}, {"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}, {"id": "S.time", "text": "time(zone: string): float64;", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}], "facts": {"category": "handle", "contains": [["nothing"]]}}]}
           ],
           "refused": [
-            {"code": "BOUND01", "at": "s", "start": 166, "end": 167, "related": [{"at": "T extends Sendable", "start": 90, "end": 108}]}
+            {"code": "BOUND01", "at": "s", "start": 121, "end": 122, "related": [{"at": "T extends Sendable", "start": 45, "end": 63}]}
           ]
         }
       ]

@@ -36,12 +36,13 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | base/id-list | `IdList<Row>` stores an ordered run of positions | mixing domains |
 | base/uint32-vector | `Uint32Vector`: a bounded `List<uint32>` with append, replace, truncate and `extend`, which appends zeros. `zeros(count)` is one row for each identity of a domain. | semantic sentinels |
 | base/id-sets | `IdSets<Row>`: sorted sets of ids, each stored once, so equal sets have the same id | changing a set |
+| base/circles | `Circles`: the groups of nodes of a graph that reach each other | what a node or an edge means |
 | base/graph | `Graph`: edges between numbered nodes, and `spread`, which marks everything that marked nodes reach. The backends use it. | what a node or a mark means |
 | base/pair-index | Exact ordered pairs. Up to 8 rows are searched from the first one. More rows have a table of buckets with collision chains, which doubles when it is full. | interpreting a key |
 | base/text-index | Spelling interning and reverse lookup | case or Unicode normalization |
 | base/order | Stable index merge, ties retain input order | moving input rows |
 | base/range | Check a slice without overflowing its end | allocation |
-| base/digits | Digit and radix recognition | choosing a numeric type |
+| base/digits | Digit and radix recognition, and the decimal text of a number | choosing a numeric type |
 | base/stack | Mutable access to the last element | owning the stack |
 | source/project | `ModuleKey(instance, module)`, paths, `UnitSource(identity, key, paths, text, references)`, with the references of a described module | module lookup |
 | source/catalog | Modules in the order in which they came, found by their key; transferable units; which modules are for one target only | parsing unreachable files |

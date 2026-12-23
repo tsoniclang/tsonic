@@ -58,7 +58,7 @@
             "export function run(): void {}"
           ],
           "library": true,
-          "refused": [{ "code": "LINK01", "at": "\"tsonic/core\"", "start": 21, "end": 34, "spelling": "tsonic/core" }]
+          "refused": [{ "code": "LINK07", "at": "\"tsonic/core\"", "start": 21, "end": 34, "spelling": "tsonic/core" }]
         },
         {
           "name": "import-from-collections",
@@ -68,7 +68,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "LINK01", "at": "\"tsonic/collections\"", "start": 27, "end": 47, "spelling": "tsonic/collections" }
+            { "code": "LINK07", "at": "\"tsonic/collections\"", "start": 27, "end": 47, "spelling": "tsonic/collections" }
           ]
         },
         {
@@ -78,13 +78,13 @@
             "export function run(): void {}"
           ],
           "library": true,
-          "refused": [{ "code": "LINK01", "at": "\"tsonic/resources\"", "start": 26, "end": 44, "spelling": "tsonic/resources" }]
+          "refused": [{ "code": "LINK07", "at": "\"tsonic/resources\"", "start": 26, "end": 44, "spelling": "tsonic/resources" }]
         },
         {
           "name": "pass-on-from-core",
           "source": "export { move } from \"tsonic/core\";",
           "library": true,
-          "refused": [{ "code": "LINK01", "at": "\"tsonic/core\"", "start": 21, "end": 34, "spelling": "tsonic/core" }]
+          "refused": [{ "code": "LINK07", "at": "\"tsonic/core\"", "start": 21, "end": 34, "spelling": "tsonic/core" }]
         },
         {
           "name": "old-array-type",

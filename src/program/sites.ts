@@ -12,12 +12,13 @@ import { chargePublication } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { Locations, type Sites } from "../instances/checks.js";
-import { rowAt, rowCount, type List } from "../platform/list.js";
+import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { parameters } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
 import type { Headers } from "../signatures/completed.js";
 import { ClassHeader } from "../signatures/publication.js";
 import type { ExternalRules } from "../source/external.js";
+import type { Lines } from "../source/position.js";
 import type { ModuleKey } from "../source/project.js";
 import { Span } from "../source/span.js";
 import { Constructor, Routine } from "../syntax/declaration.js";
@@ -51,6 +52,12 @@ export function sites(syntax: Syntax, modules: mut<Table<ModuleKey, Module>>, re
         }
     }
     return move(rows);
+}
+
+export function lines(syntax: Syntax): List<Lines> {
+    let result = createList<Lines>();
+    for (let position: uint32 = 0; position < syntax.fileCount(); position += 1) appendRow(result, syntax.file(position).parsed.copiedLines());
+    return move(result);
 }
 
 // Recover written spans only when a delayed check produces a finding.

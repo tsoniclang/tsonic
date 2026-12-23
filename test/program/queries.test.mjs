@@ -1,0 +1,168 @@
+import assert from "node:assert/strict";
+import { before, test } from "node:test";
+import { compileClient } from "./build.mjs";
+
+let api;
+before(async () => { api = await compileClient("test/program/queries.tsonic.ts", { roots: ["src/index.ts"] }); });
+
+function compile(files, roots = ["entry.ts"]) {
+    const project = api.createProject(false);
+    api.limitSource(project, 10, 1000000, 100000, 100);
+    api.limitAnalysis(project, 128, 100000000, 1000);
+    api.limitEvaluation(project, 10000, 128, 100000);
+    for (const [path, text] of Object.entries(files)) api.addModule(project, "app", path, Buffer.from(text));
+    for (const path of roots) api.addRoot(project, "app", path);
+    const result = api.checkSource(project);
+    assert.deepEqual([...result.diagnostics].map(row => [row.code, row.site.line, row.site.column]), []);
+    assert.ok(result.program, JSON.stringify([result.issue, result.limit]));
+    return result.program;
+}
+
+const range = count => Array.from({ length: count }, (_, i) => i);
+const names = program => range(api.instanceCount(program)).map(i => api.instanceText(program, i)).sort();
+// The closed types by their text.
+const types = program => new Map(range(api.typeCount(program)).filter(i => !api.typeOpen(program, i)).map(i => [api.typeText(program, i), i]));
+
+test("an instance has its class and its arguments in its name", () => {
+    const program = compile({ "entry.ts": `
+class Point implements ImplicitlyCopyable { readonly x: int32; constructor(x: int32) { this.x = x; } }
+class Box<T extends ImplicitlyCopyable> {
+    readonly value: T;
+    constructor(value: T) { this.value = value; }
+    count<U extends ImplicitlyCopyable>(other: U): int32 { return 2; }
+}
+function first<T extends ImplicitlyCopyable, N extends comptime<uint32>>(values: T[N], other: T): origins<T, other> { return other; }
+export function run(): int32 {
+    const box = new Box<Point | null>(new Point(1));
+    const values: int32[3] = [1, 2, 3];
+    return box.count<int32>(first<int32, 3>(values, 4));
+}
+` });
+    assert.deepEqual(names(program), ["Box<Point | null>.constructor", "Box<Point | null>.count<int32>", "Point.constructor", "first<int32, 3>", "run"]);
+});
+
+test("types that a signature only names have a layout and a text", () => {
+    const program = compile({ "entry.ts": `
+class Named { readonly n: int32; constructor() { this.n = 1; } }
+interface Seen { show(other: Named): string; }
+export function run(use: (a: Named, b: mut<int32>, c: owned<string>) => int32 | null): int32 { return 1; }
+export function other(value: Seen): string { return "x"; }
+` });
+    assert.deepEqual(range(api.classCount(program)).map(i => api.className(program, i)), ["Named"]);
+    assert.deepEqual(range(api.interfaceCount(program)).map(i => api.interfaceName(program, i)), ["Seen"]);
+    assert.equal(api.classId(program, 0), null);
+    assert.ok(types(program).has("(Named, mut<int32>, owned<string>) => int32 | null"), [...types(program).keys()].join("; "));
+});
+
+test("the text of an array says the outer size first", () => {
+    const program = compile({ "entry.ts": `
+export function run(a: int32[2][3], b: int32[][3], c: int32[2][], d: (int32 | null)[], e: ((n: int32) => int32)[]): int32 { return b[0][1]; }
+` });
+    const known = types(program);
+    for (const text of ["int32[2][3]", "int32[3]", "int32[][3]", "int32[2][]", "int32[]", "(int32 | null)[]", "((int32) => int32)[]"]) {
+        assert.ok(known.has(text), text + " in " + [...known.keys()].join("; "));
+    }
+});
+
+test("the text of a type has a limit", () => {
+    const pairs = "BCDEFGH".split("").map((name, i) => `type ${name} = Pair<${"ABCDEFG"[i]}, ${"ABCDEFG"[i]}>;`).join(" ");
+    const program = compile({ "entry.ts": `
+class Pair<T, U> { readonly a: origins<T, a>; readonly b: origins<U, b>; constructor(a: owned<T>, b: owned<U>) { this.a = move(a); this.b = move(b); } }
+type A = Pair<int32, int32>; ${pairs}
+export function run(value: H): int32 { return 1; }
+` });
+    const longest = Math.max(...[...types(program).keys()].map(text => text.length));
+    assert.ok(longest > 100 && longest < 1000, String(longest));
+});
+
+test("what a type contains", () => {
+    const program = compile({ "entry.ts": `
+class Plain { readonly n: int32; constructor() { this.n = 1; } }
+class View { readonly text: borrow<string, text>; constructor(text: string) { this.text = text; } }
+class Editor { plain: mut<Plain, plain>; constructor(plain: mut<Plain>) { this.plain = plain; } }
+class Outer { readonly view: View | null; constructor(view: owned<View>) { this.view = move(view); } }
+class Around { readonly inner: borrow<Outer, inner>; constructor(inner: Outer) { this.inner = inner; } }
+class Handler { readonly run: (n: int32) => int32; constructor() { this.run = n => n; } }
+interface Shown { show(): string; }
+class Screen { readonly item: Shown | null; constructor() { this.item = null; } }
+class Leaf { next: Tree | null; readonly plain: Plain; constructor() { this.next = null; this.plain = new Plain(); } }
+class Tree { leaf: Shared<Leaf> | null; parent: Weak<Tree> | null; constructor() { this.leaf = null; this.parent = null; } }
+class Holder { readonly tree: Tree; constructor() { this.tree = new Tree(); } }
+class Upward { up: Weak<Upward> | null; constructor() { this.up = null; } }
+export function run(a: Plain, b: View, c: Editor, d: Outer, e: Around, f: Handler, g: Screen, h: Holder, i: Upward): int32 { return 1; }
+` });
+    const known = types(program), rows = api.contents(program);
+    const facts = name => {
+        const type = known.get(name);
+        assert.ok(type !== undefined, name);
+        return ["reads", "changes", "functions", "interfaces"].filter(key => api[key](rows, type));
+    };
+    const all = Object.fromEntries(["Plain", "View", "Editor", "Outer", "Around", "Handler", "Screen", "Tree"].map(name => [name, facts(name)]));
+    assert.deepEqual(all, { Plain: [], View: ["reads"], Editor: ["changes"], Outer: ["reads"], Around: ["reads"], Handler: ["functions"],
+        Screen: ["interfaces"], Tree: [] });
+    const group = name => api.group(rows, known.get(name));
+    assert.notEqual(group("Tree"), null);
+    assert.equal(group("Leaf"), group("Tree"));
+    assert.equal(group("Shared<Leaf>"), group("Tree"));
+    for (const name of ["Plain", "Holder", "Upward", "Weak<Tree>", "View"]) assert.equal(group(name), null, name);
+});
+
+test("a line and a column for each offset", () => {
+    const text = "// é𝒳\r\nexport function run(): int32 {\n    return 1;\n}\n// a\u2028// b";
+    const program = compile({ "entry.ts": text });
+    let line = 0, start = 0;
+    for (let offset = 0; offset <= text.length; offset += 1) {
+        assert.deepEqual([api.line(program, 0, offset), api.column(program, 0, offset)], [line, offset - start], "offset " + offset);
+        if (text[offset] === "\n" || text[offset] === "\u2028") { line += 1; start = offset + 1; }
+    }
+});
+
+test("an entry reaches what it calls, releases, builds and shows, and nothing else", () => {
+    const program = compile({
+        "lib.ts": `
+export class Held { n: int32; constructor() { this.n = 1; } @drop drop(this: mut<Held>): void { this.n = hidden(); } }
+function hidden(): int32 { return 0; }
+export function far(): int32 { return 3; }
+`,
+        "entry.ts": `
+import { far, Held } from "./lib.js";
+interface Shown { show(): int32; }
+class Item implements Shown { constructor() {} show(): int32 { return near(); } unused(): int32 { return 9; } }
+function near(): int32 { return 4; }
+function named(n: int32): int32 { return n; }
+function take(value: Shown): int32 { return value.show(); }
+export function released(): int32 { const held = new Held(); return 1; }
+export function shown(): int32 { return take(new Item()); }
+export function called(): int32 { const f = (n: int32): int32 => n + far(); return f(1); }
+export function value(): int32 { const use: (n: int32) => int32 = named; return use(2); }
+` });
+    const all = range(api.instanceCount(program));
+    const entries = [...api.programEntries(program)].map(row => row.name);
+    const at = name => {
+        const reach = api.reachOf(program, entries.indexOf(name));
+        const list = all.filter(i => api.reaches(reach, i)).map(i => api.instanceText(program, i) + (api.linked(reach, i) ? "*" : ""));
+        return [list.sort(), api.reachedBodies(reach)];
+    };
+    assert.deepEqual(at("released"), [["Held.constructor*", "Held.drop*", "hidden", "released"], 4]);
+    assert.deepEqual(at("shown"), [["Item.constructor", "Item.show", "near", "shown", "take"], 5]);
+    assert.deepEqual(at("called"), [["called", "far*"], 3]);
+    assert.deepEqual(at("value"), [["named", "value"], 2]);
+    assert.equal(api.consistent(program), true);
+});
+
+test("the blocks of nested statements form a tree in the order of the source", () => {
+    const program = compile({ "entry.ts": `
+export function run(n: int32): int32 {
+    let sum: int32 = 0;
+    for (let i: int32 = 0; i < n; i += 1) {
+        try { if (i === 3) continue; while (sum > 10) { if (n > 5) break; sum -= 1; } sum += n > 1 ? 1 : 2; }
+        catch (error) { sum = 7; }
+        finally { if (sum > 3 && n > 2) sum -= 1; else { sum += 1; } }
+    }
+    const f = (x: int32): int32 => { if (x > 1) return x; return 0; };
+    return f(sum);
+}
+` });
+    assert.equal(api.bodyCount(program), 2);
+    assert.equal(api.consistent(program), true);
+});

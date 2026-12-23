@@ -12,16 +12,6 @@
           "accepted": true
         }
       ]
-    },
-    {
-      "rule": "compiler vocabulary must come from its defining library, even with the prelude disabled",
-      "cases": [
-      ]
-    },
-    {
-      "rule": "the default prelude supplies neither collection",
-      "cases": [
-      ]
     }
   ]
 }

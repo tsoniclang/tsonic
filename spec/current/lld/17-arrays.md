@@ -32,7 +32,7 @@ State: agreed with Codex and approved by Jeswin on 2026-12-23. Built: `T[N]` wit
 | Mistake | Report |
 | --- | --- |
 | another number of elements than the type says, or `new T[3]()` for a type without a start | CALL02 at the literal or at `new`, with both numbers |
-| arguments of `new T[3](…)` | CALL02 |
+| arguments after `new T[3]` | CALL02 |
 | an element of another type | BODY02 at the element |
 | `[]` where no type asks for an array | CALL06 at the literal |
 | an element without a value, `[log()]` | SIG01 at the element |

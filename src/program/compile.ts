@@ -14,7 +14,7 @@ import { Evaluations } from "./outcomes.js";
 import { Order } from "./prerequisites.js";
 import { Program, ProgramRows } from "./program.js";
 import { checkRemaining } from "./remaining.js";
-import { sites } from "./sites.js";
+import { lines, sites } from "./sites.js";
 
 // Every value that a declaration needs, and the types of all initializers. False after a finding.
 function declarations(bindings: Bindings, tasks: mut<HeaderTasks>, bodies: mut<Bodies>, constants: mut<Constants>,
@@ -96,5 +96,5 @@ export function compile(bindings: Bindings, roots: Roots, reports: mut<Reports>)
     const locations = sites(bindings.syntax(), rows.modules, reports);
     if (locations === null) return null;
     const types = move(tasks).intoTypes();
-    return new Program(move(types), move(rows), move(locations), start.main);
+    return new Program(move(types), move(rows), move(locations), lines(bindings.syntax()), start.main);
 }

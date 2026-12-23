@@ -86,7 +86,8 @@ runtime closure, permission object, extra call, check or dynamic scope.
   wrapper; the compiler cannot verify arbitrary native claims.
 - An operation without evidence that it is safe is an unsafe operation. Its
   condition names the operation, the library and version, and what the author
-  vouches for, including what the library keeps and returns. A step without a
+  vouches for, including what the library keeps. It covers later calls that the
+  author writes on the returned objects, but no missing fact. A step without a
   place in the source to acknowledge it, such as an automatic release, a
   conversion or a step of a loop, cannot have a condition.
 - An API requiring a precondition of its **caller** must expose it in its

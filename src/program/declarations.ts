@@ -3,7 +3,7 @@ import { IdList } from "../base/id-list.js";
 import { Call, type OpenTarget } from "../core/call.js";
 import type { OperationRow } from "../core/operation.js";
 import type { Body } from "../core/body.js";
-import { type BodyForm, Closure, Instance, ordinaryForm, sequenceForm, taskForm } from "../core/function.js";
+import { Application, type BodyForm, Closure, Instance, ordinaryForm, sequenceForm, taskForm } from "../core/function.js";
 import { Origin, roleWritten } from "../core/origin.js";
 import { CallSignature, Definition, Input } from "../core/signature.js";
 import type { Verified } from "../core/verified.js";
@@ -16,7 +16,7 @@ import type { ModuleKey } from "../source/project.js";
 import { Routine } from "../syntax/declaration.js";
 import type { NodeId } from "../syntax/node.js";
 import { kindTask } from "../types/domains.js";
-import { PassingMode, type TypeId } from "../types/type-rows.js";
+import { PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { declaredOwner, type Selected } from "../typing/targets.js";
 import { External } from "./boundary.js";
 import type { ProgramRows } from "./program.js";
@@ -61,7 +61,11 @@ export function publish(bindings: Bindings, headers: Headers, target: Selected, 
     const source = definition(bindings, target.declaration);
     const form = formOf(bindings, target.declaration);
     const contract = signature(headers, target.header.signature, code.body, form, rows);
-    rows.instances.append(new Instance(source, form, contract, move(code)));
+    let actuals = new IdList<TypeRow>();
+    const types = headers.types();
+    for (let slot: uint32 = 0; slot < target.actuals.count; slot += 1) actuals.append(types.argument(target.actuals, slot));
+    const application = new Application(target.owner, rows.pool.run(actuals));
+    rows.instances.append(new Instance(source, application, form, contract, move(code)));
 }
 
 // The captures are not inputs of the signature. They belong to the value.
