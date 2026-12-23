@@ -115,7 +115,7 @@ const layers = new Map<string, string[]>([
     ["verify", ["platform", "base", "source", "diagnostics", "syntax", "names", "types", "core", "flow", "verify"]],
     ["instances", ["platform", "base", "source", "types", "core", "diagnostics", "instances"]],
     ["program", ["platform", "base", "source", "syntax", "names", "types", "signatures", "typing", "core", "lowering", "verify", "instances", "evaluate", "diagnostics", "program"]],
-    ["public", ["platform", "base", "source", "diagnostics", "program", "public"]],
+    ["public", ["platform", "base", "source", "diagnostics", "program", "project", "public"]],
     ["index.ts", ["platform", "source", "diagnostics", "program", "project", "public"]],
 ]);
 

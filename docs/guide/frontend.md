@@ -183,7 +183,7 @@ Lines and columns begin at 0. `start` and `end` are positions in the text in uni
 
 ### Issues
 
-`code` is one of `IN01` to `IN09`, `field` names what is wrong, and `instance`, `module` and `path` say for which module, if it is about one. Only the first problem is reported.
+`code` is one of `IN01` to `IN10`, `field` names what is wrong, and `instance`, `module` and `path` say for which module, if it is about one. Only the first problem is reported.
 
 An error in the calling program is no issue. `addOperation` without a contract before it, or a missing argument, throws.
 

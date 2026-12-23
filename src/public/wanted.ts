@@ -1,5 +1,6 @@
 import { move, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
+import type { CollectingState } from "../platform/vocabulary.js";
 import type { Wanted as Collected, WantedModule } from "../project/wanted.js";
 
 function copied(names: List<string>): List<string> {
@@ -30,7 +31,7 @@ export class WantedRow {
 }
 
 export class Wanted {
-    readonly state: string;
+    readonly state: CollectingState;
     readonly rows: List<WantedRow>;
 
     constructor(wanted: Collected) {

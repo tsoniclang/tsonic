@@ -274,15 +274,15 @@ For .NET the `.csproj` in the root is a library with the C# files and the packag
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| project/project (not written yet) | the project of a caller: its rows and the state of collecting | checking a row |
-| project/collection (not written yet) | the stage: admission, closure, state, the outcome that it ends with | the names of a request |
-| project/wanted (not written yet) | requests: modules that are missing, with the names used; spelled members | finding them |
-| names/namespaces (not written yet) | `import * as`: names behind a point | a value for a module |
+| project/project | the project of a caller: its rows and the state of collecting | checking a row |
+| project/collection | the stage: admission, closure, state, the outcome that it ends with | the names of a request |
+| project/wanted | requests: modules that are missing, with the names used; spelled members | finding them |
+| names/namespaces | `import * as`: names behind a point | a value for a module |
 | signatures/form (not written yet) | compares a file of a target with its form | choosing the file |
 
 In the tree `n.File` in the place of a type or after `new` is one name with a point, because nothing else can stand there. `n.read` in an expression stays a member, because a local `n` can hide the module. `names` decides and records at the member which declaration it denotes. The later stages ask one function of `Bindings` whether a node is a name, and do not look at the form.
 
-These files that exist change: `names/relative` takes paths with both endings and without one. `project/input` admits rows in several steps, and `source/catalog` finds a module by its key without a sorted list. `names/paths` has an index for paths, library names and answers. `names/closure` can go on after new modules.
+These files that exist change: `names/relative` takes paths with both endings and without one. `project/input` admits rows in several steps, and `source/catalog` finds a module by its key without a sorted list. `names/paths` has an address for each path and library name, with its answer. `names/discovery` is new and does the work that `names/closure` did: it can go on after new modules. `names/closure` holds only its result.
 
 `ExternalSite` and every key of an external declaration contain the package. Today they contain only the module, and two packages with a module of the same name get each other's functions.
 

@@ -15,6 +15,7 @@ File names are relative to `src` and omit `.ts`.
 | public/diagnostic | `DiagnosticRow`, `SiteRow` | choosing or sorting findings |
 | public/limit | `LimitRow`, `TrailRow` | charging |
 | public/program | `ModuleRow`, `EntryRow` | anything else about a program |
+| public/wanted | `Wanted`, `WantedRow` | collecting |
 
 `index.ts` holds all functions that JavaScript can call. Their inputs and results are numbers, texts, truth values, bytes, and objects of the functions before.
 
@@ -31,7 +32,6 @@ An object of the interface is an ordinary class with readonly fields. No object 
 
 | Wrong | Reported |
 | --- | --- |
-| no project: `null` | IN01 `project` |
 | no limits, or one group missing | IN01 `limits` or `evaluation`. A project starts without limits. |
 | no root, or more than one for an application | IN01 `root` |
 | a flag that is not a truth value, a number that is not a `uint32`, a text that is empty, a list that is not bytes | the code and the field of the wrong input |
@@ -40,21 +40,23 @@ An object of the interface is an ordinary class with readonly fields. No object 
 A number from outside is checked once, in `project/input` and `project/contracts`, before anything uses it. These are the ten limits and the position of an operation. The functions of the platform return only numbers that fit their declared type. So no other file asks whether a `uint32` is one ([high-level design](../HLD.md), code rule 4). A test of a range stays where the type does not give it, such as a position below the length of a list.
 
 **Differences from 0.2.0.** The cases stay in the inventory of the comparison and are marked as intended:
-1. An object that no function of `index.ts` returned is outside the contract. A copy with the same fields, such as `{ ...project }`, is the same data and gives the same result. 0.2.0 reports IN01. Absence is `null`. A missing argument, `undefined`, or an object without these fields is an error in the calling program, and JavaScript throws a `TypeError`. `host.d.ts` does not accept it. 0.2.0 reports IN01 here as well.
+1. An object that no function of `index.ts` returned is outside the contract. A copy with the same fields, such as `{ ...project }`, is the same data and gives the same result. 0.2.0 reports IN01. A missing project, `null` or an object without these fields is an error in the calling program, and JavaScript throws a `TypeError`. `host.d.ts` does not accept it. 0.2.0 reports IN01 here as well.
 2. A row that is not a row (IN03 `row`), and an object of another kind as key or mapping, cannot be written, because the functions take texts.
 
 ## 3. Input
 
-    export class SourceProject {
+    export class ProjectInput {
         readonly application: boolean;
         readonly prelude: boolean;
         limits: InputLimits;
         inputs: List<SourceInput>;
         roots: List<ModuleKey>;
         mappings: List<Route>;
+        restrictions: List<ModuleKey>;   // modules for this target only
+        refusals: List<Refusal>;         // answerMissing and answerUnknown
     }
 
-The lists grow while the caller describes the project. `checkSource` only reads them.
+The lists grow while the caller describes the project. `SourceProject` holds them together with the state of collecting ([part 13](13-modules.md), section 7). Each question and the check read the rows that were added since the last time.
 
 | Class | Fields |
 | --- | --- |
@@ -92,7 +94,7 @@ Bytes are viewed, not copied, until admission decodes them. A caller must not ch
 
 ## 4. Result
 
-`checkProject(project): Outcome` in `project/check` runs the compiler (LLD 02). `checkSource(project: SourceProject | null): Check` calls it and makes rows. The rows contain only texts, numbers, truth values, null and lists of rows. A caller reads fields and needs no function for each of them.
+`checkProject(project): Outcome` in `project/check` runs the compiler (LLD 02). `checkSource(project: mut<SourceProject>): Check` calls it and makes rows. The rows contain only texts, numbers, truth values, null and lists of rows. A caller reads fields and needs no function for each of them.
 
     export class Check {
         readonly program: Program | null;
@@ -106,7 +108,7 @@ Exactly one of the four is present, where present means not empty for `diagnosti
 | Row | Fields |
 | --- | --- |
 | `IssueRow` | code, field, instance or null, module or null, path or null |
-| `DiagnosticRow` | code, site, spelling or null, production or null, expected, actual (each text, number or null), related: `List<SiteRow>` |
+| `DiagnosticRow` | code, site, spelling or null, production or null, expected, actual (each text, number or null), reason: the text of the caller for LINK07 and LINK10, or null, related: `List<SiteRow>` |
 | `SiteRow` | instance, module, path, line, column, start, end |
 | `LimitRow` | kind, dimension, used, requested, ceiling, operation, trail: `List<TrailRow>`. `requested` can be larger than a `uint32`. |
 | `TrailRow` | instance, module, start, end, each or null. The first one is the place where the limit was reached, the next ones are the requests that led there. |
@@ -175,7 +177,7 @@ The functions with which a caller answers the collecting stage and describes a l
     answerUnknown(project, instance, specifier, reason)
 
 - **Key.** A path is wanted once for its package and its logical path. So `"./x"` in two folders is two rows, and `"./x"` and `"../a/x.ts"` for the same file are one. A library name is wanted once for its package and its text.
-- **Answer.** A row is there until it is answered, by `addModule` for a path, by `mapModule` for a library name, by `answerMissing` (LINK01) or by `answerUnknown` (LINK07). An answer is final. A second one is IN10.
+- **Answer.** A row is there until it is answered, by `addModule` for a path, by `mapModule` for a library name, by `answerMissing` (LINK01) or by `answerUnknown` (LINK07). An answer is final: after the next question a second one is IN10. Two modules for one address without a question between them are two owners (LINK02).
 - **State.** `open`: rows are left. `complete`: nothing is left and nothing has failed so far. `stopped`: a source has a finding, an input is wrong or a limit is reached. There are no rows then, and `checkSource` gives the findings. So an empty list alone never means that all is well.
 - **Independent of the number of calls.** Each file is parsed once, and its work is counted once. The findings and the limits of a project do not depend on how often the caller has asked.
 - `checkSource` on an open project reports the open rows as LINK01 or LINK07. If a source has a finding, it reports that and not the open rows. `checkSource` ends the project; it cannot be used again.

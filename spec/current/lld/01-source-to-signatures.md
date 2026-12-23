@@ -8,7 +8,7 @@ A project can contain files that no root reaches. Check the inventory first. The
 
 | Operation | Input | Result |
 | --- | --- | --- |
-| Admission | Source records, roots, package routes, provider contracts and limits | An `AdmittedProject`, an input issue or the first refusal |
+| Admission | Source records, roots, package routes, provider contracts and limits | The admitted rows (`Admitted`), an input issue or the first refusal |
 | `Closure.discover` | Admitted project, selected roots, module paths and reports | Ordered `Syntax` and the edges in the closure, or refusal |
 | `parseModule` | One owned `UnitSource` and reports | A `ParsedFile` with its cursor and completeness bit, or refusal |
 | `bindProject` | Owned syntax, closure, prelude selection and reports | `Bindings` with declarations, scopes, links and resolved references |
@@ -24,7 +24,7 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | File | Data and work | Excludes |
 | --- | --- | --- |
 | project/input-data | Guarded source, root, mapping and project records at the host boundary | trusting unvalidated fields |
-| project/input | `admit(SourceProject, mut Problems)` validates inventory, debits bytes, decodes, snapshots and builds `AdmittedProject` | following imports |
+| project/input | `admitLimits` checks what is known before the first module. `Admitted.admit` reads the new rows of the caller: it checks them, charges bytes, decodes, and fills the catalog, the paths and the answers | following imports |
 | project/contracts | Validate module and operation identity, effects and parameter records, returning ordered external rules | signature compatibility |
 
 ## 2. Base and source
@@ -45,7 +45,7 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | base/digits | Digit and radix recognition | choosing a numeric type |
 | base/stack | Mutable access to the last element | owning the stack |
 | source/project | `ModuleKey(instance, module)`, paths, `UnitSource(identity, key, paths, text, contracts)` | module lookup |
-| source/catalog | Key arena, transferable unit table, roots, routes and limits | parsing unreachable files |
+| source/catalog | Modules in the order in which they came, found by their key; transferable units; which modules are for one target only | parsing unreachable files |
 | source/span | Module key and half-open UTF-16 interval, comparison | line lookup |
 | source/cursor | Byte and UTF-16 offsets and line starts. Restore all three from a mark | token classification |
 | source/position | `Position(line, column)` or `BeyondScan(limit)` | rescanning missing text |
@@ -146,12 +146,12 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 
 | File | Data and work | Excludes |
 | --- | --- | --- |
-| names/modules | Select roots and look up a composite module key | parsing |
-| names/paths | Sorted source and package directories, route lookup and ambiguity | filesystem probing |
+| names/paths | An address for each path and library name, its answer, and what a missing answer reports | filesystem probing |
 | names/relative | Logical segments and relative source suffix | crossing a package root |
 | names/standard | Recognize the standard module specifiers and their vocabulary | type interning |
 | names/core | Index standard declarations by module, namespace and spelling | inferring a standard operation from a user name |
-| names/closure | Work queue, reached files and edges to a source file or standard module | recursive discovery |
+| names/discovery | Reached modules, parsed files, their requests, and the order of the files at the end | reading rows of the caller |
+| names/closure | The file behind each import | finding it |
 | names/components | Iterative visit, low links, component order and limits | resolving symbols |
 | names/declaration | Declaration and scope rows, ids and declaration lists | type information |
 | names/symbol | Closed type and value targets, families and static input alternatives | candidate choice |

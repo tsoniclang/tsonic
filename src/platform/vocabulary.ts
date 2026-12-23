@@ -2,6 +2,7 @@
 export type ActualText = string;
 export type AnnotationUse = string;
 export type ArithmeticPolicy = string;
+export type CollectingState = string;
 export type ConversionRule = string;
 export type Dimension = string;
 export type EnvelopeField = string;

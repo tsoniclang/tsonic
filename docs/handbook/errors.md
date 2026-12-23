@@ -19,6 +19,7 @@ The files and options given to the compiler.
 | `IN07` | A library root was supplied more than once. |
 | `IN08` | Check the module mapping, its package and its destination. |
 | `IN09` | The external contract does not match this source input. |
+| `IN10` | This was added or answered after its time. |
 
 ## Syntax
 
@@ -58,6 +59,8 @@ See [modules and programs](modules.md).
 | `LINK04` | Following this re-export leads back to the same binding. |
 | `LINK05` | The requested type-only binding supplies only a value. |
 | `LINK06` | Import the value before using it at runtime. |
+| `LINK07` | No installed library and no library of the target has this name. |
+| `LINK09` | This module exists for one target only, and a module for all targets imports it. |
 | `ENTRY01` | Export a main function from the application root. |
 | `ENTRY02` | The application entry must return void. |
 | `ENTRY03` | The application entry cannot take parameters. |
