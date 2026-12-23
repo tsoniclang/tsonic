@@ -171,7 +171,6 @@ A full expression that owns temporaries has a `Scope` of its own.
 | `when` | Meaning |
 | --- | --- |
 | `always` | the owner is there |
-| `ByArm(place, arms)` | it is there if one of these arms is active |
 | `ByFlag(flag)` | a `Flag` decides. See below. |
 
 `plain` is true if the release does nothing except to give the storage back. A target with a garbage collector skips it. A value of an implicitly copyable type has no release at all: it owns nothing, and its storage is that of the slot.

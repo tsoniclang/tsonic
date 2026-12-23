@@ -2,30 +2,18 @@ import { codeOf } from "./frame.js";
 import type { Body } from "../core/body.js";
 import type { ClosureKey, InstanceId } from "../core/key.js";
 import { ArmPart, type CleanupPart, ElementsPart, FieldPart } from "../core/layout.js";
-import { ByArm, ByFlag, Either, type Release, type ReleaseListId, type ReleaseStep } from "../core/release.js";
-import type { Verified } from "../core/verified.js";
+import { ByFlag, Either, type ReleaseListId, type ReleaseStep } from "../core/release.js";
 import { Id } from "../base/id.js";
 import { type borrow, Error, is, type mut, type uint32 } from "../platform/core.js";
 import { InterfaceType, Signature, type TypeId } from "../types/type-rows.js";
 import type { Account } from "./account.js";
 import { Captures, Departure, Discarding, Draining, Elements, Selected } from "./activity.js";
 import { hook } from "./call.js";
-import { armAt, owned, resolve } from "./location.js";
+import { owned, resolve } from "./location.js";
 import type { Machine } from "./machine.js";
 import { NeededInstance } from "./outcome.js";
 import type { Source } from "./source.js";
 import { type Cell, CellPlace, emptied, FunctionValue, ObjectMark, ShownValue } from "./value.js";
-
-function applies(machine: Machine, source: Source, code: Verified, release: Release): boolean {
-    const when = release.when;
-    if (is<ByFlag>(when)) return machine.isSet(when.flag);
-    if (!is<ByArm>(when)) return true;
-    const arm = armAt(machine, source, resolve(machine, source, code, when.place));
-    for (let position: uint32 = 0; position < when.arms.count; position += 1) {
-        if (code.facts.pool.at(when.arms, position).same(arm)) return true;
-    }
-    return false;
-}
 
 // The next step of a list. A value that it releases goes on top of the list.
 export function release(machine: mut<Machine>, source: Source, account: mut<Account>, draining: Draining,
@@ -40,8 +28,8 @@ export function release(machine: mut<Machine>, source: Source, account: mut<Acco
         machine.push(new Draining(own, new Selected(), null));
         return;
     }
-    if (step.plain || !applies(machine, source, code, step)) return;
     const when = step.when;
+    if (step.plain || (is<ByFlag>(when) && !machine.isSet(when.flag))) return;
     // The scope of the flag can still be open, and then the flag is read again.
     if (is<ByFlag>(when) && is<Departure>(draining.then)) machine.clear(when.flag);
     const place = owned(resolve(machine, source, code, step.place));

@@ -94,23 +94,6 @@ test("the last element of an array is released first, and an element that was ne
     }), [19, 18, 17, 3, 2, 1]);
 });
 
-test("a release by arm names one arm or several", () => {
-    for (const [index, held] of ["owner", "other", "absence"].entries()) for (const named of [["owner"], ["other"], ["owner", "other"], ["other", "owner"], ["absence"]]) {
-        const program = new Program(), log = new Log(program), other = program.record("Second", { number: program.int32, log: [log.type, "change"] });
-        program.cleanup(other, [], log.closes(other));
-        const arms = { owner: log.owner, other, absence: program.absence }, maybe = program.union(...Object.values(arms));
-        program.cleanup(maybe, [["arm", log.owner], ["arm", other]]);
-        const events = log.events((code, place) => {
-            const it = code.local(maybe), value = held === "absence" ? { constant: program.absent() } : null;
-            released(code, () => {
-                code.write([it], code.widen(code.temporary(maybe), arms[held], value ?? log.make(code, place, index + 1, arms[held])));
-                log.note(code, place, 9);
-            }, () => [{ place: [it], type: maybe, arm: [[it], ...named.map(name => arms[name])] }]);
-        });
-        assert.deepEqual(events, held !== "absence" && named.includes(held) ? [9, index + 1] : [9], held + " " + named);
-    }
-});
-
 test("an object without a hook inside an interface value is gone after the release", () => {
     const program = new Program(), log = new Log(program), seen = program.view(), plain = program.record("Plain", { x: program.int32 }), delivery = program.delivery(plain, seen, []);
     assert.deepEqual(log.events((code, place) => {
@@ -147,7 +130,7 @@ test("a function value releases what it owns, the last capture first, and an int
     }), [4, 2, 1, 3]);
 });
 
-test("a release by arm, by flag and in one of two orders", () => {
+test("a release by flag and in one of two orders", () => {
     for (const yes of [true, false]) {
         const program = new Program(), log = new Log(program), { absence } = program, maybe = program.union(log.owner, absence);
         program.cleanup(maybe, [["arm", log.owner]]);
@@ -170,8 +153,8 @@ test("a release by arm, by flag and in one of two orders", () => {
             }, () => [
                 { flag: 0, first: [{ place: [second], type: log.owner }, { place: [first], type: log.owner }], second: [{ place: [first], type: log.owner }, { place: [second], type: log.owner }] },
                 { place: [third], type: log.owner, flag: 0 },
-                { place: [it, arm(log.owner)], type: log.owner, arm: [[it], log.owner] },
-            ], () => ({ flags: [{ set: [[choose, "yes"]], clear: [[choose, "no"]] }] }));
+                { place: [it, arm(log.owner)], type: log.owner, flag: 1 },
+            ], () => ({ flags: [0, 1].map(() => ({ set: [[choose, "yes"]], clear: [[choose, "no"]] })) }));
         }), yes ? [2, 1, 3, 9] : [1, 2], String(yes));
     }
 });

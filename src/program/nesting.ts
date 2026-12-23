@@ -7,7 +7,7 @@ import { Await, Choose, Loop, Protect, Scope, Yield } from "../core/control.js";
 import type { ScopeId } from "../core/marks.js";
 import type { Operation, OperationId, OperationRow } from "../core/operation.js";
 import { ElementStep, type PlaceId } from "../core/place.js";
-import { ByArm, type Continuation, type LivePlace, Release, type ReleaseList, type ReleaseStep } from "../core/release.js";
+import { type Continuation, type LivePlace, Release, type ReleaseList, type ReleaseStep } from "../core/release.js";
 import { type Slot, type SlotId, SlotUse, temporarySlot } from "../core/slot.js";
 import { Borrow, Pin, Unpin, Write } from "../core/transfer.js";
 import type { Facts, Verified } from "../core/verified.js";
@@ -85,8 +85,6 @@ class SlotAccess {
             const step = facts.releases.at(new Id<ReleaseStep>(row));
             if (!is<Release>(step) || step.plain) continue;
             this.keep(body, step.place);
-            const when = step.when;
-            if (is<ByArm>(when)) this.keep(body, when.place);
         }
         for (let row: uint32 = 0; row < facts.live.count(); row += 1) this.keep(body, facts.live.at(new Id<LivePlace>(row)).place);
         for (let row: uint32 = 0; row < facts.continuations.count(); row += 1) {

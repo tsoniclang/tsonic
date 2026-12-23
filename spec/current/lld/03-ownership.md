@@ -132,7 +132,7 @@ The result slot that a `ReturnExit` names has no release on this edge: the calle
 | `Maybe` | `Release` with `ByFlag` |
 | `Empty` | none |
 
-A type that must be finished has no release. If such a slot is `Full` or `Maybe` on an edge out of its scope, or before a write, this is FINISH02 at the operation of the edge, with the declaration of the slot. Part 4 adds the arms of a union: an arm that is known to be empty owes nothing, and `ByArm` can replace a flag.
+A type that must be finished has no release. If such a slot is `Full` or `Maybe` on an edge out of its scope, or before a write, this is FINISH02 at the operation of the edge, with the declaration of the slot. Part 4 adds the arms of a union: an arm that is known to be empty owes nothing.
 
 **Only what has changed.** A scope with many owners can have many exits, and most owners have the same state on all of them. `verify/standing` keeps for each scope the owners that contribute something, with the list from each one to the end of the scope. For an edge out of the scope:
 
@@ -286,7 +286,7 @@ Most slots have a type without loans, and nothing refers to them. An operation t
 
 A borrow gives its result the regions it has reached, with the used cells. A copy or a move of a value gives each position of the result the fact of the same position of the source. A move empties the source. If a choice asks which arm a temporary holds, the temporary has no loans in an arm in which the remaining arms of the union have none: in `maybe(log) ?? new M(log)` the right side runs only if the first value is null, so its release reads no loan and `log` is free. `Rule.enter(facts, choice, taken)` starts an arm. A named slot keeps its loans until it is written or moved, as in 0.2.0. A `Widen`, an array, a closure and an interface value put all loans of their inputs into one cell.
 
-A loan also knows which arms its place has: the arm, if the place ends in an `ArmStep`, or else the `view` of its `Borrow`, if that has fewer arms than the stored type. The place cannot change while the loan can be used, so the view stays true as long as it matters. If an arm is reached through such loans, or lent with a view of its own, a place whose view has none of these arms is left out: it holds nothing there that could be lent. The new loan then needs no loan on the way to it. It has an entry for each place that it can refer to, so a change of one of these places breaks it, and a change of the place that was left out does not concern it.
+A loan also knows which arms its place has: the arm, if the place ends in an `ArmStep`, or else the `view` of its `Borrow`, if that has fewer arms than the stored type. The place cannot change while the loan can be used, so the view stays true as long as it matters. If an arm is reached through such loans, or lent with a view of its own, a place whose view has none of these arms is left out: it holds nothing there that could be lent. The new loan then needs no loan on the way to it, because the new loan has an entry of its own for everything it can refer to. So a change of the place that was left out does not concern it. A change beside its own place does not either, although that breaks the loan of the whole union.
 
     if (x === null) pair((flag ? x : other) ?? 0, x);     // the first input refers to `other` or to 0, and `x` can change
     if (x === null) whole(flag ? x : other, x);           // ACCESS03, the first input can refer to the whole union

@@ -4,7 +4,7 @@ import { Edge, type EdgeWay, wayClosed, wayCompleted, wayFailed, wayLeft, wayNo,
 import { ScopeMark } from "../../src/core/marks.js";
 import { OperationRow } from "../../src/core/operation.js";
 import { localSlot } from "../../src/core/slot.js";
-import { always, ByArm, ByFlag, Either, Flag, FlagChange, Release, ReleaseList, type ReleaseListId, type ReleaseStep, ScopeExit } from "../../src/core/release.js";
+import { always, ByFlag, Either, Flag, FlagChange, Release, ReleaseList, type ReleaseListId, type ReleaseStep, ScopeExit } from "../../src/core/release.js";
 import type { mut, uint32 } from "../../src/platform/core.js";
 import { placeAt, slotAt, typeAt } from "./builder.tsonic.js";
 import { addSlot, type Draft } from "./bodies.tsonic.js";
@@ -36,14 +36,8 @@ export function operationCount(draft: Draft): uint32 { return draft.code.operati
 export function lastOperation(draft: Draft): uint32 { return draft.code.operations.count() - 1; }
 
 export function listAt(number: uint32): ReleaseListId | null { return number === 0 ? null : new Id<ReleaseList>(number - 1); }
-// `flag` is one more than a flag, or zero. An arm is one more than a type, and `union` the place that has it.
-// The arms were given to `testedArm`. Without them `union` is not used.
-export function release(draft: mut<Draft>, source: uint32, type: uint32, flag: uint32, union: uint32): uint32 {
-    if (draft.arms.count() !== 0) {
-        const run = draft.facts.pool.run(draft.arms);
-        draft.arms.clear();
-        return draft.facts.releases.add(new Release(placeAt(source), typeAt(type), new ByArm(placeAt(union), run), false)).position;
-    }
+// `flag` is one more than a flag, or zero.
+export function release(draft: mut<Draft>, source: uint32, type: uint32, flag: uint32): uint32 {
     if (flag !== 0) return draft.facts.releases.add(new Release(placeAt(source), typeAt(type), new ByFlag(new Id<Flag>(flag - 1)), false)).position;
     return draft.facts.releases.add(new Release(placeAt(source), typeAt(type), always, false)).position;
 }
