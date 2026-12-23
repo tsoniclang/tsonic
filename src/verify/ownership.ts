@@ -457,7 +457,10 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         if (this.records.scopes.builds) return true;
         const subject = this.records.subjects.slot(slot);
         if (!present(stateOf(this.records.subjects, held, subject))) return true;
+        const kept = this.records.recording;
+        if (this.unfounded(held, edge)) this.records.recording = kept.withoutFindings();
         const own = abandoning(this.records, subject, edge);
+        this.records.recording = kept;
         this.abandoned = this.records.lists.append(this.abandoned, own);
         setState(this.records.subjects, held, subject, empty());
         settle(this.records.subjects, held, subject);
