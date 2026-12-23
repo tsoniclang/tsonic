@@ -6,7 +6,7 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { spelling } from "../names/declaration.js";
 import { Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
-import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
+import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
 import { FieldValue, type RecordLiteral } from "../syntax/expression.js";
 import type { NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";

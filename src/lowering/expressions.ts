@@ -108,6 +108,14 @@ class Expressions {
         return false;
     }
 
+    private fields(this: mut<Expressions>, rows: TypedRows, literal: RecordValue): void {
+        for (let i = literal.count; i > 0; i -= 1) {
+            const part = rows.part(literal, i - 1);
+            this.push(new ConvertInput(part.value, part.type, ownedPassing));
+            this.push(new Visit(part.value, ownedPassing));
+        }
+    }
+
     private visit(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, visit: Visit): void {
         const row = rows.expressions.at(visit.id);
         if (!frame.admit(row.node)) return;
@@ -146,13 +154,8 @@ class Expressions {
                 this.push(new ConvertInput(id, op.element, ownedPassing));
                 this.push(new Visit(id, ownedPassing));
             }
-        } else if (is<RecordValue>(op)) {
-            for (let i = op.count; i > 0; i -= 1) {
-                const part = rows.part(op, i - 1);
-                this.push(new ConvertInput(part.value, part.type, ownedPassing));
-                this.push(new Visit(part.value, ownedPassing));
-            }
-        } else if (is<Joining>(op)) {
+        } else if (is<RecordValue>(op)) this.fields(rows, op);
+        else if (is<Joining>(op)) {
             const parts = partsOf(rows, visit.id);
             for (let i = parts.count(); i > 0; i -= 1) this.push(new Visit(parts.at(i - 1), ownedPassing));
         } else if (is<IndexFrom>(op)) this.push(new Visit(op.conversion.operand, ownedPassing));

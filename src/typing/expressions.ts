@@ -79,13 +79,14 @@ export class Rights implements ImplicitlyCopyable {
     }
 }
 
+// The field of a class or a record. A record declares nothing, so its field has only the position.
 export class Projection implements ImplicitlyCopyable {
     readonly base: ExpressionId;
-    readonly field: DeclarationId;
+    readonly field: DeclarationId | null;
     readonly position: uint32;
     readonly rights: Rights;
 
-    constructor(base: ExpressionId, field: DeclarationId, position: uint32, rights: Rights) {
+    constructor(base: ExpressionId, field: DeclarationId | null, position: uint32, rights: Rights) {
         this.base = base;
         this.field = field;
         this.position = position;
