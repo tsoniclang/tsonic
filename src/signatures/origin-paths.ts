@@ -17,7 +17,6 @@ import type { Reports } from "../diagnostics/reports.js";
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { editLast } from "../base/stack.js";
-import type { Syntax } from "../syntax/tree.js";
 
 class Arguments implements ImplicitlyCopyable {
     readonly owner: DeclarationId;
@@ -90,7 +89,8 @@ class Traversal {
 
     // Only a closed declaration with no contributed path can be skipped
     // at a sibling. An opaque merge still counts as a contribution.
-    close(this: mut<Traversal>, depth: uint32, syntax: Syntax, bindings: Bindings, empty: mut<PairIndex | null>): void {
+    close(this: mut<Traversal>, depth: uint32, bindings: Bindings, empty: mut<PairIndex | null>): void {
+        const syntax = bindings.syntax();
         if (empty === null || this.scopes === null) return;
         while (this.scopeCount > depth) {
             this.scopeCount -= 1;
@@ -104,14 +104,14 @@ class Traversal {
         }
     }
 
-    next(this: mut<Traversal>, syntax: Syntax, bindings: Bindings, empty: mut<PairIndex | null>): Cursor {
+    next(this: mut<Traversal>, bindings: Bindings, empty: mut<PairIndex | null>): Cursor {
         const cursor = popRow(this.pending);
         if (this.fields !== null) this.fields.truncate(cursor.depth.fields);
         if (cursor.field !== null) {
             if (this.fields === null) this.fields = new IdList<Declaration>();
             this.fields.append(cursor.field);
         }
-        this.close(cursor.depth.scopes, syntax, bindings, empty);
+        this.close(cursor.depth.scopes, bindings, empty);
         this.scopeCount = cursor.depth.scopes;
         return cursor;
     }
@@ -264,7 +264,7 @@ function collectPaths(request: PathRequest, empty: mut<PairIndex | null>, report
     const site = syntax.span(annotation);
     while (walk.more()) {
         if (!reports.admitWork(chargeHeaders, 1, site)) return null;
-        const cursor = walk.next(syntax, bindings, empty);
+        const cursor = walk.next(bindings, empty);
         const node = cursor.node;
         const kind = syntax.production(node);
         const actuals = cursor.actuals;
@@ -293,7 +293,7 @@ function collectPaths(request: PathRequest, empty: mut<PairIndex | null>, report
         const shape = cursor.opaque ? commonOrigin : leaf.extent;
         appendRow(result, new LoanPath(move(fields), leaf.access, shape, shape.subtree() ? leaf.slot : null));
     }
-    walk.close(0, syntax, bindings, empty);
+    walk.close(0, bindings, empty);
     return move(result);
 }
 

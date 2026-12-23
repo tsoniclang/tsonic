@@ -137,7 +137,7 @@ export class Preparation {
         const start = written.root.position;
         const end = written.end;
         const role = written.role;
-        if (role !== null && role.local()) this.annotations.loans.authorize(syntax, bindings, written.root, false);
+        if (role !== null && role.local()) this.annotations.loans.authorize(bindings, written.root, false);
         for (let index = start; index < end; index += 1) {
             const input = new Id<Node>(index);
             if (bindings.originTerm(input)) continue;
@@ -145,9 +145,9 @@ export class Preparation {
             if (role !== null && (is<Identifier>(form) && form.role.same(typeNameRole)) && bindings.staticInput(input) !== null) {
                 inputs.append(input);
             } else if (is<Parameter>(form)) {
-                this.annotations.authorize(syntax, bindings, input);
+                this.annotations.authorize(bindings, input);
             } else if (is<FunctionType>(form)) {
-                this.annotations.loans.authorize(syntax, bindings, form.result.of(input), true);
+                this.annotations.loans.authorize(bindings, form.result.of(input), true);
             } else if (is<TypeApplication>(form)) {
                 const family = bindings.sourceType(form.head.of(input));
                 if (is<DeclaredType>(family)

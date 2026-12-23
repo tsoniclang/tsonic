@@ -16,7 +16,6 @@ import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } fr
 import { editLast } from "../base/stack.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
-import type { Syntax } from "../syntax/tree.js";
 import { Substitutions } from "../types/substitution.js";
 
 import type { Types } from "../types/formation.js";
@@ -93,7 +92,8 @@ class Frame {
         return true;
     }
 
-    take(this: mut<Frame>, syntax: Syntax, bindings: Bindings, annotations: Annotations, schema: Schema): Projection | null {
+    take(this: mut<Frame>, bindings: Bindings, annotations: Annotations, schema: Schema): Projection | null {
+        const syntax = bindings.syntax();
         if (rowCount(this.pending) !== 0) return popRow(this.pending);
         while (this.next < bindings.count() && syntax.belongsTo(this.next, schema.owner.position)) {
             const field = bindings.declarationAt(this.next);
@@ -164,8 +164,9 @@ export class Storage {
         return new SchemaId(next);
     }
 
-    declare(this: mut<Storage>, syntax: Syntax, bindings: Bindings, types: mut<Types>, annotations: Annotations,
+    declare(this: mut<Storage>, bindings: Bindings, types: mut<Types>, annotations: Annotations,
         reports: mut<Reports>): boolean {
+        const syntax = bindings.syntax();
         for (let index: uint32 = 0; index < bindings.count(); index += 1) {
             const definition = syntax.definition(index);
             const declaration = syntax.production(definition);
@@ -174,7 +175,7 @@ export class Storage {
             if (instance === null) throw new Error("Missing class type");
             if (!this.check(bindings, types, annotations, instance, reports)) return false;
         }
-        return this.close(syntax, bindings, types, annotations, reports);
+        return this.close(bindings, types, annotations, reports);
     }
 
     // Start with the checked inventory. Follow only inline components of
@@ -229,7 +230,7 @@ export class Storage {
         return true;
     }
 
-    close(this: mut<Storage>, syntax: Syntax, bindings: Bindings, types: mut<Types>, annotations: Annotations,
+    close(this: mut<Storage>, bindings: Bindings, types: mut<Types>, annotations: Annotations,
         reports: mut<Reports>): boolean {
         while (true) {
             const instance = types.nextStorageInstance();
@@ -266,7 +267,7 @@ export class Storage {
             let frame = editLast(pending);
             const position = frame.schema.position;
             const schema = rowAt(this.schemas, position);
-            const item = frame.take(syntax, bindings, annotations, schema);
+            const item = frame.take(bindings, annotations, schema);
             if (item === null) {
                 editRow(this.schemas, position).finished = true;
                 popRow(pending);

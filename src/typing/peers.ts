@@ -35,7 +35,7 @@ export class Peers {
         appendRow(this.defaults, domain);
     }
 
-    private combine(syntax: Syntax, node: NodeId, data: Binary): NumericDomain | null {
+    private combine(node: NodeId, data: Binary): NumericDomain | null {
         const left = this.at(data.left.of(node));
         const right = this.at(data.right.of(node));
         if (left === null || right === null) return null;
@@ -75,7 +75,7 @@ export class Peers {
                     work.append(right);
                     continue;
                 }
-                domain = this.combine(syntax, node, data);
+                domain = this.combine(node, data);
             }
             this.record(node, domain);
             work.pop();

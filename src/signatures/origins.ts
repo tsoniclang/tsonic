@@ -1,4 +1,4 @@
-import { type borrow, is, type owned, move, Error, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, is, move, Error, type mut, type uint32 } from "../platform/core.js";
 import { TypeApplication, TypeSequence, GroupedType, UnionType, FunctionType } from "../syntax/type-syntax.js";
 import { type Primitive, typeNameRole, primitiveSelfType } from "../syntax/leaves.js";
 import { Identifier } from "../syntax/production.js";
@@ -52,7 +52,8 @@ export class LoanPositions {
         this.conventions = createList<Convention>();
     }
 
-    authorize(this: mut<LoanPositions>, syntax: Syntax, bindings: Bindings, annotation: NodeId, result: boolean): void {
+    authorize(this: mut<LoanPositions>, bindings: Bindings, annotation: NodeId, result: boolean): void {
+        const syntax = bindings.syntax();
         const application = conventionRoot(syntax, annotation);
         if (!is<TypeApplication>(syntax.production(application))) return;
         const role = bindings.coreType(syntax.child(application, 0));
@@ -97,8 +98,9 @@ class OriginMaps {
         this.entries = new IdList<Node>();
     }
 
-    select(this: mut<OriginMaps>, syntax: Syntax, bindings: Bindings, term: NodeId, field: DeclarationId,
+    select(this: mut<OriginMaps>, bindings: Bindings, term: NodeId, field: DeclarationId,
         reports: mut<Reports>): NodeId | null {
+        const syntax = bindings.syntax();
         const owner = bindings.parent(field);
         if (owner === null) throw new Error("Missing origin field owner");
         if (this.maps.insert(term.position, 0, 0) === null) {
@@ -313,7 +315,7 @@ export function resultBinding(bindings: Bindings, types: mut<Types>, positions: 
         for (let step: uint32 = start; step < path.fields.count() && selected !== null; step += 1) {
             const item = syntax.production(selected);
             if (!is<TypeSequence>(item) || !item.role.same(sequenceOriginMap)) break;
-            selected = maps.select(syntax, bindings, selected, path.fields.at(step), reports);
+            selected = maps.select(bindings, selected, path.fields.at(step), reports);
             if (reports.stopped()) return null;
         }
         if (!providers.choose(source, path, selected, origins, reports)) return null;
