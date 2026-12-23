@@ -19,6 +19,18 @@ function width(types: Types, root: TypeId): uint32 {
     return types.kind(root).same(kindUnion) ? types.alternativeCount(root) : 1;
 }
 
+// Whether every member of the second type is one of the first. Both have their members in the order of the rows.
+export function includes(types: Types, whole: TypeId, part: TypeId): boolean {
+    const count = width(types, whole);
+    let next: uint32 = 0;
+    for (let slot: uint32 = 0; slot < width(types, part); slot += 1) {
+        const member = arm(types, part, slot);
+        while (next < count && arm(types, whole, next).position < member.position) next += 1;
+        if (next === count || !arm(types, whole, next).same(member)) return false;
+    }
+    return true;
+}
+
 function concreteHead(types: Types, type: TypeId): boolean {
     const kind = types.kind(type);
     return kind.same(kindNominal) || kind.same(kindInterface) || kind.same(kindRecord) || kind.library();

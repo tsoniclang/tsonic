@@ -9,7 +9,7 @@ import type { NodeId } from "../syntax/node.js";
 import type { BuiltIn } from "../types/operations.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
 import { ArrayValue, ArrowValue, Calculation, type CapturedPlace, DirectCall, Element, type ExpressionId, type Meaning, Required,
-    Joining, type Lesson, Projection, type RecordPart, RecordValue, type SharedMember, SharedName, ResourceCall, TypedExpression, ValueCall, View } from "./expressions.js";
+    Joining, type Lesson, type RecordPart, RecordValue, type SharedMember, SharedName, ResourceCall, TypedExpression, ValueCall, View } from "./expressions.js";
 import { Known } from "./known.js";
 import { Locals } from "./locals.js";
 import { Places } from "./paths.js";
@@ -147,25 +147,14 @@ export class TypedRows {
         this.known.record(this.expressions, this.locals, meaning);
         const id = this.expressions.add(new TypedExpression(node, type, meaning));
         this.places.record(id, meaning);
-        if (is<Projection>(meaning) && meaning.shared !== null) this.cover(id, meaning.shared);
         return id;
-    }
-
-    // The positions where the shared field is the same storage as a field of a member.
-    private cover(this: mut<TypedRows>, id: ExpressionId, shared: SharedName): void {
-        const place = this.places.at(id);
-        if (place === null) return;
-        for (let position: uint32 = 0; position < shared.count; position += 1) {
-            this.places.regions.cover(place, rowAt(this.members, shared.first + position).position);
-        }
     }
 
     share(this: mut<TypedRows>, text: string, members: List<SharedMember>): SharedName {
         const first = rowCount(this.members);
         const count = rowCount(members);
         for (let position: uint32 = 0; position < count; position += 1) appendRow(this.members, rowAt(members, position));
-        const number = this.places.field(text);
-        return new SharedName(text, number, first, count);
+        return new SharedName(text, first, count);
     }
 
     // The same name with the rows of another body.

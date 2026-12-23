@@ -196,7 +196,7 @@ class Spine {
             const name = request.leaf(context, rows, reports);
             const guard = guardName(context, rows, name, this.calls.stack.base, reports);
             const value = entryName(context, rows, guard, this.calls.stack.base, reports);
-            const refined = refine(context, rows, value);
+            const refined = refine(context, rows, value, reports);
             this.calls.stack.results.append(noteFunction(context, rows, refined));
         }
     }
@@ -254,13 +254,13 @@ class Spine {
         if (is<Subscript>(task)) {
             const element = task.select(context, rows, this.calls.stack.results.pop(), value, reports);
             if (element === null) return faulty(context, rows, task.node);
-            const refined = refine(context, rows, element);
+            const refined = refine(context, rows, element, reports);
             return noteFunction(context, rows, refined);
         }
         if (is<SelectField>(task)) {
             const field = task.select(context, rows, value, reports);
             if (field === null) return faulty(context, rows, task.node);
-            const refined = refine(context, rows, field);
+            const refined = refine(context, rows, field, reports);
             return noteFunction(context, rows, refined);
         }
         if (is<Prefix>(task)) return task.request.unary(context, rows, task.unary, value, reports);

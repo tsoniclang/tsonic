@@ -2,18 +2,29 @@ import { issueACCESS01, issueFIELD06, issueLOCAL02 } from "../diagnostics/codes.
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { is, type mut } from "../platform/core.js";
-import { kindUnion } from "../types/domains.js";
+import { kindNever, kindUnion } from "../types/domains.js";
+import { includes, partition } from "../types/patterns.js";
 import { ownedPassing, readPassing, PassingMode, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
 import { type ExpressionId, Building, DirectCall, Element, ModuleRead, Payload, Present, Projection, View, Rights, Read,
     StaticRead, type TypedExpression, ValueCall, type Meaning, ResourceCall } from "./expressions.js";
 
-export function refine(context: Context, rows: mut<TypedRows>, id: ExpressionId): ExpressionId {
-    const type = context.flow.current(rows, id);
-    if (type === null) return id;
+// What is known about a field of a union can come from another member that has a field with this name.
+function possible(context: mut<Context>, row: TypedExpression, fact: TypeId, reports: mut<Reports>): TypeId {
+    if (includes(context.headers.types(), row.type, fact)) return fact;
+    const site = context.bindings.syntax().span(row.node);
+    const split = partition(context.headers.editTypes(), row.type, fact, reports, site);
+    return split === null || context.headers.types().kind(split.matched).same(kindNever) ? row.type : split.matched;
+}
+
+export function refine(context: mut<Context>, rows: mut<TypedRows>, id: ExpressionId, reports: mut<Reports>): ExpressionId {
+    const fact = context.flow.current(rows, id);
+    if (fact === null) return id;
     const row: TypedExpression = rows.expressions.at(id);
-    if (type.same(row.type) || !context.headers.types().kind(row.type).same(kindUnion)) return id;
+    if (fact.same(row.type) || !context.headers.types().kind(row.type).same(kindUnion)) return id;
+    const type = possible(context, row, fact, reports);
+    if (type.same(row.type)) return id;
     const payload = !context.headers.types().kind(type).same(kindUnion);
     const view = new View(id, payload, rights(context, rows, row));
     return rows.expression(row.node, type, view);
