@@ -48,7 +48,6 @@ Targets for .NET and Mojo come later.
 
 This repository has these folders:
 
-
 | Folder | Contents |
 | --- | --- |
 | [`docs/handbook`](docs/handbook/README.md) | the handbook |
@@ -74,7 +73,7 @@ npm test
 The samples of the handbook are tests too. With the JavaScript target built beside this repository:
 
 ```sh
-node scripts/handbook.mjs
+TSONIC_JS=../tsonic-js/dist/command/start.mjs node scripts/handbook.mjs
 ```
 
 ## License
