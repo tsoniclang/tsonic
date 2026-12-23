@@ -1,30 +1,28 @@
-# 16. The standard library
+# 16. Our libraries
 
 [Design index](README.md) · [Modules and targets](13-modules.md) · [Descriptions](14-descriptions.md)
 
 State: proposed, with the reviews of Codex (A-388 to A-390). Nothing in this file is built.
 
-## 1. What it is
+## 1. What they are
 
-Two groups of modules that every target has, with the same names and types. A program that uses only these and its own files needs no change for another target.
+Two groups of modules. A program that uses only these and its own files needs no change for another target.
 
-| Group | Names | Shape |
-| --- | --- | --- |
-| Node | `node:fs`, `node:path`, `node:process`, `node:os`, `node:crypto` | the functions of Node with the same names, in Tsonic types |
-| Tsonic | `tsonic/text`, `tsonic/list`, `tsonic/map`, `tsonic/number`, `tsonic/pattern`, `tsonic/json` | our own |
+| Group | Names | Who has the name on JavaScript | On every other target |
+| --- | --- | --- | --- |
+| Node | `node:fs`, `node:path`, `node:process`, `node:os`, `node:crypto` | nobody, so the target gives Node's own modules | a library with the name `node:` |
+| Ours | `tsonic/text`, `tsonic/bytes`, `tsonic/list`, `tsonic/map`, `tsonic/number`, `tsonic/pattern`, `tsonic/json` | a library with these names | a library with these names |
 
-It is an ordinary Tsonic package (part 13): `src` for all targets, files of a target beside them, no rights of its own. As much as possible is written in Tsonic. `node:path` and `tsonic/json` need nothing of a platform.
-
-**Place.** The folder `library` in the repository `tsonic`. The command line of the compiler is built on it, so a repository of its own would depend on `tsonic` and `tsonic` on it.
-
-All modules of ours have one style of name, `tsonic/…`, like `tsonic/core`, `tsonic/collections` and `tsonic/resources`, which belong to the language and stay as they are. The library lists its names one by one, so no name has two owners.
+- **They are ordinary Tsonic packages** (part 13, section 6). No target and no compiler knows them. Anybody can publish another library with the same names, and a project installs that one instead.
+- **One library for each platform.** The one for .NET is written on `System.IO`, the one for Mojo on `std.os`. No library contains code for two platforms. What needs no platform, such as `tsonic/json`, is one library in Tsonic for all.
+- **Names.** `node:` is the spelling that Node has, so a line with an import can be copied from a program for Node. Our own names all begin with `tsonic/`. Only `tsonic/core`, `tsonic/collections` and `tsonic/resources` belong to the language, and only these are protected by the compiler.
 
 ## 2. Rules
 
-1. The names and the meaning are those of Node. The types are those of Tsonic: exact numbers, `T | null` for what is missing, an `Error` for a failure.
-2. What needs a form that Tsonic does not have gets a small different one. The page of the module says so. Example: options are a class and not an object literal.
-3. A module contains only functions that every target can fulfil. What only one platform has is imported from that platform.
-4. Every function has one set of tests that runs on every target. A target that does not have a module yet says so at the import (LINK07).
+1. **For `node:` the standard is Node**, in the types with which the target js describes it (part 14). A library for another platform gives the functions that it has with exactly these types and this meaning. There is no second set of types for them.
+2. A function of Node that has no form in Tsonic is missing on every target. What it does is then in one of our own modules, if a program needs it.
+3. A library can have fewer functions than Node. An import of one that is missing is an error at the import. On JavaScript everything is there that can be described, also `node:http`.
+4. The common functions have one set of tests, published for everybody who writes such a library. It runs on every target, and on JavaScript against Node itself.
 5. A value costs what it costs in the platform. A list is a list of the platform or an equally fast one. No function copies a text or a list without need.
 6. Texts have the form of the target: UTF-16 on JavaScript and .NET, UTF-8 on Mojo and Rust. No program can see which one, see section 3.
 7. `tsonic/pattern` has a defined set of forms for regular expressions. On JavaScript the engine of the platform does the work. A target whose engine means something else needs its own.
@@ -59,9 +57,9 @@ What Tsumo and the command line of the compiler need, and no more:
 
 | Module | Functions |
 | --- | --- |
-| `node:fs` | reading and writing as text (strict UTF-8) and as `Bytes`, with a limit for the size; `existsSync`, `readdirSync` with kinds and in a fixed order, `statSync`, `lstatSync`, `realpathSync`, `mkdirSync`, `mkdtempSync`, `copyFileSync`, `renameSync`, `rmSync`; making a file only if it does not exist |
-| `node:path` | `join`, `resolve`, `dirname`, `basename`, `extname`, `relative`, `normalize`, `isAbsolute`, with the separators and drives of the computer. `resolve` and `relative` also exist with the folder to start from. |
-| `node:process` | `argv` without the program itself, `env`, `cwd`, writing to the output and the error output, and the exit code. It is set and not carried out at once, so that cleanup still runs. |
+| `node:fs` | reading and writing as text and as bytes; `existsSync`, `readdirSync` with kinds and in a fixed order, `statSync`, `lstatSync`, `realpathSync`, `mkdirSync`, `mkdtempSync`, `copyFileSync`, `renameSync`, `rmSync`; making a file only if it does not exist |
+| `node:path` | `join`, `resolve`, `dirname`, `basename`, `extname`, `relative`, `normalize`, `isAbsolute`, with the separators and drives of the computer |
+| `node:process` | `argv`, `env`, `cwd`, writing to the output and the error output, `exitCode`. It is set and not carried out at once, so that cleanup still runs. |
 | `node:os` | `tmpdir`, `EOL`, the number of processors |
 | `node:crypto` | hashes: SHA-256, SHA-384, SHA-512, MD5 |
 | `tsonic/text` | section 3; cut, find, join, a builder, classes of characters, upper and lower case without a language, two orders: by character and by the rules of Unicode |
@@ -78,21 +76,22 @@ Later, each with a design of its own: `node:http`, asynchronous files, streams, 
 
 While a loan of an element or a loop lives, no change of the list or the map is accepted. Values that must be finished cannot be stored, because the end of a collection could not finish them.
 
+**To measure before the code:** which functions of the first five rows the target js can describe from the types of Node, with their options and their several forms. If one of them has no form, it gets one in part 14 for all npm packages, or it moves to a module of ours. Strict UTF-8, a limit for the size and a folder to start from are then functions of ours, because Node has them in another form.
+
 What only a website needs stays in Tsumo, written in Tsonic: names of entities, encoding of addresses, formats of numbers and dates.
 
 ## 5. Use
 
-- **Tsumo** replaces its folder `native` by this library. Its places in texts become `Position`. That also corrects code that today can cut an emoji in two, for example in addresses. Pictures are read as `Bytes` and no longer as text. Highlighting of code stays a file for each target.
-- **The command line** of the compiler (part 13, section 9) uses only this library.
-- The 11 modules that the frontend itself needs stay in `tsonic/src/platform`. The library may use them and not the other way round.
+- **Tsumo** replaces its folder `native` by these libraries. Its places in texts become `Position`. That also corrects code that today can cut an emoji in two, for example in addresses. Pictures are read as `Bytes` and no longer as text. Highlighting of code stays a file for each target.
+- **The command line** of the compiler (part 13, section 9) uses only these libraries.
+- The 11 modules that the frontend itself needs are declared in `tsonic/src/platform` (part 13, section 9). No library uses them, and they use no library.
 
-## 6. Files and tests
+## 6. Places
 
-| Folder | Contents |
+Not in `tsonic` and not in the repository of a target. Proposed repositories:
+
+| Repository | Contents |
 | --- | --- |
-| library/tsonic.json | the names: the prefix `node:`, and each `tsonic/…` module by its full name |
-| library/src/node | one module for each module of Node |
-| library/src/tsonic | one module for each of our own |
-| library/test | the tests that run on every target |
-
-For JavaScript the results of `node:` modules are compared with Node itself, wherever the types allow it.
+| `libs` | what is written in Tsonic alone, and the tests for all platforms |
+| `libs-js` | `tsonic/text`, `tsonic/list` and so on for JavaScript |
+| `libs-cil`, `libs-mojo`, `libs-rust` | the same for the other platforms, and `node:`. Later, each with its backend. |

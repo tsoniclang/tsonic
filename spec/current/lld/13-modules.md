@@ -57,12 +57,13 @@ All languages share one folder. The files of a target stand beside the files tha
 | P3 | Versions of libraries are in the file that the platform has for them: `package.json`, `.csproj`, `pixi.toml`, `Cargo.toml`. A Tsonic source and `tsonic.json` never contain a version of a library. |
 | P4 | `name.<target>.ts` belongs to a target if `<target>` is in the list. Any other name with a point, such as `name.test.ts`, is an ordinary module. |
 | P5 | The project files of the platforms stand in the root of the package, and each tool reads its own. A build writes only below `out/<target>` and where the tool of the platform puts its own files. |
+| P6 | A library is written for all its targets in Tsonic alone, or it is for exactly one target. So a library with more than one target has no file of a target and no native file, and one that needs a platform is a library of its own for each platform. They can have the same `name`. Only an application can have files for several targets. |
 
 **Configuration.** `tsonic.json` in the root of the package. Everything has a default, and the project can change it:
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `name` | none: it cannot be imported by name | the name under which a library is imported. A library must have it. |
+| `name` | none: it cannot be imported by name | the name under which a library is imported, or a list of names. A library must have it. Section 6 says what a name covers. |
 | `main` | none: a library | the module with the function `main` |
 | `targets` | required | a list of names, or an object with settings for each target |
 | `source` | `src` | the folder with the sources |
@@ -127,10 +128,10 @@ There is no fifth case, and no list of replacements in a configuration file.
 
 | Rule | |
 | --- | --- |
-| N1 | A path starts with `./` or `../` and ends with `.ts` or `.js`. Both endings mean the module `.ts`, and both give the same module. `.ts` is the form in our own code. |
+| N1 | A path starts with `./` or `../`. `./a/b.ts`, `./a/b.js` and `./a/b` mean the same module, the file `b.ts` in `a`. An ending `.ts` or `.js` is taken off, and anything else belongs to the name. A path to a folder is LINK01; no `index.ts` is looked for. The output always has the form that its platform needs. `.ts` is the form in our own code. |
 | N2 | A path stays inside its package. |
 | N3 | A module of the language is found by `names/standard` and is never asked for. |
-| N4 | Every other text is a library name. It is passed on unchanged. A target accepts every form that is natural on its platform and decides alone what it means: `"fs"` and `"@scope/name/part"` on JavaScript, `"System.IO"` on .NET, `"std.os.path"` on Mojo, `"std::fs"` on Rust. No form is prescribed or forbidden by the compiler. |
+| N4 | Every other text is a library name, also `a/b` without `./`. It can have any form on every target, for example `x/y`, `@x/y` or `x:y`, because an installed library can have a name of any form (section 6). What no library has is passed on unchanged. A target accepts every form that is natural on its platform and decides alone what it means: `"fs"` and `"@scope/name/part"` on JavaScript, `"System.IO"` on .NET, `"std.os.path"` on Mojo, `"std::fs"` on Rust. No form is prescribed or forbidden by the compiler. |
 | N5 | `import { a }`, `import { a as b }`, `import type`, `export { a } from` and `import * as n` work for paths and for library names. |
 | N6 | `import * as n` makes `n` a name for a module, not a value. It can stand only before a point: `n.read()`, `n.File`. It has no type and cannot be passed on (BODY05). It costs nothing when the program runs. |
 | N7 | An import of a Tsonic module runs nothing. `import "x"` does not exist. |
@@ -139,16 +140,21 @@ There is no fifth case, and no list of replacements in a configuration file.
 
 The answer depends on (package that asks, name, target). It is asked for once and holds for the whole compilation. Two packages can get different answers for the same name, for example two versions.
 
-| Order | Owner of a name | Same for all targets |
-| --- | --- | --- |
-| 1 | a Tsonic package: a shared library that comes with the backend, or an installed package with a `tsonic.json` | yes |
-| 2 | the target, for all names that no Tsonic package has | no |
+| Step | The import | Goes to | Same for all targets |
+| --- | --- | --- | --- |
+| 1 | starts with `./` or `../`, or is a module of the language | the package itself, or the language | yes |
+| 2 | is covered by the name of an installed Tsonic package | that package | yes |
+| 3 | anything else | the target | no |
 
-A Tsonic package says which names it has: its own name, or a prefix. This is known before the first question, so every name has one owner. Two owners whose names or prefixes overlap for the same package are LINK02 before the check, also if one prefix contains the other. The target never sees a name that has an owner. No owner is LINK07 with the reason, for example "not in node_modules". `node:` is the prefix of one shared library. The compiler and the targets treat it like any other.
+This is the common mechanism, and it is in the compiler. No target has to know a common name, and two targets do not have to agree on one.
 
-**Where Tsonic packages come from.** From the package manager of the platform that is built for: npm for JavaScript, NuGet for .NET, the channel of pixi for Mojo, a crate for Rust. The package contains the same Tsonic sources everywhere. The target gives the resolved dependencies of a package: for each one the place, the version, the content and, if there is one, its `tsonic.json`. Only these files are read, and no folder is searched. The name for an import is the `name` in `tsonic.json` and not the name of the installed package or its folder. Its version stands in the file of the platform, like that of every other library. There is no registry of our own.
+**What a name covers.** `"acme"` covers `acme` and all names that begin with `acme/`. A name that ends with `:` covers all names that begin with it: `"node:"` covers `node:fs`. This is the only thing that the compiler reads in a name, and it is the same for every library. The names are known before the first question. Two installed packages that cover the same name are LINK02 before the check, also if one covers more than the other. The names of the three modules of the language cannot be taken. No owner is LINK07 with the reason, for example "no installed library has `node:fs`, and .NET does not know it".
 
-**A shared library is a package.** It follows sections 3 and 4 and has no other rights. Its modules for all targets give its names and types, so these are the same everywhere.
+**One name, several libraries.** Everyone can publish a library with any name, also with one that another library has. The project decides by installing one of them. So a library for .NET and one for Mojo can both be `acme`, and somebody else can replace either. The code that imports `acme` does not change.
+
+**Where Tsonic packages come from.** From the package manager of the platform that is built for: npm for JavaScript, NuGet for .NET, the channel of pixi for Mojo, a crate for Rust. A package that is written in Tsonic alone contains the same sources everywhere. One for a single target is only in the package manager of that platform. The target gives the resolved dependencies of a package: for each one the place, the version, the content and, if there is one, its `tsonic.json`. Only these files are read, and no folder is searched. The name for an import is the `name` in `tsonic.json` and not the name of the installed package or its folder. Its version stands in the file of the platform, like that of every other library. There is no registry of our own.
+
+**No library is special.** Those that we write follow the same rules, have no other rights and are not part of a compiler or a target ([part 16](16-standard-library.md)). Nothing is installed without a line in the project file of the platform.
 
 ## 7. Collecting
 
@@ -229,7 +235,7 @@ For .NET the `.csproj` in the root is a library with the C# files and the packag
 
 `ExternalSite` and every key of an external declaration contain the package. Today they contain only the module, and two packages with a module of the same name get each other's functions.
 
-**tsonic/command**, new. The command line of every backend, written in Tsonic. It reads files through the shared standard library and nothing else, so it can be compiled for every platform. Nothing in `src` imports it.
+**tsonic/command**, new. The command line of every backend, written in Tsonic. It reads files through the libraries of part 16 and nothing else, so it can be compiled for every platform. Nothing in `src` imports it.
 
 | File | Owns |
 | --- | --- |
@@ -241,7 +247,7 @@ For .NET the `.csproj` in the root is a library with the C# files and the packag
 
 What stays in a backend: its options, reading its libraries, the runtime, what its output has to fulfil, and starting it. For JavaScript a small entry gives `command` the arguments and the files of the computer. There is one way through `command` and no second search for modules.
 
-**tsonic/src/platform**: the frontend needs a few things that a language of a platform has to supply: lists, text, UTF-8, Unicode, wide numbers and the bits of a float. Today `bootstrap` puts 11 of these modules together, and only for JavaScript. This part moves their declarations with all their rules into one list for all targets, with one implementation for each target beside it as in section 4. The list with its loans and owners is the first test that a native file can say everything that the compiler relies on. The released compiler that builds the first generation keeps its own form of input.
+**tsonic/src/platform**: the frontend needs a few things that a language of a platform has to supply: lists, text, UTF-8, Unicode, wide numbers and the bits of a float. Today `bootstrap` puts 11 of these modules together, and only for JavaScript. This part moves their declarations with all their rules into one list in Tsonic, together with their tests. The code is a small library for each target (P6), in the repository of that backend, because it belongs to the compiler. The list with its loans and owners is the first test that a native file can say everything that the compiler relies on. The released compiler that builds the first generation keeps its own form of input.
 
 **A backend** adds a folder `libraries` beside `src`: `describe` and the readers for its platform. It imports nothing from `src`, and `src` nothing from it. A reader runs on its own platform and may use its tools: the reader for npm uses the compiler of TypeScript, the one for .NET reads metadata with the library of .NET. It is a native file in the sense of section 4. What it finds becomes a description in Tsonic code: `packages` finds a library, `forms` translates, `links` makes the links.
 
@@ -249,7 +255,7 @@ What stays in a backend: its options, reading its libraries, the runtime, what i
 1. `tsonic/src` and `tsonic/command` make no decision by the name of a library, a prefix or a target, and import only from a list of allowed modules. The architecture test checks imports and comparisons.
 2. The tests of this part and of part 14 use an invented target and invented libraries. They run without a backend.
 3. A project with only `tsonic.json` and an invented target is built, with a computer that records every file and program that is asked for: two versions of a library, two names for one, and a message with characters outside ASCII. Nothing of Node is asked for. When a native version exists, the same test runs without Node on the computer.
-4. A shared library has the same names and types on every target. The build of the library compares them.
+4. Two invented libraries for two targets with the same name `x:` are used by one program, and each can be replaced by a third one without a change in the program.
 
 ## 10. Codes, and what is open
 
@@ -267,7 +273,9 @@ Also decided on 2026-12-23: the settings are in `tsonic.json`; Tsonic packages c
 
 A target accepts every form of name that is natural on its platform (N4), so `"fs"` on JavaScript is Node's own module.
 
-**To decide:** whether the standard library is in the repository `tsonic`, as proposed in [part 16](16-standard-library.md).
+Also decided on 2026-12-23: the three steps of section 6 are the common mechanism, and every target accepts names such as `x:y` beside its own forms; no library mixes languages of several platforms; our libraries are ordinary ones that anybody can replace; `./a/b` without an ending.
+
+**To decide:** whether applications keep files for one target (P6, as proposed), and the repositories for our libraries ([part 16](16-standard-library.md), section 6).
 
 ## 11. Changes to the specification
 
