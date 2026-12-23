@@ -218,7 +218,7 @@ Checked with a small library in each language and the platform's own tool: `Syst
 | iteration | the interface that `for…of` uses |
 | asynchronous result | `Task<T>` with `protocol` |
 | input with a fixed list of values, such as `"utf8" \| "hex"` | a `string`, a number or a `boolean` with the fact `values`. Such a function cannot be passed on as a value or fulfil an interface, because the list would be lost. |
-| input that is an object made for the call (options) | a class with a constructor for the required fields. The others can be set afterwards, and one that is not set is not passed. If a field decides about the result, such as `withFileTypes: true`, each value of it is a class of its own, and the field is fixed there and cannot be written. |
+| type that has only fields, such as the options of a call | a class of the category `value` with these fields. The constructor takes the required ones. A field that can be left out is `T \| null`, and `null` means that it is not passed. If a field decides about the result, such as `withFileTypes: true`, each value of it is a class of its own, and the field is fixed there and cannot be written. |
 | value that a module exports and that can change, such as `process.exitCode` | a method that reads and one that writes the real place in the library |
 | constant without a known value, such as `os.EOL` | a method that reads it |
 | `any`, `unknown`, `object` | `Unknown` |
