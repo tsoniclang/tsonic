@@ -1,5 +1,5 @@
 import type { Diagnostics } from "../diagnostics/diagnostics.js";
-import { InputIssue } from "../diagnostics/input.js";
+import { InputIssue, ItemLabel } from "../diagnostics/input.js";
 import type { LimitIssue } from "../diagnostics/refusal.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Closure } from "../names/closure.js";
@@ -41,7 +41,10 @@ function fault(admitted: Admitted, syntax: Syntax, reports: Reports): InputIssue
         const key = span.key();
         for (let row: uint32 = 0; row < admitted.described.count(); row += 1) {
             if (admitted.catalog.key(admitted.described.at(row)).compare(key) !== 0) continue;
-            return InputIssue.description(key, syntax.items.around(key, span.start()), reports.codeAt(position).name);
+            const id = syntax.items.around(key, span.start());
+            const item = id === null ? null : syntax.items.find(id);
+            const native = item === null ? null : syntax.items.at(item).native;
+            return InputIssue.inside(key, id === null ? null : new ItemLabel(id, native), reports.codeAt(position).name);
         }
     }
     return null;

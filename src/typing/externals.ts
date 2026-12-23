@@ -3,7 +3,7 @@ import { ungroup } from "../names/resolution.js";
 import { issueEXTERNAL03, issueLINK10, issueUNSAFE01, issueUNSAFE02, issueUNSAFE03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { spelling } from "../names/declaration.js";
+import { libraryName } from "../names/declaration.js";
 import { parameters } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
 import { Family } from "../names/symbol.js";
@@ -76,7 +76,10 @@ export function refusedValue(context: Context, target: Selected, site: Span): Fi
     const rules = context.headers.rules(slot);
     const name = bindings.nameNode(target.declaration);
     const reason = rules.effects.unsupported;
-    if (reason !== null) return Finding.unavailable(issueLINK10, site, spelling(bindings.syntax(), name), reason);
+    if (reason !== null) {
+        const shown = libraryName(bindings.syntax(), bindings.definition(target.declaration), name);
+        return Finding.unavailable(issueLINK10, site, shown, reason);
+    }
     if (rules.unsafe) return Finding.plain(issueUNSAFE01, site, bindings.syntax().span(name));
     return rules.limited() ? Finding.plain(issueEXTERNAL03, site, bindings.syntax().span(name)) : null;
 }
@@ -144,7 +147,8 @@ export class ExternalUse implements ImplicitlyCopyable {
         const node = context.bindings.nameNode(this.target.declaration);
         const reason = rules.effects.unsupported;
         if (reason !== null) {
-            reports.report(Finding.unavailable(issueLINK10, site, spelling(syntax, node), reason));
+            const name = libraryName(syntax, context.bindings.definition(this.target.declaration), node);
+            reports.report(Finding.unavailable(issueLINK10, site, name, reason));
             return false;
         }
         if (rules.unsafe !== unsafe) {

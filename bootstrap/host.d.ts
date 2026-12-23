@@ -33,6 +33,7 @@ export interface IssueRow {
     readonly module: string | null;
     readonly path: string | null;
     readonly item: string | null;
+    readonly native: string | null;
 }
 
 export interface TrailRow {

@@ -109,7 +109,7 @@ A test compares the selected with the full description: the same program has the
 | `open` | a class of the program can implement the interface | no |
 | `copies` | an `owner` can be copied by a call of the library, and the copy is independent. A clone that can see the same object is no copy; it is a function of its own or is left out. No implicit copy, copy of the bits or right to cross threads follows. | no |
 
-**What is kept for a target.** No rule of the check reads `reenters`, `repeated` of `calls`, the access of a loan in `contains`, or the native name of an item. The frontend checks their form and keeps them for the targets.
+**What is kept for a target.** No rule of the check reads `reenters`, `repeated` of `calls`, or the access of a loan in `contains`. The frontend checks their form and keeps them for the targets.
 
 **To be stated.** There is no value that is safe for all. Without a statement the declaration is left out.
 
@@ -267,7 +267,7 @@ Checked with a small library in each language and the platform's own tool: `Syst
 
 **Left out, with this reason:** needs a subclass; members of `dynamic`, and reflection; not possible with NativeAOT; a loan goes to a place that the description cannot name; absence inside absence would be lost; two overloads have the same form in Tsonic; a bound has no form in Tsonic; a macro; a type that cannot be moved.
 
-**Names.** The spelling of the library stays. If Tsonic cannot have it, one rule makes the name on every platform: a nested type is `Outer_Inner`; if one name stands for several types with a different number of type parameters, those with parameters get the number, as in `Comparer_1`. If that name exists too, the type is left out. A message shows the native name as well.
+**Names.** The spelling of the library stays. If Tsonic cannot have it, one rule makes the name on every platform: a nested type is `Outer_Inner`; if one name stands for several types with a different number of type parameters, those with parameters get the number, as in `Comparer_1`. If that name exists too, the type is left out. A message about an operation of a library, or about its description, shows the native name. A message about something left out shows the name in Tsonic, and its reason can have the native one.
 
 ## 8. Examples
 
@@ -313,7 +313,7 @@ The facts are shortened to what is special.
 ## 9. Use of the answer
 
 1. `project/descriptions` checks the form of an answer and its limits, puts the text together and keeps the place of each id. It does not interpret a fact.
-2. The text goes through the same parser, names and signatures as a file. A finding in it is IN10 with the native name and the rule.
+2. The text goes through the same parser, names and signatures as a file. A finding in it is IN10 with the id, the native name and the code of the finding.
 3. `signatures/external` matches facts with declarations, adds the careful values, refuses a contradiction or a missing statement, and makes one contract for each operation.
 4. The use of something left out is LINK10 at the use, with the reason. An overload that is left out keeps the number of its inputs and what is known of their types. If it could fit a call, the call is refused. So no other overload is chosen silently in its place.
 5. `Program` has for each use: id, contract, and the closed receiver, type and static arguments. The backend calls exactly the linked function. If the platform compiler selects overloads again, as for Mojo and Rust, the output has to be written so that only the linked one fits. Otherwise the target refuses.
@@ -331,7 +331,7 @@ The facts are shortened to what is special.
     The k-th path in it is the module of the k-th id, so the text behind `from` is never looked up, and no source of a program can write it. The compiler keeps where the text of each item begins. This source is parsed, bound and counted for the limits like a file.
 4. *Place.* After parsing, each item gets its declaration: in a described module by its beginning, in a file by the name of `nameItem`. An item with no declaration or with two is IN10. So is a declaration in a described module without an item.
 5. *Contract.* When the signature of an operation is formed, `signatures/external` makes its contract from the statements, once. The contract is a row beside the header. No stage after this one sees a statement. When a signature with type parameters is applied, `signatures/applied` closes the contract with it.
-6. *Findings.* A finding inside a described module is no fault of the program. The whole answer is then IN10, with the id and the code of the finding. A missing or wrong statement about a function in a file is EXTERNAL01 or EXTERNAL02 at its declaration, because the author of the file can correct it.
+6. *Findings.* A finding inside a described module is no fault of the program. The whole answer is then IN10, with the id, the native name and the code of the finding. A missing or wrong statement about a function in a file is EXTERNAL01 or EXTERNAL02 at its declaration, because the author of the file can correct it.
 
 **The contract of one operation**
 
@@ -348,7 +348,7 @@ The facts are shortened to what is special.
 | fixed values of an input | `values` | every value |
 | other calls of the program | `reenters` | yes. What a library has kept owns what it uses, so no loan or fact of the caller depends on it. |
 
-**Not supported yet.** The contract then has a reason instead of a permission, and each use of the operation is LINK10 with it, as a call and as a value. At first these are: a function that can be called on another thread, a function that must not fail (`accepts` is `no`), a function whose calls can overlap if it can change something (rules 2 to 4 below), and `thread` with an input. An operation that is not used is no fault.
+**Not supported yet.** The contract then has a reason instead of a permission, and each use of the operation is LINK10 with it and the native name, as a call and as a value. At first these are: a function that can be called on another thread, a function that must not fail (`accepts` is `no`), a function whose calls can overlap if it can change something (rules 2 to 4 below), and `thread` with an input. An operation that is not used is no fault.
 
 **Calls that overlap.** Two calls of one function overlap if the second one begins before the first one has ended: the function calls something that calls it again, or it is async and is suspended when the library calls it the next time. All of this is on one thread. Another thread is `foreign`. It stays refused on every platform, because it needs rules of its own for lifetime, transfer and the thread of the call. Every npm package can do it, so `map(list, call)` depends on this rule.
 
