@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Arrays](17-arrays.md) · [Libraries](16-our-libraries.md) · [Values](../VALUES.md)
 
-State: that text, `Map` and `Set` belong to the language was agreed with Jeswin on 2026-12-23. The operations are proposed. Nothing in this file is built.
+State: that text, `Map` and `Set` belong to the language was agreed with Jeswin on 2026-12-23. The operations are proposed, with the review of Codex (A-398). Nothing in this file is built.
 
 **Goal.** The full speed of the platform and the same result on every platform. If the two are in conflict, the result comes first, and the cost is written here.
 
@@ -20,17 +20,25 @@ State: that text, `Map` and `Set` belong to the language was agreed with Jeswin 
 | `a.split(b)`, `parts.join(b)` | a `string[]`, and one text from it |
 | `a.trim()`, `a.upper()`, `a.lower()` | by the rules of Unicode, without a language |
 | `for (const c of text)` | each character as its number, a `uint32` |
-| `"a".code` | the number of a text with one character. For a literal it is a constant. |
+| `"a".code` | the number of the character, a constant. The text is known at compile time and has exactly one character, otherwise it is an error. |
 | `int32.parse(a)`, and so for each number type | the number, or `null` |
 | `string.fromCode(c)`, `string.fromBytes(data)` | a text, or `null` if the input is not valid. Bytes are UTF-8. |
 | `a.toBytes()` | a `uint8[]` in UTF-8 |
 | `a.byteCount`, `a.characterCount` | counts; they read the text |
 
+**Exact rules**
+- `find("")` gives the place where the search begins. `split("")` fails. `slice(p, q)` with `q` before `p` fails.
+- `upper` and `lower` follow the full default mapping of Unicode, so `ß` becomes `SS`. Nothing is normalized. The Unicode version is that of the platform. A character that is new in Unicode can therefore differ on an old platform; the tests use characters that all of them know.
+- `compare` goes by scalar values, also where the platform stores UTF-16.
+- `parse` reads the whole text: a sign, digits, and for `float32` and `float64` a fraction and an exponent. No spaces, no other base, no words such as `NaN`. A number that does not fit gives `null`.
+- Numbers as text: whole numbers are exact, also with 64 bits. `float32` uses its own shortest digits, so `0.1` stays `0.1`. `-0` is `-0`, and there are `NaN`, `Infinity` and `-Infinity`. An evaluation in the compiler gives the same.
+- A text that comes from a platform and contains half of a surrogate pair is refused at the boundary.
+
 A character is a Unicode scalar value. There is no `length` and no `text[3]`, because the number would differ between platforms or cost a pass over the text.
 
 **Numbers as text** are the same everywhere. Whole numbers are decimal. `float64` and `float32` have the shortest digits that give the same number again, in the notation that JavaScript has.
 
-**Building a long text.** `+=` in a loop can copy the text again and again on some platforms. A `string[]` with `join` adds up the sizes first and allocates once. There is no builder.
+**Building a long text.** `+=` in a loop can copy the text again and again on some platforms. A `string[]` with `join` adds up the sizes before it copies. There is no builder.
 
 ## 2. Places in a text
 
@@ -55,7 +63,9 @@ In `"a😀b"` the `b` is at 3 in UTF-16, at 5 in UTF-8, and it is the third char
 
 - A program cannot make a position from a number of its own except with `at16`, which gives `null` inside a character or behind the end.
 - **Two positions, or a text and a position, in one operation must have equal texts.** Otherwise the operation fails. Equal means `===`. So `end` of `"é"` never works with `"abc"`, and two separate texts with the same contents give the same result on every platform. For the same object this is one comparison of references.
-- A position keeps its text alive. If the compiler can prove which text it belongs to, a backend keeps only the number and makes no check. This is the normal case in a parser, and it must cost the same as an index written by hand.
+- A position keeps its text alive. `p.code`, `p.next()` and `p.after(b)` use only the text of the position, need no check and are the way for a parser.
+- **Without the check.** The compiler can know that a position belongs to a text: from `start`, `end`, `find`, `at16` and a check that succeeded, on through copies, `next`, `previous`, `after` and joins of ways. A new value for the text or a call that may change it ends this. It is kept in the checked program, and only from there may a backend leave the check out or store the number alone. Between two inputs, or for two fields that others can change, it is not known, and the check stays.
+- The check compares references and lengths first and the contents last. A class that keeps text and position should read through the position. Tsumo is changed to this.
 
 `Position` is the one name that is new compared with the list agreed with Jeswin. Without it a function could not take or return a place.
 
@@ -82,8 +92,10 @@ The compiler does not use this type for its own source positions. They stay in U
 
 - **Keys** are texts, whole numbers and `boolean`. A type of the program as a key needs an interface for equality and a hash. That is a later design. `float32` and `float64` are no keys.
 - **Order.** `for…of` gives the entries in the order in which their keys were added. Replacing keeps the place. A key that is removed and added again comes last. **Reason:** with an order that is not defined, the same program would write different files on different platforms, and some platforms change the order with every run. The order costs little: the entries stand in one block in this order, and a table of numbers finds them. Python, the dictionary of Mojo and JavaScript do the same.
-- **Cost.** Finding, adding and removing do not depend on the number of entries. A removed entry leaves a gap, and the gaps are closed when there are too many.
-- While an entry is lent or a loop runs, the map cannot be changed in its keys.
+- **Cost.** Finding, adding and removing do not depend on the number of entries, on average. A removed entry leaves a gap, and the gaps are closed when there are too many.
+- While an entry is lent or a loop runs, nothing else in the map can be changed, also not another entry and not by `reserve`. A value that is lent for change can be changed itself. `m[k]` never changes the key and leaves no hole.
+- `if (m.has(k))` and then `m[k]` with the same map and key looks the entry up once, if nothing in between can change either.
+- `get`, `replace` and `remove`, and `pop` of a list, use `null` for "there is none". They do not exist for a value type that can be `null` itself, because the two would be mixed up. There, `has` and `m[k]` say it exactly.
 - Values that must be finished cannot be stored. An owner that can be dropped can.
 
 | | Form |
@@ -91,6 +103,8 @@ The compiler does not use this type for its own source positions. They stay in U
 | JavaScript | `Map`, `Set` |
 | .NET, Rust | a block of entries and a table, because the map of the platform has no order. It is measured against that one. |
 | Mojo | `Dict` if it keeps the order after removals, else the same |
+
+**A lent value that may be missing**, such as a loan or `null` as the result of `get`, does not exist in the language. It would be large work in types, places, origins and cleanup, and `has` with `m[k]` does the same at the same cost.
 
 ## 4. Proof
 

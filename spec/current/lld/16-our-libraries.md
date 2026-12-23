@@ -33,12 +33,14 @@ There is no standard library of our own beside these. **Reasons:** Tsonic is a l
 
 | Name | Contents |
 | --- | --- |
-| `Math` | the functions for `float64`, with a fixed number of inputs |
-| `RegExp` | `test`, `exec` from a `Position`, groups as two `Position` or `null`, `replace` |
-| `Date` | a moment that does not change: now, from parts, from text, parts in UTC, ISO text |
-| `JSON` | `parse` to a closed tree `JsonValue`, and `stringify` of such a tree. No object of a class is read or made by looking at its fields. |
+| `Math` | the functions for `float64`, with a fixed number of inputs. `sqrt`, `floor`, `abs` and the like are exact. `sin`, `exp` and the like can differ in the last digit between platforms. |
+| `RegExp` | the flags are given when it is made. `find(text, from)` keeps nothing between two calls and gives a `Match` or `null`. A group is a `Range` with two positions, or `null`. An empty match goes on one character. `replace` takes a text. |
+| `Date` | a moment that does not change, in milliseconds: now, from parts in UTC, from ISO text with a zone. A date that does not exist gives `null`. |
+| `JSON` | `parse` to an owned, finite tree `JsonValue`, and `stringify` of such a tree. `null` in JSON is not the same as a missing member. Members keep their order, a double name is an error, a number keeps its digits until it is asked for, size and depth have limits, and errors have a place. No object of a class is read or made by looking at its fields. |
 | `console` | `log`, `error` for a text |
-| `encodeURIComponent`, `decodeURIComponent` | for texts |
+| `encodeURIComponent`, `decodeURIComponent` | for texts. A wrong text is an ordinary error. |
+
+The reader for JSON is one source file in Tsonic. The command line needs it too, and the build puts it into both.
 
 It is written in Tsonic with a small native file and belongs to the repository `tsonic-js`. A name of the language, such as `Map`, is never in it, so there is one kind of map and one kind of array. `Proxy`, `Reflect`, `eval` and changes of prototypes are not offered. `Promise` is no type of Tsonic: a function of npm that returns one gives a `Task`.
 

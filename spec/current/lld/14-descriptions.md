@@ -51,6 +51,8 @@ A program uses a library of a platform that has no Tsonic source. The target rea
 
 A test compares the selected with the full description: the same program has the same result, and a new line with an unrelated `.name` changes nothing.
 
+**Two kinds of answer from `find`.** A target finds either a library that it describes, or a package with Tsonic sources that belongs to the target, such as `js:globals`. The second one gets an identity like every package, its files go through the collecting stage like those of an installed library, and only what it imports itself is described. So it is there before the last question is asked, and no rule is needed for its name.
+
 ## 3. Every question of the checker
 
 | Stage | Question | Answer |
