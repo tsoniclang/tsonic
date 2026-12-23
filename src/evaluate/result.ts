@@ -6,7 +6,7 @@ import { AbsentConstant, AggregateConstant, ChangedElement, type Constant, type 
 import type { ClassLayout } from "../core/layout.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
-import { kindAbsence, kindArray } from "../types/domains.js";
+import { kindAbsence, kindArray, kindList } from "../types/domains.js";
 import { sameTypeId, type TypeId } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
 import type { Account } from "./account.js";
@@ -111,7 +111,7 @@ class Storing {
             if (zero === null || !same(memory.read(object, position), zero)) others.append(position);
         }
         const count = others.count();
-        const sparse = length - count > count;
+        const sparse = length - count > count && rows.types().kind(type).same(kindArray);
         if (sparse) appendRow<Visit | Join | Change>(this.work, new Change(type, count));
         else appendRow<Visit | Join | Change>(this.work, new Join(type, length));
         for (let index = sparse ? count : length; index > 0; index -= 1) {
@@ -135,7 +135,7 @@ class Storing {
     // False if the object cannot be a constant.
     private object<R extends ConstantRows>(this: mut<Storing>, rows: R, memory: Memory, object: ObjectId,
         type: TypeId): boolean {
-        if (rows.types().kind(type).same(kindArray)) {
+        if (rows.types().kind(type).same(kindArray) || rows.types().kind(type).same(kindList)) {
             this.array(rows, memory, object, type);
             return true;
         }

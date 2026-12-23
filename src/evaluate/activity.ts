@@ -110,12 +110,28 @@ export class Replacing implements ImplicitlyCopyable {
     }
 }
 
+// The elements of a list from `left` on are released, and the last one comes first. Then the operation is complete.
+export class Shrinking implements ImplicitlyCopyable {
+    readonly operation: OperationId;
+    readonly list: ObjectId;
+    // The type of an element.
+    readonly type: TypeId;
+    readonly left: uint32;
+
+    constructor(operation: OperationId, list: ObjectId, type: TypeId, left: uint32) {
+        this.operation = operation;
+        this.list = list;
+        this.type = type;
+        this.left = left;
+    }
+}
+
 // The list of an `Either`. The list around it goes on.
 export class Selected implements ImplicitlyCopyable {
     constructor() {}
 }
 
-export type Continuing = Departure | Replacing | Selected;
+export type Continuing = Departure | Replacing | Shrinking | Selected;
 
 export class Draining implements ImplicitlyCopyable {
     // What is still to be released.

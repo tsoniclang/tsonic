@@ -3,7 +3,7 @@ import { ArrayBuild, ArrayFill, Begin, type Build, ClosureBuild, Complete, Inter
 import type { Verified } from "../core/verified.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowCount } from "../platform/list.js";
-import { kindArray } from "../types/domains.js";
+import { kindArray, kindList } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { Account } from "./account.js";
@@ -26,7 +26,8 @@ function array(machine: mut<Machine>, source: Source, account: mut<Account>, cod
     operation: ArrayBuild): void {
     const count = operation.elements.count;
     if (!account.takeObject(count)) return;
-    const object = machine.memory.make(count);
+    const growing = source.types().kind(operation.type).same(kindList);
+    const object = growing ? machine.memory.open(count) : machine.memory.make(count);
     for (let position: uint32 = 0; position < count; position += 1) {
         const taken = code.body.rows.taken.at(code.body.rows.pool.at(operation.elements, position));
         const cell = take(machine, source, account, code, taken);

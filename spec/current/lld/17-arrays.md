@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Iteration](15-iteration-and-async.md) · [Descriptions](14-descriptions.md) · [Ownership](../OWNERSHIP.md)
 
-State: agreed with Codex and approved by Jeswin on 2026-12-23. Built: `T[N]` with its literal, and `Index`. Lists and slices are not built yet. A name or an operation that the text calls proposed can still change, in the design first.
+State: agreed with Codex and approved by Jeswin on 2026-12-23. Built: `T[N]` with its literal, `Index`, and lists. Slices are not built yet. A name or an operation that the text calls proposed can still change, in the design first.
 
 ## 1. Three forms
 
@@ -63,7 +63,22 @@ If the number is a static parameter, the count is checked for each closed use.
 
 ## 3. A list has what a program needs for speed
 
-`count`, `add`, `pop`, `remove`, `clear`, `reserve(count)` for one allocation instead of many, `resize(count, value)` for a size that is only known when the program runs. `pop` of an empty list gives `null`, `remove` checks the index. `resize` needs a value that can be copied. If adding or resizing fails, the list is as before. The names are proposed.
+| Written | Declared as |
+| --- | --- |
+| `a.count` | the number of elements, a `uint32` |
+| `a.add(value)` | `add(this: mut<T[]>, value: owned<T>): void` |
+| `a.pop()` | `pop(this: mut<T[]>): T \| null`. The last element, or `null` if there is none. |
+| `a.remove(i)` | `remove(this: mut<T[]>, index: uint32): T`. Fails like `a[i]`. |
+| `a.clear()` | `clear(this: mut<T[]>): void`. The block stays, so that the list can be filled again without a new one. |
+| `a.reserve(n)` | `reserve(this: mut<T[]>, count: uint32): void`. Room for `n` elements in all, in one allocation. |
+| `a.resize(n, value)` | `resize(this: mut<T[]>, count: uint32, value: borrow<T>): void`, for a `T` with `copy(value)`. Every new element is such a copy. |
+
+- They are operations of the language with the rules of these signatures. So `a.add(a.count)` is refused as for any method: the list is lent for change before the argument is read.
+- `pop` does not exist if `T` can be `null`, because the two would be mixed up.
+- What is released, and in which order, is in [Resources](../RESOURCES.md#values-with-many-elements). `add`, `reserve` and `resize` have no error of the language.
+- A list has one owner and cannot be copied. It is not `Copyable`, because a copy of a list costs a block and a copy of each element. `a.clone()` can be added when a program needs it.
+- `a[i]` reads the count, checks the index and gives the place of the element, as for an array. It can be read, lent, changed and assigned. `move(a[i])` is refused, because it would leave a hole.
+- A class can contain a list of itself (`children: Node[]`), because the elements are not in the object.
 
 ## 4. On each platform
 
@@ -108,4 +123,7 @@ Vectors for SIMD, memory that is not set to zero first, a prescribed layout or a
 - **Name.** The kind `Array` is a library type of the compiler without a name in the catalog. Only brackets lead to it, so no name of a program can hide it.
 - **Types.** `signatures/type-syntax` makes the type from the last extent to the first. Each extent is a static input of `uint32`, as the argument of `Index<N>` is.
 - **Typing.** `typing/arrays` finds the array that a place asks for and makes the one `Collection` that also serves `Index.from<N>`. `typing/spine` reads the elements. An element that gives the type is read once, before the bare numbers to its left. These have no effects.
-- **Program.** A literal is an `ArrayBuild`, `new T[4]()` an `ArrayFill`. `ArrayFill` of an array of arrays gives every inner array its own object. The evaluator builds them, and a backend has to do the same.
+- **Open extent.** `[]` is an `ArrayType` with the leaf `openExtent` in the place of the number. `new T[]()` is refused by the parser. The kind `List` is a library type like `Array`, with one argument and without a name.
+- **Operations of a list.** `typing/lists` finds the operation behind a name (`listOperation`) and checks its inputs, as `typing/resources` does for `Shared`. The result is a `ResourceCall`. Each `ResourceOperation` says how it takes its receiver and its last input. Lowering makes a `Call` with a `BuiltInTarget` from it, and the first input is a loan of the list. So all rules for calls hold without a second mechanism, and a backend needs one function for each operation. `a[i]` is `Borrow a`, `Call count`, `Bound`, and then the place with an `ElementStep`.
+- **What verify needs to know.** `BuiltIn` has three facts for this. `adds`: the last input goes into an element of the first one. `takes`: the result is an element that leaves the list. `releases`: elements of the first input are released when the operation has ended. For `adds` the loans of the value join those of the elements, by the rules of a `Write` to an element with an unknown index. For `releases` the loans that a hook uses must hold, and an error of such a release leaves by the `released` edge, as after a `Write`. For `takes` the result depends on what the loans in the elements depend on. A value that must be finished cannot be an element (FINISH02 where the list is made or filled).
+- **Program.** A literal is an `ArrayBuild`, also for a list, `new T[4]()` an `ArrayFill`. `ArrayFill` of an array of arrays gives every inner array its own object. The evaluator builds them, and a backend has to do the same.

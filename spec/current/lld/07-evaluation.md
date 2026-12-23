@@ -11,7 +11,7 @@ This file describes the interpreter: it runs one closed, verified body and gives
 | evaluate/account | `Account`: steps, frames and bytes, used and allowed | diagnostics |
 | evaluate/value | the unions `Value` and `Location`, `Cell` | storage |
 | evaluate/source | the interface `Source`: what the interpreter reads about the program. The interface `ConstantRows`: where constants go. | making an instance |
-| evaluate/memory | objects, their cells, filled arrays | meaning of a type |
+| evaluate/memory | objects, their cells, filled arrays, objects that grow | meaning of a type |
 | evaluate/constants | constant to value, copy of a value, zero value of a type | |
 | evaluate/outcome | the union `Outcome`, `Trail` | |
 | evaluate/result | the result of an evaluation as constants | |
@@ -23,6 +23,7 @@ This file describes the interpreter: it runs one closed, verified body and gives
 | evaluate/transfer | `Move`, `Copy`, `Borrow`, `Write` | releases |
 | evaluate/compute | `Arithmetic` to `Test` | arithmetic itself, which is in `types` |
 | evaluate/build | `Begin` to `Widen` | |
+| evaluate/lists | the operations of a list, and the release of its elements one by one | releasing one element |
 | evaluate/call | targets, entering and leaving a frame | |
 | evaluate/release | release steps, hooks and parts | deciding what is released |
 | evaluate/control | blocks, scopes, loops, protected regions, and a departure on its way | |

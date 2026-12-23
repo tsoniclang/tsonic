@@ -33,7 +33,6 @@ These depend on the object model of JavaScript, where anything can change while 
 | Class inheritance, `abstract`, `protected` | Interfaces, and fields that hold other objects |
 | Parameters that declare fields, as in `constructor(private x: T)` | Declare the field and set it |
 | Object types and tuples | A class |
-| Lists that grow, `T[]` | An [array](arrays.md) with a size, `T[N]` |
 | Getters and setters | Methods, or a function that [returns a place](places.md) |
 | Optional and default parameters | [Overloads](overloads.md) |
 | Union of literal types, such as `"left" \| "right"` | A union of small classes |

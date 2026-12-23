@@ -24,14 +24,14 @@ import type { TypedRows } from "./body.js";
 import { FunctionValue, isFunction } from "./callables.js";
 import type { Context } from "./context.js";
 import { ScalarCall } from "./conversions.js";
-import { DefaultObject, type ExpressionId, Faulty, storeAtomic } from "./expressions.js";
+import { DefaultObject, type ExpressionId, Faulty } from "./expressions.js";
 import { NewError } from "./errors.js";
 import { Destination } from "./findings.js";
 import { fitNumber, type WrittenNumber } from "./literals.js";
 import { Overloads } from "./overloads.js";
 import { accessible } from "./members.js";
 import { Pattern } from "./patterns.js";
-import { creates, type ResourceMember, ResourceUse } from "./resources.js";
+import { creates, inputCount, type ResourceMember, ResourceUse } from "./resources.js";
 import { type Receiver, requiredHeader } from "./interfaces.js";
 import { Callee, constructed, PartialCall } from "./callee.js";
 import { declaredOwner, type Selected } from "./targets.js";
@@ -275,7 +275,7 @@ export class Invocation implements ImplicitlyCopyable {
     // A member of a library type. Its type arguments come first, because the member has none.
     member(context: mut<Context>, rows: TypedRows, callee: NodeId, target: ResourceMember, reports: mut<Reports>): ResourceUse | null {
         const syntax = context.bindings.syntax();
-        const count: uint32 = target.operation.same(storeAtomic) ? 1 : 0;
+        const count = inputCount(target.operation);
         if (!this.noTypeArguments(syntax, callee, reports) || !this.runtimeArity(syntax, callee, count, reports)) return null;
         return ResourceUse.member(context, rows, target, reports);
     }

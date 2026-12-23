@@ -1,6 +1,6 @@
 import { NameRole, typeNameRole, typeHeadName, Primitive, primitiveSelfType, primitiveVoidType,
     primitiveBooleanType, primitiveStringType, primitiveNeverType, primitiveNullType, primitiveUndefinedType,
-    StaticAtom, staticIntegerArgument, staticMagnitude, staticTrueArgument, staticFalseArgument } from "./leaves.js";
+    StaticAtom, openExtent, staticIntegerArgument, staticMagnitude, staticTrueArgument, staticFalseArgument } from "./leaves.js";
 import { signatureParameter, sequenceTypeParameters, sequenceOriginMap, sequenceOriginField } from "./declaration-roles.js";
 import { parameter as signatureInput } from "./declaration-data.js";
 import { sequence, signature, groupedType, application, arrayType, negativeArgument, unionType, typeParameter } from "./type-data.js";
@@ -192,8 +192,8 @@ class TypeParser {
         return this.next();
     }
 
-    // The extents after an element. All of them belong to one array type.
-    private extents(this: mut<TypeParser>, depth: uint32): boolean {
+    // The extents after an element. All of them belong to one array type. After `new` the first one needs a number.
+    private extents(this: mut<TypeParser>, depth: uint32, made: boolean): boolean {
         if (!this.bracket()) return true;
         const element = this.events.at(this.events.count() - 1);
         const first = this.events.count() - element.width;
@@ -203,8 +203,11 @@ class TypeParser {
         if (!this.reports.enter(chargeType, depth, this.scanner.span())) return false;
         while (this.bracket()) {
             inner += 1;
-            if (!this.reports.enter(chargeType, inner, this.scanner.span()) || !this.next()
-                || !this.argument(inner)) return false;
+            const bracket = this.scanner.span();
+            if (!this.reports.enter(chargeType, inner, bracket) || !this.next()) return false;
+            const open = !(made && inner === depth + 1) && this.scanner.kind().same(tokenRBracket);
+            if (open) this.events.leaf(openExtent, this.scanner.range(bracket.start(), this.scanner.end()));
+            else if (!this.argument(inner)) return false;
             if (!this.scanner.kind().same(tokenRBracket)) return this.missing("RBracket");
             end = this.scanner.end();
             if (!this.next()) return false;
@@ -219,7 +222,7 @@ class TypeParser {
     // One type without alternatives, with the extents that follow it.
     array(this: mut<TypeParser>, depth: uint32): boolean {
         const primitive = builtin(this.scanner);
-        return this.atom(depth, primitive) && this.extents(depth);
+        return this.atom(depth, primitive) && this.extents(depth, true);
     }
 
     read(this: mut<TypeParser>, depth: uint32): boolean {
@@ -239,7 +242,7 @@ class TypeParser {
             const head = this.scanner.span();
             const primitive = read(this.scanner);
             const sized = !is<StaticAtom | Negative>(primitive) && !this.scanner.kind().same(tokenLBrace);
-            if (!this.atom(depth, primitive) || (sized && !this.extents(depth))) return false;
+            if (!this.atom(depth, primitive) || (sized && !this.extents(depth, false))) return false;
             if (union && is<FunctionType>(this.events.at(this.events.count() - 1).data)) {
                 this.reports.report(Finding.difference(issueSYN03, head, null, "Type", "LParen"));
                 return false;

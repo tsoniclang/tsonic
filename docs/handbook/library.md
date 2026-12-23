@@ -23,11 +23,12 @@ A declaration or an import with the same name comes first, in the file that has 
 | `@finish` | A method that [finishes](finish.md) a value |
 | `Movable` `Copyable` `ImplicitlyCopyable` `Sendable` `Shareable` | Bounds |
 
-## Arrays
+## Arrays and lists
 
 | Name | Members |
 | --- | --- |
 | [`T[N]`](arrays.md) | `[a, b]` with `N` values, or `new T[N]()`; `a[i]` |
+| [`T[]`](lists.md) | `[a, b]`, `[]`; `a[i]`, `.count`, `.add(value)`, `.pop()`, `.remove(i)`, `.clear()`, `.reserve(n)`, `.resize(n, value)` |
 | [`Index<N>`](arrays.md) | `Index.from<N>(i)` gives `Index<N> \| null` |
 
 ## Classes

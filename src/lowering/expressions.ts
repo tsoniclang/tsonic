@@ -169,14 +169,13 @@ class Expressions {
         }
     }
 
-    // The receiver is read, and a value that is given is owned.
     private operands(this: mut<Expressions>, frame: Frame, rows: TypedRows, call: ResourceCall): void {
         const to = call.input;
         for (let i: uint32 = call.count; i > 0; i -= 1) {
             const id = rows.argument(call.first, i - 1);
             const given = to !== null && i === call.count;
-            if (given && to !== null && frame.targets.kind(to).same(kindUnion)) this.push(new ConvertInput(id, to, ownedPassing));
-            this.push(new Visit(id, given ? ownedPassing : readPassing));
+            if (given && to !== null && frame.targets.kind(to).same(kindUnion)) this.push(new ConvertInput(id, to, call.operation.given));
+            this.push(new Visit(id, given ? call.operation.given : i === 1 ? call.operation.receiver : ownedPassing));
         }
     }
 

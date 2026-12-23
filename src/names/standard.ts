@@ -39,8 +39,9 @@ export class Library implements ImplicitlyCopyable {
     same(other: Library): boolean { return this.name === other.name; }
 }
 
-// An array has no name of its own. Only the brackets of a type write it.
+// An array and a list have no names of their own. Only the brackets of a type write them.
 export const libraryArray = new Library("Array", true, 2);
+export const libraryList = new Library("List", true, 1);
 export const libraryIndex = new Library("Index", true, 1);
 export const libraryShared = new Library("Shared", true, 1);
 export const libraryWeak = new Library("Weak", false, 1);

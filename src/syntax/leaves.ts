@@ -49,6 +49,8 @@ export type { StaticAtom };
 
 export const staticIntegerArgument = new StaticAtom("IntegerArgument");
 export const staticMagnitude = new StaticAtom("Magnitude");
+// The missing number of `T[]`.
+export const openExtent = new StaticAtom("OpenExtent");
 export const staticTrueArgument = new StaticAtom("TrueArgument");
 export const staticFalseArgument = new StaticAtom("FalseArgument");
 

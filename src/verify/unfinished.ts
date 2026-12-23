@@ -1,11 +1,12 @@
 import { Id } from "../base/id.js";
 import type { Body } from "../core/body.js";
 import type { ClosureBuild } from "../core/build.js";
-import type { Call } from "../core/call.js";
+import { type Call, elementUse } from "../core/call.js";
 import type { OperationId } from "../core/operation.js";
 import { CaptureSlot, type Slot, type SlotId } from "../core/slot.js";
 import { issueARROW02, issueFINISH02 } from "../diagnostics/codes.js";
 import { is, type mut, type uint32 } from "../platform/core.js";
+import type { TypeId } from "../types/type-rows.js";
 import { Misuse } from "./journal.js";
 import type { Records } from "./records.js";
 
@@ -19,9 +20,19 @@ export function refused(records: Records, body: Body, slot: SlotId): boolean {
 
 // Nothing can be moved out of shared storage.
 export function stored(records: mut<Records>, body: Body, row: Call, operation: OperationId): void {
+    const target = elementUse(row.target);
+    if (target !== null && target.operation.elements.adds) listed(records, target.type, operation);
     const result = row.result;
     if (result === null || !records.evidence.stores(row.target)) return;
     const definition = records.evidence.obliged(body.rows.slots.at(result).type);
+    const site = records.span(operation);
+    if (definition !== null) records.blame(new Misuse(issueFINISH02, site, definition));
+}
+
+// Nobody can finish an element of a list. `type` is the type of the array or of the list that gets something.
+export function listed(records: mut<Records>, type: TypeId, operation: OperationId): void {
+    if (records.evidence.element(type) === null) return;
+    const definition = records.evidence.obliged(type);
     const site = records.span(operation);
     if (definition !== null) records.blame(new Misuse(issueFINISH02, site, definition));
 }

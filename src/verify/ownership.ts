@@ -2,8 +2,8 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { type Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
-import { Begin, ClosureBuild, Complete } from "../core/build.js";
-import { Call } from "../core/call.js";
+import { ArrayBuild, Begin, ClosureBuild, Complete } from "../core/build.js";
+import { Call, elementUse } from "../core/call.js";
 import { Test } from "../core/compute.js";
 import { Leave } from "../core/control.js";
 import { type Edge, wayCompleted, wayLeft, wayReleased } from "../core/edge.js";
@@ -37,7 +37,7 @@ import { Standing } from "./standing.js";
 import { empty, full, idle, joined, maybe, possible, present, type State, unfinished, whole } from "./state.js";
 import { ArrivalSubject, FieldSubject, type Subject, type SubjectId, type Target } from "./subjects.js";
 import type { Suppliers } from "./suppliers.js";
-import { enclosed, refused, stored } from "./unfinished.js";
+import { enclosed, listed, refused, stored } from "./unfinished.js";
 import type { Departing } from "./waiting.js";
 
 // The place that an operation reads because the source names it.
@@ -141,7 +141,10 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         if (is<Move>(row)) this.moveOut(held, row, operation);
         else if (is<Borrow>(row) && row.access.mutable()) this.rouse(held, row.place);
         this.idleness.follow(this.body, row, operation);
-        if (is<Call>(row)) stored(this.records, this.body, row, operation);
+        if (is<Call>(row)) {
+            stored(this.records, this.body, row, operation);
+            this.shorten(row, operation);
+        } else if (is<ArrayBuild>(row)) listed(this.records, row.type, operation);
         else if (is<ClosureBuild>(row)) enclosed(this.records, this.body, row);
         return true;
     }
@@ -278,7 +281,18 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     private supersede(this: mut<Ownership>, operation: OperationId, releases: ListId): void {
         if (releases.same(noReleases())) return;
         this.records.note(new Replacement(operation, releases));
-        if (!this.fallible.list(this.records, releases)) return;
+        if (this.fallible.list(this.records, releases)) this.spillAt(operation);
+    }
+
+    // Elements of a list are released when the operation is complete otherwise.
+    private shorten(this: mut<Ownership>, row: Call, operation: OperationId): void {
+        const target = elementUse(row.target);
+        if (target === null || !target.operation.elements.releases) return;
+        const type = this.records.evidence.element(target.type);
+        if (type !== null && this.fallible.type(type)) this.spillAt(operation);
+    }
+
+    private spillAt(this: mut<Ownership>, operation: OperationId): void {
         this.fallible.note(null, operation);
         this.records.spilled = this.records.span(operation);
         this.spilling = true;

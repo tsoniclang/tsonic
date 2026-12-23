@@ -68,6 +68,32 @@ When a closure owns a view whose hook may read its backing, releasing
 the environment also needs that backing. Preserve this requirement through
 later moves of the closure and replacement of the owning slot.
 
+### Values with many elements
+
+This section is the only definition of the order in which arrays, lists and
+maps release what they own.
+
+| What happens | What is released, and in which order |
+| --- | --- |
+| an array, a list or a map ends, or is replaced as a whole | every element, from the last to the first |
+| `list.clear()`, `map.clear()` | the same |
+| `list.resize(count, value)` with a smaller count | the elements from the last one down to position `count`. The others are not touched. |
+| `list[i] = value`, `map.set(key, value)` for a key that is there | the old element or value, before the new one is installed. The place in the order stays. |
+| `list.pop()`, `list.remove(i)`, `map.remove(key)` | nothing. The caller owns the value that comes out. The later elements of a list move down by one place and keep their order. |
+| `list.add(value)`, `list.reserve(count)`, growing with `resize` | nothing. Existing elements can get another address. That is not an end of their life and runs no hook. |
+
+The order of a map is the order of insertion. A key that is removed and
+inserted again comes last. For an entry the value is released before the key.
+
+An element is no longer part of the list at the moment when its release
+begins. If a release fails, because the element owns a task or a sequence,
+the remaining elements of the same operation are still released, in the
+same order, and then the error goes on as after any other release.
+
+Getting no more memory for a list, a text or a map ends the program, as
+for every other object. It is not an error of the language. So `add`,
+`reserve` and `resize` have no error exit, and no list is left half grown.
+
 ## Failure and control flow
 
 Use ordinary `throw` with an owned library `Error`, `try`, optional `catch`

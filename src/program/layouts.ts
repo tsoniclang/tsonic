@@ -14,7 +14,7 @@ import { ClassHeader, FieldHeader } from "../signatures/publication.js";
 import type { Span } from "../source/span.js";
 import { Field as FieldSyntax } from "../syntax/declaration.js";
 import { explicitCopy, implicitCopy, offersCopy, supportsCopy } from "../types/relations.js";
-import { type Kind, kindApplication, kindAtomic, kindCallable, kindArray, kindGuard, kindInterface, kindMutex, kindNominal, kindSequence,
+import { type Kind, kindApplication, kindAtomic, kindCallable, kindArray, kindGuard, kindInterface, kindList, kindMutex, kindNominal, kindSequence,
     kindShared, kindTask, kindUnion, kindVariable, kindWeak } from "../types/domains.js";
 import { PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { type Duty, dutyFinish, dutyNothing, dutyPlain, dutyRelease } from "../verify/evidence.js";
@@ -175,7 +175,7 @@ export class Layouts {
 
     include(this: mut<Layouts>, headers: Headers, type: TypeId): void {
         const kind = headers.types().kind(type);
-        if (!kind.same(kindNominal) && !kind.same(kindUnion) && !kind.same(kindArray) && !hidden(kind) && !resource(kind)) return;
+        if (!kind.same(kindNominal) && !kind.same(kindUnion) && !kind.same(kindArray) && !kind.same(kindList) && !hidden(kind) && !resource(kind)) return;
         const next = this.order.count();
         if (this.positions.insert(type.position, 0, next) !== null) return;
         this.order.append(type);
@@ -186,7 +186,8 @@ export class Layouts {
 
     private contain(this: mut<Layouts>, headers: Headers, type: TypeId, child: TypeId): void {
         this.include(headers, child);
-        const passes = !this.shared(headers, type);
+        // Nobody can finish an element of a list. Verify asks for it where a list is made or filled.
+        const passes = !this.shared(headers, type) && !headers.types().kind(type).same(kindList);
         const asks = passes && !produces(headers.types().kind(type));
         if (passes && this.owes(headers, child)) this.finishes.mark(type);
         if (asks && undecided(headers, child)) this.unknown.mark(type);
@@ -243,6 +244,10 @@ export class Layouts {
             else this.contain(headers, type, element);
             return true;
         }
+        if (kind.same(kindList)) {
+            this.contain(headers, type, types.argument(type, 0));
+            return reports.admitWork(chargePublication, 1, site);
+        }
         const count = this.fieldCount(headers, type);
         if (!reports.admitWork(chargePublication, count + 1, site)) return false;
         if (this.hook(headers, type) !== null) this.releases.mark(type);
@@ -271,7 +276,7 @@ export class Layouts {
         if (!kind.same(kindNominal)) {
             if (!this.releasesValue(type)) return;
             let parts = new IdList<CleanupPart>();
-            if (kind.same(kindArray)) {
+            if (kind.same(kindArray) || kind.same(kindList)) {
                 parts.append(rows.parts.add(new ElementsPart(types.argument(type, 0))));
             } else if (kind.same(kindUnion)) {
                 for (let i: uint32 = 0; i < types.alternativeCount(type); i += 1) {

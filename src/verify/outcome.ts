@@ -1,5 +1,5 @@
 import { Id } from "../base/id.js";
-import { bodyOfTarget, BuiltInTarget, builtLock, Call, EvaluationTarget, externalOfTarget } from "../core/call.js";
+import { bodyOfTarget, BuiltInTarget, builtLock, builtRemove, Call, EvaluationTarget, externalOfTarget } from "../core/call.js";
 import { Arithmetic, Bound, type Compute, Convert, Unary } from "../core/compute.js";
 import { Await, Start, Yield } from "../core/control.js";
 import type { Operation } from "../core/operation.js";
@@ -38,7 +38,7 @@ function callOutcome(course: Course, row: Call): Outcome {
     const body = bodyOfTarget(target);
     if (body !== null) return new Outcome(course.effects.fails(body), course.effects.completes(body), false);
     if (is<EvaluationTarget>(target)) return new Outcome(false, true, false);
-    if (is<BuiltInTarget>(target)) return new Outcome(target.operation.same(builtLock), true, false);
+    if (is<BuiltInTarget>(target)) return new Outcome(target.operation.same(builtLock) || target.operation.same(builtRemove), true, false);
     const external = externalOfTarget(target);
     const fails = external === null || course.evidence.mayFail(external);
     // Only the type says something about another function value, an interface or an open target.

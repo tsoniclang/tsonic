@@ -55,7 +55,7 @@ A class can claim `Copyable` and `ImplicitlyCopyable` with `implements`. The com
 
 ## Types of the language
 
-`T[N]`, `Index`, `Shared`, `Weak`, `Atomic`, `Mutex`, `Error`, `Task` and `Sequence`. See [Names of the language](library.md).
+`T[N]`, `T[]`, `Index`, `Shared`, `Weak`, `Atomic`, `Mutex`, `Error`, `Task` and `Sequence`. See [Names of the language](library.md).
 
 ## Classes, not structures
 

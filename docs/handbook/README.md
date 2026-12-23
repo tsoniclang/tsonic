@@ -38,6 +38,7 @@ The samples are complete programs. Those with a result are compiled and run, and
 - [Running code in the compiler](comptime.md)
 - [Values as type parameters](static.md)
 - [Fixed arrays and checked indexes](arrays.md)
+- [Lists](lists.md)
 
 ### Ownership
 

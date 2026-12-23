@@ -1,24 +1,28 @@
 import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
 import { ArrayBuild, ArrayFill } from "../core/build.js";
+import { builtCount, BuiltInTarget, Call } from "../core/call.js";
 import { Bound, Compare, Convert } from "../core/compute.js";
 import { StaticConstant } from "../core/constant.js";
 import { Choose } from "../core/control.js";
 import { Origin, roleCondition, roleResult, roleWritten } from "../core/origin.js";
-import { ElementStep, type Taken } from "../core/place.js";
+import { ElementStep, type PlaceId, type Taken } from "../core/place.js";
 import { Slot, type SlotId } from "../core/slot.js";
 import { domainUInt32 } from "../names/standard.js";
 import { NumericBits } from "../platform/bits.js";
+import type { NodeId } from "../syntax/node.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { List } from "../platform/list.js";
-import { kindAbsence, kindBoolean, kindUInt32 } from "../types/domains.js";
+import { kindAbsence, kindBoolean, kindList, kindUInt32 } from "../types/domains.js";
 import { relationLess } from "../types/operators.js";
-import type { TypeId } from "../types/type-rows.js";
+import { readPassing, type TypeId } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
 import type { TypedRows } from "../typing/body.js";
 import type { ArrayValue, Element, ExpressionId, IndexFrom, TypedExpression } from "../typing/expressions.js";
 import { argumentsOf } from "./calls.js";
 import type { Frame } from "./frame.js";
 import { unpin } from "./pins.js";
+import { read } from "./transfers.js";
 import { widen } from "./unions.js";
 import { constant, install, operand } from "./values.js";
 
@@ -34,6 +38,19 @@ function lengthOf(frame: mut<Frame>, term: TypeId): Taken {
     }
     const size = frame.targets.size(term);
     return unsigned(frame, size);
+}
+
+// The number of elements that a list has now.
+function countOf(frame: mut<Frame>, node: NodeId, list: PlaceId, type: TypeId): SlotId {
+    const held = read(frame, node, list, readPassing);
+    let inputs = new IdList<Taken>();
+    const receiver = frame.builder.rows.taken.add(held);
+    inputs.append(receiver);
+    const domain = frame.targets.primitive(kindUInt32);
+    const count = frame.temporary(domain);
+    const taken = frame.builder.rows.pool.run(inputs);
+    frame.emit(new Origin(node, roleWritten), new Call(count, new BuiltInTarget(builtCount, type), taken));
+    return count;
 }
 
 export function buildArray(frame: mut<Frame>, row: TypedExpression, array: ArrayValue,
@@ -53,9 +70,12 @@ export class Snapshot implements ImplicitlyCopyable {
     readonly element: Element;
 
     private readonly hold: SlotId | null;
+    // The place of the array, if it was needed.
+    private readonly place: PlaceId | null;
 
-    constructor(id: ExpressionId, element: Element, hold: SlotId | null) {
+    constructor(id: ExpressionId, element: Element, hold: SlotId | null, place: PlaceId | null) {
         this.hold = hold;
+        this.place = place;
         this.id = id;
         this.element = element;
     }
@@ -67,7 +87,10 @@ export class Snapshot implements ImplicitlyCopyable {
         const index = part.known === null || !is<Id<Slot>>(value) ? value : unsigned(frame, part.known);
         const bound = part.bound;
         if (bound !== null) {
-            const length = lengthOf(frame, bound);
+            const list = this.place;
+            const growing = frame.targets.kind(bound).same(kindList);
+            if (growing && list === null) return;
+            const length = growing && list !== null ? countOf(frame, row.node, list, bound) : lengthOf(frame, bound);
             const left = operand(frame, index);
             const right = operand(frame, length);
             frame.emit(new Origin(row.node, roleWritten), new Bound(left, right, true));

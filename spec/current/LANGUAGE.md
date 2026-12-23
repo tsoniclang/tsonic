@@ -135,7 +135,7 @@ definitions and contracts of the language, not spelling recognition. The
 type of a held lock has no name (`BIND02`): a guard is a local that `using`
 introduces.
 
-The array type `T[N]`, its literal and `new T[N]()` are syntax and lead to
+The types `T[N]` and `T[]`, their literal and `new T[N]()` are syntax and lead to
 their role directly. They do not depend on what a name in the file means.
 
 Use modern TypeScript decorator positions only, one bare canonical value per
@@ -160,7 +160,7 @@ an expression does not turn adjacent expressions into a new operator.
 | Names and literals | TypeScript identifiers (compare decoded names exactly, no case folding or Unicode normalization); boolean, string, numeric, absence and array literals. No regex, tagged templates or raw JS values. |
 | Class | Named, possibly generic, explicit `implements`, declared fields, a single constructor, methods and static functions including the operator slots. Public by default; `private` is class-local. `readonly` fields are initialized once during construction and confer read-only access thereafter. No prototype, class inheritance, dynamic extension, getters exposing fake storage or property decorators. |
 | Interface | Named instance method requirements with receiver, parameter and result contracts. Use a bound for static requirements or the [interface type](GENERICS.md#interface-values) for runtime dispatch. No structural conformance or class inheritance. |
-| Type | Named types, applications, qualified constraints, aliases, closed unions, parenthesized types, function types, arrays `T[N]`, static arguments, ownership and origin positions. Intersection only for requirements. Object type notation only for field-origin maps. |
+| Type | Named types, applications, qualified constraints, aliases, closed unions, parenthesized types, function types, arrays `T[N]`, lists `T[]`, static arguments, ownership and origin positions. Intersection only for requirements. Object type notation only for field-origin maps. |
 | Function | Named functions, class methods, typed arrows, function types, generic parameters, explicit receiver where applicable; fixed positional arity. All parameters and results annotated except contextually typed arrows and constructors. No optional/rest/default arguments or implicit `this` binding to a detached method. |
 | Expression | Literals, names, `this`, grouping, member/index selection, `new`, `new T[N]()`, array literals `[a, b]`, calls with optional type/static arguments, arrows, assignment and compound assignment, unary and binary operations below, conditional, `??`, `await` and `yield` at their defined boundaries. |
 | Statement | Block, `let`, `const`, scoped `using` guard, expression, `if`/`else`, `while`, classic `for`, `break`, `continue`, `return`, `throw`, `try`/`catch`/`finally`. `async function` and `function*` use the suspension contract. |
@@ -169,8 +169,9 @@ an expression does not turn adjacent expressions into a new operator.
 Use a constructor with an explicit body for field initialization. A class with
 no fields and no constructor has an empty constructor. `new Point(...)` is
 the one construction spelling for both value and identity-bearing classes.
-An array literal makes a fixed array and nothing else. It has no holes and
-no spread.
+A literal in brackets makes a fixed array, or a list where the place asks for
+one. It has no holes and no spread. `T[]` has the operations of
+[Resources](RESOURCES.md#values-with-many-elements) and no others.
 No initializer lists, object spread, implicit record literals or constructor
 destructuring. A declaration-only example of an operation presupposes a typed
 contract or is a signature excerpt, not an additional ambient feature.

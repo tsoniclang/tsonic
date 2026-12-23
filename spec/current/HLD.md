@@ -157,7 +157,7 @@ Which operations can fail is a property of the operation, defined once in core. 
 
 Structured regions, not a graph of blocks: JavaScript and Mojo have no goto, and rules join only at Choose, Loop, Protect and Leave. One walker (`core/walk`) defines execution order. Nothing else does.
 
-**Values of many elements.** `T[N]` is a value with its elements in place. *(The others are not built:)* `T[]` is one owner of one block. `Slice<T>` is no value but a place of many elements, lent from one of the two. `Map` and `Set` own their entries. ([Arrays](lld/17-arrays.md), [text and maps](lld/18-text-and-maps.md))
+**Values of many elements.** `T[N]` is a value with its elements in place. `T[]` is one owner of one block. *(The others are not built:)* `Slice<T>` is no value but a place of many elements, lent from one of the two. `Map` and `Set` own their entries. ([Arrays](lld/17-arrays.md), [text and maps](lld/18-text-and-maps.md))
 
 A loan says two things that can differ: what it may **reach**, and what it **excludes** while it lives.
 

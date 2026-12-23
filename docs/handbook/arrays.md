@@ -147,7 +147,7 @@ export function example(): int32 {
 
 ## Restrictions
 
-- The size never changes. A list that grows is not in the language yet; a program gets one from its [platform](external.md).
+- The size never changes. A [list](lists.md) can grow.
 - There is no `length`. The size is `N`.
 - An element cannot be moved out of an array, because that would leave a hole. Copy it, or replace it.
 - An array cannot be copied with `copy`.

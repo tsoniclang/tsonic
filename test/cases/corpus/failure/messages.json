@@ -79,7 +79,7 @@
           "name": "it-is-no-method",
           "source": "export function run(error: Error): string { return error.message(); }",
           "library": true,
-          "refused": [{ "code": "FIELD04", "at": "message", "start": 57, "end": 64 }]
+          "refused": [{ "code": "CALL01", "at": "error.message", "start": 51, "end": 64, "expected": "Callable", "actual": "String" }]
         },
         {
           "name": "no-other-field",

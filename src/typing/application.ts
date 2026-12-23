@@ -83,11 +83,6 @@ export class Apply implements ImplicitlyCopyable {
             const converted = target.select(context, rows, operand, reports);
             return converted === null ? faulty(context, rows, node) : converted;
         }
-        if (is<ResourceUse>(target)) {
-            const input = this.invocation.count() === 0 ? null : results.pop();
-            const result = target.apply(context, rows, node, input, reports);
-            return result === null ? faulty(context, rows, node) : result;
-        }
         let given = new IdList<TypedExpression>();
         if (is<PartialCall | Overloads>(target)) {
             let pending = new Solution(this.invocation, target);
@@ -103,6 +98,10 @@ export class Apply implements ImplicitlyCopyable {
             return result;
         }
         for (let i: uint32 = 0; i < this.invocation.count(); i += 1) given.append(results.pop());
+        if (is<ResourceUse>(target)) {
+            const result = target.apply(context, rows, node, given, reports);
+            return result === null ? faulty(context, rows, node) : result;
+        }
         if (is<Collection>(target)) {
             const result = target.apply(context, rows, node, given, reports);
             return result === null ? faulty(context, rows, node) : result;

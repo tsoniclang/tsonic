@@ -18,6 +18,7 @@ import { call, neededByCall, request } from "./call.js";
 import { compute } from "./compute.js";
 import { control, ended, fail, through } from "./control.js";
 import { codeOf } from "./frame.js";
+import { change, ofList } from "./lists.js";
 import type { Machine } from "./machine.js";
 import { NeededConstant, type NeededInstance, type Outcome, Prohibited, Refused } from "./outcome.js";
 import { capture, discard, element, release } from "./release.js";
@@ -97,7 +98,12 @@ function operate(machine: mut<Machine>, source: Source, account: mut<Account>, i
     const missing = needed(machine, source, code, operation);
     if (missing !== null) return missing;
     if (!account.takeSteps(1)) return null;
-    if (is<Call>(operation)) return call(machine, source, account, code, operation);
+    if (is<Call>(operation)) {
+        if (!ofList(source, operation)) return call(machine, source, account, code, operation);
+        const fault = change(machine, source, account, code, operation);
+        if (fault !== null) fail(machine, source, account, id, fault);
+        return null;
+    }
     if (is<Scope>(operation) || is<Choose>(operation) || is<Loop>(operation) || is<Protect>(operation)
         || is<Leave>(operation)) {
         control(machine, source, account, id, operation);

@@ -15,6 +15,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import { appendRow, createList } from "../platform/list.js";
 import { Error, is, move, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
+import { kindList } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { partition } from "../types/patterns.js";
 import type { TypeRow } from "../types/type-rows.js";
@@ -77,7 +78,7 @@ export class Dimensions {
     }
 
     array(types: Types, map: Relocation, op: ArrayBuild, origin: Origin, reports: mut<Reports>): boolean {
-        if (!types.open(op.type)) return true;
+        if (!types.open(op.type) || types.kind(op.type).same(kindList)) return true;
         const size = types.size(types.extent(map.type(op.type)));
         if (size === null) throw new Error("Open array length");
         if (size === op.elements.count) return true;

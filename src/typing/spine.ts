@@ -44,7 +44,7 @@ import { Receiver, requiredMembers } from "./interfaces.js";
 import { instanceMember, member, SelectField } from "./members.js";
 import { domainFloat64, type NumericDomain } from "../names/standard.js";
 import { Peers } from "./peers.js";
-import { hasPayload, operationOf, ResourceMember, ResourceUse } from "./resources.js";
+import { hasPayload, operationOf, propertyOf, ResourceMember, ResourceUse } from "./resources.js";
 import { writtenNumber } from "./literals.js";
 import { waiting, waitingArrow } from "./waiting.js";
 import { faulty, Operands, Request } from "./operands.js";
@@ -330,7 +330,8 @@ class Spine {
             this.operate(context, rows, task, new ResourceMember(operation, receiver), reports);
             return;
         }
-        const inside = !faulted && hasPayload(context.headers.types(), value.type, written);
+        const inside = !faulted && (hasPayload(context.headers.types(), value.type, written)
+            || propertyOf(context.headers.types(), value.type, written) !== null);
         const supplied = new Receiver(receiver, value.type, null);
         const bound = faulted || inside ? null : requiredMembers(context, supplied, task.name, rows.requirements, reports);
         if (bound !== null) {
@@ -396,7 +397,7 @@ class Spine {
                 this.push(new Request(node, known, invocation.checked,known === null));
             } else if (is<Collection>(target)) this.push(new Request(node, target.input.type, invocation.checked,false));
             else if (is<DeclaredCall | FunctionValue | NewError | ResourceUse>(target)) {
-                const input = is<NewError>(target) ? target.input : is<ResourceUse>(target) ? target.destination()
+                const input = is<NewError>(target) ? target.input : is<ResourceUse>(target) ? target.destination(position)
                     : is<DeclaredCall>(target) ? target.input(context, position) : target.input(context, position);
                 const literal = writtenNumber(context.bindings.syntax(), node);
                 if (literal === null) this.push(new Request(node, input.type, invocation.checked,false));

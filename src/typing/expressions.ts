@@ -5,7 +5,7 @@ import type { DeclarationId } from "../names/declaration.js";
 import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import type { CompareSubject, NumericConversion, NumericOperation, Relation } from "../types/operators.js";
-import type { Partition, PassingMode, TypeId } from "../types/type-rows.js";
+import { mutablePassing, ownedPassing, type Partition, type PassingMode, readPassing, type TypeId } from "../types/type-rows.js";
 import type { Scalar } from "../types/value.js";
 import type { LocalId } from "./locals.js";
 import type { Selected } from "./targets.js";
@@ -96,6 +96,7 @@ export class Element implements ImplicitlyCopyable {
     readonly base: ExpressionId;
     readonly index: ExpressionId;
     readonly known: uint32 | null;
+    // What the index is compared with: the extent of the array, or the count of a list, which is given by its type.
     readonly bound: TypeId | null;
     readonly rights: Rights;
 
@@ -372,24 +373,40 @@ export class Choice implements ImplicitlyCopyable {
     }
 }
 
+// An operation of a library type.
 class ResourceOperation implements ImplicitlyCopyable {
     readonly label: string;
+    // How it takes the receiver, if it has one, and the value that is given last.
+    readonly receiver: PassingMode;
+    readonly given: PassingMode;
 
-    constructor(label: string) { this.label = label; }
+    constructor(label: string, receiver: PassingMode, given: PassingMode) {
+        this.label = label;
+        this.receiver = receiver;
+        this.given = given;
+    }
+
     same(other: ResourceOperation): boolean { return this.label === other.label; }
 }
 
 export type { ResourceOperation };
 
-export const createShared = new ResourceOperation("create Shared");
-export const createAtomic = new ResourceOperation("create Atomic");
-export const createMutex = new ResourceOperation("create Mutex");
-export const weakenShared = new ResourceOperation("weaken");
-export const upgradeWeak = new ResourceOperation("upgrade");
-export const readMessage = new ResourceOperation("error text");
-export const loadAtomic = new ResourceOperation("load");
-export const storeAtomic = new ResourceOperation("store");
-export const lockMutex = new ResourceOperation("lock");
+export const createShared = new ResourceOperation("create Shared", readPassing, ownedPassing);
+export const createAtomic = new ResourceOperation("create Atomic", readPassing, ownedPassing);
+export const createMutex = new ResourceOperation("create Mutex", readPassing, ownedPassing);
+export const weakenShared = new ResourceOperation("weaken", readPassing, ownedPassing);
+export const upgradeWeak = new ResourceOperation("upgrade", readPassing, ownedPassing);
+export const readMessage = new ResourceOperation("error text", readPassing, ownedPassing);
+export const loadAtomic = new ResourceOperation("load", readPassing, ownedPassing);
+export const storeAtomic = new ResourceOperation("store", readPassing, ownedPassing);
+export const lockMutex = new ResourceOperation("lock", readPassing, ownedPassing);
+export const countList = new ResourceOperation("count", readPassing, ownedPassing);
+export const addToList = new ResourceOperation("add", mutablePassing, ownedPassing);
+export const popFromList = new ResourceOperation("pop", mutablePassing, ownedPassing);
+export const removeFromList = new ResourceOperation("remove", mutablePassing, ownedPassing);
+export const clearList = new ResourceOperation("clear", mutablePassing, ownedPassing);
+export const reserveList = new ResourceOperation("reserve", mutablePassing, ownedPassing);
+export const resizeList = new ResourceOperation("resize", mutablePassing, readPassing);
 
 // `type` is the resource, for example `Shared<Item>`. A receiver is the first input. `input` is the type of a given value.
 export class ResourceCall implements ImplicitlyCopyable {

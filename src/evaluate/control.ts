@@ -11,11 +11,12 @@ import { Error, is, type mut } from "../platform/core.js";
 import type { Fault } from "../types/operators.js";
 import type { Account } from "./account.js";
 import { Breaking, Calling, Departure, Draining, Failing, Hooked, InBody, InChoice, InFinalizer, InHandler, InLoop,
-    InScope, Replacing, Requested, scopeEnd, ScopeEnd, Steps } from "./activity.js";
+    InScope, Replacing, Requested, scopeEnd, ScopeEnd, Shrinking, Steps } from "./activity.js";
 import { close, resultCell } from "./call.js";
 import { booleanAt } from "./compute.js";
 import { codeOf } from "./frame.js";
 import { give, take } from "./location.js";
+import { shrink } from "./lists.js";
 import type { Machine } from "./machine.js";
 import { Escaped, type Outcome, Produced } from "./outcome.js";
 import type { Source } from "./source.js";
@@ -141,9 +142,10 @@ function finalized(machine: mut<Machine>, source: Source, activity: InFinalizer)
 }
 
 function drained(machine: mut<Machine>, source: Source, account: mut<Account>, draining: Draining): void {
-    machine.pop();
     const then = draining.then;
     const error = draining.error;
+    if (is<Shrinking>(then) && shrink(machine, account, then)) return;
+    machine.pop();
     if (is<Departure>(then)) {
         if (error !== null) {
             machine.pass(then.edge.operation, wayReleased);
@@ -152,15 +154,18 @@ function drained(machine: mut<Machine>, source: Source, account: mut<Account>, d
         }
         if (is<ScopeEnd>(then.goal)) machine.advance(source);
         else machine.departure = then;
-    } else if (is<Replacing>(then)) {
-        const code = codeOf(source, machine.frame().code);
-        store(machine, source, account, code, then.write);
+    } else if (is<Replacing | Shrinking>(then)) {
+        if (is<Replacing>(then)) {
+            const code = codeOf(source, machine.frame().code);
+            store(machine, source, account, code, then.write);
+        }
         if (error === null) {
             machine.advance(source);
             return;
         }
-        machine.pass(then.operation, wayReleased);
-        machine.departure = new Departure(new Edge(then.operation, wayReleased), new Failing(error));
+        const operation = is<Replacing>(then) ? then.operation : then.operation;
+        machine.pass(operation, wayReleased);
+        machine.departure = new Departure(new Edge(operation, wayReleased), new Failing(error));
     } else if (error !== null) machine.blame(error);
 }
 

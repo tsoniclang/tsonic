@@ -1,0 +1,102 @@
+{
+  "rules": [
+    {
+      "rule": "A list in the compiler",
+      "cases": [
+        {
+          "name": "every-operation",
+          "source": [
+            "function made(): uint32 {",
+            "    let a: int32[] = [];",
+            "    for (let i: int32 = 0; i < 5; i += 1) a.add(i * i);",
+            "    const x = a.remove(1);",
+            "    a.resize(6, 9);",
+            "    a.resize(5, 1);",
+            "    const y = a.pop() ?? 0;",
+            "    a.reserve(100);",
+            "    return uint32(x * 1000 + y * 100 + a[3] + a[0]) + a.count;",
+            "}",
+            "const n: uint32 = comptime(made());",
+            "export function run(): void { const a: int32[n] = []; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL02", "at": "[]", "start": 373, "end": 375, "expected": 1920, "actual": 0 }]
+        },
+        {
+          "name": "the-last-element-is-released-first",
+          "source": [
+            "class Log { n: uint32; constructor() { this.n = 0; } }",
+            "class Item { log: mut<Log, log>; k: uint32; constructor(log: mut<Log>, k: uint32) { this.log = log; this.k = k; } @drop close(this: mut<Item>): void { this.log.n = this.log.n * 10 + this.k; } }",
+            "function made(): uint32 { let log = new Log(); { let a = [new Item(log, 1)]; } return log.n; }",
+            "const n: uint32 = comptime(made());",
+            "export function run(): void { const a: int32[n] = []; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL02", "at": "[]", "start": 430, "end": 432, "expected": 1, "actual": 0 }]
+        },
+        {
+          "name": "a-constant-list",
+          "source": [
+            "const list: int32[] = comptime(made());",
+            "function made(): int32[] { let a: int32[] = [5]; a.add(6); return move(a); }",
+            "const n: uint32 = comptime(list.count + uint32(list[1]));",
+            "export function run(): void { const a: int32[n] = []; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL02", "at": "[]", "start": 225, "end": 227, "expected": 8, "actual": 0 }]
+        },
+        {
+          "name": "pop-of-an-empty-list",
+          "source": [
+            "function made(): uint32 { let a: string[] = []; return a.pop() === null ? 7 : 8; }",
+            "const n: uint32 = comptime(made());",
+            "export function run(): void { const a: int32[n] = []; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL02", "at": "[]", "start": 169, "end": 171, "expected": 7, "actual": 0 }]
+        },
+        {
+          "name": "a-list-of-lists",
+          "source": [
+            "function made(): uint32 { let a: uint32[][] = [[1], []]; a[1].add(2); a.add([3, 4]); const first = a.remove(0); return first.count * 100 + a.count * 10 + a[1][1]; }",
+            "const n: uint32 = comptime(made());",
+            "export function run(): void { const a: int32[n] = []; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL02", "at": "[]", "start": 251, "end": 253, "expected": 124, "actual": 0 }]
+        },
+        {
+          "name": "an-index-out-of-range",
+          "source": [
+            "function made(): int32 { let a: int32[] = [1]; return a[1]; }",
+            "const n: int32 = comptime(made());"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "n", "start": 68, "end": 69, "related": [{ "at": "made()", "start": 88, "end": 94 }, { "at": "a[1]", "start": 54, "end": 58 }], "actual": "Bounds" }
+          ]
+        },
+        {
+          "name": "remove-out-of-range",
+          "source": [
+            "function made(): int32 { let a: int32[] = [1]; return a.remove(1); }",
+            "const n: int32 = comptime(made());"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "n", "start": 75, "end": 76, "related": [{ "at": "made()", "start": 95, "end": 101 }, { "at": "a.remove(1)", "start": 54, "end": 65 }], "actual": "Bounds" }
+          ]
+        },
+        {
+          "name": "it-grows-beyond-the-limit",
+          "source": [
+            "function made(): uint32 { let a: int32[] = []; while (true) a.add(1); }",
+            "const n: uint32 = comptime(made());"
+          ],
+          "library": true,
+          "limited": { "dimension": "evaluationBytes", "used": 33554416, "requested": "32" }
+        }
+      ]
+    }
+  ]
+}

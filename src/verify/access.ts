@@ -230,6 +230,41 @@ export class Ledger {
         return move(reach);
     }
 
+    // What the slot is, or what the loan in it refers to.
+    behind(this: mut<Ledger>, held: Lending, id: SlotId): Reach {
+        const slot: Slot = this.body.rows.slots.at(id);
+        const start = this.storage.slot(id);
+        let reach = new Reach(start, slot.type, slot.content);
+        if (!slot.content.owned()) this.follow(held, reach, slot.type);
+        return move(reach);
+    }
+
+    // Any element of the list that the loan in the slot refers to.
+    elements(this: mut<Ledger>, held: Lending, id: SlotId, type: TypeId): Reach {
+        let reach = this.behind(held, id);
+        for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
+            const end = rowAt(reach.ends, position);
+            if (this.persists(end.region)) reach.persists = true;
+            const next = new Reached(this.storage.element(end.region, null, type), end.way.seen(null));
+            exchangeRow(reach.ends, position, next);
+        }
+        reach.type = type;
+        return move(reach);
+    }
+
+    // Whether the region is a part of an object that is shared and can outlive every loan.
+    private persists(region: RegionId): boolean {
+        let at = this.storage.regions.at(region);
+        while (!at.refers()) {
+            const parent = at.parent;
+            if (parent === null) return false;
+            const type = this.storage.typeOf(parent);
+            if (type !== null && (this.evidence.reference(type) || this.evidence.guard(type))) return true;
+            at = this.storage.regions.at(parent);
+        }
+        return false;
+    }
+
     private descend(this: mut<Ledger>, reach: mut<Reach>, step: Step): void {
         let content = ownedPassing;
         if (is<ArmStep>(step)) this.keep(reach, step.type);

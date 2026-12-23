@@ -1,0 +1,129 @@
+{
+  "rules": [
+    {
+      "rule": "Loans in the elements",
+      "cases": [
+        {
+          "name": "the-list-is-used-while-they-hold",
+          "source": [
+            "class View { text: borrow<string, text>; constructor(text: string) { this.text = text; } }",
+            "export function run(): boolean { const s = \"x\"; let all: View[] = []; all.add(new View(s)); all.reserve(9); return all[0].text === \"x\"; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "what-was-added-ends-before",
+          "source": [
+            "class View { text: borrow<string, text>; constructor(text: string) { this.text = text; } }",
+            "export function run(): uint32 { let all: View[] = []; { const s = \"x\"; all.add(new View(s)); } return all.count; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "all", "start": 193, "end": 196, "related": [{ "at": "let all: View[] = [];", "start": 123, "end": 144 }] }
+          ]
+        },
+        {
+          "name": "what-was-added-changes",
+          "source": [
+            "class View { text: borrow<string, text>; constructor(text: string) { this.text = text; } }",
+            "export function run(): uint32 { let s = \"x\"; let all: View[] = []; all.add(new View(s)); s = \"y\"; return all.count; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "all", "start": 196, "end": 199, "related": [{ "at": "let all: View[] = [];", "start": 136, "end": 157 }] }
+          ]
+        },
+        {
+          "name": "pop-and-remove-give-them",
+          "source": [
+            "class View { text: borrow<string, text>; constructor(text: string) { this.text = text; } }",
+            "export function run(): boolean { const s = \"x\"; let all: View[] = [new View(s), new View(s)]; const first = all.remove(0); const last = all.pop(); all.clear(); return first.text === \"x\" && last !== null && last.text === \"x\"; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "pop-and-remove-give-them-and-they-end",
+          "source": [
+            "class View { text: borrow<string, text>; constructor(text: string) { this.text = text; } }",
+            "export function run(): boolean { let s = \"x\"; let all: View[] = [new View(s)]; const first = all.remove(0); s = \"y\"; return first.text === \"x\"; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "first.text", "start": 215, "end": 225, "related": [{ "at": "const first = all.remove(0);", "start": 170, "end": 198 }] }
+          ]
+        },
+        {
+          "name": "into-a-list-of-the-caller",
+          "source": [
+            "class View { text: borrow<string, text>; constructor(text: string) { this.text = text; } }",
+            "export function run(all: mut<View[]>): void { const s = \"x\"; all.add(new View(s)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ORIGIN02", "at": "new View(s)", "start": 160, "end": 171, "related": [{ "at": "const s = \"x\";", "start": 137, "end": 151 }] }
+          ]
+        },
+        {
+          "name": "into-a-shared-object",
+          "source": [
+            "class View { text: borrow<string, text>; constructor(text: string) { this.text = text; } }",
+            "@reference class Board { views: View[]; constructor() { this.views = []; } }",
+            "export function run(): void { let board = new Board(); const s = \"x\"; board.views.add(new View(s)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ORIGIN02", "at": "new View(s)", "start": 254, "end": 265, "related": [{ "at": "const s = \"x\";", "start": 223, "end": 237 }] }
+          ]
+        },
+        {
+          "name": "out-of-the-function",
+          "source": [
+            "class View { text: borrow<string, text>; constructor(text: string) { this.text = text; } }",
+            "export function run(text: string): View[] { let all: View[] = []; all.add(new View(text)); return move(all); }",
+            "export function other(text: string): borrow<string, text> { const all: View[] = [new View(text)]; return all[0].text; }"
+          ],
+          "library": true,
+          "accepted": ["run", "other"]
+        },
+        {
+          "name": "the-loan-of-another-text-does-not-get-out",
+          "source": [
+            "class View { text: borrow<string, text>; constructor(text: string) { this.text = text; } }",
+            "export function run(): View[] { const text = \"x\"; let all: View[] = []; all.add(new View(text)); return move(all); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "ORIGIN01", "at": "View[]", "start": 114, "end": 120 }]
+        },
+        {
+          "name": "a-list-in-itself",
+          "source": "export function run(all: owned<int32[][]>): void { let a = move(all); a.add(move(a[0])); }",
+          "library": true,
+          "refused": [
+            { "code": "MOVE01", "at": "a[0]", "start": 81, "end": 85, "related": [{ "at": "move", "start": 76, "end": 80 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Functions in a list",
+      "cases": [
+        {
+          "name": "a-closure-reads-a-local",
+          "source": "export function run(): int32 { const k: int32 = 3; let all: (() => int32)[] = []; all.add(() => k); return all[0](); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-closure-after-its-local",
+          "source": "export function run(): int32 { let all: (() => int32)[] = []; { const k: int32 = 3; all.add(() => k); } return all[0](); }",
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "all[0]", "start": 111, "end": 117, "related": [{ "at": "let all: (() => int32)[] = [];", "start": 31, "end": 61 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 import { type borrow, type ImplicitlyCopyable, is, Error, type mut, type uint32 } from "../platform/core.js";
 import { ArrayType, TypeApplication, GroupedType, UnionType, FunctionType } from "../syntax/type-syntax.js";
 import { type Primitive, primitiveVoidType, primitiveBooleanType, primitiveStringType, primitiveNeverType,
-    primitiveNullType, primitiveUndefinedType } from "../syntax/leaves.js";
+    primitiveNullType, primitiveUndefinedType, openExtent, StaticAtom } from "../syntax/leaves.js";
 import { routineMethod, routineRequirement } from "../syntax/declaration-roles.js";
 import { Parameter, Routine } from "../syntax/declaration.js";
 import { parameters as inputRange } from "../names/inputs.js";
@@ -9,7 +9,7 @@ import { sameTypeId, type TypeId, type TypeRow, mutablePassing, ownedPassing, re
     ParameterList, type TypeList } from "../types/type-rows.js";
 import { Id } from "../base/id.js";
 import { issueSUSPEND01 } from "../diagnostics/codes.js";
-import { kindAbsence, kindArray, kindBoolean, kindNever, kindSequence, kindString, kindTask, kindUInt32, kindVoid } from "../types/domains.js";
+import { kindAbsence, kindArray, kindBoolean, kindList, kindNever, kindSequence, kindString, kindTask, kindUInt32, kindVoid } from "../types/domains.js";
 import { conventionRoot, LoanPositions, CallableOrigins, resultBinding } from "./origins.js";
 import type { Bindings } from "../names/scopes.js";
 import type { StaticInput } from "../names/symbol.js";
@@ -201,12 +201,15 @@ export class TypeReader {
         let type = annotations.get(element);
         if (type === null || !this.requirements.value(types, type, inputPosition, reports, syntax.span(element))) return null;
         for (let slot = data.extents.count; slot > 0; slot -= 1) {
-            const extent = annotations.get(syntax.child(node, data.extents.first + slot - 1));
-            if (extent === null) return null;
+            const size = syntax.child(node, data.extents.first + slot - 1);
+            const form = syntax.production(size);
+            const open = is<StaticAtom>(form) && form.same(openExtent);
+            const extent = open ? null : annotations.get(size);
+            if (!open && extent === null) return null;
             this.items.clear();
             this.items.append(type);
-            this.items.append(extent);
-            type = types.library(kindArray, this.items);
+            if (extent !== null) this.items.append(extent);
+            type = types.library(open ? kindList : kindArray, this.items);
         }
         return type;
     }

@@ -14,7 +14,7 @@ import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
 import { type ExpressionId, Faulty, Projection, Rights, type TypedExpression, View } from "./expressions.js";
 import { rights } from "./places.js";
-import { hasMessage, hasPayload, message, operationOf, payload } from "./resources.js";
+import { hasPayload, operationOf, payload, property, propertyOf } from "./resources.js";
 
 // `name` is where the declaration is used.
 export function accessible(context: Context, id: DeclarationId, owner: DeclarationId, name: NodeId, reports: mut<Reports>): boolean {
@@ -78,7 +78,8 @@ export class SelectField implements ImplicitlyCopyable {
         const written = spelling(context.bindings.syntax(), this.name);
         const types = context.headers.types();
         if (hasPayload(types, value.type, written)) return payload(context, rows, this.node, this.name, base);
-        if (hasMessage(types, value.type, written)) return message(context, rows, this.node, base);
+        const computed = propertyOf(types, value.type, written);
+        if (computed !== null) return property(context, rows, this.node, base, computed);
         if (operationOf(types, value.type, written) !== null) {
             const site = context.bindings.syntax().span(this.name);
             reports.report(Finding.expected(issueBODY05, site, null, "Callable"));

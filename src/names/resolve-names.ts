@@ -13,7 +13,7 @@ import { contractClass, ordinaryParameter, routineMethod, sequenceOriginMap,
     sequenceTypeArguments } from "../syntax/declaration-roles.js";
 import { Arrow, Call, Member, Unary } from "../syntax/expression.js";
 import { constructorNameRole, decoratorNameRole, literalThis, operatorBaseName, typeHeadName,
-    typeNameRole, valueNameRole, type Literal } from "../syntax/leaves.js";
+    openExtent, StaticAtom, typeNameRole, valueNameRole, type Literal } from "../syntax/leaves.js";
 import type { Node, NodeId, NodeList } from "../syntax/node.js";
 import { unaryGroupedExpression } from "../syntax/operation-roles.js";
 import { operatorKey } from "../syntax/operators.js";
@@ -346,7 +346,8 @@ export class Resolver {
         this.wildcards(site, new Siblings(0, data.extents.count + 1));
         for (let slot: uint32 = 0; slot < data.extents.count; slot += 1) {
             const size = this.syntax.child(site, data.extents.first + slot);
-            this.extent(owner, size);
+            const form = this.syntax.production(size);
+            if (!is<StaticAtom>(form) || !form.same(openExtent)) this.extent(owner, size);
         }
     }
 

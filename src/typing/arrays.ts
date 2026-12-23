@@ -8,7 +8,7 @@ import { domainUInt32 } from "../names/standard.js";
 import { NumericBits } from "../platform/bits.js";
 import { is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
-import { kindAbsence, kindArray, kindBoolean, kindIndex, kindNever, kindUInt32, kindUnion } from "../types/domains.js";
+import { kindAbsence, kindArray, kindBoolean, kindIndex, kindList, kindNever, kindUInt32, kindUnion } from "../types/domains.js";
 import type { Span } from "../source/span.js";
 import type { Types } from "../types/formation.js";
 import { modeExact, NumericConversion } from "../types/operators.js";
@@ -105,24 +105,24 @@ export function zeros(context: mut<Context>, node: NodeId, target: NodeId, count
     return new Collection(Destination.value(element, null), array, fill, null);
 }
 
-// The array type that this place asks for, or null.
+// The array or list type that this place asks for, or null.
 export function wanted(types: Types, expected: TypeId | null): TypeId | null {
-    if (expected === null || types.kind(expected).same(kindArray)) return expected;
+    if (expected === null || types.kind(expected).same(kindArray) || types.kind(expected).same(kindList)) return expected;
     let found: TypeId | null = null;
     if (!types.kind(expected).same(kindUnion)) return null;
     for (let i: uint32 = 0; i < types.alternativeCount(expected); i += 1) {
         const arm = types.alternative(expected, i);
-        if (!types.kind(arm).same(kindArray)) continue;
+        if (!types.kind(arm).same(kindArray) && !types.kind(arm).same(kindList)) continue;
         if (found !== null) return null;
         found = arm;
     }
     return found;
 }
 
-// `[a, b]` as an array that the place asks for.
+// `[a, b]` as an array or a list that the place asks for.
 export function placed(context: Context, node: NodeId, array: TypeId, count: uint32, reports: mut<Reports>): Collection | null {
     const types = context.headers.types();
-    if (!counted(context, node, types.extent(array), count, reports)) return null;
+    if (types.kind(array).same(kindArray) && !counted(context, node, types.extent(array), count, reports)) return null;
     return new Collection(Destination.value(types.argument(array, 0), null), array, false, null);
 }
 
@@ -172,20 +172,21 @@ export class Subscript implements ImplicitlyCopyable {
         const types = context.headers.types();
         const syntax = context.bindings.syntax();
         const site = syntax.span(left.node);
-        if (!types.kind(left.type).same(kindArray)) {
+        const growing = types.kind(left.type).same(kindList);
+        if (!growing && !types.kind(left.type).same(kindArray)) {
             reports.report(Finding.difference(issueINDEX02, site, null, "Array", typeName(types.kind(left.type))));
             return null;
         }
-        const extent = types.extent(left.type);
+        const extent = growing ? null : types.extent(left.type);
         const domain = types.kind(right.type);
-        const proved = domain.same(kindIndex) && types.extent(right.type).same(extent);
+        const proved = extent !== null && domain.same(kindIndex) && types.extent(right.type).same(extent);
         if (!proved && !domain.same(kindUInt32) && !domain.same(kindNever)) {
             reports.report(Finding.difference(issueINDEX02, syntax.span(right.node), site, "UInt32", typeName(domain)));
             return null;
         }
         const fact = rows.known.constant(rows.expressions, index);
         const known = is<Scalar>(fact) && domain.same(kindUInt32) ? fact.bits.low : null;
-        const size = types.size(extent);
+        const size = extent === null ? null : types.size(extent);
         const finding = indexLimit(syntax, left.node, right.node, size, known);
         if (finding !== null) {
             reports.report(move(finding));
@@ -193,7 +194,7 @@ export class Subscript implements ImplicitlyCopyable {
         }
         const writable = rights(context, rows, left).writable;
         const access = new Rights(left.node, ownedPassing, writable, false);
-        const bound = proved || (known !== null && size !== null) ? null : extent;
+        const bound = proved || (known !== null && size !== null) ? null : growing ? left.type : extent;
         const element = new Element(base, index, known, bound, access);
         const type = types.argument(left.type, 0);
         return rows.expression(this.node, type, element);
