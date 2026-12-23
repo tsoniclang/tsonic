@@ -209,7 +209,9 @@ A `FieldStep` has one position in one class. For `x: Cat | Person` and for `T ex
 - **Dead cases.** A test that is known to fail, a case after which nothing is left before it, and such a `default` are SWITCH02. The finding names the first case before it that took a part of the same type. If the operand never had the member, it names none.
 - **The end.** If something is left, there is one SWITCH01 for each member. If nothing is left after a case, this case gets no test at all: its body is the last branch. A `switch` with one body is a read of the operand and the body.
 - **`break`.** The checker knows whether it is directly in a case. A loop ends that, and so does the body of an arrow.
-- **Nesting.** Each body stands one level deeper than the one before it, as after `else if`, and counts so for the limit of nesting. So a `switch` has at most about 120 bodies. **Reason:** core has only branches with two sides.
+- **Nesting.** The whole `switch` counts one level, whatever the number of its cases. A union can have hundreds of members, and the author has written one level.
+- **No stage goes deeper with each case.** In core the next test stands in the block `no` of the one before it. A walk that called itself for each of them would need a stack as deep as the union is wide. So every walk over branches follows this chain in a loop, or keeps its own stack: `lowering/lower`, `typing/endings`, `typing/installation`, and all walks over core. The same holds for a backend: the last `Choose` in a block `no` is the next one of the chain, as in `else if`.
+- **Why no row of its own in core.** Its walks have explicit stacks already and take a chain of any length. A row with many arms would need its own rules in verify, evaluation, the instances and each backend for the same facts.
 
 ### Taking a value apart
 
