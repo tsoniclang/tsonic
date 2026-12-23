@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Tasks and sequences](09-concurrency.md) · [Resources](../RESOURCES.md) · [Ownership](../OWNERSHIP.md)
 
-State: agreed with Codex and approved by Jeswin on 2026-12-23. Built: `for…of` over arrays, lists and sequences, and `yield*` (section 1), the text of an error (section 5), and generic code (section 7). The rest is not built yet. A name or an operation that the text calls proposed can still change, in the design first.
+State: agreed with Codex and approved by Jeswin on 2026-12-23. Built: `for…of` over arrays, lists, texts and sequences, and `yield*` (section 1), the text of an error (section 5), and generic code (section 7). The rest is not built yet. A name or an operation that the text calls proposed can still change, in the design first.
 
 ## 1. `for…of`
 
@@ -12,7 +12,8 @@ State: agreed with Codex and approved by Jeswin on 2026-12-23. Built: `for…of`
 | --- | --- | --- |
 | an array `T[N]`, a list `T[]`, a `Slice<T>`, and a class that implements `Indexed<T>` | a loan of the element, for reading | lent for reading. It cannot be changed, moved or lent for change. |
 | `Sequence<T>` | an owned value | belongs to the loop |
-| `Map`, `Set`, `string` | [part 18](18-text-and-maps.md) | lent for reading |
+| `string` | each character as a `uint32`, built ([part 18](18-text-and-maps.md#5-how-the-frontend-does-it)) | lent for reading |
+| `Map`, `Set` | [part 18](18-text-and-maps.md) | lent for reading |
 
     interface Indexed<T> {
         count(): uint32;

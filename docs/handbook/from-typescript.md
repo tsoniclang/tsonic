@@ -215,4 +215,4 @@ These parts of TypeScript do not exist in Tsonic.
 | Conditional and mapped types | Generics, overloads and `comptime` |
 | `for...in`, `do`, `switch` | `for`, `for...of`, `while` and `if` |
 | Default exports, dynamic `import()` | Named exports |
-| Regular expression literals, template strings | No replacement yet |
+| Regular expression literals | No replacement yet |

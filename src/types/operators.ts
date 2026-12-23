@@ -1,7 +1,7 @@
 import { opAdd, opDivide, opMultiply, opNegate, opRemainder, opShiftLeft, opSubtract, type NumericOperator } from "../syntax/operators.js";
 import { type NumericDomain } from "../names/standard.js";
 import { floating } from "./domains.js";
-import { type ImplicitlyCopyable } from "../platform/core.js";
+import { is, type ImplicitlyCopyable } from "../platform/core.js";
 
 import type { EvaluationFault, ArithmeticPolicy as ArithmeticName } from "../platform/vocabulary.js";
 
@@ -25,6 +25,9 @@ export const faultZeroDivisor = new Fault("ZeroDivisor", "Division by zero");
 export const faultShiftRange = new Fault("ShiftRange", "The shift count is out of range");
 export const faultConversionRange = new Fault("ConversionRange", "The value does not fit the type");
 export const faultBounds = new Fault("Bounds", "The index is out of range");
+export const faultForeign = new Fault("Foreign", "The position belongs to another text");
+export const faultOrder = new Fault("Order", "The end is before the start");
+export const faultSeparator = new Fault("Separator", "The separator is empty");
 // The program gives the text.
 export const faultThrow = new Fault("Throw", "");
 // No evaluation takes a lock, so this is no fault of one. A backend uses the text.
@@ -105,4 +108,11 @@ export const compareText = new PlainSubject("text");
 // Two loans of the same object.
 export const compareIdentity = new PlainSubject("identity");
 
+// The order of two places in equal texts. It fails if the texts are different.
+export const comparePosition = new PlainSubject("position");
+
 export type CompareSubject = NumericDomain | PlainSubject;
+
+export function positions(subject: CompareSubject): boolean {
+    return is<PlainSubject>(subject) && subject.same(comparePosition);
+}

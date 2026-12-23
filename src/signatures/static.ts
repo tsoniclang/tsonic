@@ -31,7 +31,7 @@ export function staticLiteral(syntax: Syntax, types: mut<Types>, node: NodeId, d
     const span = syntax.span(text);
     if (!reports.admitWork(chargeLiteral, span.end() - span.start(), span)) return null;
     let literal = new Literal(false);
-    if (!readLiteral(literal, syntax.fileOf(text).parsed.unit().text(), span)) return null;
+    if (!readLiteral(literal, syntax.fileOf(text).parsed.unit().text(), span.start(), span.end())) return null;
     const bits = encodeLiteral(literal, negative, kind);
     return bits === null ? null : types.constant(Scalar.number(kind, bits));
 }

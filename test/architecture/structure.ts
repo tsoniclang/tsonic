@@ -46,6 +46,6 @@ export const frontend: Rules = {
         ["Route", "flow/routes.ts"],
         ["Influence", "typing/dependencies.ts"],
         ["Stage", "typing/dependencies.ts"],
-        ["ResourceOperation", "typing/expressions.ts"],
+        ["BuiltIn", "types/operations.ts"],
     ]),
 };

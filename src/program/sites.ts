@@ -2,7 +2,8 @@ import type { Arena } from "../base/arena.js";
 import { IdList } from "../base/id-list.js";
 import { Id } from "../base/id.js";
 import { Table } from "../base/table.js";
-import { BuiltInTarget, builtLock, EvaluationTarget, RequirementTarget, SlotTarget, type Target, ValueTarget } from "../core/call.js";
+import { BuiltInTarget, EvaluationTarget, RequirementTarget, SlotTarget, type Target, ValueTarget } from "../core/call.js";
+import { builtLock } from "../types/operations.js";
 import { CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant } from "../core/constant.js";
 import { type BodyId, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
 import type { Field } from "../core/layout.js";
@@ -352,13 +353,13 @@ export class BodyEvidence implements Evidence {
 
     // The loan that a lock takes stays in the guard, which the result says.
     keeps(target: Target, input: uint32): boolean {
-        if (is<BuiltInTarget>(target)) return target.operation.stores;
+        if (is<BuiltInTarget>(target)) return target.operation.effect.stores;
         if (!is<Id<ExternalKey>>(target)) throw new Error("Unresolved call in a direct body");
         return this.rules(target).parameter(input).retained;
     }
 
     stores(target: Target): boolean {
-        if (is<BuiltInTarget>(target)) return target.operation.stores;
+        if (is<BuiltInTarget>(target)) return target.operation.effect.stores;
         if (!is<Id<InstanceKey>>(target)) return false;
         const key = this.demand.key(target.position);
         const owner = key.owner;

@@ -51,7 +51,7 @@ This part covers `async`, `await`, `function*`, `yield`, `Task`, `Sequence`, `Sh
 | `Payload` in typing/expressions | base, rights | The value inside a `Shared`, read only, or inside a guard, which can be changed. Nothing can be moved out of either. |
 | `Yielding` in typing/statements | value, element | The element type is that of the sequence |
 | `Form` in typing/suspension | role, element | Ordinary, task or sequence, and what `return` or `yield` gives. It is computed from the declaration and from whether the walk is in an arrow, and not stored. An arrow is always ordinary. |
-| `ResourceOperation` in typing/expressions | label | The built-in operation that was selected. Lowering gives the one of core. |
+| `BuiltIn` in types/operations | label, inputs, effect | The built-in operation that was selected. Typing, core and the evaluator use the same constant ([part 18](18-text-and-maps.md#5-how-the-frontend-does-it)). |
 | `Crossing` in verify/suspension | cut, earlier | A chain: this value was there before these suspensions. It is sorted by operation and equal chains are one row, so two paths meet by content. |
 | `Closing` in verify/suspension | protect | On some path the body is being closed, and this is the region whose finalizer ran first |
 

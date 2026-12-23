@@ -63,8 +63,12 @@ function readied(row) {
 }
 
 // 0.2.0 has no array with brackets, no `Index`, no text of an error, no `for…of` and no `yield*`, so such a project has no reference.
+const later = /\[|\bIndex\b|\.message\b|\bfor \(const \w+ of\b|\byield\s*\*/;
+// It has no operations of a text either: no templates, members or positions. A case with `+` for a text is in intended.mjs.
+const textual = /`|\bPosition\b|\bstring\.|\bat16\(|\.(?:isEmpty|byteCount|characterCount)\b|\.(?:compare|contains|startsWith|endsWith|split|trim|upper|lower|toBytes|find|findLast)\(/;
+
 export function comparable({ modules }) {
-    return modules.every(row => sourceOf(row) === null || !/\[|\bIndex\b|\.message\b|\bfor \(const \w+ of\b|\byield\s*\*/.test(bare(sourceOf(row))));
+    return modules.every(row => sourceOf(row) === null || !later.test(bare(sourceOf(row))) && !textual.test(bare(sourceOf(row))));
 }
 
 export function build(api, { modules, roots, library, maps, limits }) {

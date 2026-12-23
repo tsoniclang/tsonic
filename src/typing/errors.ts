@@ -3,10 +3,11 @@ import { is, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { kindError, kindString } from "../types/domains.js";
+import { positions } from "../types/operators.js";
 import { ownedPassing, type TypeId, type TypeRow } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
-import { Awaiting, Calculation, Conversion, DirectCall, Element, ErrorValue, type ExpressionId, Faulty, lockMutex, type Meaning,
+import { Awaiting, Calculation, Comparison, Conversion, DirectCall, Element, ErrorValue, type ExpressionId, Faulty, type Meaning,
     ResourceCall,
     UnaryCalculation, ValueCall } from "./expressions.js";
 import { Destination } from "./findings.js";
@@ -21,7 +22,8 @@ export function canFail(meaning: Meaning): boolean {
     if (is<ValueCall | Awaiting>(meaning)) return true;
     // The contract of an external operation says it. See `performed`.
     if (is<DirectCall>(meaning)) return meaning.target.header.external === null;
-    if (is<ResourceCall>(meaning)) return meaning.operation.same(lockMutex);
+    if (is<ResourceCall>(meaning)) return meaning.operation.fails(meaning.count);
+    if (is<Comparison>(meaning)) return positions(meaning.subject);
     if (is<Element>(meaning)) return meaning.bound !== null;
     if (is<Calculation>(meaning)) return meaning.fails;
     if (is<UnaryCalculation>(meaning)) return meaning.fails;

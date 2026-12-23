@@ -6,7 +6,7 @@ import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
 import { canFail } from "./errors.js";
 import { DirectCall, type ExpressionId, type Meaning, Required } from "./expressions.js";
-import { Branch, Break, Combine, Continue, Declaration, Evaluation, Iteration, Loop, Protect, Relaying, Return, Sequence,
+import { Branch, Break, Combine, Continue, Declaration, Evaluation, Extend, Iteration, Loop, Protect, Relaying, Return, Sequence,
     type StatementId, Store, Throw, Update } from "./statements.js";
 
 // The ways out of a statement for one outcome of the open tests.
@@ -149,6 +149,7 @@ class Endings {
             const ways = this.value(form.target.position > form.value.position ? form.target : form.value);
             return form.fails ? then(ways, next, only(next | fails)) : ways;
         }
+        if (is<Extend>(form)) return this.value(form.target.position > form.value.position ? form.target : form.value);
         return this.value(form.value);
     }
 }

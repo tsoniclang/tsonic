@@ -49,6 +49,17 @@ export class Joined implements ImplicitlyCopyable {
     }
 }
 
+// The parts of a template.
+export class Weave implements ImplicitlyCopyable {
+    readonly node: NodeId;
+    readonly count: uint32;
+
+    constructor(node: NodeId, count: uint32) {
+        this.node = node;
+        this.count = count;
+    }
+}
+
 export class Alternatives implements ImplicitlyCopyable {
     readonly request: Request;
 
@@ -194,4 +205,4 @@ export class Ready implements ImplicitlyCopyable {
     constructor(id: ExpressionId) { this.id = id; }
 }
 
-export type Task = Ready | FirstElement | Require | Subscript | Then | Otherwise | Method | Through | Request | LiteralInput | SelectField | Prefix | Pair | Joined | Alternatives | Apply;
+export type Task = Ready | FirstElement | Require | Subscript | Then | Otherwise | Method | Through | Request | LiteralInput | SelectField | Prefix | Pair | Joined | Weave | Alternatives | Apply;

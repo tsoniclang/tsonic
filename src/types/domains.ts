@@ -3,7 +3,7 @@ import type { ConversionRule as ConversionName, TypeKind } from "../platform/voc
 import type { CoreDeclaration } from "../names/core.js";
 import { domainInt8, domainInt16, domainInt32, domainInt64, domainUInt8, domainUInt16, domainUInt32,
     domainUInt64, domainFloat32, domainFloat64, libraryArray, libraryIndex, libraryList, libraryShared, libraryWeak,
-    libraryAtomic, libraryMutex, libraryGuard, libraryTask, librarySequence, libraryError, NumericDomain,
+    libraryAtomic, libraryMutex, libraryGuard, libraryTask, librarySequence, libraryError, libraryPosition, NumericDomain,
     Library } from "../names/standard.js";
 
 class Builtin implements ImplicitlyCopyable {
@@ -59,6 +59,7 @@ export const kindGuard = new Kind(libraryGuard);
 export const kindTask = new Kind(libraryTask);
 export const kindSequence = new Kind(librarySequence);
 export const kindError = new Kind(libraryError);
+export const kindPosition = new Kind(libraryPosition);
 export const kindSelf = new Kind(new Builtin("Self"));
 export const kindTypeConstructor = new Kind(new Builtin("TypeConstructor"));
 export const kindStaticValue = new Kind(new Builtin("StaticValue"));

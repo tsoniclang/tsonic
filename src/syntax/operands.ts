@@ -6,7 +6,7 @@ import { parameter } from "./declaration-data.js";
 import { sequence } from "./type-data.js";
 import { chargeExpression, chargeParameter, chargeType } from "../diagnostics/dimensions.js";
 import { type Terminal, tokenArrow, tokenColon, tokenComma, tokenFloat, tokenGreater, tokenInteger,
-    tokenLBracket, tokenLParen, tokenLess, tokenRParen, tokenString } from "./terminals.js";
+    tokenLBracket, tokenLParen, tokenLess, tokenRParen, tokenString, tokenTemplate } from "./terminals.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type mut, type uint32 } from "../platform/core.js";
 import { Children, type Completions } from "./events.js";
@@ -22,7 +22,7 @@ function literal(kind: Terminal): boolean {
 
 export function startsExpression(scanner: Scanner): boolean {
     const kind = scanner.kind();
-    if (prefix(scanner) !== null || literal(kind) || kind.same(tokenLBracket)) return true;
+    if (prefix(scanner) !== null || literal(kind) || kind.same(tokenTemplate) || kind.same(tokenLBracket)) return true;
     return word(kind) && (!reserved(scanner) || keyword(scanner, "this") || keyword(scanner, "new")
         || keyword(scanner, "true") || keyword(scanner, "false") || keyword(scanner, "null"));
 }

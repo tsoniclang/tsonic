@@ -48,8 +48,8 @@ These depend on the object model of JavaScript, where anything can change while 
 | Destructuring, spread and rest | Name the fields one by one |
 | `++` and `--` | `i += 1` |
 | Exponent `**`, unsigned shift `>>>`, `??=`, `&&=`, `\|\|=` | Write the operation in full |
-| Template strings, `+` on strings, regular expressions | Functions of the platform |
-| Maps, sets, `for...of` over text | External types of the platform |
+| Regular expressions | Functions of the platform |
+| Maps, sets | External types of the platform |
 | Default exports, `export *`, `import * as` | Named exports and imports |
 | Static fields | Constants of the module |
 | Async methods, async generators | Functions |

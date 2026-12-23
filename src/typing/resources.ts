@@ -1,59 +1,32 @@
 import { IdList } from "../base/id-list.js";
-import { issueCAP04, issueRESOURCE01, issueSIG01 } from "../diagnostics/codes.js";
+import { issueCAP04, issueFIELD04, issueRESOURCE01, issueSIG01 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { CoreDeclaration } from "../names/core.js";
+import { spelling } from "../names/declaration.js";
 import { libraryAtomic, libraryMutex, libraryShared } from "../names/standard.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
-import { atomicDomain, type Kind, kindAbsence, kindAtomic, kindError, kindGuard, kindList, kindMutex, kindShared, kindString, kindUInt32, kindVoid, kindWeak,
-    libraryKind } from "../types/domains.js";
+import { atomicDomain, Kind, kindAbsence, kindBoolean, kindGuard, kindInt32, kindList, kindPosition, kindShared, kindString, kindUInt8,
+    kindUInt32, kindVoid, kindWeak, libraryKind, scalarDomain } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
+import { type BuiltIn, builtAtomic, builtMutex, builtResize, builtShared } from "../types/operations.js";
 import { explicitCopy, supportsCopy } from "../types/relations.js";
-import { mutablePassing, ownedPassing, type TypeId, type TypeRow } from "../types/type-rows.js";
+import { ownedPassing, type TypeId, type TypeRow } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import { settled } from "./callables.js";
 import type { Context } from "./context.js";
-import { countList, createAtomic, createMutex, createShared, type ExpressionId, Faulty, loadAtomic, lockMutex, Payload, popFromList, readMessage,
-    removeFromList, resizeList, type ResourceOperation, Rights, storeAtomic, type TypedExpression, upgradeWeak, weakenShared } from "./expressions.js";
+import { type ExpressionId, Faulty, Payload, Rights, type TypedExpression } from "./expressions.js";
 import { Destination } from "./findings.js";
-import { ListInputs, listOperation } from "./lists.js";
+import { type Offer, offeredByName, type Result, type Shape, shapeBytes, shapeCount, shapeGuard, shapeInside, shapeNothing, shapeNumber,
+    shapeObserver, shapeOrder, shapeOwner, shapePosition, shapeText, shapeTexts, shapeTruth } from "./offers.js";
 import { resolve } from "./static.js";
 import { Grant } from "./transfers.js";
 import { shown } from "./interfaces.js";
 
-// The operation behind this member of a library type.
-export function operationOf(types: Types, type: TypeId, name: string): ResourceOperation | null {
-    const kind = types.kind(type);
-    if (kind.same(kindShared)) return name === "weak" ? weakenShared : null;
-    if (kind.same(kindWeak)) return name === "upgrade" ? upgradeWeak : null;
-    if (kind.same(kindMutex)) return name === "lock" ? lockMutex : null;
-    if (kind.same(kindList)) return listOperation(types, type, name);
-    if (!kind.same(kindAtomic)) return null;
-    if (name === "load") return loadAtomic;
-    return name === "store" ? storeAtomic : null;
-}
-
 export function hasPayload(types: Types, type: TypeId, name: string): boolean {
     const kind = types.kind(type);
     return name === "value" && (kind.same(kindShared) || kind.same(kindGuard));
-}
-
-// A property that is computed when it is read: the text of an error, and the number of elements of a list.
-export function propertyOf(types: Types, type: TypeId, name: string): ResourceOperation | null {
-    const kind = types.kind(type);
-    if (name === "message") return kind.same(kindError) ? readMessage : null;
-    return name === "count" && kind.same(kindList) ? countList : null;
-}
-
-export function property(context: Context, rows: mut<TypedRows>, node: NodeId, base: ExpressionId,
-    operation: ResourceOperation): ExpressionId {
-    const type = rows.expressions.at(base).type;
-    let inputs = new IdList<TypedExpression>();
-    inputs.append(base);
-    const call = rows.resource(operation, type, inputs, null);
-    const result = operation.same(countList) ? kindUInt32 : kindString;
-    return rows.expression(node, context.headers.types().existingPrimitive(result), call);
 }
 
 // The value inside. A guard gives it for change, but nobody can take it out.
@@ -65,10 +38,10 @@ export function payload(context: Context, rows: mut<TypedRows>, node: NodeId, na
     return rows.expression(node, inside, new Payload(base, rights));
 }
 
-function creation(value: CoreDeclaration): ResourceOperation | null {
-    if (value.denotes(libraryShared)) return createShared;
-    if (value.denotes(libraryMutex)) return createMutex;
-    return value.denotes(libraryAtomic) ? createAtomic : null;
+function creation(value: CoreDeclaration): BuiltIn | null {
+    if (value.denotes(libraryShared)) return builtShared;
+    if (value.denotes(libraryMutex)) return builtMutex;
+    return value.denotes(libraryAtomic) ? builtAtomic : null;
 }
 
 export function creates(value: CoreDeclaration): boolean { return creation(value) !== null; }
@@ -88,45 +61,97 @@ function optional(context: mut<Context>, type: TypeId, node: NodeId, reports: mu
     return context.headers.editTypes().union(arms, reports, site);
 }
 
+function plainKind(shape: Shape): Kind | null {
+    if (shape.same(shapeNothing)) return kindVoid;
+    if (shape.same(shapeCount)) return kindUInt32;
+    if (shape.same(shapeOrder)) return kindInt32;
+    if (shape.same(shapeTruth)) return kindBoolean;
+    return shape.same(shapeText) ? kindString : null;
+}
+
+// The type that a shape stands for. `base` is the receiver, or the type in front of a member without one.
+function formed(context: mut<Context>, shape: Shape, base: TypeId): TypeId {
+    const plain = plainKind(shape);
+    if (plain !== null) return context.headers.types().existingPrimitive(plain);
+    if (shape.same(shapeNumber)) return base;
+    if (shape.same(shapePosition)) return context.headers.editTypes().library(kindPosition, new IdList<TypeRow>());
+    if (shape.same(shapeTexts) || shape.same(shapeBytes)) {
+        const element = context.headers.types().existingPrimitive(shape.same(shapeTexts) ? kindString : kindUInt8);
+        return applied(context, kindList, element);
+    }
+    const inside = context.headers.types().argument(base, 0);
+    if (shape.same(shapeInside)) return inside;
+    if (shape.same(shapeOwner)) return applied(context, kindShared, inside);
+    if (shape.same(shapeObserver)) return applied(context, kindWeak, inside);
+    if (shape.same(shapeGuard)) return applied(context, kindGuard, inside);
+    throw new Error("Unknown shape");
+}
+
+function resulting(context: mut<Context>, result: Result, base: TypeId, node: NodeId, reports: mut<Reports>): TypeId | null {
+    const type = formed(context, result.shape, base);
+    return result.absent ? optional(context, type, node, reports) : type;
+}
+
 export class ResourceMember implements ImplicitlyCopyable {
-    readonly operation: ResourceOperation;
+    readonly offer: Offer;
     readonly receiver: ExpressionId;
 
-    constructor(operation: ResourceOperation, receiver: ExpressionId) {
-        this.operation = operation;
+    constructor(offer: Offer, receiver: ExpressionId) {
+        this.offer = offer;
         this.receiver = receiver;
     }
 }
 
-// How many values an operation takes besides its receiver.
-export function inputCount(operation: ResourceOperation): uint32 {
-    return operation.same(storeAtomic) ? 1 : ListInputs.of(operation).count();
+// A value that is computed when a property is read, such as the number of elements of a list.
+export function property(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, member: ResourceMember,
+    reports: mut<Reports>): ExpressionId | null {
+    const offer = member.offer;
+    const type = rows.expressions.at(member.receiver).type;
+    const result = resulting(context, offer.result, type, node, reports);
+    if (result === null) return null;
+    let inputs = new IdList<TypedExpression>();
+    inputs.append(member.receiver);
+    const call = rows.resource(offer.operation, type, inputs, null);
+    return rows.expression(node, result, call);
 }
 
-// A number, and the value that comes last.
-class Inputs implements ImplicitlyCopyable {
-    readonly number: Destination | null;
-    readonly last: Destination | null;
+// What the written inputs have to be.
+class Expected implements ImplicitlyCopyable {
+    private readonly first: Destination | null;
+    private readonly second: Destination | null;
 
-    constructor(number: Destination | null, last: Destination | null) {
-        this.number = number;
-        this.last = last;
+    constructor(first: Destination | null, second: Destination | null) {
+        this.first = first;
+        this.second = second;
     }
 
-    static value(last: Destination | null): Inputs { return new Inputs(null, last); }
+    at(position: uint32): Destination | null { return position === 0 ? this.first : this.second; }
 }
 
-// A built-in operation with its receiver. The values that it takes come later.
+// What stands in front of a member: a value, or the name of a type.
+class Subject implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly node: NodeId;
+    readonly receiver: ExpressionId | null;
+
+    constructor(type: TypeId, node: NodeId, receiver: ExpressionId | null) {
+        this.type = type;
+        this.node = node;
+        this.receiver = receiver;
+    }
+}
+
+// An operation with its receiver. The values that it takes come later.
 export class ResourceUse implements ImplicitlyCopyable {
-    private readonly operation: ResourceOperation;
-    // The library type with its payload.
+    private readonly operation: BuiltIn;
+    // The type that the operation works on.
     private readonly type: TypeId;
     private readonly result: TypeId;
     private readonly receiver: ExpressionId | null;
-    private readonly inputs: Inputs;
+    private readonly inputs: Expected;
 
-    private constructor(operation: ResourceOperation, type: TypeId, result: TypeId, receiver: ExpressionId | null,
-        inputs: Inputs) {
+    private constructor(operation: BuiltIn, type: TypeId, result: TypeId, receiver: ExpressionId | null,
+        inputs: Expected) {
         this.operation = operation;
         this.type = type;
         this.result = result;
@@ -148,55 +173,47 @@ export class ResourceUse implements ImplicitlyCopyable {
             reports.report(Finding.plain(issueSIG01, syntax.span(argument), null));
             return null;
         }
-        if (operation.same(createAtomic) && !atomicDomain(kind)) {
+        if (operation.same(builtAtomic) && !atomicDomain(kind)) {
             const name = syntax.child(target, 0);
             reports.report(Finding.plain(issueRESOURCE01, syntax.span(argument), syntax.span(name)));
             return null;
         }
         const type = applied(context, libraryKind(value), inside);
-        return new ResourceUse(operation, type, type, null, Inputs.value(Destination.builtIn(inside)));
+        return new ResourceUse(operation, type, type, null, new Expected(Destination.builtIn(inside), null));
     }
 
     static member(context: mut<Context>, rows: TypedRows, target: ResourceMember, reports: mut<Reports>): ResourceUse | null {
-        const operation = target.operation;
-        const receiver = target.receiver;
-        const base = rows.expressions.at(receiver);
-        const type = base.type;
-        const inside = context.headers.types().argument(type, 0);
-        if (context.headers.types().kind(type).same(kindList)) return ResourceUse.list(context, rows, target, reports);
-        if (operation.same(loadAtomic)) return new ResourceUse(operation, type, inside, receiver, Inputs.value(null));
-        if (operation.same(storeAtomic)) {
-            const nothing = context.headers.types().existingPrimitive(kindVoid);
-            return new ResourceUse(operation, type, nothing, receiver, Inputs.value(Destination.builtIn(inside)));
-        }
-        if (operation.same(weakenShared)) return new ResourceUse(operation, type, applied(context, kindWeak, inside), receiver, Inputs.value(null));
-        if (operation.same(lockMutex)) return new ResourceUse(operation, type, applied(context, kindGuard, inside), receiver, Inputs.value(null));
-        const shared = applied(context, kindShared, inside);
-        const upgraded = optional(context, shared, base.node, reports);
-        return upgraded === null ? null : new ResourceUse(operation, type, upgraded, receiver, Inputs.value(null));
-    }
-
-    private static list(context: mut<Context>, rows: TypedRows, target: ResourceMember, reports: mut<Reports>): ResourceUse | null {
-        const operation = target.operation;
         const base = rows.expressions.at(target.receiver);
         const types = context.headers.types();
-        const element = types.argument(base.type, 0);
         const site = context.bindings.syntax().span(base.node);
-        if (operation.same(resizeList) && !supportsCopy(types, element, explicitCopy, reports, site)) {
+        if (target.offer.operation.same(builtResize)
+            && !supportsCopy(types, types.argument(base.type, 0), explicitCopy, reports, site)) {
             if (!reports.stopped()) reports.report(Finding.plain(issueCAP04, site, null));
             return null;
         }
-        let result: TypeId | null = types.existingPrimitive(kindVoid);
-        const takes = ListInputs.of(operation);
-        const number = takes.number ? Destination.builtIn(types.existingPrimitive(kindUInt32)) : null;
-        if (operation.same(removeFromList)) result = element;
-        else if (operation.same(popFromList)) result = optional(context, element, base.node, reports);
+        return ResourceUse.of(context, target.offer, new Subject(base.type, base.node, target.receiver), reports);
+    }
+
+    // A member of a type name. `name` is the node of the member.
+    static named(context: mut<Context>, owner: CoreDeclaration, offer: Offer, name: NodeId, reports: mut<Reports>): ResourceUse | null {
+        const kind = owner.isScalar() ? new Kind(scalarDomain(owner)) : kindString;
+        const type = context.headers.types().existingPrimitive(kind);
+        return ResourceUse.of(context, offer, new Subject(type, name, null), reports);
+    }
+
+    private static of(context: mut<Context>, offer: Offer, subject: Subject, reports: mut<Reports>): ResourceUse | null {
+        const type = subject.type;
+        const result = resulting(context, offer.result, type, subject.node, reports);
         if (result === null) return null;
-        return new ResourceUse(operation, base.type, result, target.receiver, new Inputs(number, takes.element ? Destination.builtIn(element) : null));
+        const first = offer.input(0);
+        const second = offer.input(1);
+        const one = first === null ? null : Destination.builtIn(formed(context, first, type));
+        const two = second === null ? null : Destination.builtIn(formed(context, second, type));
+        return new ResourceUse(offer.operation, type, result, subject.receiver, new Expected(one, two));
     }
 
     destination(position: uint32): Destination {
-        const input = position === 0 && this.inputs.number !== null ? this.inputs.number : this.inputs.last;
+        const input = this.inputs.at(position);
         if (input === null) throw new Error("Operation without this argument");
         return input;
     }
@@ -204,21 +221,21 @@ export class ResourceUse implements ImplicitlyCopyable {
     // An operation that changes its receiver needs it for itself.
     private admits(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, reports: mut<Reports>): boolean {
         const id = this.receiver;
-        if (id === null || !this.operation.receiver.mutable()) return true;
+        const mode = this.operation.inputs.at(0);
+        if (id === null || !mode.mutable()) return true;
         const value: TypedExpression = rows.expressions.at(id);
-        if (!Grant.argument(mutablePassing, value.type, null).accepts(context, rows, value, reports)) return false;
+        if (!Grant.argument(mode, value.type, null).accepts(context, rows, value, reports)) return false;
         const site = context.bindings.syntax().span(node);
         context.flow.exclusive(rows, id, site, reports);
         return true;
     }
 
-    // The next value as the operation takes it, or null.
-    private taken(context: mut<Context>, rows: mut<TypedRows>, last: boolean, given: mut<IdList<TypedExpression>>,
+    // The written input at this position as the operation takes it, or null.
+    private taken(context: mut<Context>, rows: mut<TypedRows>, position: uint32, given: ExpressionId,
         reports: mut<Reports>): ExpressionId | null {
-        const input = last ? this.inputs.last : this.inputs.number;
-        if (input === null || reports.stopped()) return null;
-        const mode = last ? this.operation.given : ownedPassing;
-        const id = shown(context, rows, input.type, given.pop(), reports);
+        const input = this.destination(position);
+        const mode = this.operation.inputs.at(this.receiver === null ? position : position + 1);
+        const id = shown(context, rows, input.type, given, reports);
         const value: TypedExpression = rows.expressions.at(id);
         const grant = mode.owned() ? Grant.binding(mode, input.type) : Grant.argument(mode, input.type, null);
         if (is<Faulty>(value.meaning) || !input.fits(context, value.node, value.type, reports)
@@ -226,20 +243,30 @@ export class ResourceUse implements ImplicitlyCopyable {
         return id;
     }
 
-    // The last written input comes first in `given`. Null if the operation does not take a value.
+    // The last written input comes first in `given`.
     apply(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, given: mut<IdList<TypedExpression>>,
         reports: mut<Reports>): ExpressionId | null {
-        const admitted = this.admits(context, rows, node, reports);
-        const number = this.taken(context, rows, false, given, reports);
-        const last = this.taken(context, rows, true, given, reports);
-        const input = this.inputs.last;
-        if (!admitted || (this.inputs.number !== null && number === null) || (input !== null && last === null)) return null;
+        let sound = this.admits(context, rows, node, reports);
+        const written = given.count();
         let inputs = new IdList<TypedExpression>();
         const receiver = this.receiver;
         if (receiver !== null) inputs.append(receiver);
-        if (number !== null) inputs.append(number);
-        if (last !== null) inputs.append(last);
-        const call = rows.resource(this.operation, this.type, inputs, input === null ? null : input.type);
+        for (let position: uint32 = 0; position < written && !reports.stopped(); position += 1) {
+            const id = this.taken(context, rows, position, given.pop(), reports);
+            if (id === null) sound = false;
+            else inputs.append(id);
+        }
+        if (!sound || reports.stopped()) return null;
+        const last = written === 0 ? null : this.destination(written - 1).type;
+        const call = rows.resource(this.operation, this.type, inputs, last);
         return rows.expression(node, this.result, call);
     }
+}
+
+// The offer behind a member of a type name, or a report.
+export function namedOffer(context: Context, owner: CoreDeclaration, name: NodeId, reports: mut<Reports>): Offer | null {
+    const syntax = context.bindings.syntax();
+    const offer = offeredByName(owner, spelling(syntax, name));
+    if (offer === null) reports.report(Finding.plain(issueFIELD04, syntax.span(name), null));
+    return offer;
 }

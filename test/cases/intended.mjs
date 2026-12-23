@@ -30,6 +30,7 @@ const value = "0.2.0 does not check the value if the place may not be written (h
 const applied = "0.2.0 refuses the generic body for every type. Only an application with an origin is refused (high-level design, section 11).";
 const parameter = "0.2.0 relates the name of a parameter of an arrow. It is the whole parameter (low-level design 06, section 10).";
 const language = "0.2.0 has the names of the language only by import, and passes them on as names of a module (low-level design 13, section 6).";
+const texts = "0.2.0 has no operations of a text (low-level design 18, section 1).";
 const copyable = "0.2.0 asks for the end of a value that can be copied. It never has to be finished (high-level design, section 11).";
 const left = "0.2.0 accepts it. The test of a union ends the duty only for the choice that it decides, if no arm that is left has a release (high-level design, section 11).";
 const contextual = "closures/contextual-calls:";
@@ -239,4 +240,15 @@ export const intended = new Map([
     [idle + "a-temporary", "0.2.0 names the comparison. The place is the operation that made the temporary (high-level design, section 11)."],
     [idle + "a-method-that-can-change-the-object-around-it", member],
     [idle + "an-arrow-that-can-change-it", broken],
+    ...["constants/results:aggregate-4", "loans/location-contracts:string-coercion-not-implicit",
+        "numbers/arithmetic:integer-floating-operators-select-one-123"].map(name => [name, texts]),
+    ...["a-constant-of-a-module", "two-characters", "no-character", "a-text-that-is-not-known", "the-name-alone"]
+        .map(name => ["text/characters:" + name, texts]),
+    ...["literals-and-names", "adding-to-a-variable", "the-parts-are-read-in-their-order", "a-constant-of-a-module",
+        "a-part-that-throws", "a-long-chain-of-names", "a-number-behind-a-text", "adding-a-number", "nothing"].map(name => ["text/joining:" + name, texts]),
+    ...["the-same-characters", "a-method-that-is-not-called"].map(name => ["text/members:" + name, texts]),
+    ...["texts-that-are-no-whole-number"].map(name => ["text/numbers:" + name, texts]),
+    ...["the-ends", "equal-texts-share-their-positions", "a-part-with-two-texts", "its-number", "comparing-two",
+        "the-order-of-two", "the-end-before-the-start", "a-number-in-its-place", "a-position-and-a-number"].map(name => ["text/positions:" + name, texts]),
+    ...["adding-a-variable-to-itself"].map(name => ["text/templates:" + name, texts]),
 ]);

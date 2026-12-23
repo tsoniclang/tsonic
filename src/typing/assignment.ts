@@ -21,7 +21,7 @@ import { rights, writable } from "./places.js";
 import { Grant, lasting } from "./transfers.js";
 import { recall, remember, resolve } from "./static.js";
 import { checkExpression, checkLock } from "./spine.js";
-import { type Combine, Declaration, Store, type Update } from "./statements.js";
+import { type Combine, Declaration, Store, type Extend, type Update } from "./statements.js";
 import { compound, CompoundWrite } from "./updates.js";
 
 function declaredType(context: Context, annotation: NodeId): TypeId {
@@ -89,7 +89,7 @@ export function declare(context: mut<Context>, rows: mut<TypedRows>, node: NodeI
 }
 
 export function assign(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, data: Assignment,
-    reports: mut<Reports>): Store | Update | Combine | null {
+    reports: mut<Reports>): Store | Update | Extend | Combine | null {
     const target = data.target.of(node);
     const checked = checkExpression(context, rows, new Request(target, null, false,false), reports);
     if (checked === null) return null;

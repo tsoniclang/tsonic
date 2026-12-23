@@ -21,7 +21,7 @@ export function refused(records: Records, body: Body, slot: SlotId): boolean {
 // Nothing can be moved out of shared storage.
 export function stored(records: mut<Records>, body: Body, row: Call, operation: OperationId): void {
     const target = elementUse(row.target);
-    if (target !== null && target.operation.elements.adds) listed(records, target.type, operation);
+    if (target !== null && target.operation.effect.elements.adds) listed(records, target.type, operation);
     const result = row.result;
     if (result === null || !records.evidence.stores(row.target)) return;
     const definition = records.evidence.obliged(body.rows.slots.at(result).type);

@@ -52,6 +52,17 @@ export class Update implements ImplicitlyCopyable {
     }
 }
 
+// `text += value`.
+export class Extend implements ImplicitlyCopyable {
+    readonly target: ExpressionId;
+    readonly value: ExpressionId;
+
+    constructor(target: ExpressionId, value: ExpressionId) {
+        this.target = target;
+        this.value = value;
+    }
+}
+
 // Installs the result of a declared operator. The target is the first input of the call.
 export class Combine implements ImplicitlyCopyable {
     readonly target: ExpressionId;
@@ -177,7 +188,7 @@ export class Protect implements ImplicitlyCopyable {
     }
 }
 
-export type Action = Sequence | Declaration | Store | Update | Combine | Evaluation | Branch | Loop | Iteration | Return
+export type Action = Sequence | Declaration | Store | Update | Extend | Combine | Evaluation | Branch | Loop | Iteration | Return
     | Break | Continue | Throw | Yielding | Relaying | Protect;
 
 export class TypedStatement implements ImplicitlyCopyable {

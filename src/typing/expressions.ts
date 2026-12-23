@@ -4,8 +4,9 @@ import type { RegionId } from "../flow/regions.js";
 import type { DeclarationId } from "../names/declaration.js";
 import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
+import type { BuiltIn } from "../types/operations.js";
 import type { CompareSubject, NumericConversion, NumericOperation, Relation } from "../types/operators.js";
-import { mutablePassing, ownedPassing, type Partition, type PassingMode, readPassing, type TypeId } from "../types/type-rows.js";
+import type { Partition, PassingMode, TypeId } from "../types/type-rows.js";
 import type { Scalar } from "../types/value.js";
 import type { LocalId } from "./locals.js";
 import type { Selected } from "./targets.js";
@@ -342,6 +343,17 @@ export class Comparison implements ImplicitlyCopyable {
     }
 }
 
+// One text from all parts, in their order.
+export class Joining implements ImplicitlyCopyable {
+    readonly first: uint32;
+    readonly count: uint32;
+
+    constructor(first: uint32, count: uint32) {
+        this.first = first;
+        this.count = count;
+    }
+}
+
 export class Negation implements ImplicitlyCopyable {
     readonly operand: ExpressionId;
 
@@ -373,50 +385,15 @@ export class Choice implements ImplicitlyCopyable {
     }
 }
 
-// An operation of a library type.
-class ResourceOperation implements ImplicitlyCopyable {
-    readonly label: string;
-    // How it takes the receiver, if it has one, and the value that is given last.
-    readonly receiver: PassingMode;
-    readonly given: PassingMode;
-
-    constructor(label: string, receiver: PassingMode, given: PassingMode) {
-        this.label = label;
-        this.receiver = receiver;
-        this.given = given;
-    }
-
-    same(other: ResourceOperation): boolean { return this.label === other.label; }
-}
-
-export type { ResourceOperation };
-
-export const createShared = new ResourceOperation("create Shared", readPassing, ownedPassing);
-export const createAtomic = new ResourceOperation("create Atomic", readPassing, ownedPassing);
-export const createMutex = new ResourceOperation("create Mutex", readPassing, ownedPassing);
-export const weakenShared = new ResourceOperation("weaken", readPassing, ownedPassing);
-export const upgradeWeak = new ResourceOperation("upgrade", readPassing, ownedPassing);
-export const readMessage = new ResourceOperation("error text", readPassing, ownedPassing);
-export const loadAtomic = new ResourceOperation("load", readPassing, ownedPassing);
-export const storeAtomic = new ResourceOperation("store", readPassing, ownedPassing);
-export const lockMutex = new ResourceOperation("lock", readPassing, ownedPassing);
-export const countList = new ResourceOperation("count", readPassing, ownedPassing);
-export const addToList = new ResourceOperation("add", mutablePassing, ownedPassing);
-export const popFromList = new ResourceOperation("pop", mutablePassing, ownedPassing);
-export const removeFromList = new ResourceOperation("remove", mutablePassing, ownedPassing);
-export const clearList = new ResourceOperation("clear", mutablePassing, ownedPassing);
-export const reserveList = new ResourceOperation("reserve", mutablePassing, ownedPassing);
-export const resizeList = new ResourceOperation("resize", mutablePassing, readPassing);
-
-// `type` is the resource, for example `Shared<Item>`. A receiver is the first input. `input` is the type of a given value.
+// `type` is what the operation works on, for example `Shared<Item>`. A receiver is the first input. `input` is the type that the last written input has to get.
 export class ResourceCall implements ImplicitlyCopyable {
-    readonly operation: ResourceOperation;
+    readonly operation: BuiltIn;
     readonly type: TypeId;
     readonly first: uint32;
     readonly count: uint32;
     readonly input: TypeId | null;
 
-    constructor(operation: ResourceOperation, type: TypeId, first: uint32, count: uint32, input: TypeId | null) {
+    constructor(operation: BuiltIn, type: TypeId, first: uint32, count: uint32, input: TypeId | null) {
         this.operation = operation;
         this.type = type;
         this.first = first;
@@ -454,7 +431,7 @@ export class Faulty implements ImplicitlyCopyable {
 
 export type Meaning = Scalar | string | StaticRead | Required | ModuleRead | Read | Building | Projection | DefaultObject | Transfer
     | Element | ArrayValue | IndexFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Conversion | UnaryCalculation | Calculation
-    | Comparison | Negation | ShortCircuit | Choice | Tested | Present | View | Payload | ResourceCall | Awaiting | ErrorValue | Shown | Undecided | Faulty;
+    | Comparison | Joining | Negation | ShortCircuit | Choice | Tested | Present | View | Payload | ResourceCall | Awaiting | ErrorValue | Shown | Undecided | Faulty;
 
 export class TypedExpression implements ImplicitlyCopyable {
     readonly node: NodeId;

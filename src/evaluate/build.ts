@@ -1,4 +1,4 @@
-import { ArrayBuild, ArrayFill, Begin, type Build, ClosureBuild, Complete, InterfaceBuild,
+import { ArrayBuild, ArrayFill, Begin, type Build, ClosureBuild, Complete, InterfaceBuild, Join,
     type Widen } from "../core/build.js";
 import type { Verified } from "../core/verified.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
@@ -11,6 +11,7 @@ import { isUnion, zeroOf } from "./constants.js";
 import { armAt, give, includes, lentConstant, put, Spot, take } from "./location.js";
 import type { Machine } from "./machine.js";
 import type { Source } from "./source.js";
+import { join } from "./texts.js";
 import { Cell, CellPlace, ConstantPlace, FunctionValue, plainCell, ShownValue, ZeroPlace } from "./value.js";
 
 function begin(machine: mut<Machine>, source: Source, account: mut<Account>, operation: Begin): void {
@@ -140,5 +141,6 @@ export function build(machine: mut<Machine>, source: Source, account: mut<Accoun
     else if (is<ArrayFill>(operation)) fill(machine, source, account, operation);
     else if (is<ClosureBuild>(operation)) close(machine, source, account, code, operation);
     else if (is<InterfaceBuild>(operation)) show(machine, source, account, code, operation);
+    else if (is<Join>(operation)) join(machine, source, account, code, operation);
     else if (!is<Complete>(operation)) widen(machine, source, account, code, operation);
 }

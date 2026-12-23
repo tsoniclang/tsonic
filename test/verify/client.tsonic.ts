@@ -5,7 +5,8 @@ import type { Block } from "../../src/core/block.js";
 import { type Body, Result } from "../../src/core/body.js";
 import { Builder } from "../../src/core/builder.js";
 import { ArrayBuild, Begin, Capture, ClosureBuild, Complete } from "../../src/core/build.js";
-import { BuiltInTarget, builtLock, builtShared, Call, type Target, ValueTarget } from "../../src/core/call.js";
+import { BuiltInTarget, Call, type Target, ValueTarget } from "../../src/core/call.js";
+import { builtLock, builtShared } from "../../src/types/operations.js";
 import { Arithmetic, Test } from "../../src/core/compute.js";
 import type { Constant, ConstantId } from "../../src/core/constant.js";
 import { Advance, Await, BreakExit, Choose, ContinueExit, Finalizer, Handler, Leave, Loop, Protect, ReturnExit, Scope, Start, ThrowExit, Yield } from "../../src/core/control.js";
@@ -220,7 +221,7 @@ class Answers implements Evidence, SourceIndex {
         const shape: borrow<Shape> = this.shape(type);
         return shape.duty.same(dutyFinish) || shape.trait === "kept" ? this.span(at(routines)) : null;
     }
-    stores(target: Target): boolean { return is<BuiltInTarget>(target) && target.operation.stores; }
+    stores(target: Target): boolean { return is<BuiltInTarget>(target) && target.operation.effect.stores; }
     unreliable(type: TypeId): boolean { return this.shape(type).trait === "unreliable" || this.conceals(type); }
     conceals(type: TypeId): boolean { return this.shape(type).trait === "conceals"; }
     hooks(type: TypeId): IdList<InstanceKey> { return new IdList<InstanceKey>(); }

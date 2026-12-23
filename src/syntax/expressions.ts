@@ -7,14 +7,15 @@ import { expression, member } from "./expression-data.js";
 import { arrowBeforeAlternative, beginsArrow } from "./lookahead.js";
 import { chargeExpression, chargeParameter } from "../diagnostics/dimensions.js";
 import { type Terminal, tokenArrow, tokenColon, tokenComma, tokenDot, tokenLBrace, tokenLBracket, tokenLParen,
-    tokenLess, tokenQuestion, tokenRBracket, tokenRParen, tokenName } from "./terminals.js";
+    tokenLess, tokenQuestion, tokenRBrace, tokenRBracket, tokenRParen, tokenName, tokenTemplate } from "./terminals.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { Children, Spelling, type Completion, type Completions } from "./events.js";
 import { failure, unsupported, keyword, memberName } from "./grammar.js";
-import type { Scanner } from "./scan.js";
-import { type Operation, matches, ArrowHead, CallHead, openArray, openConditional, openConstruct, openIndex, allowsArrow,
+import { TextLiteral } from "./production.js";
+import type { Scanner, TemplatePiece } from "./scan.js";
+import { type Operation, matches, ArrowHead, CallHead, openArray, openConditional, openConstruct, openIndex, openTemplate, allowsArrow,
     binary, mixedCoalescing, prefix, priority } from "./precedence.js";
 import { arrowInputs, callAngles, construction, operand } from "./operands.js";
 
@@ -141,6 +142,7 @@ class ExpressionParser {
             appendRow<Pending>(this.pending, new Operator(openArray, first, start, false));
             return this.next();
         }
+        if (this.scanner.kind().same(tokenTemplate)) return this.template();
         const form = prefix(this.scanner);
         if (form !== null) return this.head(form, open);
         if (!operand(this.scanner, this.events, open, this.reports)) return false;
@@ -158,6 +160,29 @@ class ExpressionParser {
         const data = parameter(new Children(this.events, first), arrowParameterRole);
         this.events.close(data, name, first);
         return this.next();
+    }
+
+    private template(this: mut<ExpressionParser>): boolean {
+        const whole = this.scanner.span();
+        const depth = this.depth();
+        if (!this.reports.enter(chargeExpression, depth, whole)) return false;
+        const first = this.events.count();
+        const piece = this.scanner.openTemplate();
+        if (!piece.open) {
+            this.events.leaf(new TextLiteral(piece.text), whole);
+            this.needOperand = false;
+            return this.next();
+        }
+        appendRow<Pending>(this.pending, new Operator(openTemplate, first, whole.start(), false));
+        return this.piece(piece) && this.next();
+    }
+
+    // An empty text is no part.
+    private piece(this: mut<ExpressionParser>, piece: TemplatePiece): boolean {
+        if (piece.text === "") return true;
+        if (!this.reports.admitNodes(chargeExpression, 1, piece.span)) return false;
+        this.events.leaf(new TextLiteral(piece.text), piece.span);
+        return true;
     }
 
     private member(this: mut<ExpressionParser>): boolean {
@@ -191,8 +216,18 @@ class ExpressionParser {
             appendRow<Pending>(this.pending, new Operator(openConditional, operator.first, operator.start, nested));
             this.needOperand = true;
         } else {
-            const closer = matches(operator.form, openIndex) ? tokenRBracket : listEnd(operator.form) ?? tokenRParen;
+            const template = matches(operator.form, openTemplate);
+            const closer = template ? tokenRBrace : matches(operator.form, openIndex) ? tokenRBracket : listEnd(operator.form) ?? tokenRParen;
             if (!token.same(closer)) return failure(this.scanner, this.reports, tokenName(closer), "Expression");
+            if (template) {
+                const piece = this.scanner.continueTemplate();
+                if (!this.piece(piece)) return false;
+                if (piece.open) {
+                    appendRow<Pending>(this.pending, operator);
+                    this.needOperand = true;
+                    return this.next();
+                }
+            }
             const data = expression(operator.form, new Children(this.events, operator.first));
             this.events.close(data, this.scanner.range(operator.start, this.scanner.end()), operator.first);
         }

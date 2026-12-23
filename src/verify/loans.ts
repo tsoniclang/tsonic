@@ -216,7 +216,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         const type = this.evidence.element(target.type);
         if (!is<Id<Slot>>(list) || type === null) throw new Error("Expected the loan of a list");
         const reach = this.ledger.elements(held, list, type);
-        const use = target.operation.elements;
+        const use = target.operation.effect.elements;
         if (use.releases) this.discard(held, reach, operation);
         if (use.takes) this.gather(held, reach);
         if (!use.adds) return;

@@ -1,7 +1,8 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { ArrayBuild, ArrayFill } from "../core/build.js";
-import { builtCount, BuiltInTarget, Call } from "../core/call.js";
+import { BuiltInTarget, Call } from "../core/call.js";
+import { builtCount, builtUnits } from "../types/operations.js";
 import { Bound, Compare, Convert } from "../core/compute.js";
 import { StaticConstant } from "../core/constant.js";
 import { Choose } from "../core/control.js";
@@ -13,7 +14,7 @@ import { NumericBits } from "../platform/bits.js";
 import type { NodeId } from "../syntax/node.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { List } from "../platform/list.js";
-import { kindAbsence, kindBoolean, kindList, kindUInt32 } from "../types/domains.js";
+import { kindAbsence, kindBoolean, kindList, kindString, kindUInt32 } from "../types/domains.js";
 import { relationLess } from "../types/operators.js";
 import { readPassing, type TypeId } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
@@ -40,7 +41,7 @@ function extentOf(frame: mut<Frame>, term: TypeId): Taken {
     return unsigned(frame, size);
 }
 
-// The number of elements that a list has now.
+// The number of elements that a list has now, or of units that a text has.
 function countOf(frame: mut<Frame>, node: NodeId, list: PlaceId, type: TypeId): SlotId {
     const held = read(frame, node, list, readPassing);
     let inputs = new IdList<Taken>();
@@ -48,14 +49,16 @@ function countOf(frame: mut<Frame>, node: NodeId, list: PlaceId, type: TypeId): 
     inputs.append(receiver);
     const domain = frame.targets.primitive(kindUInt32);
     const count = frame.temporary(domain);
+    const operation = frame.targets.kind(type).same(kindString) ? builtUnits : builtCount;
     const taken = frame.builder.rows.pool.run(inputs);
-    frame.emit(new Origin(node, roleWritten), new Call(count, new BuiltInTarget(builtCount, type), taken));
+    frame.emit(new Origin(node, roleWritten), new Call(count, new BuiltInTarget(operation, type), taken));
     return count;
 }
 
-// How many elements the array or the list has. `bound` is the extent of an array, or the type of a list.
+// How many elements the array or the list has. `bound` is the extent of an array, or the type of a list or a text.
 export function lengthOf(frame: mut<Frame>, node: NodeId, place: PlaceId, bound: TypeId): Taken {
-    return frame.targets.kind(bound).same(kindList) ? countOf(frame, node, place, bound) : extentOf(frame, bound);
+    const kind = frame.targets.kind(bound);
+    return kind.same(kindList) || kind.same(kindString) ? countOf(frame, node, place, bound) : extentOf(frame, bound);
 }
 
 export function buildArray(frame: mut<Frame>, row: TypedExpression, array: ArrayValue,

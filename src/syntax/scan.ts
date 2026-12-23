@@ -2,7 +2,7 @@ import { issueSYN01, issueSYN02, issueSYN07, issueSYN08, issueSYN09, issueSYN10,
 import type { DiagnosticCode } from "../diagnostics/detail.js";
 import { type Terminal, tokenArrow, tokenBooleanType, tokenColon, tokenComma, tokenEnd, tokenError, tokenExport,
     tokenFloat, tokenFunction, tokenGreater, tokenInteger, tokenLBrace, tokenLParen,
-    tokenLess, tokenPipe, tokenRBrace, tokenSemicolon,
+    tokenLess, tokenPipe, tokenRBrace, tokenSemicolon, tokenTemplate,
     tokenVoid, tokenWord } from "./terminals.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { unitLength } from "../platform/strings.js";
@@ -13,9 +13,9 @@ import type { SourceCursor, CursorMark } from "../source/cursor.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Span } from "../source/span.js";
 import { decimal, identifierPart, identifierStart } from "./characters.js";
-import { escapedName, quotedText, UnknownEscape } from "./escapes.js";
+import { escapedName, QuotedText, quotedText, UnknownEscape } from "./escapes.js";
 import { floatingToken } from "./numbers.js";
-import { EscapedName, QuotedString, terminal, type Token } from "./token.js";
+import { EscapedName, QuotedString, terminal, type Token, WholeTemplate } from "./token.js";
 import { greaterOperator, lessOperator, punctuation } from "./punctuation.js";
 
 export class Following {
@@ -27,6 +27,20 @@ export class Following {
         this.lineBefore = lineBefore;
     }
 }
+
+export class TemplatePiece {
+    readonly text: string;
+    readonly span: Span;
+    readonly open: boolean;
+
+    constructor(text: string, span: Span, open: boolean) {
+        this.text = text;
+        this.span = span;
+        this.open = open;
+    }
+}
+
+const backquote: uint32 = 0x60;
 
 export class Bookmark implements ImplicitlyCopyable {
     readonly cursor: CursorMark;
@@ -50,15 +64,23 @@ export class Scanner {
     private tokenStart: uint32;
     private breakBefore: boolean;
     private angleFloor: uint32;
+    // Whether a template is being skipped. Then a backquote inside is only noted.
+    private skipping: boolean;
+    // How many templates the parser is inside of, and the end of the outermost one.
+    private inside: uint32;
+    private behind: CursorMark;
 
     constructor(key: owned<ModuleKey>, source: owned<SourceText>, cursor: mut<SourceCursor>) {
         this.key = key;
         this.source = source;
+        this.behind = cursor.mark();
         this.cursor = cursor;
         this.current = null;
         this.tokenStart = 0;
         this.breakBefore = false;
         this.angleFloor = 0;
+        this.skipping = false;
+        this.inside = 0;
     }
 
     private token(): Token {
@@ -225,6 +247,9 @@ export class Scanner {
             if (is<UnknownEscape>(quoted)) return quoted;
             if (quoted.value === null) return issueSYN10;
             this.current = new QuotedString(quoted.value);
+        } else if (scalar === backquote) {
+            this.current = tokenTemplate;
+            if (!this.skipping) return this.template();
         } else if (decimal(scalar) || (scalar === 0x2e && decimal(this.peek()))) {
             const floating = floatingToken(this.source, this.cursor, scalar);
             if (floating === null) return issueSYN08;
@@ -235,6 +260,90 @@ export class Scanner {
             this.current = punctuation(this.source, this.cursor, scalar);
         }
         return null;
+    }
+
+    private piece(this: mut<Scanner>): QuotedText | DiagnosticCode | UnknownEscape {
+        const quoted = quotedText(this.source, this.cursor, backquote);
+        if (quoted === null) return issueSYN09;
+        if (is<QuotedText>(quoted) && quoted.value === null) return issueSYN10;
+        return move(quoted);
+    }
+
+    // Goes to the end of the template. For each expression around the place there is the number of its open braces.
+    private template(this: mut<Scanner>): DiagnosticCode | UnknownEscape | null {
+        const start = this.tokenStart;
+        const broken = this.breakBefore;
+        const inside = this.cursor.mark();
+        let braces = new Uint32Vector(0xffff_ffff);
+        this.skipping = true;
+        let failure: DiagnosticCode | UnknownEscape | null = null;
+        let text = true;
+        while (true) {
+            if (text) {
+                this.tokenStart = start;
+                const piece = this.piece();
+                if (!is<QuotedText>(piece)) {
+                    failure = piece;
+                    break;
+                }
+                if (piece.open) braces.append(0);
+                else if (braces.count() === 0) break;
+                text = false;
+                continue;
+            }
+            failure = this.readToken();
+            if (failure !== null) break;
+            const kind = this.kind();
+            if (kind.same(tokenEnd)) {
+                this.tokenStart = start;
+                failure = issueSYN09;
+                break;
+            }
+            if (kind.same(tokenTemplate)) text = true;
+            else if (kind.same(tokenLBrace)) {
+                const open = braces.pop();
+                braces.append(open + 1);
+            }
+            else if (kind.same(tokenRBrace)) {
+                const open = braces.pop();
+                if (open === 0) text = true;
+                else braces.append(open - 1);
+            }
+        }
+        this.skipping = false;
+        if (failure !== null) return failure;
+        this.tokenStart = start;
+        this.breakBefore = broken;
+        this.current = new WholeTemplate(inside, this.cursor.mark());
+        return null;
+    }
+
+    // The text up to the first expression, or all of it. The template is the current token.
+    openTemplate(this: mut<Scanner>): TemplatePiece {
+        const token = this.token();
+        if (!is<WholeTemplate>(token)) throw new Error("Expected a template");
+        if (this.inside === 0) this.behind = token.behind;
+        this.inside += 1;
+        this.cursor.restore(token.inside);
+        return this.continueTemplate();
+    }
+
+    // After a mistake inside of a template the parser goes on behind it.
+    leaveTemplates(this: mut<Scanner>): void {
+        if (this.inside === 0) return;
+        this.inside = 0;
+        this.cursor.restore(this.behind);
+        this.current = tokenTemplate;
+    }
+
+    // The text behind an expression. The closing brace is the current token.
+    continueTemplate(this: mut<Scanner>): TemplatePiece {
+        const start = this.cursor.position();
+        const piece = quotedText(this.source, this.cursor, backquote);
+        const text = is<QuotedText>(piece) ? piece.value : null;
+        if (!is<QuotedText>(piece) || text === null) throw new Error("The template has changed");
+        if (!piece.open) this.inside -= 1;
+        return new TemplatePiece(text, this.range(start, this.cursor.position()), piece.open);
     }
 
     private readIdentifier(this: mut<Scanner>, initial: uint32): DiagnosticCode | null {

@@ -1,3 +1,4 @@
+import type { BuiltIn } from "../types/operations.js";
 import type { TypeRange, TypeId } from "../types/type-rows.js";
 import type { Id } from "../base/id.js";
 import { type ImplicitlyCopyable, is, type uint32 } from "../platform/core.js";
@@ -26,62 +27,7 @@ export class ValueTarget implements ImplicitlyCopyable {
     }
 }
 
-// What an operation does with the elements of the list that is its first input.
-class ElementUse implements ImplicitlyCopyable {
-    // The last input goes into an element.
-    readonly adds: boolean;
-    // The result was an element.
-    readonly takes: boolean;
-    // Some elements are released when the operation has ended.
-    readonly releases: boolean;
-
-    constructor(adds: boolean, takes: boolean, releases: boolean) {
-        this.adds = adds;
-        this.takes = takes;
-        this.releases = releases;
-    }
-}
-
-export type { ElementUse };
-
-const noElements = new ElementUse(false, false, false);
-
-class BuiltIn implements ImplicitlyCopyable {
-    readonly label: string;
-    // Whether the inputs go into new shared storage.
-    readonly stores: boolean;
-    readonly elements: ElementUse;
-
-    constructor(label: string, stores: boolean, elements: ElementUse) {
-        this.label = label;
-        this.stores = stores;
-        this.elements = elements;
-    }
-
-    same(other: BuiltIn): boolean { return this.label === other.label; }
-}
-
-export type { BuiltIn };
-
-export const builtShared = new BuiltIn("create Shared", true, noElements);
-export const builtAtomic = new BuiltIn("create Atomic", true, noElements);
-export const builtMutex = new BuiltIn("create Mutex", true, noElements);
-export const builtError = new BuiltIn("create Error", false, noElements);
-export const builtErrorText = new BuiltIn("error text", false, noElements);
-export const builtWeaken = new BuiltIn("weaken", false, noElements);
-export const builtUpgrade = new BuiltIn("upgrade", false, noElements);
-export const builtLoad = new BuiltIn("load", false, noElements);
-export const builtStore = new BuiltIn("store", false, noElements);
-export const builtLock = new BuiltIn("lock", false, noElements);
-export const builtCount = new BuiltIn("count", false, noElements);
-export const builtAdd = new BuiltIn("add", false, new ElementUse(true, false, false));
-export const builtPop = new BuiltIn("pop", false, new ElementUse(false, true, false));
-export const builtRemove = new BuiltIn("remove", false, new ElementUse(false, true, false));
-export const builtClear = new BuiltIn("clear", false, new ElementUse(false, false, true));
-export const builtReserve = new BuiltIn("reserve", false, noElements);
-export const builtResize = new BuiltIn("resize", false, new ElementUse(true, false, true));
-
-// `type` is the resource or the list, for example `Shared<Item>`.
+// `type` is the type that it works on, for example `Shared<Item>`, `int32[]` or `string`.
 export class BuiltInTarget implements ImplicitlyCopyable {
     readonly operation: BuiltIn;
     readonly type: TypeId;
@@ -152,6 +98,6 @@ export class Call implements ImplicitlyCopyable {
 // The operation, if it does something with the elements of a list. Its first input is the loan of the list.
 export function elementUse(target: Target): BuiltInTarget | null {
     if (!is<BuiltInTarget>(target)) return null;
-    const use = target.operation.elements;
+    const use = target.operation.effect.elements;
     return use.adds || use.takes || use.releases ? target : null;
 }

@@ -1,5 +1,5 @@
 import { Id } from "../base/id.js";
-import { ArrayBuild, ArrayFill, Begin, type Build, type Capture, ClosureBuild, Complete, InterfaceBuild, Widen } from "./build.js";
+import { ArrayBuild, ArrayFill, Begin, type Build, type Capture, ClosureBuild, Complete, InterfaceBuild, Join, Widen } from "./build.js";
 import type { BodyRows } from "./body.js";
 import { Call, ValueTarget } from "./call.js";
 import { Arithmetic, Bound, Compare, type Compute, Convert, Not, Test, Unary } from "./compute.js";
@@ -110,6 +110,7 @@ export class Inputs {
     private build(this: mut<Inputs>, body: BodyRows, operation: Build): void {
         if (is<Complete>(operation)) this.slot(operation.object);
         else if (is<ArrayBuild>(operation)) this.list(body, operation.elements);
+        else if (is<Join>(operation)) this.list(body, operation.parts);
         else if (is<ClosureBuild>(operation)) this.captures(body, operation.captures);
         else if (is<InterfaceBuild>(operation)) this.taken(operation.value);
         else if (is<Widen>(operation)) this.taken(operation.value);
@@ -146,6 +147,7 @@ function builtSlot(operation: Build): SlotId | null {
     if (is<ArrayFill>(operation)) return operation.result;
     if (is<ClosureBuild>(operation)) return operation.result;
     if (is<InterfaceBuild>(operation)) return operation.result;
+    if (is<Join>(operation)) return operation.result;
     return is<Widen>(operation) ? operation.result : null;
 }
 

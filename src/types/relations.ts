@@ -2,7 +2,7 @@ import type { Types } from "./formation.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { IdList } from "../base/id-list.js";
 import { chargeRelation } from "../diagnostics/dimensions.js";
-import { kindAbsence, kindBoolean, kindIndex, kindNever, kindNominal, kindShared, kindString, kindUnion, kindVariable,
+import { kindAbsence, kindBoolean, kindIndex, kindNever, kindNominal, kindPosition, kindShared, kindString, kindUnion, kindVariable,
     kindVoid, kindWeak } from "./domains.js";
 import { type TransferCapability, copyable, implicitlyCopyable } from "../names/standard.js";
 import { type TypeId, type TypeRow } from "./type-rows.js";
@@ -63,7 +63,8 @@ export function offersCopy(types: Types, type: TypeId, requirement: CopyRequirem
         return grantsTransfer(offered, requirement.grant);
     }
     if (kind.same(kindShared) || kind.same(kindWeak)) return !requirement.grant.implicit();
-    return kind.numeric() || kind.same(kindIndex) || kind.same(kindBoolean) || kind.same(kindString) || kind.same(kindAbsence) || kind.same(kindNever);
+    return kind.numeric() || kind.same(kindIndex) || kind.same(kindBoolean) || kind.same(kindString) || kind.same(kindPosition)
+        || kind.same(kindAbsence) || kind.same(kindNever);
 }
 
 export function supportsCopy(types: Types, type: TypeId, requirement: CopyRequirement, reports: mut<Reports>, site: Span): boolean {

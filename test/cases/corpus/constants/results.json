@@ -36,9 +36,7 @@
             "export function f(): string { return comptime(\"a\" + \"b\"); }"
           ],
           "library": true,
-          "refused": [
-            { "code": "BODY03", "at": "\"a\"", "start": 46, "end": 49, "related": [] }
-          ]
+          "accepted": ["f"]
         },
         {
           "name": "aggregate-5",

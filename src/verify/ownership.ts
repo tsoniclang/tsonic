@@ -287,7 +287,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     // Elements of a list are released when the operation is complete otherwise.
     private shorten(this: mut<Ownership>, row: Call, operation: OperationId): void {
         const target = elementUse(row.target);
-        if (target === null || !target.operation.elements.releases) return;
+        if (target === null || !target.operation.effect.elements.releases) return;
         const type = this.records.evidence.element(target.type);
         if (type !== null && this.fallible.type(type)) this.spillAt(operation);
     }

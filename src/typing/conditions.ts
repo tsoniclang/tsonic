@@ -4,8 +4,8 @@ import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import { Binary, Conditional } from "../syntax/expression.js";
 import type { NodeId } from "../syntax/node.js";
-import { kindBoolean, kindNever, kindString, kindUnion, kindVoid, numeric } from "../types/domains.js";
-import { compareIdentity, compareText, compareTruth, type CompareSubject } from "../types/operators.js";
+import { kindBoolean, kindNever, kindPosition, kindString, kindUnion, kindVoid, numeric } from "../types/domains.js";
+import { compareIdentity, comparePosition, compareText, compareTruth, type CompareSubject } from "../types/operators.js";
 import { accepts, joinAbsence } from "../types/relations.js";
 import { typeName } from "../types/type-names.js";
 import { ClassType, type TypeId } from "../types/type-rows.js";
@@ -124,7 +124,8 @@ export function equality(context: Context, left: TypedExpression, right: TypedEx
     const subject = first.same(kindNever) ? second : first;
     const domain = numeric(subject);
     const identity = isReference(context, first.same(kindNever) ? right.type : left.type);
-    if (!identity && domain === null && !subject.same(kindBoolean) && !subject.same(kindString) && !subject.same(kindNever)) {
+    if (!identity && domain === null && !subject.same(kindBoolean) && !subject.same(kindString) && !subject.same(kindPosition)
+        && !subject.same(kindNever)) {
         return invalidOperand(context, left, "Scalar", null, reports);
     }
     if (!first.same(kindNever) && !second.same(kindNever) && !left.type.same(right.type)) {
@@ -132,5 +133,6 @@ export function equality(context: Context, left: TypedExpression, right: TypedEx
     }
     if (domain !== null) return domain;
     if (identity) return compareIdentity;
+    if (subject.same(kindPosition)) return comparePosition;
     return subject.same(kindString) ? compareText : compareTruth;
 }

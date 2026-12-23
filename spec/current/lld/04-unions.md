@@ -15,7 +15,7 @@ The same storage can be seen as a union or as the arm that a test established. A
 | typing/patterns | Selection of a type test, presence check and matched alternatives | Union normalization |
 | typing/coalesce | Selected type and grants for the present and absent cases | Evaluation order |
 | typing/arrays | Fixed extents, construction, literals, subscripts and `Index` checks | Runtime representation |
-| typing/lists | The operations of a [list](17-arrays.md): their names, their inputs and the use of the receiver | Loans in the elements |
+| typing/offers | The members of a [list](17-arrays.md), a [text](18-text-and-maps.md), a position and a resource, and of a type name: constant, inputs and result as shapes | Checking inputs |
 | lowering/tasks | Pending evaluations, projections, branch destinations and incoming values | Choosing which expression to evaluate next |
 | lowering/unions | Test, payload step and widening | Selection of a source arm |
 | lowering/coalesce | Single evaluation and conditional result of coalescing | Type inference |

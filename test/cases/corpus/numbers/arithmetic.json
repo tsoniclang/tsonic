@@ -632,7 +632,7 @@
         {
           "name": "integer-floating-operators-select-one-123",
           "source": "function wrong():string{return \"a\" + \"b\";}export function main(): void {}",
-          "refused": [{ "code": "BODY03", "at": "\"a\"", "start": 31, "end": 34 }]
+          "accepted": []
         },
         {
           "name": "integer-floating-operators-select-one-124",

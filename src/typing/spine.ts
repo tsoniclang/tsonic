@@ -10,13 +10,14 @@ import { spelling } from "../names/declaration.js";
 import { ClassValue, Family } from "../names/symbol.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
-import { ArrayLiteral, Arrow, Binary, Call, Conditional, Construct, Index, Member, Unary } from "../syntax/expression.js";
+import { ArrayLiteral, Arrow, Binary, Call, Conditional, Construct, Index, Member, Template, Unary } from "../syntax/expression.js";
 import { binaryCoalesce, binaryLogicalAnd, binaryLogicalOr, unaryAwait, unaryGroupedExpression, unaryLogicalNot } from "../syntax/operation-roles.js";
 import type { NodeId } from "../syntax/node.js";
 import { Identifier } from "../syntax/production.js";
 import { FieldHeader } from "../signatures/publication.js";
 import { bits, comparison, shift } from "../syntax/operators.js";
 import { Kind, kindFloat64, kindInt32, kindNever, kindUInt32, kindVoid } from "../types/domains.js";
+import { builtLock } from "../types/operations.js";
 import { modeChecked } from "../types/operators.js";
 import type { TypedRows } from "./body.js";
 import { Collection, measured, placed, Subscript, wanted } from "./arrays.js";
@@ -32,19 +33,21 @@ import { fail, go } from "./exits.js";
 import { bound } from "./effects.js";
 import { acknowledged, performed, refused } from "./externals.js";
 import { guardName, misplacedLock } from "./guards.js";
-import { Awaiting, Calculation, Conversion, DefaultObject, DirectCall, type ExpressionId, Faulty, lockMutex, Required, type TypedExpression,
+import { Awaiting, Calculation, Conversion, DefaultObject, DirectCall, type ExpressionId, Faulty, Required, type TypedExpression,
     UnaryCalculation } from "./expressions.js";
 import { refine } from "./places.js";
 import { Explicit } from "./transfers.js";
 import { fixedInput, operatorOverloads, Overloads } from "./overloads.js";
 import { Pattern } from "./patterns.js";
 import { Apply } from "./application.js";
-import { Alternatives, Arms, FirstElement, Joined, Listed, Method, Otherwise, Pair, Prefix, Ready, Require, type Task, Then, Through } from "./tasks.js";
+import { Alternatives, Arms, FirstElement, Joined, Listed, Method, Otherwise, Pair, Prefix, Ready, Require, type Task, Then, Through, Weave } from "./tasks.js";
 import { Receiver, requiredMembers } from "./interfaces.js";
 import { instanceMember, member, SelectField } from "./members.js";
 import { domainFloat64, type NumericDomain } from "../names/standard.js";
 import { Peers } from "./peers.js";
-import { hasPayload, operationOf, propertyOf, ResourceMember, ResourceUse } from "./resources.js";
+import { woven } from "./joining.js";
+import { offered } from "./offers.js";
+import { hasPayload, ResourceMember, ResourceUse } from "./resources.js";
 import { writtenNumber } from "./literals.js";
 import { waiting, waitingArrow } from "./waiting.js";
 import { faulty, Operands, Request } from "./operands.js";
@@ -221,6 +224,9 @@ class Spine {
         if (context.bindings.indexFactory(invocation.call) !== null) {
             const selected = invocation.factory(context, callee, reports);
             this.arguments(context, rows, invocation, selected, reports);
+        } else if (is<CoreDeclaration>(binding) && binding.hasMembers()) {
+            const selected = invocation.named(context, binding, name, reports);
+            this.arguments(context, rows, invocation, selected, reports);
         } else if (is<ClassValue>(binding)) {
             const id = member(context, binding.owner, name, true, reports);
             const selected = id === null ? null : invocation.declared(context, id, null, null, reports);
@@ -312,7 +318,7 @@ class Spine {
         const call = task.invocation.call;
         let selected = task.invocation.member(context, rows, task.callee, target, reports);
         const locking = this.locking;
-        if (selected !== null && target.operation.same(lockMutex) && (locking === null || !locking.same(call))) {
+        if (selected !== null && target.offer.operation.same(builtLock) && (locking === null || !locking.same(call))) {
             misplacedLock(context, call, reports);
             selected = null;
         }
@@ -325,13 +331,12 @@ class Spine {
         const value: TypedExpression = rows.expressions.at(receiver);
         const written = spelling(context.bindings.syntax(), task.name);
         const faulted = is<Faulty>(value.meaning);
-        const operation = faulted ? null : operationOf(context.headers.types(), value.type, written);
-        if (operation !== null) {
-            this.operate(context, rows, task, new ResourceMember(operation, receiver), reports);
+        const offer = faulted ? null : offered(context.headers.types(), value.type, written);
+        if (offer !== null && !offer.property) {
+            this.operate(context, rows, task, new ResourceMember(offer, receiver), reports);
             return;
         }
-        const inside = !faulted && (hasPayload(context.headers.types(), value.type, written)
-            || propertyOf(context.headers.types(), value.type, written) !== null);
+        const inside = offer !== null || (!faulted && hasPayload(context.headers.types(), value.type, written));
         const supplied = new Receiver(receiver, value.type, null);
         const bound = faulted || inside ? null : requiredMembers(context, supplied, task.name, rows.requirements, reports);
         if (bound !== null) {
@@ -445,6 +450,9 @@ class Spine {
             this.push(request.child(receiver, null));
         } else if (is<Call | Construct>(data)) {
             this.call(context, rows, request, data, reports);
+        } else if (is<Template>(data)) {
+            this.push(new Weave(node, data.parts.count));
+            for (let i = data.parts.count; i > 0; i -= 1) this.push(request.child(syntax.child(node, data.parts.first + i - 1), null));
         } else if (is<ArrayLiteral>(data)) {
             this.literal(context, rows, new Listed(request, data), reports);
         } else if (is<Arrow>(data)) {
@@ -457,12 +465,51 @@ class Spine {
         }
     }
 
-    private finish(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, task: Require | Prefix | Joined | Alternatives | Apply | SelectField | Subscript,
+    // Both operands are there. `value` is the one that came last.
+    private joined(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, task: Joined, value: ExpressionId,
+        reports: mut<Reports>): ExpressionId {
+        const pair = task.pair;
+        const inputs = pair.rightFirst ? new Operands(value, task.first) : new Operands(task.first, value);
+        const left = rows.expressions.at(inputs.left);
+        const right = rows.expressions.at(inputs.right);
+        const sound = !is<Faulty>(left.meaning) && !is<Faulty>(right.meaning);
+        const overloads = sound ? operatorOverloads(context, binaryOperator(pair.data.operator), left.type, right.type) : null;
+        if (overloads !== null) {
+            this.results.append(inputs.left);
+            this.results.append(inputs.right);
+            const apply = new Apply(operatorSite(pair.request.node, pair.request.checked), overloads, this.checks);
+            return apply.finish(context, rows, this.results, this.checks, reports);
+        }
+        const result = inputs.binary(context, rows, pair.request, pair.data, reports);
+        const role = pair.data.operator;
+        if (role.same(binaryLogicalAnd) || role.same(binaryLogicalOr)) {
+            let arms = popRow(this.forks);
+            arms.capture(context, rows, value, reports);
+            move(arms).finish(context, result, reports);
+        }
+        return result;
+    }
+
+    // The last results, in their order.
+    private last(this: mut<Spine>, count: uint32): IdList<TypedExpression> {
+        const rest = this.results.count() - count;
+        let taken = new IdList<TypedExpression>();
+        for (let position: uint32 = 0; position < count; position += 1) taken.append(this.results.at(rest + position));
+        this.results.truncate(rest);
+        return move(taken);
+    }
+
+    private finish(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, task: Require | Prefix | Joined | Weave | Alternatives | Apply | SelectField | Subscript,
         reports: mut<Reports>): ExpressionId {
         if (is<Apply>(task)) {
             const result = task.finish(context, rows, this.results, this.checks, reports);
             if (is<CheckedCall>(task.target)) this.checks = task.priorChecks;
             return result;
+        }
+        if (is<Weave>(task)) {
+            const parts = this.last(task.count);
+            const text = woven(context, rows, task.node, parts, reports);
+            return text === null ? faulty(context, rows, task.node) : text;
         }
         const value = this.results.pop();
         if (is<Require>(task)) {
@@ -487,26 +534,7 @@ class Spine {
         }
         if (is<Prefix>(task)) return task.request.unary(context, rows, task.unary, value, reports);
         if (is<Joined>(task)) {
-            const pair = task.pair;
-            const inputs = pair.rightFirst ? new Operands(value, task.first) : new Operands(task.first, value);
-            const left = rows.expressions.at(inputs.left);
-            const right = rows.expressions.at(inputs.right);
-            const sound = !is<Faulty>(left.meaning) && !is<Faulty>(right.meaning);
-            const overloads = sound ? operatorOverloads(context, binaryOperator(pair.data.operator), left.type, right.type) : null;
-            if (overloads !== null) {
-                this.results.append(inputs.left);
-                this.results.append(inputs.right);
-                const apply = new Apply(operatorSite(pair.request.node, pair.request.checked), overloads, this.checks);
-                return apply.finish(context, rows, this.results, this.checks, reports);
-            }
-            const result = inputs.binary(context, rows, pair.request, pair.data, reports);
-            const role = pair.data.operator;
-            if (role.same(binaryLogicalAnd) || role.same(binaryLogicalOr)) {
-                let arms = popRow(this.forks);
-                arms.capture(context, rows, value, reports);
-                move(arms).finish(context, result, reports);
-            }
-            return result;
+            return this.joined(context, rows, task, value, reports);
         }
         let arms = popRow(this.forks);
         arms.capture(context, rows, value, reports);

@@ -1,13 +1,12 @@
 import { Id } from "../base/id.js";
-import { type BuiltIn, builtAdd, builtClear, builtCount, BuiltInTarget, builtPop, builtRemove, builtReserve, builtResize,
-    type Call } from "../core/call.js";
+import { BuiltInTarget, type Call } from "../core/call.js";
+import { type BuiltIn, builtAdd, builtClear, builtCount, builtPop, builtRemove, builtReserve, builtResize, familyList } from "../types/operations.js";
 import { AggregateConstant } from "../core/constant.js";
 import type { Slot } from "../core/slot.js";
 import type { Verified } from "../core/verified.js";
 import { domainUInt32 } from "../names/standard.js";
 import { NumericBits } from "../platform/bits.js";
 import { type borrow, Error, is, type mut, type uint32 } from "../platform/core.js";
-import { kindList } from "../types/domains.js";
 import { type Fault, faultBounds } from "../types/operators.js";
 import type { TypeId } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
@@ -20,12 +19,12 @@ import type { Source } from "./source.js";
 import { Cell, CellPlace, ConstantPlace, type Location, type ObjectId, ObjectMark, plainCell, ZeroPlace } from "./value.js";
 
 // Whether the call is an operation of a list.
-export function ofList(source: Source, call: Call): boolean {
+export function ofList(call: Call): boolean {
     const target = call.target;
-    return is<BuiltInTarget>(target) && source.types().kind(target.type).same(kindList);
+    return is<BuiltInTarget>(target) && target.operation.family.same(familyList);
 }
 
-function location(cell: Cell): Location {
+export function location(cell: Cell): Location {
     const value = cell.value;
     if (is<CellPlace>(value) || is<ConstantPlace>(value) || is<ZeroPlace>(value)) return value;
     throw new Error("Expected a loan");
@@ -37,7 +36,7 @@ function objectAt(machine: Machine, place: Location): ObjectId {
     return value;
 }
 
-function countAt(machine: Machine, source: Source, place: Location): uint32 {
+export function countAt(machine: Machine, source: Source, place: Location): uint32 {
     if (!is<ConstantPlace>(place)) {
         const object = objectAt(machine, place);
         return machine.memory.count(object);

@@ -157,7 +157,7 @@ an expression does not turn adjacent expressions into a new operator.
 | Position | Forms and restrictions |
 | --- | --- |
 | Files | The module forms above. Named exports only. External declarations require a resolved contract, never an ambient assumption. |
-| Names and literals | TypeScript identifiers (compare decoded names exactly, no case folding or Unicode normalization); boolean, string, numeric, absence and array literals. No regex, tagged templates or raw JS values. |
+| Names and literals | TypeScript identifiers (compare decoded names exactly, no case folding or Unicode normalization); boolean, string, numeric, absence and array literals, and templates. No regex, tagged templates or raw JS values. |
 | Class | Named, possibly generic, explicit `implements`, declared fields, a single constructor, methods and static functions including the operator slots. Public by default; `private` is class-local. `readonly` fields are initialized once during construction and confer read-only access thereafter. No prototype, class inheritance, dynamic extension, getters exposing fake storage or property decorators. |
 | Interface | Named instance method requirements with receiver, parameter and result contracts. Use a bound for static requirements or the [interface type](GENERICS.md#interface-values) for runtime dispatch. No structural conformance or class inheritance. |
 | Type | Named types, applications, qualified constraints, aliases, closed unions, parenthesized types, function types, arrays `T[N]`, lists `T[]`, static arguments, ownership and origin positions. Intersection only for requirements. Object type notation only for field-origin maps. |
@@ -188,7 +188,7 @@ A return value must start on the same line as `return`. A line terminator
 followed by an expression starter is an error (`SYN12`) at that token.
 The decision uses tokens alone, even in a `void` function.
 
-Expression starters are names, string and numeric literals, `true`, `false`,
+Expression starters are names, string and numeric literals, templates, `true`, `false`,
 `null`, `this`, `new`, `await`, `(`, `[`, `!`, `~`, `+` and `-`. Apply the usual
 contextual declaration rule first. Plain `using` followed on the same line
 by a binding name begins a declaration, while `using(` starts an expression.
@@ -219,6 +219,11 @@ decimal escapes other than the allowed zero, and octal escapes are errors
 (`SYN10`). An unknown escape such as `\q`, `\z` or `\/` is an error
 (`SYN11`) spanning the backslash and the following character.
 Use `/` directly or `\\` for a literal backslash.
+
+A template is written between backquotes. It accepts the same escapes, and
+also `` \` `` and `\$`. `${` begins an expression and `}` ends it.
+A line break belongs to the text and is one line feed, whatever the
+file has.
 
 ## Execution
 

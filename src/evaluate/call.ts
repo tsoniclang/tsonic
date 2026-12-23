@@ -1,5 +1,6 @@
 import { Id } from "../base/id.js";
-import { type BuiltIn, builtError, builtErrorText, BuiltInTarget, type Call, SlotTarget, ValueTarget } from "../core/call.js";
+import { BuiltInTarget, type Call, SlotTarget, ValueTarget } from "../core/call.js";
+import { type BuiltIn, builtError, builtErrorText } from "../types/operations.js";
 import { CallableConstant } from "../core/constant.js";
 import { ordinaryForm } from "../core/function.js";
 import type { ClosureId, ClosureKey, ExternalId, ExternalKey, InstanceId, InstanceKey } from "../core/key.js";

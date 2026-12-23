@@ -31,7 +31,7 @@ import { fitNumber, type WrittenNumber } from "./literals.js";
 import { Overloads } from "./overloads.js";
 import { accessible } from "./members.js";
 import { Pattern } from "./patterns.js";
-import { creates, inputCount, type ResourceMember, ResourceUse } from "./resources.js";
+import { creates, namedOffer, type ResourceMember, ResourceUse } from "./resources.js";
 import { type Receiver, requiredHeader } from "./interfaces.js";
 import { Callee, constructed, PartialCall } from "./callee.js";
 import { declaredOwner, type Selected } from "./targets.js";
@@ -275,9 +275,17 @@ export class Invocation implements ImplicitlyCopyable {
     // A member of a library type. Its type arguments come first, because the member has none.
     member(context: mut<Context>, rows: TypedRows, callee: NodeId, target: ResourceMember, reports: mut<Reports>): ResourceUse | null {
         const syntax = context.bindings.syntax();
-        const count = inputCount(target.operation);
+        const count = target.offer.expects(this.count());
         if (!this.noTypeArguments(syntax, callee, reports) || !this.runtimeArity(syntax, callee, count, reports)) return null;
         return ResourceUse.member(context, rows, target, reports);
+    }
+
+    // A member of a type name, such as `int32.parse`.
+    named(context: mut<Context>, owner: CoreDeclaration, name: NodeId, reports: mut<Reports>): ResourceUse | null {
+        const syntax = context.bindings.syntax();
+        const offer = namedOffer(context, owner, name, reports);
+        if (offer === null || !this.arity(syntax, name, offer.expects(this.count()), reports)) return null;
+        return ResourceUse.named(context, owner, offer, name, reports);
     }
 
     select(context: mut<Context>, callee: NodeId, reports: mut<Reports>): Selection | null {

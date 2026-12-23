@@ -1,20 +1,37 @@
-import { issueBODY05, issueDROP02, issueFIELD02, issueFIELD04 } from "../diagnostics/codes.js";
+import { issueBODY05, issueDROP02, issueFIELD02, issueFIELD04, issueTEXT01 } from "../diagnostics/codes.js";
 import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type DeclarationId, spelling } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
+import { domainUInt32 } from "../names/standard.js";
+import { NumericBits } from "../platform/bits.js";
 import { is, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { scalarAt, unitLength } from "../platform/strings.js";
 import { FieldHeader } from "../signatures/publication.js";
 import { Constructor, Field, Routine } from "../syntax/declaration.js";
 import type { NodeId } from "../syntax/node.js";
-import { kindInterface, kindNominal, kindVariable } from "../types/domains.js";
+import { kindInterface, kindNominal, kindString, kindUInt32, kindVariable } from "../types/domains.js";
 import { PassingMode, type TypeId } from "../types/type-rows.js";
+import { Scalar } from "../types/value.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
 import { type ExpressionId, Faulty, Projection, Rights, type TypedExpression, View } from "./expressions.js";
 import { rights } from "./places.js";
-import { hasPayload, operationOf, payload, property, propertyOf } from "./resources.js";
+import { offered } from "./offers.js";
+import { hasPayload, payload, property, ResourceMember } from "./resources.js";
+
+// The number of the only character of a text that is known here.
+function characterOf(context: Context, rows: TypedRows, name: NodeId, base: ExpressionId, reports: mut<Reports>): Scalar | null {
+    const text = rows.known.constant(rows.expressions, base);
+    const code = is<string>(text) ? scalarAt(text, 0) : null;
+    const size: uint32 = code !== null && code >= 0x10000 ? 2 : 1;
+    if (is<string>(text) && code !== null && unitLength(text) === size) {
+        return Scalar.number(domainUInt32, new NumericBits(0, code));
+    }
+    reports.report(Finding.plain(issueTEXT01, context.bindings.syntax().span(name), null));
+    return null;
+}
 
 // `name` is where the declaration is used.
 export function accessible(context: Context, id: DeclarationId, owner: DeclarationId, name: NodeId, reports: mut<Reports>): boolean {
@@ -78,9 +95,13 @@ export class SelectField implements ImplicitlyCopyable {
         const written = spelling(context.bindings.syntax(), this.name);
         const types = context.headers.types();
         if (hasPayload(types, value.type, written)) return payload(context, rows, this.node, this.name, base);
-        const computed = propertyOf(types, value.type, written);
-        if (computed !== null) return property(context, rows, this.node, base, computed);
-        if (operationOf(types, value.type, written) !== null) {
+        if (written === "code" && types.kind(value.type).same(kindString)) {
+            const code = characterOf(context, rows, this.name, base, reports);
+            return code === null ? null : rows.expression(this.node, types.existingPrimitive(kindUInt32), code);
+        }
+        const offer = offered(types, value.type, written);
+        if (offer !== null && offer.property) return property(context, rows, this.node, new ResourceMember(offer, base), reports);
+        if (offer !== null) {
             const site = context.bindings.syntax().span(this.name);
             reports.report(Finding.expected(issueBODY05, site, null, "Callable"));
             return null;

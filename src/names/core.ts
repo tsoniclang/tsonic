@@ -4,7 +4,7 @@ import { TextIndex } from "../base/text-index.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { domainInt8, domainInt16, domainInt32, domainInt64, domainUInt8, domainUInt16, domainUInt32,
     domainUInt64, domainFloat32, domainFloat64, libraryIndex, libraryShared, libraryWeak,
-    libraryAtomic, libraryMutex, libraryTask, librarySequence, libraryError, NumericDomain, Library,
+    libraryAtomic, libraryMutex, libraryTask, librarySequence, libraryError, libraryPosition, NumericDomain, Library,
     ThreadCapability, TransferCapability, sendable, shareable, movable, copyable, implicitlyCopyable } from "./standard.js";
 
 class Operation implements ImplicitlyCopyable {
@@ -21,6 +21,8 @@ const patternOperation = new Operation("is");
 const unsafeOperation = new Operation("unsafe");
 const moveOperation = new Operation("move");
 const copyOperation = new Operation("copy");
+// The name of a type of the syntax. As a value it has only members, such as `string.fromCode`.
+const textMembers = new Operation("string");
 
 class Qualifier implements ImplicitlyCopyable {
     readonly name: string;
@@ -98,6 +100,8 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isUnsafeOperation(): boolean { return this.operation(unsafeOperation); }
     isMoveOperation(): boolean { return this.operation(moveOperation); }
     isCopyOperation(): boolean { return this.operation(copyOperation); }
+    // Whether a member can stand after the name.
+    hasMembers(): boolean { return this.isScalar() || this.operation(textMembers); }
 
     private qualifier(expected: Qualifier): boolean {
         const meaning = this.meaning;
@@ -189,6 +193,8 @@ export class CoreCatalog {
         this.declare(libraryTask);
         this.declare(librarySequence);
         this.declare(libraryError);
+        this.declare(libraryPosition);
+        this.declare(textMembers);
         this.declare(sendable);
         this.declare(shareable);
     }

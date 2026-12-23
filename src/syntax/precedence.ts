@@ -38,6 +38,7 @@ export class ArrowHead implements ImplicitlyCopyable {
 
 export const openConstruct = new Delimiter("Construct");
 export const openArray = new Delimiter("ArrayLiteral");
+export const openTemplate = new Delimiter("Template");
 export const openIndex = new Delimiter("Index");
 export const openConditional = new Delimiter("Conditional");
 export type Operation = UnaryOperator | BinaryOperator | Delimiter | CallHead | ArrowHead;

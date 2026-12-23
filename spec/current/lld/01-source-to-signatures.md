@@ -177,6 +177,7 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 | --- | --- | --- |
 | types/domains | Numeric and primitive domains, library arity, atomics and conversions | resolving a spelling |
 | types/operators | Arithmetic policy, scalar faults and selected numeric and comparison descriptors | syntax lookup |
+| types/operations | One constant for each operation of a type of the library: how inputs are passed, whether it fails, what it does with elements | names of members |
 | types/type-names | Display names for types and scalar domains | equality by display name |
 | types/type-rows | Type cases, interned row, typed ids, argument ranges, access and partition | constructing a second identity from an ordinal |
 | types/sequences | Intern ordered runs of type ids and parameter modes | sorting callable inputs |

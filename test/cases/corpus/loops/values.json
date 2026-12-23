@@ -108,12 +108,6 @@
           "refused": [{ "code": "LOOP03", "at": "bag", "start": 122, "end": 125, "expected": "Iterable", "actual": "Nominal" }]
         },
         {
-          "name": "a-text",
-          "source": "export function run(text: string): void { for (const item of text) {} }",
-          "library": true,
-          "refused": [{ "code": "LOOP03", "at": "text", "start": 61, "end": 65, "expected": "Iterable", "actual": "String" }]
-        },
-        {
           "name": "a-list-or-nothing",
           "source": "export function run(items: int32[] | null): void { for (const item of items) {} }",
           "library": true,

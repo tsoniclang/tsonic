@@ -100,7 +100,7 @@ export function fitNumber(syntax: Syntax, types: Types, node: NodeId, destinatio
     const span = syntax.span(written.token);
     if (!reports.admitWork(chargeLiteral, span.end() - span.start(), span)) return null;
     let magnitude = new Magnitude(written.floating);
-    if (!readLiteral(magnitude, syntax.fileOf(written.token).parsed.unit().text(), span)) {
+    if (!readLiteral(magnitude, syntax.fileOf(written.token).parsed.unit().text(), span.start(), span.end())) {
         const spelling = written.floating ? "Float" : "Integer";
         reports.report(Finding.difference(issueNUM01, span, null, "Numeric", spelling));
         return null;

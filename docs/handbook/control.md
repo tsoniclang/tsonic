@@ -45,7 +45,7 @@ export function example(limit: int32): int32 {
 
 ## for...of
 
-`for (const item of source)` goes through the values of an [array](arrays.md), a [list](lists.md) or a [sequence](sequences.md).
+`for (const item of source)` goes through the values of an [array](arrays.md), a [list](lists.md), a [string](text.md) or a [sequence](sequences.md).
 
 ```ts run example() = 60
 export function example(): int32 {

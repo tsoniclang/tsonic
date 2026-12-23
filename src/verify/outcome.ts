@@ -1,10 +1,11 @@
 import { Id } from "../base/id.js";
-import { bodyOfTarget, BuiltInTarget, builtLock, builtRemove, Call, EvaluationTarget, externalOfTarget } from "../core/call.js";
-import { Arithmetic, Bound, type Compute, Convert, Unary } from "../core/compute.js";
+import { bodyOfTarget, BuiltInTarget, Call, EvaluationTarget, externalOfTarget } from "../core/call.js";
+import { Arithmetic, Bound, Compare, type Compute, Convert, Unary } from "../core/compute.js";
 import { Advance, Await, Start, Yield } from "../core/control.js";
 import type { Operation } from "../core/operation.js";
 import type { Slot } from "../core/slot.js";
 import { is, type ImplicitlyCopyable } from "../platform/core.js";
+import { positions } from "../types/operators.js";
 import { calleeOf, type Course } from "./course.js";
 
 // How control can go on from an operation that was reached.
@@ -30,6 +31,8 @@ export function computeFails(operation: Compute): boolean {
     if (is<Arithmetic>(operation)) return operation.fails;
     if (is<Unary>(operation)) return operation.fails;
     if (is<Convert>(operation)) return operation.fails;
+    // The texts of two positions can be different.
+    if (is<Compare>(operation)) return positions(operation.subject);
     return is<Bound>(operation) && operation.fails;
 }
 
@@ -38,7 +41,7 @@ function callOutcome(course: Course, row: Call): Outcome {
     const body = bodyOfTarget(target);
     if (body !== null) return new Outcome(course.effects.fails(body), course.effects.completes(body), false);
     if (is<EvaluationTarget>(target)) return new Outcome(false, true, false);
-    if (is<BuiltInTarget>(target)) return new Outcome(target.operation.same(builtLock) || target.operation.same(builtRemove), true, false);
+    if (is<BuiltInTarget>(target)) return new Outcome(target.operation.fails(row.inputs.count), true, false);
     const external = externalOfTarget(target);
     const fails = external === null || course.evidence.mayFail(external);
     // Only the type says something about another function value, an interface or an open target.

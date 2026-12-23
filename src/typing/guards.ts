@@ -7,10 +7,11 @@ import type { NodeId } from "../syntax/node.js";
 import type { Local as Binding } from "../syntax/statement.js";
 import { kindGuard } from "../types/domains.js";
 import { ownedPassing } from "../types/type-rows.js";
+import { builtLock } from "../types/operations.js";
 import type { TypedRows } from "./body.js";
 import { ungroup } from "./calls.js";
 import type { Context } from "./context.js";
-import { type ExpressionId, Faulty, lockMutex, Read, ResourceCall, type TypedExpression } from "./expressions.js";
+import { type ExpressionId, Faulty, Read, ResourceCall, type TypedExpression } from "./expressions.js";
 import { Local } from "./locals.js";
 import { faulty } from "./operands.js";
 import { Declaration } from "./statements.js";
@@ -49,7 +50,7 @@ export class GuardSite implements ImplicitlyCopyable {
         if (is<Faulty>(form)) return null;
         const syntax = context.bindings.syntax();
         const source = ungroup(syntax, this.data.value.of(this.node));
-        if (!is<ResourceCall>(form) || !form.operation.same(lockMutex)) {
+        if (!is<ResourceCall>(form) || !form.operation.same(builtLock)) {
             reports.report(Finding.plain(issueLOCK01, syntax.span(source), syntax.span(this.node)));
             return null;
         }
