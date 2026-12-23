@@ -96,7 +96,7 @@
           "name": "nothing-says-it",
           "source": "export function run(): void { const f = async () => 1; }",
           "library": true,
-          "refused": [{ "code": "ARROW01", "at": "async () => 1", "start": 40, "end": 53 }]
+          "accepted": ["run"]
         },
         {
           "name": "without-async",

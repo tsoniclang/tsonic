@@ -7,7 +7,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import { type DeclarationId, nameId, spelling } from "../names/declaration.js";
 import { bodyOf } from "../names/locals.js";
 import type { Bindings } from "../names/scopes.js";
-import { is, move, type mut, type uint32 } from "../platform/core.js";
+import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";
 import { Routine } from "../syntax/declaration.js";
@@ -31,6 +31,17 @@ const method = "A public method writes its result.";
 const exported = "An exported function writes its result.";
 const lent = "A result that is a loan, or can hold one from more than one input, is written with its origin.";
 const circular = "The result depends on itself. One function in the circle has to write its result.";
+
+// The expression of a `return` that counts, with its type.
+export class ReturnSource implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly node: NodeId;
+
+    constructor(type: TypeId, node: NodeId) {
+        this.type = type;
+        this.node = node;
+    }
+}
 
 // Why the result of this function has to be written. Null if its body decides.
 function reasonFor(bindings: Bindings, id: DeclarationId, data: Routine): string | null {

@@ -137,5 +137,5 @@ export const issueSWITCH03 = new DiagnosticCode("SWITCH03", 144);
 export const issueSWITCH04 = new DiagnosticCode("SWITCH04", 145);
 export const issueSHAPE01 = new Code<Reference>("SHAPE01", 146);
 export const issueSHAPE02 = new DiagnosticCode("SHAPE02", 147);
-export const issueRESULT01 = new Code<Unavailable>("RESULT01", 151);
 export const issueRESULT02 = new DiagnosticCode("RESULT02", 149);
+export const issueRESULT01 = new Code<Unavailable>("RESULT01", 151);

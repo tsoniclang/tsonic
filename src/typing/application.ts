@@ -10,7 +10,7 @@ import { choose } from "./candidates.js";
 import { emptied, FunctionValue, noteFunction, settled } from "./callables.js";
 import { PartialCall } from "./callee.js";
 import { Solution } from "./solutions.js";
-import { CheckedCall, type DeclaredCall, Invocation, type Selection } from "./calls.js";
+import { CheckedCall, type DeclaredCall, Invocation, OpenCall, type Selection } from "./calls.js";
 import { type Context } from "./context.js";
 import { ScalarCall } from "./conversions.js";
 import { NewError } from "./errors.js";
@@ -100,6 +100,7 @@ export class Apply implements ImplicitlyCopyable {
             const result = target.apply(context, rows, node, given, reports);
             return result === null ? faulty(context, rows, node) : result;
         }
+        if (is<OpenCall>(target)) return this.waits(context, rows, target, given, reports);
         if (is<FunctionValue>(target)) return this.value(context, rows, target, given, reports);
         return this.direct(context, rows, target, given, reports);
     }
@@ -152,6 +153,21 @@ export class Apply implements ImplicitlyCopyable {
         const selected = rows.call(target.target, target.receiver, inputs);
         const id = rows.expression(node, target.result, selected);
         return noteFunction(context, rows, id);
+    }
+
+    // If the inputs fit, the check ends here until the result of the function is known.
+    private waits(context: mut<Context>, rows: mut<TypedRows>, target: OpenCall, given: mut<IdList<TypedExpression>>,
+        reports: mut<Reports>): ExpressionId {
+        const call = this.invocation.call;
+        let valid = true;
+        for (let i: uint32 = 0; i < this.invocation.count(); i += 1) {
+            const next = new Given(given.pop(), target.grant(context, i), target.input(context, i), true);
+            const id = this.argument(context, rows, next, i, reports);
+            if (id === null) valid = false;
+            if (reports.stopped()) break;
+        }
+        if (valid) context.trials.need(call, target.declaration, reports);
+        return faulty(context, rows, this.invocation.node);
     }
 
     // The callee was evaluated first. A call that changes a capture needs it exclusively.

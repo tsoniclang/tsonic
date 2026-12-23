@@ -380,6 +380,12 @@ export class Types {
         throw new Error("Expected a nominal type");
     }
 
+    // Types that stand beside each other and are no type.
+    list(this: mut<Types>, items: TypeList): TypeRange {
+        const domain = this.sequences.intern(items);
+        return this.sequences.retain(this.rows, domain, items);
+    }
+
     actuals(id: TypeId): TypeRange {
         const shape = this.at(id).shape;
         if (is<ClassType>(shape)) return shape.actuals;

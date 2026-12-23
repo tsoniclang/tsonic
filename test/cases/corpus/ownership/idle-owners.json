@@ -214,7 +214,9 @@
             "export function run(w: owned<Work | null>): void { if (w === null) { const fill = () => { w = new Work(); }; fill(); return; } move(w).end(); }"
           ],
           "library": true,
-          "refused": [{ "code": "ARROW01", "at": "() => { w = new Work(); }", "start": 154, "end": 179 }]
+          "refused": [
+            { "code": "ARROW02", "at": "() => { w = new Work(); }", "start": 154, "end": 179, "related": [{ "at": "() => { w = new Work(); }", "start": 154, "end": 179 }] }
+          ]
         },
         {
           "name": "a-test-that-is-kept",

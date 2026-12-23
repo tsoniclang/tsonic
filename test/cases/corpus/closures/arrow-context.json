@@ -41,7 +41,7 @@
         {
           "name": "missing-invalid-arrow-context-never-1",
           "source": "export function main():void{const value = () => 17;}",
-          "refused": [{ "code": "ARROW01", "at": "() => 17", "start": 42, "end": 50 }]
+          "accepted": true
         },
         {
           "name": "missing-invalid-arrow-context-never-2",

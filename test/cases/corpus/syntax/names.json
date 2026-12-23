@@ -43,7 +43,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "ARROW01", "at": "() => {}", "start": 38, "end": 46, "related": [] }
+            { "code": "SIG03", "at": "<int32>", "start": 49, "end": 56, "related": [{ "at": "g", "start": 48, "end": 49 }] }
           ]
         },
         {
