@@ -1,0 +1,303 @@
+{
+  "rules": [
+    {
+      "rule": "an operator of a class reads both operands and gives a value",
+      "cases": [
+        {
+          "name": "reads-both-operands-1",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } static [operators.add](a: C, b: C): C { return new C(a.n + b.n); } }",
+            "export function f(): int32 { let c = new C(1); const d = new C(2); c += d; return (c + d + c).n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 8 }]
+        },
+        {
+          "name": "reads-both-operands-2",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } static [operators.add](a: C, b: C): borrow<C, a> { return a; } }",
+            "export function f(): int32 { const c = new C(1); const d = new C(2); const e = c + d; return e.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 1 }]
+        },
+        {
+          "name": "reads-both-operands-3",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } static [operators.add](a: C, b: C): borrow<C, a> { return a; } }",
+            "export function f(): void { let c = new C(1); const d = new C(2); c += d; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOAN01", "at": "c += d", "start": 189, "end": 195, "related": [] }
+          ]
+        },
+        {
+          "name": "reads-both-operands-4",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } static [operators.add](a: int32, b: C): int32 { return a + b.n; } }",
+            "export function f(): int32 { let c: int32 = 1; const d = new C(2); c += d; return c + d; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 5 }]
+        },
+        {
+          "name": "reads-both-operands-5",
+          "source": [
+            "class C<T> { n: int32; constructor(n: int32) { this.n = n; } static [operators.add]<T>(a: C<T>, b: C<T>): C<T> { return new C<T>(a.n + b.n); } }",
+            "export function f(): int32 { let c = new C<string>(1); const d = new C<string>(2); c += d; return (c + d).n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 5 }]
+        },
+        {
+          "name": "reads-both-operands-6",
+          "source": [
+            "class C<T> { n: int32; constructor(n: int32) { this.n = n; } static [operators.add]<T>(a: C<T>, b: C<T>): C<T> { return new C<T>(a.n + b.n); } }",
+            "export function f(): int32 { return (new C<string>(1) + new C<int32>(2)).n; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CALL06", "at": "new C<int32>(2)", "start": 201, "end": 216, "related": [{ "at": "b: C<T>", "start": 96, "end": 103 }] }
+          ]
+        },
+        {
+          "name": "reads-both-operands-7",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } static [operators.add](a: C, b: C): int32 { return a.n + b.n; } }",
+            "export function f(): int32 { const c = new C(1); return checked(c + c + 1); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 3 }]
+        }
+      ]
+    },
+    {
+      "rule": "a compound write evaluates its target once and holds it until the result is installed",
+      "cases": [
+        {
+          "name": "holds-its-target-1",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } static [operators.add](a: C, b: int32): C { return new C(a.n + b); } }",
+            "class H { c: C; constructor() { this.c = new C(5); } }",
+            "function at(h: mut<H>, log: mut<int32>): mut<H, h> { log += 1; return h; }",
+            "export function f(): int32 { let log: int32 = 0; let h = new H(); at(h, log).c += 2; return h.c.n * 10 + log; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 71 }]
+        },
+        {
+          "name": "holds-its-target-2",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } static [operators.add](a: C, b: int32): C { return new C(a.n + b); } }",
+            "export function f(): void { let c = new C(1); c += c.n; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ACCESS03", "at": "c.n", "start": 180, "end": 183, "related": [{ "at": "c", "start": 175, "end": 176 }] }
+          ]
+        },
+        {
+          "name": "holds-its-target-3",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } static [operators.add](a: C, b: C): C { return new C(a.n + b.n); } }",
+            "function next(c: mut<C>): C { c.n = 7; return new C(1); }",
+            "export function f(): void { let c = new C(1); c += next(c); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ACCESS03", "at": "c", "start": 241, "end": 242, "related": [{ "at": "c", "start": 231, "end": 232 }] }
+          ]
+        },
+        {
+          "name": "holds-its-target-4",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } static [operators.add](a: C, b: int32): C { return new C(a.n + b); } }",
+            "class H { c: C; constructor() { this.c = new C(1); } go(this: mut<H>): void { this.c += 3; } }",
+            "export function f(): int32 { let h = new H(); h.go(); h.c += 1; return h.c.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 5 }]
+        },
+        {
+          "name": "holds-its-target-5",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } static [operators.add](a: C, b: int32): C { return new C(a.n + b); } }",
+            "class H { c: C; constructor() { this.c = new C(1); } look(this: H): void { this.c += 3; } }",
+            "export function f(): void {}",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FIELD06", "at": "this.c", "start": 204, "end": 210, "related": [{ "at": "c", "start": 139, "end": 140 }] }
+          ]
+        },
+        {
+          "name": "holds-its-target-6",
+          "source": [
+            "import { Error } from \"tsonic/resources\";",
+            "class C { n: int32; constructor(n: int32) { this.n = n; } static [operators.add](a: C, b: int32): C { if (b === 0) throw new Error(\"zero\"); return new C(a.n + b); } }",
+            "export function f(): int32 { let c = new C(4); try { c += 0; } catch (e) { return c.n; } return 0; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 4 }]
+        },
+        {
+          "name": "holds-its-target-7",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } @finish end(this: owned<C>): void {} static [operators.add](a: C, b: int32): C { return new C(a.n + b); } }",
+            "export function f(): void { let c = new C(1); c += 1; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FINISH02", "at": "c += 1", "start": 212, "end": 218, "related": [{ "at": "c += 1", "start": 212, "end": 218 }] },
+            { "code": "FINISH02", "at": "}", "start": 220, "end": 221, "related": [{ "at": "let c = new C(1);", "start": 194, "end": 211 }] }
+          ]
+        },
+        {
+          "name": "holds-its-target-8",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } static [operators.add](a: C, b: int32): C | null { return new C(a.n + b); } }",
+            "export function f(): void { let c: C | null = new C(1); if (c !== null) c += 1; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BODY02", "at": "c += 1", "start": 208, "end": 214, "related": [{ "at": "c", "start": 208, "end": 209 }] }
+          ]
+        },
+        {
+          "name": "holds-its-target-9",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } static [operators.add](a: C, b: int32): C { return new C(a.n + b); } }",
+            "export function f(): int32 { let c: C | null = new C(1); if (c !== null) c += 1; return c === null ? 0 : c.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 2 }]
+        },
+        {
+          "name": "holds-its-target-10",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } static [operators.add](a: C, b: int32): C { return new C(a.n + b); } }",
+            "export function f(): void { let c: C | null = new C(1); c += 1; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BODY03", "at": "c", "start": 185, "end": 186, "related": [] }
+          ]
+        },
+        {
+          "name": "holds-its-target-11",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } static [operators.add](a: int32 | null, b: C): int32 { return a === null ? b.n : a; } }",
+            "export function f(): int32 { let x: int32 | null = null; const c = new C(6); x += c; return x ?? 0; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 6 }]
+        }
+      ]
+    },
+    {
+      "rule": "the classes of both operands offer candidates and a number waits for the choice",
+      "cases": [
+        {
+          "name": "both-classes-offer-candidates-1",
+          "source": [
+            "class L { static [operators.add](a: L, b: R): int32 { return 1; } }",
+            "class R { static [operators.add](a: L, b: R): int32 { return 2; } }",
+            "export function f(): int32 { return new L() + new R(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CALL04", "at": "new L() + new R()", "start": 172, "end": 189, "related": [{ "at": "add", "start": 96, "end": 99 }] }
+          ]
+        },
+        {
+          "name": "both-classes-offer-candidates-2",
+          "source": [
+            "class L { static [operators.add](a: R, b: L): int32 { return 1; } }",
+            "class R { static [operators.add](a: R, b: L): int32 { return 2; } }",
+            "export function f(): int32 { return new R() + new L(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CALL04", "at": "new R() + new L()", "start": 172, "end": 189, "related": [{ "at": "add", "start": 28, "end": 31 }] }
+          ]
+        },
+        {
+          "name": "both-classes-offer-candidates-3",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } static [operators.add](a: C, b: int32 | string): int32 { return a.n; } static [operators.add](a: C, b: boolean): int32 { return 10; } }",
+            "export function f(): int32 { const c = new C(1); return (c + 1) + (c + \"a\") + (c + true) + (c + (1 + 2)); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 13 }]
+        },
+        {
+          "name": "both-classes-offer-candidates-4",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } static [operators.add](a: C, b: int32): C { return new C(a.n + b); } }",
+            "export function f(): C { return 1 + new C(1); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CALL03", "at": "1", "start": 161, "end": 162, "related": [{ "at": "a: C", "start": 81, "end": 85 }] }
+          ]
+        },
+        {
+          "name": "both-classes-offer-candidates-5",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } static [operators.add](a: C, b: int32): C { return new C(a.n + b); } }",
+            "export function f(): void { new C(1) + 1.5; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CALL03", "at": "1.5", "start": 168, "end": 171, "related": [{ "at": "b: int32", "start": 87, "end": 95 }] }
+          ]
+        },
+        {
+          "name": "both-classes-offer-candidates-6",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } static [operators.add](a: C, b: float64): C { return new C(1); } }",
+            "export function f(n: int32): void { new C(1) + n; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CALL03", "at": "n", "start": 172, "end": 173, "related": [{ "at": "b: float64", "start": 87, "end": 97 }] }
+          ]
+        },
+        {
+          "name": "both-classes-offer-candidates-7",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } static [operators.add](a: C, b: int32): C { return new C(a.n + b); } }",
+            "export function f(): void { new C(1) - 1; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BODY03", "at": "new C(1)", "start": 157, "end": 165, "related": [] }
+          ]
+        },
+        {
+          "name": "both-classes-offer-candidates-8",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } static [operators.add](a: C, b: int32): C { return new C(a.n + b); } }",
+            "export function f(): void { -new C(1); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BODY03", "at": "new C(1)", "start": 158, "end": 166, "related": [] }
+          ]
+        }
+      ]
+    }
+  ]
+}

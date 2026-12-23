@@ -5,7 +5,6 @@ import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { DeclarationId } from "../names/declaration.js";
-import type { Family } from "../names/symbol.js";
 import { is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { numeric } from "../types/domains.js";
@@ -17,6 +16,7 @@ import type { PartialCall } from "./callee.js";
 import type { Context } from "./context.js";
 import { Faulty, type TypedExpression } from "./expressions.js";
 import { writtenNumber } from "./literals.js";
+import type { Overloads } from "./overloads.js";
 import type { Solution } from "./solutions.js";
 
 // Lower is better at one position. A win at one position cannot make up for a loss at another.
@@ -118,11 +118,13 @@ class Candidates {
     }
 }
 
-export function choose(context: mut<Context>, rows: mut<TypedRows>, inputs: Solution, family: Family,
+export function choose(context: mut<Context>, rows: mut<TypedRows>, inputs: Solution, overloads: Overloads,
     reports: mut<Reports>): DeclaredCall | PartialCall | null {
-    let choices = new Candidates(family.first);
-    for (let i: uint32 = 0; i < family.count(); i += 1) {
-        const declaration = context.bindings.overload(family, i);
+    const first = overloads.at(context.bindings, 0);
+    if (overloads.count() === 1) return inputs.invocation.declared(context, first, null, null, reports);
+    let choices = new Candidates(first);
+    for (let i: uint32 = 0; i < overloads.count(); i += 1) {
+        const declaration = overloads.at(context.bindings, i);
         choices.consider(context, rows, inputs, declaration, reports);
         if (reports.stopped()) return null;
     }

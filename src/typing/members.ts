@@ -5,7 +5,7 @@ import { type DeclarationId, spelling } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
 import { is, type borrow, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import { FieldHeader } from "../signatures/publication.js";
-import { Field, Routine } from "../syntax/declaration.js";
+import { Constructor, Field, Routine } from "../syntax/declaration.js";
 import type { NodeId } from "../syntax/node.js";
 import { kindNominal } from "../types/domains.js";
 import { PassingMode, type TypeId } from "../types/type-rows.js";
@@ -14,6 +14,19 @@ import type { Context } from "./context.js";
 import { type ExpressionId, Faulty, Projection, type TypedExpression } from "./expressions.js";
 import { rights } from "./places.js";
 import { hasPayload, operationOf, payload } from "./resources.js";
+
+// `name` is where the declaration is used.
+export function accessible(context: Context, id: DeclarationId, owner: DeclarationId, name: NodeId, reports: mut<Reports>): boolean {
+    const bindings: borrow<Bindings> = context.bindings;
+    const syntax = bindings.syntax();
+    const declaration = syntax.production(bindings.definition(id));
+    const restricted = is<Field>(declaration) ? declaration.restricted : is<Constructor>(declaration) ? declaration.restricted
+        : is<Routine>(declaration) && declaration.modifiers.restricted;
+    const parent = bindings.parent(context.declaration);
+    if (!restricted || (parent !== null && parent.same(owner))) return true;
+    reports.report(Finding.plain(issueFIELD02, syntax.span(name), syntax.span(bindings.nameNode(id))));
+    return false;
+}
 
 export function member(context: Context, owner: DeclarationId | null, name: NodeId, shared: boolean,
     reports: mut<Reports>): DeclarationId | null {
@@ -30,15 +43,7 @@ export function member(context: Context, owner: DeclarationId | null, name: Node
         reports.report(Finding.plain(issueDROP02, syntax.span(name), related));
         return null;
     }
-    const declaration = syntax.production(bindings.definition(id));
-    const restricted = is<Field>(declaration) ? declaration.restricted
-        : is<Routine>(declaration) && declaration.modifiers.restricted;
-    const parent = bindings.parent(context.declaration);
-    if (restricted && (parent === null || !parent.same(owner))) {
-        reports.report(Finding.plain(issueFIELD02, syntax.span(name), related));
-        return null;
-    }
-    return id;
+    return accessible(context, id, owner, name, reports) ? id : null;
 }
 
 export function instanceMember(context: Context, type: TypeId, name: NodeId, reports: mut<Reports>): DeclarationId | null {

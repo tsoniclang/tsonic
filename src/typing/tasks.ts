@@ -103,6 +103,8 @@ export class Arms {
     private reached: boolean;
     // Whether control reached the test and went on after it.
     private readonly entered: boolean;
+    // Whether an arm leads to what follows.
+    private continues: boolean;
 
     constructor(context: mut<Context>, rows: TypedRows, test: ExpressionId, reports: mut<Reports>) {
         const site = context.bindings.syntax().span(rows.expressions.at(test).node);
@@ -110,6 +112,7 @@ export class Arms {
         this.site = site;
         this.reached = false;
         this.entered = context.exits.active;
+        this.continues = false;
         this.answers = new Fork(incoming.yes.mark);
         this.incoming = move(incoming);
     }
@@ -125,19 +128,24 @@ export class Arms {
     }
 
     short(this: mut<Arms>, context: mut<Context>, decisive: boolean, reports: mut<Reports>): void {
-        if (this.incoming.enter(context.flow.facts, decisive)) this.take(context, decisive, reports);
+        if (this.incoming.enter(context.flow.facts, decisive)) {
+            this.continues = true;
+            this.take(context, decisive, reports);
+        }
         this.enter(context, !decisive);
     }
 
     capture(this: mut<Arms>, context: mut<Context>, rows: TypedRows, id: ExpressionId, reports: mut<Reports>): void {
-        if (!this.reached) return;
+        // An arm that never returns leaves nothing behind.
+        if (!this.reached || (this.entered && !context.exits.active)) return;
+        this.continues = true;
         const arm = context.flow.split(rows, id, context.headers.editTypes(), this.site, reports);
         if (arm.enter(context.flow.facts, true)) this.take(context, true, reports);
         if (arm.enter(context.flow.facts, false)) this.take(context, false, reports);
     }
 
     finish(this: owned<Arms>, context: mut<Context>, id: ExpressionId, reports: mut<Reports>): void {
-        context.exits.active = this.entered;
+        context.exits.active = this.entered && this.continues;
         const empty = new Fork(0);
         const answers = move(this.answers);
         this.answers = move(empty);

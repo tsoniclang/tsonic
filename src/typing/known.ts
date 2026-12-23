@@ -254,7 +254,11 @@ export class Known {
         }
         if (is<ShortCircuit>(meaning)) {
             const value = this.test(rows, meaning.left);
-            if (value === null) return null;
+            // `flag || true` is true for both values of the flag.
+            if (value === null) {
+                const other = this.test(rows, meaning.right);
+                return other !== null && other === meaning.decisive ? truth(other) : null;
+            }
             return value === meaning.decisive ? truth(value) : this.value(rows, meaning.right);
         }
         if (is<Comparison>(meaning)) {

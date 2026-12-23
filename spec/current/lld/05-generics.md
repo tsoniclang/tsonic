@@ -13,7 +13,9 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | signatures/specialize | Apply owner and callable arguments to a published header and check its restrictions | Choosing the actuals |
 | typing/targets | Selected declaration, requirement, interface slot or callable value, with its instantiated signature | Instance numbers |
 | typing/callee | Bind the written arguments of a known declaration to its receiver and signature | Storing a body |
-| typing/candidates | Enumerate a family including the operators of both owners, compare applicable candidates, explain failure | Checking a body |
+| typing/overloads | The candidate declarations of a call. For an operator these are the families of the classes of both operands, with a shared family once | Comparing candidates |
+| typing/candidates | Compare the applicable candidates and explain a failure | Checking a body |
+| typing/updates | A compound write through an arithmetic operation or a declared operator | A plain assignment |
 | typing/attempt | One trial, its local rows, findings and changes to facts, commit or discard | Ranking |
 | typing/inference | Equations, solutions and pending equations with the source of each | Checking a contextual body |
 | typing/static | Read an ordinary, constructor or static argument in the current context | Evaluating a fragment |
@@ -56,6 +58,10 @@ An origin subtree may come from a field of type `F<T>`. Its field type is the re
 4. Supply literal defaults after the typed evidence, retry pending equations and check contextual arrows whose inputs are known. A written return annotation is evidence. A desired outer result or a guess about the body of the arrow cannot solve a missing input. A failing arrow body can remove an otherwise compatible candidate. Part 6 owns the body and captures.
 5. Reject outstanding holes and recheck static domains and all restrictions on the complete vector. Check arguments in source order with their instantiated expectations. Preserve exclusive effects inside the trial for later arguments. Grade each argument as exact or inclusion. A deferred choice that succeeds counts as inclusion. One candidate wins if it is no worse everywhere and better somewhere than every other candidate. Equal or incomparable best candidates are ambiguous. Ownership cannot break a tie.
 6. Append the winner's rows once and commit its facts and grants. Discard the other overlays. On failure keep the applicable reason and related declaration or parameter sites in source order. For a compound operator take the original place and indices once, check the chosen result against the destination and write it back.
+
+A declared operator is found from the types of its operands and has no way of its own through selection. The binary expression or the compound write becomes an invocation with two inputs and no type arguments, and takes the path of a call. A written number waits for the choice. A tree of literals such as `(1 + 2)` is typed on its own first. It gets the type of the parameter only if there is exactly one candidate and that one has no type parameters. If neither class declares the operator, the arithmetic operation applies.
+
+A compound write borrows its target exclusively before it reads the old value and holds it until the new value is installed. The old value is the first input. So `cell += cell` is ACCESS03 at the second `cell`. The result is checked against the target. A mismatch is BODY02 at the write with the target as related place, and a result that is only a loan is LOAN01.
 
 Arguments independent of context are a common prefix of the candidates' work. Schedule them once in source order. Keep pure numeric literals pending. For each declaration, mark the rows, annotation answers, requirements and findings before attempting to form a signature and fit those literals. Roll back these changes after comparing the types. Preserve all charges. Apply the winner to the common inputs and fit its literals once in the committed rows. On a numeric argument prefer the literal's default domain before comparing exact match with union inclusion. On other arguments prefer exact match to inclusion. Compare these grades pointwise. A candidate must beat every other applicable candidate. A grant never settles a tie.
 

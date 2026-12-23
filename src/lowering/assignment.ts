@@ -8,9 +8,9 @@ import { Error, is, type mut } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import { mutablePassing, ownedPassing } from "../types/type-rows.js";
 import type { TypedRows } from "../typing/body.js";
-import { type ExpressionId, Projection } from "../typing/expressions.js";
-import { Declaration, Store, type Update } from "../typing/statements.js";
-import { destinationRoot, expression, granted } from "./expressions.js";
+import { DirectCall, type ExpressionId, Projection } from "../typing/expressions.js";
+import { type Combine, Declaration, Store, Update } from "../typing/statements.js";
+import { destinationRoot, expression, granted, supplied } from "./expressions.js";
 import type { Frame } from "./frame.js";
 import { pinParent, unpin } from "./pins.js";
 import { projected, through } from "./places.js";
@@ -57,7 +57,24 @@ function update(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Upda
     frame.emit(origin, new Write(held, result));
 }
 
-export function assign(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Declaration | Store | Update): void {
+// The old value is held from its reading until the result is installed.
+function combine(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Combine): void {
+    const place = destination(frame, rows, action.target, false);
+    if (place === null) return;
+    const target = rows.expressions.at(action.target);
+    const result = rows.expressions.at(action.call);
+    const call = result.meaning;
+    if (!is<DirectCall>(call)) throw new Error("Expected the call of an operator");
+    const loan = read(frame, target.node, place, mutablePassing);
+    const held = through(frame, loan);
+    const mode = frame.targets.access(call.target, 0);
+    const previous = read(frame, target.node, held, mode);
+    const input = supplied(frame, rows, action.call, previous);
+    const value = widen(frame, result, result.type, target.type, input);
+    if (value !== null) frame.emit(origin, new Write(held, value));
+}
+
+export function assign(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Declaration | Store | Update | Combine): void {
     const origin = new Origin(node, roleWritten);
     if (is<Declaration>(action)) {
         frame.declare(action.local, rows.locals.at(action.local));
@@ -77,6 +94,7 @@ export function assign(frame: mut<Frame>, rows: TypedRows, node: NodeId, action:
             frame.emit(origin, new Write(place, value));
         }
     } else if (is<Store>(action)) store(frame, rows, origin, action);
-    else update(frame, rows, origin, action);
+    else if (is<Update>(action)) update(frame, rows, origin, action);
+    else combine(frame, rows, origin, action);
     if (!frame.stopped()) frame.endExpression(origin);
 }

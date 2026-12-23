@@ -29,7 +29,7 @@ export function parameters(parts: Children, prefix: Prefix, types: Child | null,
 
 export function constructorMember(parts: Children, prefix: Prefix): Constructor {
     const name = prefix.slot;
-    return new Constructor(parts.at(name), new Siblings(name + 1, parts.count - name - 2), parts.last());
+    return new Constructor(parts.at(name), new Siblings(name + 1, parts.count - name - 2), parts.last(), prefix.restricted);
 }
 
 export function field(parts: Children, prefix: Prefix): Field {
