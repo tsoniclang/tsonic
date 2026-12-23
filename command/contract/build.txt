@@ -172,13 +172,25 @@ $ check
 > Checked 1 modules
 = 0
 
-== new writes nothing if one of its files is there
+== new writes nothing if its source is there
+-- src/main.ts
+mine
+$ new
+! Nothing was written, because this exists: src/main.ts
+= 2
+- tsonic.json
+- x.project
++ src/main.ts
+mine
+
+== new leaves the files of the target that are there
 -- x.project
 mine
 $ new
-! Nothing was written, because this exists: x.project
-= 2
-- tsonic.json
+> Wrote tsonic.json
+> Wrote src/main.ts
+> Left x.project as it is
+= 0
 + x.project
 mine
 
