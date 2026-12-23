@@ -33,11 +33,21 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/release | `Release`, `ReleaseStep`, `ReleaseList`, `ScopeExit`, `Flag` | computing them |
 | core/verified | `Facts`, and `Verified`: a body with the facts of section 6 | computing them |
 | core/signature | `CallSignature`, `Input`, `Definition` | |
-| core/function | `Instance`, `Closure`, `BodyForm` | templates |
-| core/layout | `ClassLayout`, `Field`, `Cleanup` and its parts | sizes and representation |
+| core/function | `Instance`, `Application`, `Closure`, `BodyForm` | templates |
+| core/layout | `ClassLayout`, `InterfaceLayout`, `Field`, `Cleanup` and its parts | sizes and representation |
 | core/delivery | `Delivery` | choosing a function for a slot |
 | program/boundary | `External`, `ModuleConstant`, `Entry`, `Module`, `Site` | loading an implementation |
-| program/nesting | which temporaries can be written at their use | |
+| program/nesting | which temporaries can be written at their use, for a target that reads from left to right and for one that reads late | |
+| program/slot-access | how often each slot of a body is written and read, which slots a release or a suspension needs, and which are lent for change | |
+| program/read-rule | `ReadRule`: what `program/nesting` asks about the moment at which a target reads | |
+| program/late-reads | the rule for a target that reads a place only when the operation runs that uses it | |
+| program/body-list | `BodyList`, one number for each instance and closure, and `SlotSpace`, one number for each slot of each body | |
+| program/order | the blocks of an operation, and all operations of a body in the order of the source | execution order, which is in `core/walk` |
+| program/outline | `Outline`: the blocks of a body as a tree | |
+| program/operands | the constants that one operation reads | the slots, which are in `core/inputs` |
+| program/reach | `Reach`: what a list of entries needs from the program | what a target exports |
+| program/type-contents | `TypeContents`: what a value of a closed type contains, and the groups of types that contain each other | |
+| program/type-text | the text of a type and of an instance for people | identity |
 | program/program | `ProgramRows`, which are filled once, and `Program`, which supplies closed layout facts to the type store and takes ownership of the rows | |
 
 ## 2. Slots and places
@@ -263,17 +273,19 @@ Read only. All lists have a stable order that depends only on the sources. The n
 | --- | --- |
 | `modules()` | key, path for display |
 | `types()` | The type store of part 1. Types of closed bodies contain no variables. |
-| `class(type)` | `ClassLayout { fields, form, name, external }`, also for a class that only a signature or a type argument mentions. `form` says whether it is a `@reference` class, which category a class of a library has, and whether two values can be compared as objects. `external` is the id that a target gave to a class of a library, or null *(not built)*; a field has name, type and content, and `frozen` says whether it is declared `readonly`. A target needs that to know what code outside the program may change |
+| `class(type)` | `ClassLayout { fields, form, name, external }`, also for a class that only a signature or a type argument mentions. `form` says whether it is a `@reference` class, which category a class of a library has, and whether two values can be compared as objects. `external` is the id that a target gave to a class of a library, or null; a field has name, type and content, and `frozen` says whether it is declared `readonly`. A target needs that to know what code outside the program may change |
+| `interfaceLayout(type)` | `InterfaceLayout { type, name, external }` of a closed interface, also of one that only a signature mentions |
 | `cleanup(type)` | `Cleanup { hook or null, parts }` in release order, or null if a release is plain. A part is a step and its type; an array has one part for all elements, last first. A type that contains a function or an interface value has a row, even if no closure and no class behind the interface owns anything. A target may leave such a release out. |
 | `constants()`, `constant(id)` | module, name, type and value of a module constant |
 | `value(id)` | scalar with domain and bits, text, absence, aggregate with components, filled array, or `CallableValue` |
-| `instances()`, `instance(id)` | `Instance { module, name, form, signature, body }`. The form is ordinary, task or sequence. With part 15 it becomes two answers that do not depend on each other: whether the body waits, and whether it gives a sequence. An async generator has both. |
+| `instances()`, `instance(id)` | `Instance { module, name, application, form, signature, body }`. `application` has the closed type of the class that a method or a constructor belongs to, and the closed type arguments of the function itself. The form is ordinary, task or sequence. With part 15 it becomes two answers that do not depend on each other: whether the body waits, and whether it gives a sequence. An async generator has both. |
 | `closure(id)` | signature, form and body of an arrow. The form is that of an instance. |
 | `delivery(id)` | class type, interface type, and one instance for each slot of the interface |
 | `externals()`, `external(id)` | module, name, signature and rules. The receiver is the first input, and a constructor has its class as result. A call names the operation, and with it the id, its closed type arguments and its closed receiver, also a call through a function value or an interface *(for type arguments and interfaces not built)*. The rules have the id by which a target links the function, its effects, and those of each input. |
 | `entries()` | exported name, module and instance, for each root |
 | `main()` | instance of the program, or null for a library |
 | `site(origin)` | package, module path, start and end in the source |
+| `position(module, offset)` | `Position { line, column }` of an offset in a module, both from 0. A column counts units of UTF-16. Whoever shows them to people adds one to each. |
 | `name(id)` | the written name of a slot, and where it is declared |
 
 `Signature { inputs, result, resultContent, origins }`, and `Input { type, content }` with the same `Content` as a slot. `origins` is the result binding of the declaration, for clients that show or check the contract.
@@ -305,7 +317,22 @@ A `Choose` whose two blocks consist of nested operations and a last write to the
 
 The rules assume a target that evaluates inputs from left to right. A backend can still give a nested temporary a name, for example to check its range. Then it names those that are nested before it in the same operation as well, because their order would change otherwise.
 
-### Answers that several backends need *(not built)*
+`lateNesting(program, contents, verified)` answers the same for a target that passes places and reads them only when the operation runs. The answer is also right if the target reads some of them earlier. For each nested expression it follows which slots the expression still refers to, since when, and what it needs of each: only which place it is, the way to that place, or the value. The expression is not nested if this can have changed before its use:
+1. A write to the slot or into it, or a move out of it, changes all three.
+2. If the way leads through a field of a `@reference` object, through shared storage or through a loan that is not an input of the function, any write and any outside code between the two can change the way and the value. If somebody has a loan of the slot for change, outside code can change them as well.
+3. The using operation itself can change a value before it reads it, if it runs outside code, or releases the previous value of a place before it stores.
+
+A conversion that changes nothing is a read of the place. The result of a call keeps what the inputs with loans refer to. An expression that refers to more than eight slots is not nested.
+
+**Numbers and order.** `BodyList` gives instances and closures one number, and `SlotSpace` gives each slot of each body one. The result slots of a body share the number of its result. `Outline` numbers the blocks of a body: the root is 0, and a block has a larger number than the one around it. `written(rows, root)` lists the operations in the order of the source.
+
+**Reach.** `Reach(program, entries)` marks the instances, bodies, closures, constants and external operations that a list of entries needs, and which of them another module than their own uses. It follows calls, function values, the implementations behind an interface, module constants and releases.
+
+**Contents of a type.** `TypeContents(program)` answers for each closed type whether a value has loans for reading, loans for change, functions and interface values. A loan counts also if it is inside of what another loan, a `Weak` or a `Guard` refers to, because a target may have to write its origin into the type. Functions and interface values count if the value owns them. `group(type)` is the group of types that contain each other by ownership, or null. A `Weak` and a loan do not own. A field leads back to its class if the type of the field has the same group.
+
+**Text for people.** `textOfInstance` gives `combine<int32, Point>` or `Box<string>.get`, and `textOfType` the text of a type. A text has at most 64 types and then `…`. It identifies nothing: two classes of different modules can have the same text.
+
+### Answers that several backends need and that are not built
 
 The designs of the targets .NET and Mojo ask the questions below. An answer that would be the same in every backend is given once, here. What depends on a platform, such as a size or a form, stays in the backend.
 
@@ -323,7 +350,6 @@ The designs of the targets .NET and Mojo ask the questions below. An answer that
 
 | Question | Answer |
 | --- | --- |
-| Which temporaries can be written at their use, if the target reads a place only when the operation runs? | A second function in `program/nesting`, beside the one for targets that read from left to right. A read is nested only if nothing until the use can change its root, an index, a loan on its path or a parent. A move and a release of the root change it too. A conversion that changes nothing and a call that returns a loan are reads of the place. Without a proof it is not nested. |
 | What is filled at each way out, also at a close? | all slots with their flags, the pending exit and the releases that are left, for every type. A backend leaves out what costs nothing on its platform. |
 | What lives across a suspension? | `live`, and in addition the flags that are read later, the sequence of a loop or of `yield*`, and for a loan of a temporary the place from which it is made again. The slots in that place, such as an index, live across the suspension as well. |
 | Who made this task or sequence? | the one call that fills the slot, or unknown |
@@ -331,14 +357,11 @@ The designs of the targets .NET and Mojo ask the questions below. An answer that
 | Which functions that wait contain themselves? | the groups |
 | Where does a loan come from, and what is done through it? | `program/loan-flow`: nodes, edges and uses, computed when a backend asks. An edge says whether the step stays in the same object (a field, an arm, an element in place) or goes into another one (an element of a list, a field of a `@reference` object). A use says whether it replaces the whole. All bodies that one call can reach have one answer. From it follow whether an address is needed, whether two loans of one call are proved to be separate, and the last use. |
 | Can the environment of an arrow exist after the function that made it has ended? | yes or no for each `ClosureBuild` and each `InterfaceBuild` that owns its object. Yes is always correct. |
-| What does a closed type contain? | loans for reading, loans for change, a function or an interface value. For a type that contains itself also the group of types and the field through which it does. |
 | Which releases can come back to the same type? | the groups of types, also through a function value, an interface value and a `Shared` |
 | Which requirement does a slot of a delivery fulfil? | the id that the target gave to the requirement, for an interface of a library. One that is `provided` and has no function of the class is listed as missing. |
 | Can an owner of this `Shared` reach another thread? | yes or no for the whole program. Everything that goes to external code counts, and a `Weak` counts as an owner. |
-| Line and column | for a `Site`, from the offsets at which lines begin |
-| Name of an instance for people | with its closed arguments: `combine<int32, Point>` |
 
-What `tsonic-js` has today and what contains nothing of JavaScript moves here before another backend needs it, one part at a time: numbers of bodies and slots, the blocks of a body as a tree, the choice of releases, what the exports need, the comparison of links, and the runner of the shared cases.
+What `tsonic-js` has today and what contains nothing of JavaScript moves here before another backend needs it, one part at a time: the choice of releases, the comparison of links, and the runner of the shared cases.
 
 **Start and end of a program.** The same for every target: an error that nobody caught writes `Error: <text>` and its place to the error output, and the exit code is 1.
 

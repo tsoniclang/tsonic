@@ -2,7 +2,7 @@ import { Id } from "../base/id.js";
 import { Location } from "../diagnostics/location.js";
 import { is, move, Error, type borrow, type owned, type uint32 } from "../platform/core.js";
 import type { SourceCursor } from "../source/cursor.js";
-import type { Position } from "../source/position.js";
+import type { Lines, Position } from "../source/position.js";
 import type { UnitSource } from "../source/project.js";
 import type { Span } from "../source/span.js";
 import type { FileTree } from "./file-tree.js";
@@ -35,6 +35,8 @@ export class ParsedFile {
     location(span: Span): Location {
         return new Location(span, this.unit(), this.cursor.lineAt(span.start()));
     }
+
+    copiedLines(): Lines { return this.cursor.copiedLines(); }
 
     lineAt(offset: uint32): uint32 | null {
         const point = this.cursor.lineAt(offset);

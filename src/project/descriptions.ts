@@ -1,6 +1,7 @@
 // The answer of a target. Its rows become one source for each described module and one item for each id. After parsing,
 // each item gets its declaration. What a statement means is decided later.
 import { Id } from "../base/id.js";
+import { appendNumber } from "../base/digits.js";
 import { IdList } from "../base/id-list.js";
 import { Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { Problems } from "../diagnostics/admission.js";
@@ -28,26 +29,12 @@ const space: uint32 = 0x20;
 const tab: uint32 = 0x09;
 const lineFeed: uint32 = 0x0a;
 const carriageReturn: uint32 = 0x0d;
-const digitZero: uint32 = 0x30;
 const firstHalf: uint32 = 0xd800;
 const lastHalf: uint32 = 0xdfff;
 
 // The length of ` {` and of `}` with the end of the line.
 const typeStart: uint32 = 3;
 const typeEnd: uint32 = 2;
-
-function appendNumber(output: mut<TextPieces>, value: uint32): void {
-    let scale: uint32 = 1;
-    while ((value - value % scale) / scale >= 10) scale *= 10;
-    let left = value;
-    while (true) {
-        const rest = left % scale;
-        appendScalar(output, digitZero + (left - rest) / scale);
-        if (scale === 1) return;
-        left = rest;
-        scale = scale / 10;
-    }
-}
 
 // No source of a program can name it, because the module does not export it.
 function aliasName(omission: uint32, position: uint32): string {

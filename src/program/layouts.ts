@@ -1,7 +1,7 @@
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { InstanceId } from "../core/key.js";
-import { ArmPart, ElementsPart, ClassForm, ClassLayout, Cleanup, type CleanupPart, Field, FieldPart, PayloadPart } from "../core/layout.js";
+import { ArmPart, ElementsPart, ClassForm, ClassLayout, Cleanup, type CleanupPart, Field, FieldPart, InterfaceLayout, PayloadPart } from "../core/layout.js";
 import { Origin, roleWritten } from "../core/origin.js";
 import { chargePublication } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -11,6 +11,7 @@ import { Error, is, type borrow, type mut, type uint32 } from "../platform/core.
 import { appendRow, createList, editRow, type List, rowAt } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
 import { ClassHeader, FieldHeader } from "../signatures/publication.js";
+import type { Items } from "../source/items.js";
 import type { Span } from "../source/span.js";
 import { Field as FieldSyntax } from "../syntax/declaration.js";
 import { implicitCopy, supportsCopy } from "../types/relations.js";
@@ -135,6 +136,13 @@ export class Layouts {
         return this.owners.lookup(type.position, 0) === null ? dutyNothing : dutyPlain;
     }
 
+    // The id that a target gave to the declaration, or null.
+    private external(declaration: DeclarationId): string | null {
+        const items: borrow<Items> = this.bindings.syntax().items;
+        const position = items.placed(this.bindings.definition(declaration).position);
+        return position === null ? null : items.at(position).id;
+    }
+
     fieldCount(headers: Headers, type: TypeId): uint32 {
         const types = headers.types();
         if (!types.kind(type).same(kindNominal)) return 0;
@@ -203,6 +211,24 @@ export class Layouts {
         else this.contain(headers, type, payload);
     }
 
+    // Types that a function type or the arguments of a type only name. A target writes them, so they have a layout too.
+    private mention(this: mut<Layouts>, headers: Headers, type: TypeId, site: Span, reports: mut<Reports>): boolean {
+        const types = headers.types();
+        const signature = types.kind(type).same(kindCallable);
+        const count = signature ? types.parameterCount(type) : types.argumentCount(type);
+        if (!reports.admitWork(chargePublication, count + 1, site)) return false;
+        for (let slot: uint32 = 0; slot < count; slot += 1) this.include(headers, signature ? types.parameterType(type, slot) : types.argument(type, slot));
+        if (signature) this.include(headers, types.resultType(type));
+        return true;
+    }
+
+    // The same for a function that has no body.
+    signature(this: mut<Layouts>, headers: Headers, type: TypeId): void {
+        const types = headers.types();
+        for (let slot: uint32 = 0; slot < types.parameterCount(type); slot += 1) this.include(headers, types.parameterType(type, slot));
+        this.include(headers, types.resultType(type));
+    }
+
     expand(this: mut<Layouts>, headers: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
         const types = headers.types();
         const kind = types.kind(type);
@@ -213,7 +239,7 @@ export class Layouts {
             this.releases.mark(type);
             this.unreliable.mark(type);
             this.conceals.mark(type);
-            return reports.admitWork(chargePublication, 1, site);
+            return this.mention(headers, type, site, reports);
         }
         if (resource(kind)) {
             this.resource(headers, type);
@@ -233,7 +259,7 @@ export class Layouts {
             return true;
         }
         const count = this.fieldCount(headers, type);
-        if (!reports.admitWork(chargePublication, count + 1, site)) return false;
+        if (!reports.admitWork(chargePublication, count, site) || !this.mention(headers, type, site, reports)) return false;
         if (this.hook(headers, type) !== null) this.releases.mark(type);
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const id = this.bindings.fieldAt(headers.types().nominalOwner(type), slot);
@@ -257,6 +283,12 @@ export class Layouts {
     publish(headers: Headers, type: TypeId, hook: InstanceId | null, rows: mut<ProgramRows>): void {
         const types = headers.types();
         const kind = types.kind(type);
+        if (kind.same(kindInterface)) {
+            const owner = types.nominalOwner(type);
+            const name = this.bindings.nameNode(owner);
+            const text = spelling(this.bindings.syntax(), name);
+            rows.addInterface(new InterfaceLayout(new Origin(name, roleWritten), type, text, this.external(owner)));
+        }
         if (!kind.same(kindNominal)) {
             if (!this.releasesValue(type)) return;
             let parts = new IdList<CleanupPart>();
@@ -290,7 +322,8 @@ export class Layouts {
                 parts.append(rows.parts.add(new FieldPart(i, field.type)));
             }
         }
-        const form = new ClassForm(header.reference, header.rule === null ? null : header.rule.category, header.compares());
+        const category = header.rule === null ? null : header.rule.category;
+        const form = new ClassForm(header.reference, category, header.compares(), this.external(owner));
         const layout = new ClassLayout(origin, type, text, form, rows.pool.run(fields));
         rows.addClass(layout);
         if (this.releasesValue(type)) {

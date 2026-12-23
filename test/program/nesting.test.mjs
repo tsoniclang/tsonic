@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
+import { isDeepStrictEqual } from "node:util";
 import { compileClient } from "./build.mjs";
 import { generate } from "./bodies.mjs";
 
@@ -9,9 +10,9 @@ before(async () => { client = await compileClient("test/program/client.tsonic.ts
 // A place is { root, steps }. A step is "field", "target" or { index: slot }.
 const at = (root, ...steps) => ({ root, steps });
 
-function analyse(body) {
+function analyse(body, late = false) {
     const writer = client.createWriter();
-    for (const slot of body.slots) client.slot(writer, slot.temporary, slot.loan ?? false);
+    for (const slot of body.slots) slot.handle ? client.handleSlot(writer) : client.slot(writer, slot.temporary, slot.loan ?? false);
     const place = ({ root, steps }) => {
         for (const step of steps) step === "field" ? client.field(writer) : step === "target" ? client.target(writer) : client.element(writer, step.index);
         return client.place(writer, root);
@@ -43,13 +44,14 @@ function analyse(body) {
     };
     const root = block(body.operations);
     for (const { slot, path, plain } of body.releases ?? []) client.release(writer, place(path ?? at(slot)), plain);
-    const nesting = client.analyse(writer, root);
+    const nesting = late ? client.analyseLate(writer, root) : client.analyse(writer, root);
     return new Set(body.slots.flatMap((slot, i) => client.nests(nesting, i) ? [i] : []));
 }
 
 // Runs a body. With `nested`, an operation that fills a nested temporary runs when its result is needed,
-// and every operation reads its inputs from left to right.
-function run(body, nested) {
+// and every operation reads its inputs from left to right. With `late` it finds each place then, and reads the value only when
+// it runs. A call reads the values even after its effects.
+function run(body, nested, late = false) {
     const trace = [], values = body.slots.map((slot, i) => slot.temporary ? undefined : slot.loan ? { loan: i } : i + 1);
     const contents = new Map(body.slots.map((slot, i) => [i, 100 + i]));
     const writers = new Map(), lent = new Set();
@@ -71,23 +73,29 @@ function run(body, nested) {
         if (!nested.has(id)) return values[id];
         const row = writers.get(id);
         if (row.kind !== "choose") return perform(row);
-        const operations = load(row.test) % 2 === 0 ? row.yes : row.no;
+        const operations = force(load(row.test)) % 2 === 0 ? row.yes : row.no;
         execute(operations);
         return slot(ending(operations).value);
     };
     const address = ({ root, steps }) => [steps[0] === "target" ? { loan: root } : slot(root),
         ...steps.map(step => step.index === undefined ? step === "field" ? 7 : 8 : slot(step.index))];
+    const force = value => value !== null && typeof value === "object" && value.read ? value.read() : value;
     const load = place => {
         const parts = address(place);
+        return late ? { read: () => value(place, parts.map(force)) } : value(place, parts);
+    };
+    const value = (place, parts) => {
         // Only the root is followed. While any other value holds a loan, nobody else can change what it refers to.
         const read = (part, i) => typeof part !== "object" ? part
             : i === 0 && body.slots[place.root].loan ? contents.get(part.loan) : 1000 + part.loan;
         return place.steps.length === 0 && typeof parts[0] !== "object" ? parts[0] : mix(...parts.map(read));
     };
-    const outside = event => {
-        trace.push(event);
+    // `finish` gives the event. It is asked after the effects if the target reads late.
+    const outside = finish => {
+        const early = late ? null : finish();
         count += 1;
         for (const id of lent) body.slots[id].loan ? contents.set(id, mix(contents.get(id), count)) : values[id] = mix(values[id], count);
+        trace.push(early ?? finish());
         return mix(count, 3);
     };
     const show = value => typeof value === "object" ? "loan " + value.loan : value;
@@ -96,9 +104,18 @@ function run(body, nested) {
             case "write": return slot(row.value);
             case "copy": return load(row.place);
             case "lend": address(row.place); return { loan: row.place.root };
-            case "compare": return mix(load(row.left), load(row.right));
-            case "call": return outside("call " + row.inputs.map(slot).map(show).join(" "));
-            case "wait": return outside("wait " + show(slot(row.task)));
+            case "compare": {
+                const left = load(row.left), right = load(row.right);
+                return mix(force(left), force(right));
+            }
+            case "call": {
+                const inputs = row.inputs.map(slot);
+                return outside(() => "call " + inputs.map(force).map(show).join(" "));
+            }
+            case "wait": {
+                const task = slot(row.task);
+                return outside(() => "wait " + show(force(task)));
+            }
         }
     }
     function execute(operations) {
@@ -108,20 +125,22 @@ function run(body, nested) {
             if (row.kind === "write") {
                 const simple = row.place.steps.length === 0;
                 const where = simple ? null : address(row.place);
-                const value = slot(row.value);
+                const written = slot(row.value);
+                if (row.hook && late) outside(() => "hook");
+                const value = force(written);
                 if (simple) values[row.place.root] = value;
                 else {
-                    trace.push("store " + where.map(show).join(".") + " " + show(value));
+                    trace.push("store " + where.map(force).map(show).join(".") + " " + show(value));
                     const root = row.place.root;
                     if (body.slots[root].loan) contents.set(root, mix(contents.get(root), 5));
                     else if (typeof values[root] === "number") values[root] = mix(values[root], 5);
                 }
-                if (row.hook) outside("hook");
-            } else if (row.kind === "bound") trace.push("bound " + load(row.index) + " " + load(row.length));
+                if (row.hook && !late) outside(() => "hook");
+            } else if (row.kind === "bound") trace.push("bound " + force(load(row.index)) + " " + force(load(row.length)));
             else if (row.kind === "scope") execute(row.body);
             else if (row.kind === "choose") {
-                if (row.fills === undefined || !nested.has(row.fills)) execute(load(row.test) % 2 === 0 ? row.yes : row.no);
-            } else if (!nested.has(row.result)) values[row.result] = perform(row);
+                if (row.fills === undefined || !nested.has(row.fills)) execute(force(load(row.test)) % 2 === 0 ? row.yes : row.no);
+            } else if (!nested.has(row.result)) values[row.result] = force(perform(row));
         }
     }
     execute(body.operations);
@@ -228,11 +247,51 @@ test("nested operations have the same effects in the same order", () => {
     for (let seed = 1; seed <= 20000; seed += 1) {
         const body = generate(seed);
         const nested = analyse(body);
-        assert.deepEqual(run(body, nested), run(body, new Set()), "seed " + seed);
+        const expected = run(body, new Set());
+        assert.deepEqual(run(body, nested), expected, "seed " + seed);
         temporaries += body.slots.filter(slot => slot.temporary).length;
         nestedCount += nested.size;
     }
     assert.ok(nestedCount * 4 > temporaries, nestedCount + " of " + temporaries + " are nested");
+});
+
+// A hook runs before the store there, so a value that is still read from the old place would be wrong.
+test("the same holds for a target that reads a place only when the operation runs", () => {
+    let nestedCount = 0, less = 0, wrong = 0;
+    for (let seed = 1; seed <= 20000; seed += 1) {
+        const body = generate(seed), nested = analyse(body, true), early = analyse(body);
+        assert.deepEqual(run(body, nested, true), run(body, new Set(), true), "seed " + seed);
+        assert.deepEqual(run(body, nested), run(body, new Set()), "left to right, seed " + seed);
+        if (!isDeepStrictEqual(run(body, early, true), run(body, new Set(), true))) wrong += 1;
+        nestedCount += nested.size;
+        less += early.size - nested.size;
+    }
+    assert.ok(less > 0 && nestedCount > less, nestedCount + " are nested, and " + less + " less");
+    assert.ok(wrong > 1000, "the first function would be wrong here for " + wrong + " bodies");
+});
+
+const handle = { temporary: false, handle: true }, borrowed = { temporary: true, loan: true };
+
+test("an expression is not nested if what it names can change before its use", () => {
+    const other = { temporary: false };
+    for (const [name, slots, operations, expected] of [
+        ["a read before a call that changes it", [other, temporary, temporary, temporary, temporary],
+            [copy(1, at(0)), lend(2, at(0)), call(3, 2), compare(4, at(1), at(3)), write(at(0), 4)], [2, 3, 4]],
+        ["the same with a place that nobody changes", [other, temporary, temporary, temporary, other],
+            [copy(1, at(0)), call(2), compare(3, at(1), at(2)), write(at(4), 3)], [1, 2, 3]],
+        ["a field of an object with several names", [handle, temporary, temporary, temporary, other],
+            [copy(1, at(0, "field")), call(2), compare(3, at(1), at(2)), write(at(4), 3)], [2, 3]],
+        ["a value through the result of a call", [other, borrowed, borrowed, temporary, borrowed, temporary, temporary, other],
+            [lend(1, at(0)), call(2, 1), copy(3, at(2, "target")), lend(4, at(0)), call(5, 4), compare(6, at(3), at(5)), write(at(7), 6)], [1, 2, 4, 5, 6]],
+        ["the same without the second call", [other, borrowed, borrowed, temporary, temporary, other],
+            [lend(1, at(0)), call(2, 1), copy(3, at(2, "target")), compare(4, at(3), at(0)), write(at(5), 4)], [1, 2, 3, 4]],
+        ["a value that the call can change through its other input", [other, temporary, borrowed, temporary, other],
+            [copy(1, at(0)), lend(2, at(0)), call(3, 1, 2), write(at(4), 3)], [2, 3]],
+        ["a value inside of what is replaced", [other, temporary], [copy(1, at(0, "field")), write(at(0), 1, true)], []],
+        ["a value that is only stored", [other, temporary], [copy(1, at(0, "field")), write(at(0), 1)], [1]],
+        ["an index that a later input changes", [loan, other, temporary, borrowed, temporary, temporary, other],
+            [copy(2, at(0, "target", { index: 1 })), lend(3, at(1)), call(4, 3), compare(5, at(2), at(4)), write(at(6), 5)], [3, 4, 5]],
+    ]) assert.deepEqual([...analyse({ slots, operations }, true)], expected, name);
 });
 
 test("the time grows with the length of the body", () => {

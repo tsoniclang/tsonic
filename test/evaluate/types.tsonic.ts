@@ -117,7 +117,7 @@ export function classFields(builder: mut<Builder>, type: uint32, name: string): 
 function layoutOf(builder: mut<Builder>, type: TypeId, name: string): void {
     const fields = builder.rows.pool.run(builder.fields);
     builder.fields.clear();
-    builder.rows.addClass(new ClassLayout(origin(), type, name, new ClassForm(builder.reference, null, builder.reference), fields));
+    builder.rows.addClass(new ClassLayout(origin(), type, name, new ClassForm(builder.reference, null, builder.reference, null), fields));
 }
 
 export function fieldPart(builder: mut<Builder>, position: uint32, type: uint32): void {

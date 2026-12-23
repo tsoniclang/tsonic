@@ -199,6 +199,7 @@ export class Demand {
         const count = this.externals.count();
         const id = this.externals.intern(declaration, headers.rules(header.external));
         if (this.externals.count() === count) return id;
+        this.layouts.signature(headers, header.signature);
         const target = new Selected(declaration, declaredOwner(this.bindings, headers, declaration), noArguments, header, null);
         return this.promises.external(this.bindings, headers, target, reports) ? id : null;
     }
@@ -294,30 +295,36 @@ export class Demand {
             if (header === null) return false;
             const target = new Selected(member, type, noArguments, header, null);
             if (!this.promises.slot(this.bindings, headers, target, slot, reports)) return false;
+            this.layouts.signature(headers, header.signature);
         }
         return true;
     }
 
+    private examine(this: mut<Demand>, headers: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
+        if (!this.promises.loans.include(this.bindings, headers, type, site, reports)) return false;
+        const kind = headers.types().kind(type);
+        if (kind.same(kindInterface) && !this.members(headers, type, site, reports)) return false;
+        if (kind.same(kindCallable) && !this.promises.callable(this.bindings, headers, type, site, reports)) return false;
+        const hook = this.layouts.hook(headers, type);
+        if (hook === null) return true;
+        if (this.promises.loans.count(type) !== 0) this.layouts.markReader(type);
+        return this.reserve(new InstanceKey(hook, type, noArguments), reports) !== null;
+    }
+
     // Completes the layouts from this position on.
     settle(this: mut<Demand>, headers: mut<Headers>, start: uint32, other: Span, reports: mut<Reports>): boolean {
-        for (let i = start; i < this.layouts.count(); i += 1) {
-            const type = this.layouts.at(i);
-            const site = this.siteOf(headers, type, other);
-            if (!this.layouts.expand(headers, type, site, reports)) return false;
-        }
-        // An origin path can cross the field of an application added by a preceding projection.
-        for (let i = start; i < this.layouts.count(); i += 1) {
-            const type = this.layouts.at(i);
-            const site = this.siteOf(headers, type, other);
-            if (!this.promises.loans.include(this.bindings, headers, type, site, reports)) return false;
-            if (headers.types().kind(type).same(kindInterface) && !this.members(headers, type, site, reports)) return false;
-            const callable = headers.types().kind(type).same(kindCallable);
-            if (callable && !this.promises.callable(this.bindings, headers, type, site, reports)) return false;
-            const hook = this.layouts.hook(headers, type);
-            if (hook !== null) {
-                if (this.promises.loans.count(type) !== 0) this.layouts.markReader(type);
-                if (this.reserve(new InstanceKey(hook, type, noArguments), reports) === null) return false;
+        let expanded = start;
+        for (let next = start; next < this.layouts.count(); next += 1) {
+            // An origin path can cross the field of an application that an earlier projection added. The members of an
+            // interface can name further types.
+            for (; expanded < this.layouts.count(); expanded += 1) {
+                const type = this.layouts.at(expanded);
+                const site = this.siteOf(headers, type, other);
+                if (!this.layouts.expand(headers, type, site, reports)) return false;
             }
+            const type = this.layouts.at(next);
+            const site = this.siteOf(headers, type, other);
+            if (!this.examine(headers, type, site, reports)) return false;
         }
         this.layouts.propagate();
         return true;

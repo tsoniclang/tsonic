@@ -5,12 +5,14 @@ import type { InstanceKey } from "../../src/core/key.js";
 import { type Continuation, type LivePlace, ScopeExit } from "../../src/core/release.js";
 import { Facts, OperationFacts, Verified } from "../../src/core/verified.js";
 import { Delivery } from "../../src/core/delivery.js";
-import { type BodyForm, Closure, Instance, ordinaryForm, sequenceForm, taskForm } from "../../src/core/function.js";
+import { Application, type BodyForm, Closure, Instance, ordinaryForm, sequenceForm, taskForm } from "../../src/core/function.js";
 import { ProgramRows } from "../../src/program/program.js";
+import { Run } from "../../src/core/run.js";
 import { CallSignature, Input } from "../../src/core/signature.js";
 import { checked } from "./checked.tsonic.js";
 import { move, type mut, type owned, type uint32 } from "../../src/platform/core.js";
 import { type Builder, definition, origin, passing, slotAt, typeAt } from "./builder.tsonic.js";
+import type { TypeRow } from "../../src/types/type-rows.js";
 import type { Draft } from "./bodies.tsonic.js";
 import { listAt } from "./releases.tsonic.js";
 
@@ -68,7 +70,7 @@ export function instance(builder: mut<Builder>, draft: owned<Draft>, name: strin
     const position = builder.rows.instances.count();
     const named = definition(builder, name);
     const code = finish(move(draft), result, builder.rows);
-    builder.rows.instances.append(new Instance(named, form, header, move(code)));
+    builder.rows.instances.append(new Instance(named, new Application(null, new Run<TypeRow>(0, 0)), form, header, move(code)));
     return position;
 }
 
