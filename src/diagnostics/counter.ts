@@ -1,5 +1,5 @@
 import { fits } from "../base/range.js";
-import { move, Error, invalidRange, isUint32, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import { requestWidth } from "../platform/input.js";
 import type { Span } from "../source/span.js";
 import { Charge } from "./charge.js";
@@ -13,7 +13,6 @@ export class Counter {
     private consumed: uint32;
 
     constructor(dimension: Budget, ceiling: uint32) {
-        if (!isUint32(ceiling)) invalidRange("Invalid counter ceiling");
         this.dimension = dimension;
         this.ceiling = ceiling;
         this.consumed = 0;
@@ -29,13 +28,12 @@ export class Counter {
 
     rewind(this: mut<Counter>, count: uint32): void {
         if ((!this.dimension.same(budgetNodes) && !this.dimension.same(budgetDiagnostics))
-            || !isUint32(count) || count > this.consumed) throw new Error("Invalid trial prefix");
+            || count > this.consumed) throw new Error("Invalid trial prefix");
         this.consumed = count;
     }
 
     // False if the request does not fit. Then nothing is taken.
     take(this: mut<Counter>, request: uint32): boolean {
-        if (!isUint32(request)) invalidRange("Invalid counter request");
         if (!fits(this.consumed, request, this.ceiling)) return false;
         this.consumed += request;
         return true;
@@ -60,7 +58,6 @@ export class Counter {
     }
 
     capacity(request: uint32, site: owned<Charge>): LimitIssue {
-        if (!isUint32(request)) invalidRange("Invalid counter request");
         return LimitIssue.capacity(this.usage(), requestWidth(request), move(site));
     }
 }

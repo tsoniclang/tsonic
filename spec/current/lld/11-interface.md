@@ -37,6 +37,8 @@ An object of the interface is an ordinary class with readonly fields. No object 
 | a flag that is not a truth value, a number that is not a `uint32`, a text that is empty, a list that is not bytes | the code and the field of the wrong input |
 | a contract for another module, another text, offsets out of order, an unknown name of an effect | IN09 with the key of the module |
 
+A number from outside is checked once, in `project/input` and `project/contracts`, before anything uses it. These are the ten limits and the position of an operation. The functions of the platform return only numbers that fit their declared type. So no other file asks whether a `uint32` is one ([high-level design](../HLD.md), code rule 4). A test of a range stays where the type does not give it, such as a position below the length of a list.
+
 **Differences from 0.2.0.** The cases stay in the inventory of the comparison and are marked as intended:
 1. An object that no function of `index.ts` returned is outside the contract. A copy with the same fields, such as `{ ...project }`, is the same data and gives the same result. 0.2.0 reports IN01. Absence is `null`. A missing argument, `undefined`, or an object without these fields is an error in the calling program, and JavaScript throws a `TypeError`. `host.d.ts` does not accept it. 0.2.0 reports IN01 here as well.
 2. A row that is not a row (IN03 `row`), and an object of another kind as key or mapping, cannot be written, because the functions take texts.

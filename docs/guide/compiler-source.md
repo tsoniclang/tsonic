@@ -18,15 +18,16 @@ The compiler is a Tsonic program. The released compiler, version 0.2.0, checks a
 
 `project` takes the input and runs the stages. `public` gives the result to a caller in JavaScript. A backend reads the closed program.
 
-A file imports only from its own folder and from the folders before it in the list of the design. `test/architecture` checks this.
+A file imports only from its own folder and from the folders before it in the list of the design. `test/architecture` checks this. The rules are in `rules.ts` there, and a backend checks its own folders with them.
 
 ## An id knows its table
 
-All rows are in tables, and a row refers to another one by its position. The type of the row is part of the type of the id. This is [`Id`](../../src/base/id.ts), without the check in its constructor:
+All rows are in tables, and a row refers to another one by its position. The type of the row is part of the type of the id. This is [`Id`](../../src/base/id.ts):
 
 ```ts
 export class Id<Row> implements ImplicitlyCopyable {
     readonly position: uint32;
+    constructor(position: uint32) { this.position = position; }
     same(other: Id<Row>): boolean { return this.position === other.position; }
 }
 ```

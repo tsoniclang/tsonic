@@ -1,7 +1,6 @@
-import { isUint32, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { SourceText } from "../platform/text.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
-import { fits } from "../base/range.js";
 import { BeyondScan, Position, type LineLookup } from "./position.js";
 
 export class CursorMark implements ImplicitlyCopyable {
@@ -64,7 +63,7 @@ export class SourceCursor {
     }
 
     lineAt(offset: uint32): LineLookup {
-        if (!isUint32(offset) || !fits(offset, 0, this.units)) return new BeyondScan(this.units);
+        if (offset > this.units) return new BeyondScan(this.units);
         let first: uint32 = 0;
         let end = this.starts.count();
         while (end - first > 1) {

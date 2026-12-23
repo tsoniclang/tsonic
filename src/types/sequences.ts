@@ -1,7 +1,7 @@
 import type { Arena } from "../base/arena.js";
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
-import { invalidRange, isUint32, type mut, type uint32 } from "../platform/core.js";
+import { invalidRange, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { Input, Passing, TypeRange, type ParameterList, type PassingMode, type Signature,
     type TypeId, type TypeList, type TypeRow } from "./type-rows.js";
@@ -55,7 +55,7 @@ export class Sequences {
     }
 
     argument(range: TypeRange, slot: uint32): TypeId {
-        if (!isUint32(slot) || slot >= range.count) invalidRange("Invalid type argument");
+        if (slot >= range.count) invalidRange("Invalid type argument");
         return this.slots.at(range.start + slot);
     }
 
