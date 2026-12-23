@@ -60,7 +60,7 @@ An object in `inputs` has only the fields that its parameter needs.
 | Field | For | Meaning |
 | --- | --- | --- |
 | `requires` | a signed integer | `"minimum"`: the smallest value of the type is not allowed |
-| `escapes` | a borrowed value | `"no"`, or `"result"` if the result refers to it. It must be there for every parameter that borrows. |
+| `escapes` | a borrowed value | `"no"`, or `"result"` if the result refers to it. A result that is a function or a type parameter counts as one that does. It must be there for every parameter that borrows. |
 | `writes` | `mut` | What happens to the argument if the function returns, and if it throws: a list of two of `"none"`, `"contents"` and `"replace"` |
 | `keeps` | `owned` | Whether it keeps the argument after the call |
 | `calls` | a function | When it calls the argument: a list with some of `"during"`, `"later"`, `"repeated"`, `"foreign"` and `"overlapping"` |

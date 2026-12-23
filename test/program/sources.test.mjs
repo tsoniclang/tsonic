@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { frontend } from "../../bootstrap/project.mjs";
 import { current } from "../cases/current.mjs";
 import { limits } from "../cases/read.mjs";
-import { namesOf } from "../projects/providers.mjs";
+import { namesOf } from "../../bootstrap/statements.mjs";
 
 const instance = "@tsonic/host";
 

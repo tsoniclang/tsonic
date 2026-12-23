@@ -10,6 +10,7 @@ import type { PassingMode, TypeId } from "../types/type-rows.js";
 
 export class Supply implements ImplicitlyCopyable {
     private readonly signature: TypeId;
+    // Null without a receiver, and for one that is copied: a copy has nothing that could be lent.
     private readonly receiver: PassingMode | null;
     private readonly site: Span;
 
