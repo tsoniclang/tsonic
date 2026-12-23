@@ -125,7 +125,7 @@ export function checked(body: owned<Body>, rows: ProgramRows): Verified {
     }
     let demands = new Demands();
     let threads = new Threads();
-    let handover = new Handover(instanceOwner(new Id<InstanceKey>(known)), demands, threads);
+    let handover = new Handover(instanceOwner(new Id<InstanceKey>(known)), demands, threads, null);
     const verified = verify(move(body), solve(move(summaries)), new Answers(rows), handover, reports);
     if (verified === null) throw new Error(refusal(reports));
     return move(verified);

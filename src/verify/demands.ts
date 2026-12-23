@@ -5,8 +5,9 @@ import { Uint32Vector } from "../base/uint32-vector.js";
 import { type BodyId, type ClosureId, ClosureKey, type InstanceId, InstanceKey } from "../core/key.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
+import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../platform/list.js";
+import type { Span } from "../source/span.js";
 import type { Misuse } from "./journal.js";
 
 const closures: uint32 = 0x8000_0000;
@@ -44,14 +45,25 @@ export const partFirst: uint32 = 2;
 // The body keeps loans that are inside of the input.
 export const partKept: uint32 = 0xffff_ffff;
 
+// The obligation belongs to the caller, even when an answer comes from a different body.
+class Refusal implements ImplicitlyCopyable {
+    readonly finding: Misuse;
+    readonly request: Span | null;
+
+    constructor(finding: Misuse, request: Span | null) {
+        this.finding = finding;
+        this.request = request;
+    }
+}
+
 // What follows if a body does it.
 class Consequences {
     callers: IdList<Demand>;
-    findings: List<Misuse>;
+    findings: List<Refusal>;
 
     constructor() {
         this.callers = new IdList<Demand>();
-        this.findings = createList<Misuse>();
+        this.findings = createList<Refusal>();
     }
 }
 
@@ -65,7 +77,7 @@ export class Demands {
     private done: Uint32Vector;
     private pending: IdList<Demand>;
     // Findings that do not depend on another body.
-    private direct: List<Misuse>;
+    private direct: List<Refusal>;
 
     constructor() {
         this.inputs = new PairIndex();
@@ -74,7 +86,7 @@ export class Demands {
         this.known = new PairIndex();
         this.done = new Uint32Vector(0xffff_ffff);
         this.pending = new IdList<Demand>();
-        this.direct = createList<Misuse>();
+        this.direct = createList<Refusal>();
     }
 
     node(this: mut<Demands>, owner: Owner, input: uint32, part: uint32): DemandId {
@@ -102,13 +114,14 @@ export class Demands {
     }
 
     // The same with a finding. Null if it does not depend on another body.
-    refuse(this: mut<Demands>, callee: DemandId | null, finding: Misuse): void {
+    refuse(this: mut<Demands>, callee: DemandId | null, finding: Misuse, request: Span | null): void {
+        const refusal = new Refusal(finding, request);
         if (callee === null) {
-            appendRow(this.direct, finding);
+            appendRow(this.direct, refusal);
             return;
         }
         let row: mut<Consequences> = editRow(this.rows, callee.position);
-        appendRow(row.findings, finding);
+        appendRow(row.findings, refusal);
     }
 
     // After the last body. False if there is a finding or if the work is refused.
@@ -128,10 +141,16 @@ export class Demands {
     }
 }
 
-function report(findings: List<Misuse>, reports: mut<Reports>): boolean {
+function report(findings: List<Refusal>, reports: mut<Reports>): boolean {
     for (let position: uint32 = 0; position < rowCount(findings); position += 1) {
-        const row = rowAt(findings, position);
+        const refusal = rowAt(findings, position);
+        const row = refusal.finding;
+        const before = reports.findingCount();
         if (!reports.report(Finding.plain(row.code, row.site, row.related))) return false;
+        if (refusal.request === null) continue;
+        let sites = createList<Span>();
+        appendRow(sites, refusal.request);
+        if (!reports.attachRequests(before, move(sites))) return false;
     }
     return true;
 }

@@ -100,10 +100,12 @@ export class Handover {
     // The findings that are recorded already, by the called share and the operation.
     private refused: PairIndex;
     private kept: PairIndex;
+    private readonly request: Span | null;
     // False in a walk that only gives facts.
     active: boolean;
 
-    constructor(owner: Owner, demands: mut<Demands>, threads: mut<Threads>) {
+    constructor(owner: Owner, demands: mut<Demands>, threads: mut<Threads>, request: Span | null) {
+        this.request = request;
         this.owner = owner;
         this.demands = demands;
         this.threads = threads;
@@ -120,7 +122,7 @@ export class Handover {
     // Somebody keeps a loan that `by` has put into an input: this body, or `callee` if it does.
     refuse(this: mut<Handover>, callee: DemandId | null, by: OperationId, finding: Misuse): void {
         const key: uint32 = callee === null ? 0 : callee.position + 1;
-        if (this.kept.insert(key, by.position, 0) === null) this.demands.refuse(callee, finding);
+        if (this.kept.insert(key, by.position, 0) === null) this.demands.refuse(callee, finding, this.request);
     }
 
     // The function does it by itself, or `callee` does it if it replaces its share.
@@ -130,7 +132,7 @@ export class Handover {
         if (code !== null) {
             const key: uint32 = callee === null ? 0 : callee.position + 1;
             if (this.refused.insert(key, by.position, 0) === null) {
-                this.demands.refuse(callee, new Misuse(code, siteOf(ledger, by), ledger.evidence.routine()));
+                this.demands.refuse(callee, new Misuse(code, siteOf(ledger, by), ledger.evidence.routine()), null);
             }
         }
         const share = this.share(ledger, region);
