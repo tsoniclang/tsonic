@@ -114,9 +114,7 @@ function permission(code: DiagnosticCode): boolean {
 // Whether a finding of a trial, from `first` on, says that the types do not fit.
 export function contradicted(first: uint32, reports: Reports): boolean {
     for (let i = first; i < reports.findingCount(); i += 1) {
-        const code = reports.codeAt(i);
-        if (permission(code)) continue;
-        return true;
+        if (!permission(reports.codeAt(i))) return true;
     }
     return false;
 }
