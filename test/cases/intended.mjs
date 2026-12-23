@@ -40,6 +40,9 @@ const releases = "0.2.0 does not see that a release can fail inside of a `try` (
 const copyable = "0.2.0 asks for the end of a value that can be copied. It never has to be finished (high-level design, section 11).";
 const left = "0.2.0 accepts it. The test of a union ends the duty only for the choice that it decides, if no arm that is left has a release (high-level design, section 11).";
 const tasks = "0.2.0 has no `main` that gives a task (low-level design 15).";
+const result = "0.2.0 has no `main` that gives a task, and names only the kind of the result in ENTRY02 (low-level design 15).";
+const indexes = "0.2.0 has no `Indexed` (low-level design 15, section 1).";
+const unknowns = "0.2.0 has no `Unknown` (low-level design 15, section 6).";
 const nested = "0.2.0 ends such classes with the work. The number of instances has a ceiling of its own (high-level design, section 11).";
 const contextual = "closures/contextual-calls:";
 const waiting = "concurrency/waiting:";
@@ -297,4 +300,20 @@ export const intended = new Map([
         .map(name => ["modules/entries:" + name, tasks]),
     ["patterns/members:replace-a-text", texts],
     ...["a-class-around-a-class-with-little-work", "a-union-in-each-class"].map(name => ["limits/instances:" + name, nested]),
+    ...["other-types-of-the-language", "a-slice-has-no-size", "a-function-with-another-type",
+        "an-element-that-is-owned", "the-same-one-twice", "without-an-argument"]
+        .map(name => ["interfaces/indexed:" + name, indexes]),
+    ...["main-with-a-result", "task-with-a-number", "task-that-never-ends", "task-of-a-task", "task-or-null",
+        "main-that-never-returns", "generator", "name-for-a-task-with-a-number"]
+        .map(name => ["modules/entries:" + name, result]),
+    ["syntax/diagnostics:entry-selection-never-infers-winner-7", result],
+    ...["a-text-as-a-result", "a-number-as-an-argument", "null-in-a-variable", "object-of-a-class", "function",
+        "a-value-that-can-be-null", "an-unknown", "value-of-a-type-parameter", "error", "equality", "text",
+        "key-of-a-map", "nothing-named", "a-text", "two", "type-parameter", "type-argument-of-another-question",
+        "of-a-value", "of-the-name", "new", "called", "the-name-as-a-value", "without-a-value", "with-an-argument",
+        "sendable", "of-a-module"]
+        .map(name => ["unknown/refused:" + name, unknowns]),
+    ...["a-text", "a-truth-value", "a-number", "no-value", "from-float64", "from-integers",
+        "no-value-inside-is-present", "a-text-inside-is-not-the-string", "replaced", "in-a-shared"]
+        .map(name => ["unknown/values:" + name, unknowns]),
 ]);
