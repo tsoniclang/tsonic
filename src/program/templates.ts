@@ -113,11 +113,7 @@ export class Proof {
     private collect(this: mut<Proof>, headers: mut<Headers>, group: mut<Demand>,
         work: mut<ProofWork>, sources: mut<Sources>, reports: mut<Reports>): boolean {
         while (true) {
-            if (work.pending.count() === group.count()) {
-                // The methods that the types behind a suspension rely on.
-                if (!group.rely(headers, reports)) return false;
-                if (work.pending.count() === group.count()) break;
-            }
+            if (work.pending.count() === group.count()) break;
             const i = work.pending.count();
             const id = group.at(i);
             this.shared.applications.append(group.key(i));

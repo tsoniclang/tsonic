@@ -171,7 +171,7 @@
           "accepted": ["run"]
         },
         {
-          "name": "an-owned-receiver-that-cannot-change-thread",
+          "name": "an-owned-receiver-that-is-not-sendable",
           "source": [
             "async function pause(): Task<void> {}",
             "interface Shape { area(): int32; }",
@@ -180,10 +180,7 @@
             "export function run(): void {}"
           ],
           "library": true,
-          "refused": [
-            { "code": "SEND01", "at": "await pause()", "start": 261, "end": 274, "related": [{ "at": "this: owned<A>", "start": 230, "end": 244 }] },
-            { "code": "SEND01", "at": "this", "start": 283, "end": 287, "related": [{ "at": "this: owned<A>", "start": 230, "end": 244 }] }
-          ]
+          "accepted": ["run"]
         },
         {
           "name": "an-owned-receiver-that-must-be-finished",

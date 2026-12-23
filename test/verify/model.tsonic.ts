@@ -3,7 +3,7 @@ import { IdList } from "../../src/base/id-list.js";
 import { BuiltInTarget, type Target } from "../../src/core/call.js";
 import { builtLock } from "../../src/types/operations.js";
 import type { ConstantId } from "../../src/core/constant.js";
-import { type BodyForm, ordinaryForm, sequenceForm } from "../../src/core/function.js";
+import { type BodyForm, ordinaryForm, sequenceForm, taskForm } from "../../src/core/function.js";
 import { type BodyId, type ExternalId, type InstanceId, InstanceKey } from "../../src/core/key.js";
 import { Field } from "../../src/core/layout.js";
 import { Origin, roleClosing, roleReceiver, roleWritten } from "../../src/core/origin.js";
@@ -146,17 +146,19 @@ export class Answers implements Evidence, SourceIndex {
     private readonly types: borrow<Types, types>;
     private readonly ending: boolean;
     private readonly releasing: boolean;
-    private readonly waiting: boolean;
+    private readonly bodyForm: BodyForm;
 
     // Positions are only numbers here, but a location has to be inside the text.
     constructor(text: string, types: Types, role: string) {
         this.types = types;
         this.ending = role === "finish";
         this.releasing = role === "drop";
-        this.waiting = role === "suspend";
+        this.bodyForm = role === "suspend" ? sequenceForm : role === "wait" ? taskForm : ordinaryForm;
         const paths = new SourcePaths("a.ts", "a.ts");
         this.unit = new UnitSource(new Id<ModuleKey>(0), new ModuleKey("app", "a"), paths, new SourceText(text, 2 * names), null);
     }
+
+    at(position: uint32): Span { return new Span(this.unit.key(), position, position); }
 
     span(origin: Origin): Span {
         const node = origin.node.position;
@@ -184,7 +186,7 @@ export class Answers implements Evidence, SourceIndex {
     routine(): Span { return this.span(at(routines)); }
     replaces(target: Target, input: uint32): boolean { return true; }
     keeps(target: Target, input: uint32): boolean { return false; }
-    form(): BodyForm { return this.waiting ? sequenceForm : ordinaryForm; }
+    form(): BodyForm { return this.bodyForm; }
     settles(type: TypeId): boolean { return true; }
     // Even external operations can fail, and those from ten on are tied to their thread.
     mayFail(external: ExternalId): boolean { return external.position % 2 === 0; }
@@ -200,8 +202,6 @@ export class Answers implements Evidence, SourceIndex {
     conceals(type: TypeId): boolean { return this.shape(type).trait === "conceals"; }
     hooks(type: TypeId): IdList<InstanceKey> { return new IdList<InstanceKey>(); }
     guard(type: TypeId): boolean { return this.shape(type).trait === "guard"; }
-    sendable(type: TypeId): boolean { return this.shape(type).trait !== "tied" && this.shape(type).trait !== "conceals"; }
-    reliances(type: TypeId): IdList<InstanceKey> { return new IdList<InstanceKey>(); }
     duty(type: TypeId): Duty { return this.shape(type).duty; }
 
     element(type: TypeId): TypeId | null { return null; }

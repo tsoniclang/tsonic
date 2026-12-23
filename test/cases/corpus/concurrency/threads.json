@@ -96,9 +96,7 @@
             "function hh(g: () => void): void { g(); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "const k = (): void => { hh((): void => {…", "start": 82, "end": 128, "related": [{ "at": "g()", "start": 194, "end": 197 }] }
-          ]
+          "accepted": true
         },
         {
           "name": "methods-type-argument-relies-9",
@@ -118,9 +116,7 @@
             "class S2 { k: () => void; constructor() { this.k = (): void => {}; } }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "await pau()", "start": 102, "end": 113, "related": [{ "at": "const s = new S2();", "start": 82, "end": 101 }] }
-          ]
+          "accepted": true
         },
         {
           "name": "methods-type-argument-relies-11",
@@ -130,10 +126,7 @@
             "class S2 { v: Shared<Task<int32>>; constructor() { this.v = new Shared<Task<int32>>(pau()); } }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "await pau()", "start": 102, "end": 113, "related": [{ "at": "const s = new S2();", "start": 82, "end": 101 }] },
-            { "code": "SEND01", "at": "s", "start": 115, "end": 116, "related": [{ "at": "const s = new S2();", "start": 82, "end": 101 }] }
-          ]
+          "accepted": true
         }
       ]
     },
@@ -790,9 +783,7 @@
             "export async function f(k: owned<Q>): Task<int32> { const g = move((): int32 => k.go()); const a = await w(); return a + g(); }"
           ],
           "library": true,
-          "refused": [
-            { "code": "SEND01", "at": "const g = move((): int32 => k.go());", "start": 215, "end": 251, "related": [{ "at": "k()", "start": 108, "end": 111 }] }
-          ]
+          "accepted": ["f"]
         },
         {
           "name": "function-across-await-3",
@@ -812,10 +803,7 @@
             ] }
           ],
           "library": true,
-          "refused": [
-            { "code": "SEND01", "at": "await w()", "start": 167, "end": 176, "related": [{ "at": "const h: () => int32 = local;", "start": 127, "end": 156 }] },
-            { "code": "SEND01", "at": "h", "start": 189, "end": 190, "related": [{ "at": "const h: () => int32 = local;", "start": 127, "end": 156 }] }
-          ]
+          "accepted": ["f"]
         },
         {
           "name": "function-across-await-5",
@@ -825,10 +813,7 @@
             ] }
           ],
           "library": true,
-          "refused": [
-            { "code": "SEND01", "at": "await w()", "start": 203, "end": 212, "related": [{ "at": "const g = move((): int32 => h());", "start": 159, "end": 192 }] },
-            { "code": "SEND01", "at": "g", "start": 225, "end": 226, "related": [{ "at": "const g = move((): int32 => h());", "start": 159, "end": 192 }] }
-          ]
+          "accepted": ["f"]
         },
         {
           "name": "known-external-1",
@@ -876,7 +861,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "SEND01", "at": "c", "start": 271, "end": 272, "related": [{ "at": "const c: borrow<C> = v.c;", "start": 213, "end": 238 }] }
+            { "code": "ORIGIN02", "at": "v: owned<V>", "start": 185, "end": 196, "related": [{ "at": "await w()", "start": 249, "end": 258 }] }
           ]
         },
         {
@@ -890,8 +875,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "SEND01", "at": "await w()", "start": 288, "end": 297, "related": [{ "at": "new V(d.c)", "start": 274, "end": 284 }] },
-            { "code": "SEND01", "at": "await w()", "start": 288, "end": 297, "related": [{ "at": "new V(d.c).c", "start": 274, "end": 286 }] }
+            { "code": "ORIGIN02", "at": "d: owned<V>", "start": 235, "end": 246, "related": [{ "at": "await w()", "start": 288, "end": 297 }] }
           ]
         }
       ]
@@ -905,9 +889,7 @@
             "export function* f(k: owned<() => void>): Sequence<int32> { }"
           ],
           "library": true,
-          "refused": [
-            { "code": "SEND01", "at": "*", "start": 15, "end": 16, "related": [{ "at": "k: owned<() => void>", "start": 19, "end": 39 }] }
-          ]
+          "accepted": ["f"]
         }
       ]
     }

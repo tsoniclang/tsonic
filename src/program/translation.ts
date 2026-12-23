@@ -78,7 +78,6 @@ export class Source {
         const arrows = arrowsOf(this.body.rows, first);
         const lowered = lower(this.body, arrows, new ResolvedTargets(headers, demand), constants, reports);
         demand.arrows.append(arrows);
-        if (lowered !== null && !demand.suspending(headers, this.declaration, first, lowered, reports)) return null;
         return move(lowered);
     }
 }

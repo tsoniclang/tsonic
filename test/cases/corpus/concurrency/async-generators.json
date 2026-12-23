@@ -416,16 +416,14 @@
           "accepted": ["run"]
         },
         {
-          "name": "it-cannot-change-thread",
+          "name": "it-need-not-be-sendable",
           "source": [
             "interface Shape { area(): int32; }",
             "class Square implements Shape { area(): int32 { return 1; } }",
             "export async function* rows(): AsyncSequence<Shape> { yield new Square(); }"
           ],
           "library": true,
-          "refused": [
-            { "code": "SEND01", "at": "yield new Square();", "start": 151, "end": 170, "related": [{ "at": "new Square()", "start": 157, "end": 169 }] }
-          ]
+          "accepted": ["rows"]
         },
         {
           "name": "a-plain-sequence-can-hold-this-too",
@@ -446,7 +444,6 @@
           ],
           "library": true,
           "refused": [
-            { "code": "SEND01", "at": "yield new View(a);", "start": 187, "end": 205, "related": [{ "at": "new View(a)", "start": 193, "end": 204 }] },
             { "code": "ORIGIN02", "at": "new View(a)", "start": 193, "end": 204, "related": [{ "at": "const a = new A();", "start": 168, "end": 186 }] }
           ]
         },
@@ -520,7 +517,7 @@
       ]
     },
     {
-      "rule": "A task or a sequence that the body waits for can change thread",
+      "rule": "What the body waits for need not be sendable",
       "cases": [
         {
           "name": "a-task-of-an-interface-value",
@@ -531,17 +528,13 @@
             "export async function run(): Task<int32> { const shape = await make(); return shape.area(); }"
           ],
           "library": true,
-          "refused": [
-            { "code": "SEND01", "at": "await make()", "start": 214, "end": 226, "related": [{ "at": "make()", "start": 220, "end": 226 }] }
-          ]
+          "accepted": ["run"]
         },
         {
           "name": "a-task-of-an-open-type",
           "source": "export async function run<T extends Movable>(task: owned<Task<T>>): Task<T> { return await move(task); }",
           "library": true,
-          "refused": [
-            { "code": "SEND01", "at": "await move(task)", "start": 85, "end": 101, "related": [{ "at": "move(task)", "start": 91, "end": 101 }] }
-          ]
+          "accepted": []
         },
         {
           "name": "a-sequence-of-an-open-type",

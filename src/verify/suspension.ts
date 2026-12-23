@@ -4,22 +4,19 @@ import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
-import { Start, Advance, Await, Yield } from "../core/control.js";
 import type { Edge } from "../core/edge.js";
 import { Inputs, resultOf, returnedTo, partSlots } from "../core/inputs.js";
 import type { ScopeId } from "../core/marks.js";
 import type { Parts } from "../core/parts.js";
-import type { Taken } from "../core/place.js";
-import type { Operation, OperationId, OperationRow } from "../core/operation.js";
+import type { OperationId, OperationRow } from "../core/operation.js";
 import { Slot, type SlotId, CaptureSlot } from "../core/slot.js";
 import { Move, Write } from "../core/transfer.js";
-import { issueCLOSE01, issueSEND01, issueSUSPEND03 } from "../diagnostics/codes.js";
+import { issueCLOSE01, issueSUSPEND03 } from "../diagnostics/codes.js";
 import { chargeFlow } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Facts } from "../flow/facts.js";
 import type { Merge } from "../flow/paths.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
-import type { Span } from "../source/span.js";
 import type { Course } from "./course.js";
 import { dutyRelease } from "./evidence.js";
 import type { Fallible } from "./fallible.js";
@@ -30,7 +27,6 @@ import type { Records } from "./records.js";
 import type { Rule } from "./rule.js";
 import { wholeSlot } from "./suppliers.js";
 import { declaration } from "./threads.js";
-import type { Transport } from "./transport.js";
 import type { Departing } from "./waiting.js";
 
 // The value is in its slot, and the body has not waited since then.
@@ -162,6 +158,10 @@ export class Survivors {
 
     // The entries of an operation form a chain that ends with zero.
     first(operation: uint32): uint32 { return this.lasts.at(operation); }
+    has(operation: OperationId, slot: SlotId): boolean {
+        return this.known.lookup(slot.position, operation.position) !== null;
+    }
+
     after(entry: uint32): uint32 { return this.links.at(entry - 1); }
     slot(entry: uint32): SlotId { return this.slots.at(entry - 1); }
 }
@@ -172,7 +172,6 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
     private readonly body: borrow<Body, course>;
     private readonly records: borrow<Records, records>;
     private readonly fallible: borrow<Fallible, fallible>;
-    private transport: mut<Transport, transport>;
     private chains: Chains;
     survivors: Survivors;
     journal: Journal;
@@ -185,17 +184,13 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
     private needed: Uint32Vector;
     // The chains that each slot was used with.
     private seen: PairIndex;
-    // One for each slot with a finding, and the start of a sequence.
-    private blamed: Uint32Vector;
-    private start: OperationId | null;
     private recording: Recording;
 
-    constructor(course: Course, records: Records, fallible: Fallible, transport: mut<Transport>) {
+    constructor(course: Course, records: Records, fallible: Fallible) {
         const count = course.body.rows.slots.count();
         this.body = course.body;
         this.records = records;
         this.fallible = fallible;
-        this.transport = transport;
         this.chains = new Chains();
         this.survivors = new Survivors(course.body);
         this.journal = new Journal();
@@ -205,14 +200,11 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
         this.followed = 0;
         this.needed = new Uint32Vector(count);
         this.seen = new PairIndex();
-        this.blamed = new Uint32Vector(count);
-        this.start = null;
         this.recording = everything;
         for (let position: uint32 = 0; position < count; position += 1) {
             const id = new Id<Slot>(position);
             const releases = records.subjects.duty(records.subjects.slot(id)).same(dutyRelease);
             this.listed.append(0);
-            this.blamed.append(0);
             const row = course.body.rows.slots.at(id);
             this.needed.append(!is<CaptureSlot>(row.role) && (releases || row.name === null) ? 1 : 0);
         }
@@ -273,35 +265,22 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
         const moved = is<Move>(row) ? wholeSlot(this.body, row.place) : null;
         if (moved !== null) facts.set(moved, null);
         if (!suspends(row)) return this.charge(operation, 0, reports);
-        this.hand(row, operation);
-        return this.suspend(facts, row, operation, reports);
+        return this.suspend(facts, operation, reports);
     }
 
     private captured(slot: SlotId): boolean { return is<CaptureSlot>(this.body.rows.slots.at(slot).role); }
-
-    // What the operation itself has while the body waits: a task, a sequence, or an item that nobody has asked for yet.
-    private hand(this: mut<Suspension>, row: Operation, operation: OperationId): void {
-        let value: Taken | null = null;
-        if (is<Await>(row)) value = row.task;
-        else if (is<Advance>(row)) value = row.sequence;
-        else if (is<Yield>(row) && this.records.evidence.form().waits) value = row.value;
-        const site = this.records.span(operation);
-        if (is<Id<Slot>>(value)) this.examine(value, site);
-    }
 
     // The value was needed across every suspension in its chain.
     private use(this: mut<Suspension>, facts: Facts<Slot, Mark>, slot: SlotId, operation: OperationId): void {
         const known = facts.get(slot);
         const last = known === null ? null : this.chains.crossing(known);
         if (known === null || last === null) return;
-        const site = this.records.evidence.root(this.body.rows.operations.at(operation).origin);
         if (this.captured(slot)) {
+            const site = this.records.evidence.root(this.body.rows.operations.at(operation).origin);
             const related = declaration(this.records, slot);
             this.add(new Misuse(issueSUSPEND03, site, related));
             return;
         }
-        // A slot without a name got its finding at the suspension.
-        if (this.body.rows.slots.at(slot).name !== null) this.examine(slot, site);
         let chain = known;
         let next: Crossing | null = last;
         while (next !== null) {
@@ -313,16 +292,14 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
         }
     }
 
-    private suspend(this: mut<Suspension>, facts: mut<Facts<Slot, Mark>>, row: Operation, operation: OperationId,
-        reports: mut<Reports>): boolean {
-        const site = this.records.span(operation);
+    private suspend(this: mut<Suspension>, facts: mut<Facts<Slot, Mark>>, operation: OperationId, reports: mut<Reports>): boolean {
         const region = facts.get(this.whole());
         if (region !== null) {
+            const site = this.records.span(operation);
             const origin = this.body.rows.operations.at(this.chains.region(region)).origin;
             const whole = this.records.evidence.span(origin);
             this.add(new Misuse(issueCLOSE01, site, whole));
         }
-        if (is<Start>(row)) this.start = operation;
         this.follow(facts);
         const count = this.held.count();
         let kept: uint32 = 0;
@@ -335,40 +312,14 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
             }
             this.held.replace(kept, slot);
             kept += 1;
-            if (this.needed.at(slot.position) !== 0) {
-                this.survivors.add(operation, slot);
-                if (!is<Start>(row)) this.examine(slot, site);
-            }
+            if (this.needed.at(slot.position) !== 0) this.survivors.add(operation, slot);
             facts.set(slot, this.chains.add(chain, operation));
         }
         this.held.truncate(kept);
         return this.charge(operation, count, reports);
     }
 
-    // Whether what is in the slot can go to another thread.
-    private examine(this: mut<Suspension>, slot: SlotId, site: Span): void {
-        if (!this.transport.slot(slot, site)) this.refuse(slot, site);
-    }
-
-    private refuse(this: mut<Suspension>, slot: SlotId, site: Span): void {
-        if (!this.recording.findings) return;
-        this.blamed.replace(slot.position, 1);
-        const related = declaration(this.records, slot);
-        this.add(new Misuse(issueSEND01, site, related));
-    }
-
     private add(this: mut<Suspension>, entry: Misuse): void { if (this.recording.findings) this.journal.add(entry); }
-
-    // A sequence can go to another thread before it has run, with everything that it was called with.
-    finish(this: mut<Suspension>): void {
-        const start = this.start;
-        if (start === null) return;
-        const site = this.records.span(start);
-        for (let entry = this.survivors.first(start.position); entry !== 0; entry = this.survivors.after(entry)) {
-            const slot = this.survivors.slot(entry);
-            if (this.blamed.at(slot.position) === 0) this.examine(slot, site);
-        }
-    }
 
     give(this: mut<Suspension>, facts: mut<Facts<Slot, Mark>>, operation: OperationId, reports: mut<Reports>): boolean {
         const row = this.body.rows.operations.at(operation).operation;

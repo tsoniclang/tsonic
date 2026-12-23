@@ -148,10 +148,6 @@ export class Threads {
 
     private body(runner: RunnerId): BodyId { return bodyOf(new Owner(this.known.leftAt(runner.position))); }
 
-    needCount(): uint32 { return rowCount(this.needs); }
-    needSite(position: uint32): Span { return rowAt(this.needs, position).site; }
-    needBody(position: uint32): BodyId { return this.body(rowAt(this.needs, position).runner); }
-
     // From the bodies with a reason of their own to their callers, so each gets the reason with the fewest calls between.
     private spread(this: mut<Threads>): void {
         const uses = new Callers<Runner>(rowCount(this.reasons), this.callees);

@@ -317,10 +317,10 @@
       ]
     },
     {
-      "rule": "tasks transfer, mutexes guard transferable state, atomic fields share",
+      "rule": "mutexes guard transferable state, atomic fields share",
       "cases": [
         {
-          "name": "tasks-transfer-mutexes-guard-transferable",
+          "name": "mutexes-guard-transferable",
           "source": [
             "",
             "    ",
@@ -334,8 +334,8 @@
             "    function send<T extends Sendable>(t:T):void {}",
             "    function share<T extends Shareable>(t:T):void {}",
             "",
-            "        function f(task:Task<int32>, guard:Mutex<Task<int32>>, cell:Shared<Atomic<int32>>):void {",
-            "            send(task); send(guard); share(guard); send(cell); share(cell);",
+            "        function f(value:int32, guard:Mutex<int32>, cell:Shared<Atomic<int32>>):void {",
+            "            send(value); send(guard); share(guard); send(cell); share(cell);",
             "        }",
             "        async function g(x:int32):Task<int32> {",
             "            const v=new View(x);",

@@ -193,7 +193,7 @@ It is no prelude ([part 13, section 6](13-modules.md)). The alternative is a kin
 
 **`yield*`** in an async generator takes both kinds of sequence with the same item type. The operand has no expected type then, because two are possible. An operand of any other type is BODY02 with the type of the body's own sequence.
 
-**What waits outside of a slot.** While a body waits, the operation has the task, the sequence or the item. Each of them can go to another thread as a slot can. So SEND01 is at an `await`, a `for await` or a `yield*` whose task or sequence is not `Sendable`, and at a `yield` in an async generator whose item is not. A `yield` in a plain generator hands its item to a caller that runs on the same thread.
+**What waits outside of a slot.** While a body waits, the operation has the task, the sequence or the item. None of them has to be `Sendable`, because a task stays on its thread ([part 9](09-concurrency.md#a-task-stays-on-its-thread)).
 
 **Items that must be finished.** The item between a `yield` and the one who takes it has no owner who could finish it. FINISH02 is at the `yield` of an async generator, and at the step of a loop over an `AsyncSequence` from a library. For an item type that is not known yet the instance decides, as for a value in `Shared` ([part 5](05-generics.md#open-ownership)). With `yield* other()` this is one finding, at the statement and with the class. The other sequence is not reported as well, because it is lost for the same reason. In a loop that does `yield move(t)` both are reported: the loop over `plain()` can be closed at every `yield`, whatever is yielded there.
 
