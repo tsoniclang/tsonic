@@ -7,13 +7,14 @@ import { expression, member } from "./expression-data.js";
 import { arrowBeforeAlternative, beginsArrow } from "./lookahead.js";
 import { chargeExpression, chargeParameter } from "../diagnostics/dimensions.js";
 import { type Terminal, tokenArrow, tokenColon, tokenComma, tokenDot, tokenLBrace, tokenLBracket, tokenLParen,
-    tokenLess, tokenQuestion, tokenRBrace, tokenRBracket, tokenRParen, tokenName, tokenTemplate } from "./terminals.js";
+    tokenLess, tokenQuestion, tokenRBrace, tokenRBracket, tokenRParen, tokenName, tokenSlash, tokenSlashAssign, tokenTemplate } from "./terminals.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { Children, Spelling, type Completion, type Completions } from "./events.js";
 import { failure, unsupported, keyword, memberName } from "./grammar.js";
 import { TextLiteral } from "./production.js";
+import { patternLiteral } from "./pattern.js";
 import type { Scanner, TemplatePiece } from "./scan.js";
 import { type Operation, matches, ArrowHead, CallHead, openArray, openConditional, openConstruct, openIndex, openTemplate, allowsArrow,
     binary, mixedCoalescing, prefix, priority } from "./precedence.js";
@@ -143,6 +144,7 @@ class ExpressionParser {
             return this.next();
         }
         if (this.scanner.kind().same(tokenTemplate)) return this.template();
+        if (this.scanner.kind().same(tokenSlash) || this.scanner.kind().same(tokenSlashAssign)) return this.pattern();
         const form = prefix(this.scanner);
         if (form !== null) return this.head(form, open);
         if (!operand(this.scanner, this.events, open, this.reports)) return false;
@@ -162,18 +164,27 @@ class ExpressionParser {
         return this.next();
     }
 
+    private pattern(this: mut<ExpressionParser>): boolean {
+        const pattern = patternLiteral(this.scanner, this.reports);
+        if (pattern === null || !this.reports.admitNodes(chargeExpression, 1, this.scanner.span())) return false;
+        this.events.leaf(pattern, this.scanner.span());
+        this.needOperand = false;
+        return this.next();
+    }
+
     private template(this: mut<ExpressionParser>): boolean {
-        const whole = this.scanner.span();
+        const start = this.scanner.start();
         const depth = this.depth();
-        if (!this.reports.enter(chargeExpression, depth, whole)) return false;
+        if (!this.reports.enter(chargeExpression, depth, this.scanner.span())) return false;
         const first = this.events.count();
-        const piece = this.scanner.openTemplate();
+        const piece = this.scanner.openTemplate(this.reports);
+        if (piece === null) return false;
         if (!piece.open) {
-            this.events.leaf(new TextLiteral(piece.text), whole);
+            this.events.leaf(new TextLiteral(piece.text), this.scanner.range(start, this.scanner.end()));
             this.needOperand = false;
             return this.next();
         }
-        appendRow<Pending>(this.pending, new Operator(openTemplate, first, whole.start(), false));
+        appendRow<Pending>(this.pending, new Operator(openTemplate, first, start, false));
         return this.piece(piece) && this.next();
     }
 
@@ -220,8 +231,8 @@ class ExpressionParser {
             const closer = template ? tokenRBrace : matches(operator.form, openIndex) ? tokenRBracket : listEnd(operator.form) ?? tokenRParen;
             if (!token.same(closer)) return failure(this.scanner, this.reports, tokenName(closer), "Expression");
             if (template) {
-                const piece = this.scanner.continueTemplate();
-                if (!this.piece(piece)) return false;
+                const piece = this.scanner.continueTemplate(operator.start, this.reports);
+                if (piece === null || !this.piece(piece)) return false;
                 if (piece.open) {
                     appendRow<Pending>(this.pending, operator);
                     this.needOperand = true;

@@ -2,7 +2,7 @@ import { base, digit } from "../base/digits.js";
 import type { SourceCursor } from "../source/cursor.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { SourceText } from "../platform/text.js";
-import { decimal, identifierPart } from "./characters.js";
+import { decimal, identifierPart } from "../patterns/characters.js";
 
 function digits(source: SourceText, cursor: mut<SourceCursor>, radix: uint32, initialDigit: boolean): boolean {
     let previous = initialDigit;

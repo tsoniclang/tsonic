@@ -1,4 +1,4 @@
-import type { ImplicitlyCopyable } from "../platform/core.js";
+import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
 
 export class PatternFlags implements ImplicitlyCopyable {
     readonly ignoresCase: boolean;
@@ -20,5 +20,18 @@ export class PatternText implements ImplicitlyCopyable {
     constructor(text: string, flags: PatternFlags) {
         this.text = text;
         this.flags = flags;
+    }
+}
+
+// Where a pattern or its flags are wrong, in units of the text.
+export class PatternMistake implements ImplicitlyCopyable {
+    readonly start: uint32;
+    readonly end: uint32;
+    readonly reason: string;
+
+    constructor(start: uint32, end: uint32, reason: string) {
+        this.start = start;
+        this.end = end;
+        this.reason = reason;
     }
 }

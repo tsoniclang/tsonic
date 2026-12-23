@@ -1,8 +1,10 @@
+import { IdList } from "../base/id-list.js";
 import { issueBODY05, issueLOCAL01 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { CoreDeclaration } from "../names/core.js";
 import { Absence, BinderValue, ClassValue, ConstantValue, Family, LocalValue, NamespaceValue } from "../names/symbol.js";
+import { PatternText } from "../patterns/pattern.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import { type Binary, type Unary } from "../syntax/expression.js";
 import { falseLiteral, Literal, literalThis, nullLiteral, trueLiteral } from "../syntax/leaves.js";
@@ -11,7 +13,7 @@ import { binaryLogicalAnd, binaryLogicalOr, binaryStrictEqual, binaryStrictNotEq
     unaryLogicalNot } from "../syntax/operation-roles.js";
 import { opAdd } from "../syntax/operators.js";
 import { TextLiteral } from "../syntax/production.js";
-import { Kind, kindAbsence, kindBoolean, kindPosition, kindString, kindUnion, kindVoid } from "../types/domains.js";
+import { Kind, kindAbsence, kindBoolean, kindPosition, kindRegExp, kindString, kindUnion, kindVoid } from "../types/domains.js";
 import { arithmeticFails, unaryFails } from "../types/faults.js";
 import { comparePosition, relationEqual, relationNotEqual } from "../types/operators.js";
 import { Scalar, truth } from "../types/value.js";
@@ -28,7 +30,7 @@ import { fitNumber } from "./literals.js";
 import { refusedValue } from "./externals.js";
 import { AwaitSite } from "./suspension.js";
 import { Selected } from "./targets.js";
-import { noArguments } from "../types/type-rows.js";
+import { noArguments, type TypeRow } from "../types/type-rows.js";
 import { CallableHeader, ConstantHeader } from "../signatures/publication.js";
 import { typeParameterCount } from "../names/inputs.js";
 import { arithmetic, ArithmeticRequest, binaryOperator, orderedRelation, shiftInRange, unaryOperator } from "./operators.js";
@@ -62,10 +64,14 @@ export class Request implements ImplicitlyCopyable {
         return rows.expression(this.node, types.existingPrimitive(scalar.kind), scalar);
     }
 
-    leaf(context: Context, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId {
+    leaf(context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId {
+        const data = context.bindings.syntax().production(this.node);
+        if (is<PatternText>(data)) {
+            const type = context.headers.editTypes().library(kindRegExp, new IdList<TypeRow>());
+            return rows.expression(this.node, type, data);
+        }
         const types = context.headers.types();
         const syntax = context.bindings.syntax();
-        const data = syntax.production(this.node);
         if (is<TextLiteral>(data)) return rows.expression(this.node, types.existingPrimitive(kindString), data.text);
         if (is<Literal>(data) && (data.same(trueLiteral) || data.same(falseLiteral))) {
             return rows.expression(this.node, types.existingPrimitive(kindBoolean), truth(data.same(trueLiteral)));

@@ -1,3 +1,4 @@
+import type { PatternText } from "../patterns/pattern.js";
 import { NameRole, Primitive, StaticAtom, Modifier, Literal, LoopExit } from "./leaves.js";
 import type { Siblings } from "./children.js";
 import { type ImplicitlyCopyable } from "../platform/core.js";
@@ -35,5 +36,5 @@ export class Module implements ImplicitlyCopyable {
     constructor(items: Siblings) { this.items = items; }
 }
 
-export type Production = Module | Identifier | TextLiteral | ModulePath | Literal | Modifier | LoopExit
+export type Production = Module | Identifier | TextLiteral | PatternText | ModulePath | Literal | Modifier | LoopExit
     | Primitive | StaticAtom | Expression | Statement | TypeSyntax | Declaration;
