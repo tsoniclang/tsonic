@@ -33,6 +33,20 @@ class Projection {
         this.context = context;
     }
 
+    // The class and the interface as this application sees them.
+    pair(headers: mut<Headers>, shown: DeliveryKey, reports: mut<Reports>): DeliveryKey | null {
+        const site = this.application.site;
+        const concrete = this.context.project(headers, shown.concrete, site, reports);
+        const seen = this.context.project(headers, shown.seen, site, reports);
+        return concrete === null || seen === null ? null : new DeliveryKey(concrete, seen);
+    }
+
+    claim(headers: mut<Headers>, pair: DeliveryKey, reports: mut<Reports>): NodeId | null {
+        const claim = headers.shows(pair.concrete, pair.seen, this.application.site, reports);
+        if (claim === null && !reports.stopped()) throw new Error("Missing claim for an applied interface");
+        return claim;
+    }
+
     reserve(headers: mut<Headers>, group: mut<Demand>, inputs: mut<Requests>, rows: TypedRows,
         reports: mut<Reports>): boolean {
         const application = this.application;
@@ -66,26 +80,18 @@ export class Activations {
     }
 
     // Only a class that is seen through an interface in this application has functions that can be called there.
-    private delivered(this: mut<Activations>, headers: mut<Headers>, bindings: Bindings, shown: DeliveryKey, projection: Projection | null,
-        head: NodeId, site: Span, reports: mut<Reports>): boolean {
-        const concrete = projection === null ? shown.concrete : projection.context.project(headers, shown.concrete, site, reports);
-        const seen = projection === null ? shown.seen : projection.context.project(headers, shown.seen, site, reports);
-        if (concrete === null || seen === null) return false;
-        if (!headers.types().kind(concrete).same(kindNominal) || headers.types().open(concrete)) return true;
-        const claim = projection === null ? head : headers.shows(concrete, seen, site, reports);
-        if (reports.stopped()) return false;
-        if (claim === null) throw new Error("Missing claim for an applied interface");
-        const methods = implementations(bindings, headers, new DeliveryKey(concrete, seen), claim);
+    private delivered(this: mut<Activations>, headers: mut<Headers>, bindings: Bindings, pair: DeliveryKey, claim: NodeId,
+        site: Span): void {
+        const methods = implementations(bindings, headers, pair, claim);
         for (let i: uint32 = 0; i < rowCount(methods); i += 1) this.note(headers, bindings, rowAt(methods, i), site);
-        return true;
     }
 
-    // An ordinary body has no requirement.
-    private required(this: mut<Activations>, headers: mut<Headers>, bindings: Bindings, target: Selected, projection: Projection | null,
-        site: Span, reports: mut<Reports>): boolean {
+    private required(this: mut<Activations>, headers: mut<Headers>, bindings: Bindings, target: Selected, projection: Projection,
+        reports: mut<Reports>): boolean {
         const head = target.bound;
         const owner = target.owner;
-        if (projection === null || head === null || owner === null) return true;
+        if (head === null || owner === null) return true;
+        const site = projection.application.site;
         const wanted = new RequirementTarget(owner, target.declaration, target.actuals, head, target.header.signature);
         let methods = new Methods(bindings, headers, projection.context, site);
         const key = witness(methods, wanted, reports);
@@ -102,15 +108,22 @@ export class Activations {
             if (!is<DirectCall | FunctionReference | Shown>(form)) continue;
             const site = projection === null ? bindings.syntax().span(row.node) : projection.application.site;
             if (is<Shown>(form)) {
-                const pair = new DeliveryKey(rows.expressions.at(form.source).type, row.type);
-                if (!reports.admitWork(chargeSpecialization, 1, site)
-                    || !this.delivered(headers, bindings, pair, projection, form.head, site, reports)) return false;
+                if (!reports.admitWork(chargeSpecialization, 1, site)) return false;
+                const shown = new DeliveryKey(rows.expressions.at(form.source).type, row.type);
+                const pair = projection === null ? shown : projection.pair(headers, shown, reports);
+                if (pair === null) return false;
+                const types = headers.types();
+                if (!types.kind(pair.concrete).same(kindNominal) || types.open(pair.concrete)) continue;
+                const claim = projection === null ? form.head : projection.claim(headers, pair, reports);
+                if (claim === null) return false;
+                this.delivered(headers, bindings, pair, claim, site);
                 continue;
             }
             const target: borrow<Selected> = is<DirectCall>(form) ? form.target : form.target;
             if (target.bound !== null) {
+                // An ordinary body has no requirement.
                 if (!reports.admitWork(chargeSpecialization, 1, site)
-                    || !this.required(headers, bindings, target, projection, site, reports)) return false;
+                    || (projection !== null && !this.required(headers, bindings, target, projection, reports))) return false;
                 continue;
             }
             const key = selectedKey(target);
