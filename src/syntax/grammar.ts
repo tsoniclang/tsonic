@@ -1,11 +1,13 @@
 import { memberNameRole, bindingNameRole } from "./leaves.js";
 import { issueSYN03, issueSYN05 } from "../diagnostics/codes.js";
 import { type Expectation, type Production } from "../platform/vocabulary.js";
-import { type Terminal, tokenName, tokenBooleanType, tokenError, tokenExport, tokenFunction, tokenOther,
+import { type Terminal, tokenName, tokenBooleanType, tokenError, tokenDot, tokenExport, tokenFunction, tokenOther,
     tokenVoid, tokenWord } from "./terminals.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
-import { type mut } from "../platform/core.js";
+import type { Span } from "../source/span.js";
+import { type ImplicitlyCopyable, type mut } from "../platform/core.js";
+import { appendText, createText, finishText } from "../platform/unicode.js";
 import { type Completions } from "./events.js";
 import type { Scanner } from "./scan.js";
 
@@ -57,6 +59,36 @@ export function reserved(scanner: Scanner): boolean {
 export function word(kind: Terminal): boolean {
     return kind.same(tokenWord) || kind.same(tokenFunction) || kind.same(tokenExport)
         || kind.same(tokenVoid) || kind.same(tokenBooleanType);
+}
+
+// A name, or a name behind the name of a module: `n.File`. The text is null if it is written in the source in this form.
+class WrittenName implements ImplicitlyCopyable {
+    readonly span: Span;
+    readonly text: string | null;
+
+    constructor(span: Span, text: string | null) {
+        this.span = span;
+        this.text = text;
+    }
+}
+
+export function readPointedName(scanner: mut<Scanner>, reports: mut<Reports>, production: Production): WrittenName | null {
+    const span = scanner.span();
+    const decoded = scanner.decodedName();
+    const space = scanner.spelling();
+    if (!scanner.scan(reports)) return null;
+    if (!scanner.kind().same(tokenDot)) return new WrittenName(span, decoded);
+    if (!scanner.scan(reports)) return null;
+    if (!word(scanner.kind())) {
+        failure(scanner, reports, "BindingName", production);
+        return null;
+    }
+    let text = createText();
+    appendText(text, space);
+    appendText(text, ".");
+    appendText(text, scanner.spelling());
+    const whole = scanner.range(span.start(), scanner.end());
+    return scanner.scan(reports) ? new WrittenName(whole, finishText(text)) : null;
 }
 
 export function memberBinding(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {

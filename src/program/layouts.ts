@@ -1,7 +1,7 @@
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { InstanceId } from "../core/key.js";
-import { ArmPart, ElementsPart, ClassLayout, Cleanup, type CleanupPart, Field, FieldPart, PayloadPart } from "../core/layout.js";
+import { ArmPart, ElementsPart, ClassForm, ClassLayout, Cleanup, type CleanupPart, Field, FieldPart, PayloadPart } from "../core/layout.js";
 import { Origin, roleWritten } from "../core/origin.js";
 import { chargePublication } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -306,7 +306,8 @@ export class Layouts {
                 parts.append(rows.parts.add(new FieldPart(i, field.type)));
             }
         }
-        const layout = new ClassLayout(origin, type, text, header.reference, rows.pool.run(fields));
+        const form = new ClassForm(header.reference, header.rule === null ? null : header.rule.category, header.compares());
+        const layout = new ClassLayout(origin, type, text, form, rows.pool.run(fields));
         rows.addClass(layout);
         if (this.releasesValue(type)) {
             parts.reverse();

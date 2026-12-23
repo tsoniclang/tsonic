@@ -17,6 +17,7 @@ import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import type { Annotations } from "./type-syntax.js";
+import { crosses } from "./categories.js";
 import { conventionRoot } from "./origins.js";
 
 // An accepted type argument that must be able to go to other threads. What its methods do is not known yet.
@@ -137,6 +138,8 @@ class Derivation {
         const syntax: borrow<Syntax> = bounds.syntax;
         const annotations: borrow<Annotations> = bounds.annotations;
         const target = types.nominalOwner(demand.type);
+        const stated = crosses(syntax, syntax.definition(target.position), demand.capability);
+        if (stated !== null) return stated;
         const slot = rowCount(this.classes);
         const previous = this.known.insert(target.position, key(demand.capability), slot);
         if (previous === null) {

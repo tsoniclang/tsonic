@@ -15,7 +15,7 @@ import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { Children, type Completions } from "./events.js";
-import { binding, failure, unsupported, keyword, memberBinding, reserved, word } from "./grammar.js";
+import { binding, failure, unsupported, keyword, memberBinding, readPointedName, reserved, word } from "./grammar.js";
 import type { Scanner } from "./scan.js";
 
 export function builtin(scanner: Scanner): Primitive | null {
@@ -151,10 +151,11 @@ class TypeParser {
     }
 
     private named(this: mut<TypeParser>, role: NameRole, depth: uint32): boolean {
-        const span = this.scanner.span();
         const first = this.events.count();
-        const decoded = this.scanner.decodedName();
-        if (!this.next()) return false;
+        const name = readPointedName(this.scanner, this.reports, this.production);
+        if (name === null) return false;
+        const span = name.span;
+        const decoded = name.text;
         if (this.scanner.kind().same(tokenLess) && !this.scanner.lineBefore()) {
             this.events.text(typeHeadName, span, decoded);
             return this.application(first, span.start(), depth);

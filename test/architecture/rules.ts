@@ -38,7 +38,8 @@ function checkFunction(tree: ts.SourceFile, node: ts.SignatureDeclaration): void
     const last = tree.getLineAndCharacterOfPosition(node.getEnd()).line;
     const where = tree.fileName + ":" + (line + 1);
     const inputs = node.parameters.filter(p => p.name.getText(tree) !== "this");
-    assert.ok(inputs.length <= 5, where + " has " + inputs.length + " inputs");
+    // A function of the interface is one row of data.
+    assert.ok(inputs.length <= (tree.fileName === "index.ts" ? 8 : 5), where + " has " + inputs.length + " inputs");
     assert.ok(last - line < 60, where + " spans " + (last - line + 1) + " lines");
 }
 

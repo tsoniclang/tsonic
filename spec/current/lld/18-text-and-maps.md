@@ -18,7 +18,7 @@ State: agreed with Codex and approved by Jeswin on 2026-12-23. Built in the fron
 | `a.compare(b)` | order by the numbers of the characters, the same on every platform |
 | `a.contains(b)`, `a.startsWith(b)`, `a.endsWith(b)`, `a.isEmpty` | |
 | `a.split(b)`, `parts.join(b)` | a `string[]`, and one text from it |
-| `a.trim()`, `a.upper()`, `a.lower()` | by the rules of Unicode, without a language |
+| `a.trim()`, `a.upper()`, `a.lower()` | by the rules of Unicode, without a language. `trim` removes characters with the property White_Space, so also U+0085, but not U+FEFF. |
 | `for (const c of text)` | each character as its number, a `uint32` |
 | `"a".code` | the number of the character, a constant. The text is known at compile time and has exactly one character, otherwise it is an error. |
 | `int32.parse(a)`, and so for each number type | the number, or `null` |
@@ -28,11 +28,11 @@ State: agreed with Codex and approved by Jeswin on 2026-12-23. Built in the fron
 
 **Exact rules**
 - `find("")` gives the place where the search begins. `split("")` fails. `slice(p, q)` with `q` before `p` fails.
-- `upper` and `lower` follow the full default mapping of Unicode, so `ß` becomes `SS`. Nothing is normalized. The Unicode version is that of the platform. A character that is new in Unicode can therefore differ on an old platform; the tests use characters that all of them know.
+- `upper` and `lower` follow the full default mapping of Unicode, so `ß` becomes `SS`, and `Σ` at the end of a word becomes `ς`. Nothing is normalized. One version of Unicode is fixed for all platforms with each version of Tsonic. A platform that has another one, or other rules, brings its own table for the difference.
 - `compare` goes by scalar values, also where the platform stores UTF-16.
 - `parse` reads the whole text: a sign, digits, and for `float32` and `float64` a fraction and an exponent. No spaces, no other base, no words such as `NaN`. A number that does not fit gives `null`.
 - Numbers as text: whole numbers are exact, also with 64 bits. `float32` uses its own shortest digits, so `0.1` stays `0.1`. `-0` is `-0`, and there are `NaN`, `Infinity` and `-Infinity`. An evaluation in the compiler gives the same.
-- A text that comes from a platform and contains half of a surrogate pair is refused at the boundary.
+- A text that comes from a platform and contains half of a surrogate pair is refused at the boundary. Only in the text of an error that a library has raised, each half becomes U+FFFD, so that the first error is not lost.
 
 A character is a Unicode scalar value. There is no `length` and no `text[3]`, because the number would differ between platforms or cost a pass over the text.
 
@@ -87,7 +87,7 @@ The compiler does not use this type for its own source positions. They stay in U
 | `m[k]` | the place of the value, for reading, changing and lending. It fails if there is none. |
 | `m.remove(k)` | the value or `null` |
 | `m.count`, `m.clear()`, `m.reserve(n)` | |
-| `for (const entry of m)` | `entry.key` and `entry.value`, both lent from the map itself. There is no object for the pair. |
+| `for (const entry of m)` | `entry.key` and `entry.value`, both lent from the map itself. There is no object for the pair, so `entry` alone is no value: it cannot be passed, stored or shown. |
 | `Set<K>` | `add` (whether it is new), `has`, `remove`, `count`, `clear`, `reserve`. `for (const key of s)` lends each key. |
 
 - **Keys** are texts, whole numbers and `boolean`. A type of the program as a key needs an interface for equality and a hash. That is a later design. `float32` and `float64` are no keys.

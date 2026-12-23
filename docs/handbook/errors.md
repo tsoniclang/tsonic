@@ -18,7 +18,7 @@ The files and options given to the compiler.
 | `IN06` | The requested root has no matching source input. |
 | `IN07` | A library root was supplied more than once. |
 | `IN08` | Check the module mapping, its package and its destination. |
-| `IN09` | The external contract does not match this source input. |
+| `IN10` | This was added after its time, or the description of a library or native file contradicts itself or the file. |
 
 ## Syntax
 
@@ -58,6 +58,9 @@ See [modules and programs](modules.md).
 | `LINK04` | Following this re-export leads back to the same binding. |
 | `LINK05` | The requested type-only binding supplies only a value. |
 | `LINK06` | Import the value before using it at runtime. |
+| `LINK07` | No installed library and no library of the target has this name. |
+| `LINK09` | This module exists for one target only, and a module for all targets imports it. |
+| `LINK10` | The library has this, but it cannot be used from Tsonic, or this call could mean a form of it that cannot be used. The message has the reason. |
 | `ENTRY01` | Export a main function from the application root. |
 | `ENTRY02` | The application entry must return void. |
 | `ENTRY03` | The application entry cannot take parameters. |
@@ -200,8 +203,9 @@ See [external functions and unsafe](external.md).
 
 | Code | Meaning |
 | --- | --- |
-| `EXTERNAL01` | Match the external declaration with its supplied contract. |
-| `EXTERNAL02` | The external operation requires a stronger grant or longer lifetime. |
+| `EXTERNAL01` | Nothing is stated about this function without a body. |
+| `EXTERNAL02` | What is stated about this function does not fit its type, or something that has to be stated is missing. |
+| `EXTERNAL03` | The function takes only certain constants here, and this is none of them. |
 | `UNSAFE01` | Acknowledge this unsafe operation at the call site. |
 | `UNSAFE02` | The unsafe acknowledgement must cover an eligible operation directly. |
 | `UNSAFE03` | A known argument violates the unsafe operation's precondition. |

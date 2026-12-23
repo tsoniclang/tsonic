@@ -6,6 +6,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import { routeBreak, routeClosed, routeError, routeReturn } from "../flow/routes.js";
 import { Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { Span } from "../source/span.js";
+import { bodyOf } from "../names/locals.js";
 import { Constructor, Routine } from "../syntax/declaration.js";
 import { Arrow } from "../syntax/expression.js";
 import { LoopExit } from "../syntax/leaves.js";
@@ -375,8 +376,7 @@ export function checkBody(context: mut<Context>, reports: mut<Reports>): TypedBo
     const definition = context.bindings.definition(context.declaration);
     const data = syntax.production(definition);
     if (!is<Routine>(data) && !is<Constructor>(data)) throw new Error("Expected a function with a body");
-    const body = is<Constructor>(data) ? data.body.of(definition)
-        : data.body === null ? null : data.body.of(definition);
+    const body = bodyOf(syntax, definition);
     if (body === null) throw new Error("Expected a function with a body");
     const annotation = is<Routine>(data) ? data.result.of(definition) : data.name.of(definition);
     let inputs = new TypedRows();

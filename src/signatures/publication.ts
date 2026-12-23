@@ -2,19 +2,21 @@ import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Table } from "../base/table.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
-import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
-import type { ExternalSlot } from "../syntax/external-slot.js";
+import { type borrow, Error, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import type { ExternalRules, RulesId } from "../source/external.js";
 import type { NodeId } from "../syntax/node.js";
 import type { ResultMode } from "../types/origins.js";
+import type { ClassRule } from "./categories.js";
 import { type PassingMode, type TypeId, TypeRow } from "../types/type-rows.js";
 
 export class CallableHeader implements ImplicitlyCopyable {
     readonly signature: TypeId;
     readonly receiver: PassingMode | null;
     readonly bodyResult: TypeId;
-    readonly external: ExternalSlot | null;
+    // The contract of a function without a body.
+    readonly external: RulesId | null;
 
-    constructor(signature: TypeId, receiver: PassingMode | null, bodyResult: TypeId, external: ExternalSlot | null) {
+    constructor(signature: TypeId, receiver: PassingMode | null, bodyResult: TypeId, external: RulesId | null) {
         this.signature = signature;
         this.receiver = receiver;
         this.bodyResult = bodyResult;
@@ -26,12 +28,18 @@ export class ClassHeader implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly fields: uint32;
     readonly reference: boolean;
+    // Null for a class of the program.
+    readonly rule: ClassRule | null;
 
-    constructor(type: TypeId, fields: uint32, reference: boolean) {
+    constructor(type: TypeId, fields: uint32, reference: boolean, rule: ClassRule | null) {
         this.type = type;
         this.fields = fields;
         this.reference = reference;
+        this.rule = rule;
     }
+
+    // Two values can be asked whether they are the same object.
+    compares(): boolean { return this.reference || (this.rule !== null && this.rule.identity); }
 }
 
 export class InterfaceHeader implements ImplicitlyCopyable {
@@ -72,6 +80,7 @@ export type Header = CallableHeader | ClassHeader | InterfaceHeader | FieldHeade
 
 export class Declarations {
     private headers: Table<Declaration, Header | null>;
+    private contracts: Table<ExternalRules, ExternalRules>;
     private terms: PairIndex;
     private modules: PairIndex;
     // The value of a local by its declaration, and of a request by its call.
@@ -80,6 +89,7 @@ export class Declarations {
 
     constructor(count: uint32) {
         this.headers = new Table<Declaration, Header | null>();
+        this.contracts = new Table<ExternalRules, ExternalRules>();
         this.terms = new PairIndex();
         this.modules = new PairIndex();
         this.answers = new PairIndex();
@@ -89,6 +99,14 @@ export class Declarations {
 
     count(): uint32 { return this.headers.count(); }
     at(id: DeclarationId): Header | null { return this.headers.at(id); }
+
+    contract(this: mut<Declarations>, rules: owned<ExternalRules>): RulesId {
+        const id = new Id<ExternalRules>(this.contracts.count());
+        this.contracts.append(move(rules));
+        return id;
+    }
+
+    rules(id: owned<RulesId>): borrow<ExternalRules> { return this.contracts.at(id); }
 
     publish(this: mut<Declarations>, id: DeclarationId, header: Header): void {
         if (this.at(id) !== null) throw new Error("Header already published");

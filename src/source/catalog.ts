@@ -1,34 +1,60 @@
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
+import type { IdList } from "../base/id-list.js";
+import { PairIndex } from "../base/pair-index.js";
 import { Table } from "../base/table.js";
+import { TextIndex } from "../base/text-index.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import { Error, move, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
-import { rowAt, rowCount, type List } from "../platform/list.js";
 import type { SourceText } from "../platform/text.js";
-import type { ExternalRules } from "./external.js";
-import type { ProjectLimits } from "./limits.js";
 import { UnitSource, type ModuleId, type ModuleKey, type SourcePaths } from "./project.js";
 
-// Module identities survive transfer of their text to the selected syntax trees.
+// The modules of a project in the order in which they came. Their identities survive the transfer of their text to
+// the syntax trees.
 export class Catalog {
     private keys: Arena<ModuleKey>;
     private files: Table<ModuleKey, UnitSource | null>;
+    private packages: TextIndex;
+    private names: TextIndex;
+    private positions: PairIndex;
+    // One for a module that exists for this target only.
+    private restrictions: Uint32Vector;
 
     constructor() {
         this.keys = new Arena<ModuleKey>();
         this.files = new Table<ModuleKey, UnitSource | null>();
+        this.packages = new TextIndex(0xffff_ffff);
+        this.names = new TextIndex(0xffff_ffff);
+        this.positions = new PairIndex();
+        this.restrictions = new Uint32Vector(0xffff_ffff);
     }
 
     add(this: mut<Catalog>, key: ModuleKey, paths: SourcePaths, text: SourceText,
-        contracts: owned<List<ExternalRules> | null>): void {
+        references: owned<IdList<ModuleKey> | null>): ModuleId {
+        const owner = this.packages.intern(key.instance);
+        const name = this.names.intern(key.module);
+        if (owner === null || name === null) throw new Error("Too many names of modules");
         const id = this.keys.add(key);
-        this.files.append(new UnitSource(id, key, paths, text, move(contracts)));
+        if (this.positions.insert(owner, name, id.position) !== null) throw new Error("Repeated module");
+        this.files.append(new UnitSource(id, key, paths, text, move(references)));
+        this.restrictions.append(0);
+        return id;
     }
 
+    find(key: ModuleKey): ModuleId | null {
+        const owner = this.packages.lookup(key.instance);
+        const name = this.names.lookup(key.module);
+        if (owner === null || name === null) return null;
+        const position = this.positions.lookup(owner, name);
+        return position === null ? null : new Id<ModuleKey>(position);
+    }
+
+    hasPackage(instance: string): boolean { return this.packages.lookup(instance) !== null; }
     count(): uint32 { return this.keys.count(); }
+    key(id: ModuleId): ModuleKey { return this.keys.at(id); }
 
-    keyAt(position: uint32): ModuleKey {
-        return this.keys.at(new Id<ModuleKey>(position));
-    }
+    restrict(this: mut<Catalog>, id: ModuleId): void { this.restrictions.replace(id.position, 1); }
+    restricted(id: ModuleId): boolean { return this.restrictions.at(id.position) !== 0; }
 
     unit(id: owned<ModuleId>): borrow<UnitSource, this> {
         const file = this.files.at(id);
@@ -53,37 +79,4 @@ export class Route implements ImplicitlyCopyable {
         this.specifier = specifier;
         this.destination = destination;
     }
-}
-
-export class Selection {
-    readonly application: boolean;
-    readonly roots: List<ModuleKey>;
-
-    constructor(application: boolean, roots: owned<List<ModuleKey>>) {
-        this.application = application;
-        this.roots = move(roots);
-    }
-}
-
-export class AdmittedProject {
-    private readonly selection: Selection;
-    private readonly routes: List<Route>;
-    private readonly bounds: ProjectLimits;
-    private catalog: Catalog;
-
-    constructor(selection: owned<Selection>, limits: ProjectLimits, catalog: owned<Catalog>, routes: owned<List<Route>>) {
-        this.selection = move(selection);
-        this.bounds = limits;
-        this.catalog = move(catalog);
-        this.routes = move(routes);
-    }
-    rootCount(): uint32 { return rowCount(this.selection.roots); }
-    rootAt(index: uint32): ModuleKey { return rowAt(this.selection.roots, index); }
-    mappingCount(): uint32 { return rowCount(this.routes); }
-    mapping(position: uint32): Route { return rowAt(this.routes, position); }
-    limits(): ProjectLimits { return this.bounds; }
-    count(): uint32 { return this.catalog.count(); }
-    keyAt(position: uint32): ModuleKey { return this.catalog.keyAt(position); }
-    unit(id: owned<ModuleId>): borrow<UnitSource, this> { return this.catalog.unit(id); }
-    takeUnit(this: mut<AdmittedProject>, id: ModuleId): UnitSource { return this.catalog.take(id); }
 }

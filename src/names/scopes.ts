@@ -77,6 +77,9 @@ export class Bindings {
 
     initializer(owner: DeclarationId): DeclarationId | null { return this.declared.members.initializer(owner); }
 
+    // The members that share the name of this one.
+    siblings(id: DeclarationId): Family { return this.declared.members.family(id); }
+
     instanceMember(owner: DeclarationId, site: NodeId): DeclarationId | null {
         return this.declared.members.lookup(this.tree, owner, site, false);
     }
@@ -140,7 +143,12 @@ export class Bindings {
 
     callTarget(call: NodeId): ValueBinding | null { return this.rows.callTarget(this.tree, call); }
 
+    // Whether the node is a name for a value: `read`, or `n.read` with a module `n`.
+    named(node: NodeId): boolean { return is<Identifier>(this.tree.production(node)) || this.pointed(node); }
+    pointed(node: NodeId): boolean { return this.rows.pointed.lookup(node.position, 0) !== null; }
+
     value(node: NodeId): ValueBinding | null {
+        if (this.pointed(node)) return this.rows.values.at(node);
         const data = this.tree.production(node);
         if (!is<Identifier>(data) || (!data.role.same(valueNameRole) && !data.role.same(constructorNameRole)
             && !data.role.same(operatorBaseName) && !data.role.same(decoratorNameRole))) {
@@ -151,7 +159,8 @@ export class Bindings {
 
     requireValue(node: NodeId, reports: mut<Reports>): ValueBinding | null {
         const value = this.value(node);
-        if (value === null) return missingValue(this.tree, this.symbols, node, reports);
+        // The finding about a name behind a module is there already.
+        if (value === null && !this.pointed(node)) return missingValue(this.tree, this.symbols, node, reports);
         return value;
     }
 

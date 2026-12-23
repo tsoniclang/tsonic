@@ -1,4 +1,4 @@
-import { issueBODY05, issueDROP02, issueFIELD02, issueFIELD04, issueTEXT01 } from "../diagnostics/codes.js";
+import { issueBODY05, issueDROP02, issueFIELD02, issueFIELD04, issueLINK10, issueTEXT01 } from "../diagnostics/codes.js";
 import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -17,6 +17,7 @@ import { Scalar } from "../types/value.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
 import { type ExpressionId, Faulty, Projection, Rights, type TypedExpression, View } from "./expressions.js";
+import { leftOutMember } from "./overloads.js";
 import { rights } from "./places.js";
 import { offered } from "./offers.js";
 import { hasPayload, payload, property, ResourceMember } from "./resources.js";
@@ -52,6 +53,13 @@ export function member(context: Context, owner: DeclarationId | null, name: Node
     const syntax = bindings.syntax();
     const id = owner === null ? null : shared ? bindings.staticMember(owner, name) : bindings.instanceMember(owner, name);
     if (id === null || owner === null) {
+        const text = spelling(syntax, name);
+        const missing = owner === null ? null : leftOutMember(bindings, owner, text);
+        if (missing !== null) {
+            const omission = syntax.items.omission(missing);
+            reports.report(Finding.unavailable(issueLINK10, syntax.span(name), omission.name, omission.reason));
+            return null;
+        }
         const related = owner === null ? null : syntax.span(bindings.nameNode(owner));
         reports.report(Finding.plain(issueFIELD04, syntax.span(name), related));
         return null;

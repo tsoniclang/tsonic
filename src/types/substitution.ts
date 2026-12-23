@@ -77,7 +77,8 @@ function mapped(cache: PairIndex, scope: uint32, type: TypeId): TypeId {
     return new Id<TypeRow>(row);
 }
 
-function children(shape: Type): TypeRange | null {
+// The types that a type is made of. The result of a function type is not one of them.
+export function children(shape: Type): TypeRange | null {
     if (is<Signature>(shape)) return shape.inputs;
     if (is<UnionType>(shape)) return shape.alternatives;
     if (is<Application>(shape)) return shape.actuals;

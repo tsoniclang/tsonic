@@ -12,13 +12,8 @@ function check(text, bytes = 100000) {
     return api.checkSource(project);
 }
 
-test("null is a missing project and omitting the argument is a caller error", () => {
-    const result = api.checkSource(null);
-    assert.deepEqual(result.issue, { code: "IN01", field: "project", instance: null, module: null, path: null });
-    assert.deepEqual([result.program, result.limit, result.diagnostics], [null, null, []]);
-    assert.throws(() => api.checkSource(), TypeError);
-    assert.throws(() => api.checkSource(undefined), TypeError);
-    assert.throws(() => api.checkSource({}), TypeError);
+test("a call without a project is a mistake of the caller", () => {
+    for (const wrong of [null, undefined, {}]) assert.throws(() => api.checkSource(wrong), TypeError);
 });
 
 test("the installed package returns a program and describes its modules and exports", () => {

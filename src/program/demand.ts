@@ -197,9 +197,9 @@ export class Demand {
         const header = headers.at(declaration);
         if (!is<CallableHeader>(header) || header.external === null) throw new Error("Missing contract of an external operation");
         const count = this.externals.count();
-        const id = this.externals.intern(declaration, header.external);
+        const id = this.externals.intern(declaration, headers.rules(header.external));
         if (this.externals.count() === count) return id;
-        const target = new Selected(declaration, null, noArguments, header, null);
+        const target = new Selected(declaration, declaredOwner(this.bindings, headers, declaration), noArguments, header, null);
         return this.promises.external(this.bindings, headers, target, reports) ? id : null;
     }
 

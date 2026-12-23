@@ -1,13 +1,13 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
-import { issueBIND01, issueLINK03, issueLINK04, issueLINK05 } from "../diagnostics/codes.js";
+import { issueBIND01, issueBODY05, issueLINK03, issueLINK04, issueLINK05, issueLINK10 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { is, move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { Link, ModuleList } from "../syntax/declaration.js";
-import { moduleExportList, moduleTypeExport, moduleTypeImport, typeOnlyLink } from "../syntax/declaration-roles.js";
+import { moduleExportList, moduleTypeExport, moduleTypeImport, namespaceLink, typeOnlyLink } from "../syntax/declaration-roles.js";
 import type { SyntaxFile } from "../syntax/file.js";
 import type { NameId, NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -15,7 +15,7 @@ import type { Closure, ModuleTarget } from "./closure.js";
 import { Components } from "./components.js";
 import { definitionName, nameId, spelling } from "./declaration.js";
 import type { Heads } from "./heads.js";
-import { DeclaredType, firstSource, NamedLink, Targets, type TypeTarget, type ValueBinding } from "./symbol.js";
+import { DeclaredType, firstSource, NamedLink, NamespaceValue, Targets, type TypeTarget, type ValueBinding } from "./symbol.js";
 
 class Edge implements ImplicitlyCopyable {
     readonly node: NodeId;
@@ -24,6 +24,7 @@ class Edge implements ImplicitlyCopyable {
     readonly source: ModuleTarget;
     readonly external: boolean;
     readonly typeOnly: boolean;
+    readonly whole: boolean;
     readonly key: NameId | null;
 
     constructor(syntax: Syntax, node: NodeId, source: ModuleTarget, external: boolean, typeOnly: boolean) {
@@ -37,7 +38,8 @@ class Edge implements ImplicitlyCopyable {
         this.source = source;
         this.external = external;
         this.typeOnly = typeOnly || link.role.same(typeOnlyLink);
-        this.key = source === null ? null
+        this.whole = link.role.same(namespaceLink);
+        this.key = this.whole || source === null ? null
             : syntax.file(source.position).findName(spelling(syntax, requested));
     }
 }
@@ -131,9 +133,15 @@ class Group {
 
 function missing(syntax: Syntax, heads: Heads, edge: Edge, source: Id<SyntaxFile>, reports: mut<Reports>): void {
     if (!syntax.file(source.position).parsed.complete()) return;
+    const name = spelling(syntax, edge.requested);
+    const left = syntax.items.left(syntax.file(source.position).parsed.unit().key(), name);
+    if (left !== null) {
+        reports.report(Finding.unavailable(issueLINK10, syntax.span(edge.requested), name, syntax.items.omission(left).reason));
+        return;
+    }
     const hidden = edge.key === null ? null : heads.definition(syntax, edge.key);
     const related = hidden === null ? null : syntax.span(definitionName(syntax, hidden));
-    reports.report(Finding.named(issueLINK03, syntax.span(edge.requested), spelling(syntax, edge.requested), related));
+    reports.report(Finding.named(issueLINK03, syntax.span(edge.requested), name, related));
 }
 
 function select(syntax: Syntax, heads: Heads, edge: Edge, available: Targets | null,
@@ -144,6 +152,10 @@ function select(syntax: Syntax, heads: Heads, edge: Edge, available: Targets | n
         missing(syntax, heads, edge, source, reports);
         return null;
     }
+    if (is<NamespaceValue>(available.value)) {
+        reports.report(Finding.expected(issueBODY05, syntax.span(edge.requested), syntax.span(available.value.site), "Callable"));
+        return null;
+    }
     if (edge.typeOnly && available.type === null) {
         const first = firstSource(available.value);
         const name = first === null ? null : definitionName(syntax, syntax.definition(first.position));
@@ -152,6 +164,12 @@ function select(syntax: Syntax, heads: Heads, edge: Edge, available: Targets | n
         return null;
     }
     return new NamedLink(source, available.type, edge.typeOnly ? null : available.value);
+}
+
+// A module has no export with the name behind `n.`. It can have a declaration that is not exported.
+export class MissingMember implements ImplicitlyCopyable {
+    readonly hidden: NodeId | null;
+    constructor(hidden: NodeId | null) { this.hidden = hidden; }
 }
 
 export class Links {
@@ -257,6 +275,7 @@ export class Links {
     private follow(syntax: Syntax, heads: Heads, edge: Edge, target: uint32 | null, reports: mut<Reports>): NamedLink | null {
         const source = edge.source;
         if (source === null) return null;
+        if (edge.whole) return new NamedLink(source, null, new NamespaceValue(edge.bound, source, edge.typeOnly));
         if (target !== null) {
             const group = rowAt(this.groups, target);
             if (group.failed()) return null;
@@ -282,6 +301,21 @@ export class Links {
     broken(name: NameId, external: boolean): boolean {
         const position = this.group(name, external);
         return position !== null && rowAt(this.groups, position).failed();
+    }
+
+    // The export behind `n.`. The answer is null if another place has the finding.
+    member(syntax: Syntax, heads: Heads, space: NamespaceValue, name: string): Targets | MissingMember | null {
+        const source = space.module;
+        const file = syntax.file(source.position);
+        const key = file.findName(name);
+        const position = key === null ? null : this.group(key, true);
+        if (position !== null && rowAt(this.groups, position).failed()) return null;
+        const found = position !== null ? rowAt(this.groups, position).answer
+            : key === null ? null : heads.direct(syntax, key, true);
+        if (found !== null && (found.type !== null || found.value !== null)) return found;
+        if (!file.parsed.complete()) return null;
+        const hidden = key === null ? null : heads.definition(syntax, key);
+        return new MissingMember(hidden === null ? null : definitionName(syntax, hidden));
     }
 
     type(heads: Heads, name: NameId): TypeTarget | null {

@@ -1,20 +1,9 @@
 // The interface of the compiler in this repository. `api` has its functions, also if a package with a backend offers them.
 import * as host from "@tsonic/host";
+import { describe, nameAll, state } from "../../bootstrap/statements.mjs";
 import { callAll } from "./emitted.mjs";
 
-function addContract(api, project, { instance, module, revision, text, operations }) {
-    api.addContract(project, instance, module, revision, text);
-    for (const row of operations) {
-        api.addOperation(project, row.start, row.mayFail ?? false, row.independent ?? false, row.reentrant ?? false);
-        for (const { normal = "None", failure = "None", retained = false, callback = "Never", condition, obligation = null } of row.parameters) {
-            api.addParameter(project, normal, failure, retained, callback);
-            if (condition !== undefined || obligation !== null) api.requireCondition(project, condition ?? "None", obligation);
-        }
-        if (row.obligation !== undefined) api.requireObligation(project, row.obligation);
-    }
-}
-
-export function build(api, { modules, roots, library, maps, limits }) {
+export function build(api, { modules, roots, library, maps, limits, libraries = [], statements = [] }) {
     const project = api.createProject(!library);
     api.limitSource(project, limits.modules, limits.bytes, limits.nodes, limits.diagnostics);
     api.limitAnalysis(project, limits.depth, limits.work, limits.instances);
@@ -22,10 +11,13 @@ export function build(api, { modules, roots, library, maps, limits }) {
     for (const row of modules) {
         api.addModule(project, row.instance, row.module, row.bytes);
         api.nameModule(project, row.logical, row.path);
-        if (row.contract !== null) addContract(api, project, row.contract);
     }
     for (const [instance, module] of roots) api.addRoot(project, instance, module);
     for (const [owner, specifier, [instance, module]] of maps) api.mapModule(project, owner, specifier, instance, module);
+    // The answer of a target comes after everything else.
+    for (const row of modules) if (row.named) nameAll(api, project, row.instance, row.module, row.said ?? row.text, row.named);
+    for (const row of libraries) describe(api, project, row);
+    state(api, project, statements);
     return project;
 }
 
@@ -35,8 +27,8 @@ export function outcomeOf(api, { program, issue, diagnostics, limit }) {
     if (program !== null) return { accepted: api.programEntries(program).map(entry => entry.name) };
     if (issue !== null) return { invalid: { ...issue } };
     if (limit !== null) return { limited: { dimension: limit.dimension, used: limit.used, requested: String(limit.requested) } };
-    return { refused: diagnostics.map(({ code, site, related, expected, actual, spelling, production }) =>
-        ({ code, ...place(site), related: related.map(place), expected, actual, spelling, production })) };
+    return { refused: diagnostics.map(({ code, site, related, expected, actual, spelling, production, reason }) =>
+        ({ code, ...place(site), related: related.map(place), expected, actual, spelling, production, reason })) };
 }
 
 // `emit` belongs to a backend, or is null without one.

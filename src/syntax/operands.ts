@@ -10,7 +10,7 @@ import { type Terminal, tokenArrow, tokenColon, tokenComma, tokenFloat, tokenGre
 import type { Reports } from "../diagnostics/reports.js";
 import { type mut, type uint32 } from "../platform/core.js";
 import { Children, type Completions } from "./events.js";
-import { binding, failure, unsupported, keyword, reserved, word } from "./grammar.js";
+import { binding, failure, unsupported, keyword, readPointedName, reserved, word } from "./grammar.js";
 import type { Scanner } from "./scan.js";
 import { arrayTarget } from "./lookahead.js";
 import { readArray, readResult, readType, readTypeArgument } from "./types.js";
@@ -101,10 +101,11 @@ export function construction(scanner: mut<Scanner>, events: mut<Completions>, de
         return scanner.scan(reports);
     }
     if (!word(scanner.kind()) || reserved(scanner)) return failure(scanner, reports, "BindingName", "Expression");
-    const name = scanner.span();
-    if (!reports.admitNodes(chargeExpression, 2, name)) return false;
-    events.text(constructorNameRole, name, scanner.decodedName());
-    if (!scanner.scan(reports)) return false;
+    if (!reports.admitNodes(chargeExpression, 2, scanner.span())) return false;
+    const target = readPointedName(scanner, reports, "Expression");
+    if (target === null) return false;
+    const name = target.span;
+    events.text(constructorNameRole, name, target.text);
     let end = name.end();
     if (scanner.kind().same(tokenLess)) {
         const closer = typeArguments(scanner, events, depth + 1, reports);

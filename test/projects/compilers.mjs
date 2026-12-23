@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { frontend } from "../../bootstrap/project.mjs";
 import { limits } from "../cases/read.mjs";
-import { contractOf, providersFor } from "./providers.mjs";
+import { namesOf, providersFor } from "./providers.mjs";
 
 const host = "@tsonic/host";
 const evidence = { artifact: "platform", dependencyClosure: "platform", importOnlyRun: process.version, inert: true, profile: "Node" };
@@ -39,7 +39,7 @@ async function platform(backend) {
 }
 
 function moduleOf(instance, module, bytes, external) {
-    return { instance, module, logical: module, path: module, bytes, contract: external ? contractOf(instance, external) : null };
+    return { instance, module, logical: module, path: module, bytes, ...external && namesOf(external) };
 }
 
 // `seed` is for 0.2.0, which needs declarations of the names that the language has now.

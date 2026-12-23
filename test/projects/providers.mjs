@@ -1,14 +1,14 @@
-// Contracts and providers as their JSON files have them, in the form of a project.
+// Named functions and providers as the files of 0.2.0 have them, in the form of a project.
+import { namedOf } from "../../bootstrap/statements.mjs";
 
-export function contractOf(instance, { source, revision, text, operations }) {
-    return {
-        instance, module: source, revision, text,
-        operations: operations.map(({ start, failure, affinity, reentrant, obligation, parameters }) => ({
-            start, mayFail: failure === "MayFail", independent: affinity === "Independent", reentrant, obligation: obligation ?? undefined,
-            parameters: parameters.map(row => ({ normal: row.normalWrite, failure: row.failureWrite, retained: row.retained,
-                callback: row.callback, condition: row.condition, obligation: row.obligation })),
-        })),
-    };
+// The fields of a module whose functions have no body: their names with facts, and the text for which these were written.
+export function namesOf({ source, text, operations }) {
+    const rows = operations.map(({ start, failure, affinity, reentrant, obligation, parameters }) => ({
+        start, mayFail: failure === "MayFail", independent: affinity === "Independent", reentrant, obligation,
+        parameters: parameters.map(row => ({ normal: row.normalWrite, failure: row.failureWrite, retained: row.retained,
+            callback: row.callback, condition: row.condition, obligation: row.obligation })),
+    }));
+    return { said: text, named: namedOf(source + "#", text, rows) };
 }
 
 export function providerOf({ source, start, revision, specifier, symbol, convention, evidence }) {

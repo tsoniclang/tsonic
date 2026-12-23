@@ -1,3 +1,4 @@
+import { textOf as libraryText } from "../../bootstrap/statements.mjs";
 import { readdir, readFile } from "node:fs/promises";
 import { excerpt, positioned, textOf } from "./text.mjs";
 
@@ -10,16 +11,17 @@ export const limits = {
 };
 
 const kinds = ["accepted", "refused", "limited", "invalid"];
-const fields = new Set([...kinds, "name", "source", "modules", "roots", "library", "maps", "limits", "cuts", "calls"]);
-const details = new Set(["code", "module", "at", "start", "end", "related", "expected", "actual", "spelling", "production"]);
+const fields = new Set([...kinds, "name", "source", "modules", "roots", "library", "maps", "limits", "cuts", "calls",
+    "libraries", "statements"]);
+const details = new Set(["code", "module", "at", "start", "end", "related", "expected", "actual", "spelling", "production", "reason"]);
 
 function complain(name, text) { throw new Error(name + ": " + text); }
 
-function moduleOf({ instance, module, logical = module, path = logical, text, bytes, contract }) {
+function moduleOf({ instance, module, logical = module, path = logical, text, bytes, named, said }) {
     const source = text === undefined ? null : textOf(text);
     return {
         instance, module, logical, path, text: source, bytes: source === null ? Buffer.from(bytes, "base64") : Buffer.from(source),
-        contract: contract === undefined ? null : { ...contract, text: contract.text === undefined ? source : textOf(contract.text) },
+        ...named !== undefined && { named, said: said === undefined ? source : textOf(said) },
     };
 }
 
@@ -35,13 +37,14 @@ export function projectOf(content) {
         : [moduleOf({ instance: "app", module: "entry", logical: "entry.ts", path: "src/entry.ts", text: content.source })];
     return {
         modules, roots: content.roots ?? [["app", "entry"]], library: content.library ?? false, maps: content.maps ?? [],
-        limits: { ...limits, ...content.limits },
+        limits: { ...limits, ...content.limits }, statements: content.statements ?? [],
+        libraries: (content.libraries ?? []).map(row => ({ ...row, text: libraryText(row.items ?? []) })),
     };
 }
 
 function checkPlace(name, project, place) {
     const [instance, module] = place.module ?? project.roots[0];
-    const text = project.modules.find(row => row.instance === instance && row.module === module)?.text;
+    const text = [...project.modules, ...project.libraries].find(row => row.instance === instance && row.module === module)?.text;
     if (typeof text !== "string") complain(name, "a place in a module without text");
     if (excerpt(text, place.start, place.end) !== place.at) complain(name, "wrong text at " + place.start);
 }

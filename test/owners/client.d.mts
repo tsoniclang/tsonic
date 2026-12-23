@@ -8,6 +8,7 @@ export * from "./headers.mjs";
 export * from "./providers.mjs";
 type uint32 = number;
 type int32 = number;
+type float64 = number;
 type ByteWidth = bigint;
 type InputBytes = Uint8Array;
 type owned<T> = T;
@@ -17,7 +18,9 @@ type Compare = (a: number, b: number) => number;
 export type Activity = { readonly owner: "Activity" };
 export type Budget = { readonly owner: "Budget" };
 export type DiagnosticCode = { readonly owner: "DiagnosticCode" };
-export type ExternalRules = { readonly owner: "ExternalRules" };
+export class Items {
+    private readonly brand: void; constructor();
+}
 export type LoanPath = { readonly owner: "LoanPath" };
 export type PassingMode = { readonly owner: "PassingMode" };
 export type ResultBindingId = { readonly owner: "ResultBindingId" };
@@ -25,6 +28,36 @@ export type ValueRequirements = { readonly owner: "ValueRequirements" };
 
 export class SourceProject {
     private constructor(); private readonly brand: void;
+    readonly input: ProjectInput;
+    finish(this: mut<SourceProject>): Progress | null;
+}
+export class ProjectInput {
+    private constructor(); private readonly brand: void;
+}
+export class Progress {
+    private constructor(); private readonly brand: void;
+    readonly reports: Reports | null;
+    readonly collection: Collection;
+}
+export class Collection {
+    private constructor(); private readonly brand: void;
+    readonly admitted: Admitted;
+    readonly discovery: Discovery;
+}
+export class Discovery {
+    private constructor(); private readonly brand: void;
+    close(this: mut<Discovery>, catalog: Catalog, paths: ModulePaths, closure: mut<Closure>, items: owned<Items>, reports: mut<Reports>): Syntax | null;
+}
+export class ModuleIds {
+    private constructor(); private readonly brand: void;
+    count(): uint32;
+    at(position: uint32): ModuleId;
+}
+export class Catalog {
+    private constructor(); private readonly brand: void;
+    count(): uint32;
+    key(id: ModuleId): ModuleKey;
+    unit(id: owned<ModuleId>): borrow<UnitSource>;
 }
 export class SourceLimits {
     constructor(modules: uint32, bytes: uint32, nodes: uint32, diagnostics: uint32);
@@ -120,14 +153,13 @@ export class Check {
     static invalid(issue: InputIssue): Check;
     static limited(issue: LimitIssue): Check;
 }
-export class AdmittedProject {
-    private constructor(); private readonly brand: void;
-    limits(): ProjectLimits;
-    rootCount(): uint32;
-    count(): uint32;
-    keyAt(position: uint32): ModuleKey;
-    unit(id: owned<ModuleId>): borrow<UnitSource>;
-    rootAt(index: uint32): ModuleKey;
+export class Admitted {
+    private readonly brand: void; constructor();
+    admit(this: mut<Admitted>, input: ProjectInput, last: boolean, problems: mut<Problems>, reports: mut<Reports>): boolean;
+    take(this: mut<Admitted>): Items;
+    readonly catalog: Catalog;
+    readonly paths: ModulePaths;
+    readonly roots: ModuleIds;
 }
 export class ArithmeticPolicy {
     private constructor(); private readonly brand: void;
@@ -174,7 +206,6 @@ export class Charge {
 }
 export class Closure {
     private readonly brand: void; constructor();
-    discover(this: mut<Closure>, input: owned<AdmittedProject>, roots: Uint32Vector, paths: ModulePaths, positions: mut<Uint32Vector>, reports: mut<Reports>): Syntax | null;
 }
 export class Components {
     private readonly brand: void; constructor(syntax: Syntax, closure: Closure);
@@ -228,7 +259,6 @@ export class ModuleId {
 }
 export class ModulePaths {
     private constructor(); private readonly brand: void;
-    static create(input: AdmittedProject, issues: mut<Problems>): ModulePaths | null;
 }
 export class NameId {
     private constructor(); private readonly brand: void;
@@ -292,10 +322,10 @@ export class ParsedFile {
 }
 export class Problems {
     private readonly brand: void; constructor();
-    takeWork(this: owned<Problems>): Counter;
     issue(this: owned<Problems>): Stop;
     stopped(): boolean;
-    admitModules(this: mut<Problems>, limits: ProjectLimits, count: uint32): boolean;
+    begin(this: mut<Problems>, limits: ProjectLimits): void;
+    admitModules(this: mut<Problems>, count: uint32): boolean;
     admitBytes(this: mut<Problems>, key: ModuleKey, count: ByteWidth): uint32 | null;
     capacity(this: mut<Problems>, key: ModuleKey, count: uint32): null;
     remainingBytes(): uint32;
@@ -368,7 +398,7 @@ export class Substitutions {
     project(this: mut<Substitutions>, types: mut<Types>, environment: Environment, template: TypeId, reports: mut<Reports>, site: Span): TypeId | null;
 }
 export class Syntax {
-    private readonly brand: void; constructor(sources: owned<List<ParsedFile>>);
+    private readonly brand: void; constructor(sources: owned<List<ParsedFile>>, items: owned<Items>);
     definition(position: uint32): NodeId;
     child(node: NodeId, position: uint32): NodeId;
     spelling(node: NodeId): string;
@@ -471,7 +501,7 @@ export class Uint32Vector {
     clear(this: mut<Uint32Vector>): void;
 }
 export class UnitSource {
-    private readonly brand: void; constructor(id: ModuleId, key: ModuleKey, logicalPath: string, diagnosticPath: string, text: SourceText, contracts: owned<List<ExternalRules> | null>);
+    private readonly brand: void; constructor(id: ModuleId, key: ModuleKey, logicalPath: string, diagnosticPath: string, text: SourceText, references: null);
     text(): SourceText;
     id(): ModuleId;
     key(): ModuleKey;
@@ -494,12 +524,24 @@ export function addModule(project: mut<SourceProject>, instance: string, module:
 export function nameModule(project: mut<SourceProject>, logical: string, diagnostic: string): void;
 export function addRoot(project: mut<SourceProject>, instance: string, module: string): void;
 export function mapModule(project: mut<SourceProject>, owner: string, specifier: string, instance: string, module: string): void;
-export function addContract(project: mut<SourceProject>, instance: string, module: string, revision: string, text: string): void;
-export function addOperation(project: mut<SourceProject>, start: uint32, mayFail: boolean, independent: boolean, reentrant: boolean): void;
-export function addParameter(project: mut<SourceProject>, normal: string, failure: string, retained: boolean, callback: string): void;
-export function requireCondition(project: mut<SourceProject>, condition: string, obligation: string | null): void;
-export function requireObligation(project: mut<SourceProject>, obligation: string): void;
-export function admit(project: SourceProject, problems: mut<Problems>): AdmittedProject | null;
+export function describeModule(project: mut<SourceProject>, instance: string, module: string, native: string, content: string): void;
+export function declareItem(project: mut<SourceProject>, id: string, name: string, native: string, text: string): void;
+export function referTo(project: mut<SourceProject>, name: string, id: string): void;
+export function passOn(project: mut<SourceProject>, name: string, id: string): void;
+export function omitItem(project: mut<SourceProject>, id: string, owner: string | null, name: string, count: uint32 | null, reason: string): void;
+export function omittedInput(project: mut<SourceProject>, id: string, position: uint32, type: string): void;
+export function omittedKind(project: mut<SourceProject>, id: string, position: uint32, name: string): void;
+export function nameItems(project: mut<SourceProject>, instance: string, module: string, text: string): void;
+export function nameItem(project: mut<SourceProject>, name: string, id: string): void;
+export function stateFact(project: mut<SourceProject>, id: string, subject: string, position: uint32, fact: string, value: string): void;
+export function stateWrites(project: mut<SourceProject>, id: string, subject: string, position: uint32, success: string, error: string): void;
+export function stateCalls(project: mut<SourceProject>, id: string, position: uint32, during: boolean, later: boolean, repeated: boolean, foreign: boolean, overlapping: boolean): void;
+export function stateRequires(project: mut<SourceProject>, id: string, subject: string, position: uint32, condition: string, text: string | null): void;
+export function stateThread(project: mut<SourceProject>, id: string, place: string, position: uint32): void;
+export function stateText(project: mut<SourceProject>, id: string, position: uint32, value: string): void;
+export function stateNumber(project: mut<SourceProject>, id: string, position: uint32, value: float64): void;
+export function stateTruth(project: mut<SourceProject>, id: string, position: uint32, value: boolean): void;
+export function admitLimits(input: ProjectInput, problems: mut<Problems>): ProjectLimits | null;
 export function bindProject(syntax: owned<Syntax>, closure: Closure, reports: mut<Reports>): Bindings | null;
 export function comparison(operator: NumericOperator): boolean;
 export function decodeSource(bytes: InputBytes, byteLimit: uint32): Choice<SourceText, boolean>;
@@ -520,7 +562,6 @@ export class NumericConversion {
 export function conversionFails(conversion: NumericConversion, operand: NumericBits | null): boolean;
 export function policy(operator: NumericOperator, domain: NumericDomain, checked: boolean): ArithmeticPolicy;
 export function readLiteral(value: mut<Literal>, source: SourceText, span: Span): boolean;
-export function selectRoots(input: AdmittedProject, issues: mut<Problems>): Uint32Vector | null;
 export function shift(operator: NumericOperator): boolean;
 export function tokenName(token: Terminal): TokenKind;
 export function typeName(kind: Kind): TypeKind;

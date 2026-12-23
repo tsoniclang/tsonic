@@ -14,8 +14,7 @@ import type { Headers } from "../signatures/completed.js";
 import { CallableHeader } from "../signatures/publication.js";
 import type { ModuleKey } from "../source/project.js";
 import { Span } from "../source/span.js";
-import { routineExternalFunction } from "../syntax/declaration-roles.js";
-import { Routine } from "../syntax/declaration.js";
+import { externalOperation, Routine } from "../syntax/declaration.js";
 import type { SyntaxFile } from "../syntax/file.js";
 import type { NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -42,7 +41,7 @@ function signature(bindings: Bindings, headers: Headers, id: DeclarationId, repo
     const data = syntax.production(node);
     const header = headers.at(id);
     if (!is<Routine>(data) || !is<CallableHeader>(header)) throw new Error("Missing main signature");
-    if (data.modifiers.role.same(routineExternalFunction)) {
+    if (externalOperation(data)) {
         reports.report(Finding.plain(issueENTRY01, syntax.span(bindings.nameNode(id)), null));
         return null;
     }

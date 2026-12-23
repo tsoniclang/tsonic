@@ -1,5 +1,5 @@
 import {
-    Counter, ModuleId, ModuleKey, type ParsedFile, Reports, Syntax, UnitSource, appendRow,
+    Counter, Items, ModuleId, ModuleKey, type ParsedFile, Reports, Syntax, UnitSource, appendRow,
     budgetWork, createList, decodeSource, leftValue,
 } from "../owners/client.mjs";
 import { limitsOf } from "./project.ts";
@@ -17,5 +17,5 @@ export function reportsFor(unit: UnitSource, nodes = 0xffff_ffff, diagnostics = 
 export function syntaxFor(...files: ParsedFile[]): Syntax {
     const sources = createList<ParsedFile>();
     for (const file of files) appendRow(sources, file);
-    return new Syntax(sources);
+    return new Syntax(sources, new Items());
 }

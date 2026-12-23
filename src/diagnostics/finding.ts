@@ -4,7 +4,7 @@ import { rowAt, rowCount, type List } from "../platform/list.js";
 import type { EvaluationFault, Production, TokenKind } from "../platform/vocabulary.js";
 import type { Span } from "../source/span.js";
 import { issueBIND05, issueCONST04, issueSYN06 } from "./codes.js";
-import { Decorator, Difference, Wanted, ExpectedName, FaultReport, Reference, Unsupported, diagnosticCode,
+import { Decorator, Difference, Wanted, ExpectedName, FaultReport, Reference, Unavailable, Unsupported, diagnosticCode,
     type Actual, type Code, type Detail, type DiagnosticCode, type Expected } from "./detail.js";
 
 class RelatedTrail {
@@ -53,6 +53,10 @@ export class Finding {
 
     static plain(code: DiagnosticCode, span: Span, related: Span | null): Finding {
         return new Finding(span, code, related);
+    }
+
+    static unavailable(code: Code<Unavailable>, span: Span, spelling: string, reason: string | null): Finding {
+        return new Finding(span, new Unavailable(code.diagnostic, spelling, reason), null);
     }
 
     static named(code: Code<Reference>, span: Span, spelling: string, related: Span | null): Finding {

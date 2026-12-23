@@ -1,15 +1,16 @@
+import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Table } from "../base/table.js";
 import type { ExternalId, ExternalKey, InstanceId, InstanceKey } from "../core/key.js";
 import { chargePublication } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Bindings } from "../names/scopes.js";
-import { type borrow, Error, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, Error, is, move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
 import type { Span } from "../source/span.js";
 import { Constructor } from "../syntax/declaration.js";
-import { PassingMode, type TypeId } from "../types/type-rows.js";
+import { PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { OriginPromise } from "../verify/evidence.js";
 import type { Selected } from "../typing/targets.js";
 import { Loans } from "./loans.js";
@@ -78,6 +79,7 @@ export class Promises {
     private externals: Table<ExternalKey, List<OriginPromise>>;
     // The same for each function type.
     private callables: List<List<OriginPromise>>;
+    private signatures: IdList<TypeRow>;
     private positions: PairIndex;
     private methods: PairIndex;
     // The same for each position of an interface.
@@ -88,6 +90,7 @@ export class Promises {
         this.rows = new Table<InstanceKey, List<OriginPromise>>();
         this.externals = new Table<ExternalKey, List<OriginPromise>>();
         this.callables = createList<List<OriginPromise>>();
+        this.signatures = new IdList<TypeRow>();
         this.positions = new PairIndex();
         this.methods = new PairIndex();
         this.slots = new PairIndex();
@@ -105,6 +108,13 @@ export class Promises {
             if (!this.loans.include(bindings, headers, input, site, reports)) return null;
         }
         return contract.project(headers, this.loans, site, reports);
+    }
+
+    private keep(this: mut<Promises>, signature: TypeId, promises: owned<List<OriginPromise>>): uint32 {
+        const position = rowCount(this.callables);
+        appendRow(this.callables, move(promises));
+        this.signatures.append(signature);
+        return position;
     }
 
     // The owned result of a zero-input request has no caller origin.
@@ -137,8 +147,8 @@ export class Promises {
         const site = bindings.syntax().span(bindings.nameNode(target.declaration));
         const selected = this.project(bindings, headers, contractOf(bindings, headers, target), site, reports);
         if (selected === null) return false;
-        this.methods.insert(receiver.position, signature.position, rowCount(this.callables));
-        appendRow(this.callables, move(selected));
+        const row = this.keep(signature, move(selected));
+        this.methods.insert(receiver.position, signature.position, row);
         return true;
     }
 
@@ -148,9 +158,15 @@ export class Promises {
         const site = bindings.syntax().span(bindings.nameNode(target.declaration));
         const selected = this.project(bindings, headers, contractOf(bindings, headers, target), site, reports);
         if (selected === null) return false;
-        this.slots.insert(receiver.position, position, rowCount(this.callables));
-        appendRow(this.callables, move(selected));
+        const row = this.keep(target.header.signature, move(selected));
+        this.slots.insert(receiver.position, position, row);
         return true;
+    }
+
+    signatureOfSlot(seen: TypeId, position: uint32): TypeId {
+        const row = this.slots.lookup(seen.position, position);
+        if (row === null) throw new Error("Missing contract of an interface");
+        return this.signatures.at(row);
     }
 
     ofSlot(seen: TypeId, position: uint32): borrow<List<OriginPromise>, this> {
@@ -174,8 +190,8 @@ export class Promises {
         const contract = new Contract(type, null, types.resultType(type));
         const selected = this.project(bindings, headers, contract, site, reports);
         if (selected === null) return false;
-        this.positions.insert(type.position, 0, rowCount(this.callables));
-        appendRow(this.callables, move(selected));
+        const row = this.keep(type, move(selected));
+        this.positions.insert(type.position, 0, row);
         return true;
     }
 

@@ -1,0 +1,207 @@
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
+import { OrderedPositions } from "../base/order.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
+import { issueLINK01, issueLINK07, issueLINK09 } from "../diagnostics/codes.js";
+import { chargeResolution } from "../diagnostics/dimensions.js";
+import { Finding } from "../diagnostics/finding.js";
+import type { Reports } from "../diagnostics/reports.js";
+import { is, move, Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { appendRow, createList, exchangeRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
+import type { Catalog } from "../source/catalog.js";
+import type { Items } from "../source/items.js";
+import { type ModuleId, ModuleKey } from "../source/project.js";
+import type { Span } from "../source/span.js";
+import { parseModule } from "../syntax/declarations.js";
+import type { ParsedFile, SyntaxFile } from "../syntax/file.js";
+import { Syntax } from "../syntax/tree.js";
+import type { Closure, ModuleTarget } from "./closure.js";
+import { Address, type AddressId, type ModulePaths } from "./paths.js";
+import { relative, sourcePath, validPackagePath } from "./relative.js";
+
+// The text of an import has an address, leads to a module that a description names, or has a finding (null).
+export type Request = AddressId | ModuleId | null;
+
+// What is reached from the roots so far. It can go on whenever the caller has added modules. A file is parsed once.
+export class Discovery {
+    private roots: IdList<ModuleKey>;
+    private modules: IdList<ModuleKey>;
+    // For each module of the catalog one more than its position in `modules`, or zero.
+    private visits: Uint32Vector;
+    private files: List<ParsedFile>;
+    private edges: List<List<Request>>;
+    // For each address one if an import has asked for it.
+    private asked: Uint32Vector;
+    private waiting: IdList<Address>;
+
+    constructor() {
+        this.roots = new IdList<ModuleKey>();
+        this.modules = new IdList<ModuleKey>();
+        this.visits = new Uint32Vector(0xffff_ffff);
+        this.files = createList<ParsedFile>();
+        this.edges = createList<List<Request>>();
+        this.asked = new Uint32Vector(0xffff_ffff);
+        this.waiting = new IdList<Address>();
+    }
+
+    fileCount(): uint32 { return rowCount(this.files); }
+    file(position: owned<uint32>): borrow<ParsedFile, this> { return rowAt(this.files, position); }
+    request(file: uint32, slot: uint32): Request { return rowAt(rowAt(this.edges, file), slot); }
+    waitingCount(): uint32 { return this.waiting.count(); }
+    waitingAt(position: uint32): AddressId { return this.waiting.at(position); }
+
+    begin(this: mut<Discovery>, id: ModuleId): void {
+        this.roots.append(id);
+        this.reach(id);
+    }
+
+    // A described module is read also if only another description leads to it.
+    describe(this: mut<Discovery>, id: ModuleId): void { this.reach(id); }
+
+    private reach(this: mut<Discovery>, id: ModuleId): void {
+        while (this.visits.count() <= id.position) this.visits.append(0);
+        if (this.visits.at(id.position) !== 0) return;
+        this.modules.append(id);
+        this.visits.replace(id.position, this.modules.count());
+    }
+
+    // False if a limit is reached.
+    advance(this: mut<Discovery>, catalog: mut<Catalog>, paths: mut<ModulePaths>, reports: mut<Reports>): boolean {
+        if (reports.stopped()) return false;
+        this.retry(paths);
+        for (let position = rowCount(this.files); position < this.modules.count(); position += 1) {
+            const file = parseModule(catalog.take(this.modules.at(position)), reports);
+            if (file === null) return false;
+            const row = this.requests(file, paths, reports);
+            if (row === null) return false;
+            appendRow(this.files, move(file));
+            appendRow(this.edges, move(row));
+        }
+        return true;
+    }
+
+    private retry(this: mut<Discovery>, paths: ModulePaths): void {
+        let left = new IdList<Address>();
+        for (let position: uint32 = 0; position < this.waiting.count(); position += 1) {
+            const id = this.waiting.at(position);
+            const destination = paths.destination(id);
+            if (destination !== null) this.reach(destination);
+            else if (!paths.answered(id)) left.append(id);
+        }
+        this.waiting = move(left);
+    }
+
+    private requests(this: mut<Discovery>, file: ParsedFile, paths: mut<ModulePaths>, reports: mut<Reports>): List<Request> | null {
+        let row = createList<Request>();
+        for (let slot: uint32 = 0; slot < file.pathCount(); slot += 1) {
+            const site = file.pathSpan(slot);
+            if (!reports.admitWork(chargeResolution, 1, site)) return null;
+            const known = file.unit().reference(slot);
+            if (known !== null) {
+                appendRow<Request>(row, known);
+                continue;
+            }
+            const text = file.pathText(slot);
+            const address = addressed(file, text, site, reports);
+            if (reports.stopped()) return null;
+            if (address === null) {
+                appendRow<Request>(row, null);
+                continue;
+            }
+            const id = paths.address(address);
+            appendRow<Request>(row, id);
+            this.ask(id, paths);
+        }
+        return move(row);
+    }
+
+    private ask(this: mut<Discovery>, id: AddressId, paths: ModulePaths): void {
+        while (this.asked.count() <= id.position) this.asked.append(0);
+        if (this.asked.at(id.position) !== 0) return;
+        this.asked.replace(id.position, 1);
+        const destination = paths.destination(id);
+        if (destination !== null) this.reach(destination);
+        else if (!paths.answered(id)) this.waiting.append(id);
+    }
+
+    // Puts the files in the order of their keys and gives each root and each import its file.
+    close(this: mut<Discovery>, catalog: Catalog, paths: ModulePaths, closure: mut<Closure>, items: owned<Items>,
+        reports: mut<Reports>): Syntax | null {
+        const count = rowCount(this.files);
+        if (count !== this.modules.count()) throw new Error("Unfinished discovery");
+        const open = !reports.hasErrors();
+        const order = new OrderedPositions(count, (first, second) =>
+            catalog.key(this.modules.at(first)).compare(catalog.key(this.modules.at(second))));
+        let ranks = new Uint32Vector(count);
+        for (let position: uint32 = 0; position < count; position += 1) ranks.append(0);
+        for (let position: uint32 = 0; position < count; position += 1) ranks.replace(order.at(position), position);
+        for (let position: uint32 = 0; position < count; position += 1) {
+            const from = order.at(position);
+            let row = createList<ModuleTarget>();
+            for (let slot: uint32 = 0; slot < rowCount(rowAt(this.edges, from)); slot += 1) {
+                const target = this.target(from, slot, paths, open, reports);
+                if (target === null) appendRow<ModuleTarget>(row, null);
+                else if (this.allowed(from, slot, target, catalog, reports)) {
+                    appendRow<ModuleTarget>(row, new Id<SyntaxFile>(ranks.at(this.visits.at(target.position) - 1)));
+                } else appendRow<ModuleTarget>(row, null);
+                if (reports.stopped()) return null;
+            }
+            closure.add(move(row));
+        }
+        for (let index: uint32 = 0; index < this.roots.count(); index += 1) {
+            closure.roots.append(ranks.at(this.visits.at(this.roots.at(index).position) - 1));
+        }
+        return new Syntax(ordered(this.files, order), move(items));
+    }
+
+    // `open`: an import that nobody has answered is a finding.
+    private target(from: uint32, slot: uint32, paths: ModulePaths, open: boolean,
+        reports: mut<Reports>): ModuleId | null {
+        const request = this.request(from, slot);
+        if (request === null) return null;
+        if (is<Id<ModuleKey>>(request)) return request;
+        const destination = paths.destination(request);
+        if (destination !== null) return destination;
+        const file: borrow<ParsedFile> = rowAt(this.files, from);
+        if (open || paths.answered(request)) {
+            reports.report(paths.finding(request, file.pathSpan(slot), file.pathText(slot)));
+        }
+        return null;
+    }
+
+    // A module for one target is used only by such modules.
+    private allowed(from: uint32, slot: uint32, target: ModuleId, catalog: Catalog, reports: mut<Reports>): boolean {
+        if (!catalog.restricted(target) || catalog.restricted(this.modules.at(from))) return true;
+        const file: borrow<ParsedFile> = rowAt(this.files, from);
+        reports.report(Finding.named(issueLINK09, file.pathSpan(slot), file.pathText(slot), null));
+        return false;
+    }
+}
+
+function addressed(file: ParsedFile, text: string, site: Span, reports: mut<Reports>): Address | null {
+    const unit = file.unit();
+    const owner = unit.key().instance;
+    if (relative(text)) {
+        const path = sourcePath(unit.logicalPath(), text);
+        if (path !== null) return new Address(owner, path, false);
+        reports.report(Finding.named(issueLINK01, site, text, null));
+        return null;
+    }
+    if (validPackagePath(text)) return new Address(owner, text, true);
+    reports.report(Finding.unavailable(issueLINK07, site, text, null));
+    return null;
+}
+
+// Takes the files out of the list.
+function ordered(files: mut<List<ParsedFile>>, order: OrderedPositions): List<ParsedFile> {
+    const count = rowCount(files);
+    let held = createList<ParsedFile | null>();
+    while (rowCount(files) !== 0) appendRow<ParsedFile | null>(held, popRow(files));
+    let result = createList<ParsedFile>();
+    for (let position: uint32 = 0; position < count; position += 1) {
+        const file = exchangeRow<ParsedFile | null>(held, count - 1 - order.at(position), null);
+        if (file === null) throw new Error("Repeated file");
+        appendRow(result, move(file));
+    }
+    return move(result);
+}

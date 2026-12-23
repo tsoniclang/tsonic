@@ -564,7 +564,7 @@
             }
           ],
           "roots": [["app", "index"]],
-          "refused": [{ "code": "LINK01", "at": "\"./point.ts\"", "start": 25, "end": 37, "spelling": "./point.ts" }]
+          "accepted": true
         },
         {
           "name": "only-logical-package-inventory-can-4",
@@ -585,7 +585,7 @@
             }
           ],
           "roots": [["app", "index"]],
-          "refused": [{ "code": "LINK01", "at": "\"/point.js\"", "start": 25, "end": 36, "spelling": "/point.js" }]
+          "refused": [{ "code": "LINK07", "at": "\"/point.js\"", "start": 25, "end": 36, "spelling": "/point.js" }]
         },
         {
           "name": "only-logical-package-inventory-can-5",
@@ -606,7 +606,7 @@
             }
           ],
           "roots": [["app", "index"]],
-          "refused": [{ "code": "LINK01", "at": "\"absent\"", "start": 25, "end": 33, "spelling": "absent" }]
+          "refused": [{ "code": "LINK07", "at": "\"absent\"", "start": 25, "end": 33, "spelling": "absent" }]
         },
         {
           "name": "only-logical-package-inventory-can-6",
@@ -1014,7 +1014,7 @@
             }
           ],
           "maps": [["app", "library", ["library", "index"]]],
-          "refused": [{ "code": "LINK01", "at": "\"library/hidden\"", "start": 19, "end": 35 }]
+          "refused": [{ "code": "LINK07", "at": "\"library/hidden\"", "start": 19, "end": 35 }]
         }
       ]
     }

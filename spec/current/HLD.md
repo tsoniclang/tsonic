@@ -42,7 +42,7 @@ Imports go only to folders further up in this list. No cycles between files eith
 | --- | --- | --- |
 | platform | declarations of what the host supplies, and the source that belongs to them | - |
 | base | Id, Arena, Table, List use, text, exact numbers | data structure |
-| source | files, spans, line positions | - |
+| source | files, spans, line positions, the ids of functions without a body and what is stated about them | - |
 | diagnostics | Diagnostic union, collection, order, limits | area of the language |
 | syntax | tokens, scanner, trees, parser | grammar area |
 | names | modules, scopes, symbols, resolution | - |
@@ -56,7 +56,7 @@ Imports go only to folders further up in this list. No cycles between files eith
 | instances | core template -> closed core body | - |
 | evaluate | interpreter for verified closed core bodies | operation group |
 | program | the driver, the closed program, queries for tools | - |
-| project | input inventory, limits, external contracts | - |
+| project | input inventory, limits, collecting, the answers of a target | - |
 | public | rows of the result for a caller in JavaScript | kind of result |
 
 Beside `src`, in the same repository *(not built)*:
@@ -100,7 +100,7 @@ Sets without data (punctuation, operators, numeric domains) are not unions of em
 
 **Phases as types.** Lowering makes a `Body`. Verify makes a `Verified`, which owns a `Body` and the facts about it. Only a `Verified` can be evaluated, instantiated or published. Only verify can create one.
 
-**A library of a platform** *(not built)* is a module like every other one after collecting: text, one contract for each external operation, and a link for the backend. No stage asks where a module came from. A question that a stage has about a declaration has a place in the description, and a missing answer is either a careful value that only forbids more, or the declaration is left out with a reason. ([Descriptions](lld/14-descriptions.md))
+**A library of a platform** *(functions and constants are built, classes are not)* is a module like every other one after collecting: text, one contract for each external operation, and a link for the backend. No stage asks where a module came from. A question that a stage has about a declaration has a place in the description, and a missing answer is either a careful value that only forbids more, or the declaration is left out with a reason. ([Descriptions](lld/14-descriptions.md))
 
 **Names of the language** are in no module. A name is looked up in the file, then in the language, then in the ambient modules of the package *(ambient modules: not built)*. Syntax leads to a role of the language directly and not through a name.
 
@@ -255,7 +255,7 @@ It makes no ownership decision. Release, copy, move and borrow come from the pro
 ## 10. Rules for the code
 
 1. One concept per file, named after it. One feature per file in typing and lowering, one rule per file in verify.
-2. Functions up to about 60 lines and 5 inputs. Inputs that belong together become a class with a purpose. No class that collects "everything".
+2. Functions up to about 60 lines and 5 inputs. Only the functions of `index.ts` may have up to 8, because their callers can pass only texts, numbers and truth values. Inputs that belong together become a class with a purpose. No class that collects "everything".
 3. No mode flags that change what a function does. Different work is a different type or function.
 4. If a type can exclude a state, no runtime check for it. An internal `throw` needs a reason that the type system cannot express.
 5. Generic code where the same algorithm serves several types (Arena, Table, drivers). Interfaces where several implementations exist (Rule, Constants). Nowhere else.
@@ -285,7 +285,7 @@ The other differences:
 - References from another program are no longer detected (REF01 to REF04).
 - A class can implement a generic requirement whose result becomes nullable after substitution, for example `next(): T | null` with `T = int32`. The previous compiler reported IMPL02.
 - Moving a releasable arm out of a union keeps its value. The previous compiler lost it.
-- A copy of a project object with the same fields, such as `{ ...project }`, is the same input. The previous compiler reported IN01. `checkSource(null)` is still IN01, but a missing argument is an error of the caller. ([Interface](lld/11-interface.md))
+- A copy of a project object with the same fields, such as `{ ...project }`, is the same input. The previous compiler reported IN01. A missing argument is an error of the caller. ([Interface](lld/11-interface.md))
 - An input row or a key that is an object of another kind (IN03 `row`) cannot be written, because the functions of the interface take texts.
 - At the normal end of a block, FIELD01, FINISH02 and LOAN02 from cleanup point to the closing brace. A temporary that still needs finishing at the end of its expression points to the operation that filled it. For example, in `new Task();` the site is `new Task()`, and in `move(t);` it is `move(t)`. A named local has its entire declaration as the related site.
 - A hole on a failure edge still gives MOVE02 if the body has another ownership finding. If several owners need finishing on the same edge, each gives FINISH02. [Ownership and exits](lld/03-ownership.md) defines the order.
@@ -359,6 +359,6 @@ The reference is the released compiler `@tsonic/javascript` 0.2.0. Nothing in `s
 4. Generations 1, 2 and 3 of the self build are identical. Generation 0, which the released compiler makes, can differ ([self build](lld/10-self-build.md)).
 5. Time and memory of a build are measured and acceptable. Work that nobody needs is removed. The design is not changed for speed: no second path, no special case, and no copy of data without a clear owner.
 6. The architecture test passes: order of the folders, no cycles, size and inputs of functions, no strings or numbers as kinds, no import, local or private member without a use.
-7. Specification, guides, READMEs and examples describe this structure.
+7. Specification, guides, READMEs and examples describe this structure. A rule stands on one page of `spec/current`, and other pages and repositories refer to it. A test checks the links, and that names which are gone appear only in section 11 *(the second part is not built)*.
 8. Everything about libraries and targets is tested with an invented target and invented libraries, without a backend. So a rule for one library or one target cannot hide in the frontend. One of these cases has an installed library that imports another one *(not built)*.
 9. The forms of arrays, lists, slices, text and maps are measured against a program written by hand for the platform. This includes a loop over a map from which most entries were removed *(not built)*.

@@ -7,6 +7,7 @@ import { Error, is, move, type mut } from "../../src/platform/core.js";
 import { appendRow, createList } from "../../src/platform/list.js";
 import { unitLength } from "../../src/platform/strings.js";
 import { SourceText } from "../../src/platform/text.js";
+import { Items } from "../../src/source/items.js";
 import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from "../../src/source/limits.js";
 import { ModuleKey, SourcePaths, UnitSource } from "../../src/source/project.js";
 import { ModuleConstant } from "../../src/syntax/declaration.js";
@@ -28,7 +29,7 @@ function parsed(text: string, reports: mut<Reports>): Syntax {
     if (file === null || reports.hasErrors()) throw new Error("Invalid literal input");
     let sources = createList<ParsedFile>();
     appendRow(sources, move(file));
-    return new Syntax(move(sources));
+    return new Syntax(move(sources), new Items());
 }
 
 function destination(name: string, syntax: Syntax, types: mut<Types>, reports: mut<Reports>): TypeId | null {

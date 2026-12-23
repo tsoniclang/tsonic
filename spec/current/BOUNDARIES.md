@@ -7,21 +7,34 @@ meet its own calling convention, lifetime and cost requirements.
 
 ## Input
 
-The project supplies explicit binding packages alongside source. Import
-one by its resolved identity. A bare declaration, ambient namespace, symbol
-name, matching package basename, comment or type assertion grants **no**
-foreign authority. Multiple exports may alias one binding. Two overloads of
-the same name require separate contracts.
+A function without a body is known by an **id**. Its declaration says what its
+type is. **Statements** about the id say how it behaves. The author of a
+native file writes them beside the file, for the functions of this file
+only. For a library, the target makes them from the data of the platform,
+together with the text of the declarations. A bare declaration, a name, a
+comment or a type assertion states nothing. Two overloads are two ids.
 
-Each external operation needs:
+Declaration, careful values and statements become one contract for each
+operation:
 
 | Field | Requirement |
 | --- | --- |
-| Identity | Canonical package instance, module, declaration and exact overload, with a content revision tying the input to that declaration |
+| Identity | The id, for one declaration of one installed copy. For a file, the exact text for which the statements were written |
 | Signature | Type/static parameters and bounds, receiver, each parameter in order, ownership/access mode, result type and origin expressions |
 | Effects | Normal result, possible errors, writes, transfer point, retention and escape, reentry/callback sites, thread affinity, completion and suspension where applicable |
-| Trusted conditions | Safe for its full domain or explicitly unsafe with named preconditions on the appropriate inputs, result and exits. Missing information is not permission. |
+| Trusted conditions | Safe for its full domain or explicitly unsafe with named preconditions on the appropriate inputs, result and exits |
+| Allowed values | For an input that takes only certain texts, numbers or truth values: the list. The argument is a constant of it (EXTERNAL03) |
 | Provider selection | A separately supplied target implementation identity, supported concrete instances, exact native representation and calling requirements. This part is **not** a source type. |
+
+**What is not stated.** A fact without a statement has the most careful value:
+the operation can fail, an owned input is kept, a `mut` input is replaced. Where
+no value is careful enough, the declaration is refused (EXTERNAL02): this is so
+for the condition, the thread and the place of a loan.
+
+**What is left out.** A target names each part of a library that has no form
+here, with the reason. Its use is LINK10. This includes a call that could mean an
+overload that was left out, also if another one fits, because the choice would
+otherwise depend on what the target can express.
 
 Compile the contract against its actual signature. For example, a mutable
 return sourced solely from a read parameter, retaining a scoped callback
@@ -71,6 +84,11 @@ runtime closure, permission object, extra call, check or dynamic scope.
   construction, validation on every relevant path, or an actual external
   invariant. A false acknowledgement is an unsound implementation of that
   wrapper; the compiler cannot verify arbitrary native claims.
+- An operation without evidence that it is safe is an unsafe operation. Its
+  condition names the operation, the library and version, and what the author
+  vouches for, including what the library keeps and returns. A step without a
+  place in the source to acknowledge it, such as an automatic release, a
+  conversion or a step of a loop, cannot have a condition.
 - An API requiring a precondition of its **caller** must expose it in its
   contract. It cannot be stored in an unrestricted function type. Core
   source code uses the permission locally inside an audited safe wrapper or

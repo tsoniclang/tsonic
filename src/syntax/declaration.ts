@@ -1,5 +1,5 @@
-import { RoutineRole, ContractRole, ParameterRole, ModuleAction, LinkRole } from "./declaration-roles.js";
-import type { ImplicitlyCopyable } from "../platform/core.js";
+import { RoutineRole, ContractRole, ParameterRole, ModuleAction, LinkRole, routineRequirement } from "./declaration-roles.js";
+import { type ImplicitlyCopyable, is } from "../platform/core.js";
 import type { Child, Siblings } from "./children.js";
 import type { FunctionModifier } from "./modifier.js";
 
@@ -107,10 +107,10 @@ export class ModuleConstant implements ImplicitlyCopyable {
 export class Constructor implements ImplicitlyCopyable {
     readonly name: Child;
     readonly parameters: Siblings;
-    readonly body: Child;
+    readonly body: Child | null;
     readonly restricted: boolean;
 
-    constructor(name: Child, parameters: Siblings, body: Child, restricted: boolean) {
+    constructor(name: Child, parameters: Siblings, body: Child | null, restricted: boolean) {
         this.restricted = restricted;
         this.name = name;
         this.parameters = parameters;
@@ -184,6 +184,12 @@ export class Decorator implements ImplicitlyCopyable {
     constructor(name: Child) {
         this.name = name;
     }
+}
+
+// It has no body, and what it does is stated.
+export function externalOperation(data: Routine | Constructor): boolean {
+    if (is<Constructor>(data)) return data.body === null;
+    return data.body === null && !data.modifiers.role.same(routineRequirement);
 }
 
 export type Declaration = Routine | Contract | TypeAlias | ModuleConstant | Constructor | Field | Parameter

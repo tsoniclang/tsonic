@@ -1,18 +1,22 @@
-// Everything that JavaScript can call. A project is written from top to bottom: a function that adds to a module,
-// a contract, an operation or a parameter adds to the last one.
+// Everything that JavaScript can call. A project is written from top to bottom: a function that adds to a module or to a
+// description adds to the last one. A statement names its declaration by id, so its order does not matter.
 import { Diagnostics } from "./diagnostics/diagnostics.js";
 import { InputIssue } from "./diagnostics/input.js";
-import { is, move, type mut, type owned, type uint32 } from "./platform/core.js";
+import { type float64, is, move, type mut, type owned, type uint32 } from "./platform/core.js";
 import type { InputBytes } from "./platform/input.js";
-import { appendRow, type List, popRow } from "./platform/list.js";
+import { appendRow, type List } from "./platform/list.js";
 import { Program } from "./program/program.js";
 import { checkProject } from "./project/check.js";
-import { ContractOperation, ModuleContract, SourceProject } from "./project/input-data.js";
+import { itemMember, itemType, itemWhole } from "./source/items.js";
+import { DescribedInput, ItemInput, OmissionInput, OmittedRow, ReferenceInput, Refusal, StatementInput } from "./project/input-data.js";
+import { SourceProject } from "./project/project.js";
 import { Check } from "./public/check.js";
 import { type EntryRow, entryRows, type ModuleRow, moduleRows } from "./public/program.js";
+import { Wanted } from "./public/wanted.js";
 import { Route } from "./source/catalog.js";
+import { AllowedNumber, AllowedText, AllowedTruth, Calls, type Fact, factNamed, requiresNamed, Statement, type Subject,
+    containsNamed, subjectInput, subjectNamed, subjectWhole, threadNamed, writesNamed } from "./source/facts.js";
 import { AnalysisLimits, EvaluationLimits, SourceLimits } from "./source/limits.js";
-import { conditioned, parameterNamed } from "./source/parameter.js";
 import { ModuleKey, SourcePaths } from "./source/project.js";
 
 export function createProject(application: boolean): SourceProject {
@@ -20,66 +24,165 @@ export function createProject(application: boolean): SourceProject {
 }
 
 export function limitSource(project: mut<SourceProject>, modules: uint32, bytes: uint32, nodes: uint32, diagnostics: uint32): void {
-    project.limits.source = new SourceLimits(modules, bytes, nodes, diagnostics);
+    project.input.limit().source = new SourceLimits(modules, bytes, nodes, diagnostics);
 }
 
 export function limitAnalysis(project: mut<SourceProject>, depth: uint32, work: uint32, instances: uint32): void {
-    project.limits.analysis = new AnalysisLimits(depth, work, instances);
+    project.input.limit().analysis = new AnalysisLimits(depth, work, instances);
 }
 
 export function limitEvaluation(project: mut<SourceProject>, steps: uint32, frames: uint32, bytes: uint32): void {
-    project.limits.evaluation = new EvaluationLimits(steps, frames, bytes);
+    project.input.limit().evaluation = new EvaluationLimits(steps, frames, bytes);
 }
 
 // The bytes must not change before the project is checked.
 export function addModule(project: mut<SourceProject>, instance: string, module: string, bytes: owned<InputBytes>): void {
-    project.module(new ModuleKey(instance, module), move(bytes));
+    project.input.module(new ModuleKey(instance, module), move(bytes));
 }
 
 export function nameModule(project: mut<SourceProject>, logical: string, diagnostic: string): void {
-    let input = project.lastModule();
+    let input = project.input.lastModule();
     input.paths = new SourcePaths(logical, diagnostic);
 }
 
 export function addRoot(project: mut<SourceProject>, instance: string, module: string): void {
-    project.root(new ModuleKey(instance, module));
+    project.input.root(new ModuleKey(instance, module));
 }
 
 // In the package `owner` the specifier means this module.
 export function mapModule(project: mut<SourceProject>, owner: string, specifier: string, instance: string, module: string): void {
-    project.mapping(new Route(owner, specifier, new ModuleKey(instance, module)));
+    project.input.mapping(new Route(owner, specifier, new ModuleKey(instance, module)));
 }
 
-export function addContract(project: mut<SourceProject>, instance: string, module: string, revision: string, text: string): void {
-    let input = project.lastModule();
-    input.contract = new ModuleContract(new ModuleKey(instance, module), revision, text);
+// The module exists for this target only.
+export function restrictModule(project: mut<SourceProject>, instance: string, module: string): void {
+    project.input.restrict(new ModuleKey(instance, module));
 }
 
-export function addOperation(project: mut<SourceProject>, start: uint32, mayFail: boolean, independent: boolean,
-    reentrant: boolean): void {
-    let contract = project.lastContract();
-    appendRow(contract.operations, new ContractOperation(start, mayFail, independent, reentrant));
+// The modules that are missing. The caller adds or refuses each of them and asks again.
+export function wantedModules(project: mut<SourceProject>): Wanted { return new Wanted(project.wanted()); }
+
+// Every name behind a point in the sources that were found so far.
+export function spelledMembers(project: mut<SourceProject>): List<string> { return project.spelled(); }
+
+export function answerMissing(project: mut<SourceProject>, instance: string, path: string): void {
+    project.input.refuse(new Refusal(instance, path, false, null));
 }
 
-export function addParameter(project: mut<SourceProject>, normal: string, failure: string, retained: boolean,
-    callback: string): void {
-    let operation = project.lastOperation();
-    appendRow(operation.parameters, parameterNamed(normal, failure, retained, callback));
+export function answerUnknown(project: mut<SourceProject>, instance: string, specifier: string, reason: string): void {
+    project.input.refuse(new Refusal(instance, specifier, true, reason));
 }
 
-export function requireCondition(project: mut<SourceProject>, condition: string, obligation: string | null): void {
-    let operation = project.lastOperation();
-    const rule = popRow(operation.parameters);
-    appendRow(operation.parameters, rule === null ? null : conditioned(rule, condition, obligation));
+// A module of a library. `native` is its name for messages, and `content` is the state of the library that was read.
+export function describeModule(project: mut<SourceProject>, instance: string, module: string, native: string, content: string): void {
+    project.input.describe(new DescribedInput(new ModuleKey(instance, module), native, content));
 }
 
-export function requireObligation(project: mut<SourceProject>, obligation: string): void {
-    let operation = project.lastOperation();
-    operation.obligation = obligation;
+// `name` is the name that the text declares, `native` the one in the library.
+export function declareItem(project: mut<SourceProject>, id: string, name: string, native: string, text: string): void {
+    let module = project.input.lastDescribed();
+    appendRow(module.items, new ItemInput(id, name, native, text, itemWhole));
 }
 
-export function checkSource(project: SourceProject | null): Check {
-    if (project === null) return Check.invalid(InputIssue.envelope("project"));
+// A class or an interface. `head` is its text without the braces and what is in them.
+export function declareType(project: mut<SourceProject>, id: string, name: string, native: string, head: string): void {
+    let module = project.input.lastDescribed();
+    appendRow(module.items, new ItemInput(id, name, native, head, itemType));
+}
+
+// A member of the type that was declared last.
+export function declareMember(project: mut<SourceProject>, id: string, native: string, text: string): void {
+    let module = project.input.lastDescribed();
+    appendRow(module.items, new ItemInput(id, native, native, text, itemMember));
+}
+
+// In this module the name is the type with this id.
+export function referTo(project: mut<SourceProject>, name: string, id: string): void {
+    let module = project.input.lastDescribed();
+    appendRow(module.references, new ReferenceInput(name, id, false));
+}
+
+// This module exports the declaration with this id under this name.
+export function passOn(project: mut<SourceProject>, name: string, id: string): void {
+    let module = project.input.lastDescribed();
+    appendRow(module.references, new ReferenceInput(name, id, true));
+}
+
+export function omitItem(project: mut<SourceProject>, id: string, owner: string | null, name: string, count: uint32 | null,
+    reason: string): void {
+    let module = project.input.lastDescribed();
+    appendRow(module.omissions, new OmissionInput(id, owner, name, count, reason));
+}
+
+export function omittedInput(project: mut<SourceProject>, id: string, position: uint32, type: string): void {
+    project.input.know(new OmittedRow(id, position, type, true));
+}
+
+export function omittedKind(project: mut<SourceProject>, id: string, position: uint32, name: string): void {
+    project.input.know(new OmittedRow(id, position, name, false));
+}
+
+// The next names are those of functions without a body in this file, which has exactly this text.
+export function nameItems(project: mut<SourceProject>, instance: string, module: string, text: string): void {
+    project.input.describe(new DescribedInput(new ModuleKey(instance, module), null, text));
+}
+
+export function nameItem(project: mut<SourceProject>, name: string, id: string): void {
+    let module = project.input.lastDescribed();
+    appendRow(module.items, new ItemInput(id, name, name, "", itemWhole));
+}
+
+// Something that is not known has no row, and the check refuses it.
+function state(project: mut<SourceProject>, id: string, name: string, row: Statement | null): void {
+    project.input.state(new StatementInput(id, name, row));
+}
+
+function stated(subject: Subject | null, position: uint32, fact: Fact | null): Statement | null {
+    return subject === null || fact === null ? null : new Statement(subject, position, fact);
+}
+
+export function stateFact(project: mut<SourceProject>, id: string, subject: string, position: uint32, fact: string, value: string): void {
+    state(project, id, fact, stated(subjectNamed(subject), position, factNamed(fact, value)));
+}
+
+export function stateWrites(project: mut<SourceProject>, id: string, subject: string, position: uint32, success: string,
+    error: string): void {
+    state(project, id, "writes", stated(subjectNamed(subject), position, writesNamed(success, error)));
+}
+
+export function stateCalls(project: mut<SourceProject>, id: string, position: uint32, during: boolean, later: boolean,
+    repeated: boolean, foreign: boolean, overlapping: boolean): void {
+    state(project, id, "calls", stated(subjectInput, position, new Calls(during, later, repeated, foreign, overlapping)));
+}
+
+export function stateRequires(project: mut<SourceProject>, id: string, subject: string, position: uint32, condition: string,
+    text: string | null): void {
+    state(project, id, "requires", stated(subjectNamed(subject), position, requiresNamed(condition, text)));
+}
+
+export function stateThread(project: mut<SourceProject>, id: string, place: string, position: uint32): void {
+    state(project, id, "thread", stated(subjectWhole, 0, threadNamed(place, position)));
+}
+
+// One row for each part that a value of the class has inside, or one that says that there is none.
+export function stateContains(project: mut<SourceProject>, id: string, part: string, name: string | null, access: string | null): void {
+    state(project, id, "contains", stated(subjectWhole, 0, containsNamed(part, name, access)));
+}
+
+// One more value that the input can have. Without such a row it can have every value.
+export function stateText(project: mut<SourceProject>, id: string, position: uint32, value: string): void {
+    state(project, id, "values", stated(subjectInput, position, new AllowedText(value)));
+}
+
+export function stateNumber(project: mut<SourceProject>, id: string, position: uint32, value: float64): void {
+    state(project, id, "values", stated(subjectInput, position, new AllowedNumber(value)));
+}
+
+export function stateTruth(project: mut<SourceProject>, id: string, position: uint32, value: boolean): void {
+    state(project, id, "values", stated(subjectInput, position, new AllowedTruth(value)));
+}
+
+export function checkSource(project: mut<SourceProject>): Check {
     const outcome = checkProject(project);
     if (is<Program>(outcome)) return Check.accepted(move(outcome));
     if (is<InputIssue>(outcome)) return Check.invalid(outcome);

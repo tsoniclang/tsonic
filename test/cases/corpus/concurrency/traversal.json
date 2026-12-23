@@ -41,7 +41,9 @@
               "instance": "reader",
               "module": "math.ts",
               "text": "export declare function double(x:int32):int32;",
-              "contract": { "instance": "reader", "module": "math.ts", "revision": "math-v1", "operations": [{ "start": 0, "mayFail": true, "independent": true, "parameters": [{  }] }] }
+              "named": [
+                { "id": "double", "name": "double", "facts": { "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }
+              ]
             }
           ],
           "roots": [["reader", "main.ts"]],

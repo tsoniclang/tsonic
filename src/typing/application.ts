@@ -2,7 +2,7 @@ import { IdList } from "../base/id-list.js";
 import { issueACCESS02, issueNUM03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
+import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { hides, installed, misfit } from "./alternatives.js";
 import type { TypedRows } from "./body.js";
 import { Collection } from "./arrays.js";
@@ -17,6 +17,7 @@ import { NewError } from "./errors.js";
 import { bound } from "./effects.js";
 import { ExternalUse } from "./externals.js";
 import { Choice, DirectCall, type ExpressionId, Faulty, type TypedExpression, Undecided } from "./expressions.js";
+import { omitted } from "./omissions.js";
 import { Overloads } from "./overloads.js";
 import { Pattern } from "./patterns.js";
 import { ResourceUse } from "./resources.js";
@@ -83,20 +84,8 @@ export class Apply implements ImplicitlyCopyable {
             const converted = target.select(context, rows, operand, reports);
             return converted === null ? faulty(context, rows, node) : converted;
         }
+        if (is<PartialCall | Overloads>(target)) return this.solved(context, rows, target, results, reports);
         let given = new IdList<TypedExpression>();
-        if (is<PartialCall | Overloads>(target)) {
-            let pending = new Solution(this.invocation, target);
-            pending.collect(context, results);
-            const candidate = is<Overloads>(target) ? choose(context, rows, pending, target, reports) : target;
-            if (candidate === null) return faulty(context, rows, node);
-            const resolved = pending.solve(context, rows, candidate, given, reports);
-            if (resolved === null) return faulty(context, rows, node);
-            const mark = context.flow.facts.mark();
-            const result = this.direct(context, rows, resolved, given, reports);
-            const call = rows.expressions.at(result).meaning;
-            if (is<DirectCall>(call) && call.target.header.external === null) bound(context, rows, result, mark, reports);
-            return result;
-        }
         for (let i: uint32 = 0; i < this.invocation.count(); i += 1) given.append(results.pop());
         if (is<ResourceUse>(target)) {
             const result = target.apply(context, rows, node, given, reports);
@@ -108,6 +97,30 @@ export class Apply implements ImplicitlyCopyable {
         }
         if (is<FunctionValue>(target)) return this.value(context, rows, target, given, reports);
         return this.direct(context, rows, target, given, reports);
+    }
+
+    // Something that the target has left out can rule out a call before an overload is chosen.
+    private solved(context: mut<Context>, rows: mut<TypedRows>, target: PartialCall | Overloads,
+        results: mut<IdList<TypedExpression>>, reports: mut<Reports>): ExpressionId {
+        const node = this.invocation.node;
+        let given = new IdList<TypedExpression>();
+        let pending = new Solution(this.invocation, target);
+        pending.collect(context, results);
+        const missing = is<Overloads>(target) ? omitted(context, rows, pending, target, reports) : null;
+        if (missing !== null) {
+            reports.report(move(missing));
+            return faulty(context, rows, node);
+        }
+        if (reports.stopped()) return faulty(context, rows, node);
+        const candidate = is<Overloads>(target) ? choose(context, rows, pending, target, reports) : target;
+        if (candidate === null) return faulty(context, rows, node);
+        const resolved = pending.solve(context, rows, candidate, given, reports);
+        if (resolved === null) return faulty(context, rows, node);
+        const mark = context.flow.facts.mark();
+        const result = this.direct(context, rows, resolved, given, reports);
+        const call = rows.expressions.at(result).meaning;
+        if (is<DirectCall>(call) && call.target.header.external === null) bound(context, rows, result, mark, reports);
+        return result;
     }
 
     // The last written input comes first in `given`.

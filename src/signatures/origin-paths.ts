@@ -2,7 +2,7 @@ import { type borrow, is, move, Error, type ImplicitlyCopyable, type mut, type u
 import { ArrayType, TypeApplication, GroupedType, UnionType, FunctionType } from "../syntax/type-syntax.js";
 import { typeNameRole } from "../syntax/leaves.js";
 import { Identifier } from "../syntax/production.js";
-import { contractClass, contractInterface } from "../syntax/declaration-roles.js";
+import { classRole, contractInterface } from "../syntax/declaration-roles.js";
 import { Contract as Aggregate, TypeAlias, Field } from "../syntax/declaration.js";
 import { LoanPath, type OriginLayouts, mutableMode, readMode, valueMode, commonOrigin, leafOrigin,
     subtreeOrigin, type OriginExtent, type ResultMode } from "../types/origins.js";
@@ -97,7 +97,7 @@ class Traversal {
             if (scope.start !== this.leaves) continue;
             const definition = bindings.definition(scope.owner);
             const declaration = syntax.production(definition);
-            if (is<Aggregate>(declaration) && declaration.role.same(contractClass) && declaration.header.parameters === null) {
+            if (is<Aggregate>(declaration) && classRole(declaration.role) && declaration.header.parameters === null) {
                 empty.insert(scope.owner.position, 0, 0);
             }
         }
@@ -310,7 +310,7 @@ export function declareLayouts(bindings: Bindings, layouts: mut<OriginLayouts>, 
             if (parent !== null) layouts.field(owner, parent);
         }
         const aggregate = syntax.production(definition);
-        if (!is<Aggregate>(aggregate) || !aggregate.role.same(contractClass)) continue;
+        if (!is<Aggregate>(aggregate) || !classRole(aggregate.role)) continue;
         if (bindings.fieldCount(owner) === 0 || bindings.hasReferenceDecorator(owner) || (empty !== null && empty.lookup(owner.position, 0) !== null)) {
             layouts.markEmpty(owner);
             continue;

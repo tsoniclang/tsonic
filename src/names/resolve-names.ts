@@ -1,7 +1,8 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { Table } from "../base/table.js";
-import { issueBIND01, issueBIND02, issueBIND04, issueLINK06, issueOP01, issueSIG08, issueSIG10 } from "../diagnostics/codes.js";
+import { issueBIND01, issueBIND02, issueBIND04, issueLINK03, issueLINK06, issueLINK10, issueOP01, issueSIG08,
+    issueSIG10 } from "../diagnostics/codes.js";
 import { chargeBinding } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import { PairIndex } from "../base/pair-index.js";
@@ -19,17 +20,19 @@ import { unaryGroupedExpression } from "../syntax/operation-roles.js";
 import { operatorKey } from "../syntax/operators.js";
 import { Identifier } from "../syntax/production.js";
 import { Block, ForEach, ForLoop, Handler } from "../syntax/statement.js";
+import type { Span } from "../source/span.js";
 import type { Syntax } from "../syntax/tree.js";
 import { ArrayType, GroupedType, TypeApplication, TypeSequence } from "../syntax/type-syntax.js";
 import { Captures } from "./captures.js";
 import { typeRole, valueRole, type CoreDeclaration } from "./core.js";
 import { Scopes, nameId, spelling, type Declaration, type DeclarationId } from "./declaration.js";
 import { Inputs, parameters, typeParameters } from "./inputs.js";
-import type { Links } from "./links.js";
+import { MissingMember, type Links } from "./links.js";
 import { LexicalNames, Region } from "./locals.js";
 import { Operators, type Declarations } from "./members.js";
-import { Absence, BinderValue, ClassValue, ConstantValue, DeclaredType, Family, LocalValue, ParameterValue,
-    firstSource, type TypeTarget, type ValueBinding } from "./symbol.js";
+import { namespaceNamed, pointed, type PointedName } from "./namespaces.js";
+import { Absence, BinderValue, ClassValue, ConstantValue, DeclaredType, Family, LocalValue, NamespaceValue, ParameterValue,
+    firstSource, type Targets, type TypeTarget, type ValueBinding } from "./symbol.js";
 
 function ungroup(syntax: Syntax, site: NodeId): NodeId {
     let node = site;
@@ -60,6 +63,8 @@ export class Resolution {
     owners: Table<Node, DeclarationId | null>;
     inputs: Inputs;
     values: Table<Node, ValueBinding | null>;
+    // The places of `n.read`, `n.File` and `new n.File`.
+    pointed: PairIndex;
     required: PairIndex;
     captures: Captures;
     operators: Operators;
@@ -70,6 +75,7 @@ export class Resolution {
         this.owners = new Table<Node, DeclarationId | null>();
         this.inputs = new Inputs();
         this.values = new Table<Node, ValueBinding | null>();
+        this.pointed = new PairIndex();
         this.required = new PairIndex();
         this.captures = new Captures();
         this.operators = new Operators();
@@ -78,7 +84,12 @@ export class Resolution {
 
     callTarget(syntax: Syntax, call: NodeId): ValueBinding | null {
         const site = ungroup(syntax, syntax.child(call, 0));
-        return variableName(syntax, site) ? this.values.at(site) : null;
+        return this.named(syntax, site) ? this.values.at(site) : null;
+    }
+
+    // Whether the node is a name for a value: `read`, or `n.read` with a module `n`.
+    named(syntax: Syntax, site: NodeId): boolean {
+        return variableName(syntax, site) || this.pointed.lookup(site.position, 0) !== null;
     }
 
     indexFactory(syntax: Syntax, call: NodeId): CoreDeclaration | null {
@@ -182,11 +193,99 @@ export class Resolver {
             origin === null ? null : syntax.span(origin)));
     }
 
+    private through(this: mut<Resolver>, space: NamespaceValue, name: string, span: Span): Targets | null {
+        const found = this.links.member(this.syntax, this.declared.heads, space, name);
+        if (!is<MissingMember>(found)) return found;
+        const module = space.module;
+        const left = this.syntax.items.left(this.syntax.file(module.position).parsed.unit().key(), name);
+        if (left !== null) {
+            this.reports.report(Finding.unavailable(issueLINK10, span, name, this.syntax.items.omission(left).reason));
+            return null;
+        }
+        const hidden = found.hidden;
+        this.reports.report(Finding.named(issueLINK03, span, name, hidden === null ? null : this.syntax.span(hidden)));
+        return null;
+    }
+
+    private pointedValue(this: mut<Resolver>, site: NodeId, space: NamespaceValue, name: string, span: Span): ValueBinding | null {
+        this.rows.pointed.insert(site.position, 0, 0);
+        const found = this.through(space, name, span);
+        if (found === null) return null;
+        const value = space.typeOnly ? null : found.value;
+        if (value === null) {
+            this.reports.report(Finding.named(issueLINK06, span, name, this.syntax.span(space.site)));
+            return null;
+        }
+        this.rows.values.exchange(site, value);
+        return value;
+    }
+
+    // The module that a name before a point denotes, unless a local name hides it.
+    private spaceOf(owner: DeclarationId, node: NodeId): NamespaceValue | null {
+        const value = variableName(this.syntax, node) ? this.value(owner, node) : null;
+        return is<NamespaceValue>(value) ? value : null;
+    }
+
+    private behindModule(owner: DeclarationId, node: NodeId): boolean {
+        const data = this.syntax.production(node);
+        return is<Member>(data) && this.spaceOf(owner, data.receiver.of(node)) !== null;
+    }
+
+    private member(this: mut<Resolver>, owner: DeclarationId, site: NodeId, data: Member): boolean {
+        const space = this.spaceOf(owner, data.receiver.of(site));
+        if (space === null) return true;
+        const name = data.name.of(site);
+        const label = spelling(this.syntax, name);
+        const span = this.syntax.span(name);
+        this.pointedValue(site, space, label, span);
+        return !this.reports.stopped();
+    }
+
+    // `new n.File()`
+    private constructorName(this: mut<Resolver>, site: NodeId, written: PointedName): ValueBinding | null {
+        const syntax: borrow<Syntax> = this.syntax;
+        const space = namespaceNamed(syntax, this.links, this.declared.heads, site, written.space);
+        const span = syntax.span(site);
+        if (space !== null) return this.pointedValue(site, space, written.name, span);
+        this.rows.pointed.insert(site.position, 0, 0);
+        this.unknownSpace(site, written);
+        return null;
+    }
+
+    private unknownSpace(this: mut<Resolver>, site: NodeId, written: PointedName): void {
+        const key = this.syntax.fileOf(site).findName(written.space);
+        if (key !== null && this.links.broken(key, false)) return;
+        this.reports.report(Finding.named(issueBIND02, this.syntax.span(site), written.space, null));
+    }
+
+    private pointedType(this: mut<Resolver>, site: NodeId, written: PointedName): Targets | null {
+        const syntax: borrow<Syntax> = this.syntax;
+        const space = namespaceNamed(syntax, this.links, this.declared.heads, site, written.space);
+        const span = syntax.span(site);
+        if (space !== null) return this.through(space, written.name, span);
+        this.unknownSpace(site, written);
+        return null;
+    }
+
+    // `Grid<n.size>`: a constant behind a module.
+    private pointedConstant(this: mut<Resolver>, site: NodeId, written: PointedName, binder: NodeId | null): void {
+        const space = namespaceNamed(this.syntax, this.links, this.declared.heads, site, written.space);
+        if (space === null || space.typeOnly) return;
+        const found = this.links.member(this.syntax, this.declared.heads, space, written.name);
+        const value = found === null || is<MissingMember>(found) ? null : found.value;
+        if (is<ConstantValue>(value)) this.rows.inputs.add(site, value, binder);
+    }
+
     private candidate(this: mut<Resolver>, owner: DeclarationId, site: NodeId, binder: NodeId | null): void {
         const syntax: borrow<Syntax> = this.syntax;
         const data = syntax.production(site);
         if (!is<Identifier>(data) || !data.role.same(typeNameRole) || this.rows.inputs.wildcard(site) !== null) return;
         if (binder !== null && syntax.childCount(binder) !== 2) return;
+        const written = pointed(syntax.spelling(site, data));
+        if (written !== null) {
+            this.pointedConstant(site, written, binder);
+            return;
+        }
         const name = syntax.nameId(site, data);
         const local = this.locals.resolve(name);
         const slot = this.rows.inputs.parameters.lookup(syntax.definition(owner.position).position, name.position);
@@ -251,8 +350,13 @@ export class Resolver {
             return this.rows.inputs.wildcard(site) !== null
                 || this.reports.report(Finding.plain(issueSIG10, this.syntax.span(site), null));
         }
-        let target: TypeTarget | null = this.rows.inputs.variable(this.syntax, owner, name)
-            ?? this.links.type(this.declared.heads, name);
+        const written = pointed(label);
+        let target: TypeTarget | null = null;
+        if (written !== null) {
+            const found = this.pointedType(site, written);
+            if (found === null) return !this.reports.stopped();
+            target = found.type;
+        } else target = this.rows.inputs.variable(this.syntax, owner, name) ?? this.links.type(this.declared.heads, name);
         if (target === null && this.links.broken(name, false)) return true;
         if (target === null) target = typeRole(this.declared.heads.core.lookup(label));
         if (target === null) {
@@ -293,7 +397,9 @@ export class Resolver {
         if (role.same(decoratorNameRole)) return this.decorator(owner, site);
         if (role.same(typeNameRole) || role.same(typeHeadName)) return this.typeName(owner, site, data);
         if (!role.same(valueNameRole) && !role.same(constructorNameRole)) return true;
-        const value = this.value(owner, site);
+        const written = role.same(constructorNameRole) ? pointed(this.syntax.spelling(site, data)) : null;
+        const value = written === null ? this.value(owner, site) : this.constructorName(site, written);
+        if (this.reports.stopped()) return false;
         this.rows.values.exchange(site, value);
         if (is<CoreDeclaration>(value) && value.isComptimeOperation()) this.rows.required.insert(owner.position, 0, 0);
         if (role.same(constructorNameRole)) this.constructorInputs(owner, site, value);
@@ -305,12 +411,13 @@ export class Resolver {
         return true;
     }
 
-    private markCall(this: mut<Resolver>, site: NodeId, call: Call): void {
+    private markCall(this: mut<Resolver>, owner: DeclarationId, site: NodeId, call: Call): void {
         const head = ungroup(this.syntax, call.callee.of(site));
-        const direct = variableName(this.syntax, head);
+        const direct = variableName(this.syntax, head) || this.behindModule(owner, head);
         if (call.typeArguments !== null) {
             const data = this.syntax.production(head);
-            if (direct || (is<Member>(data) && variableName(this.syntax, ungroup(this.syntax, data.receiver.of(head))))) {
+            const receiver = is<Member>(data) ? ungroup(this.syntax, data.receiver.of(head)) : null;
+            if (direct || (receiver !== null && (variableName(this.syntax, receiver) || this.behindModule(owner, receiver)))) {
                 this.pendingCall = site;
             }
         } else if (direct && call.inputs.count === 1) {
@@ -444,8 +551,9 @@ export class Resolver {
         if (is<Identifier>(data)) return this.identifier(owner, site, data);
         if (is<Literal>(data) && data.same(literalThis)) return this.receiver(owner, site);
         if (is<Arrow>(data)) this.markArrow(site, data);
+        else if (is<Member>(data)) return this.member(owner, site, data);
         else if (is<Handler>(data)) this.pendingCatch = site;
-        else if (is<Call>(data)) this.markCall(site, data);
+        else if (is<Call>(data)) this.markCall(owner, site, data);
         else if (is<TypeApplication>(data)) this.wildcards(site, data.inputs);
         else if (is<ArrayType>(data)) this.array(owner, site, data);
         else if (is<TypeSequence>(data)) {

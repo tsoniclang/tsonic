@@ -142,7 +142,7 @@ class Storing {
         const layout = rows.layout(type);
         if (layout === null) throw new Error("An object without a class");
         const cleanup = rows.cleanup(type);
-        if (layout.reference || (cleanup !== null && cleanup.hook !== null)) return false;
+        if (layout.form.reference || (cleanup !== null && cleanup.hook !== null)) return false;
         this.fields(rows, memory, object, layout);
         return true;
     }

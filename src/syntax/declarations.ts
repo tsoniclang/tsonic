@@ -1,4 +1,4 @@
-import { routineFunction, routineExternalFunction, contractClass, contractInterface, moduleImport,
+import { routineFunction, contractClass, contractExternalClass, contractInterface, moduleImport,
     moduleTypeImport, moduleExportList, moduleTypeExport, sequenceImplements } from "./declaration-roles.js";
 import { sequence } from "./type-data.js";
 import { plain } from "./declaration-data.js";
@@ -99,7 +99,8 @@ class Parser {
         return true;
     }
 
-    private aggregate(this: mut<Parser>, builder: mut<SyntaxBuilder>, start: uint32, leadingExport: boolean, reports: mut<Reports>): boolean {
+    private aggregate(this: mut<Parser>, builder: mut<SyntaxBuilder>, start: uint32, leadingExport: boolean, external: boolean,
+        reports: mut<Reports>): boolean {
         let exported = leadingExport;
         let events = new Completions();
         const contract = keyword(this.scanner, "interface");
@@ -107,7 +108,7 @@ class Parser {
         let decorator: Child | null = null;
         if (this.scanner.kind().same(tokenAt)) {
             decorator = events.nextChild(0);
-            let reader = new Members(this.scanner);
+            let reader = new Members(this.scanner, false);
             const site = reader.decorator(events, reports);
             if (site === null) return false;
             if (!exported && this.scanner.kind().same(tokenExport)) {
@@ -138,7 +139,7 @@ class Parser {
                 if (!this.scanner.kind().same(tokenEnd)) return unsupported(this.scanner, reports, form);
                 return failure(this.scanner, reports, "RBrace", form);
             }
-            let members = new Members(this.scanner);
+            let members = new Members(this.scanner, external);
             if (contract) {
                 if (!members.requirement(events, reports)) return false;
             } else if (!members.member(events, reports)) {
@@ -147,7 +148,7 @@ class Parser {
             }
         }
         const members = new Children(events, 0).from(first);
-        const data = new Contract(contract ? contractInterface : contractClass, head, members, exported);
+        const data = new Contract(contract ? contractInterface : external ? contractExternalClass : contractClass, head, members, exported);
         events.close(data, this.scanner.range(start, this.scanner.end()), 0);
         return builder.appendItem(move(events), reports) && this.scanner.scan(reports);
     }
@@ -163,7 +164,7 @@ class Parser {
         const exported = this.scanner.kind().same(tokenExport);
         if (exported && !this.scanner.scan(reports)) return false;
         if (keyword(this.scanner, "interface") || keyword(this.scanner, "class") || this.scanner.kind().same(tokenAt)) {
-            return this.aggregate(builder, start, exported, reports);
+            return this.aggregate(builder, start, exported, false, reports);
         }
         if (keyword(this.scanner, "const")) {
             let events = new Completions();
@@ -193,6 +194,7 @@ class Parser {
             if (!this.scanner.scan(reports)) return false;
             if (this.scanner.lineBefore()) return failure(this.scanner, reports, "Function", "Declaration");
         }
+        if (external && keyword(this.scanner, "class")) return this.aggregate(builder, start, exported, true, reports);
         if (!this.scanner.kind().same(tokenFunction)) {
             if (!this.scanner.kind().same(tokenEnd)) return unsupported(this.scanner, reports, "Declaration");
             return failure(this.scanner, reports, "Function", "Declaration");
@@ -205,9 +207,8 @@ class Parser {
         let events = new Completions();
         const name = this.scanner.span();
         if (!binding(this.scanner, events, reports)) return false;
-        let reader = new Members(this.scanner);
-        const form = external ? routineExternalFunction : routineFunction;
-        if (!reader.callable(form, new Opening(start, 0, plain, exported, modifier), name, events, reports)) {
+        let reader = new Members(this.scanner, external);
+        if (!reader.callable(routineFunction, new Opening(start, 0, plain, exported, modifier), name, events, reports)) {
             this.depth = reader.unclosed;
             return false;
         }

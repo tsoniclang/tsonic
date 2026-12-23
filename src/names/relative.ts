@@ -36,10 +36,12 @@ function directories(output: mut<TextPieces>, text: string, end: uint32): boolea
 
 export function sourcePath(importer: string, text: string): string | null {
     const length = unitLength(text);
-    if (length < 3 || !relative(text) || !startsAt(text, length - 3, ".js") || !validSeparators(text)) return null;
+    if (!relative(text) || !validSeparators(text)) return null;
     const start = basename(text);
-    const name = sliceUnits(text, start, length - 3);
-    if (name === null || name === "") return null;
+    // `./a`, `./a.ts` and `./a.js` are the same module. Any other ending belongs to the name.
+    const ended = length >= 3 && (startsAt(text, length - 3, ".js") || startsAt(text, length - 3, ".ts"));
+    const name = start >= length ? null : sliceUnits(text, start, ended ? length - 3 : length);
+    if (name === null || name === "" || name === "." || name === "..") return null;
     let output = createText();
     if (!directories(output, importer, basename(importer)) || !directories(output, text, start)) return null;
     appendText(output, name);

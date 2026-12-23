@@ -42,6 +42,12 @@ function requests(bindings: Bindings, call: NodeId): boolean {
     return is<CoreDeclaration>(target) && target.isComptimeOperation();
 }
 
+// A name for a value in an expression, also behind the name of a module.
+function names(bindings: Bindings, node: NodeId): boolean {
+    const data = bindings.syntax().production(node);
+    return is<Identifier>(data) ? data.role.same(valueNameRole) : bindings.pointed(node);
+}
+
 function immutable(syntax: Syntax, node: NodeId): boolean {
     const data = syntax.production(node);
     return is<Local>(data) && data.role.same(localConst);
@@ -78,12 +84,12 @@ export class Needs {
         for (let i: uint32 = 0; i < value.count(); i += 1) this.header(tasks, bindings.overload(value, i), call);
     }
 
-    private name(this: mut<Needs>, bindings: Bindings, tasks: HeaderTasks, site: NodeId, data: Identifier, tested: boolean): void {
-        if (!data.role.same(valueNameRole)) {
-            const need = tasks.input(site);
-            if (need !== null) appendRow<Step>(this.found, need);
-            return;
-        }
+    private typeName(this: mut<Needs>, tasks: HeaderTasks, site: NodeId): void {
+        const need = tasks.input(site);
+        if (need !== null) appendRow<Step>(this.found, need);
+    }
+
+    private name(this: mut<Needs>, bindings: Bindings, tasks: HeaderTasks, site: NodeId, tested: boolean): void {
         const syntax = bindings.syntax();
         const value = bindings.value(site);
         if (is<Family>(value)) this.family(bindings, tasks, value, site);
@@ -105,8 +111,7 @@ export class Needs {
         const syntax = bindings.syntax();
         for (let i = first; i < end; i += 1) {
             const node = new Id<Node>(i);
-            const data = syntax.production(node);
-            if (!is<Identifier>(data) || !data.role.same(valueNameRole)) continue;
+            if (!names(bindings, node)) continue;
             const value = bindings.value(node);
             if (!is<LocalValue>(value) || !immutable(syntax, value.site)) continue;
             const position = value.site.position;
@@ -126,7 +131,8 @@ export class Needs {
             const test = tested ? null : testOf(syntax, node);
             if (test !== null) this.tests.insert(test.position, 0, syntax.subtreeEnd(test));
             const data = syntax.production(node);
-            if (is<Identifier>(data)) this.name(bindings, tasks, node, data, tested);
+            if (names(bindings, node)) this.name(bindings, tasks, node, tested);
+            else if (is<Identifier>(data)) this.typeName(tasks, node);
             else if (is<Local>(data)) {
                 if (data.role.same(localConst) && bindings.inputLocal(node)) this.ask(bindings, tasks, node, true);
             } else if (tested && is<Call>(data) && requests(bindings, node)) this.ask(bindings, tasks, node, false);
@@ -218,12 +224,11 @@ export function outlook(bindings: Bindings, tasks: HeaderTasks, node: NodeId): u
                 if (last > request) request = last;
             } else if (i >= request && !is<CoreDeclaration>(bindings.callTarget(site))) return running;
         }
-        if (!is<Identifier>(data)) continue;
-        if (data.role.same(typeNameRole) || data.role.same(typeHeadName)) {
+        if (is<Identifier>(data) && (data.role.same(typeNameRole) || data.role.same(typeHeadName))) {
             if (is<TypeBinder>(bindings.typeTarget(site))) return running;
             continue;
         }
-        if (!data.role.same(valueNameRole)) continue;
+        if (!names(bindings, site)) continue;
         const value = bindings.value(site);
         if (is<ParameterValue | BinderValue>(value)) return running;
         if (is<ConstantValue>(value) && tasks.term(value.owner) === null) open = true;

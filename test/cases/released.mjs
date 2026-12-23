@@ -19,14 +19,6 @@ export async function released(directory) {
     };
 }
 
-function contractOf(api, { instance, module, revision, text, operations }) {
-    const parameter = ({ normal = "None", failure = "None", retained = false, callback = "Never", condition = "None", obligation = null }) =>
-        api.parameter(normal, failure, retained, callback, condition, obligation);
-    return api.contract(api.moduleKey(instance, module), revision, text, operations.map(row => api.operation(row.start,
-        row.parameters.map(parameter), row.mayFail ? "MayFail" : "Never", row.independent ? "Independent" : "CallingThread",
-        row.reentrant ?? false, row.obligation ?? null)));
-}
-
 // A diagnostic names its module only by its path, and two modules can have the same one.
 const marked = (path, position) => path === "" ? "" : position + ":" + path;
 const unmarked = path => path === null ? null : path.replace(/^\d+:/, "");
@@ -53,13 +45,8 @@ function header(row) {
 }
 
 function readied(row) {
-    const added = header(row), { contract } = row;
-    if (added === "") return row;
-    return {
-        ...row, bytes: Buffer.from(added + sourceOf(row)),
-        contract: contract === null ? null : { ...contract, text: added + contract.text,
-            operations: contract.operations.map(operation => ({ ...operation, start: operation.start + added.length })) },
-    };
+    const added = header(row);
+    return added === "" ? row : { ...row, bytes: Buffer.from(added + sourceOf(row)) };
 }
 
 // 0.2.0 has no array with brackets, no `Index`, no text of an error, no `for…of` and no `yield*`, so such a project has no reference.
@@ -67,15 +54,16 @@ const later = /\[|\bIndex\b|\.message\b|\bfor \(const \w+ of\b|\byield\s*\*/;
 // It has no operations of a text either: no templates, members or positions. A case with `+` for a text is in intended.mjs.
 const textual = /`|\bPosition\b|\bstring\.|\bat16\(|\.(?:isEmpty|byteCount|characterCount)\b|\.(?:compare|contains|startsWith|endsWith|split|trim|upper|lower|toBytes|find|findLast)\(/;
 
-export function comparable({ modules }) {
-    return modules.every(row => sourceOf(row) === null || !later.test(bare(sourceOf(row))) && !textual.test(bare(sourceOf(row))));
+// It takes a function without a body in another form.
+export function comparable({ modules, libraries = [] }) {
+    return libraries.length === 0 && modules.every(row => !row.named && (sourceOf(row) === null || !later.test(bare(sourceOf(row))) && !textual.test(bare(sourceOf(row)))));
 }
 
-export function build(api, { modules, roots, library, maps, limits }) {
+export function build(api, { modules, roots, library, maps, limits, libraries = [] }) {
+    if (libraries.length !== 0 || modules.some(row => row.named)) throw Error("0.2.0 has another form for functions without a body");
     const keys = new Map(modules.map(row => [row.instance + "\0" + row.module, api.moduleKey(row.instance, row.module)]));
     const key = ([instance, module]) => keys.get(instance + "\0" + module) ?? api.moduleKey(instance, module);
-    const inputs = modules.map(readied).map((row, i) => api.projectSource(key([row.instance, row.module]), row.logical, marked(row.path, i), row.bytes,
-        row.contract === null ? null : contractOf(api, row.contract)));
+    const inputs = modules.map(readied).map((row, i) => api.projectSource(key([row.instance, row.module]), row.logical, marked(row.path, i), row.bytes, null));
     const mappings = maps.map(([owner, specifier, target]) => api.mapModule(owner, specifier, key(target)));
     const ceilings = api.projectLimits(...dimensions.map(name => limits[name]));
     return library ? api.library(roots.map(key), inputs, mappings, ceilings, true)

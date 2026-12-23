@@ -49,6 +49,29 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "a call that never returns ends the body, whatever it calls",
+      "cases": [
+        {
+          "name": "ends-with-method-of-a-bound",
+          "source": "interface Stop { stop(): never; }export function f<S extends Stop>(s: S): boolean { s.stop(); }",
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "ends-with-method-of-an-interface-value",
+          "source": "interface Stop { stop(): never; }export function f(s: Stop): boolean { s.stop(); }",
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "ends-with-value-of-a-function-type",
+          "source": "export function f(stop: () => never): boolean { stop(); }",
+          "library": true,
+          "accepted": true
+        }
+      ]
     }
   ]
 }

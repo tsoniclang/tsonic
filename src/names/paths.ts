@@ -1,136 +1,109 @@
+import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
-import { issueLINK01, issueLINK02 } from "../diagnostics/codes.js";
-import { InputIssue } from "../diagnostics/input.js";
-import { type Problems } from "../diagnostics/admission.js";
+import { PairIndex } from "../base/pair-index.js";
+import { Table } from "../base/table.js";
+import { TextIndex } from "../base/text-index.js";
+import { issueLINK01, issueLINK02, issueLINK07 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
-import { type Reports } from "../diagnostics/reports.js";
+import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import type { ModuleId } from "../source/project.js";
 import type { Span } from "../source/span.js";
-import type { ModuleId, ModuleKey, UnitSource } from "../source/project.js";
-import { OrderedPositions } from "../base/order.js";
-import { move, type borrow, type int32, type mut, type owned, type uint32 } from "../platform/core.js";
-import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
-import { compareText } from "../platform/strings.js";
-import type { AdmittedProject } from "../source/catalog.js";
-import { lookupModule } from "./modules.js";
-import { relative, sourcePath, validPackagePath } from "./relative.js";
 
-function packageExists(input: AdmittedProject, key: string): boolean {
-    let first: uint32 = 0;
-    let end = input.count();
-    while (first < end) {
-        const width = end - first;
-        const middle = first + (width - width % 2) / 2;
-        const order = compareText(input.keyAt(middle).instance, key);
-        if (order === 0) return true;
-        if (order < 0) first = middle + 1;
-        else end = middle;
-    }
-    return false;
-}
-
-class Address {
+// What an import asks for: a logical path in its own package, or the name of a library.
+export class Address implements ImplicitlyCopyable {
     readonly owner: string;
-    readonly name: string;
-    readonly destination: ModuleId;
+    readonly text: string;
+    readonly library: boolean;
 
-    constructor(owner: string, name: string, destination: ModuleId) {
+    constructor(owner: string, text: string, library: boolean) {
         this.owner = owner;
-        this.name = name;
-        this.destination = destination;
-    }
-
-    compare(owner: string, name: string): int32 {
-        const order = compareText(this.owner, owner);
-        return order === 0 ? compareText(this.name, name) : order;
+        this.text = text;
+        this.library = library;
     }
 }
 
-class Directory {
-    private readonly rows: List<Address>;
-    private readonly order: OrderedPositions;
+export type AddressId = Id<Address>;
 
-    constructor(rows: owned<List<Address>>) {
-        this.order = new OrderedPositions(rowCount(rows), (left, right) => {
-            const first = rowAt(rows, left);
-            const second = rowAt(rows, right);
-            const order = first.compare(second.owner, second.name);
-            if (order !== 0) return order;
-            if (first.destination.position === second.destination.position) return 0;
-            return first.destination.position < second.destination.position ? -1 : 1;
-        });
-        this.rows = move(rows);
-    }
+// `module` is null if nothing has this address. Then a library name has a reason.
+class Answer implements ImplicitlyCopyable {
+    readonly module: ModuleId | null;
+    readonly reason: string | null;
+    readonly several: boolean;
+    readonly round: uint32;
 
-    count(): uint32 { return rowCount(this.rows); }
-
-    at(position: owned<uint32>): borrow<Address> { return rowAt(this.rows, this.order.at(position)); }
-
-    find(owner: string, path: string, text: string, site: Span, reports: mut<Reports>): ModuleId | null {
-        let low: uint32 = 0;
-        let high = rowCount(this.rows);
-        while (low < high) {
-            const width = high - low;
-            const mid = low + (width - width % 2) / 2;
-            if (this.at(mid).compare(owner, path) < 0) low = mid + 1;
-            else high = mid;
-        }
-        if (low === rowCount(this.rows) || this.at(low).compare(owner, path) !== 0) {
-            reports.report(Finding.named(issueLINK01, site, text, null));
-            return null;
-        }
-        if (low + 1 < rowCount(this.rows) && this.at(low + 1).compare(owner, path) === 0) {
-            reports.report(Finding.named(issueLINK02, site, text, null));
-            return null;
-        }
-        return this.at(low).destination;
+    constructor(module: ModuleId | null, reason: string | null, several: boolean, round: uint32) {
+        this.module = module;
+        this.reason = reason;
+        this.several = several;
+        this.round = round;
     }
 }
 
+// The answers of one round come together. Two modules for one address in the same round are two owners (LINK02).
+// An answer of an earlier round is final.
 export class ModulePaths {
-    private readonly packages: Directory;
-    private readonly sources: Directory;
+    private owners: TextIndex;
+    private texts: TextIndex;
+    private files: PairIndex;
+    private libraries: PairIndex;
+    private rows: Arena<Address>;
+    private answers: Table<Address, Answer | null>;
 
-    private constructor(packages: owned<Directory>, sources: owned<Directory>) {
-        this.packages = move(packages);
-        this.sources = move(sources);
+    constructor() {
+        this.owners = new TextIndex(0xffff_ffff);
+        this.texts = new TextIndex(0xffff_ffff);
+        this.files = new PairIndex();
+        this.libraries = new PairIndex();
+        this.rows = new Arena<Address>();
+        this.answers = new Table<Address, Answer | null>();
     }
 
-    static create(input: AdmittedProject, issues: mut<Problems>): ModulePaths | null {
-        if (issues.stopped()) return null;
-        let routes = createList<Address>();
-        for (let position: uint32 = 0; position < input.mappingCount(); position += 1) {
-            const mapping = input.mapping(position);
-            const key = mapping.destination;
-            const destination = lookupModule(input, key);
-            if (destination === null || !packageExists(input, mapping.owner)
-                || !validPackagePath(mapping.specifier)) return issues.invalid(InputIssue.mapping(key));
-            appendRow(routes, new Address(mapping.owner, mapping.specifier, destination));
-        }
-        const packages = new Directory(move(routes));
-        for (let position: uint32 = 1; position < packages.count(); position += 1) {
-            const previous = packages.at(position - 1);
-            const next = packages.at(position);
-            if (next.destination.position === previous.destination.position
-                && next.compare(previous.owner, previous.name) === 0) {
-                return issues.invalid(InputIssue.mapping(input.keyAt(next.destination.position)));
-            }
-        }
-        let modules = createList<Address>();
-        for (let position: uint32 = 0; position < input.count(); position += 1) {
-            const id = new Id<ModuleKey>(position);
-            const unit = input.unit(id);
-            appendRow(modules, new Address(unit.key().instance, unit.logicalPath(), id));
-        }
-        return new ModulePaths(move(packages), new Directory(move(modules)));
+    count(): uint32 { return this.rows.count(); }
+    row(id: AddressId): Address { return this.rows.at(id); }
+
+    address(this: mut<ModulePaths>, address: Address): AddressId {
+        const owner = this.owners.intern(address.owner);
+        const text = this.texts.intern(address.text);
+        if (owner === null || text === null) throw new Error("Too many paths");
+        const next = this.rows.count();
+        const prior = address.library ? this.libraries.insert(owner, text, next) : this.files.insert(owner, text, next);
+        if (prior !== null) return new Id<Address>(prior);
+        this.answers.append(null);
+        return this.rows.add(address);
     }
 
-    resolveSource(unit: UnitSource, text: string, site: Span, reports: mut<Reports>): ModuleId | null {
-        const owner = unit.key().instance;
-        if (relative(text)) {
-            const path = sourcePath(unit.logicalPath(), text);
-            if (path !== null) return this.sources.find(owner, path, text, site, reports);
-        } else if (validPackagePath(text)) return this.packages.find(owner, text, text, site, reports);
-        reports.report(Finding.named(issueLINK01, site, text, null));
-        return null;
+    // False if there is an answer already that this one contradicts.
+    connect(this: mut<ModulePaths>, id: AddressId, module: ModuleId, round: uint32): boolean {
+        const prior = this.answers.at(id);
+        if (prior === null) {
+            this.answers.exchange(id, new Answer(module, null, false, round));
+            return true;
+        }
+        const first = prior.module;
+        if (first === null || prior.round !== round) return false;
+        this.answers.exchange(id, new Answer(first, null, true, round));
+        return true;
+    }
+
+    refuse(this: mut<ModulePaths>, id: AddressId, reason: string | null, round: uint32): boolean {
+        if (this.answers.at(id) !== null) return false;
+        this.answers.exchange(id, new Answer(null, reason, false, round));
+        return true;
+    }
+
+    answered(id: AddressId): boolean { return this.answers.at(id) !== null; }
+
+    // Null as long as there is no answer, and also if the answer is no single module.
+    destination(id: AddressId): ModuleId | null {
+        const answer = this.answers.at(id);
+        return answer === null || answer.several ? null : answer.module;
+    }
+
+    // Only for an address without a destination.
+    finding(id: AddressId, site: Span, written: string): Finding {
+        const answer = this.answers.at(id);
+        if (answer !== null && answer.several) return Finding.named(issueLINK02, site, written, null);
+        if (!this.rows.at(id).library) return Finding.named(issueLINK01, site, written, null);
+        return Finding.unavailable(issueLINK07, site, written, answer === null ? null : answer.reason);
     }
 }

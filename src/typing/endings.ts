@@ -1,6 +1,5 @@
 import { type borrow, is, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/completed.js";
-import type { Syntax } from "../syntax/tree.js";
 import { kindNever } from "../types/domains.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
@@ -47,21 +46,19 @@ function repeated(round: uint32, ends: boolean): uint32 {
 class Endings {
     private readonly rows: borrow<TypedRows, rows>;
     private readonly headers: borrow<Headers, headers>;
-    private readonly syntax: borrow<Syntax, syntax>;
     // The first expression of the next statement. Expressions and statements have the same order.
     private first: uint32;
 
-    constructor(rows: TypedRows, headers: Headers, syntax: Syntax) {
+    constructor(rows: TypedRows, headers: Headers) {
         this.rows = rows;
         this.headers = headers;
-        this.syntax = syntax;
         this.first = 0;
     }
 
     private failing(meaning: Meaning): boolean {
         if (canFail(meaning)) return true;
         const slot = is<DirectCall>(meaning) ? meaning.target.header.external : null;
-        return slot !== null && this.syntax.external(slot).effects.mayFail;
+        return slot !== null && this.headers.rules(slot).effects.mayFail;
     }
 
     // The operand of a request does not run with the body.
@@ -156,7 +153,7 @@ class Endings {
 
 // Whether some outcome of the open tests does not reach the end of the body.
 export function avoidable(context: Context, rows: TypedRows, root: StatementId): boolean {
-    let endings = new Endings(rows, context.headers, context.bindings.syntax());
+    let endings = new Endings(rows, context.headers);
     const ways = endings.statement(root);
     for (let i: uint32 = 0; i < every; i += 1) if (has(ways, i) && !leads(i, next)) return true;
     return false;

@@ -11,8 +11,9 @@ function declarations(file) {
 
 function publicType(type) {
     const names = new Map([
-        ["uint32", "number"], ["ByteWidth", "bigint"], ["InputBytes", "Uint8Array"],
+        ["uint32", "number"], ["float64", "number"], ["ByteWidth", "bigint"], ["InputBytes", "Uint8Array"],
         ["Actual", "string | number"], ["Expected", "string | number"], ["RefusalKind", '"budget" | "capacity"'],
+        ["CollectingState", '"open" | "complete" | "stopped"'],
     ]);
     return type.getText().replace(/(?:mut|owned)<(\w+)>/g, "$1").replace(/List<(\w+)>/g, "readonly $1[]")
         .replace(/\b\w+\b/g, name => names.get(name) ?? name);
@@ -33,7 +34,7 @@ test("the declared fields match the public rows", () => {
         .map(field => [field.name.text, publicType(field.type)]);
     const declared = new Map(declarations("bootstrap/host.d.ts").filter(ts.isInterfaceDeclaration)
         .map(row => [row.name.text, fields(row)]));
-    const rows = ["issue", "limit", "diagnostic", "program"].flatMap(name => declarations("src/public/" + name + ".ts"));
+    const rows = ["issue", "limit", "diagnostic", "program", "wanted"].flatMap(name => declarations("src/public/" + name + ".ts"));
     const written = new Map(rows.filter(ts.isClassDeclaration).map(row => [row.name.text, fields(row)]));
     assert.deepEqual(declared, written);
 });

@@ -8,7 +8,7 @@ State: agreed with Codex and approved by Jeswin on 2026-12-23. Built: `T[N]` wit
 
 | Written | Meaning | Memory |
 | --- | --- | --- |
-| `int32[3]` | exactly 3 elements. The number is part of the type. | in place: in the variable or in the object that contains it. No heap where the platform has such values. |
+| `int32[3]` | exactly 3 elements. The number is part of the type. | in place: in the variable or in the object that contains it. A platform can set a size from which the elements stand in one block of the heap, with the same owner. |
 | `int32[]` | a list that can grow | one block on the heap, with one owner |
 | `Slice<int32>` | a part of one of the two, lent | none of its own: a start and a count |
 
@@ -89,6 +89,7 @@ If the number is a static parameter, the count is checked for each closed use.
 | Mojo | `InlineArray` | `List` | `Span` |
 | Rust | `[i32; 3]` | `Vec<i32>` | `&[i32]`, `&mut [i32]` |
 
+- The size from which a fixed array has a block belongs to the target. It follows from the type alone, so every part of a program agrees on it, and it changes the place and no rule of the language.
 - .NET: a list has one owner in Tsonic, so it needs no object of its own as `List<int>` has. This has to be measured.
 - JavaScript: today a fixed array of numbers is an `Int32Array`. In a small test on Node 26, 4 million arrays of two elements took 69 ms in this form and 2 ms as a plain array. The form for each size and type of element has to be measured.
 

@@ -105,8 +105,22 @@ export class BinderValue implements ImplicitlyCopyable {
 
 export class Absence implements ImplicitlyCopyable {}
 
+// `import * as n`: a name for a module, not a value.
+export class NamespaceValue implements ImplicitlyCopyable {
+    readonly site: NodeId;
+    readonly module: Id<SyntaxFile>;
+    readonly typeOnly: boolean;
+
+    constructor(site: NodeId, module: Id<SyntaxFile>, typeOnly: boolean) {
+        this.site = site;
+        this.module = module;
+        this.typeOnly = typeOnly;
+    }
+}
+
 export type SourceValue = Family | ClassValue | ConstantValue;
-export type ValueBinding = SourceValue | CoreDeclaration | Absence | LocalValue | ParameterValue | BinderValue;
+export type ValueBinding = SourceValue | CoreDeclaration | Absence | LocalValue | ParameterValue | BinderValue
+    | NamespaceValue;
 
 export function firstSource(value: ValueBinding | null): DeclarationId | null {
     if (is<Family>(value)) return value.first;

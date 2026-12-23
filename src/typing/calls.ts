@@ -1,12 +1,13 @@
-import { issueBODY05, issueCALL01, issueCALL02, issueCALL05, issueSIG03 } from "../diagnostics/codes.js";
+import { issueLINK10, issueBODY05, issueCALL01, issueCALL02, issueCALL05, issueSIG03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { CoreDeclaration } from "../names/core.js";
 import { type DeclarationId, spelling } from "../names/declaration.js";
 import { parameters } from "../names/inputs.js";
 import { libraryError } from "../names/standard.js";
+import type { Bindings } from "../names/scopes.js";
 import { BinderValue, ClassValue, Family, firstSource, LocalValue, ParameterValue, type ValueBinding } from "../names/symbol.js";
-import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { CallableHeader, ClassHeader } from "../signatures/publication.js";
 import type { Span } from "../source/span.js";
 import { type Child, Siblings } from "../syntax/children.js";
@@ -28,7 +29,7 @@ import { DefaultObject, type ExpressionId, Faulty } from "./expressions.js";
 import { NewError } from "./errors.js";
 import { Destination } from "./findings.js";
 import { fitNumber, type WrittenNumber } from "./literals.js";
-import { Overloads } from "./overloads.js";
+import { leftOutMember, leftOut, Overloads } from "./overloads.js";
 import { accessible } from "./members.js";
 import { Pattern } from "./patterns.js";
 import { creates, namedOffer, type ResourceMember, ResourceUse } from "./resources.js";
@@ -101,6 +102,7 @@ function called(value: CoreDeclaration): boolean {
         || value.isScalar() || value.isOverflowScope();
 }
 
+export type Construction = Overloads | DeclaredCall | PartialCall | DefaultObject | Collection | NewError | ResourceUse;
 export type Selection = Overloads | FunctionValue | PartialCall | Collection | NewError | ResourceUse | DeclaredCall | ScalarCall | CheckedCall
     | Explicit | Pattern;
 
@@ -111,6 +113,19 @@ export function ungroup(syntax: Syntax, site: NodeId): NodeId {
         if (!is<Unary>(data) || !data.operator.same(unaryGroupedExpression)) return node;
         node = data.operand.of(node);
     }
+}
+
+// Nothing says how the platform makes a value of this class.
+function notMade(context: Context, owner: DeclarationId, name: NodeId): Finding {
+    const bindings: borrow<Bindings> = context.bindings;
+    const syntax = bindings.syntax();
+    const site = syntax.span(name);
+    const missing = leftOutMember(bindings, owner, "constructor");
+    if (missing === null) {
+        return Finding.expectedName(issueCALL05, site, syntax.span(bindings.nameNode(owner)), "Constructor", spelling(syntax, name));
+    }
+    const omission = syntax.items.omission(missing);
+    return Finding.unavailable(issueLINK10, site, omission.name, omission.reason);
 }
 
 export class Invocation implements ImplicitlyCopyable {
@@ -195,6 +210,17 @@ export class Invocation implements ImplicitlyCopyable {
         return new DeclaredCall(selected, result, input);
     }
 
+    // One of the functions, methods or constructors that share the name of this one. Also a single one is a choice if the
+    // target has left out others.
+    chosen(context: mut<Context>, id: DeclarationId, receiver: Receiver | null, constructed: TypeId | null,
+        reports: mut<Reports>): Overloads | DeclaredCall | PartialCall | null {
+        const family = context.bindings.siblings(id);
+        if (family.count() === 1 && leftOut(context.bindings, id) === null) {
+            return this.declared(context, id, receiver, constructed, reports);
+        }
+        return new Overloads(family, null, receiver, constructed);
+    }
+
     // The callee is a value that has been evaluated.
     through(context: Context, rows: TypedRows, callee: NodeId, id: ExpressionId, reports: mut<Reports>): FunctionValue | null {
         const value = rows.expressions.at(id);
@@ -219,7 +245,7 @@ export class Invocation implements ImplicitlyCopyable {
         return factory(context, this.call, callee, list, reports);
     }
 
-    construct(context: mut<Context>, rows: TypedRows, data: Construct, reports: mut<Reports>): DeclaredCall | PartialCall | DefaultObject | Collection | NewError | ResourceUse | null {
+    construct(context: mut<Context>, rows: TypedRows, data: Construct, reports: mut<Reports>): Construction | null {
         const syntax = context.bindings.syntax();
         const target = data.target.of(this.call);
         if (is<ArrayType>(syntax.production(target))) return zeros(context, this.call, target, this.count(), reports);
@@ -244,7 +270,11 @@ export class Invocation implements ImplicitlyCopyable {
         const constructor = context.bindings.initializer(value.owner);
         if (constructor !== null) {
             if (!accessible(context, constructor, value.owner, name, reports)) return null;
-            return this.declared(context, constructor, null, type, reports);
+            return this.chosen(context, constructor, null, type, reports);
+        }
+        if (header.rule !== null) {
+            reports.report(notMade(context, value.owner, name));
+            return null;
         }
         if (!this.arity(context.bindings.syntax(), context.bindings.nameNode(value.owner), 0, reports)) return null;
         return new DefaultObject(type);
@@ -294,7 +324,8 @@ export class Invocation implements ImplicitlyCopyable {
         const value = context.bindings.requireValue(name, reports);
         if (value === null) return null;
         if (is<Family>(value)) {
-            if (value.count() !== 1) return new Overloads(value, null);
+            // Also one overload is a choice if others were left out.
+            if (value.count() !== 1 || leftOut(context.bindings, value.first) !== null) return Overloads.functions(value);
             return this.declared(context, value.first, null, null, reports);
         }
         if (is<CoreDeclaration>(value)) {

@@ -1,8 +1,8 @@
-import { issueBODY05, issueLOCAL01, issueUNSAFE01 } from "../diagnostics/codes.js";
+import { issueBODY05, issueLOCAL01 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { CoreDeclaration } from "../names/core.js";
-import { Absence, BinderValue, ClassValue, ConstantValue, Family, LocalValue } from "../names/symbol.js";
+import { Absence, BinderValue, ClassValue, ConstantValue, Family, LocalValue, NamespaceValue } from "../names/symbol.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import { type Binary, type Unary } from "../syntax/expression.js";
 import { falseLiteral, Literal, literalThis, nullLiteral, trueLiteral } from "../syntax/leaves.js";
@@ -10,7 +10,7 @@ import type { NodeId } from "../syntax/node.js";
 import { binaryLogicalAnd, binaryLogicalOr, binaryStrictEqual, binaryStrictNotEqual, unaryAwait, unaryGroupedExpression,
     unaryLogicalNot } from "../syntax/operation-roles.js";
 import { opAdd } from "../syntax/operators.js";
-import { Identifier, TextLiteral } from "../syntax/production.js";
+import { TextLiteral } from "../syntax/production.js";
 import { Kind, kindAbsence, kindBoolean, kindNever, kindPosition, kindString, kindUnion, kindVoid } from "../types/domains.js";
 import { arithmeticFails, unaryFails } from "../types/faults.js";
 import { comparePosition, relationEqual, relationNotEqual } from "../types/operators.js";
@@ -25,7 +25,7 @@ import { Calculation, Choice, Comparison, type ExpressionId, Faulty, FunctionRef
 import { invalidOperand } from "./findings.js";
 import { join, joins, sound } from "./joining.js";
 import { fitNumber } from "./literals.js";
-import { conditional } from "./externals.js";
+import { refusedValue } from "./externals.js";
 import { AwaitSite } from "./suspension.js";
 import { Selected } from "./targets.js";
 import { noArguments } from "../types/type-rows.js";
@@ -81,10 +81,10 @@ export class Request implements ImplicitlyCopyable {
             const self = receiver(context, rows, this.node, reports);
             return self === null ? faulty(context, rows, this.node) : self;
         }
-        if (!is<Identifier>(data)) throw new Error("Expected a name");
+        if (!context.bindings.named(this.node)) throw new Error("Expected a name");
         const value = context.bindings.requireValue(this.node, reports);
         if (value === null) return faulty(context, rows, this.node);
-        if (is<CoreDeclaration>(value)) {
+        if (is<CoreDeclaration | NamespaceValue>(value)) {
             reports.report(Finding.expected(issueBODY05, syntax.span(this.node), null, "Callable"));
             return faulty(context, rows, this.node);
         }
@@ -138,9 +138,9 @@ export class Request implements ImplicitlyCopyable {
             return faulty(context, rows, this.node);
         }
         const target = new Selected(family.first, null, noArguments, header, null);
-        if (conditional(context, target)) {
-            const name = syntax.span(context.bindings.nameNode(family.first));
-            reports.report(Finding.plain(issueUNSAFE01, syntax.span(this.node), name));
+        const refusal = refusedValue(context, target, syntax.span(this.node));
+        if (refusal !== null) {
+            reports.report(move(refusal));
             return faulty(context, rows, this.node);
         }
         return rows.expression(this.node, header.signature, new FunctionReference(target));

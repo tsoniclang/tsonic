@@ -1,9 +1,8 @@
-import type { ExternalRules } from "./external.js";
-import { rowAt, rowCount, type List } from "../platform/list.js";
-import { move, invalidRange, type borrow, type ImplicitlyCopyable, type int32, type owned, type uint32 } from "../platform/core.js";
+import { move, type ImplicitlyCopyable, type int32, type owned, type uint32 } from "../platform/core.js";
 import { compareText, validLabel } from "../platform/strings.js";
 import type { SourceText } from "../platform/text.js";
 import type { Id } from "../base/id.js";
+import type { IdList } from "../base/id-list.js";
 
 export type ModuleId = Id<ModuleKey>;
 
@@ -45,15 +44,16 @@ export class UnitSource {
     private readonly name: ModuleKey;
     private readonly paths: SourcePaths;
     private readonly content: SourceText;
-    private readonly contracts: List<ExternalRules> | null;
+    // For a described module, where each import of its text leads. Null for a file.
+    private readonly references: IdList<ModuleKey> | null;
 
     constructor(id: ModuleId, key: ModuleKey, paths: SourcePaths, text: SourceText,
-        contracts: owned<List<ExternalRules> | null>) {
+        references: owned<IdList<ModuleKey> | null>) {
         this.identity = id;
         this.name = key;
         this.paths = paths;
         this.content = text;
-        this.contracts = move(contracts);
+        this.references = move(references);
     }
 
     id(): ModuleId {
@@ -72,12 +72,9 @@ export class UnitSource {
         return this.paths.diagnostic;
     }
 
-    externalCount(): uint32 { return this.contracts === null ? 0 : rowCount(this.contracts); }
+    described(): boolean { return this.references !== null; }
 
-    external(slot: owned<uint32>): borrow<ExternalRules> {
-        if (this.contracts === null) invalidRange("Missing binding package");
-        return rowAt(this.contracts, slot);
-    }
+    reference(slot: uint32): ModuleId | null { return this.references === null ? null : this.references.at(slot); }
 
     text(): SourceText {
         return this.content;
