@@ -178,14 +178,22 @@ class Spine {
         const syntax = context.bindings.syntax();
         if (!reports.admitWork(chargeCandidate, 1, syntax.span(request.node))) return;
         const invocation = new Invocation(request.node, request.node, data, request.checked, request.expected);
-        if (is<Construct>(data)) {
-            const selected = invocation.construct(context, rows, data, reports);
-            if (is<DefaultObject>(selected)) {
-                this.results.append(rows.expression(request.node, selected.type, selected));
-            } else this.arguments(context, rows, invocation, selected, reports);
+        if (is<Construct>(data)) this.construct(context, rows, invocation, data, reports);
+        else this.invoke(context, rows, invocation, data, reports);
+    }
+
+    private construct(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, invocation: Invocation, data: Construct,
+        reports: mut<Reports>): void {
+        const selected = invocation.construct(context, rows, data, reports);
+        if (!is<DefaultObject>(selected)) {
+            this.arguments(context, rows, invocation, selected, reports);
             return;
         }
-        this.invoke(context, rows, invocation, data, reports);
+        if (invocation.acknowledged()) {
+            const syntax = context.bindings.syntax();
+            reports.report(refused(syntax, invocation.call, syntax.span(invocation.node)));
+            this.results.append(faulty(context, rows, invocation.node));
+        } else this.results.append(rows.expression(invocation.node, selected.type, selected));
     }
 
     private invoke(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, invocation: Invocation, data: Call,
@@ -244,8 +252,9 @@ class Spine {
         reports: mut<Reports>): void {
         const inner = acknowledged(context, whole, reports);
         const data = inner === null ? null : context.bindings.syntax().production(inner.call);
-        if (inner === null || !is<Call>(data)) this.results.append(faulty(context, rows, whole.node));
-        else this.invoke(context, rows, inner, data, reports);
+        if (inner !== null && is<Call>(data)) this.invoke(context, rows, inner, data, reports);
+        else if (inner !== null && is<Construct>(data)) this.construct(context, rows, inner, data, reports);
+        else this.results.append(faulty(context, rows, whole.node));
     }
 
     // `[a, b]`. Without a type from its place, the first element that is no bare number gives the type of all.
