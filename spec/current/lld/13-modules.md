@@ -148,7 +148,19 @@ The answer depends on (package that asks, name, target). It is asked for once an
 
 This is the common mechanism, and it is in the compiler. No target has to know a common name, and two targets do not have to agree on one.
 
-**What a name covers.** `"acme"` covers `acme` and all names that begin with `acme/`. A name that ends with `:` covers all names that begin with it: `"node:"` covers `node:fs`. This is the only thing that the compiler reads in a name, and it is the same for every library. The names are known before the first question. Two installed packages that cover the same name are LINK02 before the check, also if one covers more than the other. The names of the three modules of the language cannot be taken. No owner is LINK07 with the reason, for example "no installed library has `node:fs`, and .NET does not know it".
+**What a name covers.** `"acme"` covers `acme` and all names that begin with `acme/`. A name that ends with `:` covers all names that begin with it: `"node:"` covers `node:fs`. This is the only thing that the compiler reads in a name, and it is the same for every library. The names are known before the first question. Two installed packages that cover the same name are LINK02 before the check, also if one covers more than the other. Names that begin with `tsonic/` belong to the language and cannot be taken by anybody.
+
+**What `tsonic/` contains.** A thing is in it only if the compiler has a rule for it, so that it cannot be written as a library. It is part of the compiler and is never installed.
+
+| Module | Contents today | New |
+| --- | --- | --- |
+| `tsonic/core` | the numbers; `mut`, `borrow`, `owned`, `origins`, `typefn`; `move`, `copy`, `is`, `checked`, `comptime`, `operators`, `unsafe`; `@reference`, `@drop`, `@finish`; `Movable`, `Copyable`, `ImplicitlyCopyable`, `Sendable`, `Shareable` | `Unknown` and its checks |
+| `tsonic/collections` | `FixedArray`, `Fin` | `Indexed`, for `for…of` |
+| `tsonic/resources` | `Error`, `Shared`, `Weak`, `Atomic`, `Mutex`, `Task`, `Sequence` | `AsyncSequence` |
+
+Everything else is a library, also lists, maps and functions for text.
+
+An import without an owner is LINK07 with the reason, for example "no installed library has `node:fs`, and .NET does not know it".
 
 **One name, several libraries.** Everyone can publish a library with any name, also with one that another library has. The project decides by installing one of them. So a library for .NET and one for Mojo can both be `acme`, and somebody else can replace either. The code that imports `acme` does not change.
 
@@ -269,7 +281,7 @@ What stays in a backend: its options, reading its libraries, the runtime, what i
 
 **Decided on 2026-12-23:** no target needs Node or npm except JavaScript, and the compiler exists as a native program on the other platforms; each version of the compiler builds only for its own target and is called `tsonic-<target>`; `tsonic` on npm only passes a command on; files of a target beside each other is the default and can be changed; a build has two compiles, and Tsonic does only the first.
 
-Also decided on 2026-12-23: the settings are in `tsonic.json`; Tsonic packages come from the package manager of each platform; an npm package can be imported directly, and what it does while it is loaded is outside the promises of the language ([part 14](14-descriptions.md), section 12); our own modules are named `tsonic/…`; a closed type for unknown values ([part 15](15-iteration-and-async.md), section 6).
+Also decided on 2026-12-23: the settings are in `tsonic.json`; Tsonic packages come from the package manager of each platform; an npm package can be imported directly, and what it does while it is loaded is outside the promises of the language ([part 14](14-descriptions.md), section 12); our own library is named `std`, and `tsonic/…` is only for the language; a closed type for unknown values ([part 15](15-iteration-and-async.md), section 6).
 
 A target accepts every form of name that is natural on its platform (N4), so `"fs"` on JavaScript is Node's own module.
 

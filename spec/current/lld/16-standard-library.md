@@ -11,11 +11,11 @@ Two groups of modules. A program that uses only these and its own files needs no
 | Group | Names | Who has the name on JavaScript | On every other target |
 | --- | --- | --- | --- |
 | Node | `node:fs`, `node:path`, `node:process`, `node:os`, `node:crypto` | nobody, so the target gives Node's own modules | a library with the name `node:` |
-| Ours | `tsonic/text`, `tsonic/bytes`, `tsonic/list`, `tsonic/map`, `tsonic/number`, `tsonic/pattern`, `tsonic/json` | a library with these names | a library with these names |
+| Ours | `std/text`, `std/bytes`, `std/list`, `std/map`, `std/number`, `std/pattern`, `std/json` | a library with these names | a library with these names |
 
 - **They are ordinary Tsonic packages** (part 13, section 6). No target and no compiler knows them. Anybody can publish another library with the same names, and a project installs that one instead.
-- **One library for each platform.** The one for .NET is written on `System.IO`, the one for Mojo on `std.os`. No library contains code for two platforms. What needs no platform, such as `tsonic/json`, is one library in Tsonic for all.
-- **Names.** `node:` is the spelling that Node has, so a line with an import can be copied from a program for Node. Our own names all begin with `tsonic/`. Only `tsonic/core`, `tsonic/collections` and `tsonic/resources` belong to the language, and only these are protected by the compiler.
+- **One library for each platform.** The one for .NET is written on `System.IO`, the one for Mojo on `std.os`. No library contains code for two platforms. What needs no platform, such as `std/json`, is one library in Tsonic for all.
+- **Names.** `node:` is the spelling that Node has, so a line with an import can be copied from a program for Node. Our own library is called `std`. It is installed like any other. Names that begin with `tsonic/` belong to the language and are never used by a library, also not by one of ours (part 13, section 6).
 
 ## 2. Rules
 
@@ -25,7 +25,7 @@ Two groups of modules. A program that uses only these and its own files needs no
 4. The common functions have one set of tests, published for everybody who writes such a library. It runs on every target, and on JavaScript against Node itself.
 5. A value costs what it costs in the platform. A list is a list of the platform or an equally fast one. No function copies a text or a list without need.
 6. Texts have the form of the target: UTF-16 on JavaScript and .NET, UTF-8 on Mojo and Rust. No program can see which one, see section 3.
-7. `tsonic/pattern` has a defined set of forms for regular expressions. On JavaScript the engine of the platform does the work. A target whose engine means something else needs its own.
+7. `std/pattern` has a defined set of forms for regular expressions. On JavaScript the engine of the platform does the work. A target whose engine means something else needs its own.
 
 ## 3. Places in a text
 
@@ -37,9 +37,9 @@ In `"a😀b"` the `b` is at 3 in UTF-16, at 5 in UTF-8, and it is the third char
         if (close !== null) print(slice(open.end, close.start));
     }
 
-- `Position` in `tsonic/text` is a value of two parts: the text and the place in the units of the target. A program cannot make one from a number or read the number. `Range` has `start` and `end` in one text.
+- `Position` in `std/text` is a value of two parts: the text and the place in the units of the target. A program cannot make one from a number or read the number. `Range` has `start` and `end` in one text.
 - `start(text)` and `end(text)` give the two ends. `next(p)` and `previous(p)` go one character and give `null` at the end and at the start. `characterAt(p)` is `null` at the end. A character is a Unicode scalar value.
-- `find(from, what)` and `findLast(before, what)` search in the text of the position. `matchAt(p, what)` gives the place behind `what`, or `null` if it does not stand there. All groups of `tsonic/pattern` are a `Range`, or `null` if the group took no part.
+- `find(from, what)` and `findLast(before, what)` search in the text of the position. `matchAt(p, what)` gives the place behind `what`, or `null` if it does not stand there. All groups of `std/pattern` are a `Range`, or `null` if the group took no part.
 - **Two positions in one operation** (`slice`, a comparison, the end of a search) must have equal texts. Otherwise the operation fails. Equal means the same contents, as `===` says. So `end("é")` never works with `"abc"`, and two separate texts with the same contents give the same result on every target. For the same object this is one comparison of references.
 - A position keeps its text alive. If the compiler can prove that the positions of a function have one text, a backend can keep only the place. That changes no result.
 - `Scanner` is for reading a text from front to back: `peek`, `next`, `skip(what)`, `position`. It makes no new object for each character.
@@ -62,13 +62,13 @@ What Tsumo and the command line of the compiler need, and no more:
 | `node:process` | `argv`, `env`, `cwd`, writing to the output and the error output, `exitCode`. It is set and not carried out at once, so that cleanup still runs. |
 | `node:os` | `tmpdir`, `EOL`, the number of processors |
 | `node:crypto` | hashes: SHA-256, SHA-384, SHA-512, MD5 |
-| `tsonic/text` | section 3; cut, find, join, a builder, classes of characters, upper and lower case without a language, two orders: by character and by the rules of Unicode |
-| `tsonic/bytes` | `Bytes`, UTF-8, Base64, hexadecimal |
-| `tsonic/list` | `List<T>`, `Indexed<T>`, for values and for owners that can be dropped |
-| `tsonic/map` | `Map<K, V>`, `Indexed<Entry<K, V>>` in the order of insertion. The entries are stored, so an item is a real loan. A key is a text, an integer or a truth value. Replacing gives the old value back. Removing keeps the order and costs a pass over the later entries. |
-| `tsonic/number` | text to number and back, rounding, roots |
-| `tsonic/pattern` | find, all matches, groups, replace |
-| `tsonic/json` | read and write a tree of JSON: members in their order, a double name is an error, numbers without loss, limits for size and depth, errors with a place, output that is always the same |
+| `std/text` | section 3; cut, find, join, a builder, classes of characters, upper and lower case without a language, two orders: by character and by the rules of Unicode |
+| `std/bytes` | `Bytes`, UTF-8, Base64, hexadecimal |
+| `std/list` | `List<T>`, `Indexed<T>`, for values and for owners that can be dropped |
+| `std/map` | `Map<K, V>`, `Indexed<Entry<K, V>>` in the order of insertion. The entries are stored, so an item is a real loan. A key is a text, an integer or a truth value. Replacing gives the old value back. Removing keeps the order and costs a pass over the later entries. |
+| `std/number` | text to number and back, rounding, roots |
+| `std/pattern` | find, all matches, groups, replace |
+| `std/json` | read and write a tree of JSON: members in their order, a double name is an error, numbers without loss, limits for size and depth, errors with a place, output that is always the same |
 
 Later, each with a design of its own: `node:http`, asynchronous files, streams, processes, dates.
 
@@ -93,5 +93,5 @@ Not in `tsonic` and not in the repository of a target. Proposed repositories:
 | Repository | Contents |
 | --- | --- |
 | `libs` | what is written in Tsonic alone, and the tests for all platforms |
-| `libs-js` | `tsonic/text`, `tsonic/list` and so on for JavaScript |
+| `libs-js` | `std/text`, `std/list` and so on for JavaScript |
 | `libs-cil`, `libs-mojo`, `libs-rust` | the same for the other platforms, and `node:`. Later, each with its backend. |
