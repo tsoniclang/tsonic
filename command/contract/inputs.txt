@@ -1,0 +1,348 @@
+== a source in the output is not removed
+-- tsonic.json
+{ "main": "main.ts", "source": ".", "targets": ["x"] }
+-- main.ts
+import { f } from "./out/x/helper";
+export function main(): void { f(); }
+-- out/x/helper.ts
+export function f(): void {}
+-- out/x/.tsonic
+x
+tsonic-x 0.9.0
+$ check
+! out/x FILE04 out/x/helper.ts is in this folder, and the build uses it.
+= 1
+$ build
+! out/x FILE04 out/x/helper.ts is in this folder, and the build uses it.
+= 1
++ out/x/helper.ts
+export function f(): void {}
+
+== nor is the main module
+-- tsonic.json
+{ "main": "out/x/main.ts", "source": ".", "targets": ["x"] }
+-- out/x/main.ts
+export function main(): void {}
+-- out/x/.tsonic
+x
+tsonic-x 0.9.0
+$ check
+! out/x FILE04 out/x/main.ts is in this folder, and the build uses it.
+= 1
+$ build
+! out/x FILE04 out/x/main.ts is in this folder, and the build uses it.
+= 1
++ out/x/main.ts
+export function main(): void {}
+
+== nor one that is reached through a link
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+import { f } from "./helper";
+export function main(): void { f(); }
+~ src/helper.ts ../out/x/real.ts
+-- out/x/real.ts
+export function f(): void {}
+-- out/x/.tsonic
+x
+tsonic-x 0.9.0
+$ check
+! out/x FILE04 out/x/real.ts is in this folder, and the build uses it.
+= 1
+$ build
+! out/x FILE04 out/x/real.ts is in this folder, and the build uses it.
+= 1
++ out/x/real.ts
+export function f(): void {}
+
+== nor a link in the output to a source elsewhere
+-- tsonic.json
+{ "main": "main.ts", "source": ".", "targets": ["x"] }
+-- main.ts
+import { f } from "./out/x/helper";
+export function main(): void { f(); }
+-- away/helper.ts
+export function f(): void {}
+~ out/x/helper.ts ../../away/helper.ts
+-- out/x/.tsonic
+x
+tsonic-x 0.9.0
+$ check
+! out/x FILE04 out/x/helper.ts is in this folder, and the build uses it.
+= 1
+$ build
+! out/x FILE04 out/x/helper.ts is in this folder, and the build uses it.
+= 1
++ out/x/helper.ts
+export function f(): void {}
+
+== nor the file of a module that is not in force
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+import { f } from "./helper";
+export function main(): void { f(); }
+-- src/helper.x.ts
+export function f(): void {}
+~ src/helper.ts ../out/x/common.ts
+-- out/x/common.ts
+export function f(): void {}
+-- out/x/.tsonic
+x
+tsonic-x 0.9.0
+$ check
+! out/x FILE04 out/x/common.ts is in this folder, and the build uses it.
+= 1
+$ build
+! out/x FILE04 out/x/common.ts is in this folder, and the build uses it.
+= 1
++ out/x/common.ts
+export function f(): void {}
+
+== nor rules
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+import { half } from "./native";
+export function main(): void { half(3.0); }
+-- src/native.ts
+export declare function half(value: float64): float64;
+-- src/native.native
+half
+~ src/native.rules.json ../out/x/rules.json
+-- out/x/rules.json
+{ "half": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }
+-- out/x/.tsonic
+x
+tsonic-x 0.9.0
+$ check
+! out/x FILE04 out/x/rules.json is in this folder, and the build uses it.
+= 1
+$ build
+! out/x FILE04 out/x/rules.json is in this folder, and the build uses it.
+= 1
++ out/x/rules.json
+{ "half": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }
+
+== nor a native file
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+import { half } from "./native";
+export function main(): void { half(3.0); }
+-- src/native.ts
+export declare function half(value: float64): float64;
+-- src/native.rules.json
+{ "half": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }
+~ src/native.native ../out/x/half.native
+-- out/x/half.native
+half
+-- out/x/.tsonic
+x
+tsonic-x 0.9.0
+$ check
+! out/x FILE04 out/x/half.native is in this folder, and the build uses it.
+= 1
+$ build
+! out/x FILE04 out/x/half.native is in this folder, and the build uses it.
+= 1
++ out/x/half.native
+half
+
+== nor the settings, which this target copies too
+~ tsonic.json out/x/settings.json
+-- out/x/settings.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+export function main(): void {}
+-- out/x/.tsonic
+x
+tsonic-x 0.9.0
+$ check
+! out/x FILE04 out/x/settings.json is in this folder, and the build uses it.
+= 1
+$ build
+! out/x FILE04 out/x/settings.json is in this folder, and the build uses it.
+= 1
++ out/x/settings.json
+{ "main": "src/main.ts", "targets": ["x"] }
+
+== nor a file that only the target reads
+-- tsonic.json
+{ "main": "src/main.ts", "targets": { "x": { "reads": "out/x/read.txt" } } }
+-- src/main.ts
+export function main(): void {}
+-- out/x/read.txt
+read
+-- out/x/.tsonic
+x
+tsonic-x 0.9.0
+$ check
+! out/x FILE04 out/x/read.txt is in this folder, and the build uses it.
+= 1
+$ build
+! out/x FILE04 out/x/read.txt is in this folder, and the build uses it.
+= 1
++ out/x/read.txt
+read
+
+== nor an installed package that is no library of Tsonic
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- installed
+plain@1 out/x/plain
+-- src/main.ts
+import { twice } from "lib:math";
+export function main(): void { twice(2.0); }
+-- out/x/plain/read.txt
+plain
+-- out/x/.tsonic
+x
+tsonic-x 0.9.0
+$ check
+! out/x FILE04 out/x/plain is in this folder, and the build uses it.
+= 1
+$ build
+! out/x FILE04 out/x/plain is in this folder, and the build uses it.
+= 1
++ out/x/plain/read.txt
+plain
+
+== a package with its sources in the root replaces its output
+-- tsonic.json
+{ "main": "main.ts", "source": ".", "targets": ["x"] }
+-- main.ts
+import { f } from "./other/helper";
+export function main(): void { f(); }
+-- other/helper.ts
+export function f(): void {}
+-- out/x/.tsonic
+x
+tsonic-x 0.9.0
+-- out/x/left.ts
+export function f(): void {}
+$ check
+> Checked 2 modules
+= 0
+$ build
+> Wrote out/x
+> Start it with x.
+= 0
+- out/x/left.ts
++ other/helper.ts
+export function f(): void {}
+
+== a marker with one line marks nothing
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+export function main(): void {}
+-- out/x/prior.txt
+prior
+-- out/x/.tsonic
+x
+$ check
+! out/x FILE04 This folder is not the output of a build for x, so it is not replaced.
+= 1
+$ build
+! out/x FILE04 This folder is not the output of a build for x, so it is not replaced.
+= 1
++ out/x/prior.txt
+prior
+
+== a marker with an empty second line marks nothing
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+export function main(): void {}
+-- out/x/prior.txt
+prior
+-- out/x/.tsonic
+x
+
+$ check
+! out/x FILE04 This folder is not the output of a build for x, so it is not replaced.
+= 1
+$ build
+! out/x FILE04 This folder is not the output of a build for x, so it is not replaced.
+= 1
++ out/x/prior.txt
+prior
+
+== a marker with another program marks nothing
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+export function main(): void {}
+-- out/x/prior.txt
+prior
+-- out/x/.tsonic
+x
+tsonic-y 1.0.0
+$ check
+! out/x FILE04 This folder is not the output of a build for x, so it is not replaced.
+= 1
+$ build
+! out/x FILE04 This folder is not the output of a build for x, so it is not replaced.
+= 1
++ out/x/prior.txt
+prior
+
+== a marker with no version marks nothing
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+export function main(): void {}
+-- out/x/prior.txt
+prior
+-- out/x/.tsonic
+x
+tsonic-x
+$ check
+! out/x FILE04 This folder is not the output of a build for x, so it is not replaced.
+= 1
+$ build
+! out/x FILE04 This folder is not the output of a build for x, so it is not replaced.
+= 1
++ out/x/prior.txt
+prior
+
+== a marker with half of a version marks nothing
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+export function main(): void {}
+-- out/x/prior.txt
+prior
+-- out/x/.tsonic
+x
+tsonic-x 1.0
+$ check
+! out/x FILE04 This folder is not the output of a build for x, so it is not replaced.
+= 1
+$ build
+! out/x FILE04 This folder is not the output of a build for x, so it is not replaced.
+= 1
++ out/x/prior.txt
+prior
+
+== a marker with a third line marks nothing
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+export function main(): void {}
+-- out/x/prior.txt
+prior
+-- out/x/.tsonic
+x
+tsonic-x 1.0.0
+mine
+$ check
+! out/x FILE04 This folder is not the output of a build for x, so it is not replaced.
+= 1
+$ build
+! out/x FILE04 This folder is not the output of a build for x, so it is not replaced.
+= 1
++ out/x/prior.txt
+prior

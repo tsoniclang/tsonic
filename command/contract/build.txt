@@ -1,0 +1,451 @@
+== check writes nothing, and build writes the output
+-- tsonic.json
+{ "main": "src/main.ts", "targets": { "x": { "flag": true } } }
+-- src/main.ts
+import { one } from "./text/one.js";
+export function main(): void { one(); }
+-- src/text/one.ts
+export function one(): int32 { return 1; }
+$ check
+> Checked 2 modules
+= 0
+- out
+$ build
+> Wrote out/x
+> Start it with x.
+= 0
++ out/x/modules.txt
+project main.ts src/main.ts
+project text/one.ts src/text/one.ts
+flag true
+asked 1
++ out/x/deep/bytes.bin
+A
++ out/x/copied.txt
+{ "main": "src/main.ts", "targets": { "x": { "flag": true } } }
++ out/x/.tsonic
+x
+tsonic-x 1.0.0
+
+== an older output is replaced as a whole
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"], "output": "made/{target}" }
+-- src/main.ts
+export function main(): void {}
+-- made/x/.tsonic
+x
+tsonic-x 0.9.0
+-- made/x/old.txt
+old
+$ build
+> Wrote made/x
+> Start it with x.
+= 0
+- made/x/old.txt
++ made/x/.tsonic
+x
+tsonic-x 1.0.0
+- made/x.old
+- made/x.new
+
+== a folder that is no output stays
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+export function main(): void {}
+-- out/x/mine.txt
+mine
+$ check
+! out/x FILE04 This folder is not the output of a build for x, so it is not replaced.
+= 1
+$ build
+! out/x FILE04 This folder is not the output of a build for x, so it is not replaced.
+= 1
++ out/x/mine.txt
+mine
+- out/x/.tsonic
+
+== the output of the target comes before the general one
+-- tsonic.json
+{ "main": "src/main.ts", "targets": { "x": { "output": "here" } }, "output": "there" }
+-- src/main.ts
+export function main(): void {}
+$ build
+> Wrote here
+> Start it with x.
+= 0
+- there
+
+== a library is checked with all its modules, and not built
+-- tsonic.json
+{ "name": "words", "targets": ["x"] }
+-- src/index.ts
+export function one(): int32 { return 1; }
+-- src/more/two.ts
+export function two(): int32 { return "2"; }
+$ check
+! src/more/two.ts:1:39 BODY02 expected Int32 found String The return value does not match the declared result.
+!   related src/more/two.ts:1:24
+= 1
+$ build
+! This package is a library. It is installed with its sources, so there is nothing to build. Use check.
+= 2
+
+== functions for callers of the platform make an output without main
+-- tsonic.json
+{ "targets": { "x": { "entry": "src/go.ts" } } }
+-- src/go.ts
+export function go(): int32 { return 1; }
+-- src/other.ts
+this is not looked at
+$ build
+> Wrote out/x
+> Start it with x.
+= 0
++ out/x/modules.txt
+project go.ts src/go.ts
+entry src/go.ts go
+flag false
+asked 1
+
+== what the target cannot build has a place, and nothing is written
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+import { a } from "./refused";
+export function main(): void { a(); }
+-- src/refused.ts
+// one
+
+export function a(): void {}
+$ check
+! src/refused.ts:2:1 X01 The platform x cannot build this.
+= 1
+$ build
+! src/refused.ts:2:1 X01 The platform x cannot build this.
+= 1
+- out
+
+== the number of findings has a limit
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+export function main(): void { a; b; c; }
+$ check
+! src/main.ts:1:32 BIND04 "a" No value with this name is visible here.
+! src/main.ts:1:35 BIND04 "b" No value with this name is visible here.
+! src/main.ts:1:38 BIND04 "c" No value with this name is visible here.
+= 1
+
+== new makes an application that can be built
+$ new
+> Wrote tsonic.json
+> Wrote src/main.ts
+> Wrote x.project
+= 0
++ tsonic.json
+{
+    "main": "src/main.ts",
+    "targets": ["x"]
+}
++ x.project
+application
+$ build
+> Wrote out/x
+> Start it with x.
+= 0
+
+== new makes a library
+$ new --library node:
+> Wrote tsonic.json
+> Wrote src/index.ts
+> Wrote x.project
+= 0
++ tsonic.json
+{
+    "name": "node:",
+    "targets": ["x"]
+}
++ x.project
+library
+$ check
+> Checked 1 modules
+= 0
+
+== new writes nothing if one of its files is there
+-- x.project
+mine
+$ new
+! Nothing was written, because this exists: x.project
+= 2
+- tsonic.json
++ x.project
+mine
+
+== new adds the files of a target that are missing
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["y", "x"] }
+$ new
+> Wrote x.project
+= 0
+$ new
+> Left x.project as it is
+= 0
+$ new --library a
+! There is a tsonic.json in this folder already.
+= 2
+
+== new for a target that the package does not name
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["y"] }
+$ new
+! tsonic.json:1:26 FILE01 The package is not made for x. Add it to targets.
+= 1
+- x.project
+
+== the output of another target stays
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+export function main(): void {}
+-- out/x/.tsonic
+y
+tsonic-y 1.0.0
+$ check
+! out/x FILE04 This folder is not the output of a build for x, so it is not replaced.
+= 1
+$ build
+! out/x FILE04 This folder is not the output of a build for x, so it is not replaced.
+= 1
++ out/x/.tsonic
+y
+tsonic-y 1.0.0
+
+== a marker that is a link marks nothing
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+export function main(): void {}
+-- elsewhere/mark
+x
+tsonic-x 1.0.0
+-- out/x/mine.txt
+mine
+~ out/x/.tsonic ../../elsewhere/mark
+$ build
+! out/x FILE04 This folder is not the output of a build for x, so it is not replaced.
+= 1
++ out/x/mine.txt
+mine
+
+== nothing is written through a link in the place of the output
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+export function main(): void {}
+-- elsewhere/.tsonic
+x
+tsonic-x 1.0.0
+-- elsewhere/mine.txt
+mine
+~ out/x ../elsewhere
+$ check
+! out/x FILE04 out/x is a link, and nothing is written through a link.
+= 1
+$ build
+! out/x FILE04 out/x is a link, and nothing is written through a link.
+= 1
++ elsewhere/mine.txt
+mine
+
+== nor through a link above it
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+export function main(): void {}
+-- elsewhere/x/.tsonic
+x
+tsonic-x 1.0.0
+~ out elsewhere
+$ build
+! out/x FILE04 out is a link, and nothing is written through a link.
+= 1
++ elsewhere/x/.tsonic
+x
+tsonic-x 1.0.0
+
+== nor through a link that leads nowhere
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+export function main(): void {}
+~ out/x ../nowhere
+$ build
+! out/x FILE04 out/x is a link, and nothing is written through a link.
+= 1
+- nowhere
+
+== a file in the place of the output
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+export function main(): void {}
+-- out/x
+mine
+$ build
+! out/x FILE04 out/x is no folder.
+= 1
++ out/x
+mine
+
+== another build is running or was stopped
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+export function main(): void {}
+-- out/x.new/part.txt
+part
+$ check
+! out/x FILE04 out/x.new is there. Another build can be writing it, or one has left it, or it is something else. If no build is running, look at it and move it away.
+= 1
+$ build
+! out/x FILE04 out/x.new is there. Another build can be writing it, or one has left it, or it is something else. If no build is running, look at it and move it away.
+= 1
++ out/x.new/part.txt
+part
+
+== an older output that was left
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+export function main(): void {}
+-- out/x.old/.tsonic
+x
+tsonic-x 0.9.0
+$ build
+! out/x FILE04 out/x.old is there. It can be the last complete output, which a build has left, or something else. Look at it and move it away.
+= 1
+- out/x
+
+== a link in the older output is removed, and not what it leads to
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+export function main(): void {}
+-- mine/a.txt
+mine
+-- out/x/.tsonic
+x
+tsonic-x 0.9.0
+~ out/x/native ../../mine
+$ build
+> Wrote out/x
+> Start it with x.
+= 0
+- out/x/native
++ mine/a.txt
+mine
+
+== an output with a package that the build uses is not replaced
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- installed
+words@1 out/x/words
+-- src/main.ts
+import { one } from "acme";
+export function main(): void { one(); }
+-- out/x/.tsonic
+x
+tsonic-x 1.0.0
+-- out/x/words/tsonic.json
+{ "name": "acme", "targets": ["x"] }
+-- out/x/words/src/index.ts
+export function one(): int32 { return 1; }
+$ build
+! out/x FILE04 out/x/words is in this folder, and the build uses it.
+= 1
++ out/x/words/src/index.ts
+export function one(): int32 { return 1; }
+
+== the output is apart from the sources
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"], "output": "src/out" }
+$ check
+! tsonic.json:1:44 SET03 The field output is a folder that is apart from the package itself and its sources.
+= 1
+
+== a file below a file is a defect of the target
+-- tsonic.json
+{ "main": "src/main.ts", "targets": { "x": { "more": "modules.txt/a" } } }
+-- src/main.ts
+export function main(): void {}
+$ check
+! The target gave a wrong or double path for a file: modules.txt/a
+= 3
+- out
+
+== so is one outside of the output
+-- tsonic.json
+{ "main": "src/main.ts", "targets": { "x": { "more": "../a" } } }
+-- src/main.ts
+export function main(): void {}
+$ build
+! The target gave a wrong or double path for a file: ../a
+= 3
+- out
+
+== two packages with the same native file have a link each
+-- tsonic.json
+{ "main": "src/main.ts", "targets": { "x": { "links": true } }, "native": "of-{target}/{path}" }
+-- installed
+words@1 packages/words
+-- src/main.ts
+import { half } from "./native";
+import { whole } from "acme/native";
+export function main(): void { half(3.0); whole(3.0); }
+-- src/native.ts
+export declare function half(value: float64): float64;
+-- src/native.rules.json
+{ "half": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }
+-- src/of-x/native.native
+half
+-- packages/words/tsonic.json
+{ "name": "acme", "targets": ["x"] }
+-- packages/words/src/native.ts
+export declare function whole(value: float64): float64;
+-- packages/words/src/native.rules.json
+{ "whole": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }
+-- packages/words/src/native.native
+whole
+$ build
+> Wrote out/x
+> Start it with x.
+= 0
++ out/x/native/project/native.native
+half
++ out/x/native/words@1/native.native
+whole
+$ build
+> Wrote out/x
+> Start it with x.
+= 0
++ src/of-x/native.native
+half
++ packages/words/src/native.native
+whole
+
+== a link must not lead to a folder with the output
+-- tsonic.json
+{ "main": "main.ts", "source": ".", "targets": { "x": { "links": true } } }
+-- main.ts
+import { half } from "./native";
+export function main(): void { half(3.0); }
+-- native.ts
+export declare function half(value: float64): float64;
+-- native.rules.json
+{ "half": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }
+-- native.native
+half
+$ check
+! out/x FILE04 This folder and that of the native files, ., contain each other.
+= 1
