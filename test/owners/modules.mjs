@@ -66,6 +66,7 @@ export const modules = {
     "signatures/publication.ts": "Header AliasHeader CallableHeader ClassHeader FieldHeader ConstantHeader",
     "signatures/inputs.ts": "HeaderState HeaderId Pending NeedHeader NeedConstant Finished Failed PrerequisiteAnswer ConstantAnswer ownerOf",
     "types/value.ts": "Scalar",
+    "signatures/shapes.ts": "ShapeField prepareShape shapeField hasShape membersWithShape",
     "signatures/headers.ts": "HeaderTasks resolveHeaders",
     "syntax/declarations.ts": "parseModule",
     "syntax/scan.ts": "Scanner",

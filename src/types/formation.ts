@@ -465,6 +465,17 @@ export class Types {
         return this.sequences.argument(this.alternatives(id), position);
     }
 
+    // What a value of the type is made of directly: one member of a union, or all fields of a record. Zero for other types.
+    partCount(id: TypeId): uint32 {
+        const shape = this.at(id).shape;
+        if (is<UnionType>(shape)) return shape.alternatives.count;
+        return is<RecordType>(shape) ? shape.fields.count : 0;
+    }
+
+    part(id: TypeId, position: uint32): TypeId {
+        return is<RecordType>(this.at(id).shape) ? this.argument(id, position) : this.alternative(id, position);
+    }
+
     union(this: mut<Types>, members: TypeList, reports: mut<Reports>, span: Span): TypeId | null {
         const unique = normalized(this.rows, this.sequences, members, reports, span);
         return unique === null ? null : this.sortedUnion(unique);

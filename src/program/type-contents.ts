@@ -4,7 +4,7 @@ import { Id } from "../base/id.js";
 import { type Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { ClassLayout, Field } from "../core/layout.js";
 import { type borrow, move, type mut, type uint32 } from "../platform/core.js";
-import { kindArray, kindAtomic, kindCallable, kindGuard, kindInterface, kindMutex, kindShared, kindUnion, kindWeak, kindSlice,
+import { kindArray, kindAtomic, kindCallable, kindGuard, kindInterface, kindMutex, kindShared, kindRecord, kindUnion, kindWeak, kindSlice,
     grows, produces } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
@@ -54,8 +54,8 @@ class Containers {
         const kind = types.kind(type);
         if (kind.same(kindCallable)) this.functions.replace(at, 1);
         else if (kind.same(kindInterface)) this.interfaces.replace(at, 1);
-        else if (kind.same(kindUnion)) {
-            for (let arm: uint32 = 0; arm < types.alternativeCount(type); arm += 1) this.own(at, types.alternative(type, arm));
+        else if (kind.same(kindUnion) || kind.same(kindRecord)) {
+            for (let part: uint32 = 0; part < types.partCount(type); part += 1) this.own(at, types.part(type, part));
         } else if (grows(kind)) {
             for (let slot: uint32 = 0; slot < types.argumentCount(type); slot += 1) this.own(at, types.argument(type, slot));
         } else if (kind.same(kindArray) || kind.same(kindShared) || kind.same(kindMutex) || kind.same(kindAtomic) || produces(kind)) this.own(at, types.argument(type, 0));
