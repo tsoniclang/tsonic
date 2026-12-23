@@ -76,6 +76,215 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "the instance decides whether a release can fail",
+      "cases": [
+        {
+          "name": "release-of-unknown-type-1",
+          "source": [
+            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
+            "class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish commit(this: owned<Tx>): void { } }",
+            "function f<T>(m: owned<Shared<T>>, t: owned<Tx>): void { { const k = move(m); } move(t).commit(); }",
+            "export function g(own: owned<Tx>): void { f<int32>(new Shared<int32>(1), move(own)); }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "release-of-unknown-type-2",
+          "source": [
+            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
+            "class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish commit(this: owned<Tx>): void { } }",
+            "function f<T>(m: owned<Shared<T>>, t: owned<Tx>): void { { const k = move(m); } move(t).commit(); }",
+            "export function g(own: owned<Tx>, k: owned<() => void>): void { f<() => void>(new Shared<() => void>(move(k)), move(own)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 253, "end": 254, "related": [{ "at": "t: owned<Tx>", "start": 210, "end": 222 }, { "at": "f<() => void>(new Shared<() => void>(mov…", "start": 339, "end": 396 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "shared storage cannot keep a value that has to be finished",
+      "cases": [
+        {
+          "name": "finish-in-shared-storage-1",
+          "source": [
+            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
+            "class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish commit(this: owned<Tx>): void { } }",
+            "class X { t: Tx; constructor(t: owned<Tx>) { this.t = move(t); } }",
+            "export function f(t: owned<X>): void { const s = new Mutex<X>(move(t)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "new Mutex<X>(move(t))", "start": 291, "end": 312, "related": [{ "at": "Tx", "start": 78, "end": 80 }] }
+          ]
+        },
+        {
+          "name": "finish-in-shared-storage-2",
+          "source": [
+            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
+            "class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish commit(this: owned<Tx>): void { } }",
+            "@reference class N { t: Tx; constructor(t: owned<Tx>) { this.t = move(t); } }",
+            "export function f(t: owned<Tx>): N { return new N(move(t)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "new N(move(t))", "start": 297, "end": 311, "related": [{ "at": "Tx", "start": 78, "end": 80 }] }
+          ]
+        },
+        {
+          "name": "finish-in-shared-storage-3",
+          "source": [
+            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
+            "class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish commit(this: owned<Tx>): void { } }",
+            "@reference class M<T> { t: T; constructor(t: owned<T>) { this.t = move(t); } }",
+            "class W<T> { t: T; constructor(t: owned<T>) { this.t = move(t); } }",
+            "export function f(t: owned<W<Tx>>): M<W<Tx>> { return new M<W<Tx>>(move(t)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "new M<W<Tx>>(move(t))", "start": 376, "end": 397, "related": [{ "at": "Tx", "start": 78, "end": 80 }] }
+          ]
+        },
+        {
+          "name": "finish-in-shared-storage-4",
+          "source": [
+            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
+            "class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish commit(this: owned<Tx>): void { } }",
+            "@reference class M<T> { t: T; constructor(t: owned<T>) { this.t = move(t); } }",
+            "function f<T>(t: owned<T>): M<T> { return new M<T>(move(t)); }",
+            "export function g(own: owned<Tx>): void { const m = f<Tx>(move(own)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "new M<T>(move(t))", "start": 296, "end": 313, "related": [{ "at": "Tx", "start": 78, "end": 80 }, { "at": "f<Tx>(move(own))", "start": 369, "end": 385 }] }
+          ]
+        },
+        {
+          "name": "finish-in-shared-storage-5",
+          "source": [
+            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
+            "@reference class M<T> { t: T; constructor(t: owned<T>) { this.t = move(t); } }",
+            "function f<T>(t: owned<T>): int32 { const m = new M<T>(move(t)); return 1; }",
+            "export function g(n: int32): int32 { return f(n); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "g", "with": [3], "gives": 1 }]
+        },
+        {
+          "name": "finish-in-shared-storage-6",
+          "source": [
+            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
+            "@reference class M<T> { t: T; constructor(t: owned<T>) { this.t = move(t); } }",
+            "class Box<T> { inner: M<T> | null; constructor(inner: owned<M<T> | null>) { this.inner = move(inner); } clear(this: mut<Box<T>>): void { this.inner = null; } }",
+            "export function g(n: int32): boolean { let b = new Box<int32>(new M<int32>(n)); b.clear(); return b.inner === null; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "g", "with": [3], "gives": true }]
+        },
+        {
+          "name": "finish-in-shared-storage-7",
+          "source": [
+            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
+            "export function f<T>(a: owned<Shared<T>>, b: owned<Weak<T>>, c: owned<Mutex<T>>): void { }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "finish-in-shared-storage-8",
+          "source": [
+            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
+            "class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish commit(this: owned<Tx>): void { } }",
+            "export function f(b: owned<Weak<Tx>>): void { }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "finish-in-shared-storage-9",
+          "source": [
+            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
+            "export function f<T>(t: owned<T>): Shared<T> { return new Shared<T>(move(t)); }"
+          ],
+          "library": true,
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "the instance decides whether a result has to be finished",
+      "cases": [
+        {
+          "name": "unfinished-result-1",
+          "source": [
+            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
+            "export function f<T>(n: owned<Task<T>>): void { }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "unfinished-result-2",
+          "source": [
+            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
+            "export function f<T>(n: owned<Sequence<T>>): void { }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "unfinished-result-3",
+          "source": [
+            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
+            "function f<T>(n: owned<Task<T>>): void { }",
+            "async function one(): Task<int32> { return 1; }",
+            "export function g(): void { f<int32>(one()); }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "unfinished-result-4",
+          "source": [
+            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
+            "class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish commit(this: owned<Tx>): void { } }",
+            "function f<T>(n: owned<Task<T>>): void { }",
+            "export function g(own: owned<Task<Tx>>): void { f<Tx>(move(own)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 216, "end": 217, "related": [{ "at": "n: owned<Task<T>>", "start": 189, "end": 206 }, { "at": "f<Tx>(move(own))", "start": 266, "end": 282 }] }
+          ]
+        },
+        {
+          "name": "unfinished-result-5",
+          "source": [
+            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
+            "class W<T> { t: T; constructor(t: owned<T>) { this.t = move(t); } }",
+            "export function f<T>(n: owned<W<Task<T>>>): void { }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "unfinished-result-6",
+          "source": [
+            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
+            "class W<T> { t: T; constructor(t: owned<T>) { this.t = move(t); } }",
+            "export function f<T>(n: owned<W<T>>): void { }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 185, "end": 186, "related": [{ "at": "n: owned<W<T>>", "start": 161, "end": 175 }] }
+          ]
+        }
+      ]
     }
   ]
 }

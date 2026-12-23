@@ -16,7 +16,6 @@ import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../pl
 import { kindNominal } from "../types/domains.js";
 import { type Demands, ownerOf } from "../verify/demands.js";
 import type { Effects } from "../verify/effects.js";
-import { dutyFinish } from "../verify/evidence.js";
 import { Handover } from "../verify/handover.js";
 import { Misuse } from "../verify/journal.js";
 import { convert } from "../verify/retention.js";
@@ -34,9 +33,17 @@ function hidden(facts: Facts): PairIndex {
     for (let i: uint32 = 0; i < demand.deliveries.count(); i += 1) {
         const type = demand.deliveries.at(new Id<DeliveryKey>(i)).concrete;
         // An application asks this for the class of a type parameter.
-        if (facts.headers.types().kind(type).same(kindNominal) && demand.layouts.duty(facts.headers, type).same(dutyFinish)) found.insert(i, 0, i);
+        if (facts.headers.types().kind(type).same(kindNominal) && demand.layouts.owes(facts.headers, type)) found.insert(i, 0, i);
     }
     return move(found);
+}
+
+// What the template did not have comes from the type arguments, so a finding of an instance names its first request.
+function traced(before: uint32, request: Span | null, reports: mut<Reports>): boolean {
+    if (request === null || reports.findingCount() === before) return true;
+    let sites = createList<Span>();
+    appendRow(sites, request);
+    return reports.attachRequests(before, move(sites));
 }
 
 // Verifies a function together with its arrows. All share one graph of demands, which is solved after the last group.
@@ -82,8 +89,9 @@ export class Groups {
             const evidence = new BodyEvidence(constants, this.facts.demand, this.facts.headers, id);
             if (this.hidden.count() !== 0) this.conceal(rowAt(group.bodies, i - 1), evidence, request, demands);
             let handover = new Handover(ownerOf(id), demands, threads, request);
+            const before = reports.findingCount();
             const code = verify(popRow(group.bodies), this.effects, evidence, handover, reports);
-            if (reports.stopped()) return null;
+            if (reports.stopped() || !traced(before, request, reports)) return null;
             if (code !== null) appendRow(codes, move(code));
         }
         return rowCount(codes) === count ? new GroupCode(move(codes)) : null;

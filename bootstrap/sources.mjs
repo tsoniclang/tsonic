@@ -86,6 +86,6 @@ export const sources = [
     "verify/publish.ts", "verify/quiet.ts", "verify/recording.ts", "verify/records.ts", "verify/release.ts",
     "verify/retention.ts", "verify/returns.ts", "verify/rule.ts", "verify/scan.ts", "verify/scopes.ts",
     "verify/standing.ts", "verify/state.ts", "verify/storage.ts", "verify/subjects.ts", "verify/suppliers.ts",
-    "verify/supply.ts", "verify/supports.ts", "verify/suspension.ts", "verify/threads.ts", "verify/transport.ts",
+    "verify/supply.ts", "verify/supports.ts", "verify/suspension.ts", "verify/threads.ts", "verify/transport.ts", "verify/unfinished.ts",
     "verify/uses.ts", "verify/verify.ts", "verify/waiting.ts",
 ];

@@ -1,4 +1,5 @@
 import { cases } from "./cases.mjs";
+import { closures } from "./closures.mjs";
 import { compilers } from "./compilers.mjs";
 import { recorded } from "./recorded.mjs";
 import { samples } from "./samples.mjs";
@@ -7,7 +8,7 @@ import { tsumo } from "./tsumo.mjs";
 
 // Every project by its name, `group/name`, with a function that reads it. `backend` is the folder of the present backend.
 export async function catalog({ backend, tsumo: folder }) {
-    const groups = [await cases(), await recorded(backend), await samples(), tsumo(folder), compilers(backend)];
+    const groups = [await cases(), closures(), await recorded(backend), await samples(), tsumo(folder), compilers(backend)];
     return new Map(groups.flatMap(group => [...group]));
 }
 

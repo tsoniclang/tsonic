@@ -98,7 +98,7 @@ A `StaticConstant(type, term)` belongs only to a template. The type is the domai
 | `Complete` | slot | ends the construction of a temporary: all its fields are written and the whole object can be used | |
 | `ArrayBuild` | result, type, elements | | |
 | `ArrayFill` | result, type | every element has the zero value of its type | |
-| `ClosureBuild` | result, body, captures | `Capture { value: Taken, source: Place }`: the value came from the source by `Move`, `Copy` or `Borrow` | |
+| `ClosureBuild` | result, body, captures | `Capture { value: Taken, source: Place, use: Origin }`: the value came from the source by `Move`, `Copy` or `Borrow`, and `use` is a use of it in the arrow | |
 | `InterfaceBuild` | result, delivery, value, access | the value itself or a loan of it, seen through the interface | |
 | `Widen` | result, from, to, value | converts the possible arms of a value to the destination union | |
 | `Call` | result or null, target, inputs: Run of Taken | the receiver is the first input. The target is evaluated before the inputs. | by target |

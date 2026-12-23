@@ -147,7 +147,19 @@ Use the selected application key and the node together to identify an answer. In
 
 ### Open ownership
 
-A value of an unknown type `T` or an application `F<T>` might need explicit completion. A copy permission does not discharge that duty. Include the duty in the template proof and propagate it to owned fields, union arms and elements of arrays that could be nonempty. Exclude loans and arrays known to have no elements. Recompute duties on the projected types during closed verification.
+A value of an unknown type `T` or an application `F<T>` might need explicit completion. A copy permission does not discharge that duty. So a template cannot drop such a value. The instance asks again with the projected types.
+
+**Where the duty goes.** A value has to be finished if its class has a `@finish` method, or if it owns a value that has to be finished. In some places nobody can finish a value any more. Putting it there is refused. For a value of an unknown type the instance decides that.
+
+| The value is in | Its class has to be finished | Its type is unknown |
+| --- | --- | --- |
+| a field, an arm of a union, an element of an array that can have elements | the whole has to be finished | the whole cannot be dropped in the template |
+| a task or a sequence | the task or the sequence has to be finished | the instance decides |
+| shared storage: `Shared`, `Mutex`, `Atomic`, an object of a `@reference` class | FINISH02 at the `new`, with the class that has to be finished | the instance decides |
+| an object behind an interface | FINISH02 at the value | the instance decides |
+| a closure | ARROW02 at the first use in the arrow, with the declaration | the instance decides |
+
+A loan, a `Weak` and a `Guard` do not own what they refer to, so they have no duty from it. `program/layouts` follows these edges, one set for the known classes and one for the unknown types. `duty` in `Evidence` is the answer for both. `obliged` names the known class, and null means that there is none. A finding of `verify` in an instance names the first request of the instance too, because the template did not have it. `verify/unfinished` checks shared storage and closures. It asks `stores(target)` whether a call makes shared storage.
 
 ### Lengths and indices
 
@@ -182,7 +194,7 @@ An argument without a known parameter has no expected type. If its arms have no 
 | read | A loan of the object. |
 | mutable | Not possible. A callee could replace a `Shape` by an object of another class. The storage has to be an interface value already. An argument is ACCESS02 at the value, related to the call. At any other destination the value does not fit. |
 
-An owned conversion hides the class, so nobody could finish the object any more. A class with an open duty to finish is FINISH02 at the value, related to the interface that the class writes in its claim. The access is known after lowering, so `program/groups` asks this for each owned `InterfaceBuild` before verification. It asks only if a pair of the program has such a class. In a template a binder has no duty yet. The instance asks again for the projected class. Loans in the object stay: the interface value has one loan position, and `verify/supply` puts all loans of the object there.
+An owned conversion hides the class, so nobody could finish the object any more. A class that has to be finished is FINISH02 at the value, related to the interface that the class writes in its claim, or to the class if only something in it has to be finished. The access is known after lowering, so `program/groups` asks this for each owned `InterfaceBuild` before verification. It asks only if a pair of the program has such a class. An unknown type, or a class that owns one, is no such class ([open ownership](#open-ownership)). The instance asks again for the projected class. Loans in the object stay: the interface value has one loan position, and `verify/supply` puts all loans of the object there.
 
 `typing/interfaces` records a `Shown` row with the source and the head of the proof. The type of the row is the applied interface. A grant looks at the source of the row. `lowering/interfaces` evaluates the source with the access of the destination and installs it with `InterfaceBuild`.
 

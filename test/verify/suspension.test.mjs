@@ -4,9 +4,9 @@ import { compileClient } from "../../bootstrap/client.mjs";
 import { build } from "./bodies.mjs";
 
 const most = 0xffff_ffff, text = " ".repeat(20000);
-const int = 0, task = 1, handle = 2, resource = 3, ticket = 4, mutex = 5, guard = 6, callable = 7, view = 8, holder = 9, borrower = 10;
+const int = 0, task = 1, handle = 2, resource = 3, ticket = 4, mutex = 5, guard = 6, callable = 7, view = 8, holder = 9, borrower = 10, kept = 11;
 const kinds = [["nothing"], ["release", "unreliable"], ["nothing", "tied"], ["release"], ["finish"], ["plain"], ["release", "guard"],
-    ["release", "conceals"], ["plain", "tied", [int, "read"]], ["plain", "", [resource, "owned"], [resource, "owned"]], ["release", "conceals", [int, "read"]]];
+    ["release", "conceals"], ["plain", "tied", [int, "read"]], ["plain", "", [resource, "owned"], [resource, "owned"]], ["release", "conceals", [int, "read"]], ["release", "kept"]];
 let client, types, effects;
 before(async () => {
     client = await compileClient("test/verify/client.tsonic.ts");
@@ -170,7 +170,7 @@ test("a release that can fail loses what is left behind it", () => {
     // const k = new Ticket(); { const t = start(); } move(k).end();
     const body = type => ({ slots: [local(ticket), temporary(ticket), local(type, 1), temporary(type, 1), temporary(ticket)], scopes: 2,
         operations: [call([], 1), write(0, 1), scope(1, call([], 3), write(2, 3)), move(4, 0), call([4])] });
-    assert.deepEqual(check(body(resource), ""), []);
+    assert.deepEqual(check(body(resource, resource), ""), []);
     assert.deepEqual(check(body(task), ""), ["FINISH02 }4 s0"]);
     const plain = { slots: [local(resource), temporary(resource), local(task, 1), temporary(task, 1)], scopes: 2,
         operations: [call([], 1), write(0, 1), scope(1, call([], 3), write(2, 3))] };
@@ -184,9 +184,9 @@ test("after a return only the result is left for a release that fails", () => {
 });
 
 test("shared storage cannot have a value that has to be finished", () => {
-    const body = type => ({ slots: [temporary(type), temporary(resource)], operations: [call([], 0), { kind: "share", to: 1, inputs: [0] }] });
-    assert.deepEqual(check(body(resource), ""), []);
-    assert.deepEqual(check(body(ticket), ""), ["FINISH02 1 f"]);
+    const body = (type, storage) => ({ slots: [temporary(type), temporary(storage)], operations: [call([], 0), { kind: "share", to: 1, inputs: [0] }] });
+    assert.deepEqual(check(body(resource, resource), ""), []);
+    assert.deepEqual(check(body(ticket, kept), ""), ["FINISH02 1 f"]);
 });
 
 // Closure 0 is a value that lives across a suspension of instance 0, and calls the instances after that.

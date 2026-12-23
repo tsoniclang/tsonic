@@ -66,14 +66,15 @@ Core already has `Start`, `Await`, `Yield`, `PayloadStep`, `BuiltInTarget` and `
 | `mayFail(external)`, `independent(external)` | from the contract |
 | `keeps(target, input)`, `replaces(target, input)` | from the contract or the built-in, for either end of the call |
 | `supplied(constant)` | the body or the external operation of a function constant |
-| `unreliable(type)` | its release can fail: it owns a task, a sequence, a function, an interface value or an open type |
+| `unreliable(type)` | its release can fail: it owns a task, a sequence, a function or an interface value |
 | `conceals(type)` | it owns a function or an interface value, so nobody knows what its release runs |
 | `hooks(type)` | the cleanup methods that its release runs |
-| `obliged(type)` | the class that has to be finished |
+| `obliged(type)` | the class that somebody has to finish in a value of this type |
+| `stores(target)` | the call puts its inputs into new shared storage: the constructor of `Shared`, `Mutex`, `Atomic` or of a `@reference` class |
 | `guard(type)` | it is a `Guard` |
 | `sendable(type)`, `reliances(type)` | the capability, and the methods that it relies on |
 
-**How the program answers.** `program/layouts` follows owned storage already for `finishes` and `releases`. Two more facts go along the same edges: `unreliable` starts at a task, a sequence, a function, an interface value and an open type, `conceals` at a function and an interface value. A `Shared`, a `Weak`, an `Atomic`, a `Mutex`, a `Guard`, a `Task` and a `Sequence` have a release of their own, and their payload is in the walk. A `Weak` and a `Guard` do not own the payload, so no fact goes from it to them. `hooks` collects the cleanup methods below a type along the same owned edges.
+**How the program answers.** `program/layouts` follows owned storage already for `finishes` and `releases`. Two more facts go along the same edges: `unreliable` starts at a task, a sequence, a function and an interface value, `conceals` at a function and an interface value. A `Shared`, a `Weak`, an `Atomic`, a `Mutex`, a `Guard`, a `Task` and a `Sequence` have a release of their own, and their payload is in the walk. A `Weak` and a `Guard` do not own the payload, so no fact goes from it to them. `hooks` collects the cleanup methods below a type along the same owned edges.
 
 The methods in `reliances` are closed: the method with the closed receiver. Nobody has to call them, so they can be missing among the instances. They are requested after the set of published instances is closed, together with the definitions that are only checked. So they are verified and never written into the program. `Demand.reliable` notes a type while a body with a suspension is read, and `Demand.rely` requests the methods of all types that were noted since the last call; `Bodies.collect` calls it until nothing is new. Their bodies can bring new types, so this goes on until nothing is new.
 
@@ -101,7 +102,7 @@ For the facts of typing, an `await` is a call without arguments, and `await` and
 
 FINISH02 needs no new code: an exit of the `closed` edge lists what is still owned. It is at the suspension, with the declaration of the owner. For `Start` it is at the `*`, with the parameter.
 
-**released.** A release can fail if the type contains a task, a sequence, a function, an interface value or an open type. If `verify/suppliers` knows the function, its captures decide. The first walk notes each pair of scope and operation whose list has such a release, and the later walks read this. After such a list the edge `(operation, released)` leaves from the point that part 0 gives for it, as an error does. An edge that is failing or closed already needs no second one. A `break` out of a closing finalizer does, and its error is closing.
+**released.** A release can fail if the type contains a task, a sequence, a function or an interface value. For an unknown type the instance decides. If `verify/suppliers` knows the function, its captures decide. The first walk notes each pair of scope and operation whose list has such a release, and the later walks read this. After such a list the edge `(operation, released)` leaves from the point that part 0 gives for it, as an error does. An edge that is failing or closed already needs no second one. A `break` out of a closing finalizer does, and its error is closing.
 
     const k = new Ticket();
     { const t = start(); }        // FINISH02: closing `t` can fail, and then `k` is lost
@@ -189,7 +190,7 @@ A handler does not help, because the operation has run. A release runs the hooks
 | `a.load()`, `a.store(v)` | `Call`, the receiver is read | no |
 
 - A payload must not depend on anything: `keeps` is true for the input of all three constructors, so `verify/retention` gives ORIGIN02. A store through `g.value` goes to a persistent place, by the same rule as a store into a `@reference` object.
-- A payload with a type that has to be finished is FINISH02 at the `new`, with the class. This is a rule of verify, so it holds for each instance.
+- A payload that has to be finished is FINISH02 at the `new` ([open ownership](05-generics.md#open-ownership)).
 - `s.value` is read only (FIELD06 for a store) and nothing can be moved out of it or out of `g.value` (MOVE01).
 - Another member is FIELD04. A member that is not called is BODY05. A wrong number of arguments is CALL02.
 - RESOURCE01 for `Atomic` is in signatures. The constructor asks the same function.
