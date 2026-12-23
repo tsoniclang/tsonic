@@ -14,7 +14,6 @@ import type { Facts, Verified } from "../core/verified.js";
 import { type borrow, is, move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowCount, type List } from "../platform/list.js";
 import { LateReads } from "./late-reads.js";
-import type { Program } from "./program.js";
 import { Moment, type ReadRule } from "./read-rule.js";
 import { lentSlots, SlotAccess, SlotNumbers } from "./slot-access.js";
 import type { TypeContents } from "./type-contents.js";
@@ -321,8 +320,8 @@ export function nesting(code: Verified): Nesting {
 
 // For a target that passes places and reads them when the operation runs. The answer is right in both orders, so it also
 // holds for a target that does so for some types only.
-export function lateNesting(program: Program, contents: TypeContents, code: Verified): Nesting {
-    let rule: ReadRule = new LateReads(program, contents, code.body.rows);
+export function lateNesting(contents: TypeContents, code: Verified): Nesting {
+    let rule: ReadRule = new LateReads(contents, code.body.rows);
     const decisions = decide(code, rule);
     return new Nesting(move(decisions));
 }

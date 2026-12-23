@@ -30,13 +30,16 @@ export class Input implements ImplicitlyCopyable {
 
 export class CallSignature implements ImplicitlyCopyable {
     readonly inputs: Run<Input>;
+    // Input 0 is the receiver. An origin counts the inputs after it, and names the receiver by null.
+    readonly receiver: boolean;
     readonly result: TypeId;
     readonly content: PassingMode;
     // What a returned loan can refer to, for clients that show or check the contract.
     readonly origins: ResultBindingId;
 
-    constructor(inputs: Run<Input>, result: TypeId, content: PassingMode, origins: ResultBindingId) {
+    constructor(inputs: Run<Input>, receiver: boolean, result: TypeId, content: PassingMode, origins: ResultBindingId) {
         this.inputs = inputs;
+        this.receiver = receiver;
         this.result = result;
         this.content = content;
         this.origins = origins;

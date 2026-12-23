@@ -22,7 +22,7 @@ import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
 import { Choice, type ExpressionId, type TypedExpression, Undecided } from "./expressions.js";
 import { converts } from "./interfaces.js";
-import { leftOut, type Overloads } from "./overloads.js";
+import type { LeftOut } from "./overloads.js";
 import type { Solution } from "./solutions.js";
 
 // Null for a type that can still be everything.
@@ -141,10 +141,13 @@ function possible(context: mut<Context>, rows: TypedRows, inputs: Solution, posi
 }
 
 // The finding for the first omission that the arguments do not rule out.
-export function omitted(context: mut<Context>, rows: TypedRows, inputs: Solution, overloads: Overloads,
+export function omitted(context: mut<Context>, rows: TypedRows, inputs: Solution, missing: LeftOut,
     reports: mut<Reports>): Finding | null {
-    const first = overloads.declared();
-    let next = first === null ? null : leftOut(context.bindings, first);
+    return listed(context, rows, inputs, missing.first, reports) ?? listed(context, rows, inputs, missing.second, reports);
+}
+
+function listed(context: mut<Context>, rows: TypedRows, inputs: Solution, first: uint32 | null, reports: mut<Reports>): Finding | null {
+    let next = first;
     while (next !== null) {
         if (possible(context, rows, inputs, next, reports)) {
             const syntax = context.bindings.syntax();

@@ -88,16 +88,15 @@ export function expandOrigins(layouts: OriginLayouts, types: Types, root: TypeId
             const at = insideAt(kind);
             const part = step.opaque === 0 ? parts : step.opaque;
             if (at !== null) {
-                if (!reports.admitWork(chargeSubstitution, 1, site)) return null;
                 appendRow(pending, new Projection(types.argument(type, at), null, fields.count(), part));
+                if (!reports.admitWork(chargeSubstitution, 1, site)) return null;
                 continue;
             }
             if (kind.same(kindUnion) || kind.same(kindNominal)) {
                 const count = widthOf(layouts, types, type);
                 if (count === null) return null;
                 if (!reports.admitWork(chargeSubstitution, count, site)) return null;
-                const container = new Projection(type, null, fields.count(), kind.same(kindUnion) ? part : step.opaque);
-                container.schedule(types, count, pending);
+                new Projection(type, null, fields.count(), kind.same(kindUnion) ? part : step.opaque).schedule(types, count, pending);
                 continue;
             }
             if (!kind.same(kindCallable) && !kind.same(kindInterface)) return null;

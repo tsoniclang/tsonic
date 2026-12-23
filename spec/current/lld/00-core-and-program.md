@@ -46,6 +46,12 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | program/outline | `Outline`: the blocks of a body as a tree | |
 | program/operands | the constants that one operation reads | the slots, which are in `core/inputs` |
 | program/reach | `Reach`: what a list of entries needs from the program | what a target exports |
+| program/loan-nodes | `LoanNodes`: one number for everything in a program that is lent or holds a loan | |
+| program/loan-place | the loan at which a place begins, and the loan that a place holds | |
+| program/loan-table | `LoanEdge`, and the edges and uses while they are collected | |
+| program/loan-scan | reading the operations, function types, interfaces and releases of a program for the edges and uses | |
+| program/loan-flow | `LoanFlow`: where each loan of a program comes from and goes to, and what is done through it | whether a target needs an address |
+| program/loan-sources | `LoanSources`: what the loans of one body refer to, and the last use of each slot | the order of the operations |
 | program/type-contents | `TypeContents`: what a value of a closed type contains, and the groups of types that contain each other | |
 | program/type-text | the text of a type and of an instance for people | identity |
 | program/program | `ProgramRows`, which are filled once, and `Program`, which supplies closed layout facts to the type store and takes ownership of the rows | |
@@ -292,7 +298,7 @@ Read only. All lists have a stable order that depends only on the sources. The n
 | `position(module, offset)` | `Position { line, column }` of an offset in a module, both from 0. A column counts units of UTF-16. Whoever shows them to people adds one to each. |
 | `name(id)` | the written name of a slot, and where it is declared |
 
-`Signature { inputs, result, resultContent, origins }`, and `Input { type, content }` with the same `Content` as a slot. `origins` is the result binding of the declaration, for clients that show or check the contract.
+`CallSignature { inputs, receiver, result, content, origins }`, and `Input { type, content }` with the same `Content` as a slot. `origins` is the result binding of the declaration, for clients that show or check the contract. `receiver` says that input 0 is the receiver. An origin names the receiver by null, and counts the inputs after it.
 
 Instances, classes, fields, module constants and externals have an `origin`: their declaration. `site(origin)` works for them as for operations.
 
@@ -321,10 +327,19 @@ A `Choose` whose two blocks consist of nested operations and a last write to the
 
 The rules assume a target that evaluates inputs from left to right. A backend can still give a nested temporary a name, for example to check its range. Then it names those that are nested before it in the same operation as well, because their order would change otherwise.
 
-`lateNesting(program, contents, verified)` answers the same for a target that passes places and reads them only when the operation runs. The answer is also right if the target reads some of them earlier. For each nested expression it follows which slots the expression still refers to, since when, and what it needs of each: only which place it is, the way to that place, or the value. The expression is not nested if this can have changed before its use:
+`lateNesting(contents, verified)` answers the same for a target that passes places and reads them only when the operation runs. The answer is also right if the target reads some of them earlier. For each nested expression it follows which slots the expression still refers to, since when, and what it needs of each: only which place it is, the way to that place, or the value. The expression is not nested if this can have changed before its use:
 1. A write to the slot or into it, or a move out of it, changes all three.
-2. If the way leads through a field of a `@reference` object, through shared storage or through a loan that is not an input of the function, any write and any outside code between the two can change the way and the value. If somebody has a loan of the slot for change, outside code can change them as well.
-3. The using operation itself can change a value before it reads it, if it runs outside code, or releases the previous value of a place before it stores.
+2. If the way leads through a loan in a field, or through a loan in a variable that is not an input of the function, any write and any outside code between the two can change the way and the value. If somebody has a loan of the slot for change, outside code can change them as well.
+3. The using operation itself can change a value before it reads it, if it runs outside code, or releases the previous value of a place before it stores. The place of an operand, with its indexes, is known before that code runs.
+
+A field of a `@reference` object, the value in a `Shared` and the inside of a guard need no rule of their own. What an owned object contains changes only by an operation on the slot that owns it, or through a loan for change of that slot:
+- A `@reference` object has one owner. It is copied neither silently nor with `copy` (CAP02, CAP04), a function cannot keep an input and also return it (LOCAL01), and a constructor cannot give `this` away (FIELD03).
+- The value in a `Shared` cannot be written (FIELD06) or lent for change (ACCESS01). `Atomic` and `Mutex` change by operations, which are calls.
+- A guard is alone in having its value, is not the root of a longer place while it is a temporary (LOCK01), and is not returned (BIND02).
+- An external handle has no fields and lends nothing of its inside.
+- A loan that a call returns comes from an input with a loan, which the expression keeps, or from a constant.
+
+So the time of the last operation on the slot, and whether the slot is lent for change, say enough. A temporary that is used once is not lent for change to anybody else.
 
 A conversion that changes nothing is a read of the place. The result of a call keeps what the inputs with loans refer to. An expression that refers to more than eight slots is not nested.
 
@@ -334,7 +349,43 @@ A conversion that changes nothing is a read of the place. The result of a call k
 
 **Contents of a type.** `TypeContents(program)` answers for each closed type whether a value has loans for reading, loans for change, functions and interface values. A loan counts also if it is inside of what another loan, a `Weak` or a `Guard` refers to, because a target may have to write its origin into the type. Functions and interface values count if the value owns them. `group(type)` is the group of types that contain each other by ownership, or null. A `Weak` and a loan do not own. A field leads back to its class if the type of the field has the same group.
 
-**Text for people.** `textOfInstance` gives `combine<int32, Point>` or `Box<string>.get`, and `textOfType` the text of a type. A text has at most 64 types and then `…`. It identifies nothing: two classes of different modules can have the same text.
+**Loans of a program.** `LoanFlow(program, bodies)` is a graph for the whole program. It answers where a loan can come from and what can be done through it, so that a backend can choose how it passes the loan. All bodies that one call can reach have one answer, because the caller cannot know which of them runs.
+
+A node is one of these. An owned slot or field stands for the place itself, and one that holds a loan for that loan.
+
+| Node | |
+| --- | --- |
+| `slot(body, slot)` | by the numbers of `SlotSpace`, so the result slots of a body share one |
+| `field(id)` | one for a field in all objects of its closed class |
+| `constant(id)` | a module constant |
+| `functionInput(type, n)`, `functionResult(type)` | of each function type. They are joined in both directions with those of each function that becomes a value of the type. |
+| `member(seen, m, n)` | the inputs and the result of a function of an interface, joined with those of each implementation |
+| `view(seen)` | what a value of the interface shows |
+| `guard(type)` | the loan of the mutex in a guard |
+| `released(type)` | a value of the type while it is released |
+| `outside` | everything that external code gets or gives |
+
+An edge goes from a loan to what comes from it. If the edge is a `Borrow` or a release in a body, it names the body and the place. `steps` is the number of the last steps of the place that belong to the edge: those after the last `TargetStep`, or all of them. `crosses` is true if one of these steps goes into another object: a field of a `@reference` object, an element of a list, a value of a map, or the value in a `Shared` or in a guard. A field, an element of an array, an element of a slice and an arm stay in the same object. An operation that lends a slice is an edge without a place from the loan of the list, array or slice, and it crosses if that is a list. A target that stores an array apart from its owner adds its own edges to those that cross.
+
+`towardsOrigins(marks, stops)` and `towardsUses(marks, stops)` spread marks along the edges and do not follow an edge with a mark in `stops`. `crossings()` is the usual start for `stops`.
+
+| Question about a node | True if somewhere |
+| --- | --- |
+| `replaced` | a write, or a move out, concerns everything that the loan refers to. An arm counts as everything. |
+| `changed` | it concerns a part, or an operation of a list changes the list |
+| `compared` | it is compared with another object for identity |
+
+Each of the three is about this node only. A backend marks the nodes for which one holds and goes towards the origins. The functions that a library exports get loans from callers that the graph does not know. They are in `rows.entries`, and a backend marks their inputs itself.
+
+**Loans of a body.** `LoanSources(program, contents, code)` answers for one body:
+- `of(slot)` lists the slots to which a loan in the slot can refer. An input or a capture that holds a loan stands for what the caller has lent.
+- `lastUses(code, outline)` gives for each slot one more than the position, in the block of its scope, of the last operation that uses the slot or a loan of it. Zero says that there is none. A number above the size of the block says that the slot is needed until its scope ends. A release of a slot that holds a loan counts as a use at the end of the scope of that slot, except if it is plain.
+
+Both answers ignore the order of the operations. A variable that gets two loans after each other refers to both. So they can name too much and never too little. For a call they use the origins of the signature. If the callee is a function of an interface, every input counts. A call that gets a loan for change of a type that holds loans can put the loans of its other inputs there. If two slots have the same loan for change, or values that contain it, what is put in through one of them counts for both. A function cannot put its inputs or captures anywhere (ORIGIN02), so a function value does not count here. So a slot that can hold loans and was itself lent for change also names itself.
+
+**Two loans of one call are separate.** No answer is needed: verify has proved for every body in the program that nothing overlaps a loan for change while a call uses it, neither another input of the call nor anything the inputs refer to. A backend relies on it for two inputs of one call. It does not rely on it for two operations of which it changes the order.
+
+**Text for people.** `textOfInstance` gives `combine<int32, Point>` or `Box<string>.get`, and `textOfType` the text of a type. An argument that is a type constructor has the name with which it is declared: `probe<Box, boolean, 3>`, or `Fixed` for an alias that fixes some of the arguments. `ProgramRows` keeps the name of every class, interface and alias that a closed type names, also if nothing has a value of it. A text has at most 64 types and then `…`. It identifies nothing: two classes of different modules can have the same text.
 
 ### Answers that several backends need and that are not built
 
@@ -359,7 +410,6 @@ The designs of the targets .NET and Mojo ask the questions below. An answer that
 | Who made this task or sequence? | the one call that fills the slot, or unknown |
 | Which functions can start a task? | yes or no for each instance and for the body of each arrow, with everything that it calls and every release in it, transitively. A call or a release through a function type or an interface always counts as yes, so that both sides of it agree. This includes an ordinary body that only releases an interface value that it owns. |
 | Which functions that wait contain themselves? | the groups |
-| Where does a loan come from, and what is done through it? | `program/loan-flow`: nodes, edges and uses, computed when a backend asks. An edge says whether the step stays in the same object (a field, an arm, an element in place) or goes into another one (an element of a list, a field of a `@reference` object). A use says whether it replaces the whole. All bodies that one call can reach have one answer. From it follow whether an address is needed, whether two loans of one call are proved to be separate, and the last use. |
 | Can the environment of an arrow exist after the function that made it has ended? | yes or no for each `ClosureBuild` and each `InterfaceBuild` that owns its object. Yes is always correct. |
 | Which releases can come back to the same type? | the groups of types, also through a function value, an interface value and a `Shared` |
 | Which requirement does a slot of a delivery fulfil? | the id that the target gave to the requirement, for an interface of a library. One that is `provided` and has no function of the class is listed as missing. |

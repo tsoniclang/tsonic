@@ -7,14 +7,14 @@ import { generate } from "./bodies.mjs";
 let client;
 before(async () => { client = await compileClient("test/program/client.tsonic.ts"); });
 
-// A place is { root, steps }. A step is "field", "target" or { index: slot }.
+// A place is { root, steps }. A step is "field", "target", "payload" or { index: slot }.
 const at = (root, ...steps) => ({ root, steps });
 
 function analyse(body, late = false) {
     const writer = client.createWriter();
-    for (const slot of body.slots) slot.handle ? client.handleSlot(writer) : client.slot(writer, slot.temporary, slot.loan ?? false);
+    for (const slot of body.slots) slot.handle ? client.handleSlot(writer, slot.temporary) : client.slot(writer, slot.temporary, slot.loan ?? false);
     const place = ({ root, steps }) => {
-        for (const step of steps) step === "field" ? client.field(writer) : step === "target" ? client.target(writer) : client.element(writer, step.index);
+        for (const step of steps) typeof step === "string" ? client[step](writer) : client.element(writer, step.index);
         return client.place(writer, root);
     };
     const block = operations => {
@@ -53,69 +53,121 @@ function analyse(body, late = false) {
 // and every operation reads its inputs from left to right. With `late` it finds each place then, and reads the value only when
 // it runs. A call reads the values even after its effects.
 function run(body, nested, late = false) {
-    const trace = [], values = body.slots.map((slot, i) => slot.temporary ? undefined : slot.loan ? { loan: i } : i + 1);
+    const trace = [], values = body.slots.map((slot, i) => slot.temporary ? undefined : slot.loan ? { loan: i, path: [] } : i + 1);
     const contents = new Map(body.slots.map((slot, i) => [i, 100 + i]));
-    const writers = new Map(), lent = new Set();
+    const writers = new Map(), changing = [];
     let count = 0;
     const mix = (...parts) => parts.reduce((sum, part) => Math.imul(sum ^ part, 0x01000193) >>> 0, 0x811c9dc5);
     const whole = row => row.kind === "write" && row.place.steps.length === 0 && body.slots[row.place.root].temporary;
+    // The place of each operation in the order of core, and the last use of each temporary.
+    const order = new Map(), last = new Map();
+    const placed = row => [row.place, row.left, row.right, row.index, row.length, row.test].filter(place => place?.steps !== undefined);
     const visit = operations => operations.forEach(row => {
+        order.set(row, order.size);
+        for (const { root, steps } of placed(row)) for (const id of [root, ...steps.map(step => step.index)]) last.set(id, order.size);
+        for (const id of [...row.inputs ?? [], row.value, row.task]) last.set(id, order.size);
         if (whole(row)) writers.set(row.place.root, row);
-        if (row.kind === "lend" && row.changes) lent.add(row.place.root);
+        if (row.kind === "lend" && row.changes) changing.push(row.place);
         if (row.kind === "choose") { visit(row.yes); visit(row.no); }
         if (row.kind === "scope") visit(row.body);
         const result = row.result ?? (row.kind === "choose" ? row.fills : undefined);
         if (result !== undefined) writers.set(result, row);
     });
     visit(body.operations);
+    // The local that a loan goes to, or null if it goes to what a temporary owns. Nobody else reaches that. With `change` also
+    // null if a loan on the way is only for reading.
+    const origin = ({ root, steps }, change) => {
+        if (!body.slots[root].temporary) return root;
+        const row = writers.get(root);
+        if (steps[0] !== "target" || change && row.changes === false) return null;
+        return origin(row.kind === "lend" ? row.place : at(row.inputs[0], "target"), change);
+    };
+    const lent = new Set(changing.map(place => origin(place, true)).filter(root => root !== null));
+    // Nothing changes a local while a temporary has a loan of it that is still used. The language refuses such a body.
+    const loans = body.slots.flatMap((slot, id) => slot.temporary && slot.loan && writers.has(id)
+        ? [{ local: origin(at(id, "target"), false), from: order.get(writers.get(id)), to: (last.get(id) ?? 0) - 1 }] : []);
+    const held = (row, id) => loans.some(loan => loan.local === id && loan.from < order.get(row) && order.get(row) < loan.to);
 
     const ending = operations => operations.at(-1).kind === "scope" ? ending(operations.at(-1).body) : operations.at(-1);
+    // A target that reads late reads a local when it needs the value.
+    const live = id => ({ read: () => values[id], found: () => live(id) });
     const slot = id => {
-        if (!nested.has(id)) return values[id];
+        if (!nested.has(id)) return late && !body.slots[id].temporary ? live(id) : values[id];
         const row = writers.get(id);
         if (row.kind !== "choose") return perform(row);
         const operations = force(load(row.test)) % 2 === 0 ? row.yes : row.no;
         execute(operations);
         return slot(ending(operations).value);
     };
-    const address = ({ root, steps }) => [steps[0] === "target" ? { loan: root } : slot(root),
-        ...steps.map(step => step.index === undefined ? step === "field" ? 7 : 8 : slot(step.index))];
-    const force = value => value !== null && typeof value === "object" && value.read ? value.read() : value;
+    const codes = { field: 7, target: 8, payload: 9 };
+    const address = ({ root, steps }) => [steps[0] === "target" && !body.slots[root].temporary ? { loan: root, path: [] } : slot(root),
+        ...steps.map(step => step.index === undefined ? codes[step] : slot(step.index))];
+    // A loan is a slot and the way from there. The loan of a temporary has the value with it.
+    const force = value => {
+        if (value === null || typeof value !== "object") return value;
+        if (value.reborrow) return force(value.reborrow());
+        return value.read ? force(value.read()) : { loan: value.loan, path: value.path.map(force), held: force(value.held) };
+    };
+    // An operation gets a place by its address, so the way to the place is known before the operation does anything.
+    const later = (place, parts) => ({
+        read: () => value(place, parts.map(force)), found: () => later(place, [ready(parts[0]), ...parts.slice(1).map(force)]),
+    });
+    const ready = value => {
+        if (value === null || typeof value !== "object") return value;
+        return value.reborrow ? ready(value.reborrow()) : value.found ? value.found()
+            : { ...value, path: value.path.map(force), held: ready(value.held) };
+    };
+    const number = value => typeof value === "object" ? mix(1000 + value.loan, ...value.path.map(number)) : value;
+    const referent = ({ loan: id, path, held }) => {
+        const whole = body.slots[id].loan ? contents.get(id) : body.slots[id].temporary ? number(held) : values[id];
+        return path.length === 0 ? whole : mix(whole, ...path.map(number));
+    };
     const load = place => {
         const parts = address(place);
-        return late ? { read: () => value(place, parts.map(force)) } : value(place, parts);
+        return late ? later(place, parts) : value(place, parts);
     };
     const value = (place, parts) => {
         // Only the root is followed. While any other value holds a loan, nobody else can change what it refers to.
-        const read = (part, i) => typeof part !== "object" ? part
-            : i === 0 && body.slots[place.root].loan ? contents.get(part.loan) : 1000 + part.loan;
-        return place.steps.length === 0 && typeof parts[0] !== "object" ? parts[0] : mix(...parts.map(read));
+        if (place.steps[0] === "target") return mix(referent(parts[0]), ...parts.slice(1).map(number));
+        return place.steps.length === 0 && typeof parts[0] !== "object" ? parts[0] : mix(...parts.map(number));
     };
     // `finish` gives the event. It is asked after the effects if the target reads late.
-    const outside = finish => {
+    const outside = (row, finish) => {
         const early = late ? null : finish();
         count += 1;
-        for (const id of lent) body.slots[id].loan ? contents.set(id, mix(contents.get(id), count)) : values[id] = mix(values[id], count);
+        for (const id of lent) if (!held(row, id)) body.slots[id].loan ? contents.set(id, mix(contents.get(id), count)) : values[id] = mix(values[id], count);
         trace.push(early ?? finish());
         return mix(count, 3);
     };
-    const show = value => typeof value === "object" ? "loan " + value.loan : value;
+    const show = value => typeof value === "object" ? "loan " + [value.loan, ...value.path.map(show)].join(".")
+        + (value.held === undefined ? "" : " of " + show(value.held)) : value;
+    const reborrowed = (loan, path) => ({ ...loan, path: [...loan.path, ...path.slice(1)] });
     function perform(row) {
         switch (row.kind) {
             case "write": return slot(row.value);
             case "copy": return load(row.place);
-            case "lend": address(row.place); return { loan: row.place.root };
+            case "lend": {
+                const [first, ...path] = address(row.place), { root, steps } = row.place;
+                if (steps[0] !== "target") return { loan: root, path, held: body.slots[root].temporary ? first : undefined };
+                return late ? { reborrow: () => reborrowed(force(first), path) } : reborrowed(first, path);
+            }
             case "compare": {
                 const left = load(row.left), right = load(row.right);
                 return mix(force(left), force(right));
             }
             case "call": {
-                const inputs = row.inputs.map(slot);
-                return outside(() => "call " + inputs.map(force).map(show).join(" "));
+                const inputs = row.inputs.map(slot).map(ready);
+                let first;
+                const result = outside(row, () => {
+                    const values = inputs.map(force);
+                    first = values[0];
+                    return "call " + values.map(show).join(" ");
+                });
+                return row.gives ? first : result;
             }
             case "wait": {
-                const task = slot(row.task);
-                return outside(() => "wait " + show(force(task)));
+                const task = ready(slot(row.task));
+                return outside(row, () => "wait " + show(force(task)));
             }
         }
     }
@@ -126,17 +178,18 @@ function run(body, nested, late = false) {
             if (row.kind === "write") {
                 const simple = row.place.steps.length === 0;
                 const where = simple ? null : address(row.place);
-                const written = slot(row.value);
-                if (row.hook && late) outside(() => "hook");
+                const written = ready(slot(row.value));
+                if (late && !simple) where.splice(0, where.length, ready(where[0]), ...where.slice(1).map(force));
+                if (row.hook && late) outside(row, () => "hook");
                 const value = force(written);
-                if (simple) values[row.place.root] = value;
-                else {
-                    trace.push("store " + where.map(force).map(show).join(".") + " " + show(value));
-                    const root = row.place.root;
-                    if (body.slots[root].loan) contents.set(root, mix(contents.get(root), 5));
+                const root = !simple && row.place.steps[0] === "target" ? force(where[0]).loan : row.place.root;
+                if (!simple) trace.push("store " + where.map(force).map(show).join(".") + " " + show(value));
+                if (!held(row, root)) {
+                    if (simple) values[root] = value;
+                    else if (body.slots[root].loan) contents.set(root, mix(contents.get(root), 5));
                     else if (typeof values[root] === "number") values[root] = mix(values[root], 5);
                 }
-                if (row.hook && !late) outside(() => "hook");
+                if (row.hook && !late) outside(row, () => "hook");
             } else if (row.kind === "bound") trace.push("bound " + force(load(row.index)) + " " + force(load(row.length)));
             else if (row.kind === "scope") execute(row.body);
             else if (row.kind === "choose") {
@@ -273,7 +326,7 @@ test("the same holds for a target that reads a place only when the operation run
     assert.ok(wrong > 1000, "the first function would be wrong here for " + wrong + " bodies");
 });
 
-const handle = { temporary: false, handle: true }, borrowed = { temporary: true, loan: true };
+const handle = { temporary: false, handle: true }, made = { temporary: true, handle: true }, borrowed = { temporary: true, loan: true };
 
 test("an expression is not nested if what it names can change before its use", () => {
     const other = { temporary: false };
@@ -282,8 +335,22 @@ test("an expression is not nested if what it names can change before its use", (
             [copy(1, at(0)), lend(2, at(0)), call(3, 2), compare(4, at(1), at(3)), write(at(0), 4)], [2, 3, 4]],
         ["the same with a place that nobody changes", [other, temporary, temporary, temporary, other],
             [copy(1, at(0)), call(2), compare(3, at(1), at(2)), write(at(4), 3)], [1, 2, 3]],
-        ["a field of an object with several names", [handle, temporary, temporary, temporary, other],
-            [copy(1, at(0, "field")), call(2), compare(3, at(1), at(2)), write(at(4), 3)], [2, 3]],
+        ["a field of an object that only its owner can change", [handle, temporary, temporary, temporary, other],
+            [copy(1, at(0, "field")), call(2), compare(3, at(1), at(2)), write(at(4), 3)], [1, 2, 3]],
+        ["the same with a loan of the object for the call", [handle, temporary, borrowed, temporary, temporary, other],
+            [copy(1, at(0, "field")), lend(2, at(0)), call(3, 2), compare(4, at(1), at(3)), write(at(5), 4)], [2, 3, 4]],
+        ["a field of an object in a temporary", [other, made, temporary, temporary, temporary],
+            [call(1), copy(2, at(1, "field")), call(3), compare(4, at(2), at(3)), write(at(0), 4)], [1, 2, 3, 4]],
+        ["the value of a Shared in a temporary", [other, temporary, temporary, temporary, temporary],
+            [call(1), copy(2, at(1, "payload", "field")), call(3), compare(4, at(2), at(3)), write(at(0), 4)], [1, 2, 3, 4]],
+        ["a loan of an object in a temporary, given back by a call", [other, made, borrowed, borrowed, temporary, temporary, temporary],
+            [call(1), lend(2, at(1)), call(3, 2), copy(4, at(3, "target")), call(5), compare(6, at(4), at(5)), write(at(0), 6)], [1, 2, 3, 4, 5, 6]],
+        ["a loan of a copy, while the call changes the original", [other, temporary, borrowed, borrowed, temporary, other],
+            [copy(1, at(0, "field")), lend(2, at(1)), lend(3, at(0)), call(4, 2, 3), write(at(5), 4)], [1, 3, 4]],
+        ["the same without a change", [other, temporary, borrowed, temporary, other],
+            [copy(1, at(0, "field")), lend(2, at(1)), call(3, 2), write(at(4), 3)], [1, 2, 3]],
+        ["a loan in a field, which others can change afterwards", [other, temporary, temporary, temporary, temporary],
+            [copy(1, at(0, "field", "target")), call(2), compare(3, at(1), at(2)), write(at(0), 3)], [2, 3]],
         ["a value through the result of a call", [other, borrowed, borrowed, temporary, borrowed, temporary, temporary, other],
             [lend(1, at(0)), call(2, 1), copy(3, at(2, "target")), lend(4, at(0)), call(5, 4), compare(6, at(3), at(5)), write(at(7), 6)], [1, 2, 4, 5, 6]],
         ["the same without the second call", [other, borrowed, borrowed, temporary, temporary, other],
@@ -294,6 +361,8 @@ test("an expression is not nested if what it names can change before its use", (
         ["a value that is only stored", [other, temporary], [copy(1, at(0, "field")), write(at(0), 1)], [1]],
         ["an index that a later input changes", [loan, other, temporary, borrowed, temporary, temporary, other],
             [copy(2, at(0, "target", { index: 1 })), lend(3, at(1)), call(4, 3), compare(5, at(2), at(4)), write(at(6), 5)], [3, 4, 5]],
+        ["the same in an array that nobody changes", [other, other, temporary, borrowed, temporary, temporary, other],
+            [copy(2, at(0, { index: 1 })), lend(3, at(1)), call(4, 3), compare(5, at(2), at(4)), write(at(6), 5)], [3, 4, 5]],
     ]) assert.deepEqual([...analyse({ slots, operations }, true)], expected, name);
 });
 

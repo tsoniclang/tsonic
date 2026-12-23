@@ -11,8 +11,9 @@ import type { Input } from "../core/signature.js";
 import type { ClosureKey, DeliveryKey, ExternalKey, InstanceId, InstanceKey, ModuleConstantKey } from "../core/key.js";
 import { Pool } from "../core/pool.js";
 import type { Origin } from "../core/origin.js";
-import { move, type mut, type owned, type uint32 } from "../platform/core.js";
-import { type List, rowAt } from "../platform/list.js";
+import type { DeclarationId } from "../names/declaration.js";
+import { Error, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Lines, Position } from "../source/position.js";
 import type { ModuleId, ModuleKey } from "../source/project.js";
 import type { Node } from "../syntax/node.js";
@@ -40,6 +41,9 @@ export class ProgramRows {
     private classOf: PairIndex;
     private interfaceOf: PairIndex;
     private cleanupOf: PairIndex;
+    // The names of the classes, interfaces and aliases that closed types name.
+    private nameOf: PairIndex;
+    private names: List<string>;
 
     constructor() {
         this.modules = new Table<ModuleKey, Module>();
@@ -61,6 +65,8 @@ export class ProgramRows {
         this.classOf = new PairIndex();
         this.interfaceOf = new PairIndex();
         this.cleanupOf = new PairIndex();
+        this.nameOf = new PairIndex();
+        this.names = createList<string>();
     }
 
     addClass(this: mut<ProgramRows>, layout: ClassLayout): void {
@@ -73,6 +79,16 @@ export class ProgramRows {
 
     addCleanup(this: mut<ProgramRows>, cleanup: Cleanup): void {
         this.cleanupOf.insert(cleanup.type.position, 0, this.cleanups.add(cleanup).position);
+    }
+
+    addName(this: mut<ProgramRows>, declaration: DeclarationId, name: string): void {
+        if (this.nameOf.insert(declaration.position, 0, rowCount(this.names)) === null) appendRow(this.names, name);
+    }
+
+    nameOfDeclaration(declaration: DeclarationId): string {
+        const position = this.nameOf.lookup(declaration.position, 0);
+        if (position === null) throw new Error("A type without a name");
+        return rowAt(this.names, position);
     }
 
     classLayout(type: TypeId): ClassLayout | null {

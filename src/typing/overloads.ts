@@ -2,10 +2,10 @@ import { type DeclarationId, spelling } from "../names/declaration.js";
 import { typeParameterCount } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
 import type { Family } from "../names/symbol.js";
-import { Error, type ImplicitlyCopyable, is, type uint32 } from "../platform/core.js";
+import { type borrow, Error, type ImplicitlyCopyable, is, type uint32 } from "../platform/core.js";
 import { CallableHeader } from "../signatures/publication.js";
 import { memberName } from "../source/items.js";
-import { type NumericOperator, operatorSlot, type SlotOperator } from "../syntax/operators.js";
+import { type NumericOperator, operatorSlot } from "../syntax/operators.js";
 import { ClassType, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import { BoundFamily, type Receiver } from "./interfaces.js";
@@ -32,24 +32,41 @@ export class Candidate implements ImplicitlyCopyable {
     }
 }
 
+// What the target has left out under the names that a choice asks: the last omission of each. An operator asks the classes
+// of both operands.
+export class LeftOut implements ImplicitlyCopyable {
+    readonly first: uint32 | null;
+    readonly second: uint32 | null;
+
+    constructor(first: uint32 | null, second: uint32 | null) {
+        const same = first !== null && second !== null && first === second;
+        this.first = first;
+        this.second = same ? null : second;
+    }
+
+    none(): boolean { return this.first === null && this.second === null; }
+}
+
 // The candidates of a call, in the order in which a failure is explained.
 export class Overloads implements ImplicitlyCopyable {
-    private readonly first: Family | BoundFamily;
+    // Null for an operator that the target has left out of each class.
+    private readonly first: Family | BoundFamily | null;
     private readonly second: Family | null;
     private readonly receiver: Receiver | null;
     private readonly constructed: TypeId | null;
+    readonly missing: LeftOut;
 
-    constructor(first: Family | BoundFamily, second: Family | null, receiver: Receiver | null, constructed: TypeId | null) {
+    constructor(first: Family | BoundFamily | null, second: Family | null, receiver: Receiver | null, constructed: TypeId | null, missing: LeftOut) {
         this.first = first;
         this.second = second;
         this.receiver = receiver;
         this.constructed = constructed;
+        this.missing = missing;
     }
-
-    static functions(family: Family): Overloads { return new Overloads(family, null, null, null); }
 
     count(): uint32 {
         const first = this.first;
+        if (first === null) return 0;
         if (is<BoundFamily>(first)) return first.count();
         const second = this.second;
         return second === null ? first.count() : first.count() + second.count();
@@ -57,21 +74,15 @@ export class Overloads implements ImplicitlyCopyable {
 
     choice(bindings: Bindings, rows: TypedRows, position: uint32): Candidate {
         const first = this.first;
-        if (!is<BoundFamily>(first)) return new Candidate(this.at(bindings, position), this.receiver, this.constructed);
+        if (first === null || !is<BoundFamily>(first)) return new Candidate(this.at(bindings, position), this.receiver, this.constructed);
         const receiver = first.at(rows.requirements, position);
         if (receiver.requirement === null) throw new Error("Expected a required member");
         return new Candidate(receiver.requirement.member, receiver, null);
     }
 
-    // The first function of a written name. Null for the member of a bound.
-    declared(): DeclarationId | null {
-        const first = this.first;
-        return is<BoundFamily>(first) ? null : first.first;
-    }
-
     at(bindings: Bindings, position: uint32): DeclarationId {
         const first = this.first;
-        if (is<BoundFamily>(first)) throw new Error("Expected an ordinary family");
+        if (first === null || is<BoundFamily>(first)) throw new Error("Expected an ordinary family");
         const count = first.count();
         if (position < count) return bindings.overload(first, position);
         const second = this.second;
@@ -97,27 +108,32 @@ export function leftOut(bindings: Bindings, declaration: DeclarationId): uint32 
     return syntax.items.left(syntax.fileOf(bindings.definition(declaration)).parsed.unit().key(), name);
 }
 
-function declared(context: Context, slot: SlotOperator, type: TypeId | null): Family | null {
+function classOf(context: Context, type: TypeId | null): DeclarationId | null {
     if (type === null) return null;
     const shape = context.headers.types().at(type).shape;
-    return is<ClassType>(shape) ? context.bindings.operatorFamily(shape.declaration, slot) : null;
+    return is<ClassType>(shape) ? shape.declaration : null;
 }
 
-// Null if no class of an operand declares the operator. An operand without a type is not known yet.
+// Null if no class of an operand has the operator, and none was left out. An operand without a type is not known yet.
 export function operatorOverloads(context: Context, operator: NumericOperator | null, left: TypeId | null,
     right: TypeId | null): Overloads | null {
     const slot = operatorSlot(operator);
     if (slot === null) return null;
-    const first = declared(context, slot, left);
-    const second = declared(context, slot, right);
-    if (first === null) return second === null ? null : Overloads.functions(second);
+    const bindings: borrow<Bindings> = context.bindings;
+    const one = classOf(context, left);
+    const other = classOf(context, right);
+    const first = one === null ? null : bindings.operatorFamily(one, slot);
+    const second = other === null ? null : bindings.operatorFamily(other, slot);
+    const missing = new LeftOut(one === null ? null : leftOutMember(bindings, one, slot.name),
+        other === null ? null : leftOutMember(bindings, other, slot.name));
+    if (first === null) return second === null && missing.none() ? null : new Overloads(second, null, null, null, missing);
     const shared = second !== null && second.first.same(first.first);
-    return new Overloads(first, shared ? null : second, null, null);
+    return new Overloads(first, shared ? null : second, null, null, missing);
 }
 
 // What a literal at this position is, if nothing else has to be known for it.
 export function fixedInput(context: Context, overloads: Overloads, position: uint32): TypeId | null {
-    if (overloads.count() !== 1) return null;
+    if (overloads.count() !== 1 || !overloads.missing.none()) return null;
     const only = overloads.at(context.bindings, 0);
     const header = context.headers.at(only);
     if (!is<CallableHeader>(header)) return null;

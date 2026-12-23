@@ -41,6 +41,25 @@ export function run(): int32 {
     assert.deepEqual(names(program), ["Box<Point | null>.constructor", "Box<Point | null>.count<int32>", "Point.constructor", "first<int32, 3>", "run"]);
 });
 
+test("an argument that is a type constructor has its declared name", () => {
+    const program = compile({ "entry.ts": `
+class Box<T> {}
+class Pair<A, B> {}
+class Never {}
+type Wrap<T> = Box<T>;
+type Fixed<T> = Pair<T, Never>;
+type Deep<T> = Box<Pair<T, Box<Never>>>;
+class Holder<F extends typefn<1>> { size<G extends typefn<2>>(): int32 { return 1; } }
+function probe<F extends typefn<1>, T, N extends comptime<uint32>>(value: F<T>): int32 { return int32(1) << N; }
+export function run(a: Box<boolean>, b: Pair<string, Never>, c: Deep<int32>, d: Holder<Box>): int32 {
+    return probe<Box, boolean, 3>(a) + probe<Wrap, boolean, 3>(a) + probe<Fixed, string, 1>(b) + probe<Deep, int32, 1>(c)
+        + d.size<Pair>() + new Holder<Fixed>().size<Pair>();
+}
+` });
+    assert.deepEqual(names(program), ["Holder<Box>.size<Pair>", "Holder<Fixed>.size<Pair>",
+        "probe<Box, boolean, 3>", "probe<Deep, int32, 1>", "probe<Fixed, string, 1>", "probe<Wrap, boolean, 3>", "run"]);
+});
+
 test("types that a signature only names have a layout and a text", () => {
     const program = compile({ "entry.ts": `
 class Named { readonly n: int32; constructor() { this.n = 1; } }

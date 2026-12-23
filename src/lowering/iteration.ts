@@ -43,12 +43,14 @@ export class Walk implements ImplicitlyCopyable {
     private readonly index: SlotId | null;
     private readonly count: Operand | null;
 
-    private constructor(origin: Origin, frame: mut<Frame>, scope: ScopeId, source: SlotId, count: Operand | null, entries: boolean) {
+    private constructor(origin: Origin, frame: mut<Frame>, scope: ScopeId, source: SlotId, count: Operand | null) {
         this.origin = origin;
         this.scope = scope;
         this.source = source;
-        this.characters = count !== null && frame.targets.kind(frame.builder.rows.slots.at(source).type).same(kindString);
         this.count = count;
+        const kind = frame.targets.kind(frame.builder.rows.slots.at(source).type);
+        const entries = hasEntries(kind);
+        this.characters = kind.same(kindString);
         this.entries = entries;
         this.index = entries ? entry(frame, origin, source, null) : count === null ? null : first(frame, origin);
         this.loop = frame.builder.loop();
@@ -79,7 +81,7 @@ export class Walk implements ImplicitlyCopyable {
         }
         const entries = bound !== null && hasEntries(frame.targets.kind(bound));
         const count = bound === null || entries ? null : counted(frame, origin, kept, bound);
-        const walk = new Walk(new Origin(node, roleWritten), frame, scope, kept, count, entries);
+        const walk = new Walk(new Origin(node, roleWritten), frame, scope, kept, count);
         frame.begin(scope, walk.loop);
         frame.begin(walk.round, walk.loop);
         return walk;
