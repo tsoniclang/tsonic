@@ -6,7 +6,7 @@ Several functions can have the same name if their parameters differ. Each one ha
 function width(text: string): int32 { return 1; }
 function width(n: int32): int32 { return 2; }
 function width(n: int32, digits: int32): int32 { return 3; }
-// ---
+
 export function one(): int32 { return width("x"); }
 export function two(): int32 { return width(10); }
 export function three(): int32 { return width(10, 4); }
@@ -27,7 +27,7 @@ Methods, static functions and [operators](operators.md) can be overloaded in the
 ```ts run [exact(), other()] = ["int32", "maybe"]
 function name(n: int32): string { return "int32"; }
 function name(n: int32 | null): string { return "maybe"; }
-// ---
+
 export function exact(): string { return name(int32(1)); }
 export function other(): string { return name(null); }
 ```

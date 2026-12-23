@@ -93,7 +93,7 @@ function broken(n: mut<int32>): mut<int32> {
     let local = 5;
     return local;
 }
-// ---
+
 export function example(): void { let n = 1; broken(n); }
 ```
 

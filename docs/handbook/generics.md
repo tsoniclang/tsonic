@@ -32,7 +32,7 @@ The body is checked once, before it is used. It can do with a `T` only what is a
 function area<T>(shape: T): int32 {
     return shape.area();
 }
-// ---
+
 export function example(): int32 { return area(3); }
 ```
 

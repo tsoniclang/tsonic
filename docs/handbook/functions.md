@@ -96,7 +96,7 @@ Every call gives every argument. There are no optional, default or rest paramete
 ```ts run [area(3), area(3, 4)] = [9, 9]
 function rectangle(width: int32, height: int32): int32 { return width * height; }
 function rectangle(side: int32): int32 { return rectangle(side, side); }
-// ---
+
 export function area(side: int32): int32 { return rectangle(side); }
 ```
 
@@ -158,7 +158,7 @@ function square(n: int32): int32 { return n * n; }
 function twice(n: int32, change: (n: int32) => int32): int32 {
     return change(change(n));
 }
-// ---
+
 export function example(): int32 {
     return twice(2, square);
 }

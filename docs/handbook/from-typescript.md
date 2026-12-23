@@ -209,7 +209,7 @@ function read(reading: int32 | float64): float64 {
     if (is<int32>(reading)) return float64(reading);
     return reading * 100.0;
 }
-// ---
+
 export function percent(n: int32): float64 { return read(n); }
 ```
 
