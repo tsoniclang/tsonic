@@ -293,7 +293,7 @@ The facts are shortened to what is special.
 | project/descriptions | planned | the form of an answer, limits, the place of each id | meaning of a fact |
 | signatures/external | revised | the contract of an operation | who stated a fact |
 | signatures/categories | planned | what follows from the category of a class | layout |
-| signatures/conformance | revised | external suppliers of requirements, in the mechanism that exists | a second search |
+| signatures/conformance | planned | external suppliers of requirements, in the mechanism that exists | a second search |
 
 | Test | Shows |
 | --- | --- |
