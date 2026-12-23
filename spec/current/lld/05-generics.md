@@ -36,6 +36,7 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | instances/active | Which operations of a body can run once the closed types have answered the tests | Asking about a type, writing rows |
 | instances/uses | The slots, places, constants and arrows that the kept operations of a body name | Deciding what is kept |
 | instances/tidy | Write a body with the kept rows only, in their old order and with new numbers | Types, targets |
+| instances/renumber | The rows of a body with the numbers that they get once the unused ones are gone | Which rows are used |
 | instances/relocate | Translate operand and target ids between a template and its instance | Forming types |
 | instances/substitute | Substitute a verified body, its places, slots, operations, constants and targets | Choosing calls |
 | instances/normalize | Restore canonical tests, steps and conversions for closed unions | Ownership decisions |
@@ -44,6 +45,7 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | program/applications | Bind selected keys and project the owner and actuals of nested applications | Source selection |
 | program/translation | Check a source once and lower it for a given table of targets | Choosing the roots |
 | program/pending | Align unverified bodies with effects and constants, solve the call graph | Selecting an instance |
+| program/decisions | Answer the tests of a template with the types of one application | Demanding a layout or an instance |
 | program/instantiate | Reserve the projected calls of a template and materialize its closed rows | Typing its syntax |
 | program/templates | Schedule open bodies and their proofs by declaration, including recursive groups | Forming a substitution |
 | program/deliveries | Pairs of a class and an interface, the order of the members and their implementations | Looking up a member by spelling |
@@ -197,7 +199,7 @@ Only a verified body can supply an instance. Use the body and discard the open p
 - A choice with an answer is replaced by the operations of its side. A test, and whatever only carried its answer, is left out if nothing reads it any more. If the answer is still read, for example by `return has<S>(x)`, the test stays.
 - A block ends behind an operation that does not complete: a `Leave`, an operation that the template already knows not to complete, or one whose sides all end that way. The step of a loop is empty if neither the body completes nor a `continue` can run.
 - Answering a test forms the types that it asks about. It demands nothing: no layout, no instance, and nothing of the budget for instances. So `grow<T>` that calls `grow<T[]>` behind `has<{ v: int32 }>(x)` ends at `int32`.
-- `instances/tidy` writes the rows that are left. A slot is left if it is an input or a capture, or if an operation that is left names it. Places, taken values, captures, scopes and loops are left if an operation names them. An arrow is left if an operation builds it, and a constant if something names it. The rows of each kind keep their relative order and get new numbers without gaps, so there is no row that nothing uses.
+- `instances/tidy` writes the rows that are left. A slot is left if it is an input or a capture, or if an operation that is left names it. Places, taken values, captures, scopes and loops are left if an operation names them. An arrow is left if an operation builds it, and a constant if something names it. The rows of each kind keep their relative order and get new numbers without gaps, so there is no row that nothing uses. Closing a union can replace the list of members of a place, so the closed body is written once more if a row of it lost its last use.
 - The same holds for a function without type parameters, where typing has answered the tests. Only a slot can be left over there: a declared name that nothing uses, as in `let z: Big;`, reserves nothing and needs no layout.
 - What the author wrote is checked in the template, in all branches. For example `1 << 32` is refused there, also in a branch that no instance runs. A check that needs the closed types runs on the instance, so only where that instance can get.
 - After the tests are answered, each member that a common field is read from has the field. If one has not, that is a fault of the compiler and not of the program.
