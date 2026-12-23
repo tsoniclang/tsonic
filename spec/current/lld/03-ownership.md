@@ -238,6 +238,8 @@ A **region** is a place as a path from a root: `flow/regions` has a tree of them
 
 A type has **loan positions**: the borrows in it, each with its path of fields, as `types/origin-projection` lists them. A function value and an interface value have one position, because they can hold loans. Everything below an array or a union shares one position. A **cell** is a region that holds a loan: a slot or a field with a loan as its content, or an array or a union that has loans inside. Cells are the keys of the walk.
 
+`program/loans` lists the positions of each closed type once. Most types have none, and that is decided first: a type holds a loan if it is a function or an interface value, if a path of its layout ends at a loan, or if the actual type at the end of another path, an arm or an element holds one. The answer is kept for each type on the way, so each type looks at its own paths once, and `n` types that contain each other, like `Box<Box<Box<int32>>>`, cost `n` steps and not `n²`. Only a type that holds a loan is expanded into positions. That costs the length of all its paths, which is the size of the answer.
+
 The fact of a cell is a `Support { entries, breaks }`.
 
 - An **entry** is one thing that the loan depends on: a region, whether it is read or changed, and the set of cells through which the loan was made. For a borrow of `x.f` the region is `x.f` and the set is empty. For a borrow of `p.f` through a loan `p`, each entry of `p` gives one entry: its region with the step `f`, and its set with `p`. It also says whether the release of the closure that holds the loan uses it ([closures](06-closures.md), section 9).
@@ -372,7 +374,7 @@ A capture of a closure is an input of its body. A function value and an interfac
 | lowering/places | One evaluation of a root, field positions and steps through a loan | Access checks |
 | lowering/transfers | Preparation of inputs, loans, moves and copies from the selected use | Selection of a grant |
 | lowering/construction | Start and completion of the result object | Whether completion is legal |
-| program/loans | Numbered loan positions of a closed type, field positions and hooks that can reach a loan | Active loans at a point |
+| program/loans | Whether a closed type holds a loan, its numbered loan positions, field positions and hooks that can reach a loan | Active loans at a point |
 | program/promises | Signature origins projected to numbered input and result positions for each instance | Body analysis |
 | program/layouts | Reachable layouts, fields, hooks and cleanup parts in the program | Physical representation |
 
