@@ -21,6 +21,7 @@ The [high-level design](../HLD.md) says what the compiler consists of. These fil
 | | what a target tells the checker about a library | [14-descriptions.md](14-descriptions.md) | proposed |
 | | loops over values, async methods and generators, the text of an error, unknown values | [15-iteration-and-async.md](15-iteration-and-async.md) | proposed |
 | | our libraries | [16-standard-library.md](16-standard-library.md) | proposed |
+| | arrays, lists and slices | [17-arrays.md](17-arrays.md) | proposed |
 | | JavaScript tree, printer, runtime, project | `docs/design/output.md` in tsonic-javascript | |
 
 ## Contents of a file
