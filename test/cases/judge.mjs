@@ -2,8 +2,8 @@ import { compare, compareCalls } from "./compare.mjs";
 import { cut } from "./limits.mjs";
 import { projectOf } from "./read.mjs";
 
-function checked(compiler, project, content) {
-    const differences = compare(project, content, compiler.check(project));
+function checked(compiler, project, content, outcome) {
+    const differences = compare(project, content, outcome);
     for (const dimension of content.cuts ?? []) {
         const { outcome, differences: wrong } = cut(compiler.check, project, dimension);
         const other = outcome === null ? [] : compare(project, content, outcome);
@@ -15,9 +15,10 @@ function checked(compiler, project, content) {
 // `result` is "agrees" or "differs". `called` says whether the calls ran.
 export async function judge(compiler, content) {
     const project = projectOf(content);
-    let differences, called = false;
+    let differences, outcome, called = false;
     try {
-        differences = checked(compiler, project, content);
+        outcome = compiler.check(project);
+        differences = checked(compiler, project, content, outcome);
     } catch (error) {
         return { result: "differs", differences: ["failed: " + (error instanceof Error ? error.stack.split("\n").slice(0, 2).join(" ") : String(error))], called };
     }
@@ -26,5 +27,5 @@ export async function judge(compiler, content) {
         called = found !== null;
         if (called) differences = found.failed === undefined ? compareCalls(content.calls, found.calls) : ["not emitted: " + found.failed];
     }
-    return { result: differences.length === 0 ? "agrees" : "differs", differences, called };
+    return { result: differences.length === 0 ? "agrees" : "differs", differences, outcome, called };
 }
