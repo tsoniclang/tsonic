@@ -10,8 +10,8 @@ import { CallableHeader } from "./publication.js";
 // A generic method can mention both its class's parameters and its own.
 // Substitute the owner first. The argument types themselves are already in the caller's scope.
 export class Specialization implements ImplicitlyCopyable {
-    private readonly enclosing: Environment | null;
-    private readonly callable: Environment | null;
+    readonly enclosing: Environment | null;
+    readonly callable: Environment | null;
 
     constructor(enclosing: Environment | null, callable: Environment | null) {
         this.enclosing = enclosing;

@@ -3,6 +3,7 @@ import type { Bindings } from "../names/scopes.js";
 import { Error, is, type ImplicitlyCopyable } from "../platform/core.js";
 import type { Headers } from "../signatures/completed.js";
 import { type CallableHeader, ClassHeader, InterfaceHeader } from "../signatures/publication.js";
+import type { NodeId } from "../syntax/node.js";
 import { Routine } from "../syntax/declaration.js";
 import { routineStaticMethod } from "../syntax/declaration-roles.js";
 import type { TypeId, TypeRange } from "../types/type-rows.js";
@@ -13,8 +14,10 @@ export class Selected implements ImplicitlyCopyable {
     readonly owner: TypeId | null;
     readonly actuals: TypeRange;
     readonly header: CallableHeader;
+    readonly bound: NodeId | null;
 
-    constructor(declaration: DeclarationId, owner: TypeId | null, actuals: TypeRange, header: CallableHeader) {
+    constructor(declaration: DeclarationId, owner: TypeId | null, actuals: TypeRange, header: CallableHeader, bound: NodeId | null) {
+        this.bound = bound;
         this.declaration = declaration;
         this.owner = owner;
         this.actuals = actuals;

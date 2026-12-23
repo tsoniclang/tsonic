@@ -31,6 +31,7 @@ import { Overloads } from "./overloads.js";
 import { accessible } from "./members.js";
 import { Pattern } from "./patterns.js";
 import { creates, type ResourceMember, ResourceUse } from "./resources.js";
+import { type Requirement, requiredHeader } from "./interfaces.js";
 import { Callee, constructed, PartialCall } from "./callee.js";
 import { declaredOwner, type Selected } from "./targets.js";
 import { Grant, Explicit } from "./transfers.js";
@@ -39,7 +40,10 @@ export class Receiver implements ImplicitlyCopyable {
     readonly id: ExpressionId;
     readonly type: TypeId;
 
-    constructor(id: ExpressionId, type: TypeId) {
+    readonly requirement: Requirement | null;
+
+    constructor(id: ExpressionId, type: TypeId, requirement: Requirement | null) {
+        this.requirement = requirement;
         this.id = id;
         this.type = type;
     }
@@ -181,10 +185,12 @@ export class Invocation implements ImplicitlyCopyable {
         const count = context.headers.types().parameterCount(header.signature);
         if (!this.runtimeArity(syntax, context.bindings.nameNode(id), count, reports)) return null;
         const owner = receiver === null ? constructed ?? declaredOwner(context.bindings, context.headers, id) : receiver.type;
-        const callee = new Callee(id, owner, header);
+        const bound = receiver === null ? null : receiver.requirement;
         const supplied = this.supplied === null ? null : this.supplied.of(this.call);
+        const callee = bound === null ? new Callee(id, owner, header, null, supplied)
+            : new Callee(id, owner, requiredHeader(context, bound, header), bound.head, supplied);
         const input = receiver === null ? null : receiver.id;
-        const selected = callee.select(context, this.call, supplied, input, reports);
+        const selected = callee.select(context, this.call, input, reports);
         if (selected === null || is<PartialCall>(selected)) return selected;
         const result = constructed ?? context.headers.types().resultType(selected.header.signature);
         return new DeclaredCall(selected, result, input);

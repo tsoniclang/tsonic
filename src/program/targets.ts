@@ -1,4 +1,4 @@
-import { EvaluationTarget } from "../core/call.js";
+import { EvaluationTarget, RequirementTarget, type Target } from "../core/call.js";
 import type { Constant } from "../core/constant.js";
 import type { ExternalId, InstanceId, ModuleConstantId } from "../core/key.js";
 import type { Targets } from "../lowering/frame.js";
@@ -23,6 +23,14 @@ export class ResolvedTargets implements Targets {
 
     required(node: NodeId): Constant | ModuleConstantId | EvaluationTarget {
         return this.demand.symbolic ? new EvaluationTarget(node) : this.demand.answers.at(node, null);
+    }
+
+    call(target: Selected): Target {
+        const head = target.bound;
+        if (head === null) return this.target(target);
+        const owner = target.owner;
+        if (owner === null || !this.demand.symbolic) throw new Error("A requirement belongs to an open receiver");
+        return new RequirementTarget(owner, target.declaration, target.actuals, head, target.header.signature);
     }
 
     target(target: Selected): InstanceId | ExternalId {

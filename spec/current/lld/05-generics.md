@@ -21,7 +21,8 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | typing/static | Read an ordinary, constructor or static argument in the current context | Evaluating a fragment |
 | typing/solutions | Assemble a call from its written prefix, structural evidence and numeric defaults | Enumerating candidates |
 | typing/dependencies (not written yet) | Provisional facts and their dependencies on selections at a loop header | Joining flow states |
-| typing/interfaces (not written yet) | Select a required member or an interface conversion and its access | Building a delivery table |
+| instances/witnesses | Project the chosen bound and method arguments and select its recorded implementation | Searching members by name |
+| typing/interfaces | Select a required member or an interface conversion and its access | Building a delivery table |
 | lowering/interfaces (not written yet) | Install the chosen conversion and receiver in core | Conformance |
 | instances/keys | Intern a declaration, owner and ordered arguments by value | Reachability |
 | instances/template | The verified bodies of a group, its ranges of constants, closures and conversions, and references to types and selected targets | Checking syntax |
@@ -84,7 +85,7 @@ At the back edge use strongly connected components. Report each cyclic selection
 A definition without binders of its own or of its owner is already closed. Verify it once. For an open definition use the same effect scan and solver over declarations, with recursive groups together. The template evidence makes only claims that hold independently of the instance.
 
 - An open binder owes no cleanup and adds no hook or hidden loan to the open proof. Its bounds determine copy and transfer permission. Explicit loans and declared origins still apply.
-- A requirement or evaluation target introduces no failure edge during the open proof. It can complete subject to its declared result. Closed targets supply their actual effects.
+- A completed evaluation supplies a value without a runtime call. A required method can fail or depend on its thread. Keep both possibilities in the proof and use the selected implementation's effects in the closed body. A handler around a required call must be checked even if one implementation cannot fail.
 - A check that depends on a missing value keeps the operation and its origin. When the information is absent from core, the template keeps the delayed check with its type, inputs and site.
 
 Only a verified body can supply an instance. Use the body and discard the open proof's decisions about flags, releases and continuations.
@@ -123,6 +124,18 @@ An implementation is the one proved for a particular claim and requirement by pa
 
 For conversion to an interface, record the concrete type, applied interface and chosen access. A `DeliveryKey` is the pair of types. Its delivery contains implementations in interface slot order. Reserve each implementation with the concrete receiver. Lower to `InterfaceBuild` with the granted value or loan. A call through the interface has a `SlotTarget` and the interface value at input zero. A call on a constrained binder retains the requirement and its arguments until substitution supplies the witness. An owned receiver consumes the object. A read or mutable receiver keeps the same backing and restrictions through the conversion.
 
+### Bound receivers
+
+| Row | Contents |
+| --- | --- |
+| `RequirementTarget` | Head of the selected bound, owner, requirement, method arguments and projected signature. This target exists only inside a proof. |
+
+A closed body must contain neither kind of open target. Check this while publishing each closed body. An unresolved target is a compiler error.
+
+Keep the claim index alongside the recorded member evidence in the view supplied to body checking. The receiver's binder identifies a group of claims. For each claim, use its declared interface to look up the requested member. The projected signature already includes the binder as self and the arguments of that claim. The caller supplies only method arguments. A candidate retains the exact claim head and requirement declaration. Equal projections of the same requirement count once. A distinct declaration with an equally good parameter list remains a competing choice.
+
+Collect the origin promises of the projected signature with its receiver at input zero. Lower the selected method to a requirement target, without reserving a function for a declaration that has no body. In an instance, project the receiver and bound arguments through the enclosing and callable environments. Match the exact applied claim and ask the recorded evidence for its implementation. Reserve that method with the applied receiver and the projected method arguments. Retain the result slot and all supplied inputs. The closed effect solver sees an ordinary direct call.
+
 ## 7. Checks
 
 | Rules | Proof |
@@ -147,3 +160,11 @@ The first implementation covers application identity, explicit arguments and tem
 When a project contains generic operands, keep the typed sources of ordinary definitions that can start an application, including unused definitions. Start from these and the module initializers. Follow the selected calls and function values, including those in arrows and nested requests. Intern the complete key before continuing the walk. Charge the edges, project actuals through the selected application, and keep the requesting site separately. This walk allocates no executable id. It uses the same selected keys as substitution. A proof alone cannot start a closed evaluation.
 
 Reserve the projected result types in operand order. Expand each operand from its verified template and its own range, with the owner's applied key. A private reader copies the module value from its reserved position. A public reader installs the completed constant in the original result slot. Neither reader contains a call after substitution. An evaluation result promises no origin from inputs.
+
+The instance walk receives an interface to projection, the argument ranges of the bound and the lookup of a proved implementation. Program supplies these from the completed headers and the current application. Only instances decides which target must be closed and in what order. A proof must not depend on the construction of a header table.
+
+### Claim availability
+
+A header input may call a constrained function before all declarations can be published. Ask the conformance pass to prove available claims when it can first see their signatures. It retains each answer. A failed claim stops the dependent request. The final pass covers any remaining claims.
+
+At a completed call, project each bound of the callable in the receiver and callable environments. Match it against the supplied type's exact claims. If a claim is missing, report BOUND01 on the written type argument or the expression that inferred it and relate the head of the bound. A partial call still waiting for evidence cannot decide a bound that mentions the missing arguments.

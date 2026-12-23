@@ -1,6 +1,6 @@
 import { routineRequirement, routineMethod, routineExternalFunction, contractInterface } from "../syntax/declaration-roles.js";
 import { is, move, Error, type origins, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
-import { Headers } from "./completed.js";
+import { Headers, Members } from "./completed.js";
 import { AliasHeader, CallableHeader, ClassHeader, ConstantHeader, Declarations, FieldHeader,
     InterfaceHeader, type Header } from "./publication.js";
 import { definitionName, type DeclarationList, type DeclarationId } from "../names/declaration.js";
@@ -26,9 +26,8 @@ import { Types } from "../types/formation.js";
 import { type SubstitutionMark } from "../types/requirements.js";
 import { BinderDomain, ConstantAnswer, Failed, Finished, HeaderInputs, NeedConstant, NeedHeader, Refused,
     type HeaderId, type HeaderState, type HeaderTask, type Pending, type PrerequisiteAnswer, ownerOf } from "./inputs.js";
-import { Witnesses, Conformance } from "./interfaces.js";
+import { Witnesses } from "./interfaces.js";
 import { Applications } from "./applications.js";
-import { Contracts } from "./contracts.js";
 import { ResourceMethod, checkCapabilities, declareCapabilities, type Claim } from "./capabilities.js";
 import { Storage } from "./storage.js";
 import type { BodyAnnotation } from "./requests.js";
@@ -51,16 +50,14 @@ export class HeaderTasks {
     private rows: Declarations;
     private table: Types;
     private signatures: SignatureFormation;
-    private contracts: Contracts;
-    private conformance: Conformance;
+    private members: Members;
     private inputs: HeaderInputs;
     private claimed: List<ThreadClaim>;
     private external: ExternalBindings;
     private claims: List<Claim> | null;
     at(id: DeclarationId): Header | null { return this.rows.at(id); }
     constructor(syntax: Syntax) {
-        this.contracts = new Contracts();
-        this.conformance = new Conformance();
+        this.members = new Members();
         this.inputs = new HeaderInputs();
         this.claimed = createList<ThreadClaim>();
         this.external = new ExternalBindings();
@@ -178,14 +175,14 @@ export class HeaderTasks {
     }
 
     private collectContracts(this: mut<HeaderTasks>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
-        return this.contracts.collect(bindings, this.table, this.signatures, id.position, reports);
+        return this.members.contracts.collect(bindings, this.table, this.signatures, id.position, reports);
     }
 
     // Only the completed records of the prerequisites are visible while checking their consumers.
     available(this: mut<HeaderTasks>, request: NeedConstant): origins<Headers, this> {
         this.signatures.requireOpen();
         if (this.inputs.pending(request.constant)) throw new Error("Pending initializer type");
-        return new Headers(this.table, this.rows, this.signatures, this.conformance.evidence, this.claimed);
+        return new Headers(this.table, this.rows, this.signatures, this.members, this.claimed);
     }
 
     number(this: mut<HeaderTasks>, id: DeclarationId, position: uint32): void { this.rows.number(id, position); }
@@ -270,14 +267,18 @@ export class HeaderTasks {
         return true;
     }
 
+    membersReady(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
+        let witnesses = new Witnesses(bindings, this.members.contracts, this.members.conformance);
+        return witnesses.check(this.table, this.signatures, reports);
+    }
+
     validate(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
         this.inputs.assertComplete();
         const syntax = bindings.syntax();
+        const verified = checkOverloads(bindings, this.table, this.signatures, reports)
+            && this.membersReady(bindings, reports);
         if (this.claims === null || this.pendingStorage === null) throw new Error("Invalid header completion");
-        let witnesses = new Witnesses(bindings, this.contracts, this.conformance);
-        const valid = checkOverloads(bindings, this.table, this.signatures, reports)
-            && witnesses.check(this.table, this.signatures, reports)
-            && this.pendingStorage.declare(syntax, bindings, this.table, this.signatures.annotations, reports)
+        const valid = verified && this.pendingStorage.declare(syntax, bindings, this.table, this.signatures.annotations, reports)
             && checkCapabilities(bindings, this.table, this.signatures.annotations, this.claims, reports)
             && this.signatures.substitutions.requirements().finishRequirements(this.table, reports);
         this.claims = null;
@@ -287,11 +288,11 @@ export class HeaderTasks {
     finishDomains(this: mut<HeaderTasks>, syntax: Syntax, reports: mut<Reports>): boolean {
         this.inputs.assertComplete();
         if (this.claims !== null) throw new Error("Unchecked header set");
-        let applications = new Applications(syntax, this.contracts, this.claimed);
+        let applications = new Applications(syntax, this.members.contracts, this.claimed);
         if (!applications.check(this.table, this.signatures, reports)) return false;
         let values = this.signatures.substitutions.requirements();
         if (!values.finishRequirements(this.table, reports)
-            || !this.conformance.checkDomains(syntax, this.table, values, this.contracts, reports)) return false;
+            || !this.members.conformance.checkDomains(syntax, this.table, values, this.members.contracts, reports)) return false;
         this.signatures.close();
         return true;
     }
@@ -311,7 +312,8 @@ export class HeaderTasks {
             throw new Error("Cannot publish unfinished headers");
         }
         this.signatures.requireClosed();
-        return new Headers(this.table, this.rows, this.signatures, this.conformance.finished(), this.claimed);
+        this.members.conformance.finished();
+        return new Headers(this.table, this.rows, this.signatures, this.members, this.claimed);
     }
 
     count(): uint32 { return this.rows.count(); }
@@ -326,7 +328,7 @@ export class HeaderTasks {
     resolved(syntax: Syntax, id: DeclarationId): boolean { return this.signatures.annotations.get(syntax.definition(id.position)) !== null; }
 
     implementation(head: NodeId, requirement: DeclarationId): DeclarationId | null {
-        return this.conformance.evidence.implementation(head, requirement);
+        return this.members.conformance.evidence.implementation(head, requirement);
     }
 
     declaredType(syntax: Syntax, id: DeclarationId): TypeId {

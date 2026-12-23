@@ -37,6 +37,7 @@ import { fixedInput, operatorOverloads, Overloads } from "./overloads.js";
 import { Pattern } from "./patterns.js";
 import { Apply } from "./application.js";
 import { Alternatives, Arms, Joined, Method, Otherwise, Pair, Prefix, Require, type Task, Then, Through } from "./tasks.js";
+import { requiredMember } from "./interfaces.js";
 import { instanceMember, member, SelectField } from "./members.js";
 import { domainFloat64 } from "../names/standard.js";
 import { Peers } from "./peers.js";
@@ -246,7 +247,8 @@ class Spine {
             return;
         }
         const inside = !faulted && hasPayload(context.headers.types(), value.type, written);
-        const id = faulted || inside ? null : instanceMember(context, value.type, task.name, reports);
+        const bound = faulted || inside ? null : requiredMember(context, value.type, task.name);
+        const id = faulted || inside ? null : bound === null ? instanceMember(context, value.type, task.name, reports) : bound.member;
         if (inside || (id !== null && is<FieldHeader>(context.headers.at(id)))) {
             const field = new SelectField(task.callee, task.name).select(context, rows, receiver, reports);
             const place = field === null ? faulty(context, rows, task.callee) : field;
@@ -255,7 +257,7 @@ class Spine {
             this.through(context, rows, new Through(task.invocation, task.callee), reports);
             return;
         }
-        const supplied = new Receiver(receiver, value.type);
+        const supplied = new Receiver(receiver, value.type, bound);
         const target = id === null ? null : task.invocation.declared(context, id, supplied, null, reports);
         this.arguments(context, rows, task.invocation, target, reports);
     }

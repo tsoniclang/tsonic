@@ -79,6 +79,7 @@ class Order {
             reports.report(Finding.plain(code, syntax.span(bindings.nameNode(id)), syntax.span(need.site)));
             return false;
         }
+        if (!tasks.membersReady(bindings, reports) || reports.hasErrors()) return false;
         let headers = tasks.available(need);
         const early = new Early(bindings, id);
         const answer = early.evaluate(headers, this.bodies, this.evaluations, reports);

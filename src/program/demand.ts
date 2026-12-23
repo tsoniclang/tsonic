@@ -91,7 +91,7 @@ export class Demand {
     selected(position: uint32): Selected {
         const key = this.key(position);
         const header = this.signatures.at(new Id<InstanceKey>(position));
-        return new Selected(key.declaration, key.owner, key.actuals, header);
+        return new Selected(key.declaration, key.owner, key.actuals, header, null);
     }
 
     close(this: mut<Demand>): uint32 {
@@ -195,7 +195,7 @@ export class Demand {
         const count = this.externals.count();
         const id = this.externals.intern(declaration, header.external);
         if (this.externals.count() === count) return id;
-        const target = new Selected(declaration, null, noArguments, header);
+        const target = new Selected(declaration, null, noArguments, header, null);
         return this.promises.external(this.bindings, headers, target, reports) ? id : null;
     }
 
@@ -222,7 +222,9 @@ export class Demand {
                 appendRow(this.conversions, new Conversion(target, row.type, site));
             }
             if (!is<DirectCall>(meaning)) continue;
-            if (this.enlist(headers, meaning.target, site, reports) === null) return false;
+            if (meaning.target.bound !== null) {
+                if (!this.promises.bound(this.bindings, headers, meaning.target, reports)) return false;
+            } else if (this.enlist(headers, meaning.target, site, reports) === null) return false;
             if (meaning.target.header.receiver !== null) this.receive(rows, row, meaning);
         }
         if (rowCount(rows.arrows) === 0) return true;

@@ -7,12 +7,14 @@ import type { Operand, Taken } from "../core/place.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import type { Types } from "../types/formation.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
+import { Witnesses } from "./witnesses.js";
 import type { Range } from "./template.js";
 
 // A body uses contiguous constants. Only their offset changes. Calls and types may coalesce.
 export class Relocation {
     types: PairIndex;
     targets: PairIndex;
+    witnesses: Witnesses;
     externals: PairIndex;
     matches: PairIndex;
     private answers: PairIndex;
@@ -28,6 +30,7 @@ export class Relocation {
         this.closures = closures;
         this.types = new PairIndex();
         this.targets = new PairIndex();
+        this.witnesses = new Witnesses();
         this.externals = new PairIndex();
         this.matches = new PairIndex();
         this.answers = new PairIndex();
@@ -103,7 +106,8 @@ export class Relocation {
             const known = target.known;
             return new ValueTarget(this.taken(target.callee), known === null ? null : this.body(known));
         }
-        if (is<RequirementTarget>(target) || is<EvaluationTarget>(target)) throw new Error("Unresolved open call");
+        if (is<RequirementTarget>(target)) return this.witnesses.at(target);
+        if (is<EvaluationTarget>(target)) throw new Error("Unresolved open call");
         return target;
     }
 
