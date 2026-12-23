@@ -200,6 +200,17 @@ A `FieldStep` has one position in one class. For `x: Cat | Person` and for `T ex
 | .NET, Mojo, later Rust, a bound with a class or a record | none: a direct field |
 | .NET, Mojo, later Rust, a union | none if the field has the same offset in all members that are left. Otherwise one branch on the member for each read, or for each loan. The loan then has an address, and its uses have no branch. |
 
+### A `switch`
+
+`typing/switches` checks the cases in their order and makes a chain of ordinary branches from them, so no later stage has a row or a file for `switch`.
+
+- **Operand.** It has to be a place that keeps its facts: a variable, a field, or an element with a known index. Otherwise SWITCH04. Each case reads it with the facts that the cases before it have left.
+- **Cases.** `is<T>` and `null` give the same `Tested` as `is<T>(x)` and `x === null`. Several cases with one body are joined as with `||`. The facts of the ways into a body are united, and what is left goes to the next case.
+- **Dead cases.** A test that is known to fail, a case after which nothing is left before it, and such a `default` are SWITCH02. The finding names the first case before it that took a part of the same type. If the operand never had the member, it names none.
+- **The end.** If something is left, there is one SWITCH01 for each member. If nothing is left after a case, this case gets no test at all: its body is the last branch. A `switch` with one body is a read of the operand and the body.
+- **`break`.** The checker knows whether it is directly in a case. A loop ends that, and so does the body of an arrow.
+- **Nesting.** Each body stands one level deeper than the one before it, as after `else if`, and counts so for the limit of nesting. So a `switch` has at most about 120 bodies. **Reason:** core has only branches with two sides.
+
 ### Taking a value apart
 
 Two operations take a value completely and give its parts to slots. They cannot fail. Nothing sees a state in between, and no hook runs.
@@ -301,7 +312,7 @@ How the grammar tells the forms apart:
 | --- | --- | --- |
 | typing/records | record literals, and the choice of a member of an expected union | the identity of a record |
 | typing/shared-fields (not written yet) | `has`, the fact of a shape, and a field that all remaining members have | which fields a type has |
-| typing/switches (not written yet) | the members left for each case, missing and dead cases, facts of each body | ways out of a body |
+| typing/switches | the members left for each case, missing and dead cases, facts of each body | ways out of a body |
 | typing/pattern-sources (not written yet) | whether a pattern has a place or a new value, and what a name gets | order |
 | typing/pattern-bindings (not written yet) | patterns that make names, with defaults and rest, in declarations, inputs and loops | assignments |
 | typing/pattern-assignments (not written yet) | parts first, then destinations, and the two sides of a list literal | |
@@ -309,7 +320,6 @@ How the grammar tells the forms apart:
 | typing/arrow-results (not written yet) | rounds of arrows and their equations | trials between candidates |
 | core/parts | `Unpack`, `UnpackList` | `Split`, which is in part 17 |
 | lowering/patterns (not written yet) | the scope of a pattern, defaults, release of what is left | |
-| lowering/switches (not written yet) | a `switch` as a chain of `Test` and `Choose` | |
 | instances/shared-fields | positions of shared steps, and the arms of a `has` in an instance | |
 | verify/parts | states, origins and duties before and after the two operations | the release lists |
 | evaluate/parts | running the two operations | |
@@ -339,6 +349,7 @@ A step is merged when its cases pass. `types/records` comes first and alone, bec
 | SWITCH01 | a member without a case |
 | SWITCH02 | a case or `default` that nothing can reach, related to the case that took the members |
 | SWITCH03 | `break` directly in a case |
+| SWITCH04 | the operand is no place that a test can say something about |
 | PATTERN01 | the value has no such parts: a union, a type without a bound by shape, a pattern of names for an array |
 | PATTERN02 | a default that is never used, or a rest without a field |
 | PATTERN03 | the value cannot be taken apart: a hook, `@reference`, a type parameter, or a rest of something that is lent |

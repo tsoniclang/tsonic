@@ -31,6 +31,11 @@ export class Pattern implements ImplicitlyCopyable {
             return null;
         }
         const annotation = syntax.child(list, 0);
+        return Pattern.of(context, callee, annotation, reports);
+    }
+
+    // The pattern that stands in the source as this type.
+    static of(context: mut<Context>, callee: NodeId, annotation: NodeId, reports: mut<Reports>): Pattern | null {
         if (!resolve(context, annotation, reports)) return null;
         const type = context.headers.typeAt(annotation);
         if (type === null) throw new Error("Missing type of a pattern");

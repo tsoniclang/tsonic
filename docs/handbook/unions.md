@@ -94,6 +94,31 @@ function letter(level: Level): string {
 export function example(): string { return letter(new Middle()); }
 ```
 
+A `switch` asks for the members one after the other. Each case ends by itself, without `break`, and several cases can share a body. A member without a case is an error, so nothing is forgotten when a union grows.
+
+```ts run [example(1), example(2), example(3)] = ["low", "other", "none"]
+class Low {}
+class Middle {}
+class High {}
+type Level = Low | Middle | High;
+
+function letter(level: Level | null): string {
+    switch (level) {
+        case is<Low>: return "low";
+        case is<Middle>:
+        case is<High>: return "other";
+        case null: return "none";
+    }
+}
+
+export function example(n: int32): string {
+    if (n === 1) return letter(new Low());
+    return letter(n === 2 ? new High() : null);
+}
+```
+
+A `default` at the end takes what is left. The value of a `switch` is a variable or a field.
+
 ## Common operations
 
 A member of a union cannot be used before the test, even if all types have it.

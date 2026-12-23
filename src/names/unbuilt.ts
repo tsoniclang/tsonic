@@ -10,7 +10,7 @@ import { valueNameRole } from "../syntax/leaves.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import { Parts } from "../syntax/parts.js";
 import { Identifier } from "../syntax/production.js";
-import { Switch } from "../syntax/statement.js";
+import { CaseTest } from "../syntax/statement.js";
 import { TypeSequence } from "../syntax/type-syntax.js";
 import { CoreDeclaration } from "./core.js";
 import type { Bindings } from "./scopes.js";
@@ -21,7 +21,7 @@ function unbuilt(bindings: Bindings, node: NodeId): Production | null {
     if (is<TypeSequence>(data)) return data.role.same(sequenceRecord) && !bindings.originTerm(node) ? "RecordType" : null;
     if (is<RecordLiteral>(data)) return "Record";
     if (is<Parts>(data)) return "Parts";
-    if (is<Switch>(data)) return "Switch";
+    if (is<CaseTest>(data)) return data.shape ? "ShapeTest" : null;
     if (is<Routine>(data)) return data.result === null ? "Result" : null;
     if (!is<Identifier>(data) || !data.role.same(valueNameRole)) return null;
     const value = bindings.value(node);

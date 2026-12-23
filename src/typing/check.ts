@@ -1,5 +1,5 @@
 import { IdList } from "../base/id-list.js";
-import { issueBODY01, issueBODY02 } from "../diagnostics/codes.js";
+import { issueBODY01, issueBODY02, issueSWITCH03 } from "../diagnostics/codes.js";
 import { chargeStatement } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -9,11 +9,11 @@ import { Span } from "../source/span.js";
 import { bodyOf } from "../names/locals.js";
 import { Constructor, Routine } from "../syntax/declaration.js";
 import { Arrow } from "../syntax/expression.js";
-import { LoopExit } from "../syntax/leaves.js";
+import { exitBreak, LoopExit } from "../syntax/leaves.js";
 import type { NodeId } from "../syntax/node.js";
 import { evaluateForUpdate, evaluateRelay, evaluateStatement, evaluateThrow, evaluateYield } from "../syntax/operation-roles.js";
-import { Assignment, Block, Branch as If, Evaluation as Evaluate, Finalizer, ForEach, ForLoop, Handler as Written,
-    Local as Binding, Protected, Return as Returning, Uninitialized, WhileLoop } from "../syntax/statement.js";
+import { Assignment, Block, Branch as If, Clause, Evaluation as Evaluate, Finalizer, ForEach, ForLoop, Handler as Written,
+    Local as Binding, Protected, Return as Returning, Switch, Uninitialized, WhileLoop } from "../syntax/statement.js";
 import { kindVoid } from "../types/domains.js";
 import { typeName } from "../types/type-names.js";
 import type { TypeId } from "../types/type-rows.js";
@@ -35,6 +35,7 @@ import { relayed, Visited } from "./iteration.js";
 import { exits } from "./narrowing.js";
 import { Request } from "./operands.js";
 import { checkExpression } from "./spine.js";
+import { Cases } from "./switches.js";
 import { holds, leaves } from "./releases.js";
 import { elementType, refuse, suspension, YieldSite } from "./suspension.js";
 import { type Action, asks, type Combine, Branch, Evaluation, Handler, installed, Iteration, Loop, Protect, type Relaying, Return,
@@ -46,12 +47,15 @@ class Checker {
     readonly output: BodyResult;
     // The findings before the body.
     readonly before: uint32;
+    // Directly in a case of a `switch`, without a loop in between.
+    private inCase: boolean;
 
     constructor(annotation: NodeId, rows: owned<TypedRows>, output: BodyResult, before: uint32) {
         this.rows = move(rows);
         this.output = output;
         this.annotation = annotation;
         this.before = before;
+        this.inCase = false;
     }
 
     private test(this: mut<Checker>, context: mut<Context>, node: NodeId,
@@ -84,6 +88,24 @@ class Checker {
         return new Branch(test, yes, no);
     }
 
+    private choose(this: mut<Checker>, context: mut<Context>, node: NodeId, data: Switch, reports: mut<Reports>): Branch | Sequence | null {
+        const opened = Cases.open(context, this.rows, node, data, reports);
+        if (opened === null) return null;
+        let cases = move(opened);
+        const outer = this.inCase;
+        for (let position: uint32 = 0; position < data.clauses.count && !reports.stopped(); position += 1) {
+            const clause = context.bindings.syntax().child(node, data.clauses.first + position);
+            const form = context.bindings.syntax().production(clause);
+            if (!is<Clause>(form)) throw new Error("Expected the cases of a body");
+            const test = cases.enter(context, this.rows, clause, form, reports);
+            this.inCase = true;
+            const body = this.statement(context, form.body.of(clause), reports);
+            this.inCase = outer;
+            cases.leave(context, clause, test, body, reports);
+        }
+        return cases.close(context, this.rows, reports);
+    }
+
     private loop(this: mut<Checker>, context: mut<Context>, node: NodeId, data: ForLoop,
         reports: mut<Reports>): Loop | Iteration | null {
         const initial = data.initializer;
@@ -104,6 +126,8 @@ class Checker {
     private repeated(this: mut<Checker>, context: mut<Context>, node: NodeId, data: ForLoop, before: StatementId | Visited | null,
         reports: mut<Reports>): Loop | Iteration | null {
         const outermost = context.choices.enter(node);
+        const outer = this.inCase;
+        this.inCase = false;
         const entered = context.exits.active;
         const start = new Round(context, this.rows);
         while (true) {
@@ -114,6 +138,7 @@ class Checker {
             if (!outermost || !clean || !context.choices.advance(context.bindings.syntax(), this.rows, node, reports)) {
                 if (outermost) context.choices.reset();
                 context.choices.leave();
+                this.inCase = outer;
                 return reports.commitFlow(findings) ? result : null;
             }
             reports.discardFlow(findings);
@@ -305,6 +330,7 @@ class Checker {
         const data = syntax.production(node);
         if (is<Block>(data)) return this.block(context, node, data, reports);
         if (is<If>(data)) return this.branch(context, node, data, reports);
+        if (is<Switch>(data)) return this.choose(context, node, data, reports);
         if (is<WhileLoop>(data)) {
             const phases = new ForLoop(null, data.test, null, data.body);
             return this.loop(context, node, phases, reports);
@@ -318,6 +344,12 @@ class Checker {
         }
         if (is<LoopExit>(data)) {
             const site = syntax.span(node);
+            // It could be meant for a loop around the `switch`.
+            if (this.inCase && data.same(exitBreak)) {
+                reports.report(Finding.plain(issueSWITCH03, site, null));
+                context.exits.active = false;
+                return null;
+            }
             return jump(context, data, site, reports);
         }
         if (is<Returning>(data)) {

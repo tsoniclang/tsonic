@@ -383,9 +383,12 @@ class Body {
         if (!this.scanner.kind().same(tokenLBrace)) return failure(this.scanner, this.reports, "LBrace", "Switch");
         if (!this.next()) return false;
         let last = false;
+        let count: uint32 = 0;
         while (!this.scanner.kind().same(tokenRBrace)) {
             if (last || !beginsCase(this.scanner)) return failure(this.scanner, this.reports, last ? "RBrace" : "Case", "Switch");
-            const found = this.clause(depth + 1);
+            // A body stands in the branch that the cases before it leave, as after `else if`.
+            count += 1;
+            const found = this.clause(depth + count);
             if (found === null) return false;
             last = found;
         }

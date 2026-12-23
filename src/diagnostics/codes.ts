@@ -130,3 +130,7 @@ export const issueSUSPEND03 = new DiagnosticCode("SUSPEND03", 122);
 export const issueSEND01 = new DiagnosticCode("SEND01", 123);
 export const issueRECORD01 = new Code<Reference>("RECORD01", 140);
 export const issueRECORD02 = new DiagnosticCode("RECORD02", 141);
+export const issueSWITCH01 = new Code<Reference>("SWITCH01", 142);
+export const issueSWITCH02 = new DiagnosticCode("SWITCH02", 143);
+export const issueSWITCH03 = new DiagnosticCode("SWITCH03", 144);
+export const issueSWITCH04 = new DiagnosticCode("SWITCH04", 145);

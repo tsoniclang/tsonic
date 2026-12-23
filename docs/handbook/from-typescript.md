@@ -213,6 +213,6 @@ These parts of TypeScript do not exist in Tsonic.
 | Optional, default and rest parameters | Overloads |
 | Getters and setters | Methods |
 | Conditional and mapped types | Generics, overloads and `comptime` |
-| `for...in`, `do`, `switch` | `for`, `for...of`, `while` and `if` |
+| `for...in`, `do`, `switch` over numbers and texts | `for`, `for...of`, `while` and `if` |
 | Default exports, dynamic `import()` | Named exports |
 | Regular expression literals | No replacement yet |
