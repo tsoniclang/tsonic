@@ -3,8 +3,10 @@ import { type Uint32Vector, zeros } from "../../src/base/uint32-vector.js";
 import type { Body } from "../../src/core/body.js";
 import type { ClassLayout, Field } from "../../src/core/layout.js";
 import type { InstanceKey } from "../../src/core/key.js";
+import type { OperationRow } from "../../src/core/operation.js";
 import type { Slot } from "../../src/core/slot.js";
-import { type borrow, move, type uint32 } from "../../src/platform/core.js";
+import { Borrow } from "../../src/core/transfer.js";
+import { type borrow, is, move, type uint32 } from "../../src/platform/core.js";
 import { BodyList } from "../../src/program/body-list.js";
 import { LoanFlow } from "../../src/program/loan-flow.js";
 import { LoanSources } from "../../src/program/loan-sources.js";
@@ -80,7 +82,7 @@ export function reached(flow: LoanFlow, node: uint32, origins: boolean, crossing
 }
 export function marked(marks: Uint32Vector, node: uint32): boolean { return marks.at(node) !== 0; }
 
-// Each borrow is an edge into its result, and the steps after the last loan are at most all steps of the place.
+// The edges point to nodes and to steps that exist, and every borrow has its edge.
 export function sound(program: Program, flow: LoanFlow): boolean {
     const bodies = new BodyList(program);
     for (let position: uint32 = 0; position < flow.edgeCount(); position += 1) {
@@ -91,7 +93,25 @@ export function sound(program: Program, flow: LoanFlow): boolean {
         const code: borrow<Body> = bodies.code(program, place.body).body;
         if (edge.steps > code.rows.places.at(place.place).steps.count) return false;
     }
+    for (let body: uint32 = 0; body < bodies.count; body += 1) {
+        const code: borrow<Body> = bodies.code(program, body).body;
+        for (let position: uint32 = 0; position < code.rows.operations.count(); position += 1) {
+            const operation = code.rows.operations.at(new Id<OperationRow>(position)).operation;
+            if (is<Borrow>(operation) && !lends(flow, body, operation)) return false;
+        }
+    }
     return true;
+}
+
+// Whether the flow has the edge of this borrow, with its body, its place and its result.
+function lends(flow: LoanFlow, body: uint32, borrowed: Borrow): boolean {
+    const result = flow.nodes.slot(body, borrowed.result);
+    for (let position: uint32 = 0; position < flow.edgeCount(); position += 1) {
+        const edge = flow.edge(position);
+        const place = edge.place;
+        if (place !== null && edge.to === result && place.body === body && place.place.same(borrowed.place)) return true;
+    }
+    return false;
 }
 
 export function loanSources(program: Program, body: uint32): LoanSources {
