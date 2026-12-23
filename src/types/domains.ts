@@ -3,7 +3,8 @@ import type { ConversionRule as ConversionName, TypeKind } from "../platform/voc
 import type { CoreDeclaration } from "../names/core.js";
 import { domainInt8, domainInt16, domainInt32, domainInt64, domainUInt8, domainUInt16, domainUInt32,
     domainUInt64, domainFloat32, domainFloat64, libraryArray, libraryIndex, libraryList, librarySlice, libraryShared, libraryWeak,
-    libraryAtomic, libraryMutex, libraryGuard, libraryTask, librarySequence, libraryError, libraryPosition, libraryRegExp, libraryMatch, libraryMap, librarySet, NumericDomain,
+    libraryAtomic, libraryMutex, libraryGuard, libraryTask, librarySequence, libraryAsyncSequence,
+    libraryError, libraryPosition, libraryRegExp, libraryMatch, libraryMap, librarySet, NumericDomain,
     Library } from "../names/standard.js";
 
 class Builtin implements ImplicitlyCopyable {
@@ -59,6 +60,7 @@ export const kindMutex = new Kind(libraryMutex);
 export const kindGuard = new Kind(libraryGuard);
 export const kindTask = new Kind(libraryTask);
 export const kindSequence = new Kind(librarySequence);
+export const kindAsyncSequence = new Kind(libraryAsyncSequence);
 export const kindError = new Kind(libraryError);
 export const kindPosition = new Kind(libraryPosition);
 export const kindRegExp = new Kind(libraryRegExp);
@@ -89,6 +91,11 @@ export function hasElements(kind: Kind): boolean { return kind.same(kindArray) |
 export function hasEntries(kind: Kind): boolean { return kind.same(kindMap) || kind.same(kindSet); }
 // It owns any number of values.
 export function grows(kind: Kind): boolean { return kind.same(kindList) || hasEntries(kind); }
+
+// Its values are given one after another.
+export function steps(kind: Kind): boolean { return kind.same(kindSequence) || kind.same(kindAsyncSequence); }
+// It has a body that can still run, and hands out what that gives.
+export function produces(kind: Kind): boolean { return kind.same(kindTask) || steps(kind); }
 
 // Which type argument is the type of what is inside: an element, the value of an entry, or the key in a set.
 export function insideAt(kind: Kind): uint32 | null {

@@ -8,7 +8,7 @@ import type { DeclarationId } from "../names/declaration.js";
 import { typeParameterCount } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
 import { type borrow, Error, is, move, type mut, type owned } from "../platform/core.js";
-import { type List, rowAt } from "../platform/list.js";
+import { type List } from "../platform/list.js";
 import type { InstanceKey } from "../core/key.js";
 import type { Headers } from "../signatures/completed.js";
 import { Constructor, ModuleConstant, Routine } from "../syntax/declaration.js";
@@ -73,10 +73,11 @@ export class Source {
     translate(headers: mut<Headers>, demand: mut<Demand>, constants: mut<Arena<Constant>>,
         reports: mut<Reports>): List<Body> | null {
         if (!demand.calls(headers, this.declaration, this.body, reports)) return null;
-        const arrows = arrowsOf(this.body.rows, demand.arrows.count());
+        const first = demand.arrows.count();
+        const arrows = arrowsOf(this.body.rows, first);
         const lowered = lower(this.body, arrows, new ResolvedTargets(headers, demand), constants, reports);
         demand.arrows.append(arrows);
-        if (lowered !== null && !demand.suspending(headers, this.declaration, rowAt(lowered, 0), reports)) return null;
+        if (lowered !== null && !demand.suspending(headers, this.declaration, first, lowered, reports)) return null;
         return move(lowered);
     }
 }

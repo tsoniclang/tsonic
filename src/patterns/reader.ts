@@ -3,7 +3,7 @@ import { Uint32Vector } from "../base/uint32-vector.js";
 import { digit } from "../base/digits.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
-import { scalarAt, sliceUnits, unitLength } from "../platform/strings.js";
+import { scalarAt, sliceUnits } from "../platform/strings.js";
 import { appendScalar, createText, finishText } from "../platform/unicode.js";
 import { decimal, identifierPart, identifierStart } from "./characters.js";
 import { PatternMistake } from "./pattern.js";
@@ -51,7 +51,6 @@ function letter(scalar: uint32 | null): boolean {
 // The grammar of ECMA-262, 15th edition, section 22.2.1, with the flag `u` and without annex B.
 class PatternReader {
     private readonly text: string;
-    private readonly length: uint32;
     private at: uint32;
     // Whether the part in front of this place can be repeated.
     private repeatable: boolean;
@@ -64,7 +63,6 @@ class PatternReader {
 
     constructor(text: string) {
         this.text = text;
-        this.length = unitLength(text);
         this.at = 0;
         this.repeatable = false;
         this.groups = 0;

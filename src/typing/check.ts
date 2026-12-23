@@ -171,6 +171,7 @@ class Checker {
         if (context.exits.active) {
             go(context, routeBreak, site, reports);
             if (visited.bound === null) fail(context, site, reports);
+            if (visited.waits(context, this.rows)) go(context, routeClosed, site, reports);
         }
         return visited.declare(context, this.rows);
     }
@@ -395,7 +396,7 @@ function completed(context: mut<Context>, checker: owned<Checker>, body: NodeId,
     const rows = move(checker.rows);
     checker.rows = move(empty);
     const modifier = suspension(context);
-    const generator = modifier === null || !modifier.generator ? null : context.bindings.definition(context.declaration);
+    const generator = modifier === null || !modifier.yields() ? null : context.bindings.definition(context.declaration);
     return new TypedBody(move(rows), root, checker.output, context.exits.active, generator);
 }
 

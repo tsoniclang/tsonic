@@ -6,7 +6,7 @@ import type { BodyRows } from "../core/body.js";
 import { ClosureBuild, InterfaceBuild } from "../core/build.js";
 import { BuiltInTarget, Call, EvaluationTarget, RequirementTarget } from "../core/call.js";
 import { AggregateConstant, CallableConstant, FilledConstant, type Constant, type ConstantId } from "../core/constant.js";
-import { taskForm } from "../core/function.js";
+import { Yield } from "../core/control.js";
 import type { DeliveryId, ExternalId, ExternalKey, InstanceId, InstanceKey, ModuleConstantId } from "../core/key.js";
 import { partType } from "../core/layout.js";
 import type { OperationRow } from "../core/operation.js";
@@ -159,7 +159,9 @@ export class Reach {
             this.operation(program, rows, from, rows.operations.at(order.at(position)));
         }
         this.releases(program, from, code);
-        if (bodies.form(program, body).same(taskForm)) this.outcome(program, from, code);
+        const form = bodies.form(program, body);
+        if (form.waits && !form.yields) this.outcome(program, from, code);
+        if (form.waits && form.yields) this.items(program, from, code.body.rows);
     }
 
     private releases(this: mut<Reach>, program: Program, from: ModuleId, code: Verified): void {
@@ -173,6 +175,15 @@ export class Reach {
     private outcome(this: mut<Reach>, program: Program, from: ModuleId, code: Verified): void {
         const result = code.body.result;
         if (result !== null && result.content.owned()) this.release(program, from, result.type);
+    }
+
+    // An asynchronous sequence releases an item that nobody took.
+    private items(this: mut<Reach>, program: Program, from: ModuleId, rows: BodyRows): void {
+        for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
+            const operation = rows.operations.at(new Id<OperationRow>(position)).operation;
+            const value = is<Yield>(operation) ? operation.value : null;
+            if (is<Id<Slot>>(value)) this.release(program, from, rows.slots.at(value).type);
+        }
     }
 
     private operation(this: mut<Reach>, program: Program, rows: BodyRows, from: ModuleId, row: OperationRow): void {

@@ -5,6 +5,7 @@ import { Table } from "../base/table.js";
 import { BuiltInTarget, EvaluationTarget, RequirementTarget, SlotTarget, type Target, ValueTarget } from "../core/call.js";
 import { builtLock } from "../types/operations.js";
 import { CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant } from "../core/constant.js";
+import { type BodyForm, ordinaryForm } from "../core/function.js";
 import { type BodyId, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
 import type { Field } from "../core/layout.js";
 import { type Origin, roleReceiver, roleSuspension, roleTransfer } from "../core/origin.js";
@@ -24,8 +25,9 @@ import type { ExternalRules } from "../source/external.js";
 import type { Lines } from "../source/position.js";
 import type { ModuleKey } from "../source/project.js";
 import { Span } from "../source/span.js";
-import { Constructor, Routine } from "../syntax/declaration.js";
+import { Constructor } from "../syntax/declaration.js";
 import { ArrayLiteral, Arrow, Binary, Call, Construct, Index, Member } from "../syntax/expression.js";
+import { suspensionOf } from "../syntax/production.js";
 import { Assignment, Evaluation, Local, Uninitialized } from "../syntax/statement.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -35,6 +37,7 @@ import { type Input, noArguments, readPassing, type TypeId } from "../types/type
 import { type Duty, type Evidence, LoanPosition, OriginPromise } from "../verify/evidence.js";
 import { Contents } from "./contents.js";
 import { reliedMethods } from "./reliances.js";
+import { formOf } from "./declarations.js";
 import type { Demand } from "./demand.js";
 import type { Externals } from "./externals.js";
 import { Module, Site } from "./boundary.js";
@@ -136,6 +139,15 @@ export class DimensionSites implements Sites {
         if (!is<Construct | ArrayLiteral>(data)) throw new Error("Expected an array construction");
         return this.syntax.span(node);
     }
+
+    member(origin: Origin): Span {
+        const call = this.syntax.production(origin.node);
+        if (!is<Call>(call)) throw new Error("Expected a call of a member");
+        const callee = ungroup(this.syntax, call.callee.of(origin.node));
+        const member = this.syntax.production(callee);
+        if (!is<Member>(member)) throw new Error("Expected the name of a member");
+        return this.syntax.span(member.name.of(callee));
+    }
 }
 
 export class BodyEvidence implements Evidence {
@@ -182,9 +194,10 @@ export class BodyEvidence implements Evidence {
 
     span(origin: Origin): Span {
         if (origin.role.same(roleSuspension)) {
-            const data = this.syntax().production(origin.node);
-            if (!is<Routine>(data) || data.modifiers.suspension === null) throw new Error("Expected the mark of a generator");
-            return data.modifiers.suspension.span;
+            const modifier = suspensionOf(this.syntax().production(origin.node));
+            const star = modifier === null ? null : modifier.star;
+            if (star === null) throw new Error("Expected the mark of a generator");
+            return star;
         }
         const span = this.syntax().span(this.operand(origin));
         return new Span(span.key(), origin.start(span.start(), span.end()), span.end());
@@ -346,11 +359,12 @@ export class BodyEvidence implements Evidence {
         return definition;
     }
 
-    // An arrow is always ordinary.
-    suspends(): boolean {
-        if (!is<Id<InstanceKey>>(this.self)) return false;
-        const data = this.syntax().production(this.demand.bindings.definition(this.demand.at(this.self.position)));
-        return is<Routine>(data) && data.modifiers.suspension !== null;
+    form(): BodyForm {
+        const self = this.self;
+        if (self === null) return ordinaryForm;
+        const bindings: borrow<Bindings> = this.demand.bindings;
+        if (is<Id<InstanceKey>>(self)) return formOf(bindings, bindings.definition(this.demand.at(self.position)));
+        return formOf(bindings, this.demand.arrows.node(self));
     }
 
     settles(type: TypeId): boolean {

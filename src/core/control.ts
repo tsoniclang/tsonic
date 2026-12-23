@@ -129,16 +129,19 @@ export class Yield implements ImplicitlyCopyable {
 }
 
 // Takes the sequence and asks for the next item. With an item it gives the sequence back. At its end, `end` runs without it
-// and leaves. On the error edge the sequence is gone too.
+// and leaves. On the other edges the sequence is gone too.
 export class Advance implements ImplicitlyCopyable {
     readonly result: SlotId;
     readonly sequence: SlotId;
     readonly end: Block;
+    // Whether the body waits for the item. Then it can be closed here, as at an `Await`.
+    readonly waits: boolean;
 
-    constructor(result: SlotId, sequence: SlotId, end: Block) {
+    constructor(result: SlotId, sequence: SlotId, end: Block, waits: boolean) {
         this.result = result;
         this.sequence = sequence;
         this.end = end;
+        this.waits = waits;
     }
 }
 

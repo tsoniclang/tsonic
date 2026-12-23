@@ -124,7 +124,7 @@ class Code {
         return this.last();
     }
     // A body that can wait is a task or a sequence.
-    suspends(form) { client.suspends(this.draft, ["ordinary", "task", "sequence"].indexOf(form)); return this; }
+    suspends(form) { client.suspends(this.draft, ["ordinary", "task", "sequence", "asyncSequence"].indexOf(form)); return this; }
     start() { client.starts(this.draft); return this.last(); }
     await(task, result = -1) { client.awaits(this.draft, result + 1, task); return this.last(); }
     yield(value) { client.yields(this.draft, value); return this.last(); }

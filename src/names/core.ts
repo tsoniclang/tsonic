@@ -4,7 +4,8 @@ import { TextIndex } from "../base/text-index.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { domainInt8, domainInt16, domainInt32, domainInt64, domainUInt8, domainUInt16, domainUInt32,
     domainUInt64, domainFloat32, domainFloat64, libraryIndex, librarySlice, libraryShared, libraryWeak,
-    libraryAtomic, libraryMutex, libraryTask, librarySequence, libraryError, libraryPosition, libraryRegExp, libraryMatch, libraryMap, librarySet, NumericDomain, Library,
+    libraryAtomic, libraryMutex, libraryTask, librarySequence, libraryAsyncSequence,
+    libraryError, libraryPosition, libraryRegExp, libraryMatch, libraryMap, librarySet, NumericDomain, Library,
     ThreadCapability, TransferCapability, sendable, shareable, movable, copyable, implicitlyCopyable } from "./standard.js";
 
 class Operation implements ImplicitlyCopyable {
@@ -193,6 +194,7 @@ export class CoreCatalog {
         this.declare(libraryAtomic);
         this.declare(libraryTask);
         this.declare(librarySequence);
+        this.declare(libraryAsyncSequence);
         this.declare(libraryError);
         this.declare(libraryPosition);
         this.declare(libraryRegExp);

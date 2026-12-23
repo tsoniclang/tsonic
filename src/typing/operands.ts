@@ -92,16 +92,7 @@ export class Request implements ImplicitlyCopyable {
         }
         if (is<Family>(value)) return this.function(context, rows, value, reports);
         if (is<Absence>(value)) return rows.expression(this.node, types.existingPrimitive(kindAbsence), Scalar.absent());
-        if (is<ConstantValue>(value)) {
-            const term = context.headers.term(value.owner);
-            const position = context.headers.module(value.owner);
-            if (position === null) throw new Error("Constant without a number");
-            const header = context.headers.at(value.owner);
-            if (!is<ConstantHeader>(header)) return faulty(context, rows, this.node);
-            const known = term === null ? null : types.staticValue(term);
-            const read = new ModuleRead(position, context.bindings.nameNode(value.owner), known);
-            return rows.expression(this.node, header.type, read);
-        }
+        if (is<ConstantValue>(value)) return this.constant(context, rows, value);
         if (is<BinderValue>(value)) {
             const term = context.headers.typeAt(value.site);
             if (term === null) throw new Error("Missing static binder");
@@ -126,6 +117,18 @@ export class Request implements ImplicitlyCopyable {
         }
         const type = rows.locals.at(local).type;
         return rows.expression(this.node, type, new Read(local));
+    }
+
+    // A constant of a module.
+    private constant(context: Context, rows: mut<TypedRows>, value: ConstantValue): ExpressionId {
+        const term = context.headers.term(value.owner);
+        const position = context.headers.module(value.owner);
+        if (position === null) throw new Error("Constant without a number");
+        const header = context.headers.at(value.owner);
+        if (!is<ConstantHeader>(header)) return faulty(context, rows, this.node);
+        const known = term === null ? null : context.headers.types().staticValue(term);
+        const read = new ModuleRead(position, context.bindings.nameNode(value.owner), known);
+        return rows.expression(this.node, header.type, read);
     }
 
     // A declared function as a value.

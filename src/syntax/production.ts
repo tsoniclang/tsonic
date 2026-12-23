@@ -1,12 +1,13 @@
 import type { PatternText } from "../patterns/pattern.js";
 import { NameRole, Primitive, StaticAtom, Modifier, Literal, LoopExit } from "./leaves.js";
 import type { Siblings } from "./children.js";
-import { type ImplicitlyCopyable } from "../platform/core.js";
+import { is, type ImplicitlyCopyable } from "../platform/core.js";
 import type { NameId } from "./node.js";
-import { type Expression } from "./expression.js";
+import { Arrow, type Expression } from "./expression.js";
 import { type Statement } from "./statement.js";
 import { type TypeSyntax } from "./type-syntax.js";
-import { type Declaration } from "./declaration.js";
+import { type Declaration, Routine } from "./declaration.js";
+import type { FunctionModifier } from "./modifier.js";
 
 export class Identifier implements ImplicitlyCopyable {
     readonly role: NameRole;
@@ -38,3 +39,9 @@ export class Module implements ImplicitlyCopyable {
 
 export type Production = Module | Identifier | TextLiteral | PatternText | ModulePath | Literal | Modifier | LoopExit
     | Primitive | StaticAtom | Expression | Statement | TypeSyntax | Declaration;
+
+// What stands before a function, a method or an arrow. Null for an ordinary one and for anything else.
+export function suspensionOf(data: Production): FunctionModifier | null {
+    if (is<Routine>(data)) return data.modifiers.suspension;
+    return is<Arrow>(data) ? data.suspension : null;
+}

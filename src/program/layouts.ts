@@ -17,7 +17,7 @@ import type { Span } from "../source/span.js";
 import { Field as FieldSyntax } from "../syntax/declaration.js";
 import { explicitCopy, implicitCopy, offersCopy, supportsCopy } from "../types/relations.js";
 import { type Kind, kindApplication, kindAtomic, kindCallable, kindArray, kindGuard, kindInterface, kindMutex, kindNominal,
-    kindSequence, kindShared, kindTask, kindUnion, kindVariable, kindWeak, grows, insideAt, kindMap } from "../types/domains.js";
+    kindShared, kindUnion, kindVariable, kindWeak, grows, insideAt, kindMap, produces } from "../types/domains.js";
 import { PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { type Duty, dutyFinish, dutyNothing, dutyPlain, dutyRelease } from "../verify/evidence.js";
 import type { ProgramRows } from "./program.js";
@@ -64,11 +64,8 @@ function releasable(headers: Headers, type: TypeId): boolean {
 
 function resource(kind: Kind): boolean {
     return kind.same(kindShared) || kind.same(kindWeak) || kind.same(kindAtomic) || kind.same(kindMutex) || kind.same(kindGuard)
-        || kind.same(kindTask) || kind.same(kindSequence);
+        || produces(kind);
 }
-
-// A task or a sequence hands its values out.
-function produces(kind: Kind): boolean { return kind.same(kindTask) || kind.same(kindSequence); }
 
 // Follow all fields for layout. A cleanup reaches its containers only along owned fields.
 export class Layouts {

@@ -4,7 +4,7 @@ import { arrowParameterRole } from "./declaration-roles.js";
 import { UnaryOperator, unaryGroupedExpression, BinaryOperator } from "./operation-roles.js";
 import { parameter } from "./declaration-data.js";
 import { expression, member } from "./expression-data.js";
-import { arrowBeforeAlternative, beginsArrow } from "./lookahead.js";
+import { arrowBeforeAlternative, beginsArrow, beginsAsync } from "./lookahead.js";
 import { chargeExpression, chargeParameter } from "../diagnostics/dimensions.js";
 import { type Terminal, tokenArrow, tokenColon, tokenComma, tokenDot, tokenLBrace, tokenLBracket, tokenLParen,
     tokenLess, tokenQuestion, tokenRBrace, tokenRBracket, tokenRParen, tokenName, tokenSlash, tokenSlashAssign, tokenTemplate } from "./terminals.js";
@@ -12,7 +12,8 @@ import type { Reports } from "../diagnostics/reports.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { Children, Spelling, type Completion, type Completions } from "./events.js";
-import { failure, unsupported, keyword, memberName } from "./grammar.js";
+import { failure, unsupported, keyword, memberName, reserved } from "./grammar.js";
+import { FunctionModifier } from "./modifier.js";
 import { TextLiteral } from "./production.js";
 import { patternLiteral } from "./pattern.js";
 import type { Scanner, TemplatePiece } from "./scan.js";
@@ -107,14 +108,50 @@ class ExpressionParser {
         if (form.same(unaryGroupedExpression) && allowsArrow(open)) {
             const nested = this.underQuestion();
             if (nested ? arrowBeforeAlternative(this.scanner) : beginsArrow(this.scanner)) {
-                const arrow = arrowInputs(this.scanner, this.events, depth + 1, this.reports);
-                if (arrow === null) return false;
-                appendRow<Pending>(this.pending, new Operator(arrow, first, start, nested));
-                return true;
+                return this.arrow(start, null, nested);
             }
         }
         appendRow<Pending>(this.pending, new Operator(form, first, start, false));
         return this.next();
+    }
+
+    // The scanner stands at the parenthesis before the parameters.
+    private arrow(this: mut<ExpressionParser>, start: uint32, suspension: FunctionModifier | null, nested: boolean): boolean {
+        const depth = this.depth();
+        const first = this.events.count();
+        const head = arrowInputs(this.scanner, this.events, depth + 1, suspension, this.reports);
+        if (head === null) return false;
+        appendRow<Pending>(this.pending, new Operator(head, first, start, nested));
+        return true;
+    }
+
+    // The scanner stands behind the only parameter.
+    private single(this: mut<ExpressionParser>, start: uint32, suspension: FunctionModifier | null): boolean {
+        const first = this.events.count() - 1;
+        const name = this.events.at(first).span;
+        const depth = this.depth();
+        if (!this.reports.enter(chargeExpression, depth, name)
+            || !this.reports.admitNodes(chargeParameter, 1, name)) return false;
+        const nested = this.underQuestion();
+        const head = new ArrowHead(new Siblings(0, 1), null, suspension);
+        appendRow<Pending>(this.pending, new Operator(head, first, start, nested));
+        const data = parameter(new Children(this.events, first), arrowParameterRole);
+        this.events.close(data, name, first);
+        return this.next();
+    }
+
+    private asynchronous(this: mut<ExpressionParser>, open: Operation | null): boolean {
+        const word = this.scanner.span();
+        const modifier = new FunctionModifier(word, null);
+        if (!this.next()) return false;
+        if (this.scanner.kind().same(tokenLParen)) {
+            const depth = this.depth();
+            if (!this.reports.enter(chargeExpression, depth, word)) return false;
+            const nested = this.underQuestion();
+            return this.arrow(word.start(), modifier, nested);
+        }
+        if (reserved(this.scanner)) return unsupported(this.scanner, this.reports, "Expression");
+        return operand(this.scanner, this.events, open, this.reports) && this.single(word.start(), modifier);
     }
 
     private primary(this: mut<ExpressionParser>): boolean {
@@ -145,6 +182,10 @@ class ExpressionParser {
         }
         if (this.scanner.kind().same(tokenTemplate)) return this.template();
         if (this.scanner.kind().same(tokenSlash) || this.scanner.kind().same(tokenSlashAssign)) return this.pattern();
+        if (keyword(this.scanner, "async") && allowsArrow(open)) {
+            const nested = this.underQuestion();
+            if (beginsAsync(this.scanner, nested)) return this.asynchronous(open);
+        }
         const form = prefix(this.scanner);
         if (form !== null) return this.head(form, open);
         if (!operand(this.scanner, this.events, open, this.reports)) return false;
@@ -153,15 +194,8 @@ class ExpressionParser {
             this.needOperand = false;
             return true;
         }
-        const name = this.events.at(first).span;
-        if (!this.reports.enter(chargeExpression, depth, name)
-            || !this.reports.admitNodes(chargeParameter, 1, name)) return false;
-        const nested = this.underQuestion();
-        const arrow = new ArrowHead(new Siblings(0, 1), null);
-        appendRow<Pending>(this.pending, new Operator(arrow, first, name.start(), nested));
-        const data = parameter(new Children(this.events, first), arrowParameterRole);
-        this.events.close(data, name, first);
-        return this.next();
+        const start = this.events.at(first).span.start();
+        return this.single(start, null);
     }
 
     private pattern(this: mut<ExpressionParser>): boolean {

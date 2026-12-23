@@ -102,17 +102,17 @@ Speculative angle parsing restores the scanner, event suffix, provisional findin
 | syntax/punctuation | Punctuation and contextual angle splitting | expression precedence |
 | syntax/scan | `Scanner` with current token, trivia line break and restorable cursor | grammar recovery |
 | syntax/grammar | Keyword, reserved name, binding and member rules, expected and unsupported diagnostics | selecting a declaration |
-| syntax/lookahead | Preview of a parenthesized head, of a conditional colon, and of an extent after `new` | keeping speculative events |
+| syntax/lookahead | Preview of a parenthesized head, of `async` before an arrow, of a conditional colon, and of an extent after `new` | keeping speculative events |
 | syntax/precedence | Prefix and binary choices, open delimiters, reduction and coalescing restrictions | value semantics |
 | syntax/assignment | Assignment token to assignment operator | desugaring |
 | syntax/operators | Numeric operation vocabulary and the overloadable subset | resolving overloads |
-| syntax/modifier | Generator or asynchronous marker with its span | validating the result type |
+| syntax/modifier | The places of `async` and `*` | validating the result type |
 | syntax/leaves | Name roles, primitives, static atoms, modifiers, literals and loop exits | universal form tags |
 | syntax/declaration-roles | Routine, contract, parameter, list, link and sequence choices | type lookup |
 | syntax/operation-roles | Separate unary, binary, assignment, evaluation and local choices | precedence or checking |
 | syntax/children | `Child(offset).of(parent)` and `Siblings(first, count)` | absolute file placement |
 | syntax/node | Node and name identities | storing a row, type or binding |
-| syntax/production | `Production` union, module, identifier with name id, quoted text and path | reverse projection to a tag |
+| syntax/production | `Production` union, module, identifier with name id, quoted text and path, and the modifier of a function | reverse projection to a tag |
 | syntax/declaration | Routines, fields, constructors, classes, interfaces, aliases, module constants, parameters, links and decorators | inferred declarations |
 | syntax/type-syntax | Application, array, signature, union, group, sequence, binder and negative argument | normalization |
 | syntax/expression | Operand edges for unary, binary, conditional, member, index, call, construction, array literal and arrow | selected operations |
@@ -172,7 +172,7 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 | File | Data and work | Excludes |
 | --- | --- | --- |
 | types/domains | Numeric and primitive domains, library arity, atomics and conversions | resolving a spelling |
-| types/keys | which types are keys of a map, and how a key is passed | reporting a wrong key |
+| types/keys | which types are keys of a map, how a key is passed, and whether an operation exists for a type | reporting a wrong key |
 | types/operators | Arithmetic policy, scalar faults and selected numeric and comparison descriptors | syntax lookup |
 | types/operations | One constant for each operation of a type of the library: how inputs are passed, whether it fails, what it does with elements | names of members |
 | types/type-names | Display names for types and scalar domains | equality by display name |

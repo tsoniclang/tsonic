@@ -5,7 +5,7 @@ import type { InstanceKey } from "../../src/core/key.js";
 import { type Continuation, type LivePlace, ScopeExit } from "../../src/core/release.js";
 import { Facts, OperationFacts, Verified } from "../../src/core/verified.js";
 import { Delivery } from "../../src/core/delivery.js";
-import { Application, type BodyForm, Closure, Instance, ordinaryForm, sequenceForm, taskForm } from "../../src/core/function.js";
+import { Application, asyncSequenceForm, type BodyForm, Closure, Instance, ordinaryForm, sequenceForm, taskForm } from "../../src/core/function.js";
 import { ProgramRows } from "../../src/program/program.js";
 import { Run } from "../../src/core/run.js";
 import { CallSignature, Input } from "../../src/core/signature.js";
@@ -61,7 +61,8 @@ function finish(draft: owned<Draft>, result: uint32, rows: ProgramRows): Verifie
 
 function bodyForm(number: uint32): BodyForm {
     if (number === 0) return ordinaryForm;
-    return number === 1 ? taskForm : sequenceForm;
+    if (number === 1) return taskForm;
+    return number === 2 ? sequenceForm : asyncSequenceForm;
 }
 
 export function instance(builder: mut<Builder>, draft: owned<Draft>, name: string, result: uint32, type: uint32, mode: uint32): uint32 {

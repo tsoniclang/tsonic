@@ -75,7 +75,7 @@ If the number is a static parameter, the count is checked for each closed use.
 | `a.resize(n, value)` | `resize(this: mut<T[]>, count: uint32, value: borrow<T>): void`, for a `T` with `copy(value)`. Every new element is such a copy. |
 
 - They are operations of the language with the rules of these signatures. So `a.add(a.count)` is refused as for any method: the list is lent for change before the argument is read.
-- `pop` does not exist if `T` can be `null`, because the two would be mixed up.
+- `pop` does not exist if `T` can be `null`, because the two would be mixed up. In generic code each instance is checked ([part 18](18-text-and-maps.md#5-how-the-frontend-does-it)).
 - What is released, and in which order, is in [Resources](../RESOURCES.md#values-with-many-elements). `add`, `reserve` and `resize` have no error of the language.
 - A list has one owner and cannot be copied. It is not `Copyable`, because a copy of a list costs a block and a copy of each element. `a.clone()` can be added when a program needs it.
 - `a[i]` reads the count, checks the index and gives the place of the element, as for an array. It can be read, lent, changed and assigned. `move(a[i])` is refused, because it would leave a hole.

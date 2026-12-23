@@ -37,7 +37,7 @@ export function expression(operation: Operation, parts: Children): Expression {
         const types = operation.types;
         return new Call(parts.at(0), types, parts.from(types === null ? 1 : 2));
     }
-    if (is<ArrowHead>(operation)) return new Arrow(operation.parameters, operation.annotation, parts.last());
+    if (is<ArrowHead>(operation)) return new Arrow(operation.parameters, operation.annotation, parts.last(), operation.suspension);
     if (matches(operation, openConstruct)) return new Construct(parts.at(0), parts.from(1));
     if (matches(operation, openArray)) return new ArrayLiteral(parts.from(0));
     if (matches(operation, openTemplate)) return new Template(parts.from(0));

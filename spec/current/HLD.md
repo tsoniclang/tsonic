@@ -174,7 +174,7 @@ So with `let v: mut<int32> = m["a"]`, the statement `m["b"] = 2` is refused whil
 
 New steps of a place say this in core: a part, a half with its split, an entry. Each states what it reaches and what it excludes, and each operation states which places it can move or invalidate. Verify compares these facts and never the name of a type. Only a split that succeeded gives the proof for two halves. `Pin` allows changes inside its place, so it is not enough for the source of a loop.
 
-**Ways to go through values** *(built, except for `Indexed` and `AsyncSequence`)*. There is one `Loop` and one walker. What differs is how the loop goes on, and that is written in core. A backend never derives it from a type. ([Iteration](lld/15-iteration-and-async.md))
+**Ways to go through values** *(built, except for `Indexed`)*. There is one `Loop` and one walker. What differs is how the loop goes on, and that is written in core. A backend never derives it from a type. ([Iteration](lld/15-iteration-and-async.md))
 
 | Source | Goes on by | Item |
 | --- | --- | --- |
@@ -330,6 +330,7 @@ The other differences:
 - A loan that a suspension has ended is SUSPEND03 at the use that needs it, with the whole place, for example `v.n`. If there is no such use, there is no finding. The previous compiler named only `v`, and for a closure also the `await`.
 - An input that waits for the next one, as in `two(b ? new C() : new C(), await w())`, is SUSPEND03 if more than one operation can make its loan. The previous compiler accepted that. With `two(new C(), await w())` it is allowed. ([Concurrency](lld/09-concurrency.md))
 - An owner of an open type that lives across an `await` is FINISH02 at the `await`. That it may not be sendable either follows only when that is fixed. An assignment `p.n = await load()` uses `p` after the `await`, so SUSPEND03 is at the assignment.
+- A task that is awaited has to be `Sendable`, so its result too: `await make()` is SEND01 if `make` gives a value of an interface that is tied to its thread. While a body waits, the task can go on and end on another thread. The previous compiler checked only what a name or a temporary held, and accepted it. For `T extends Movable` the bound `Sendable` is needed. ([Iteration and async](lld/15-iteration-and-async.md))
 - `await` of something that is not a task is SUSPEND02, also if the operand could not be moved. Each lock call at a wrong place has its own LOCK01.
 - A constructor that calls a method before all fields are set, as in `this.height = this.area()`, gets FIELD03 at `this.area`, the place that needs the whole object.
 - For `const x = true || input`, a rejected `comptime(x)` identifies the runtime input `input`. This location stays the same if an earlier `if (x)` tested the value. In that case 0.2.0 pointed to the whole initializer.

@@ -1,6 +1,7 @@
 import { UnaryOperator, BinaryOperator } from "./operation-roles.js";
 import type { ImplicitlyCopyable } from "../platform/core.js";
 import type { Child, Siblings } from "./children.js";
+import type { FunctionModifier } from "./modifier.js";
 
 export class Unary implements ImplicitlyCopyable {
     readonly operator: UnaryOperator;
@@ -100,11 +101,13 @@ export class Arrow implements ImplicitlyCopyable {
     readonly parameters: Siblings;
     readonly annotation: Child | null;
     readonly body: Child;
+    readonly suspension: FunctionModifier | null;
 
-    constructor(parameters: Siblings, annotation: Child | null, body: Child) {
+    constructor(parameters: Siblings, annotation: Child | null, body: Child, suspension: FunctionModifier | null) {
         this.parameters = parameters;
         this.annotation = annotation;
         this.body = body;
+        this.suspension = suspension;
     }
 }
 

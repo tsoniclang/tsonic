@@ -38,6 +38,32 @@ export function arrowBeforeAlternative(scanner: mut<Scanner>): boolean {
     return answer;
 }
 
+// Whether `async` stands before an arrow here. Otherwise it is a name. `alternative` is true if a colon can end the expression.
+export function beginsAsync(scanner: mut<Scanner>, alternative: boolean): boolean {
+    const saved = scanner.bookmark();
+    const answer = scanner.preview() && !scanner.lineBefore() && asyncHead(scanner, alternative);
+    scanner.restore(saved);
+    return answer;
+}
+
+function asyncHead(scanner: mut<Scanner>, alternative: boolean): boolean {
+    if (word(scanner.kind())) return scanner.preview() && scanner.kind().same(tokenArrow) && !scanner.lineBefore();
+    if (!scanner.kind().same(tokenLParen)) return false;
+    const saved = scanner.bookmark();
+    const empty = scanner.preview() && scanner.kind().same(tokenRParen);
+    let head: boolean | null = null;
+    if (empty) {
+        // A call without arguments begins in the same way.
+        if (!scanner.preview()) return false;
+        if (scanner.kind().same(tokenArrow)) return !scanner.lineBefore();
+        if (!scanner.kind().same(tokenColon)) return false;
+    } else {
+        scanner.restore(saved);
+        head = parameterHead(scanner);
+    }
+    return head ?? (!alternative || returnBeforeAlternative(scanner));
+}
+
 // Whether the type after `new` has an extent, as in `new uint8[4]()`.
 export function arrayTarget(scanner: mut<Scanner>): boolean {
     const saved = scanner.bookmark();
