@@ -21,6 +21,7 @@ A case is a program and what the language says about it: accepted, refused with 
 | `test/cases/intended.mjs` | names of the cases for which 0.2.0 gives another outcome on purpose, with the reason | differences that nobody decided |
 | `test/cases/run.mjs` | the command | |
 | `test/projects` | the comparison of whole projects ([section 6](#6-whole-projects)) | |
+| `test/cases/evaluated.test.mjs` | the test: the interpreter gives the results of the calls of all cases, and the digits of JavaScript for numbers | a backend |
 | `test/cases/cases.test.mjs` | the test: every file is well formed, `intended.mjs` names existing cases, and every case agrees with the current compiler. No list names the cases, so a new one cannot be left out. | |
 
 `released.mjs` and `current.mjs` make an object with the same two functions, `check(project)` and `call(project, calls)`. They are the only files that know a compiler.
@@ -111,7 +112,7 @@ A diagnostic has `code`, `start`, `end` and `related`. `module` is present if it
 
 ### Calls
 
-An accepted library can have `calls`. They run in their order in one instance of the module.
+An accepted library can have `calls`. They run in their order in one instance of the module. If `accepted` is a list, the reader refuses a call of a function that is not in it.
 
 ```json
 "calls": [
@@ -122,7 +123,7 @@ An accepted library can have `calls`. They run in their order in one instance of
 
 Numbers up to 32 bits and floats are JSON numbers. A 64-bit integer is `{ "integer": "9007199254740993" }`. A float that JSON has no number for is `{ "float": "NaN" }`, also `Infinity`, `-Infinity` and `-0`. A fixed array is a list. `throws` is the text of the error, for example `Division by zero` ([failure](08-failure.md)). A `void` result is absent. An object cannot be an argument: the program makes it. A result that depends on order is best a number or text that the program builds step by step.
 
-The calls need a backend. The frontend alone has none, so its cases with calls agree in their check and the calls are counted as not run. The test of a backend runs all cases that have calls and expects that all agree. For JavaScript this is `test/cases.test.mjs` in `tsonic-js`.
+The calls need a backend. The frontend alone has none, so its cases with calls agree in their check and the calls are counted as not run. `evaluated.test.mjs` therefore lets the interpreter of the compiler run the calls of all cases: each one stands in a constant of the module. A call that the interpreter does not run, such as one with a generator, belongs to a case in the list `left` of that file, with the reason. Any other call that it does not run is a failure, and so is an entry of the list without such a call. The test of a backend runs all cases that have calls and expects that all agree. For JavaScript this is `test/cases.test.mjs` in `tsonic-js`.
 
 ## 3. Where the expectations come from
 

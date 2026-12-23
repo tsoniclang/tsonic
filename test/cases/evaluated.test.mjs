@@ -1,71 +1,143 @@
-// The compiler evaluates the calls of the cases about texts, lists, maps, slices, loops, records and unions, and gets what a program gets.
+// The compiler evaluates the calls of the cases, and gets what a program gets.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { current } from "./current.mjs";
 import { projectOf, readCases } from "./read.mjs";
 
-const groups = ["closures", "lists", "loops", "maps", "slices", "text", "records", "unions", "results"];
 const quoted = value => JSON.stringify(value);
+const float = type => /^float(32|64)/.test(type);
 
-// A literal with this type, or null if the type is not a plain one.
+// The value as an expression of this type, or null if a case has no text for it.
 function literal(value, type) {
     if (value === null) return "null";
-    if (typeof value === "boolean" || typeof value === "string") return typeof value === "string" ? quoted(value) : String(value);
-    const written = typeof value === "number" ? String(value) : value.integer ?? value.float;
-    if (written === undefined || /[a-z]{2}/i.test(written)) return null;
-    return /^float/.test(type) && !/[.e]/.test(written) ? written + ".0" : written;
+    if (typeof value === "string") return quoted(value);
+    if (typeof value === "boolean") return String(value);
+    if (Array.isArray(value)) {
+        const items = value.map(item => literal(item, type.replace(/\[\w*\]$/, "")));
+        return items.includes(null) ? null : "[" + items.join(", ") + "]";
+    }
+    const text = typeof value === "number" ? String(value) : value.integer ?? value.float;
+    if (text === undefined) return null;
+    const whole = float(type) && !/[.eIN]/.test(text) ? text + ".0" : text;
+    const special = { NaN: "0.0 / 0.0", Infinity: "1.0 / 0.0", "-Infinity": "-1.0 / 0.0" }[text];
+    return special === undefined ? whole : `${type.startsWith("float32") ? "float32" : "float64"}(${special})`;
 }
 
-const list = (value, type) => type.endsWith("[]")
-    ? value.every(item => literal(item, type) !== null) ? "[" + value.map(item => literal(item, type)).join(", ") + "]" : null
-    : null;
-const written = (value, type) => Array.isArray(value) ? list(value, type) : literal(value, type);
+// Whether the place does not have the value.
+function differs(place, value, type) {
+    if (Array.isArray(value)) {
+        const item = type.replace(/\[\w*\]$/, "");
+        return [`${place}.length !== ${value.length}`, ...value.map((part, i) => differs(`${place}[${i}]`, part, item))].join(" || ");
+    }
+    const missing = value !== null && /\bnull\b/.test(type) ? place + " === null || " : "";
+    if (value?.float === "NaN") return `${missing}${place} === ${place}`;
+    const zero = value?.float === "-0" ? ` || 1.0 / ${place} > 0.0` : "";
+    const arms = type.split("|").map(arm => arm.trim()).filter(arm => arm !== "null");
+    if (arms.length > 1 && value !== null) {
+        const arm = arms.includes(typeof value) ? typeof value : arms.find(name => /^(u?int|float)/.test(name));
+        return `!is<${arm}>(${place}) || ${place} !== ${literal(value, arm)}`;
+    }
+    return `${missing}${place} !== ${literal(value, type)}${zero}`;
+}
 
-// The parameters of the exported function with this name, and its result.
+// The parts of a text between commas that stand in no brackets.
+function partsOf(text) {
+    const parts = [];
+    let depth = 0, start = 0;
+    for (let i = 0; i <= text.length; i += 1) {
+        if (i === text.length || text[i] === "," && depth === 0) { parts.push(text.slice(start, i).trim()); start = i + 1; }
+        else if ("([{<".includes(text[i])) depth += 1;
+        else if (")]}>".includes(text[i]) && text[i - 1] !== "=") depth -= 1;
+    }
+    return parts.filter(part => part !== "");
+}
+
+// The types of the inputs of a function, and that of its result if it is written.
 function header(text, name) {
-    const found = new RegExp(`export function ${name}\\(([^()]*)\\): ([^{]*) \\{`).exec(text);
+    const found = new RegExp(`function ${name}\\s*\\(`).exec(text);
     if (found === null) return null;
-    const inputs = found[1] === "" ? [] : found[1].split(", ").map(part => part.split(": ")[1]);
-    return { inputs, result: found[2] };
+    const start = found.index + found[0].length;
+    let end = start;
+    for (let depth = 1; depth > 0; end += 1) depth += { "(": 1, ")": -1 }[text[end]] ?? 0;
+    const inputs = partsOf(text.slice(start, end - 1)).map(part => /^[^:=]*:\s*([^=]*)/.exec(part)?.[1].trim() ?? "");
+    const result = /^\s*:\s*([^{]*)/.exec(text.slice(end))?.[1].trim() ?? "";
+    const alias = /^\w+$/.test(result) ? new RegExp(`type ${result}\\s*=([^;]*);`).exec(text) : null;
+    return { inputs, result: alias?.[1].trim() ?? result };
 }
 
-function check(text, { call, with: given = [], gives, throws }, index) {
-    const types = header(text, call);
-    if (types === null || types.inputs.length !== given.length) return null;
-    const inputs = given.map((value, i) => written(value, types.inputs[i]));
-    const expected = throws === undefined ? literal(gives ?? null, types.result) : quoted(throws);
-    if (inputs.includes(null) || expected === null || Array.isArray(gives) || (gives === undefined && throws === undefined)) return null;
-    const use = `${call}(${inputs.join(", ")})`;
-    const missing = types.result.endsWith("| null") && expected !== "null" ? "value === null || " : "";
-    const wrong = `if (${missing}value !== ${expected}) throw new Error("wrong");`;
-    const body = throws === undefined ? `const value = ${use}; ${wrong}`
-        : `let value = ""; try { ${use}; } catch (error) { value = error.message; } ${wrong}`;
+// A function that calls the case and compares, and a constant that asks for it.
+function check(types, { call, with: given = [], gives, throws }, index) {
+    const use = `${call}(${given.map((value, i) => literal(value, types.inputs[i] ?? "")).join(", ")})`;
+    const answer = "answer" + index, wrong = condition => `if (${condition}) throw new Error("wrong");`;
+    const body = throws !== undefined ? `let ${answer} = ""; try { ${use}; } catch (error) { ${answer} = error.message; } ${wrong(answer + " !== " + quoted(throws))}`
+        : gives === undefined ? use + ";" : `const ${answer} = ${use}; ${wrong(differs(answer, gives, types.result))}`;
     return `function check${index}(): boolean { ${body} return true; }\nconst checked${index}: boolean = check${index}();\n`;
 }
 
-// They count with an `Atomic` or go through a generator, which the compiler does not evaluate.
-const skipped = ["lists/release:the-last-one-comes-first", "loops/indexed:the-order-of-the-calls", "maps/release:the-order",
-    "lists/parts:the-release-of-what-is-left", "lists/parts:a-default-before-a-missing-position",
-    "lists/parts:a-later-value-fails", "lists/parts:a-new-array-that-is-long-enough",
-    "records/parts:the-order-of-release-of-names", "records/parts:a-default-that-fails-releases-everything", "records/inputs:the-order-of-release", "records/inputs:a-generator",
-    "loops/parts:a-generator-gives-new-values", "loops/parts:a-generator-and-a-rest", "loops/parts:the-order-of-release-of-new-items", "records/places:the-old-value-ends"];
+// Why the compiler does not evaluate a call. Every call that it leaves out is of one of these cases or files.
+const left = [
+    ["It counts with an `Atomic`, which is only at run time.", [
+        "failure/waiting:finalizer-gives-owner-away-1",
+        "failure/waiting:finalizer-gives-owner-away-2",
+        "failure/waiting:waiting-result-inner-leaves-1",
+        "failure/waiting:waiting-result-inner-leaves-2",
+        "failure/waiting:waiting-result-inner-leaves-5",
+        "failure/waiting:waiting-result-inner-leaves-7",
+        "lists/parts:a-default-before-a-missing-position",
+        "lists/parts:a-later-value-fails",
+        "lists/parts:a-new-array-that-is-long-enough",
+        "lists/parts:the-release-of-what-is-left",
+        "lists/release:the-last-one-comes-first",
+        "loops/indexed:the-order-of-the-calls",
+        "loops/parts:the-order-of-release-of-new-items",
+        "maps/release:the-order",
+        "records/inputs:the-order-of-release",
+        "records/parts:a-default-that-fails-releases-everything",
+        "records/parts:the-order-of-release-of-names",
+        "records/places:the-old-value-ends",
+    ]],
+    ["A generator runs only at run time.", [
+        "loops/parts:a-generator-and-a-rest",
+        "loops/parts:a-generator-gives-new-values",
+        "records/inputs:a-generator",
+    ]],
+    ["A pattern is matched only at run time.", ["patterns/results"]],
+    ["An `Unknown` is made only at run time.", ["unknown/values"]],
+];
 
-test("the calls of cases have the same results in the compiler", async () => {
-    const wrong = [];
+// The findings of a program with the case and a constant for each of its calls.
+function evaluated(content) {
+    const project = projectOf(content), [instance, module] = project.roots[0];
+    const root = project.modules.find(row => row.instance === instance && row.module === module);
+    const checks = content.calls.map((row, index) => {
+        const types = project.modules.map(({ text }) => text === null ? null : header(text, row.call)).find(found => found !== null);
+        return check(types ?? { inputs: [], result: "" }, row, index);
+    });
+    const bytes = Buffer.from(root.text + "\n" + checks.join(""));
+    const outcome = current.check({ ...project, modules: project.modules.map(row => row === root ? { ...row, bytes } : row) });
+    if (outcome.accepted === undefined && outcome.refused === undefined) throw new Error(JSON.stringify(outcome));
+    return (outcome.refused ?? []).map(({ code, start, end }) => ({ code, at: bytes.toString().slice(start, end) }));
+}
+
+test("every call of a case has the same result in the compiler, or a reason why it is left out", async () => {
+    const reasons = new Set(left.flatMap(([, names]) => names)), used = new Set(), wrong = [];
     let count = 0;
-    for (const { name, content } of await readCases(groups)) {
-        if (content.calls === undefined || content.source === undefined || skipped.includes(name)) continue;
-        const project = projectOf(content);
-        const text = project.modules[0].text ?? Buffer.from(project.modules[0].bytes).toString();
-        const checks = content.calls.map((row, index) => check(text, row, index)).filter(row => row !== null);
-        if (checks.length === 0) continue;
-        count += checks.length;
-        const bytes = Buffer.from(text + "\n" + checks.join(""));
-        const outcome = current.check({ ...project, modules: [{ ...project.modules[0], bytes }] });
-        if (outcome.accepted === undefined) wrong.push(name + " " + JSON.stringify(outcome.refused ?? outcome));
+    for (const { name, content } of await readCases()) {
+        if (content.calls === undefined) continue;
+        const reason = [name, name.split(":")[0]].find(row => reasons.has(row));
+        let findings;
+        try { findings = evaluated(content); } catch (error) { wrong.push(name + " " + error.message); continue; }
+        count += content.calls.length;
+        for (const { code, at } of findings) {
+            if (code === "CONST03" && /^checked\d+$/.test(at) && reason !== undefined) {
+                used.add(reason);
+                count -= 1;
+            } else wrong.push(`${name} ${code} at ${at}`);
+        }
     }
     assert.deepEqual(wrong, []);
-    assert.ok(count > 100, count + " calls");
+    assert.deepEqual([...reasons].filter(name => !used.has(name)), [], "entries without a call that is left out");
+    assert.ok(count > 1400, count + " calls");
 });
 
 // Numbers that repeat from run to run.
