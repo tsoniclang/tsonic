@@ -80,6 +80,8 @@ class Group {
         this.valueSite = first === null ? null : definitionName(syntax, syntax.definition(first.position));
     }
 
+    site(): NodeId | null { return this.typeSite ?? this.valueSite; }
+
     waiting(): boolean { return is<Waiting>(this.state); }
     resolving(): boolean { return is<Active>(this.state); }
 
@@ -225,6 +227,7 @@ export class Links {
             if (remote) path += 1;
             for (let slot: uint32 = 0; slot < data.links.count; slot += 1) {
                 const node = syntax.child(item, data.links.first + slot);
+                if (!closure.follows(file.parsed, position, data, node.position - file.start)) continue;
                 const edge = new Edge(syntax, node, source, remote, typed);
                 const name = nameId(syntax, edge.bound);
                 const next = rowCount(this.groups);
@@ -326,6 +329,19 @@ export class Links {
     value(heads: Heads, name: NameId, external: boolean): ValueBinding | null {
         const position = this.group(name, external);
         return position === null ? heads.value(name, external) : rowAt(this.groups, position).answer.value;
+    }
+
+    exportedType(syntax: Syntax, heads: Heads, name: NameId): TypeTarget | null {
+        const position = this.group(name, true);
+        return position === null ? heads.direct(syntax, name, true).type : rowAt(this.groups, position).answer.type;
+    }
+
+    // The name in a list, or that of the declaration.
+    exportSite(syntax: Syntax, heads: Heads, name: NameId): NodeId | null {
+        const position = this.group(name, true);
+        if (position !== null) return rowAt(this.groups, position).site();
+        const definition = heads.definition(syntax, name);
+        return definition === null ? null : definitionName(syntax, definition);
     }
 
     importedType(name: NameId): NodeId | null {

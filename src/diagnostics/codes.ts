@@ -41,6 +41,7 @@ export const issueLINK04 = new Code<Reference>("LINK04", 31);
 export const issueLINK05 = new Code<Reference>("LINK05", 32);
 export const issueLINK06 = new Code<Reference>("LINK06", 33);
 export const issueLINK07 = new Code<Unavailable>("LINK07", 126);
+export const issueLINK08 = new Code<Reference>("LINK08", 127);
 export const issueLINK09 = new Code<Reference>("LINK09", 128);
 export const issueLINK10 = new Code<Unavailable>("LINK10", 129);
 export const issueCALL01 = new Code<Difference>("CALL01", 34);

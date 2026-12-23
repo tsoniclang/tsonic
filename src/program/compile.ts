@@ -3,9 +3,11 @@ import { Constants } from "./constants.js";
 import { Bodies } from "./bodies.js";
 import { type InstanceId } from "../core/key.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { spelling } from "../names/declaration.js";
+import { type DeclarationId, spelling } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
 import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
+import { Counterparts } from "../signatures/counterpart.js";
+import { compareForms } from "../signatures/form.js";
 import { type HeaderTasks, resolveHeaders } from "../signatures/headers.js";
 import type { Types } from "../types/formation.js";
 import { ClassType, ConstructorType, InterfaceType, type TypeRow } from "../types/type-rows.js";
@@ -44,6 +46,11 @@ function reachable(bindings: Bindings, tasks: mut<HeaderTasks>, bodies: mut<Bodi
 
 function constructors(bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): boolean {
     let headers = tasks.publish(reports);
+    const syntax = bindings.syntax();
+    if (syntax.modules !== syntax.fileCount()) {
+        const counterparts = new Counterparts(bindings);
+        if (!compareForms(bindings, headers, counterparts, reports)) return false;
+    }
     return checkConstructors(bindings, headers, reports);
 }
 
@@ -86,15 +93,20 @@ function build(bindings: Bindings, tasks: mut<HeaderTasks>, roots: Roots, rows: 
     return reports.hasErrors() || reports.stopped() ? null : new Start(main);
 }
 
+function name(bindings: Bindings, id: DeclarationId, rows: mut<ProgramRows>): void {
+    const syntax = bindings.syntax();
+    if (!syntax.outlined(bindings.definition(id))) rows.addName(id, spelling(syntax, bindings.nameNode(id)));
+}
+
 // The name of everything that a closed type names, also if nothing has a value of that type.
 function names(bindings: Bindings, types: Types, rows: mut<ProgramRows>): void {
     for (let position: uint32 = 0; position < types.count(); position += 1) {
         const row = types.at(new Id<TypeRow>(position));
         const shape = row.shape;
         if (row.open) continue;
-        if (is<ClassType>(shape)) rows.addName(shape.declaration, spelling(bindings.syntax(), bindings.nameNode(shape.declaration)));
-        if (is<InterfaceType>(shape)) rows.addName(shape.declaration, spelling(bindings.syntax(), bindings.nameNode(shape.declaration)));
-        if (is<ConstructorType>(shape)) rows.addName(shape.declaration, spelling(bindings.syntax(), bindings.nameNode(shape.declaration)));
+        if (is<ClassType>(shape)) name(bindings, shape.declaration, rows);
+        if (is<InterfaceType>(shape)) name(bindings, shape.declaration, rows);
+        if (is<ConstructorType>(shape)) name(bindings, shape.declaration, rows);
     }
 }
 

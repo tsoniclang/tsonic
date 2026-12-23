@@ -107,8 +107,11 @@ export class SourceInput {
     readonly key: ModuleKey;
     paths: SourcePaths;
     readonly bytes: InputBytes;
+    // The file for all targets of a module that has one for this target.
+    readonly form: boolean;
 
-    constructor(key: ModuleKey, bytes: owned<InputBytes>) {
+    constructor(key: ModuleKey, bytes: owned<InputBytes>, form: boolean) {
+        this.form = form;
         this.key = key;
         this.paths = new SourcePaths(key.module, key.module);
         this.bytes = move(bytes);
@@ -200,9 +203,9 @@ export class ProjectInput {
         if (this.described && this.late === null) this.late = field;
     }
 
-    module(this: mut<ProjectInput>, key: ModuleKey, bytes: owned<InputBytes>): void {
-        this.source("module");
-        appendRow(this.inputs, new SourceInput(key, move(bytes)));
+    module(this: mut<ProjectInput>, key: ModuleKey, bytes: owned<InputBytes>, form: boolean): void {
+        this.source(form ? "form" : "module");
+        appendRow(this.inputs, new SourceInput(key, move(bytes), form));
     }
 
     root(this: mut<ProjectInput>, key: ModuleKey): void {

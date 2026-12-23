@@ -38,6 +38,9 @@ See [everything Tsonic leaves out](restrictions.md).
 | `SYN10` | Use a valid escape sequence in this string. |
 | `SYN11` | Unknown string escape. Use the character directly or double the backslash. |
 | `SYN12` | Start the return value on the same line as return, or write return; for a bare return. |
+| `SYN13` | Write the closing `/` of the pattern on the same line. |
+| `REG01` | The reason says what is wrong with the pattern. |
+| `REG02` | Use only the flags `i`, `m` and `s`, each once. `u` is always on. |
 
 Version 0.2.0 does not have `SYN11` and `SYN12` yet. It accepts an unknown escape such as `"\d"`, and reports a value below `return` as `BODY02`.
 
@@ -59,6 +62,7 @@ See [modules and programs](modules.md).
 | `LINK05` | The requested type-only binding supplies only a value. |
 | `LINK06` | Import the value before using it at runtime. |
 | `LINK07` | No installed library and no library of the target has this name. |
+| `LINK08` | A module with a file for this target has to offer what its file for all targets says. Change one of the two so that names, types and values agree. |
 | `LINK09` | This module exists for one target only, and a module for all targets imports it. |
 | `LINK10` | The library has this, but it cannot be used from Tsonic, or this call could mean a form of it that cannot be used. The message has the reason. |
 | `ENTRY01` | Export a main function from the application root. |

@@ -2,11 +2,11 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
-import { issueCONST01, issueCONST02, issueKIND03 } from "../diagnostics/codes.js";
+import { issueCONST01, issueCONST02, issueKIND03, issueLINK08 } from "../diagnostics/codes.js";
 import { chargeDependency } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports, TrialFindings } from "../diagnostics/reports.js";
-import type { Declaration, DeclarationId } from "../names/declaration.js";
+import { type Declaration, type DeclarationId, spelling } from "../names/declaration.js";
 import { bodyOf } from "../names/locals.js";
 import type { Bindings } from "../names/scopes.js";
 import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
@@ -30,6 +30,16 @@ import { ask, generic, request, written } from "./translation.js";
 
 const typing: uint32 = 0;
 const asking: uint32 = 1;
+
+// A constant of a file for all targets calls a function of such a file. Its body does not count, so it cannot run.
+function unread(bindings: Bindings, step: Helper, reports: mut<Reports>): boolean {
+    const syntax = bindings.syntax();
+    const site = step.site;
+    if (site === null || !syntax.outlined(bindings.definition(step.id))) return false;
+    const name = bindings.nameNode(step.id);
+    reports.report(Finding.named(issueLINK08, syntax.span(site), spelling(syntax, name), syntax.span(name)));
+    return true;
+}
 
 // Gives every source what it needs before its types are checked. A step reads its state again after its needs.
 export class Order {
@@ -355,7 +365,7 @@ export class Order {
     private step(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, next: Step, entering: boolean,
         reports: mut<Reports>): boolean {
         if (is<NeedHeader>(next)) return this.header(bindings, tasks, next.header, reports);
-        if (is<Helper>(next)) return this.helper(bindings, tasks, next.id, entering, reports);
+        if (is<Helper>(next)) return !unread(bindings, next, reports) && this.helper(bindings, tasks, next.id, entering, reports);
         if (is<Question>(next)) return this.question(bindings, tasks, next, entering, reports);
         if (is<Reach>(next)) return this.reach(bindings, tasks, next, entering, reports);
         if (is<NeedConstant>(next)) return this.constant(bindings, tasks, next, entering, reports);
@@ -430,7 +440,7 @@ export class Order {
         }
         for (let i: uint32 = 0; i < this.inputs.count(); i += 1) {
             const id = this.inputs.at(i);
-            if (this.inputs.refused(id) || this.inputs.has(id)) continue;
+            if (this.inputs.refused(id) || this.inputs.has(id) || !this.inputs.asked(id)) continue;
             if (this.run(bindings, tasks, new NeedType(null, id), reports)) continue;
             if (reports.stopped()) return false;
             this.abandon();
@@ -442,7 +452,7 @@ export class Order {
     initializers(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): boolean {
         for (let i: uint32 = 0; i < this.inputs.count(); i += 1) {
             const id = this.inputs.at(i);
-            if (this.inputs.refused(id)) continue;
+            if (this.inputs.refused(id) || !this.inputs.asked(id)) continue;
             if (!this.run(bindings, tasks, new Reach(null, id), reports)) return false;
         }
         return true;

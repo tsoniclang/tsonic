@@ -19,6 +19,7 @@ import { binding, failure, unsupported, keyword, memberBinding, reserved, word }
 import { readResult, readType, typeParameters } from "./types.js";
 import type { Production } from "../platform/vocabulary.js";
 import type { Scanner } from "./scan.js";
+import { passBlock } from "./skim.js";
 import { readBlock } from "./statements.js";
 
 // Whether a member goes on with this after a modifier.
@@ -60,11 +61,14 @@ export class Members {
     private scanner: mut<Scanner>;
     // What is read here has no body.
     private readonly external: boolean;
+    // Only headers count. A body is passed over.
+    private readonly headers: boolean;
     unclosed: uint32;
 
-    constructor(scanner: mut<Scanner>, external: boolean) {
+    constructor(scanner: mut<Scanner>, external: boolean, headers: boolean) {
         this.scanner = scanner;
         this.external = external;
+        this.headers = headers;
         this.unclosed = 0;
     }
 
@@ -97,7 +101,7 @@ export class Members {
     }
 
     private body(this: mut<Members>, events: mut<Completions>, reports: mut<Reports>): boolean {
-        const open = readBlock(this.scanner, events, reports);
+        const open = this.headers ? passBlock(this.scanner, events, reports) : readBlock(this.scanner, events, reports);
         this.unclosed = open;
         return open === 0;
     }

@@ -33,9 +33,10 @@ export function generic(bindings: Bindings, headers: Headers, id: DeclarationId)
     return owner !== null && headers.types().open(owner);
 }
 
-// A requirement of an interface and an external operation have a signature and no body.
+// A requirement of an interface and an external operation have a signature and no body. The body in a file for all targets
+// that is not in force does not count.
 export function written(bindings: Bindings, headers: Headers, id: DeclarationId): boolean {
-    if (headers.bodyResult(id) === null) return false;
+    if (headers.bodyResult(id) === null || bindings.syntax().outlined(bindings.definition(id))) return false;
     const data = bindings.syntax().production(bindings.definition(id));
     if (is<Constructor>(data)) return data.body !== null;
     return !is<Routine>(data) || data.body !== null;

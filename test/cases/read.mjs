@@ -17,10 +17,10 @@ const details = new Set(["code", "module", "at", "start", "end", "related", "exp
 
 function complain(name, text) { throw new Error(name + ": " + text); }
 
-function moduleOf({ instance, module, logical = module, path = logical, text, bytes, named, said }) {
+function moduleOf({ instance, module, logical = module, path = logical, text, bytes, named, said, form = false }) {
     const source = text === undefined ? null : textOf(text);
     return {
-        instance, module, logical, path, text: source, bytes: source === null ? Buffer.from(bytes, "base64") : Buffer.from(source),
+        instance, module, logical, path, form, text: source, bytes: source === null ? Buffer.from(bytes, "base64") : Buffer.from(source),
         ...named !== undefined && { named, said: said === undefined ? source : textOf(said) },
     };
 }

@@ -10,6 +10,10 @@ export class PatternFlags implements ImplicitlyCopyable {
         this.everyLine = everyLine;
         this.dotAll = dotAll;
     }
+
+    same(other: PatternFlags): boolean {
+        return this.ignoresCase === other.ignoresCase && this.everyLine === other.everyLine && this.dotAll === other.dotAll;
+    }
 }
 
 // A pattern as it is written between the two slashes.
@@ -21,6 +25,8 @@ export class PatternText implements ImplicitlyCopyable {
         this.text = text;
         this.flags = flags;
     }
+
+    same(other: PatternText): boolean { return this.text === other.text && this.flags.same(other.flags); }
 }
 
 // Where a pattern or its flags are wrong, in units of the text.

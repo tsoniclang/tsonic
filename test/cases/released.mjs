@@ -64,7 +64,7 @@ export function comparable({ modules, libraries = [] }) {
 }
 
 export function build(api, { modules, roots, library, maps, limits, libraries = [] }) {
-    if (libraries.length !== 0 || modules.some(row => row.named)) throw Error("0.2.0 has another form for functions without a body");
+    if (libraries.length !== 0 || modules.some(row => row.named || row.form)) throw Error("0.2.0 has another form for functions without a body, and no files for one target");
     const keys = new Map(modules.map(row => [row.instance + "\0" + row.module, api.moduleKey(row.instance, row.module)]));
     const key = ([instance, module]) => keys.get(instance + "\0" + module) ?? api.moduleKey(instance, module);
     const inputs = modules.map(readied).map((row, i) => api.projectSource(key([row.instance, row.module]), row.logical, marked(row.path, i), row.bytes, null));
