@@ -4,18 +4,19 @@ import { issueCALL04 } from "../diagnostics/codes.js";
 import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { numeric } from "../types/domains.js";
 import { accepts } from "../types/relations.js";
 import type { TypeId, TypeList, TypeRow } from "../types/type-rows.js";
+import { misfit } from "./alternatives.js";
 import { Attempt } from "./attempt.js";
 import type { TypedRows } from "./body.js";
 import type { DeclaredCall } from "./calls.js";
 import type { PartialCall } from "./callee.js";
 import type { Context } from "./context.js";
 import { note } from "./effects.js";
-import { converts } from "./interfaces.js";
+import { Undecided } from "./expressions.js";
 import type { Candidate, Overloads } from "./overloads.js";
 import type { Solution } from "./solutions.js";
 
@@ -38,14 +39,17 @@ class Grades {
 
     type(position: uint32): TypeId { return this.offered.at(position); }
 
-    record(this: mut<Grades>, context: mut<Context>, inputs: Solution, reports: mut<Reports>): boolean {
+    record(this: mut<Grades>, context: mut<Context>, rows: TypedRows, inputs: Solution, reports: mut<Reports>): boolean {
         for (let i: uint32 = 0; i < this.offered.count(); i += 1) {
             const type = this.type(i);
             const parameter = this.call.input(context, i).type;
             const site = context.bindings.syntax().span(inputs.invocation.argument(context.bindings.syntax(), i));
-            if (!accepts(context.headers.types(), parameter, type, reports, site)
-                && !converts(context, parameter, type, site, reports)) return false;
-            let grade: uint32 = type.same(parameter) ? 0 : 1;
+            const value = inputs.value(i);
+            const takes = value === null ? accepts(context.headers.types(), parameter, type, reports, site)
+                : misfit(context, rows, parameter, value, reports) === null;
+            if (!takes) return false;
+            const open = value !== null && is<Undecided>(rows.expressions.at(value).meaning);
+            let grade: uint32 = !open && type.same(parameter) ? 0 : 1;
             const literal = inputs.number(i);
             if (literal !== null) {
                 const chosen = numeric(context.headers.types().kind(type));
@@ -98,7 +102,7 @@ class Candidates {
             if (solved !== null) {
                 this.reached(candidate, 2);
                 let row = new Grades(candidate, solved, move(offered));
-                if (row.record(context, inputs, reports)) grades = move(row);
+                if (row.record(context, rows, inputs, reports)) grades = move(row);
             }
         }
         if (trial.discard(context, rows, reports) && grades !== null) appendRow(this.applicable, move(grades));

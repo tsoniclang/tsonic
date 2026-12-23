@@ -107,7 +107,7 @@ export class Activations {
                     || !this.delivered(headers, bindings, pair, projection, form.head, site, reports)) return false;
                 continue;
             }
-            const target = form.target;
+            const target: borrow<Selected> = is<DirectCall>(form) ? form.target : form.target;
             if (target.bound !== null) {
                 if (!reports.admitWork(chargeSpecialization, 1, site)
                     || !this.required(headers, bindings, target, projection, site, reports)) return false;

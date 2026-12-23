@@ -239,6 +239,19 @@ export class ValueCall implements ImplicitlyCopyable {
     }
 }
 
+// A choice whose arms have no common type. The parameter that takes it decides, so its own type means nothing.
+export class Undecided implements ImplicitlyCopyable {
+    readonly test: ExpressionId;
+    readonly yes: ExpressionId;
+    readonly no: ExpressionId;
+
+    constructor(test: ExpressionId, yes: ExpressionId, no: ExpressionId) {
+        this.test = test;
+        this.yes = yes;
+        this.no = no;
+    }
+}
+
 // A value whose class or type parameter is hidden behind an interface, which is the type of the row. `head` proves it.
 export class Shown implements ImplicitlyCopyable {
     readonly source: ExpressionId;
@@ -415,7 +428,7 @@ export class Faulty implements ImplicitlyCopyable {
 
 export type Meaning = Scalar | string | StaticRead | Required | ModuleRead | Read | Building | Projection | DefaultObject | Transfer
     | Element | ArrayValue | FinFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Conversion | UnaryCalculation | Calculation
-    | Comparison | Negation | ShortCircuit | Choice | Tested | Present | View | Payload | ResourceCall | Awaiting | ErrorValue | Shown | Faulty;
+    | Comparison | Negation | ShortCircuit | Choice | Tested | Present | View | Payload | ResourceCall | Awaiting | ErrorValue | Shown | Undecided | Faulty;
 
 export class TypedExpression implements ImplicitlyCopyable {
     readonly node: NodeId;

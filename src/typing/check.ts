@@ -51,7 +51,7 @@ class Checker {
 
     private test(this: mut<Checker>, context: mut<Context>, node: NodeId,
         reports: mut<Reports>): ExpressionId | null {
-        const id = checkExpression(context, this.rows, new Request(node, null, false, null), reports);
+        const id = checkExpression(context, this.rows, new Request(node, null, false,false), reports);
         if (id === null) return null;
         condition(context, this.rows.expressions.at(id), reports);
         return id;
@@ -195,7 +195,7 @@ class Checker {
     }
 
     private given(this: mut<Checker>, context: mut<Context>, source: NodeId, reports: mut<Reports>): Return | null {
-        const request = new Request(source, context.result, false, null);
+        const request = new Request(source, context.result, false,false);
         const id = checkExpression(context, this.rows, request, reports);
         if (id === null) return null;
         return new Result(this.output, this.annotation).take(context, this.rows, source, id, reports);
@@ -214,7 +214,7 @@ class Checker {
     private yielded(this: mut<Checker>, context: mut<Context>, node: NodeId, data: Evaluate,
         reports: mut<Reports>): Yielding | null {
         const element = elementType(context);
-        const id = checkExpression(context, this.rows, new Request(data.expression.of(node), element, false, null), reports);
+        const id = checkExpression(context, this.rows, new Request(data.expression.of(node), element, false,false), reports);
         const result = id === null ? null : new YieldSite(node, this.annotation, element).give(context, this.rows, id, reports);
         const site = context.bindings.syntax().span(node);
         go(context, routeClosed, site, reports);
@@ -234,7 +234,7 @@ class Checker {
         const source = data.expression.of(node);
         const value = context.bindings.syntax().production(source);
         if (is<Assignment>(value)) return assign(context, this.rows, source, value, reports);
-        const id = checkExpression(context, this.rows, new Request(source, null, false, null), reports);
+        const id = checkExpression(context, this.rows, new Request(source, null, false,false), reports);
         return id === null ? null : new Evaluation(id);
     }
 

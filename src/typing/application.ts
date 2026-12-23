@@ -3,6 +3,7 @@ import { issueACCESS02, issueNUM03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
+import { hides, installed, misfit } from "./alternatives.js";
 import type { TypedRows } from "./body.js";
 import { Collection } from "./arrays.js";
 import { choose } from "./candidates.js";
@@ -15,8 +16,7 @@ import { ScalarCall } from "./conversions.js";
 import { NewError } from "./errors.js";
 import { bound } from "./effects.js";
 import { ExternalUse } from "./externals.js";
-import { DirectCall, type ExpressionId, Faulty, Shown, type TypedExpression } from "./expressions.js";
-import { shown } from "./interfaces.js";
+import { Choice, DirectCall, type ExpressionId, Faulty, type TypedExpression, Undecided } from "./expressions.js";
 import { Overloads } from "./overloads.js";
 import { Pattern } from "./patterns.js";
 import { ResourceUse } from "./resources.js";
@@ -164,11 +164,20 @@ export class Apply implements ImplicitlyCopyable {
     private argument(context: mut<Context>, rows: mut<TypedRows>, given: Given,
         position: uint32, reports: mut<Reports>): ExpressionId | null {
         const grant = given.grant;
-        const id = shown(context, rows, grant.type, grant.source(rows, given.value), reports);
+        const place = grant.source(rows, given.value);
+        const form = rows.expressions.at(place).meaning;
+        const wrong = is<Choice | Undecided>(form) ? misfit(context, rows, grant.type, place, reports) : null;
+        if (reports.stopped()) return null;
+        if (wrong !== null && is<Undecided>(form)) {
+            const row = rows.expressions.at(wrong);
+            given.input.reject(context, row.node, row.type, reports);
+            return null;
+        }
+        const id = wrong === null ? installed(context, rows, grant.type, place, reports) : place;
         const value = rows.expressions.at(id);
         const syntax = context.bindings.syntax();
         const source = this.invocation.argument(syntax, position);
-        if (grant.mode.mutable() && is<Shown>(value.meaning)) {
+        if (grant.mode.mutable() && hides(rows, id)) {
             reports.report(Finding.plain(issueACCESS02, syntax.span(source), syntax.span(this.invocation.call)));
             return null;
         }

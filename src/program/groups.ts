@@ -5,7 +5,7 @@ import type { Body } from "../core/body.js";
 import { InterfaceBuild } from "../core/build.js";
 import type { Constant } from "../core/constant.js";
 import { type BodyId, ClosureKey, DeliveryKey } from "../core/key.js";
-import type { Operation } from "../core/operation.js";
+import type { OperationRow } from "../core/operation.js";
 import type { Verified } from "../core/verified.js";
 import { issueFINISH02 } from "../diagnostics/codes.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -13,6 +13,7 @@ import type { Span } from "../source/span.js";
 import { type Conversion, GroupCode } from "../instances/template.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
+import { kindNominal } from "../types/domains.js";
 import { type Demands, ownerOf } from "../verify/demands.js";
 import type { Effects } from "../verify/effects.js";
 import { dutyFinish } from "../verify/evidence.js";
@@ -32,7 +33,8 @@ function hidden(facts: Facts): PairIndex {
     let found = new PairIndex();
     for (let i: uint32 = 0; i < demand.deliveries.count(); i += 1) {
         const type = demand.deliveries.at(new Id<DeliveryKey>(i)).concrete;
-        if (demand.layouts.duty(facts.headers, type).same(dutyFinish)) found.insert(i, 0, i);
+        // An application asks this for the class of a type parameter.
+        if (facts.headers.types().kind(type).same(kindNominal) && demand.layouts.duty(facts.headers, type).same(dutyFinish)) found.insert(i, 0, i);
     }
     return move(found);
 }
@@ -53,13 +55,14 @@ export class Groups {
     private conceal(body: Body, evidence: BodyEvidence, request: Span | null, demands: mut<Demands>): void {
         const demand: borrow<Demand> = this.facts.demand;
         for (let i: uint32 = 0; i < body.rows.operations.count(); i += 1) {
-            const row = body.rows.operations.at(new Id<Operation>(i));
+            const row = body.rows.operations.at(new Id<OperationRow>(i));
             const op = row.operation;
             if (!is<InterfaceBuild>(op) || !op.access.owned()) continue;
             if (this.hidden.lookup(op.delivery.position, 0) === null) continue;
             const type = demand.deliveries.at(op.delivery).concrete;
-            const own = this.facts.headers.requiresFinish(this.facts.headers.types().nominalOwner(type));
-            const related = own ? demand.span(demand.deliveries.claim(op.delivery)) : evidence.obliged(type);
+            const owner = this.facts.headers.types().nominalOwner(type);
+            const own = this.facts.headers.requiresFinish(owner);
+            const related = demand.span(own ? demand.deliveries.claim(op.delivery) : demand.bindings.nameNode(owner));
             demands.refuse(null, new Misuse(issueFINISH02, evidence.filled(row.origin), related), request);
         }
     }

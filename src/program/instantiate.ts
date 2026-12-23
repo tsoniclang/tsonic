@@ -5,7 +5,7 @@ import { Table } from "../base/table.js";
 import { type EvaluationTarget, type RequirementTarget, SlotTarget } from "../core/call.js";
 import type { Body } from "../core/body.js";
 import type { Constant } from "../core/constant.js";
-import { ClosureKey, DeliveryKey, type ExternalKey, type InstanceKey, ModuleConstantKey } from "../core/key.js";
+import { ClosureKey, DeliveryKey, type ExternalKey, type InstanceKey, ModuleConstantKey, type InstanceId } from "../core/key.js";
 import { chargeSpecialization } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { checks, Dimensions } from "../instances/checks.js";
@@ -115,16 +115,22 @@ export class Expansion {
         }
     }
 
+    // What a requirement calls in this application.
+    private supplier(demand: Demand, headers: mut<Headers>, context: Specialization, target: RequirementTarget,
+        reports: mut<Reports>): InstanceKey | SlotTarget | null {
+        let methods = new Methods(demand.bindings, headers, context, this.site);
+        return witness(methods, target, reports);
+    }
+
     private requirements(headers: mut<Headers>, context: Specialization, demand: mut<Demand>,
         map: mut<Relocation>, reports: mut<Reports>): boolean {
-        let projection = new Methods(demand.bindings, headers, context, this.site);
         const selected: borrow<List<RequirementTarget>> = this.template.references.requirements;
         for (let i: uint32 = 0; i < rowCount(selected); i += 1) {
             const target = rowAt(selected, i);
             if (map.witnesses.lookup(target) !== null) continue;
-            const key = witness(projection, target, reports);
+            const key = this.supplier(demand, headers, context, target, reports);
             if (key === null) return false;
-            const answer = is<SlotTarget>(key) ? key : demand.request(key, this.site, reports);
+            const answer: InstanceId | SlotTarget | null = is<SlotTarget>(key) ? key : demand.request(key, this.site, reports);
             if (answer === null) return false;
             map.witnesses.remember(target, answer);
         }

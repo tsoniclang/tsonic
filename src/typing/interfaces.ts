@@ -108,17 +108,12 @@ export function converts(context: mut<Context>, to: TypeId, from: TypeId, site: 
     return interfaceOf(context, to, from, site, reports) !== null;
 }
 
-// The type that a value of the other type has at this destination.
-export function held(context: mut<Context>, to: TypeId, from: TypeId, site: Span, reports: mut<Reports>): TypeId {
-    const fit = interfaceOf(context, to, from, site, reports);
-    return fit === null ? from : fit.seen;
-}
-
 // The value as this destination holds it. A value that is not converted keeps its row.
 export function shown(context: mut<Context>, rows: mut<TypedRows>, to: TypeId, id: ExpressionId, reports: mut<Reports>): ExpressionId {
     const value: TypedExpression = rows.expressions.at(id);
     if (is<Faulty>(value.meaning)) return id;
-    const fit = interfaceOf(context, to, value.type, context.bindings.syntax().span(value.node), reports);
+    const site = context.bindings.syntax().span(value.node);
+    const fit = interfaceOf(context, to, value.type, site, reports);
     return fit === null ? id : rows.expression(value.node, fit.seen, new Shown(id, fit.head));
 }
 

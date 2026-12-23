@@ -184,10 +184,11 @@ export class Headers {
     shows(this: mut<Headers>, type: TypeId, seen: TypeId, site: Span, reports: mut<Reports>): NodeId | null {
         const header = this.table.kind(type).same(kindNominal) ? this.at(this.table.nominalOwner(type)) : null;
         const receiver: TypeId = is<ClassHeader>(header) ? header.type : type;
+        const owner = this.table.nominalOwner(seen);
         let inputs = new IdList<TypeRow>();
         for (let slot: uint32 = 0; slot < this.table.argumentCount(seen); slot += 1) inputs.append(this.table.argument(seen, slot));
         let search = new ClaimSearch(this.table, this.formation.substitutions, this.members.contracts, reports, site);
-        return search.matching(receiver, type, this.table.nominalOwner(seen), inputs, false);
+        return search.matching(receiver, type, owner, inputs, false);
     }
 
     implementation(head: NodeId, required: DeclarationId): DeclarationId | null {

@@ -16,7 +16,7 @@ import { ArrowSite } from "./captures.js";
 import { PartialCall } from "./callee.js";
 import { DeclaredCall, type Invocation, LiteralInput } from "./calls.js";
 import type { Context } from "./context.js";
-import { type ExpressionId, Faulty, type TypedExpression } from "./expressions.js";
+import { type ExpressionId, Faulty, type TypedExpression, Undecided } from "./expressions.js";
 import { Inference } from "./inference.js";
 import { silent } from "./interfaces.js";
 import { WrittenNumber } from "./literals.js";
@@ -86,9 +86,12 @@ export class Solution {
             else {
                 const value = rows.expressions.at(operand);
                 if (is<Faulty>(value.meaning)) return false;
+                if (is<Undecided>(value.meaning)) continue;
                 // A value that never arrives says nothing about its type.
                 if (context.headers.types().kind(value.type).same(kindNever)) continue;
-                if (silent(context, call.input(context, i), value.type, context.bindings.syntax().span(node), reports)) continue;
+                const site = context.bindings.syntax().span(node);
+                const wanted = call.input(context, i);
+                if (silent(context, wanted, value.type, site, reports)) continue;
                 given = value.type;
             }
             if (solution.match(context, call.input(context, i), given, node, reports)) continue;

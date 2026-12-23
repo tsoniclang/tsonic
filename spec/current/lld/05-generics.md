@@ -16,6 +16,7 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | typing/overloads | The candidate declarations of a call. For an operator these are the families of the classes of both operands, with a shared family once | Comparing candidates |
 | typing/candidates | Compare the applicable candidates and explain a failure | Checking a body |
 | typing/waiting | Which argument waits for its siblings: a written number, or an arrow with a part that is not written | Its type |
+| typing/alternatives | Whether a parameter takes the arms of a choice, and the choice as the parameter holds it | The type that the arms have in common |
 | typing/trials | Whether the types in the body of an arrow fit a signature, and the answers that can be used again | Permissions, captures, choosing the candidate |
 | typing/updates | A compound write through an arithmetic operation or a declared operator | A plain assignment |
 | typing/attempt | One trial, its local rows, findings and changes to facts, commit or discard | Ranking |
@@ -172,7 +173,7 @@ A value reaches an interface at a destination: an argument, a return, an initial
 
 A conversion is no equation for inference and gives an overload no exact position. An argument of a class says nothing about a parameter that is an interface, or a union in which the class fits an interface. It has the same grade as an inclusion. A stored union such as `Tile | null` does not fit `Shape | null`, because no expression of an arm can be converted. In `flag ? new Tile() : new UnitSquare()` with an expected `Shape`, each arm converts by itself. The conversion belongs to the arm that supplies the value, so only the arm that runs is converted. If both arms have the same class, the choice is converted as a whole.
 
-An argument of an overloaded call has no expected type. If its arms do not join, the parameters of the candidates at this position are asked. If the arms fit exactly one of the types, each arm converts to it. For example, `show(flag ? new Tile() : new UnitSquare())` with `show(s: Shape)` and `show(n: int32)` selects the first one.
+An argument without a known parameter has no expected type. If its arms have no common type, the choice waits (`Undecided`) and the parameter decides. A parameter takes the choice if it takes each arm by itself, included or converted. That has the grade of an inclusion. An undecided choice is no evidence for a type parameter. A choice with a common type is asked for its arms too if the parameter does not take this type. For example, `show(flag ? new Tile() : new UnitSquare())` with `show(s: Shape)` and `show<T>(x: T)` selects the first one, because the second one gets no `T`. After selection `typing/alternatives` installs the choice again with the type of the parameter and its converted arms. If a parameter refuses an undecided choice, CALL03 names the first arm that does not fit.
 
 | Access of the destination | What the interface value holds |
 | --- | --- |

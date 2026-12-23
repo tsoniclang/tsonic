@@ -38,7 +38,9 @@ class Contract implements ImplicitlyCopyable {
         for (let i: uint32 = 0; i < binding.count(); i += 1) {
             const origin = binding.at(i);
             if (!reports.admitWork(chargePublication, origin.fieldCount() + 1, site)) return null;
-            if (binding.access.value() && headers.types().open(this.output) && origin.shape.subtree()) continue;
+            // The part of a type parameter has no position before it is applied.
+            const open = binding.access.value() && headers.types().open(this.output);
+            if (open && (origin.shape.subtree() || loans.count(this.output) === 0)) continue;
             const result = binding.access.value() ? loans.at(this.output).result(binding, i) : null;
             const access = new PassingMode(origin.access);
             const parameter = origin.parameter;

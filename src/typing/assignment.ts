@@ -54,7 +54,7 @@ export function declare(context: mut<Context>, rows: mut<TypedRows>, node: NodeI
     const annotation = data.annotation === null ? null : data.annotation.of(node);
     if (annotation !== null && !resolve(context, annotation, reports)) return null;
     const required = annotation === null ? null : declaredType(context, annotation);
-    const checked = checkExpression(context, rows, new Request(source, required, false, null), reports);
+    const checked = checkExpression(context, rows, new Request(source, required, false,false), reports);
     if (checked === null) return null;
     const changing = annotation !== null && context.headers.loanAccess(annotation).mutable();
     const expression = required === null || changing ? checked : shown(context, rows, required, checked, reports);
@@ -90,7 +90,7 @@ export function declare(context: mut<Context>, rows: mut<TypedRows>, node: NodeI
 export function assign(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, data: Assignment,
     reports: mut<Reports>): Store | Update | Combine | null {
     const target = data.target.of(node);
-    const checked = checkExpression(context, rows, new Request(target, null, false, null), reports);
+    const checked = checkExpression(context, rows, new Request(target, null, false,false), reports);
     if (checked === null) return null;
     const view = rows.expressions.at(checked).meaning;
     const id = is<View>(view) && data.operator.same(simpleAssignment) ? view.base : checked;
@@ -107,7 +107,7 @@ export function assign(context: mut<Context>, rows: mut<TypedRows>, node: NodeId
         const write = new CompoundWrite(node, target, data.value.of(node), id, compound(data.operator)).check(context, rows, reports);
         return allowed ? write : null;
     }
-    const source = checkExpression(context, rows, new Request(data.value.of(node), left.type, false, null), reports);
+    const source = checkExpression(context, rows, new Request(data.value.of(node), left.type, false,false), reports);
     if (source === null) return null;
     const expression = initial && access.content.mutable() ? source : shown(context, rows, left.type, source, reports);
     const value: TypedExpression = rows.expressions.at(expression);

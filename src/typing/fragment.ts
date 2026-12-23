@@ -33,10 +33,11 @@ export class Result {
         const place = grant.source(rows, id);
         const input = grant.mode.mutable() ? place : shown(context, rows, this.output.type, place, reports);
         const value = rows.expressions.at(input);
-        if (grant.accepts(context, rows, value, reports)) {
-            const fits = Destination.value(this.output.type, this.annotation).fits(context, source, value.type, reports);
-            if (fits) settled(context, rows, input, reports);
-        }
+        const destination = Destination.value(this.output.type, this.annotation);
+        // Only storage of exactly this type can be changed as this type.
+        const possible = !grant.mode.mutable() || (!is<Faulty>(value.meaning) && destination.fits(context, source, value.type, reports));
+        if (possible && grant.accepts(context, rows, value, reports)
+            && (grant.mode.mutable() || destination.fits(context, source, value.type, reports))) settled(context, rows, input, reports);
         return new Return(input);
     }
 }
@@ -54,7 +55,7 @@ export function initializer(context: mut<Context>, node: NodeId, data: ModuleCon
     const annotation = data.annotation === null ? null : data.annotation.of(node);
     const expected = annotation === null ? null : context.headers.typeAt(annotation);
     let rows = new TypedRows();
-    const id = checkExpression(context, rows, new Request(source, expected, false, null), reports);
+    const id = checkExpression(context, rows, new Request(source, expected, false,false), reports);
     if (id === null || is<Faulty>(rows.expressions.at(id).meaning)) return null;
     const type = expected ?? rows.expressions.at(id).type;
     if (context.headers.types().kind(type).same(kindVoid)) {

@@ -243,8 +243,7 @@ export class Demand {
             }
             if (!is<DirectCall>(meaning)) continue;
             const owner = meaning.target.owner;
-            const hidden = owner !== null && headers.types().kind(owner).same(kindInterface);
-            if (hidden) this.layouts.include(headers, owner);
+            if (owner !== null && headers.types().kind(owner).same(kindInterface)) this.layouts.include(headers, owner);
             else if (meaning.target.bound !== null) {
                 if (!this.promises.bound(this.bindings, headers, meaning.target, reports)) return false;
             } else if (this.enlist(headers, meaning.target, site, reports) === null) return false;
