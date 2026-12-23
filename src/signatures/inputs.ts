@@ -144,6 +144,7 @@ export class HeaderInputs {
     private tasks: List<HeaderTask>;
     private arguments: List<NeedConstant>;
     private sites: PairIndex;
+    private consumers: PairIndex;
     private declarations: PairIndex;
     private binders: PairIndex;
 
@@ -151,6 +152,7 @@ export class HeaderInputs {
         this.tasks = createList<HeaderTask>();
         this.arguments = createList<NeedConstant>();
         this.sites = new PairIndex();
+        this.consumers = new PairIndex();
         this.declarations = new PairIndex();
         this.binders = new PairIndex();
     }
@@ -164,7 +166,10 @@ export class HeaderInputs {
         return index === null ? null : this.argument(index);
     }
 
-    private request(this: mut<HeaderInputs>, need: NeedConstant): void {
+    consumer(site: NodeId): uint32 | null { return this.consumers.lookup(site.position, 0); }
+
+    private request(this: mut<HeaderInputs>, need: NeedConstant, owner: DeclarationId | null): void {
+        if (owner !== null) this.consumers.insert(need.site.position, 0, owner.position);
         const index = this.argumentCount();
         if (this.sites.insert(need.site.position, 0, index) === null) appendRow(this.arguments, need);
     }
@@ -233,7 +238,8 @@ export class HeaderInputs {
     }
 
     // An overload may use the type at this same site. Queue the value without choosing a binder.
-    private choices(this: mut<HeaderInputs>, bindings: Bindings, site: NodeId, call: Call, reports: mut<Reports>): boolean {
+    private choices(this: mut<HeaderInputs>, bindings: Bindings, site: NodeId, call: Call,
+        owner: DeclarationId | null, reports: mut<Reports>): boolean {
         if (call.typeArguments === null) return true;
         const family = bindings.callTarget(site);
         if (!is<Family>(family) || family.count() < 2) return true;
@@ -252,7 +258,7 @@ export class HeaderInputs {
                 const binders = typeParameters(syntax, definition);
                 if (binders === null || syntax.childCount(binders) < count) continue;
                 if (bindings.staticBound(syntax.child(binders, i)) === null) continue;
-                this.request(new NeedConstant(argument, source.owner));
+                this.request(new NeedConstant(argument, source.owner), owner);
                 break;
             }
         }
@@ -266,6 +272,7 @@ export class HeaderInputs {
         if (!reports.admitWork(chargeDependency, end - first, syntax.span(bindings.nameNode(id)))) return false;
         const definition = bindings.definition(id);
         const kind = syntax.production(definition);
+        const consumer = is<ModuleConstant>(kind) ? id : null;
         const expression = is<ModuleConstant>(kind) ? kind.value.of(definition) : bodyOf(syntax, definition);
         const body = expression === null ? end : expression.position;
         for (let position = first; position < end; position += 1) {
@@ -275,14 +282,14 @@ export class HeaderInputs {
                 position = syntax.subtreeEnd(site) - 1;
                 continue;
             }
-            if (position >= body && is<Call>(form) && !this.choices(bindings, site, form, reports)) return false;
+            if (position >= body && is<Call>(form) && !this.choices(bindings, site, form, consumer, reports)) return false;
             if (!is<Identifier>(form) || (!form.role.same(typeNameRole) && !form.role.same(typeHeadName))) continue;
             if (bindings.staticInput(site) !== null) {
                 const source = bindings.inputSource(site);
                 if (is<ConstantValue>(source)) {
                     const need = new NeedConstant(site, source.owner);
                     if (position < body) this.add(subject, need);
-                    else this.request(need);
+                    else this.request(need, consumer);
                 }
                 continue;
             }

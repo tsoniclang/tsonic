@@ -200,6 +200,7 @@ export class HeaderTasks {
     }
 
     taskCount(): uint32 { return this.inputs.count(); }
+    consumer(site: NodeId): uint32 | null { return this.inputs.consumer(site); }
     input(site: NodeId): NeedConstant | null { return this.inputs.input(site); }
     argumentCount(): uint32 { return this.inputs.argumentCount(); }
     argument(position: uint32): NeedConstant { return this.inputs.argument(position); }

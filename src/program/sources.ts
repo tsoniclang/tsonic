@@ -44,11 +44,16 @@ export class Sources {
             if (!this.applied && !bindings.hasRequests(id)) continue;
             if (!written(bindings, headers, id) || generic(bindings, headers, id)) continue;
             this.marked.append(id);
-            if (this.positions.lookup(id.position, 0) !== null) continue;
-            const source = check(bindings, headers, id, reports);
-            if (source === null) return false;
-            this.positions.insert(id.position, 0, this.checked.add(move(source)).position);
+            if (!this.ensure(bindings, headers, id, reports)) return false;
         }
+        return true;
+    }
+
+    ensure(this: mut<Sources>, bindings: Bindings, headers: mut<Headers>, id: DeclarationId, reports: mut<Reports>): boolean {
+        if (this.positions.lookup(id.position, 0) !== null) return true;
+        const source = check(bindings, headers, id, reports);
+        if (source === null) return false;
+        this.positions.insert(id.position, 0, this.checked.add(move(source)).position);
         return true;
     }
 
