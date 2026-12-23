@@ -210,6 +210,7 @@ export const intended = new Map([
     ...["constants/order:local-argument-5", "constants/results:aggregate-3", "constants/results:literal-operand-16", "syntax/names:call-of-name-4",
         "classes/under-construction:object-as-value-2"].map(name => [name, once]),
     ["syntax/names:call-of-name-3", "0.2.0 reports the type arguments. The place is the name that is no function (high-level design, section 11)."],
+    ...["without-constructor", "shared-object"].map(name => ["loans/advice:" + name, once]),
     ["syntax/names:name-as-value-7", value],
     ...["classes/under-construction:through-constructor-3", "unions/open-parts:changeable-part-8"].map(name => [name, overwritten]),
     ...[1, 3, 4].map(number => ["interfaces/interface-duties:behind-interface-" + number, edges]),

@@ -23,7 +23,8 @@ function compareDiagnostic(project, expected, found, position) {
     const wanted = (expected.related ?? []).map(row => placeOf(project, row)), related = found.related.map(row => placeOf(project, row));
     if (!same(wanted, related)) differences.push(at + "related " + show(wanted) + " expected, " + show(related) + " found");
     for (const detail of ["expected", "actual", "spelling", "production", "reason"]) {
-        if (expected[detail] !== undefined && !same(expected[detail], found[detail])) {
+        // 0.2.0 has no reasons, so its rows do not have this field.
+        if (expected[detail] !== undefined && detail in found && !same(expected[detail], found[detail])) {
             differences.push(at + detail + " " + show(expected[detail]) + " expected, " + show(found[detail]) + " found");
         }
     }
