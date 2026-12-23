@@ -11,7 +11,7 @@ import { typeName } from "../types/type-names.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
-import { ArrowValue, Building, Choice, DirectCall, Element, type ExpressionId, Faulty, Present, Projection, Read, Transfer, ValueCall, View, type TypedExpression } from "./expressions.js";
+import { ArrowValue, Building, Choice, DirectCall, Element, type ExpressionId, Faulty, Present, Projection, Read, ModuleRead, Transfer, ValueCall, View, type TypedExpression } from "./expressions.js";
 import { calledSignature, rights } from "./places.js";
 
 export class Explicit implements ImplicitlyCopyable {
@@ -90,7 +90,7 @@ export function lasting(context: Context, rows: TypedRows, source: ExpressionId,
         const site = context.bindings.syntax().span(value.node);
         if (!reports.admitWork(chargeAccess, 1, site)) return false;
         const form = value.meaning;
-        if (is<Read | Building>(form)) continue;
+        if (is<Read | ModuleRead | Building>(form)) continue;
         if (is<Present>(form)) {
             pending.append(form.source);
             continue;

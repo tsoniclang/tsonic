@@ -1,0 +1,90 @@
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
+import { PairIndex } from "../base/pair-index.js";
+import { AggregateConstant, ChangedElement, type Constant, type ConstantId, FilledConstant } from "../core/constant.js";
+import type { ClassLayout, Cleanup, Field } from "../core/layout.js";
+import type { Run } from "../core/run.js";
+import type { ConstantRows } from "../evaluate/source.js";
+import type { Bindings } from "../names/scopes.js";
+import { type borrow, Error, is, type mut, type uint32 } from "../platform/core.js";
+import type { Headers } from "../signatures/completed.js";
+import { ConstantHeader } from "../signatures/publication.js";
+import type { Types } from "../types/formation.js";
+import type { TypeId } from "../types/type-rows.js";
+import { ModuleConstant } from "./boundary.js";
+import { definition } from "./declarations.js";
+import type { Initializers } from "./initializers.js";
+import type { ProgramRows } from "./program.js";
+
+// The machine has stopped. The result writer can now append without a live view into the rows.
+export class Writer implements ConstantRows {
+    private rows: mut<ProgramRows, rows>;
+    private readonly table: borrow<Types, types>;
+
+    constructor(rows: mut<ProgramRows>, types: Types) {
+        this.rows = rows;
+        this.table = types;
+    }
+
+    types(): borrow<Types> { return this.table; }
+    layout(type: TypeId): ClassLayout | null { return this.rows.classLayout(type); }
+    cleanup(type: TypeId): Cleanup | null { return this.rows.cleanup(type); }
+    field(run: Run<Field>, position: uint32): Field { return this.rows.fields.at(this.rows.pool.at(run, position)); }
+
+    addConstant(this: mut<Writer>, row: Constant): ConstantId { return this.rows.constants.add(row); }
+    addChange(this: mut<Writer>, row: ChangedElement): Id<ChangedElement> { return this.rows.changes.add(row); }
+    components(this: mut<Writer>, ids: IdList<Constant>): Run<Constant> { return this.rows.pool.run(ids); }
+    changes(this: mut<Writer>, ids: IdList<ChangedElement>): Run<ChangedElement> { return this.rows.pool.run(ids); }
+}
+
+// Results form a contiguous suffix. Each child was written before its parent.
+export class Values {
+    private readonly first: uint32;
+    ready: PairIndex;
+
+    constructor(first: uint32) {
+        this.first = first;
+        this.ready = new PairIndex();
+    }
+
+    private relocate(id: ConstantId): ConstantId {
+        if (id.position < this.first) throw new Error("Private operand in a module value");
+        return new Id<Constant>(id.position - this.first);
+    }
+
+    private copy(row: Constant, source: ProgramRows, target: mut<ProgramRows>): Constant {
+        if (is<AggregateConstant>(row)) {
+            let children = new IdList<Constant>();
+            for (let i: uint32 = 0; i < row.components.count; i += 1) {
+                children.append(this.relocate(source.pool.at(row.components, i)));
+            }
+            return new AggregateConstant(row.type, target.pool.run(children));
+        }
+        if (is<FilledConstant>(row)) {
+            let changes = new IdList<ChangedElement>();
+            for (let i: uint32 = 0; i < row.changes.count; i += 1) {
+                const part = source.changes.at(source.pool.at(row.changes, i));
+                changes.append(target.changes.add(new ChangedElement(part.position, this.relocate(part.value))));
+            }
+            return new FilledConstant(row.type, target.pool.run(changes));
+        }
+        return row;
+    }
+
+    publish(bindings: Bindings, headers: Headers, requests: Initializers, source: ProgramRows, target: mut<ProgramRows>): void {
+        if (target.constants.count() !== 0) throw new Error("Expected module values before executable operands");
+        for (let i = this.first; i < source.constants.count(); i += 1) {
+            const row = source.constants.at(new Id<Constant>(i));
+            const result = this.copy(row, source, target);
+            target.constants.add(result);
+        }
+        for (let i: uint32 = 0; i < requests.count(); i += 1) {
+            const id = requests.at(i);
+            const header = headers.at(id);
+            const position = this.ready.lookup(i, 0);
+            if (!is<ConstantHeader>(header) || position === null) throw new Error("Missing constant result");
+            const value = this.relocate(new Id<Constant>(position));
+            target.moduleConstants.append(new ModuleConstant(definition(bindings, id), header.type, value));
+        }
+    }
+}

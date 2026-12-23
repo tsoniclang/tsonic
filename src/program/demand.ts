@@ -124,7 +124,7 @@ export class Demand {
     // A fragment returns its value by ownership and has no source-visible callable declaration.
     fragment(this: mut<Demand>, headers: mut<Headers>, id: DeclarationId, result: TypeId,
         reports: mut<Reports>): InstanceId | null {
-        if (this.count() !== 0) throw new Error("Expected a private group for evaluation");
+        if (this.signatures.count() !== this.count()) throw new Error("Reserve initializers before callees");
         const key = new InstanceKey(id, null, noArguments);
         const site = this.span(this.bindings.nameNode(id));
         const root = this.enter(key, site, false, reports);

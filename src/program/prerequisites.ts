@@ -7,7 +7,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import type { DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
 import { ConstantValue, Family } from "../names/symbol.js";
-import { is, type mut, type uint32 } from "../platform/core.js";
+import { is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { HeaderTasks } from "../signatures/headers.js";
 import { ConstantAnswer, Failed, Finished, type HeaderId, type HeaderTask, NeedConstant, NeedHeader,
@@ -16,19 +16,22 @@ import { ModuleConstant } from "../syntax/declaration.js";
 import { valueNameRole } from "../syntax/leaves.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import { Identifier } from "../syntax/production.js";
-import { evaluate } from "./fragments.js";
+import type { Bodies } from "./bodies.js";
+import { Early } from "./fragments.js";
 import { Evaluations } from "./outcomes.js";
 
 // A parent re-reads its cursor after its prerequisite has finished. Only signatures can advance it.
 class Order {
     private work: List<Prerequisite>;
     private active: PairIndex;
-    private evaluations: Evaluations;
+    private evaluations: mut<Evaluations, evaluations>;
+    private bodies: mut<Bodies, bodies>;
 
-    constructor(reports: Reports) {
+    constructor(evaluations: mut<Evaluations>, bodies: mut<Bodies>) {
+        this.bodies = bodies;
         this.work = createList<Prerequisite>();
         this.active = new PairIndex();
-        this.evaluations = new Evaluations(reports.evaluation());
+        this.evaluations = evaluations;
     }
 
     private dependency(this: mut<Order>, tasks: HeaderTasks, id: DeclarationId, site: NodeId): void {
@@ -77,7 +80,8 @@ class Order {
             return false;
         }
         let headers = tasks.available(need);
-        const answer = evaluate(bindings, headers, id, this.evaluations, reports);
+        const early = new Early(bindings, id);
+        const answer = early.evaluate(headers, this.bodies, this.evaluations, reports);
         if (answer === null) return false;
         tasks.answer(bindings.syntax(), id, answer.type, answer.term);
         this.active.pop();
@@ -110,12 +114,15 @@ class Order {
     }
 
     finish(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): boolean {
-        for (let i: uint32 = 0; i < tasks.taskCount(); i += 1) {
-            const key = new Id<HeaderTask>(i);
-            const state = tasks.state(key);
-            if (is<Finished>(state)) continue;
-            if (is<Failed>(state)) return false;
-            appendRow<Prerequisite>(this.work, new NeedHeader(state.site(), key));
+        const count = tasks.taskCount();
+        for (let i: uint32 = 0; i < count + tasks.argumentCount(); i += 1) {
+            if (i < count) {
+                const key = new Id<HeaderTask>(i);
+                const state = tasks.state(key);
+                if (is<Finished>(state)) continue;
+                if (is<Failed>(state)) return false;
+                appendRow<Prerequisite>(this.work, new NeedHeader(state.site(), key));
+            } else appendRow<Prerequisite>(this.work, tasks.argument(i - count));
             while (rowCount(this.work) !== 0) {
                 const next: Prerequisite = rowAt(this.work, rowCount(this.work) - 1);
                 const site = bindings.syntax().span(is<NeedHeader>(next) ? next.site : next.site);
@@ -125,12 +132,14 @@ class Order {
                 } else if (!this.constant(bindings, tasks, next, reports)) return false;
             }
         }
-        return tasks.validate(bindings, reports);
+        return count === 0 || tasks.validate(bindings, reports);
     }
 }
 
-export function prerequisites(bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): boolean {
-    if (tasks.taskCount() === 0) return true;
-    let order = new Order(reports);
-    return order.finish(bindings, tasks, reports);
+export function prerequisites(bindings: Bindings, tasks: mut<HeaderTasks>, bodies: mut<Bodies>, reports: mut<Reports>): Evaluations | null {
+    let evaluations = new Evaluations(reports.evaluation());
+    if (tasks.taskCount() === 0 && tasks.argumentCount() === 0) return move(evaluations);
+    let order = new Order(evaluations, bodies);
+    if (!order.finish(bindings, tasks, reports)) return null;
+    return move(evaluations);
 }

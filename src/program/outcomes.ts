@@ -1,5 +1,5 @@
 import { Charge } from "../diagnostics/charge.js";
-import { issueCONST03 } from "../diagnostics/codes.js";
+import { issueCONST02, issueCONST03 } from "../diagnostics/codes.js";
 import { budgetEvaluationBytes, budgetEvaluationFrames, budgetEvaluationSteps } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import { LimitIssue, Usage } from "../diagnostics/refusal.js";
@@ -32,12 +32,12 @@ function charge(syntax: Syntax, site: Span, machine: Machine, id: TrailId | null
     return Charge.evaluation(syntax.span(trail.at(0).node), move(requests), trail.count());
 }
 
-function failure(syntax: Syntax, site: Span, trail: Trail, result: Prohibited | Escaped): Finding {
+export function failure(syntax: Syntax, site: Span, trail: Trail, result: Prohibited | Escaped | null): Finding {
     const first = syntax.span(trail.at(trail.count() - 1).node);
     let rest = createList<Span>();
     for (let i = trail.count() - 1; i > 0; i -= 1) appendRow(rest, syntax.span(trail.at(i - 1).node));
     if (is<Escaped>(result)) return Finding.fault(site, first, move(rest), result.fault.label);
-    return Finding.traced(issueCONST03, site, first, move(rest));
+    return Finding.traced(result === null ? issueCONST02 : issueCONST03, site, first, move(rest));
 }
 
 export class Evaluations {

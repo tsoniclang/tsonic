@@ -1,4 +1,7 @@
 import { IdList } from "../base/id-list.js";
+import { issueLOCAL03 } from "../diagnostics/codes.js";
+import { Finding } from "../diagnostics/finding.js";
+import { kindVoid } from "../types/domains.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { is, move, type mut } from "../platform/core.js";
 import type { ModuleConstant } from "../syntax/declaration.js";
@@ -52,6 +55,12 @@ export function initializer(context: mut<Context>, node: NodeId, data: ModuleCon
     const id = checkExpression(context, rows, new Request(source, expected, false), reports);
     if (id === null || is<Faulty>(rows.expressions.at(id).meaning)) return null;
     const type = expected ?? rows.expressions.at(id).type;
+    if (context.headers.types().kind(type).same(kindVoid)) {
+        const syntax = context.bindings.syntax();
+        const site = context.bindings.nameNode(context.declaration);
+        reports.report(Finding.plain(issueLOCAL03, syntax.span(source), syntax.span(site)));
+        return null;
+    }
     const output = new BodyResult(type, ownedPassing, false);
     const result = new Result(output, annotation ?? node).take(context, rows, source, id, reports);
     if (reports.stopped() || reports.findingCount() !== before) return null;

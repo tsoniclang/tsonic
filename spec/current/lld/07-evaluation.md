@@ -267,3 +267,21 @@ Read all storage through the same `Source` interface. Share one evaluation accou
 One project owns one set of private rows and one account. Adding a request reserves only the new body and the callees whose keys are missing. A second call of the same closed application reads the same verified code. A declaration owns one typed source and one set of findings, even if it occurs in a request and in the program. A failed check is terminal for that source. Independent sources still run.
 
 The entry graph fixes public ids in first-use order. Private ids can differ because an initializer may have reached a helper earlier. The same verified body can be taken over directly only if every referenced instance, closure, constant and layout has the same id. Otherwise publish the reachable rows with their references relocated through the instance remapping walk. Keep the existing proof and its findings. Never publish a private request, expose an unused helper, or select a call again.
+
+### Module declarations
+
+| Owner | Responsibility |
+| --- | --- |
+| program/initializers | Number constants in declaration order, walk missing types and collect checked requests |
+| program/constants | Keep active machines and follow the module reads they reach |
+| program/values | Write materialized values and publish the result rows without private operands |
+
+Give every declaration its key before typing a request. A module read has the declared type, read access and the name of the declaration. An inferred type depends on the types missing at the reads in its expression. A declared type ends an inference path. Record every edge of a cycle in order. A completed header input supplies its stored term without executing again.
+
+Reserve all checked expressions of the ordinary module group before translating the first one. Called helpers then follow the requests in the same queue. One instance can serve any number of initializers. The program and the private group share the sources and generic templates. Their instance numbers remain separate. Write each result in dependency order. Use the operation at which the machine waited as the related site. An aborted request releases its active frames, leaving cumulative work and allocation charged. Publish the final values in declaration order. A scalar known during subsequent checking also keeps its module identity for access and lowering.
+
+A named static argument in the initializer, like one in a signature, needs the value before selection. A required expression within an initializer is checked in the same compile-time context. Runtime reads still wait for the operation. In a call to a reading parameter, widening a literal to a union first yields a new owned slot. Apply the selected grant to that slot. This keeps the callee's place valid for both a direct call and a call through a function value.
+
+For a direct call with one declaration, names already knows which binder each explicit argument occupies. Retain that association when collecting a static dependency, even if a type of the same name is in scope. An overload retains the choice until the candidate is tried. A cycle requested through a helper is diagnosed on the requesting declaration, with every call and read on the cycle in execution order.
+
+A header input can be the first use of a generic function. Build a proof group starting with that declaration, following newly selected generic declarations through their ordinary helpers as well. Reserve a representative for each declaration, including a recursive call whose arguments differ from the first use. The group's application ids, closure ids and constants travel with its proof. Keep a project index from declarations to these groups. A later request uses the existing proof with its own closed arguments. Once headers are published, seed the remaining group with all as yet unchecked generic definitions. Every group uses the same cache of typed sources.

@@ -141,16 +141,20 @@ export class HeaderTask {
 
 export class HeaderInputs {
     private tasks: List<HeaderTask>;
+    private arguments: List<NeedConstant>;
     private declarations: PairIndex;
     private binders: PairIndex;
 
     constructor() {
         this.tasks = createList<HeaderTask>();
+        this.arguments = createList<NeedConstant>();
         this.declarations = new PairIndex();
         this.binders = new PairIndex();
     }
 
     count(): uint32 { return rowCount(this.tasks); }
+    argumentCount(): uint32 { return rowCount(this.arguments); }
+    argument(position: uint32): NeedConstant { return rowAt(this.arguments, position); }
 
     state(id: HeaderId): HeaderState { return rowAt(this.tasks, id.position).state; }
     subject(id: HeaderId): Subject { return rowAt(this.tasks, id.position).subject; }
@@ -234,7 +238,11 @@ export class HeaderInputs {
             if (!is<Identifier>(form) || (!form.role.same(typeNameRole) && !form.role.same(typeHeadName))) continue;
             if (bindings.staticInput(site) !== null) {
                 const source = bindings.inputSource(site);
-                if (position < body && is<ConstantValue>(source)) this.add(subject, new NeedConstant(site, source.owner));
+                if (is<ConstantValue>(source)) {
+                    const need = new NeedConstant(site, source.owner);
+                    if (position < body) this.add(subject, need);
+                    else appendRow(this.arguments, need);
+                }
                 continue;
             }
             const target = bindings.sourceType(site);

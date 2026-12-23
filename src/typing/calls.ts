@@ -138,7 +138,7 @@ export class Invocation implements ImplicitlyCopyable {
         return true;
     }
 
-    private arity(syntax: Syntax, site: NodeId, expected: uint32, reports: mut<Reports>): boolean {
+    arity(syntax: Syntax, site: NodeId, expected: uint32, reports: mut<Reports>): boolean {
         return this.runtimeArity(syntax, site, expected, reports) && this.noTypeArguments(syntax, site, reports);
     }
 

@@ -62,7 +62,8 @@ export class Ranges {
             if (is<Identifier>(kind) && (kind.role.same(bindingNameRole) || kind.role.same(receiverNameRole)
                 || kind.role.same(typeHeadName))) continue;
             if (is<StaticAtom>(kind) && kind.same(staticMagnitude)) continue;
-            const input = bindings.extentArgument(node) ? extentInput : this.kinds.staticBinder(node);
+            const input = bindings.extentArgument(node) ? extentInput
+                : this.kinds.staticBinder(node) ?? bindings.staticInput(node);
             if (input !== null) {
                 if (this.annotations.get(node) !== null) continue;
                 if (bindings.wildcardOwner(node) !== null) {

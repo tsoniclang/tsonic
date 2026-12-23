@@ -105,7 +105,10 @@ export class ConvertInput implements ImplicitlyCopyable {
     readonly input: ExpressionId;
     readonly to: TypeId;
 
-    constructor(input: ExpressionId, to: TypeId) {
+    readonly mode: PassingMode;
+
+    constructor(input: ExpressionId, to: TypeId, mode: PassingMode) {
+        this.mode = mode;
         this.input = input;
         this.to = to;
     }

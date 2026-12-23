@@ -73,11 +73,13 @@ export type Header = CallableHeader | ClassHeader | InterfaceHeader | FieldHeade
 export class Declarations {
     private headers: Table<Declaration, Header | null>;
     private terms: PairIndex;
+    private modules: PairIndex;
     hooks: PairIndex;
 
     constructor(count: uint32) {
         this.headers = new Table<Declaration, Header | null>();
         this.terms = new PairIndex();
+        this.modules = new PairIndex();
         this.hooks = new PairIndex();
         for (let index: uint32 = 0; index < count; index += 1) this.headers.append(null);
     }
@@ -89,6 +91,12 @@ export class Declarations {
         if (this.at(id) !== null) throw new Error("Header already published");
         this.headers.exchange(id, header);
     }
+
+    number(this: mut<Declarations>, id: DeclarationId, position: uint32): void {
+        if (this.modules.insert(id.position, 0, position) !== null) throw new Error("Repeated constant declaration");
+    }
+
+    module(id: DeclarationId): uint32 | null { return this.modules.lookup(id.position, 0); }
 
     term(id: DeclarationId): TypeId | null {
         const position = this.terms.lookup(id.position, 0);
