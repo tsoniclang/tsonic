@@ -2,6 +2,9 @@ import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
+import { Leave, ThrowExit } from "../core/control.js";
+import { wayFailed } from "../core/edge.js";
+import { rootScope } from "../core/marks.js";
 import { Place, type Step } from "../core/place.js";
 import type { Slot } from "../core/slot.js";
 import { Facts, Verified } from "../core/verified.js";
@@ -113,7 +116,20 @@ function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, rep
     if (survivors === null) return null;
     crossed(handover, rule.records, survivors);
     relate(handover.threads, handover.owner, rule.records, walk.outcomes, new Reading(course, suppliers));
-    return publish(rule.records, walk.outcomes, survivors, facts);
+    const places = publish(rule.records, walk.outcomes, survivors, facts);
+    facts.escapes = rule.escapes || lets(course.body, facts);
+    return move(places);
+}
+
+// Whether the error of an operation gets out of the body.
+function lets(body: Body, facts: Facts): boolean {
+    const run = facts.scopes.at(rootScope());
+    for (let position: uint32 = 0; position < run.count; position += 1) {
+        const edge = facts.exits.at(facts.pool.at(run, position)).edge;
+        const row = body.rows.operations.at(edge.operation).operation;
+        if (edge.way.same(wayFailed) || (is<Leave>(row) && is<ThrowExit>(row.exit))) return true;
+    }
+    return false;
 }
 
 function addPlaces(body: mut<Body>, places: List<NewPlace>): void {
