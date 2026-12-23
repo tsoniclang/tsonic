@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Arrays](17-arrays.md) · [Libraries](16-our-libraries.md) · [Values](../VALUES.md)
 
-State: agreed with Codex and approved by Jeswin on 2026-12-23. Built in the frontend: text and positions (sections 1, 2 and 5), except for what section 5 calls open. Maps and sets are not built yet. A name or an operation that the text calls proposed can still change, in the design first.
+State: agreed with Codex and approved by Jeswin on 2026-12-23. Built, except for what section 5 calls open. A name or an operation that the text calls proposed can still change, in the design first.
 
 **Goal.** The full speed of the platform and the same result on every platform. If the two are in conflict, the result comes first, and the cost is written here.
 
