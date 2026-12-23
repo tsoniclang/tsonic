@@ -137,6 +137,7 @@ node scripts/verify-platform.mjs .temp/input .temp/runtime
 node scripts/build-frontend.mjs .temp/input .temp/runtime .temp/first --target
 node scripts/check-frontend.mjs .temp/input .temp/first --target .temp/second
 node scripts/check-frontend.mjs .temp/input .temp/second --target .temp/third
+diff -qr .temp/first .temp/second
 diff -qr .temp/second .temp/third
 ```
 
