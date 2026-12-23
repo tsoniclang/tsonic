@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Compiler stages](../HLD.md) · [Core and Program](00-core-and-program.md) · [Rules of required evaluation](../GENERICS.md#mandatory-evaluation)
 
-This file describes the interpreter: it runs one closed, verified body and gives a constant or the reason why there is none. The driver around it (`Constants`, fragments, the order of requests) is described here before it is written.
+This file describes the interpreter: it runs one closed, verified body and gives a constant or the reason why there is none. Section 12 describes the driver around it: constants, fragments and the order of requests.
 
 ## 1. Files
 
@@ -256,7 +256,7 @@ The compiler owns the order of requests. A declaration may be needed before the 
 
 Each task has a cursor in signatures. Follow the pending edge with an explicit stack, charging before following an edge. A binder domain may precede the declaration that uses it. A dependency on a header gets the finished task id. A dependency on a constant gets a term of the exact declared or inferred type. The driver keys the answer by the original declaration through imports and re-exports. Only signatures can advance or finish a cursor. A failed prerequisite supplies the same failure to its dependants. Continue with independent requests until a limit stops the run.
 
-The driver asks for a view of completed records while other records wait. The type of the request is `NeedConstant`. The signature stage checks its own declaration dependency and the open phase. The view returned by `HeaderTasks.available(request)` has the type `origins<Headers, this>`, so a live view excludes updates through the original task owner. A delayed annotation can resume within a completed record in either phase. Only the global `publish` path can hand the finished program builder a view after storage closes. It must first obtain the records used by the request. A view has the lifetime of one request and never crosses an update to the headers. The global publication boundary remains closed until all headers have passed validation, domains and storage. An inferred declaration gets its type once. An answer used as a static argument must have the required domain. A use of the same constant in an ordinary expression sees its original value and type.
+The driver takes a view of the completed records while other records wait. The view that `HeaderTasks.view()` gives has the type `origins<Headers, this>`, so nothing can change the tasks while a view is in use. A delayed annotation can resume within a completed record in either phase. Only the global `publish` path can hand the finished program builder a view after storage closes. It must first obtain the records used by the request. A view has the lifetime of one request and never crosses an update to the headers. The global publication boundary remains closed until all headers have passed validation, domains and storage. An inferred declaration gets its type once. An answer used as a static argument must have the required domain. A use of the same constant in an ordinary expression sees its original value and type.
 
 ### Fragments
 

@@ -1,4 +1,4 @@
-import { type borrow, type ImplicitlyCopyable, is, type owned, Error, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, is, Error, type mut, type uint32 } from "../platform/core.js";
 import { TypeApplication, GroupedType, UnionType, FunctionType } from "../syntax/type-syntax.js";
 import { type Primitive, primitiveVoidType, primitiveBooleanType, primitiveStringType, primitiveNeverType,
     primitiveNullType, primitiveUndefinedType } from "../syntax/leaves.js";
@@ -67,7 +67,8 @@ export class Annotations {
         for (let position = start; position < end; position += 1) this.rows.replace(position, 0);
     }
 
-    authorize(this: mut<Annotations>, syntax: Syntax, bindings: Bindings, parameter: NodeId): void {
+    authorize(this: mut<Annotations>, bindings: Bindings, parameter: NodeId): void {
+        const syntax = bindings.syntax();
         const application = inputRoot(syntax, parameter);
         if (!is<TypeApplication>(syntax.production(application))) return;
         const head = syntax.child(application, 0);

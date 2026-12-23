@@ -301,7 +301,7 @@ export class Invocation implements ImplicitlyCopyable {
                     return null;
                 }
                 const list = this.supplied;
-                return Pattern.select(context, this.call, callee, list === null ? null : list.of(this.call), reports);
+                return Pattern.select(context, callee, list === null ? null : list.of(this.call), reports);
             }
             if (value.isMoveOperation() || value.isCopyOperation()) {
                 if (!this.arity(syntax, callee, 1, reports)) return null;

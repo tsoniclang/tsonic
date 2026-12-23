@@ -138,8 +138,9 @@ export class SignatureFormation {
         }
     }
 
-    declareKinds(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, id: DeclarationId,
+    declareKinds(this: mut<SignatureFormation>, bindings: Bindings, id: DeclarationId,
         types: mut<Types>, reports: mut<Reports>): boolean {
+        const syntax = bindings.syntax();
         if (this.pending === null) throw new Error("Signature formation already closed");
         const list = typeParameters(syntax, bindings.definition(id));
         if (list === null) return true;
@@ -161,7 +162,7 @@ export class SignatureFormation {
             }
             if (!reports.report(Finding.plain(issueKIND01, syntax.span(bound), null))) return false;
         }
-        return this.editWork().kinds.declare(syntax, bindings, types, id, reports);
+        return this.editWork().kinds.declare(bindings, types, id, reports);
     }
 
     declareAggregate(this: mut<SignatureFormation>, bindings: Bindings, definition: NodeId, id: DeclarationId,
@@ -267,7 +268,7 @@ export class SignatureFormation {
                         new WrittenRange(parameter.position, syntax.subtreeEnd(parameter), self, null, argumentRole), reports)) return false;
                 }
                 const result = form.annotation === null ? null : form.annotation.of(target);
-                if (result !== null) this.annotations.loans.authorize(syntax, bindings, result, true);
+                if (result !== null) this.annotations.loans.authorize(bindings, result, true);
                 if (result !== null && !this.resolveRange(bindings, types,
                     new WrittenRange(result.position, syntax.subtreeEnd(result), self, null, argumentRole), reports)) return false;
                 position = form.body.of(target).position - 1;
@@ -303,34 +304,43 @@ export class SignatureFormation {
         return true;
     }
 
-    header(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, id: DeclarationId,
+    // The declared type of a field or of a module constant.
+    private stored(this: mut<SignatureFormation>, bindings: Bindings, id: DeclarationId, self: TypeId | null,
         types: mut<Types>, reports: mut<Reports>): TypeId | null {
+        const syntax = bindings.syntax();
+        const definition = bindings.definition(id);
+        const kind = syntax.production(definition);
+        const parent = bindings.parent(id);
+        const constant = is<ModuleConstant>(kind);
+        const end = is<ModuleConstant>(kind) ? kind.value.of(definition).position : bindings.extent(id);
+        if (constant && !this.bodyAnnotations(bindings, id, types,
+            new WrittenRange(end, bindings.extent(id), null, null, null), reports)) return null;
+        const annotation = is<Field>(kind) ? kind.annotation.of(definition)
+            : is<ModuleConstant>(kind) && kind.annotation !== null ? kind.annotation.of(definition) : null;
+        if (annotation === null) return null;
+        if (!constant && parent !== null && this.annotations.loans.permits(syntax, conventionRoot(syntax, annotation))
+            && (bindings.initializer(parent) === null || bindings.hasReferenceDecorator(parent))) {
+            reports.report(Finding.plain(issueORIGIN01, syntax.span(annotation), syntax.span(bindings.nameNode(parent))));
+            return null;
+        }
+        if (!this.resolveRange(bindings, types,
+            new WrittenRange(annotation.position, end, self, null, null), reports)) return null;
+        const type = this.annotations.get(annotation);
+        if (type === null || !this.substitutions.requirements().value(types, type, storagePosition, reports, syntax.span(annotation))) return null;
+        this.annotations.assign(definition, type);
+        this.annotations.assign(bindings.nameNode(id), type);
+        return type;
+    }
+
+    header(this: mut<SignatureFormation>, bindings: Bindings, id: DeclarationId,
+        types: mut<Types>, reports: mut<Reports>): TypeId | null {
+        const syntax = bindings.syntax();
         if (this.pending === null) throw new Error("Signature formation already closed");
         const definition = bindings.definition(id);
         const kind = syntax.production(definition);
         const parent = bindings.parent(id);
         const self = parent === null || (is<Routine>(kind) && kind.modifiers.role.same(routineStaticMethod)) ? null : this.annotations.get(bindings.definition(parent));
-        if (is<Field>(kind) || is<ModuleConstant>(kind)) {
-            const constant = is<ModuleConstant>(kind);
-            const end = is<ModuleConstant>(kind) ? kind.value.of(definition).position : bindings.extent(id);
-            if (constant && !this.bodyAnnotations(bindings, id, types,
-                new WrittenRange(end, bindings.extent(id), null, null, null), reports)) return null;
-            const annotation = is<Field>(kind) ? kind.annotation.of(definition)
-                : is<ModuleConstant>(kind) && kind.annotation !== null ? kind.annotation.of(definition) : null;
-            if (annotation === null) return null;
-            if (!constant && parent !== null && this.annotations.loans.permits(syntax, conventionRoot(syntax, annotation))
-                && (bindings.initializer(parent) === null || bindings.hasReferenceDecorator(parent))) {
-                reports.report(Finding.plain(issueORIGIN01, syntax.span(annotation), syntax.span(bindings.nameNode(parent))));
-                return null;
-            }
-            if (!this.resolveRange(bindings, types,
-                new WrittenRange(annotation.position, end, self, null, null), reports)) return null;
-            const type = this.annotations.get(annotation);
-            if (type === null || !this.substitutions.requirements().value(types, type, storagePosition, reports, syntax.span(annotation))) return null;
-            this.annotations.assign(definition, type);
-            this.annotations.assign(bindings.nameNode(id), type);
-            return type;
-        }
+        if (is<Field>(kind) || is<ModuleConstant>(kind)) return this.stored(bindings, id, self, types, reports);
         const receiver = is<Routine>(kind) && kind.parameters.receiver !== null
             ? kind.parameters.receiver.of(definition) : null;
         const body = bodyOf(syntax, definition);
@@ -340,7 +350,7 @@ export class SignatureFormation {
         if (is<TypeAlias>(kind)) start = kind.target.of(definition).position;
         if (is<Routine>(kind)) {
             const result = kind.result.of(definition);
-            this.annotations.loans.authorize(syntax, bindings, result, true);
+            this.annotations.loans.authorize(bindings, result, true);
             start = result.position;
         }
         if (inputs !== null && inputs.count !== 0) start = syntax.child(definition, inputs.first).position;

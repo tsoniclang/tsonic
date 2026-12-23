@@ -38,7 +38,8 @@ class Dependencies {
         this.end = 0;
     }
 
-    private annotation(this: mut<Dependencies>, syntax: Syntax, bindings: Bindings): NodeId | null {
+    private annotation(this: mut<Dependencies>, bindings: Bindings): NodeId | null {
+        const syntax = bindings.syntax();
         const list = this.parameters;
         while (list !== null && this.parameter < syntax.childCount(list)) {
             const bound = bindings.staticBound(syntax.child(list, this.parameter));
@@ -50,7 +51,8 @@ class Dependencies {
         return target;
     }
 
-    next(this: mut<Dependencies>, syntax: Syntax, bindings: Bindings): NodeId | null {
+    next(this: mut<Dependencies>, bindings: Bindings): NodeId | null {
+        const syntax = bindings.syntax();
         while (true) {
             while (this.position < this.end) {
                 const site = new Id<Node>(this.position);
@@ -58,7 +60,7 @@ class Dependencies {
                 const data = syntax.production(site);
                 if (is<Identifier>(data) && (data.role.same(typeNameRole) || data.role.same(typeHeadName))) return site;
             }
-            const root = this.annotation(syntax, bindings);
+            const root = this.annotation(bindings);
             if (root === null) return null;
             this.position = root.position;
             this.end = syntax.subtreeEnd(root);
@@ -70,7 +72,8 @@ function needed(syntax: Syntax, definition: NodeId): boolean {
     return is<TypeAlias>(syntax.production(definition)) || typeParameters(syntax, definition) !== null;
 }
 
-export function typeOrder(syntax: Syntax, bindings: Bindings, reports: mut<Reports>): DeclarationList | null {
+export function typeOrder(bindings: Bindings, reports: mut<Reports>): DeclarationList | null {
+    const syntax = bindings.syntax();
     if (reports.stopped()) return null;
     let order = new IdList<Declaration>();
     // A missing row has not been visited. False means it is on the current path.
@@ -84,7 +87,7 @@ export function typeOrder(syntax: Syntax, bindings: Bindings, reports: mut<Repor
         appendRow(path, new Dependencies(id, syntax));
         while (rowCount(path) !== 0) {
             let frame = popRow(path);
-            const site = frame.next(syntax, bindings);
+            const site = frame.next(bindings);
             if (site === null) {
                 order.append(frame.id);
                 completed.exchange(frame.id, true);

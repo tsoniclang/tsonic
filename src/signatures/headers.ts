@@ -90,7 +90,7 @@ export class HeaderTasks {
             if (is<Routine>(data) && data.modifiers.role.same(routineExternalFunction)
                 && !this.external.bind(syntax, definition, reports)) return false;
             if (is<Field>(data)) {
-                this.signatures.annotations.loans.authorize(syntax, bindings, data.annotation.of(definition), true);
+                this.signatures.annotations.loans.authorize(bindings, data.annotation.of(definition), true);
             }
             this.signatures.binders(syntax, definition, id, this.table);
             if (is<Aggregate>(data)) {
@@ -101,16 +101,16 @@ export class HeaderTasks {
         if (!this.external.advance(syntax, syntax.fileCount(), reports)) return false;
         for (let position: uint32 = 0; position < order.count(); position += 1) {
             const id = order.at(position);
-            if (!this.inputs.domains(syntax, bindings, id, reports)) return false;
-            if (!this.inputs.waitsForDomain(id) && !this.signatures.declareKinds(syntax, bindings, id, this.table, reports)) return false;
+            if (!this.inputs.domains(bindings, id, reports)) return false;
+            if (!this.inputs.waitsForDomain(id) && !this.signatures.declareKinds(bindings, id, this.table, reports)) return false;
             if (!is<TypeAlias>(syntax.production(bindings.definition(id)))) continue;
-            if (!this.inputs.declaration(syntax, bindings, id, reports)) return false;
+            if (!this.inputs.declaration(bindings, id, reports)) return false;
             if (!this.inputs.pending(id) && !this.form(bindings, id, reports)) return false;
         }
         for (let position: uint32 = 0; position < bindings.count(); position += 1) {
             const id = bindings.declarationAt(position);
             if (is<TypeAlias>(syntax.production(bindings.definition(id)))) continue;
-            if (!this.inputs.declaration(syntax, bindings, id, reports)) return false;
+            if (!this.inputs.declaration(bindings, id, reports)) return false;
             if (!this.inputs.pending(id) && !this.form(bindings, id, reports)) return false;
         }
         if (!this.collect(bindings, reports)) return false;
@@ -135,7 +135,7 @@ export class HeaderTasks {
             return true;
         }
         const before = reports.findingCount();
-        const type = this.signatures.header(syntax, bindings, id, this.table, reports);
+        const type = this.signatures.header(bindings, id, this.table, reports);
         if (type === null || reports.findingCount() !== before) return !reports.stopped();
         if (is<Field>(data)) {
             const parent = bindings.parent(id);
@@ -192,7 +192,7 @@ export class HeaderTasks {
     private resume(this: mut<HeaderTasks>, bindings: Bindings, key: HeaderId, reports: mut<Reports>): boolean {
         const subject = this.inputs.subject(key);
         const id = ownerOf(subject);
-        if (is<BinderDomain>(subject)) return this.signatures.declareKinds(bindings.syntax(), bindings, id, this.table, reports);
+        if (is<BinderDomain>(subject)) return this.signatures.declareKinds(bindings, id, this.table, reports);
         return this.form(bindings, id, reports) && this.collectContracts(bindings, id, reports);
     }
 
@@ -246,8 +246,7 @@ export class HeaderTasks {
     }
 
     private collect(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
-        const syntax = bindings.syntax();
-        this.claims = declareCapabilities(syntax, bindings, this.table, reports);
+        this.claims = declareCapabilities(bindings, this.table, reports);
         if (this.claims === null) return false;
         for (let position: uint32 = 0; position < bindings.count(); position += 1) {
             const id = bindings.declarationAt(position);
@@ -263,11 +262,10 @@ export class HeaderTasks {
 
     validate(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
         this.inputs.assertComplete();
-        const syntax = bindings.syntax();
         const verified = checkOverloads(bindings, this.table, this.signatures, reports)
             && this.membersReady(bindings, reports);
         if (this.claims === null || this.members.storage.complete) throw new Error("Invalid header completion");
-        const valid = verified && this.members.storage.declare(syntax, bindings, this.table, this.signatures.annotations, reports)
+        const valid = verified && this.members.storage.declare(bindings, this.table, this.signatures.annotations, reports)
             && checkCapabilities(bindings, this.table, this.signatures.annotations, this.claims, reports)
             && this.signatures.substitutions.requirements().finishRequirements(this.table, reports);
         this.claims = null;
@@ -290,7 +288,7 @@ export class HeaderTasks {
         if (this.members.storage.complete) throw new Error("Storage already closed");
         if (!reports.hasErrors() && !this.members.storage.components(bindings, this.table,
             this.signatures.annotations, reports)) return false;
-        const valid = this.members.storage.close(bindings.syntax(), bindings, this.table, this.signatures.annotations, reports);
+        const valid = this.members.storage.close(bindings, this.table, this.signatures.annotations, reports);
         this.members.storage.complete = true;
         return valid;
     }
@@ -380,7 +378,7 @@ export function resolveHeaders(bindings: Bindings, reports: mut<Reports>): Heade
     if (reports.stopped()) return null;
     const syntax = bindings.syntax();
     if (!syntax.admitPass(chargeHeaders, reports)) return null;
-    const order = typeOrder(syntax, bindings, reports);
+    const order = typeOrder(bindings, reports);
     if (order === null) return null;
     let headers = new HeaderTasks(syntax);
     // What a finding did not reach stays usable.

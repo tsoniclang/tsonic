@@ -1,4 +1,4 @@
-import { is, type owned, Error, type mut, type uint32 } from "../platform/core.js";
+import { is, Error, type mut, type uint32 } from "../platform/core.js";
 import { Routine } from "../syntax/declaration.js";
 import { chargeHeaders } from "../diagnostics/dimensions.js";
 import { issueEXTERNAL01, issueEXTERNAL02 } from "../diagnostics/codes.js";

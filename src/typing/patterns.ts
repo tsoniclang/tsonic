@@ -22,7 +22,7 @@ export class Pattern implements ImplicitlyCopyable {
         this.type = type;
     }
 
-    static select(context: mut<Context>, node: NodeId, callee: NodeId, list: NodeId | null, reports: mut<Reports>): Pattern | null {
+    static select(context: mut<Context>, callee: NodeId, list: NodeId | null, reports: mut<Reports>): Pattern | null {
         const syntax = context.bindings.syntax();
         const site = syntax.span(callee);
         const count: uint32 = list === null ? 0 : syntax.childCount(list);
