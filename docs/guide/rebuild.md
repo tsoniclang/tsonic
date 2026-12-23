@@ -129,6 +129,8 @@ Put `tsonic`, `tsonic-js` and [`node-js`](https://github.com/tsoniclang/node-js)
 
 ```sh
 node scripts/build.mjs
+cd ../node-js
+npm ci --ignore-scripts
 cd ../tsonic-js
 npm ci --ignore-scripts
 npm run build
