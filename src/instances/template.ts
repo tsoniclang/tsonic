@@ -2,11 +2,11 @@ import type { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import type { Body, BodyRows } from "../core/body.js";
-import { ArrayBuild, ArrayFill, Begin, Widen } from "../core/build.js";
+import { ArrayBuild, ArrayFill, Begin, InterfaceBuild, Widen } from "../core/build.js";
 import { BuiltInTarget, Call, EvaluationTarget, RequirementTarget } from "../core/call.js";
 import { Test } from "../core/compute.js";
 import { AbsentConstant, CallableConstant, type Constant, ScalarConstant, StaticConstant, TextConstant } from "../core/constant.js";
-import { type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
+import { type DeliveryKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
 import type { Operation, OperationRow } from "../core/operation.js";
 import { type Place, type Step, stepType } from "../core/place.js";
 import type { Run } from "../core/run.js";
@@ -22,6 +22,7 @@ export class References {
     types: IdList<TypeRow>;
     calls: IdList<InstanceKey>;
     externals: IdList<ExternalKey>;
+    deliveries: IdList<DeliveryKey>;
     evaluations: List<EvaluationTarget>;
     requirements: List<RequirementTarget>;
 
@@ -29,6 +30,7 @@ export class References {
         this.types = new IdList<TypeRow>();
         this.calls = new IdList<InstanceKey>();
         this.externals = new IdList<ExternalKey>();
+        this.deliveries = new IdList<DeliveryKey>();
         this.evaluations = createList<EvaluationTarget>();
         this.requirements = createList<RequirementTarget>();
     }
@@ -49,7 +51,7 @@ export class References {
         else if (is<Widen>(op)) {
             this.types.append(op.from);
             this.types.append(op.to);
-        }
+        } else if (is<InterfaceBuild>(op)) this.deliveries.append(op.delivery);
     }
 
     collect(this: mut<References>, body: Body): void {

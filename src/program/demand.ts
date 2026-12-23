@@ -6,7 +6,8 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import type { Body } from "../core/body.js";
 import { ordinaryForm } from "../core/function.js";
-import { type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
+import { type DeliveryId, DeliveryKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
+import { Delivery } from "../core/delivery.js";
 import { Slot } from "../core/slot.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Keys } from "../instances/keys.js";
@@ -20,15 +21,16 @@ import { CallableHeader } from "../signatures/publication.js";
 import type { Span } from "../source/span.js";
 import { Call } from "../syntax/expression.js";
 import type { Node, NodeId } from "../syntax/node.js";
-import { kindCallable, kindNominal } from "../types/domains.js";
+import { kindCallable, kindInterface, kindNominal } from "../types/domains.js";
 import { noArguments, ParameterList, type TypeId, TypeRow } from "../types/type-rows.js";
 import type { TypedBody, TypedRows } from "../typing/body.js";
-import { ArrowValue, Building, DirectCall, FunctionReference, type TypedExpression } from "../typing/expressions.js";
+import { ArrowValue, Building, DirectCall, FunctionReference, Shown, type TypedExpression } from "../typing/expressions.js";
 import type { Local } from "../typing/locals.js";
 import { declaredOwner, Selected } from "../typing/targets.js";
 import { Conversion } from "../instances/template.js";
 import { signature } from "./applications.js";
 import { formOf, publishExternal } from "./declarations.js";
+import { Deliveries, implementations, requirements } from "./deliveries.js";
 import { Externals } from "./externals.js";
 import { Layouts } from "./layouts.js";
 import type { ProgramRows } from "./program.js";
@@ -45,6 +47,7 @@ export class Demand {
     layouts: origins<Layouts, bindings>;
     promises: Promises;
     externals: Externals;
+    deliveries: Deliveries;
     reliances: Reliances;
     // The types whose methods must not depend on their thread, and how many of them have been asked for their methods.
     private relied: IdList<TypeRow>;
@@ -68,6 +71,7 @@ export class Demand {
         this.layouts = new Layouts(bindings);
         this.promises = new Promises();
         this.externals = new Externals();
+        this.deliveries = new Deliveries();
         this.reliances = new Reliances();
         this.relied = new IdList<TypeRow>();
         this.asked = 0;
@@ -199,6 +203,18 @@ export class Demand {
         return this.promises.external(this.bindings, headers, target, reports) ? id : null;
     }
 
+    // Whoever sees the class through the interface can call every function of it. A template only lists the pair.
+    deliver(this: mut<Demand>, headers: Headers, key: DeliveryKey, claim: NodeId, site: Span, reports: mut<Reports>): DeliveryId | null {
+        const count = this.deliveries.count();
+        const id = this.deliveries.intern(key, claim);
+        if (this.symbolic || this.deliveries.count() === count) return id;
+        const methods = implementations(this.bindings, headers, key, claim);
+        for (let i: uint32 = 0; i < rowCount(methods); i += 1) {
+            if (this.request(rowAt(methods, i), site, reports) === null) return null;
+        }
+        return id;
+    }
+
     // Everything in a slot can live across a suspension. Verification needs an answer for each type, and has no budget for it.
     suspending(this: mut<Demand>, headers: Headers, declaration: DeclarationId, body: Body, reports: mut<Reports>): boolean {
         if (formOf(this.bindings, declaration).same(ordinaryForm)) return true;
@@ -221,8 +237,14 @@ export class Demand {
                 if (target === null) return false;
                 appendRow(this.conversions, new Conversion(target, row.type, site));
             }
+            if (is<Shown>(meaning)) {
+                const key = new DeliveryKey(rows.expressions.at(meaning.source).type, row.type);
+                if (this.deliver(headers, key, meaning.head, site, reports) === null) return false;
+            }
             if (!is<DirectCall>(meaning)) continue;
-            if (meaning.target.bound !== null) {
+            const owner = meaning.target.owner;
+            if (owner !== null && headers.types().kind(owner).same(kindInterface)) this.layouts.include(headers, owner);
+            else if (meaning.target.bound !== null) {
                 if (!this.promises.bound(this.bindings, headers, meaning.target, reports)) return false;
             } else if (this.enlist(headers, meaning.target, site, reports) === null) return false;
             if (meaning.target.header.receiver !== null) this.receive(rows, row, meaning);
@@ -263,6 +285,19 @@ export class Demand {
         return this.span(this.bindings.nameNode(headers.types().nominalOwner(type)));
     }
 
+    // What a call through each position of an interface promises.
+    private members(this: mut<Demand>, headers: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
+        const members = requirements(this.bindings, headers.types().nominalOwner(type));
+        for (let slot: uint32 = 0; slot < members.count(); slot += 1) {
+            const member = members.at(slot);
+            const header = signature(headers, new InstanceKey(member, type, noArguments), site, reports);
+            if (header === null) return false;
+            const target = new Selected(member, type, noArguments, header, null);
+            if (!this.promises.slot(this.bindings, headers, target, slot, reports)) return false;
+        }
+        return true;
+    }
+
     // Completes the layouts from this position on.
     settle(this: mut<Demand>, headers: mut<Headers>, start: uint32, other: Span, reports: mut<Reports>): boolean {
         for (let i = start; i < this.layouts.count(); i += 1) {
@@ -275,6 +310,7 @@ export class Demand {
             const type = this.layouts.at(i);
             const site = this.siteOf(headers, type, other);
             if (!this.promises.loans.include(this.bindings, headers, type, site, reports)) return false;
+            if (headers.types().kind(type).same(kindInterface) && !this.members(headers, type, site, reports)) return false;
             const callable = headers.types().kind(type).same(kindCallable);
             if (callable && !this.promises.callable(this.bindings, headers, type, site, reports)) return false;
             const hook = this.layouts.hook(headers, type);
@@ -316,6 +352,14 @@ export class Demand {
         }
         for (let i: uint32 = 0; i < this.externals.count(); i += 1) {
             publishExternal(this.bindings, headers, this.externals.at(new Id<ExternalKey>(i)), rows);
+        }
+        for (let i: uint32 = 0; i < this.deliveries.count(); i += 1) {
+            const id = new Id<DeliveryKey>(i);
+            const key = this.deliveries.at(id);
+            const methods = implementations(this.bindings, headers, key, this.deliveries.claim(id));
+            let functions = new IdList<InstanceKey>();
+            for (let slot: uint32 = 0; slot < rowCount(methods); slot += 1) functions.append(this.required(rowAt(methods, slot)));
+            rows.deliveries.append(new Delivery(key.concrete, key.seen, rows.pool.run(functions)));
         }
     }
 

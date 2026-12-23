@@ -15,7 +15,7 @@ import { Copy, Write } from "../core/transfer.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
 import type { Types } from "../types/formation.js";
 import { NumericConversion, NumericOperation } from "../types/operators.js";
-import { place, test, widen } from "./normalize.js";
+import { build, place, test, widen } from "./normalize.js";
 import type { Relocation } from "./relocate.js";
 
 function step(map: Relocation, row: Step): Step {
@@ -64,7 +64,7 @@ function operation(types: Types, map: Relocation, op: Operation, rows: mut<BodyR
     if (is<ArrayFill>(op)) return new ArrayFill(op.result, map.type(op.type));
     if (is<Widen>(op)) return widen(map, op, rows);
     if (is<ClosureBuild>(op)) return new ClosureBuild(op.result, map.closure(op.body), op.captures);
-    if (is<InterfaceBuild>(op)) throw new Error("Missing interface delivery");
+    if (is<InterfaceBuild>(op)) return build(map, op, rows);
     if (is<Choose>(op)) return new Choose(map.operand(op.test), op.yes, op.no);
     if (is<Leave>(op)) {
         const exit = op.exit;

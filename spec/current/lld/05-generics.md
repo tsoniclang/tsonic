@@ -16,6 +16,7 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | typing/overloads | The candidate declarations of a call. For an operator these are the families of the classes of both operands, with a shared family once | Comparing candidates |
 | typing/candidates | Compare the applicable candidates and explain a failure | Checking a body |
 | typing/waiting | Which argument waits for its siblings: a written number, or an arrow with a part that is not written | Its type |
+| typing/alternatives | Whether a parameter takes the arms of a choice, and the choice as the parameter holds it | The type that the arms have in common |
 | typing/trials | Whether the types in the body of an arrow fit a signature, and the answers that can be used again | Permissions, captures, choosing the candidate |
 | typing/updates | A compound write through an arithmetic operation or a declared operator | A plain assignment |
 | typing/attempt | One trial, its local rows, findings and changes to facts, commit or discard | Ranking |
@@ -25,8 +26,8 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | typing/dependencies | The open and settled choices of an outermost loop, and which run comes next | What a candidate does |
 | typing/effects | What the candidates of a choice do to its receiver and arguments, and the effect of a run | Selecting a candidate |
 | instances/witnesses | Project the chosen bound and method arguments and select its recorded implementation | Searching members by name |
-| typing/interfaces | Select a required member or an interface conversion and its access | Building a delivery table |
-| lowering/interfaces (not written yet) | Install the chosen conversion and receiver in core | Conformance |
+| typing/interfaces | Select a required member or an interface conversion | Building a delivery table |
+| lowering/interfaces | Install the chosen conversion in core | Conformance |
 | instances/keys | Intern a declaration, owner and ordered arguments by value | Reachability |
 | instances/template | The verified bodies of a group, its ranges of constants, closures and conversions, and references to types and selected targets | Checking syntax |
 | instances/relocate | Translate operand and target ids between a template and its instance | Forming types |
@@ -39,7 +40,7 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | program/pending | Align unverified bodies with effects and constants, solve the call graph | Selecting an instance |
 | program/instantiate | Reserve the projected calls of a template and materialize its closed rows | Typing its syntax |
 | program/templates | Schedule open bodies and their proofs by declaration, including recursive groups | Forming a substitution |
-| program/deliveries (not written yet) | Concrete and interface pair, ordered witnesses and reachable implementations | Looking up a member by spelling |
+| program/deliveries | Pairs of a class and an interface, the order of the members and their implementations | Looking up a member by spelling |
 
 ## 2. Bindings and identity
 
@@ -163,6 +164,33 @@ An implementation is the one proved for a particular claim and requirement by pa
 
 For conversion to an interface, record the concrete type, applied interface and chosen access. A `DeliveryKey` is the pair of types. Its delivery contains implementations in interface slot order. Reserve each implementation with the concrete receiver. Lower to `InterfaceBuild` with the granted value or loan. A call through the interface has a `SlotTarget` and the interface value at input zero. A call on a constrained binder retains the requirement and its arguments until substitution supplies the witness. An owned receiver consumes the object. A read or mutable receiver keeps the same backing and restrictions through the conversion.
 
+### Interface values
+
+A value reaches an interface at a destination: an argument, a return, an initialization or a replacement. It fits in this order.
+
+1. The types are equal, or the value is included in the union of the destination. Nothing is converted.
+2. The destination is an interface, or a union with interfaces, and the value has a class or a binder as its type. Each interface arm fits if the class has a claim, or the binder has a bound, for exactly this applied interface. Several proofs of one arm count once, and the first is kept. Exactly one arm must fit. The result enters the union afterwards by the ordinary widening.
+
+A conversion is no equation for inference and gives an overload no exact position. An argument of a class says nothing about a parameter that is an interface, or a union in which the class fits an interface. It has the same grade as an inclusion. A stored union such as `Tile | null` does not fit `Shape | null`, because no expression of an arm can be converted. In `flag ? new Tile() : new UnitSquare()` with an expected `Shape`, each arm converts by itself. The conversion belongs to the arm that supplies the value, so only the arm that runs is converted. If both arms have the same class, the choice is converted as a whole.
+
+An argument without a known parameter has no expected type. If its arms have no common type, the choice waits (`Undecided`) and the parameter decides. A parameter takes the choice if it takes each arm by itself, included or converted. That has the grade of an inclusion. An undecided choice is no evidence for a type parameter. A choice with a common type is asked for its arms too if the parameter does not take this type. For example, `show(flag ? new Tile() : new UnitSquare())` with `show(s: Shape)` and `show<T>(x: T)` selects the first one, because the second one gets no `T`. After selection `typing/alternatives` installs the choice again with the type of the parameter and its converted arms. If a parameter refuses an undecided choice, CALL03 names the first arm that does not fit.
+
+| Access of the destination | What the interface value holds |
+| --- | --- |
+| owned | The object. It is moved or copied by the rule for the class. |
+| read | A loan of the object. |
+| mutable | Not possible. A callee could replace a `Shape` by an object of another class. The storage has to be an interface value already. An argument is ACCESS02 at the value, related to the call. At any other destination the value does not fit. |
+
+An owned conversion hides the class, so nobody could finish the object any more. A class with an open duty to finish is FINISH02 at the value, related to the interface that the class writes in its claim. The access is known after lowering, so `program/groups` asks this for each owned `InterfaceBuild` before verification. It asks only if a pair of the program has such a class. In a template a binder has no duty yet. The instance asks again for the projected class. Loans in the object stay: the interface value has one loan position, and `verify/supply` puts all loans of the object there.
+
+`typing/interfaces` records a `Shown` row with the source and the head of the proof. The type of the row is the applied interface. A grant looks at the source of the row. `lowering/interfaces` evaluates the source with the access of the destination and installs it with `InterfaceBuild`.
+
+**Deliveries.** `program/deliveries` interns the pair of the class and the applied interface. For each member of the interface in the order of its declaration it takes the implementation from the evidence of the claim and reserves it with the class as its owner. The position of a member is therefore the same in every delivery of that interface. In a template with a binder as the source, the pair is open and has no functions. The template lists it like an open requirement. The instance projects both types. If they have become equal, as in `measure<Shape>(…)`, the interface value is there already and the operation becomes a plain transfer of its input. Otherwise the instance interns the closed pair. A bound may have generic methods or methods with `this` in their parameters. An interface with such a method cannot be the type of a value (CAP01), so no delivery needs an implementation for unknown arguments.
+
+**Calls.** A call on a value with an interface type selects the member in its declaration and gets a `SlotTarget` with the position of the member. Its receiver is input zero. The call can fail and promises only what the signature of the interface says. `program/promises` has the promises of each position for every interface type in the layouts. If a requirement of a binder closes over an interface, its witness is that position and not a function. A closed body therefore has a function or a position for each requirement.
+
+Example: `function pick(large: boolean): Shape { if (large) return new Tile(); return new UnitSquare(); }` builds two interface values with the deliveries (`Tile`, `Shape`) and (`UnitSquare`, `Shape`). `read(pick(true))` calls position 0 of `Shape`, which is `Tile.area`.
+
 ### Bound receivers
 
 | Row | Contents |
@@ -198,7 +226,7 @@ The first implementation covers application identity, explicit arguments and tem
 
 | Owner | Responsibility |
 | --- | --- |
-| program/activations | Follow the retained selections of ordinary sources and applied templates to find the closed keys that request a value |
+| program/activations | Follow the retained selections of ordinary sources and applied templates to find the closed keys that request a value. The implementation of a requirement and the implementations of a delivery are selections too |
 
 When a project contains generic operands, keep the typed sources of ordinary definitions that can start an application, including unused definitions. Start from these and the module initializers. Follow the selected calls and function values, including those in arrows and nested requests. Intern the complete key before continuing the walk. Charge the edges, project actuals through the selected application, and keep the requesting site separately. This walk allocates no executable id. It uses the same selected keys as substitution. A proof alone cannot start a closed evaluation.
 

@@ -155,7 +155,7 @@
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "SEND01", "at": "a", "start": 326, "end": 327, "related": [{ "at": "this.t.run(k)", "start": 225, "end": 238 }] }
+            { "code": "SEND01", "at": "a", "start": 326, "end": 327, "related": [{ "at": "k()", "start": 113, "end": 116 }] }
           ]
         },
         {
@@ -168,9 +168,7 @@
             "function f(a: A<G>): void { send(a); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "a", "start": 321, "end": 322, "related": [{ "at": "this.t.run(k)", "start": 220, "end": 233 }] }
-          ]
+          "accepted": true
         },
         {
           "name": "methods-call-through-bound-3",
@@ -223,7 +221,8 @@
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "SEND01", "at": "a", "start": 352, "end": 353, "related": [{ "at": "this.t.run(k)", "start": 225, "end": 238 }] }
+            { "code": "SEND01", "at": "a", "start": 352, "end": 353, "related": [{ "at": "this.t.run(k)", "start": 225, "end": 238 }] },
+            { "code": "SEND01", "at": "a", "start": 388, "end": 389, "related": [{ "at": "k()", "start": 113, "end": 116 }] }
           ]
         },
         {

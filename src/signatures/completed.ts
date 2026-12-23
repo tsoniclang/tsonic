@@ -3,7 +3,7 @@ import { sendable } from "../names/standard.js";
 import { type List, popRow, rowCount } from "../platform/list.js";
 import { Id } from "../base/id.js";
 import type { Reports } from "../diagnostics/reports.js";
-import type { IdList } from "../base/id-list.js";
+import { IdList } from "../base/id-list.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
 import { Error, is, type borrow, type mut, type uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
@@ -76,6 +76,11 @@ export class Headers {
 
     requirePattern(this: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
         return this.formation.substitutions.requirements().value(this.table, type, inputPosition, reports, site);
+    }
+
+    implementationDomains(this: mut<Headers>, syntax: Syntax, reports: mut<Reports>): boolean {
+        const values = this.formation.substitutions.requirements();
+        return this.members.conformance.domains(syntax, this.table, values, this.members.contracts, reports);
     }
 
     finishRequirements(this: mut<Headers>, reports: mut<Reports>): boolean {
@@ -173,6 +178,17 @@ export class Headers {
         const receiver: TypeId = header.type;
         let search = new ClaimSearch(this.table, this.formation.substitutions, this.members.contracts, reports, site);
         return search.matching(receiver, actual, owner, inputs, false);
+    }
+
+    // The claim of a class or the bound of a type parameter for exactly this applied interface.
+    shows(this: mut<Headers>, type: TypeId, seen: TypeId, site: Span, reports: mut<Reports>): NodeId | null {
+        const header = this.table.kind(type).same(kindNominal) ? this.at(this.table.nominalOwner(type)) : null;
+        const receiver: TypeId = is<ClassHeader>(header) ? header.type : type;
+        const owner = this.table.nominalOwner(seen);
+        let inputs = new IdList<TypeRow>();
+        for (let slot: uint32 = 0; slot < this.table.argumentCount(seen); slot += 1) inputs.append(this.table.argument(seen, slot));
+        let search = new ClaimSearch(this.table, this.formation.substitutions, this.members.contracts, reports, site);
+        return search.matching(receiver, type, owner, inputs, false);
     }
 
     implementation(head: NodeId, required: DeclarationId): DeclarationId | null {

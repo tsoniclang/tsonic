@@ -15,6 +15,7 @@ import { Awaiting, type ExpressionId, Faulty, type TypedExpression } from "./exp
 import { Destination } from "./findings.js";
 import { Yielding } from "./statements.js";
 import { Grant } from "./transfers.js";
+import { shown } from "./interfaces.js";
 
 // The `async` or the `*` of the body that is being checked. An arrow is always ordinary.
 export function suspension(context: Context): FunctionModifier | null {
@@ -83,12 +84,13 @@ export class YieldSite implements ImplicitlyCopyable {
         this.element = element;
     }
 
-    give(context: Context, rows: TypedRows, id: ExpressionId, reports: mut<Reports>): Yielding | null {
+    give(context: mut<Context>, rows: mut<TypedRows>, operand: ExpressionId, reports: mut<Reports>): Yielding | null {
         const element = this.element;
         if (element === null) {
             refuse(context, this.node, reports);
             return null;
         }
+        const id = shown(context, rows, element, operand, reports);
         const value: TypedExpression = rows.expressions.at(id);
         if (is<Faulty>(value.meaning) || !Grant.binding(ownedPassing, element).accepts(context, rows, value, reports)
             || !Destination.value(element, this.annotation).fits(context, value.node, value.type, reports)

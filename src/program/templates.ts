@@ -7,7 +7,7 @@ import { PairIndex } from "../base/pair-index.js";
 import { IdList } from "../base/id-list.js";
 import type { Body } from "../core/body.js";
 import type { Constant } from "../core/constant.js";
-import { type BodyId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
+import { type BodyId, DeliveryKey, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
 import { Run } from "../core/run.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type Conversion, Range, Template } from "../instances/template.js";
@@ -159,6 +159,10 @@ export class Proof {
             const id = new Id<ExternalKey>(i);
             this.shared.externals.intern(group.externals.at(id), group.externals.slot(id));
         }
+        for (let i: uint32 = 0; i < group.deliveries.count(); i += 1) {
+            const id = new Id<DeliveryKey>(i);
+            this.shared.deliveries.intern(group.deliveries.at(id), group.deliveries.claim(id));
+        }
         for (let i: uint32 = 0; i < work.roots.count(); i += 1) this.roots.append(work.roots.at(i));
         for (let i: uint32 = 0; i < rowCount(group.conversions); i += 1) {
             appendRow(this.shared.conversions, rowAt(group.conversions, i));
@@ -233,7 +237,8 @@ export class Templates {
             if (!written(bindings, headers, id) || this.has(id) || !generic(bindings, headers, id)) continue;
             if (group.reserveDefinition(headers, id, reports) === null) return false;
         }
-        return this.verify(headers, group, reports);
+        return this.verify(headers, group, reports) && headers.implementationDomains(bindings.syntax(), reports)
+            && !reports.hasErrors();
     }
 
     count(): uint32 { return this.groups.count(); }

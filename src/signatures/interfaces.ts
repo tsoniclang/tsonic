@@ -35,11 +35,13 @@ class MethodPair {
 
 export class Conformance {
     evidence: MemberEvidence;
-    private pending: List<MethodPair>;
+    private methods: List<MethodPair>;
+    private checked: uint32;
 
     constructor() {
         this.evidence = new MemberEvidence();
-        this.pending = createList<MethodPair>();
+        this.methods = createList<MethodPair>();
+        this.checked = 0;
     }
 
     answered(head: NodeId, required: DeclarationId, concrete: boolean): boolean {
@@ -48,19 +50,26 @@ export class Conformance {
     }
 
     finished(): borrow<MemberEvidence> {
-        if (rowCount(this.pending) !== 0) throw new Error("Incomplete method conformance");
+        if (rowCount(this.methods) !== this.checked) throw new Error("Incomplete method conformance");
         return this.evidence;
     }
 
     implement(this: mut<Conformance>, head: NodeId, required: DeclarationId, candidate: DeclarationId, generic: boolean): void {
         this.evidence.implement(head, required, candidate);
-        if (generic) appendRow(this.pending, new MethodPair(required, candidate));
+        if (generic) appendRow(this.methods, new MethodPair(required, candidate));
     }
 
     checkDomains(this: mut<Conformance>, syntax: Syntax, types: mut<Types>, values: ValueRequirements, contracts: Contracts,
         reports: mut<Reports>): boolean {
-        for (let index: uint32 = 0; index < rowCount(this.pending); index += 1) {
-            const pair = rowAt(this.pending, index);
+        if (!this.domains(syntax, types, values, contracts, reports)) return false;
+        this.checked = rowCount(this.methods);
+        return true;
+    }
+
+    domains(syntax: Syntax, types: mut<Types>, values: ValueRequirements, contracts: Contracts,
+        reports: mut<Reports>): boolean {
+        for (let index: uint32 = 0; index < rowCount(this.methods); index += 1) {
+            const pair = rowAt(this.methods, index);
             const definition = syntax.definition(pair.required.position);
             const count = typeParameterCount(syntax, definition);
             const site = syntax.span(definitionName(syntax, syntax.definition(pair.candidate.position)));
@@ -73,7 +82,6 @@ export class Conformance {
                 break;
             }
         }
-        this.pending = createList<MethodPair>();
         return true;
     }
 }

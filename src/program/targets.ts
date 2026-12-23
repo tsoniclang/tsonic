@@ -1,14 +1,15 @@
-import { EvaluationTarget, RequirementTarget, type Target } from "../core/call.js";
+import { EvaluationTarget, RequirementTarget, SlotTarget, type Target } from "../core/call.js";
 import type { Constant } from "../core/constant.js";
-import type { ExternalId, InstanceId, ModuleConstantId } from "../core/key.js";
+import type { DeliveryId, ExternalId, InstanceId, ModuleConstantId } from "../core/key.js";
 import type { Targets } from "../lowering/frame.js";
 import { Error, type borrow, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/completed.js";
 import type { Span } from "../source/span.js";
 import type { NodeId } from "../syntax/node.js";
-import type { Kind } from "../types/domains.js";
+import { type Kind, kindInterface } from "../types/domains.js";
 import { type Input, PassingMode, type TypeId } from "../types/type-rows.js";
 import type { Selected } from "../typing/targets.js";
+import { slotOf } from "./deliveries.js";
 import type { Demand } from "./demand.js";
 
 // Lowering can only look up an instance that collection has reserved.
@@ -27,8 +28,9 @@ export class ResolvedTargets implements Targets {
 
     call(target: Selected): Target {
         const head = target.bound;
-        if (head === null) return this.target(target);
         const owner = target.owner;
+        if (owner !== null && this.kind(owner).same(kindInterface)) return new SlotTarget(slotOf(this.demand.bindings, target.declaration));
+        if (head === null) return this.target(target);
         if (owner === null || !this.demand.symbolic) throw new Error("A requirement belongs to an open receiver");
         return new RequirementTarget(owner, target.declaration, target.actuals, head, target.header.signature);
     }
@@ -38,6 +40,7 @@ export class ResolvedTargets implements Targets {
         return this.demand.instance(target);
     }
 
+    delivery(from: TypeId, seen: TypeId): DeliveryId { return this.demand.deliveries.lookup(from, seen); }
     receiver(node: NodeId): NodeId | null { return this.demand.receiver(node); }
     span(node: NodeId): Span { return this.demand.span(node); }
 
