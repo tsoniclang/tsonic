@@ -1,8 +1,19 @@
 # Tsonic: current design
 
-Tsonic is a strict language in the syntax of TypeScript. One frontend decides what a program means. Its result is a checked program: closed functions with typed operations, in which every selection, conversion, copy, move and release is explicit. A backend turns this program into code for one target and decides nothing about the language. The JavaScript backend is in the repository `tsonic-javascript`.
+Tsonic is a strict language in the syntax of TypeScript. One frontend decides what a program means. Its result is a checked program: closed functions with typed operations, in which every selection, conversion, copy, move and release is explicit. A backend turns this program into code for one target and decides nothing about the language. The JavaScript backend is in the repository `tsonic-js`.
 
-These pages are the only specification. The [handbook](../../docs/handbook/README.md) explains the language to its users.
+## One place for each statement
+
+These pages are the only specification of the language and the only design of what all targets share. They change with every change of the language or the compiler: first the page, then the code, in the same pull request.
+
+| What | Where | Must not |
+| --- | --- | --- |
+| rules of the language, shared design | here | |
+| what only one target decides: forms of values, output, reading its libraries | `docs/design` of the repository of the target | repeat a rule from here. It refers to it. |
+| what one of our libraries offers | the repository of the library | |
+| explanation with examples, for users | the [handbook](../../docs/handbook/README.md), the [guides](../../docs/README.md) and the website | state a rule that is not here |
+
+A statement stands on one page, and other pages refer to it. If two pages differ, the page that owns the subject is right and the other one is corrected.
 
 ## Language
 

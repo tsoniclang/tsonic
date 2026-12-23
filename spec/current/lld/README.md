@@ -17,8 +17,8 @@ The [high-level design](../HLD.md) says what the compiler consists of. These fil
 | 10 | the compiler compiles itself | [10-self-build.md](10-self-build.md) | agreed |
 | 2 | what a caller of the compiler uses: project, result | [11-interface.md](11-interface.md) | agreed |
 | | programs with their expected outcome, for every compiler | [12-cases.md](12-cases.md) | agreed |
-| | modules, files of a target, libraries, building | [13-modules.md](13-modules.md) | agreed, not built |
-| | what a target tells the checker about a library | [14-descriptions.md](14-descriptions.md) | agreed, not built |
+| | modules, files of a target, libraries, building | [13-modules.md](13-modules.md) | agreed; imports and collecting are built |
+| | what a target tells the checker about a library | [14-descriptions.md](14-descriptions.md) | agreed; functions and constants are built |
 | | loops over values, async methods and generators, the text of an error, unknown values | [15-iteration-and-async.md](15-iteration-and-async.md) | agreed, not built |
 | | our libraries, ambient modules | [16-our-libraries.md](16-our-libraries.md) | agreed, not built |
 | | arrays, lists and slices | [17-arrays.md](17-arrays.md) | agreed, not built |
