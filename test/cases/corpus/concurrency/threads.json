@@ -639,6 +639,17 @@
       "rule": "a call ties its caller in any order of the declarations",
       "cases": [
         {
+          "name": "tied-through-a-call-without-end",
+          "source": [
+            "function send<T extends Sendable>(t: T): void {}",
+            "class A { constructor() {} m(k: () => void): void { one(k); } }",
+            "function one(k: () => void): never { while (true) { try { k(); } catch (e) { } } }",
+            "export function f(own: A): void { send(own); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SEND01", "at": "own", "start": 235, "end": 238, "related": [{ "at": "k()", "start": 171, "end": 174 }] }]
+        },
+        {
           "name": "tied-through-calls-1",
           "source": [
             "function send<T extends Sendable>(t: T): void {}",

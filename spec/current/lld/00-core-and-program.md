@@ -22,14 +22,15 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/compute | `Arithmetic`, `Unary`, `Compare`, `Not`, `Convert`, `Bound`, `Test`, `Find` | the shared descriptors and arithmetic in `types` |
 | core/build | `Begin`, `Complete`, `ArrayBuild`, `ArrayFill`, `ClosureBuild`, `InterfaceBuild`, `Widen`, `Join` | layout of a target |
 | core/call | `Call`, the union `Target` | choosing a target |
-| core/control | `Scope`, `Choose`, `Loop`, `Protect`, `Leave`, `Start`, `Await`, `Yield`, `Stop` | |
+| core/control | `Scope`, `Choose`, `Loop`, `Protect`, `Leave`, `Start`, `Await`, `Yield`, `Advance` | |
 | core/operation | the union `Operation`, and which operation can fail by itself | |
 | core/block | `Block`: operations in order | |
 | core/body | `BodyRows`, which lowering fills, and `Body`, which owns them afterwards | facts found by verify |
 | core/builder | helpers of lowering that write common rows | |
 | core/inputs | the slots that an operation reads, in order, and the slots that `Unpack`, `UnpackList` and `Split` fill | what the blocks inside it read |
-| core/walk | execution order, and the blocks of an operation | |
+| core/walk | execution order, the blocks of an operation, and whether a body can wait in it | |
 | core/edge | `Edge { operation, way }` | |
+| core/ways | `Ways`: how control can leave each operation of a template for some type | finding it |
 | core/release | `Release`, `ReleaseStep`, `ReleaseList`, `ScopeExit`, `Flag` | computing them |
 | core/verified | `Facts`, and `Verified`: a body with the facts of section 6 | computing them |
 | core/signature | `CallSignature`, `Input`, `Definition` | |
@@ -38,7 +39,7 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/delivery | `Delivery` | choosing a function for a slot |
 | program/boundary | `External`, `ModuleConstant`, `Entry`, `Module`, `Site` | loading an implementation |
 | program/nesting | which temporaries can be written at their use, for a target that reads from left to right and for one that reads late | |
-| program/slot-access | how often each slot of a body is written and read, which slots a release or a suspension needs, and which are lent for change | |
+| program/slot-access | how often each slot of a body is written and read, which slots a release or a suspension needs, which are lent for change, and which operations compute what nobody uses | |
 | program/read-rule | `ReadRule`: what `program/nesting` asks about the moment at which a target reads | |
 | program/late-reads | the rule for a target that reads a place only when the operation runs that uses it | |
 | program/body-list | `BodyList`, one number for each instance and closure, and `SlotSpace`, one number for each slot of each body | |
@@ -112,7 +113,7 @@ A `StaticConstant(type, term)` belongs only to a template. The type is the domai
 | `Convert` | result, from, to, rule, policy, operand, fails | | if `fails`. Typing decides it for these three from [what it knows about the operands](08-failure.md#2-which-operations-can-fail). |
 | `Bound` | index, length, source, fails | continues only if the index is below the length. The source is the expression whose elements are counted, for the message if an instance has too few. | until proved in range |
 | `Find` | result, map, key, fails | searches a map or a set. The result says which entry it is, or that there is none. | if `fails` is set and there is none |
-| `Test` | result, place, arms, shape | is one of the arms active. `shape` is null, or in a template the record of a `has` whose arms depend on a type parameter. In a closed body it is always null, and `arms` names the members that fit, perhaps none. In an instance the arms of a union can have become one type. The place then has this type and no arm, and the answer is whether `arms` names it. The operation stays, because it reads the place. | |
+| `Test` | result, place, arms, shape | is one of the arms active. `shape` is null, or in a template the record of a `has` whose arms depend on a type parameter. In a closed body it is always null, and `arms` names the members that fit, perhaps none. In an instance the arms of a union can have become one type. The place then has this type and no arm, and the answer is whether `arms` names it. The operation cannot fail. If nothing reads its answer, an instance leaves it out ([part 5](05-generics.md)). | |
 | `Begin` | result: Slot, type | an object under construction. The first write of a field is a place with the result as root and one field step. A longer place is part of an object that is already complete. | |
 | `Complete` | slot | ends the construction of a temporary: all its fields are written and the whole object can be used | |
 | `ArrayBuild` | result, type, elements | | |
@@ -133,7 +134,6 @@ A `StaticConstant(type, term)` belongs only to a template. The type is the domai
 | `Choose` | test: Operand, yes, no | both write the result slot, if there is one | |
 | `Loop` | body, step | repeats until a `Leave` | |
 | `Protect` | body, handler or null, finalizer or null | Each block is one `Scope`. The handler has an error slot, which belongs to its scope and is full when the scope opens. With a finalizer, `pending` has an error while the finalizer runs. An error owes nothing, so no list releases these slots. It belongs to a scope outside that contains only the `Protect`. A pending return value is in the result slot of its `return`. | |
-| `Stop` | | stands in an instance in front of an access that cannot happen there, because the test before it has no arm. It is the last operation of its block, and no way leads from it: nothing is released and no join has it. Control never gets there, so a target writes code that ends the program, or nothing. The rows of the operations behind it are a `Stop` each and in no block ([part 5](05-generics.md), section 5). The evaluation in the compiler treats it as a fault of the compiler. | |
 | `Leave` | exit | `ReturnExit(value)`, `BreakExit(loop)`, `ContinueExit(loop)`, `ThrowExit(value)`. `value` of a return is its [result slot](08-failure.md#result-slots), which was written before, or null if the body gives nothing. A finalizer that never ends normally can replace a return. Then the slot can have another type than the result, or there is none ([part 20](20-records-and-patterns.md#the-order-of-inferred-results)). | throw |
 
 **Union conversion.** In `Widen`, `from` describes the storage of the incoming value and `to` describes the destination. Every arm that can be active here belongs to `to`. For example, after a test excludes `A`, storage of type `A | B | C` can supply `B | C`. A target converts only the arms that both types have. The interpreter treats an active arm outside `to` as a compiler fault.
@@ -342,6 +342,8 @@ A closed instance appears once for each distinct declaration, owner type and arg
 2. Every operation between the two is itself nested in the operation that uses it, in the order of its inputs. `Pin` and `Unpin` do not count, because they do nothing.
 3. No operation between the two can change a place that the using operation reads as an earlier operand. An operation reads its operands when it runs, but `x + f(x)` in a target reads `x` first.
 4. The temporary occurs in no release that is not plain, and does not live across a suspension.
+
+**What nobody uses.** `spares(operation)` of the same answer says that a backend writes nothing for an operation: a `Test`, a `Not` or a loan for reading whose result no operation, release or suspension uses, apart from operations that are left out themselves. They cannot fail and have no effect. Such a `Test` is in an instance as a read for the [verification](05-generics.md#5-from-a-template-to-an-instance). It keeps its number, and so does every operation that the facts name. The `Bound` beside it, a call that makes the operand and a release are operations of their own and stay. For the rules above it does not count.
 
 A `Choose` whose two blocks consist of nested operations and a last write to the same temporary counts as one operation that writes it: `test ? a : b`. The same holds for a `Scope`, if no way out of it has a release that is not plain. If other operations come before the nested ones in such a `Scope`, they stay before the use. So the test of `if (i === 3)`, which has a scope of its own, can be written in the `if`.
 

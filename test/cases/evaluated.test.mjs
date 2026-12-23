@@ -93,6 +93,11 @@ const left = [
         "loops/parts:a-generator-gives-new-values",
         "records/inputs:a-generator",
     ]],
+    ["A task runs only at run time.", [
+        "failure/open-releases",
+        "records/instance-members:a-protected-region-in-a-handler-that-only-an-instance-reaches",
+        "records/instance-members:an-error-of-a-release-that-only-an-instance-knows",
+    ]],
     ["A pattern is matched only at run time.", ["patterns/results"]],
     ["An `Unknown` is made only at run time.", ["unknown/values"]],
 ];
@@ -127,7 +132,9 @@ test("every call of a case has the same result in the compiler, or a reason why 
         try { findings = evaluated(content); } catch (error) { wrong.push(name + " " + error.message); continue; }
         count += content.calls.length;
         for (const { code, at } of findings) {
-            if (code === "CONST03" && /^checked\d+$/.test(at) && reason !== undefined) {
+            // The result of an `async` function is a task and no number.
+            const late = (code === "CONST03" && /^checked\d+$/.test(at)) || (code === "BODY03" && /^answer\d+$/.test(at));
+            if (late && reason !== undefined) {
                 used.add(reason);
                 count -= 1;
             } else wrong.push(`${name} ${code} at ${at}`);

@@ -17,6 +17,13 @@ export class Pool {
         return move(result);
     }
 
+    // The same run in this pool.
+    copyRun<Row>(this: mut<Pool>, other: Pool, run: Run<Row>): Run<Row> {
+        const first = this.positions.count();
+        for (let i: uint32 = 0; i < run.count; i += 1) this.positions.append(other.at(run, i).position);
+        return new Run<Row>(first, run.count);
+    }
+
     single<Row>(this: mut<Pool>, id: Id<Row>): Run<Row> {
         const first = this.positions.count();
         this.positions.append(id.position);

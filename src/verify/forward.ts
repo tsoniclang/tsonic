@@ -19,7 +19,7 @@ import { appendRow, createList, editRow, exchangeRow, type List, popRow, rowAt, 
 import type { Course } from "./course.js";
 import { ChooseFrame, Entry, type Frame, guardBody, guardFinalizer, GuardFrame, guardHandler, LoopFrame, Position, Purpose,
     ScopeFrame } from "./frames.js";
-import { nowhere, Outcome, outcomeOf } from "./outcome.js";
+import { entered, nowhere, Outcome, outcomeOf } from "./outcome.js";
 import { everything, nothing } from "./recording.js";
 import type { Rule } from "./rule.js";
 import { Departing, gather, type Passage, passage, released, Wait } from "./waiting.js";
@@ -129,6 +129,7 @@ export class Forward<K, V> {
             return true;
         }
         if (!rule.take(this.facts, id, reports)) return false;
+        exchangeRow(this.outcomes, id.position, entered);
         const form = control(row.operation);
         if (is<Leave>(form)) return this.jump(course, id, is<ThrowExit>(form.exit), rule, reports);
         if (is<Scope>(form)) {
@@ -223,7 +224,7 @@ export class Forward<K, V> {
 
     private jump<R extends Rule<K, V> & Merge<K, V>>(this: mut<Forward<K, V>>, course: Course, id: OperationId, fails: boolean,
         rule: mut<R>, reports: mut<Reports>): boolean {
-        exchangeRow(this.outcomes, id.position, new Outcome(fails, false, false));
+        exchangeRow(this.outcomes, id.position, new Outcome(true, fails, false, false));
         this.reached = false;
         const depth = rowCount(this.frames);
         return this.depart(course, passage(course.body, new Edge(id, wayLeft), false), depth, rule, reports);
@@ -358,7 +359,7 @@ export class Forward<K, V> {
     private resume(this: mut<Forward<K, V>>, operation: OperationId, next: Cursor): void {
         // Only an `Advance` can fail or be closed by itself.
         const own = rowAt(this.outcomes, operation.position);
-        const outcome = new Outcome(own.fails, this.reached, own.closes);
+        const outcome = new Outcome(true, own.fails, this.reached, own.closes);
         exchangeRow(this.outcomes, operation.position, outcome);
         this.at = next;
     }

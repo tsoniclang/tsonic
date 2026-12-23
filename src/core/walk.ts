@@ -5,8 +5,8 @@ import type { Body } from "./body.js";
 import type { Build } from "./build.js";
 import type { Call } from "./call.js";
 import type { Compute } from "./compute.js";
-import { Advance, type Await, BreakExit, Choose, ContinueExit, type Exit, Leave, Loop, Protect, Scope, type Start,
-    type Stop, type Yield } from "./control.js";
+import { Advance, Await, BreakExit, Choose, ContinueExit, type Exit, Leave, Loop, Protect, Scope, Start,
+    Yield } from "./control.js";
 import { Edge, wayReleased } from "./edge.js";
 import type { ScopeId } from "./marks.js";
 import type { Operation, OperationId } from "./operation.js";
@@ -45,7 +45,7 @@ class Sequential implements ImplicitlyCopyable {
 export type { Sequential };
 const sequential = new Sequential();
 
-function ordinary(_operation: Transfer | Compute | Build | Parts | Call | Start | Await | Yield | Stop): Sequential {
+function ordinary(_operation: Transfer | Compute | Build | Parts | Call | Start | Await | Yield): Sequential {
     return sequential;
 }
 
@@ -57,6 +57,11 @@ export function control(operation: Operation): Scope | Choose | Loop | Protect |
     if (is<Leave>(operation)) return operation;
     if (is<Advance>(operation)) return operation;
     return ordinary(operation);
+}
+
+// Whether the body can wait in this operation, and can be closed while it waits.
+export function suspends(operation: Operation): boolean {
+    return is<Advance>(operation) ? operation.waits : is<Start | Await | Yield>(operation);
 }
 
 // The blocks of an operation as they are written.

@@ -12,7 +12,7 @@ import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "
 import type { Headers } from "../signatures/completed.js";
 import { kindNever } from "../types/domains.js";
 import { type Effects, solve, Summaries } from "../verify/effects.js";
-import { scan } from "../verify/scan.js";
+import { doubts, scan } from "../verify/scan.js";
 import { formOf } from "./declarations.js";
 import type { Demand } from "./demand.js";
 import { BodyEvidence } from "./sites.js";
@@ -84,15 +84,19 @@ export class Pending {
         const bodies: borrow<List<Body> | null> = rowAt(this.groups, position);
         if (bodies === null) {
             const alias = this.aliases.lookup(position, 0);
-            if (alias !== null) summaries.call(instance, new Id<InstanceKey>(alias));
+            if (alias === null) return true;
+            summaries.call(instance, new Id<InstanceKey>(alias));
+            summaries.relies(instance, new Id<InstanceKey>(alias));
             return true;
         }
         const own = new BodyEvidence(constants, facts.demand, facts.headers, instance);
         if (!scan(summaries, instance, rowAt(bodies, 0), own, reports)) return false;
+        if (facts.demand.symbolic) doubts(summaries, instance, rowAt(bodies, 0), own);
         for (let i: uint32 = 1; i < rowCount(bodies); i += 1) {
             const closure = new Id<ClosureKey>(this.firsts.at(position) + i - 1);
             const evidence = new BodyEvidence(constants, facts.demand, facts.headers, closure);
             if (!scan(summaries, closure, rowAt(bodies, i), evidence, reports)) return false;
+            if (facts.demand.symbolic) doubts(summaries, closure, rowAt(bodies, i), evidence);
         }
         return true;
     }

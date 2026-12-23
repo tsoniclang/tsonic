@@ -132,7 +132,7 @@ function addPlaces(body: mut<Body>, places: List<NewPlace>): void {
 // the demands that the handovers have recorded.
 export function verify(body: owned<Body>, effects: Effects, evidence: Evidence, handover: mut<Handover>, reports: mut<Reports>): Verified | null {
     let facts = new Facts();
-    const places = analyse(new Course(body, effects, evidence), handover, facts, reports);
+    const places = analyse(new Course(body, effects, evidence, false), handover, facts, reports);
     if (places === null) return null;
     addPlaces(body, places);
     return new Verified(move(body), move(facts));

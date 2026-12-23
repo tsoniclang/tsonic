@@ -10,7 +10,7 @@ import { builtLock, builtShared } from "../../src/types/operations.js";
 import { Arithmetic, Test } from "../../src/core/compute.js";
 import type { Constant, ConstantId } from "../../src/core/constant.js";
 import { Advance, Await, BreakExit, Choose, ContinueExit, Finalizer, Handler, Leave, Loop, Protect, ReturnExit, Scope, Start,
-    Stop, ThrowExit, Yield } from "../../src/core/control.js";
+    ThrowExit, Yield } from "../../src/core/control.js";
 import { ClosureKey, ExternalKey, InstanceKey } from "../../src/core/key.js";
 import type { LoopMark, ScopeMark } from "../../src/core/marks.js";
 import { type Operation, OperationRow } from "../../src/core/operation.js";
@@ -260,7 +260,6 @@ export function split(draft: mut<Draft>, source: uint32, at: uint32, first: uint
     const position = place(draft, at);
     draft.add(new Split(slotAt(first), slotAt(second), slotAt(source), position, fails));
 }
-export function stop(draft: mut<Draft>): void { draft.add(new Stop()); }
 
 function call(draft: mut<Draft>, result: SlotId | null, target: Target): void {
     const inputs = draft.builder.rows.pool.run(draft.taken);

@@ -4,12 +4,13 @@ import type { Arena } from "../base/arena.js";
 import type { Body } from "../core/body.js";
 import type { Constant } from "../core/constant.js";
 import type { Reports, TrialFindings } from "../diagnostics/reports.js";
+import { withoutIdleNames } from "../instances/tidy.js";
 import { arrowsOf, lower } from "../lowering/lower.js";
 import type { DeclarationId } from "../names/declaration.js";
 import { typeParameterCount } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
-import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
+import { appendRow, createList, type List, popRow, rowAt, rowCount, swapRows } from "../platform/list.js";
 import type { InstanceKey } from "../core/key.js";
 import type { Headers } from "../signatures/completed.js";
 import type { ReturnSource } from "../signatures/results.js";
@@ -51,6 +52,21 @@ export function symbolic(bindings: Bindings, headers: Headers, key: InstanceKey)
     return key.owner !== null && headers.types().open(key.owner);
 }
 
+// Takes out the rows that nothing uses and asks for the layouts of the others. Null if the work is refused.
+export function stored(headers: mut<Headers>, demand: mut<Demand>, declaration: DeclarationId, lowered: owned<List<Body>>,
+    reports: mut<Reports>): List<Body> | null {
+    let rest = move(lowered);
+    let bodies = createList<Body>();
+    while (rowCount(rest) !== 0) {
+        const body = popRow(rest);
+        appendRow(bodies, withoutIdleNames(move(body)));
+    }
+    // The last one came first.
+    const count = rowCount(bodies);
+    for (let i: uint32 = 0; i * 2 + 1 < count; i += 1) swapRows(bodies, i, count - 1 - i);
+    return demand.stores(headers, declaration, bodies, reports) ? move(bodies) : null;
+}
+
 // An ordinary helper of a template can enter two effect graphs. Check its source only once.
 export class Source {
     private readonly declaration: DeclarationId;
@@ -90,7 +106,7 @@ export class Source {
         const arrows = arrowsOf(this.body.rows, first);
         const lowered = lower(this.body, arrows, new ResolvedTargets(headers, demand), constants, reports);
         demand.arrows.append(arrows);
-        return move(lowered);
+        return lowered === null ? null : stored(headers, demand, this.declaration, move(lowered), reports);
     }
 }
 

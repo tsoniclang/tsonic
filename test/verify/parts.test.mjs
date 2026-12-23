@@ -51,21 +51,6 @@ test("the compiler refuses its own mistakes", () => {
     assert.throws(() => lending.check(lent), /loan as a field/);
 });
 
-test("nothing goes on after a stop", () => {
-    // if (test) { stop } else y = 1; y;
-    const slots = [{ kind: "input" }, local(), temporary(), temporary(), temporary(1)];
-    const body = yes => ({ slots, operations: [{ kind: "copy", to: 2, from: 0 }, { kind: "choose", test: 2, yes, no: [set(1)] }, { kind: "copy", to: 3, from: 1 }] });
-    assert.deepEqual(check(body([])).finds, ["LOCAL01 3 s1"]);
-    assert.deepEqual(check(body([{ kind: "stop" }])).finds, []);
-    // An owner that is there at the stop has no release and is not at the join.
-    const owner = body([call(0, [], 4), { kind: "stop" }]), { finds, answer, exits } = check(owner, calls);
-    assert.deepEqual([finds, exits.length], [[], 1]);
-    assert.deepEqual(plain(answer, owner).exit(...exits[0].split(" ")), []);
-    // The whole body.
-    assert.deepEqual(check({ slots: [], open: true, operations: [{ kind: "stop" }] }).exits, []);
-    assert.deepEqual(check({ slots: [temporary(0, 1)], scopes: 2, open: true, operations: [{ kind: "scope", mark: 1, body: [set(0), { kind: "stop" }] }] }).exits, []);
-});
-
 // Loans.
 const int = 0, pair = 1, editor = 2, outer = 5, small = 6, editors = 9, either = 10, common = 11, editing = 12;
 const loan = (type, content) => ({ kind: "loan", type, content }), lend = (to, from, access) => ({ kind: "lend", to, from, access }), write = (to, value) => ({ kind: "write", to, value });

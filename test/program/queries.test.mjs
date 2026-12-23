@@ -25,6 +25,8 @@ function agrees(program) {
     for (const type of api.slotTypes(program)) try { api.copies(program, type); } catch { without.add(api.typeText(program, type)); }
     assert.deepEqual([...without], []);
     assert.equal(api.consistent(program), true);
+    assert.deepEqual([...new Set(api.idleRows(program))], [0]);
+    assert.ok(api.verifyAgain(program) > 0);
 }
 const names = program => range(api.instanceCount(program)).map(i => api.instanceText(program, i)).sort();
 // The closed types by their text.
@@ -272,18 +274,41 @@ export function run(n: int32): int32 {
     agrees(program);
 });
 
-test("an operation that no block of an instance contains is a stop, also inside of blocks", () => {
-    const program = compile({ "entry.ts": `
-function twice(value: int32): int32 { return value * 2; }
-function total<T>(x: T, n: int32): int32 {
-    if (has<{ age: int32 }>(x)) {
-        return x.age + (n > 1 ? twice(n) : n > 0 ? twice(n + 1) : 3);
-    }
-    return 0;
-}
-export function run(): int32 { return total(1, 2) + total({ age: 4 }, 1); }
-` });
-    const [count, others] = [...api.unreached(program)];
-    assert.ok(count > 5, String(count));
-    assert.equal(others, 0);
+// `f` is applied to a number, which has no field, and to a record, which has it.
+const tested = "function f<T>(x: T, n: int32): int32 { if (has<{ v: int32 }>(x)) { BODY } return 0; }";
+const small = "class Inner { constructor() {} } class Big { readonly inner: Inner; constructor() { this.inner = new Inner(); } }";
+
+test("an instance has nothing that only a branch needs that never runs", () => {
+    const parts = [small, "function helper(i: int32): int32 { const b = new Big(); return i + kept(b); }",
+        "function kept(b: Big): int32 { return 1; }", tested.replace("BODY", "return helper(x.v);")];
+    const dead = compile({ "entry.ts": [...parts, "export function run(): int32 { return f(1, 1); }"].join("\n") });
+    assert.deepEqual(names(dead).map(name => name.replace(/<.*/, "")), ["f", "run"]);
+    assert.equal(types(dead).has("Big") && range(api.classCount(dead)).some(i => api.className(dead, i) === "Big"), false);
+    agrees(dead);
+    const live = compile({ "entry.ts": [...parts, "export function run(): int32 { return f({ v: 1 }, 1); }"].join("\n") });
+    assert.deepEqual(names(live).map(name => name.replace(/<.*/, "")).filter(name => name === "helper" || name === "kept"), ["helper", "kept"]);
+    assert.equal(range(api.classCount(live)).some(i => api.className(live, i) === "Big"), true);
+    agrees(live);
+});
+
+test("a declared name that nothing uses has no slot, and its type no layout", () => {
+    const unused = compile({ "entry.ts": `${small}\nexport function run(): int32 { let z: Big; return 1; }` });
+    assert.equal(range(api.classCount(unused)).length, 0);
+    agrees(unused);
+    const dead = compile({ "entry.ts": `${small}\n${tested.replace("BODY", "let z: Big; return x.v;")}\nexport function run(): int32 { return f({ v: 1 }, 1); }` });
+    assert.equal(range(api.classCount(dead)).length, 0);
+    agrees(dead);
+});
+
+test("the rows that are left are used, whatever stands in the branches", () => {
+    const branches = ["for (let i: int32 = 0; i < n; i += 1) { if (i > 2) break; else continue; } return x.v;",
+        "try { if (n > 1) throw new Error(\"a\"); } catch (e) { return x.v; } finally { twice(n); } return 2;",
+        "const v = x.v; const add = (k: int32): int32 => { const more = (m: int32): int32 => m + k; return more(v); }; return add(n);",
+        "const list: int32[] = [x.v, 2, 3]; let sum: int32 = 0; for (const e of list) sum += e; return sum;",
+        "return x.v + (n > 1 ? twice(n) : n > 0 ? twice(n + 1) : 3);",
+        "let list: int32[] = [x.v, 2, 3]; let [, high]: mut<Slice<int32>> = list.split(1); high[0] = n; return list[1];",
+        "const list: int32[3] = [x.v, 2, 3]; for (let i: uint32 = 0; i < 3; i += 1) { const [low, high] = list.split(i); if (n > 2) return high[0]; }"];
+    for (const body of branches) for (const given of ["1", "{ v: 1 }"]) agrees(compile({ "entry.ts": [
+        "function twice(value: int32): int32 { return value * 2; }", tested.replace("BODY", body),
+        `export function run(): int32 { return f(${given}, 1); }`].join("\n") }));
 });

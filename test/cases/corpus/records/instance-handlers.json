@@ -1,0 +1,197 @@
+{
+  "rules": [
+    {
+      "rule": "a handler that no error reaches is left out",
+      "cases": [
+        {
+          "name": "a-handler-behind-a-call-that-cannot-fail",
+          "source": [
+            "class Part { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function f<T>(x: T, n: int32): int32 { try { const p = new Part(n); if (has<{ v: int32 }>(x)) return x.v + p.n; return 4; } catch (e) { return 8; } }",
+            "export function run(): int32 { return f({ v: 1 }, 1) * 10 + f(1, 1); }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 24
+            }
+          ]
+        },
+        {
+          "name": "a-handler-that-is-left-out-in-front-of-a-finalizer",
+          "source": [
+            "class Part { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function f<T>(x: T, p: mut<Part>): int32 { try { if (has<{ v: int32 }>(x)) return x.v + p.n; p.n += 1; } catch (e) { return 8; } finally { p.n += 10; } return p.n; }",
+            "export function run(): int32 { let p = new Part(1); const r = f({ v: 1 }, p) * 100 + f(1, p); return r * 100 + p.n; }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 22222
+            }
+          ]
+        },
+        {
+          "name": "a-call-that-always-fails",
+          "source": [
+            "function stop(): void { throw new Error(\"x\"); }",
+            "function f<T>(x: T): int32 { try { if (has<{ v: int32 }>(x)) { stop(); } return 1; } catch (e) { return 2; } }",
+            "export function run(): int32 { return f({ v: 1 }) * 10 + f(1); }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 21
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a branch that only an instance knows to be dead is never taken",
+      "cases": [
+        {
+          "name": "a-constant-with-a-written-type-generic",
+          "source": [
+            "type A = { a: int32 }; type B = { b: int32 }; type C = { c: int32 }; type D = { a: int32, c: int32 };",
+            "type U = A | B | C;",
+            "function f<T extends ImplicitlyCopyable>(x: T, y: T, n: int32): int32 { if (!has<A>(y)) return 1; const z: T = y; if (has<B>(z)) return 99; return 2; }",
+            "function all(n: int32): string { let out = \"\"; const each: U[] = [{ a: 1 }, { b: 2 }, { c: 3 }]; for (const y of each) for (const x of each) out = `${out}${f<U>(x, y, n)}`; return out; }",
+            "export function run(): string { return `${all(1)} ${all(0)}`; }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": "222111111 222111111"
+            }
+          ]
+        },
+        {
+          "name": "a-constant-with-a-written-type-written",
+          "source": [
+            "type A = { a: int32 }; type B = { b: int32 }; type C = { c: int32 }; type D = { a: int32, c: int32 };",
+            "type U = A | B | C;",
+            "function f(x: U, y: U, n: int32): int32 { if (!has<A>(y)) return 1; const z: U = y; if (has<B>(z)) return 99; return 2; }",
+            "function all(n: int32): string { let out = \"\"; const each: U[] = [{ a: 1 }, { b: 2 }, { c: 3 }]; for (const y of each) for (const x of each) out = `${out}${f(x, y, n)}`; return out; }",
+            "export function run(): string { return `${all(1)} ${all(0)}`; }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": "222111111 222111111"
+            }
+          ]
+        },
+        {
+          "name": "a-choice-with-the-type-of-its-place-generic",
+          "source": [
+            "type A = { a: int32 }; type B = { b: int32 }; type C = { c: int32 }; type D = { a: int32, c: int32 };",
+            "type U = A | B | C;",
+            "function f<T extends ImplicitlyCopyable>(x: T, y: T, n: int32): int32 { if (!has<A>(y) || !has<B>(x)) return 1; let z: T; z = n > 0 ? x : y; if (has<C>(z)) return 99; return has<A>(z) ? 2 : 3; }",
+            "function all(n: int32): string { let out = \"\"; const each: U[] = [{ a: 1 }, { b: 2 }, { c: 3 }]; for (const y of each) for (const x of each) out = `${out}${f<U>(x, y, n)}`; return out; }",
+            "export function run(): string { return `${all(1)} ${all(0)}`; }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": "131111111 121111111"
+            }
+          ]
+        },
+        {
+          "name": "a-choice-with-the-type-of-its-place-written",
+          "source": [
+            "type A = { a: int32 }; type B = { b: int32 }; type C = { c: int32 }; type D = { a: int32, c: int32 };",
+            "type U = A | B | C;",
+            "function f(x: U, y: U, n: int32): int32 { if (!has<A>(y) || !has<B>(x)) return 1; let z: U; z = n > 0 ? x : y; if (has<C>(z)) return 99; return has<A>(z) ? 2 : 3; }",
+            "function all(n: int32): string { let out = \"\"; const each: U[] = [{ a: 1 }, { b: 2 }, { c: 3 }]; for (const y of each) for (const x of each) out = `${out}${f(x, y, n)}`; return out; }",
+            "export function run(): string { return `${all(1)} ${all(0)}`; }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": "131111111 121111111"
+            }
+          ]
+        },
+        {
+          "name": "a-later-write-of-such-a-value-generic",
+          "source": [
+            "type A = { a: int32 }; type B = { b: int32 }; type C = { c: int32 }; type D = { a: int32, c: int32 };",
+            "type U = A | B | C;",
+            "function f<T extends ImplicitlyCopyable>(x: T, y: T, n: int32): int32 { if (!has<A>(y)) return 1; const z: T = y; let w: T; w = z; if (has<B>(w)) return 99; return 2; }",
+            "function all(n: int32): string { let out = \"\"; const each: U[] = [{ a: 1 }, { b: 2 }, { c: 3 }]; for (const y of each) for (const x of each) out = `${out}${f<U>(x, y, n)}`; return out; }",
+            "export function run(): string { return `${all(1)} ${all(0)}`; }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": "222111111 222111111"
+            }
+          ]
+        },
+        {
+          "name": "a-later-write-of-such-a-value-written",
+          "source": [
+            "type A = { a: int32 }; type B = { b: int32 }; type C = { c: int32 }; type D = { a: int32, c: int32 };",
+            "type U = A | B | C;",
+            "function f(x: U, y: U, n: int32): int32 { if (!has<A>(y)) return 1; const z: U = y; let w: U; w = z; if (has<B>(w)) return 99; return 2; }",
+            "function all(n: int32): string { let out = \"\"; const each: U[] = [{ a: 1 }, { b: 2 }, { c: 3 }]; for (const y of each) for (const x of each) out = `${out}${f(x, y, n)}`; return out; }",
+            "export function run(): string { return `${all(1)} ${all(0)}`; }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": "222111111 222111111"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

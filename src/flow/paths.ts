@@ -109,6 +109,26 @@ export class Paths<K, V> {
     }
 }
 
+// The two answers of a condition, each with what holds if it is the answer.
+export class Fork<K, V> {
+    yes: Paths<K, V>;
+    no: Paths<K, V>;
+    private inverted: boolean;
+
+    constructor(mark: uint32) {
+        this.yes = new Paths<K, V>(mark);
+        this.no = new Paths<K, V>(mark);
+        this.inverted = false;
+    }
+
+    reverse(this: mut<Fork<K, V>>): void { this.inverted = !this.inverted; }
+
+    // False if the condition never has this answer.
+    enter(facts: mut<Facts<K, V>>, positive: boolean): boolean {
+        return positive !== this.inverted ? this.yes.resume(facts) : this.no.resume(facts);
+    }
+}
+
 // A destination behind the operation at this position.
 export function pathsOutside<K, V>(mark: uint32, position: uint32): Paths<K, V> {
     let result = new Paths<K, V>(mark);

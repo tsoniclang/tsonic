@@ -451,6 +451,7 @@ export class BodyEvidence implements Evidence {
     }
 
     unreliable(type: TypeId): boolean { return this.demand.layouts.failing(type); }
+    doubtful(type: TypeId): boolean { return this.demand.layouts.doubtful(type); }
     conceals(type: TypeId): boolean { return this.demand.layouts.concealing(type); }
 
     hooks(type: TypeId): IdList<InstanceKey> {

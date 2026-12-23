@@ -1,22 +1,34 @@
 import { Id } from "../../src/base/id.js";
 import { IdList } from "../../src/base/id-list.js";
-import { BodyRows } from "../../src/core/body.js";
+import type { Arena } from "../../src/base/arena.js";
+import { type Body, BodyRows } from "../../src/core/body.js";
+import type { Test } from "../../src/core/compute.js";
 import type { Constant } from "../../src/core/constant.js";
+import { Leave } from "../../src/core/control.js";
 import { Application, Instance, ordinaryForm } from "../../src/core/function.js";
 import type { ProgramRows } from "../../src/program/program.js";
 import { CallSignature, Input } from "../../src/core/signature.js";
+import type { OperationRow } from "../../src/core/operation.js";
 import { Run } from "../../src/core/run.js";
+import { Ways } from "../../src/core/ways.js";
+import type { Reports } from "../../src/diagnostics/reports.js";
+import { active } from "../../src/instances/active.js";
+import { Division, type Question, surelyFalse, surelyTrue, undecided } from "../../src/instances/question.js";
 import type { Slot } from "../../src/core/slot.js";
 import { Relocation } from "../../src/instances/relocate.js";
 import { SharedFields, type Shapes } from "../../src/instances/shared-fields.js";
 import { substitute } from "../../src/instances/substitute.js";
-import { type Conversion, Range } from "../../src/instances/template.js";
+import { tidy } from "../../src/instances/tidy.js";
+import { Uses } from "../../src/instances/uses.js";
 import type { Declaration } from "../../src/names/declaration.js";
-import { type borrow, Error, move, type mut, type owned, type uint32 } from "../../src/platform/core.js";
+import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../src/platform/core.js";
+import { kindUnion } from "../../src/types/domains.js";
+import type { Types } from "../../src/types/formation.js";
 import type { TypeId, TypeRow } from "../../src/types/type-rows.js";
+import type { Scalar } from "../../src/types/value.js";
 import type { Draft } from "./bodies.tsonic.js";
 import { type Builder, definition, typeAt } from "./builder.tsonic.js";
-import { checked } from "./checked.tsonic.js";
+import { checked, createReports } from "./checked.tsonic.js";
 import { written } from "./functions.tsonic.js";
 
 // Instances of a template that a test writes.
@@ -59,6 +71,12 @@ class Records implements Shapes {
         return null;
     }
 
+    nameAt(type: TypeId, position: uint32): string {
+        const layout = this.rows.classLayout(type);
+        if (layout === null) throw new Error("The type has no fields");
+        return this.rows.fields.at(this.rows.pool.at(layout.fields, position)).name;
+    }
+
     fits(type: TypeId, shape: TypeId): boolean {
         const layout = this.rows.classLayout(shape);
         if (layout === null) throw new Error("The shape has no fields");
@@ -70,9 +88,65 @@ class Records implements Shapes {
     }
 }
 
+// Answers the tests of a shape. Only the fields of the closed types say what an instance contains.
+class Asked implements Question {
+    private readonly map: borrow<Relocation, map>;
+    private readonly types: borrow<Types, types>;
+    private readonly records: borrow<Records, records>;
+
+    constructor(map: Relocation, types: Types, records: Records) {
+        this.map = map;
+        this.types = types;
+        this.records = records;
+    }
+
+    closed(): boolean { return true; }
+
+    private member(type: TypeId, position: uint32): TypeId {
+        return this.types.kind(type).same(kindUnion) ? this.types.alternative(type, position) : type;
+    }
+
+    // These programs have no second test of a place, so nothing is said about the members that are left.
+    test(this: mut<Asked>, rows: BodyRows, row: Test, _left: TypeId | null, _reports: mut<Reports>): Division | null {
+        const asked = row.shape;
+        if (asked === null) return new Division(undecided, null, null);
+        const type = this.map.type(rows.places.at(row.place).type);
+        const count: uint32 = this.types.kind(type).same(kindUnion) ? this.types.alternativeCount(type) : 1;
+        let fitting: uint32 = 0;
+        for (let i: uint32 = 0; i < count; i += 1) {
+            if (this.records.fits(this.member(type, i), this.map.type(asked))) fitting += 1;
+        }
+        return new Division(fitting === 0 ? surelyFalse : fitting === count ? surelyTrue : undecided, null, null);
+    }
+
+    term(this: mut<Asked>, _term: TypeId, _reports: mut<Reports>): Scalar | null { return null; }
+    field(type: TypeId, position: uint32): string { return this.records.nameAt(type, position); }
+    single(this: mut<Asked>, type: TypeId, _reports: mut<Reports>): boolean {
+        return !this.types.kind(this.map.type(type)).same(kindUnion);
+    }
+
+    close(this: mut<Asked>, type: TypeId, _reports: mut<Reports>): TypeId | null { return this.map.type(type); }
+    union(this: mut<Asked>, _left: TypeId, _right: TypeId, _reports: mut<Reports>): TypeId | null { return null; }
+    common(this: mut<Asked>, _path: TypeId, end: TypeId, _reports: mut<Reports>): TypeId { return end; }
+    admit(_work: uint32, _reports: mut<Reports>): boolean { return true; }
+}
+
+// What the instance contains of the template.
+function contained(question: mut<Asked>, template: Body, constants: Arena<Constant>): Body {
+    let ways = new Ways();
+    for (let i: uint32 = 0; i < template.rows.operations.count(); i += 1) {
+        ways.add(false, !is<Leave>(template.rows.operations.at(new Id<OperationRow>(i)).operation), 0);
+    }
+    let reports = createReports();
+    const kept = active(question, template, ways, constants, reports);
+    if (kept === null) throw new Error("The limit is reached");
+    const uses = new Uses(template, kept);
+    return tidy(template, kept, uses);
+}
+
 function relocation(builder: Builder, projection: Projection): Relocation {
-    const constants = new Run<Constant>(0, builder.rows.constants.count());
-    let map = new Relocation(new Range(0, constants, new Run<Conversion>(0, 0)), 0, 0);
+    let map = new Relocation();
+    for (let constant: uint32 = 0; constant < builder.rows.constants.count(); constant += 1) map.constants.insert(constant, 0, constant);
     for (let position: uint32 = 0; position < projection.from.count(); position += 1) {
         map.types.insert(projection.from.at(position).position, 0, projection.to.at(position).position);
     }
@@ -88,7 +162,9 @@ export function applied(builder: mut<Builder>, draft: owned<Draft>, projection: 
     const template = written(move(rows), draft, result);
     const map = relocation(builder, projection);
     const records = new Records(builder.rows);
-    const body = substitute(new SharedFields(builder.types, records), template, map);
+    let question = new Asked(map, builder.types, records);
+    const left = contained(question, template, builder.rows.constants);
+    const body = substitute(new SharedFields(builder.types, records), left, map);
     let inputs = new IdList<Input>();
     for (let position: uint32 = 0; position < body.inputs.count; position += 1) {
         const slot: Slot = body.rows.slots.at(body.rows.pool.at(body.inputs, position));
@@ -99,7 +175,7 @@ export function applied(builder: mut<Builder>, draft: owned<Draft>, projection: 
     const run = builder.rows.pool.run(inputs);
     const signature = new CallSignature(run, false, given.type, given.content, builder.types.ownedBinding());
     const position = builder.rows.instances.count();
-    const code = checked(move(body), builder.rows);
+    const code = checked(move(body), builder.rows, null);
     const application = new Application(null, new Run<TypeRow>(0, 0));
     const named = definition(builder, name);
     builder.rows.instances.append(new Instance(named, application, ordinaryForm, signature, move(code)));

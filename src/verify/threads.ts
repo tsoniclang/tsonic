@@ -272,7 +272,7 @@ export function relate(threads: mut<Threads>, owner: Owner, records: Records, ou
     for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
         const id = new Id<OperationRow>(position);
         const operation = rows.operations.at(id).operation;
-        if (is<Call>(operation) && rowAt(outcomes, position).reached()) reader.call(operation, records.span(id));
+        if (is<Call>(operation) && rowAt(outcomes, position).reached) reader.call(operation, records.span(id));
     }
     for (let position: uint32 = 0; position < records.lists.steps(); position += 1) {
         const step: ListStep = records.lists.step(new Id<ListStep>(position));

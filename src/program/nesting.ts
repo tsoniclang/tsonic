@@ -119,6 +119,7 @@ class NestingWalk {
         this.rule = rule;
         this.access.operations(code.body.rows);
         this.access.facts(code.body.rows, code.facts);
+        this.access.spare(code.body.rows);
         this.inputs = new Inputs();
         this.time = 1;
         this.outside = 0;
@@ -241,7 +242,7 @@ class NestingWalk {
         const operation = rows.operations.at(id).operation;
         const next = cursor.next + 1;
         if (next < cursor.block.count) appendRow<Visit>(stack, new Cursor(cursor.block, next, cursor.begin));
-        if (is<Pin>(operation) || is<Unpin>(operation)) return null;
+        if (is<Pin>(operation) || is<Unpin>(operation) || this.access.spares(id)) return null;
         this.inputs.read(rows, operation);
         const moment = new Moment(operation, this.time, code.facts.operations.at(id).previous !== null);
         const start = this.nest(rows, cursor.begin, moment);
@@ -283,6 +284,14 @@ class NestingWalk {
             value = null;
         }
     }
+
+    // Takes the answers about the slots out of the walk.
+    finish(this: owned<NestingWalk>): SlotAccess {
+        const none = new SlotAccess(0);
+        const access = move(this.access);
+        this.access = move(none);
+        return move(access);
+    }
 }
 
 // A target that reads each input before it evaluates the next one. What the operations between them can change is known then.
@@ -295,33 +304,38 @@ class EarlyReads implements ReadRule {
     leave(this: mut<EarlyReads>, _body: BodyRows, _slot: SlotId, _scope: ScopeId): void {}
 }
 
-function decide(code: Verified, rule: mut<ReadRule>): SlotNumbers {
+function decide(code: Verified, rule: mut<ReadRule>): Nesting {
     let decisions = new SlotNumbers(code.body.rows.slots.count());
     let walk = new NestingWalk(code, rule, decisions);
     walk.run(code);
-    return move(decisions);
+    const access = move(walk).finish();
+    return new Nesting(move(decisions), move(access));
 }
 
 export class Nesting {
     private readonly decisions: SlotNumbers;
+    private readonly access: SlotAccess;
 
-    constructor(decisions: owned<SlotNumbers>) { this.decisions = move(decisions); }
+    constructor(decisions: owned<SlotNumbers>, access: owned<SlotAccess>) {
+        this.decisions = move(decisions);
+        this.access = move(access);
+    }
 
     // Can the operation that writes this temporary be written at the use of it?
     nests(slot: SlotId): boolean { return this.decisions.at(slot) !== 0; }
+    // Does nobody use what this operation computes? Then a target has nothing for it.
+    spares(id: OperationId): boolean { return this.access.spares(id); }
 }
 
 // For a target that evaluates and reads the inputs of an operation from left to right.
 export function nesting(code: Verified): Nesting {
     let rule: ReadRule = new EarlyReads();
-    const decisions = decide(code, rule);
-    return new Nesting(move(decisions));
+    return decide(code, rule);
 }
 
 // For a target that passes places and reads them when the operation runs. The answer is right in both orders, so it also
 // holds for a target that does so for some types only.
 export function lateNesting(contents: TypeContents, code: Verified): Nesting {
     let rule: ReadRule = new LateReads(contents, code.body.rows);
-    const decisions = decide(code, rule);
-    return new Nesting(move(decisions));
+    return decide(code, rule);
 }

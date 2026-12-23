@@ -11,7 +11,7 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | File | Owns | Excludes |
 | --- | --- | --- |
 | flow/facts | Sparse facts, undo marks, changes since a mark, and a log of all changes, also of those that were undone. For each key the operation after which nobody asks for it, if a walk has set one | Meaning of a fact |
-| flow/paths | Fork, join of continuing paths, collection of exits and loop rounds. A path after the first one costs what has changed in the log since the last one, or the changes in force and the known keys if these are fewer. A join after an operation leaves out the keys that end inside it | Core operations |
+| flow/paths | Fork, the two answers of a condition, join of continuing paths, collection of exits and loop rounds. A path after the first one costs what has changed in the log since the last one, or the changes in force and the known keys if these are fewer. A join after an operation leaves out the keys that end inside it | Core operations |
 | typing/expressions | Typed values, places and selected operations | Syntax productions |
 | typing/statements | Typed actions, branches, jumps and loop phases | Core blocks |
 | typing/body | Body arenas, lists, parameters and locals | Program storage |
@@ -47,9 +47,10 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | lowering/iteration | The source, the count, the index and the item of a [loop over values](15-iteration-and-async.md#how-the-frontend-does-it), and `yield*` | Whether the source can be used |
 | lowering/lower | Typed body traversal, scopes, returns and body construction | Syntax |
 | verify/evidence | `Evidence`: what verify asks about the source and about constants | Reports |
-| verify/effects | The summary for each instance, and how a failure gets from callee to caller | Target code |
+| verify/effects | The summary for each instance, and how a failure, or in a template the doubt about one, gets from callee to caller | Target code |
 | verify/outcome | Whether one operation can fail and whether it can complete, given the effects | Reachability |
-| verify/scan | Notes the own failures and the calls of one body | Propagation |
+| verify/scan | Notes the own failures and the calls of one body, and in a template what it can release | Propagation |
+| verify/ways | [How control can leave](05-generics.md#what-an-instance-takes-from-its-template) each operation of a template for some type | Which type an instance has |
 | verify/rule | What a rule does when an operation takes its inputs, gives its result, or control leaves a scope | Order of operations |
 | verify/forward | One walk along control: joins, rounds of loops, ends of scopes, and [protected regions](08-failure.md#6-the-walk-through-a-protected-region) | Decisions of a rule |
 | verify/verify | Run the walk, complete the facts and make the `Verified` | Publishing a program |

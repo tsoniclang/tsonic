@@ -1,0 +1,36 @@
+import { Id } from "../base/id.js";
+import { Scope } from "../core/control.js";
+import type { OperationRow } from "../core/operation.js";
+import { Ways } from "../core/ways.js";
+import type { Reports } from "../diagnostics/reports.js";
+import { is, move, type mut, type uint32 } from "../platform/core.js";
+import type { Course } from "./course.js";
+import { Forward } from "./forward.js";
+import { Ownership } from "./ownership.js";
+import type { State } from "./state.js";
+import type { Subject } from "./subjects.js";
+import { Suppliers } from "./suppliers.js";
+
+// The ways that some type can take in a verified template. The walk is the one of the verification, with a course that asks
+// for all types, so it also gets where only such a way leads. Its findings do not count: an instance makes its own.
+// Null if the work is refused.
+export function waysOf(course: Course, reports: mut<Reports>): Ways | null {
+    const suppliers = new Suppliers(course.body);
+    let rule = new Ownership(course, suppliers);
+    let walk = new Forward<Subject, State>(course.body);
+    rule.begin(walk.facts);
+    if (!walk.run(course, rule, reports)) return null;
+    let ways = new Ways();
+    for (let position: uint32 = 0; position < course.body.rows.operations.count(); position += 1) {
+        const id = new Id<OperationRow>(position);
+        const operation = course.body.rows.operations.at(id).operation;
+        const outcome = walk.outcome(id);
+        if (!outcome.reached) {
+            ways.skip();
+            continue;
+        }
+        const exit: uint32 = is<Scope>(operation) ? rule.fallible.first(operation.mark) : 0;
+        ways.add(outcome.fails || rule.fallible.at(null, id), outcome.completes, exit);
+    }
+    return move(ways);
+}
