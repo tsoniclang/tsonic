@@ -143,8 +143,8 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         const row = this.body.rows.operations.at(operation).operation;
         this.ledger.begin(operation);
         this.inputs.read(this.body.rows, row);
-        this.moved = createList<SupportId>();
-        this.targets = createList<Reach>();
+        while (rowCount(this.moved) !== 0) popRow(this.moved);
+        while (rowCount(this.targets) !== 0) popRow(this.targets);
         this.refused = false;
         if (is<Unpin>(row)) this.blame.unpin(this.ledger, held, row.pin, operation);
         else this.useInputs(held, operation);
@@ -181,7 +181,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     private useInputs(this: mut<Loans>, held: mut<Lending>, operation: OperationId): void {
         for (let position: uint32 = 0; position < this.inputs.count(); position += 1) {
             const input = this.inputs.at(position);
-            if (!input.taken) continue;
+            if (!input.taken || this.ledger.storage.bare(input.slot)) continue;
             const cells = this.ledger.storage.ofSlot(input.slot);
             this.useAll(held, cells, operation);
         }
@@ -197,7 +197,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     private drain(this: mut<Loans>, held: mut<Lending>): void {
         for (let position: uint32 = 0; position < this.inputs.count(); position += 1) {
             const input = this.inputs.at(position);
-            if (!input.taken) continue;
+            if (!input.taken || this.ledger.storage.bare(input.slot)) continue;
             const cells = this.ledger.storage.ofSlot(input.slot);
             this.clear(held, cells);
         }
@@ -248,8 +248,15 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         }
     }
 
+    // The whole of a slot without loans to which no loan refers.
+    private idle(place: PlaceId): boolean {
+        const slot = wholeSlot(this.body, place);
+        return slot !== null && this.ledger.idle(slot);
+    }
+
     // A test takes no loan over. It is a read of the value for everything else.
     private test(this: mut<Loans>, held: mut<Lending>, place: PlaceId, operation: OperationId): void {
+        if (this.idle(place)) return;
         const reach = this.go(held, place, operation);
         if (reach === null) return;
         this.examine(held, reach, operation);
@@ -257,6 +264,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     }
 
     private read(this: mut<Loans>, held: mut<Lending>, place: PlaceId, moving: boolean, operation: OperationId): void {
+        if (this.idle(place)) return;
         const reach = this.go(held, place, operation);
         if (reach === null) return;
         this.examine(held, reach, operation);
@@ -303,6 +311,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     }
 
     private write(this: mut<Loans>, held: mut<Lending>, row: Write, operation: OperationId): void {
+        if (this.idle(row.place)) return;
         const value = row.value;
         if (is<Id<Slot>>(value)) {
             const cells = this.ledger.storage.ofSlot(value);
@@ -380,7 +389,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
             const guard = is<Write>(row) ? wholeSlot(this.body, row.place) : null;
             if (guard !== null) this.lock(held, guard);
         }
-        else if (result !== null) {
+        else if (result !== null && !this.ledger.storage.bare(result)) {
             const region = this.ledger.storage.slot(result);
             const cells = this.ledger.storage.ofSlot(result);
             this.put(held, cells, new Reached(region, noMembers<Region>()), true);
@@ -527,11 +536,11 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         const count = this.scopes.all(scope).count();
         for (let position: uint32 = 0; position < count; position += 1) {
             const slot = this.scopes.all(scope).at(position).position;
-            for (let next: uint32 = 0; next < this.ledger.storage.cellCount(slot); next += 1) {
-                const cell = this.ledger.storage.cellAt(slot, next);
+            this.ledger.work += 1;
+            for (let cell = this.ledger.storage.first(slot); cell !== null; cell = this.ledger.storage.after(cell)) {
                 held.set(cell, null);
+                this.ledger.work += 1;
             }
-            this.ledger.work += 1 + this.ledger.storage.cellCount(slot);
         }
         return this.charge(operation, reports) && this.quit(held, scope, operation, reports);
     }

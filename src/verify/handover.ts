@@ -179,7 +179,7 @@ export class Handover {
         const asked = is<Id<ExternalKey> | BuiltInTarget>(target);
         for (let position: uint32 = 0; position < row.inputs.count; position += 1) {
             const value: Taken = ledger.body.rows.taken.at(ledger.body.rows.pool.at(row.inputs, position));
-            if (!is<Id<Slot>>(value) || (asked && !ledger.evidence.replaces(target, position))) continue;
+            if (!is<Id<Slot>>(value) || ledger.storage.bare(value) || (asked && !ledger.evidence.replaces(target, position))) continue;
             this.give(ledger, held, value, owner, position);
         }
     }

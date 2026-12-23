@@ -222,14 +222,15 @@ function inside(ledger: mut<Ledger>, held: Lending, support: SupportId, pending:
 // The loans that a region contains and that an operation has changed. All others can be used.
 export function loansIn(ledger: mut<Ledger>, held: Lending, region: RegionId, found: mut<IdList<Region>>): void {
     const root = ledger.storage.regions.at(region).root;
-    const count = ledger.storage.cellCount(root);
     const holder = ledger.storage.holder(region);
-    for (let position: uint32 = 0; position < count; position += 1) {
-        const cell = ledger.storage.cellAt(root, position);
+    let next = ledger.storage.first(root);
+    while (next !== null) {
+        const cell: RegionId = next;
+        next = ledger.storage.after(cell);
+        ledger.work += 1;
         if (held.get(cell) === null) continue;
         const part = holder !== null && holder.same(cell);
         const below = ledger.storage.regions.at(cell).depth >= ledger.storage.regions.at(region).depth;
         if (part || (below && ledger.storage.regions.overlaps(cell, region))) found.append(cell);
     }
-    ledger.work += count;
 }

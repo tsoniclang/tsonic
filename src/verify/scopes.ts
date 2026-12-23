@@ -58,12 +58,14 @@ export class Scopes {
             this.operations.append(0);
         }
         for (let slot: uint32 = 0; slot < body.rows.slots.count(); slot += 1) this.fillers.append(0);
-        this.read(body);
-        this.temporaries(body, subjects);
+        // One more than the slot that each operation fills, or zero.
+        let filling = zeros(body.rows.operations.count());
+        this.read(body, filling);
+        this.temporaries(body, subjects, filling);
         this.named(body, subjects);
     }
 
-    private read(this: mut<Scopes>, body: Body): void {
+    private read(this: mut<Scopes>, body: Body, filling: mut<Uint32Vector>): void {
         for (let row: uint32 = 0; row < body.rows.operations.count(); row += 1) {
             const id = new Id<OperationRow>(row);
             const operation = body.rows.operations.at(id).operation;
@@ -71,15 +73,18 @@ export class Scopes {
             const result = body.result;
             if (is<Begin>(operation) && result !== null && operation.result.same(result)) this.builds = true;
             const slot = filled(body, id);
-            if (slot !== null) this.fillers.replace(slot.position, row + 1);
+            if (slot === null) continue;
+            this.fillers.replace(slot.position, row + 1);
+            filling.replace(row, slot.position + 1);
         }
     }
 
     // The one that was filled last comes first.
-    private temporaries(this: mut<Scopes>, body: Body, subjects: Subjects): void {
+    private temporaries(this: mut<Scopes>, body: Body, subjects: Subjects, filling: Uint32Vector): void {
         for (let row = body.rows.operations.count(); row > 0; row -= 1) {
-            const slot = filled(body, new Id<OperationRow>(row - 1));
-            if (slot === null || this.fillers.at(slot.position) !== row) continue;
+            const entry = filling.at(row - 1);
+            if (entry === 0 || this.fillers.at(entry - 1) !== row) continue;
+            const slot = new Id<Slot>(entry - 1);
             const known = body.rows.slots.at(slot);
             if (!isTemporary(known)) continue;
             this.list(known.scope, subjects.slot(slot));

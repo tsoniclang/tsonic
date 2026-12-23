@@ -186,7 +186,7 @@ export function passed(handover: mut<Handover>, ledger: mut<Ledger>, held: Lendi
     const callee = calleeOf(ledger.body, row);
     for (let position: uint32 = 0; position < row.inputs.count; position += 1) {
         const value = inputOf(ledger.body, row, position);
-        if (!is<Id<Slot>>(value)) continue;
+        if (!is<Id<Slot>>(value) || ledger.storage.bare(value)) continue;
         if (body !== null) {
             const node = handover.demands.node(ownerOf(body), position, partKept);
             given(handover, ledger, held, value, node);

@@ -108,15 +108,23 @@ class Chains {
         let cuts = new IdList<OperationRow>();
         let first = left;
         let second = right;
+        const none = this.stored();
         while (!first.same(second)) {
+            // Nothing to add from a chain that has ended.
+            if (second.same(none)) break;
+            if (first.same(none)) {
+                first = second;
+                break;
+            }
             const one = this.crossing(first);
             const other = this.crossing(second);
             this.work += 1;
-            if (one !== null && (other === null || one.cut.position >= other.cut.position)) {
-                if (other !== null && other.cut.same(one.cut)) second = other.earlier;
+            if (one === null || other === null) throw new Error("Expected a suspension");
+            if (one.cut.position >= other.cut.position) {
+                if (other.cut.same(one.cut)) second = other.earlier;
                 cuts.append(one.cut);
                 first = one.earlier;
-            } else if (other !== null) {
+            } else {
                 cuts.append(other.cut);
                 second = other.earlier;
             }
@@ -167,9 +175,10 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
     survivors: Survivors;
     journal: Journal;
     private inputs: Inputs;
-    // The slots with a value, each once while its scope is open.
+    // The slots that had a value when the log of the facts had the length `followed`, each once.
     private held: IdList<Slot>;
     private listed: Uint32Vector;
+    private followed: uint32;
     // One for a slot that is always needed later: it has no name, or a release.
     private needed: Uint32Vector;
     // The chains that each slot was used with.
@@ -191,6 +200,7 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
         this.inputs = new Inputs();
         this.held = new IdList<Slot>();
         this.listed = new Uint32Vector(count);
+        this.followed = 0;
         this.needed = new Uint32Vector(count);
         this.seen = new PairIndex();
         this.blamed = new Uint32Vector(count);
@@ -216,10 +226,19 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
     }
 
     private store(this: mut<Suspension>, facts: mut<Facts<Slot, Mark>>, slot: SlotId): void {
-        facts.set(slot, this.chains.stored());
-        if (this.listed.at(slot.position) !== 0) return;
-        this.listed.replace(slot.position, 1);
-        this.held.append(slot);
+        const mark = this.chains.stored();
+        facts.set(slot, mark);
+    }
+
+    // Adds the slots that have got a value since the last time.
+    private follow(this: mut<Suspension>, facts: Facts<Slot, Mark>): void {
+        for (let position = this.followed; position < facts.logged(); position += 1) {
+            const slot = facts.loggedAt(position).key;
+            if (slot.same(this.whole()) || this.listed.at(slot.position) !== 0 || facts.get(slot) === null) continue;
+            this.listed.replace(slot.position, 1);
+            this.held.append(slot);
+        }
+        this.followed = facts.logged();
     }
 
     private charge(this: mut<Suspension>, operation: OperationId, more: uint32, reports: mut<Reports>): boolean {
@@ -273,19 +292,18 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
             this.add(new Misuse(issueCLOSE01, site, whole));
         }
         if (is<Start>(row)) this.start = operation;
+        this.follow(facts);
         const count = this.held.count();
         let kept: uint32 = 0;
         for (let position: uint32 = 0; position < count; position += 1) {
             const slot = this.held.at(position);
-            const end = this.records.scopes.end(this.body.rows.slots.at(slot).scope);
-            if (end !== null && end.position < operation.position) {
+            const chain = facts.get(slot);
+            if (chain === null) {
                 this.listed.replace(slot.position, 0);
                 continue;
             }
             this.held.replace(kept, slot);
             kept += 1;
-            const chain = facts.get(slot);
-            if (chain === null) continue;
             if (this.needed.at(slot.position) !== 0) {
                 this.survivors.add(operation, slot);
                 if (!is<Start>(row)) this.examine(slot, site);

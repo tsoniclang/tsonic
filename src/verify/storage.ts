@@ -5,7 +5,6 @@ import type { Body } from "../core/body.js";
 import { CaptureSlot, InputSlot, type Slot, type SlotId } from "../core/slot.js";
 import { type Region, type RegionId, Regions } from "../flow/regions.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../platform/core.js";
-import { appendRow, createList, editRow, type List, rowAt } from "../platform/list.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import type { Evidence } from "./evidence.js";
 
@@ -23,10 +22,15 @@ export class Storage {
     private lent: Uint32Vector;
     // One more than the array or the union around each region that holds all its loans, or zero.
     private holders: Uint32Vector;
-    // The regions of each slot that hold a loan.
-    private cells: List<IdList<Region>>;
+    // One more than the first and the last region of each slot that holds a loan, and for each such region one more than the
+    // next one. Zero ends the list.
+    private firsts: Uint32Vector;
+    private lasts: Uint32Vector;
+    private nexts: Uint32Vector;
     // One if the region is in that list.
     private listed: Uint32Vector;
+    // One for each slot whose value has no loan.
+    private plain: Uint32Vector;
     // One more than the region of each slot, or zero.
     private slots: Uint32Vector;
 
@@ -37,10 +41,16 @@ export class Storage {
         this.types = new Uint32Vector(0xffff_ffff);
         this.lent = new Uint32Vector(0xffff_ffff);
         this.holders = new Uint32Vector(0xffff_ffff);
-        this.cells = createList<IdList<Region>>();
+        this.firsts = zeros(body.rows.slots.count());
+        this.lasts = zeros(body.rows.slots.count());
+        this.nexts = new Uint32Vector(0xffff_ffff);
+        this.plain = new Uint32Vector(body.rows.slots.count());
         this.listed = new Uint32Vector(0xffff_ffff);
         this.slots = zeros(body.rows.slots.count());
-        for (let slot: uint32 = 0; slot < body.rows.slots.count(); slot += 1) appendRow(this.cells, new IdList<Region>());
+        for (let position: uint32 = 0; position < body.rows.slots.count(); position += 1) {
+            const slot: Slot = body.rows.slots.at(new Id<Slot>(position));
+            this.plain.append(slot.content.owned() && evidence.loanCount(slot.type) === 0 ? 1 : 0);
+        }
     }
 
     private keep(this: mut<Storage>, region: RegionId, type: TypeId | null, holder: uint32): RegionId {
@@ -49,10 +59,14 @@ export class Storage {
             this.lent.append(0);
             this.holders.append(holder);
             this.listed.append(0);
+            this.nexts.append(0);
         }
         if (type !== null && this.types.at(region.position) === 0) this.types.replace(region.position, type.position + 1);
         return region;
     }
+
+    // Whether the slot is not a loan and its value has none.
+    bare(id: SlotId): boolean { return this.plain.at(id.position) !== 0; }
 
     slot(this: mut<Storage>, id: SlotId): RegionId {
         const known = this.slots.at(id.position);
@@ -139,8 +153,11 @@ export class Storage {
         const cell = holder === 0 ? region : new Id<Region>(holder - 1);
         if (this.listed.at(cell.position) === 0) {
             this.listed.replace(cell.position, 1);
-            let list: mut<IdList<Region>> = editRow(this.cells, this.regions.at(cell).root);
-            list.append(cell);
+            const root = this.regions.at(cell).root;
+            const last = this.lasts.at(root);
+            if (last === 0) this.firsts.replace(root, cell.position + 1);
+            else this.nexts.replace(last - 1, cell.position + 1);
+            this.lasts.replace(root, cell.position + 1);
         }
         return cell;
     }
@@ -172,8 +189,9 @@ export class Storage {
         return false;
     }
 
-    cellCount(root: uint32): uint32 { return rowAt(this.cells, root).count(); }
-    cellAt(root: uint32, position: uint32): RegionId { return rowAt(this.cells, root).at(position); }
+    // The regions of a slot that hold a loan, in the order in which they came.
+    first(root: uint32): RegionId | null { return listed(this.firsts.at(root)); }
+    after(cell: RegionId): RegionId | null { return listed(this.nexts.at(cell.position)); }
 
     // The cell of a loan position in a value of this type.
     position(this: mut<Storage>, value: RegionId, type: TypeId, position: uint32): RegionId {
@@ -230,3 +248,5 @@ export class Storage {
         return !this.regions.at(region).uncertain && this.holders.at(region.position) === 0 && !this.closed(region);
     }
 }
+
+function listed(entry: uint32): RegionId | null { return entry === 0 ? null : new Id<Region>(entry - 1); }
