@@ -2,8 +2,9 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { frontend } from "../../bootstrap/project.mjs";
+import { namesOf } from "../../bootstrap/statements.mjs";
 import { limits } from "../cases/read.mjs";
-import { namesOf, providersFor } from "./providers.mjs";
+import { providersFor } from "./providers.mjs";
 
 const host = "@tsonic/host";
 const evidence = { artifact: "platform", dependencyClosure: "platform", importOnlyRun: process.version, inert: true, profile: "Node" };

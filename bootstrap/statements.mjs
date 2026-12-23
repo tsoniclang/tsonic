@@ -125,3 +125,14 @@ export function namedOf(prefix, text, operations) {
         };
     });
 }
+
+// The same for a module in the files of 0.2.0: the names with facts, and the text for which these were written. An id is the
+// source and the name.
+export function namesOf({ source, text, operations }) {
+    const rows = operations.map(({ start, failure, affinity, reentrant, obligation, parameters }) => ({
+        start, mayFail: failure === "MayFail", independent: affinity === "Independent", reentrant, obligation,
+        parameters: parameters.map(row => ({ normal: row.normalWrite, failure: row.failureWrite, retained: row.retained,
+            callback: row.callback, condition: row.condition, obligation: row.obligation })),
+    }));
+    return { said: text, named: namedOf(source + "#", text, rows) };
+}

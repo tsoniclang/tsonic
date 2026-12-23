@@ -1,6 +1,7 @@
 // A project from the arguments and the files of the command of a backend.
+import { namesOf } from "../../bootstrap/statements.mjs";
 import { limits } from "../cases/read.mjs";
-import { namesOf, providerOf } from "./providers.mjs";
+import { providerOf } from "./providers.mjs";
 
 const instance = "project";
 const bytesOf = content => typeof content === "string" ? Buffer.from(content) : Buffer.from(content.base64, "base64");
