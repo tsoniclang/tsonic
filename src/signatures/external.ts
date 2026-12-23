@@ -5,13 +5,15 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowCount } from "../platform/list.js";
-import { CallRule, ExternalRules, OperationRule, ParameterRule, Passing } from "../source/external.js";
+import { CallRule, ExternalRules, InputRules, OperationRule, ParameterRule, Passing, PlaceRule } from "../source/external.js";
 import { AboveMinimum, Accepts, AllowedNumber, AllowedText, AllowedTruth, type AllowedValue, AnyThread, Calls, Ends, Escapes,
-    Fails, InputThread, Keeps, ofClass, ProgramThread, Requires, Residual, type Statement, type Subject, subjectInput, subjectReceiver, subjectWhole, Writes, writesNothing,
-    writesWhole } from "../source/facts.js";
+    Fails, InputThread, Keeps, ofClass, ProgramThread, Requires, Residual, type Statement, type Subject, subjectInput, subjectReceiver, subjectResult,
+    subjectWhole, Writes, writesNothing, writesWhole } from "../source/facts.js";
 import { IdList } from "../base/id-list.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Bindings } from "../names/scopes.js";
 import type { Item } from "../source/items.js";
+import type { Span } from "../source/span.js";
 import { parameters } from "../names/inputs.js";
 import type { NodeId } from "../syntax/node.js";
 import { refusedClass } from "./categories.js";
@@ -112,11 +114,11 @@ class Stated {
     called(): CallRule {
         const calls = this.calls;
         const accepts = this.accepts;
-        if (calls !== null && !calls.during && !calls.later) return new CallRule(true, false, null);
+        if (calls !== null && !calls.during && !calls.later) return new CallRule(true, false, false, null);
         const stated = calls !== null || accepts !== null;
-        if (calls === null || calls.foreign) return new CallRule(stated, true, "a function that is called on another thread is not supported yet");
+        if (calls === null || calls.foreign) return new CallRule(stated, calls !== null && calls.later, true, "a function that is called on another thread is not supported yet");
         const errors = accepts !== null && accepts.errors;
-        return new CallRule(true, calls.overlapping, errors ? null : "a function that must not fail is not supported yet");
+        return new CallRule(true, calls.later, calls.overlapping, errors ? null : "a function that must not fail is not supported yet");
     }
 }
 
@@ -231,10 +233,25 @@ function placed(item: Item, count: uint32, method: boolean): boolean {
         const row = item.at(position);
         const fact = row.fact;
         if (ofClass(fact) || (row.subject.same(subjectReceiver) && !method)) return false;
-        if (row.subject.same(subjectInput) ? row.position >= count : row.position !== 0) return false;
+        // How many places the result has is known when all headers are.
+        if (!row.subject.same(subjectResult) && (row.subject.same(subjectInput) ? row.position >= count : row.position !== 0)) return false;
         if (is<InputThread>(fact) && fact.position >= count) return false;
     }
     return true;
+}
+
+// The places of the result with a statement. Null if the work is refused.
+function placeRules(item: Item, reports: mut<Reports>, site: Span): List<PlaceRule> | null {
+    let rules = createList<PlaceRule>();
+    let known = new PairIndex();
+    for (let position: uint32 = 0; position < item.count(); position += 1) {
+        const row = item.at(position);
+        if (!row.subject.same(subjectResult) || known.insert(row.position, 0, 0) !== null) continue;
+        if (!reports.admitWork(chargeHeaders, item.count(), site)) return null;
+        const stated = new Stated(item, subjectResult, row.position);
+        appendRow(rules, new PlaceRule(row.position, stated.called()));
+    }
+    return move(rules);
 }
 
 // Null for a function and a constructor, and if the statements do not fit.
@@ -300,10 +317,11 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
         if (stated.numbers) unsupported = unsupported ?? "a list of allowed numbers is not supported yet";
         appendRow(rules, rule(input, move(stated)));
     }
-    if (!valid) return null;
+    const places = placeRules(item, reports, site);
+    if (!valid || places === null) return null;
     const condition = requires.condition;
     const effects = new OperationRule(whole.fails, ends, independent, is<Residual>(condition) ? condition.text : null, unsupported);
-    return new ExternalRules(item.id, item.place.start !== null, effects, move(receiver), move(rules));
+    return new ExternalRules(item.id, item.place.start !== null, effects, move(receiver), new InputRules(move(rules), move(places)));
 }
 
 // The contract of a declaration, or null with a finding.

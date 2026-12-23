@@ -52,6 +52,7 @@ If a name has overloads, each of them has a field of its own, with the types of 
 | `thread` | `"any"`, or `"program"` if it must stay on the thread of the program |
 | `requires` | What the caller has to make sure of: `"nothing"`, or `{ "text": "…" }`. See [below](#unsafe). |
 | `inputs` | A list with one object for each parameter |
+| `result` | A list with one object for each parameter of a function that it returns. See below. |
 
 `thread` and `requires` must always be there. `fails`, `ends` and `reenters` count as `true` if they are missing.
 
@@ -66,6 +67,19 @@ An object in `inputs` has only the fields that its parameter needs.
 | `calls` | a function, also one inside of the argument | When it calls the function: a list with some of `"during"`, `"later"`, `"repeated"`, `"foreign"` and `"overlapping"` |
 | `accepts` | a function, also one inside of the argument | What happens to an error of the function: `"native"` if the platform handles it, `"passes"` if it comes out of the external function, `"no"` if there must not be one |
 | `values` | a text or a truth value | The only values that are allowed. The argument is then one of them, written in the program. |
+
+If the external function returns a function, the parameters of that one are described in `result`. It is a list like `inputs`, and an object in it has only `calls` and `accepts`:
+
+```json
+{
+  "cors": {
+    "thread": "program", "requires": "nothing",
+    "result": [{}, {}, { "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }]
+  }
+}
+```
+
+This belongs to `cors(): (request: Request, response: Response, next: owned<() => void>) => void`. The parameters are counted in the order of the declaration, also if the result is a list or a union of functions, or if a function returns the next one. A type alias counts as if its type were written in its place. `later` needs an `owned` parameter. If the library can get a function where nothing is stated, `cors()` is `LINK10`.
 
 A field that is missing has the value that promises least: the function can fail, it keeps what it owns, and it replaces what it can change. The compiler compares the rules with the types. A function that keeps its argument, for example, must own it.
 

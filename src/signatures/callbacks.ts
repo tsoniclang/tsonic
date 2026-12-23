@@ -1,4 +1,4 @@
-// Which functions a library gets through an input of an operation, at any depth, and whether the contract permits them.
+// Which functions a library gets through an input or the result of an operation, at any depth, and whether the contract permits them.
 import { PairIndex } from "../base/pair-index.js";
 import { issueEXTERNAL02 } from "../diagnostics/codes.js";
 import { chargeHeaders } from "../diagnostics/dimensions.js";
@@ -7,18 +7,20 @@ import type { Reports } from "../diagnostics/reports.js";
 import type { DeclarationId } from "../names/declaration.js";
 import { parameters } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
-import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "../platform/list.js";
-import type { CallRule, ExternalRules, RulesId } from "../source/external.js";
+import type { CallRule, RulesId } from "../source/external.js";
 import { categoryHandle } from "../source/facts.js";
 import type { Span } from "../source/span.js";
+import { Routine } from "../syntax/declaration.js";
 import { kindApplication, kindCallable, kindInterface, kindMutex, kindNominal, kindSelf, kindUnion, kindVariable,
     kindWildcard } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import type { ResultMode } from "../types/origins.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { Headers } from "./completed.js";
-import { CallableHeader, ClassHeader, FieldHeader } from "./publication.js";
+import { resultPlaces } from "./places.js";
+import { CallableHeader, ClassHeader, FieldHeader, type Place } from "./publication.js";
 
 // Whether a value goes to the library or comes from it, and whether the one who has it can change it.
 class Way implements ImplicitlyCopyable {
@@ -68,7 +70,7 @@ class Owner {
     }
 }
 
-// The answer for one input.
+// The answer for one value.
 export class Callbacks {
     // The library can get a function.
     found: boolean;
@@ -109,13 +111,15 @@ export class Callbacks {
     }
 }
 
-// An external operation with the types of one use, and the place of that use.
-export class Use implements ImplicitlyCopyable {
-    readonly signature: TypeId;
+// A value that goes to the library, and where that is written.
+export class Value implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly access: ResultMode;
     readonly site: Span;
 
-    constructor(signature: TypeId, site: Span) {
-        this.signature = signature;
+    constructor(type: TypeId, access: ResultMode, site: Span) {
+        this.type = type;
+        this.access = access;
         this.site = site;
     }
 }
@@ -233,31 +237,41 @@ class Search {
         }
     }
 
-    // Starts at one input of the operation. False if the work is refused.
-    run(this: mut<Search>, headers: Headers, bindings: Bindings, use: Use, slot: uint32, reports: mut<Reports>): boolean {
-        const types = headers.types();
-        const type = types.parameterType(use.signature, slot);
-        const access = types.parameterAccess(use.signature, slot).local();
+    // Starts at a value that goes to the operation. False if the work is refused.
+    input(this: mut<Search>, headers: Headers, bindings: Bindings, value: Value, reports: mut<Reports>): boolean {
         appendRow(this.owners, new Owner(null));
-        this.place(0, type, true, access);
+        this.place(0, value.type, true, value.access);
+        return this.run(headers, bindings, value.site, reports);
+    }
+
+    // Starts at a part of the result that the text does not open.
+    rest(this: mut<Search>, headers: Headers, bindings: Bindings, part: Place, site: Span, reports: mut<Reports>): boolean {
+        appendRow(this.owners, new Owner(null));
+        this.add(0, part.type, new Way(part.given, part.given));
+        return this.run(headers, bindings, site, reports);
+    }
+
+    private run(this: mut<Search>, headers: Headers, bindings: Bindings, site: Span, reports: mut<Reports>): boolean {
         while (rowCount(this.pending) !== 0) {
             const part = popRow(this.pending);
-            if (!reports.admitWork(chargeHeaders, 1, use.site)) return false;
+            if (!reports.admitWork(chargeHeaders, 1, site)) return false;
             this.visit(headers, bindings, part);
         }
         return true;
     }
 }
 
-// Why the operation cannot get the functions that it can get with these types, or null.
-export function refusedCallback(bindings: Bindings, headers: Headers, rules: ExternalRules, use: Use, reports: mut<Reports>): string | null {
-    for (let slot: uint32 = 0; slot < rules.parameterCount(); slot += 1) {
-        let search = new Search();
-        if (!search.run(headers, bindings, use, slot, reports)) return null;
-        const reason = search.answer.refusal(rules.parameter(slot).calls);
-        if (reason !== null) return reason;
-    }
-    return null;
+// Why the operation cannot get the functions that it can get through an input with this type, or null.
+export function refusedInput(bindings: Bindings, headers: Headers, value: Value, rule: CallRule, reports: mut<Reports>): string | null {
+    let search = new Search();
+    return search.input(headers, bindings, value, reports) ? search.answer.refusal(rule) : null;
+}
+
+// The same for a part of the result that has no number.
+export function refusedRest(bindings: Bindings, headers: Headers, part: Place, site: Span, reports: mut<Reports>): string | null {
+    let search = new Search();
+    if (!search.rest(headers, bindings, part, site, reports) || !search.answer.found) return null;
+    return "its result can take a function through a type parameter, a class or an interface, and no place says how it is called";
 }
 
 // The input is a function itself, and does not only contain one.
@@ -269,47 +283,97 @@ function direct(types: Types, type: TypeId): boolean {
     return false;
 }
 
-// Whether what is stated about the functions of one input fits its type.
-function fits(types: Types, signature: TypeId, slot: uint32, rule: CallRule, answer: Callbacks): boolean {
+// Whether what is stated about the functions of one value fits its type.
+function fits(types: Types, value: Value, rule: CallRule, answer: Callbacks): boolean {
     if (!rule.stated) return true;
     if (!answer.found && !answer.open) return false;
-    if (!rule.overlapping || rule.refusal !== null || !types.parameterAccess(signature, slot).mutable()) return true;
-    return !direct(types, types.parameterType(signature, slot));
+    if (!rule.overlapping || rule.refusal !== null || !value.access.mutable()) return true;
+    return !direct(types, value.type);
 }
 
-// The first reason, or null if the operation can be used. A statement that does not fit is a finding.
-function check(bindings: Bindings, headers: Headers, declaration: DeclarationId, contract: RulesId, reports: mut<Reports>): string | null {
-    const syntax = bindings.syntax();
-    const node = bindings.definition(declaration);
-    const header = headers.at(declaration);
-    const list = parameters(syntax, node);
-    if (list === null || !is<CallableHeader>(header)) throw new Error("Expected external routine");
-    const rules = headers.rules(contract);
-    const use = new Use(header.signature, syntax.span(node));
-    let reason: string | null = null;
-    for (let slot: uint32 = 0; slot < rules.parameterCount(); slot += 1) {
-        let search = new Search();
-        if (!search.run(headers, bindings, use, slot, reports)) return null;
-        const rule = rules.parameter(slot).calls;
-        if (!fits(headers.types(), use.signature, slot, rule, search.answer)) {
-            const parameter = syntax.child(node, list.first + slot);
-            if (!reports.report(Finding.plain(issueEXTERNAL02, syntax.span(parameter), use.site))) return null;
-        }
-        reason = reason ?? search.answer.refusal(rule);
+// The declaration that is checked. The first reason stands for the whole operation.
+class Check {
+    private readonly site: Span;
+    private readonly contract: RulesId;
+    reason: string | null;
+
+    constructor(site: Span, contract: RulesId) {
+        this.site = site;
+        this.contract = contract;
+        this.reason = null;
     }
-    return reason;
+
+    // One value that the operation gets. False if the work is refused or no finding is taken any more.
+    private value(this: mut<Check>, bindings: Bindings, headers: Headers, value: Value, rule: CallRule, reports: mut<Reports>): boolean {
+        let search = new Search();
+        if (!search.input(headers, bindings, value, reports)) return false;
+        if (!fits(headers.types(), value, rule, search.answer)
+            && !reports.report(Finding.plain(issueEXTERNAL02, value.site, this.site))) return false;
+        this.reason = this.reason ?? search.answer.refusal(rule);
+        return true;
+    }
+
+    inputs(this: mut<Check>, bindings: Bindings, headers: Headers, declaration: DeclarationId, signature: TypeId,
+        reports: mut<Reports>): boolean {
+        const syntax = bindings.syntax();
+        const node = bindings.definition(declaration);
+        const list = parameters(syntax, node);
+        if (list === null) throw new Error("Expected external routine");
+        const types = headers.types();
+        const rules = headers.rules(this.contract);
+        for (let slot: uint32 = 0; slot < rules.parameterCount(); slot += 1) {
+            const site = syntax.span(syntax.child(node, list.first + slot));
+            const value = new Value(types.parameterType(signature, slot), types.parameterAccess(signature, slot).local(), site);
+            if (!this.value(bindings, headers, value, rules.parameter(slot).calls, reports)) return false;
+        }
+        return true;
+    }
+
+    // The statements belong to places that exist, and only an owned function can be called later.
+    result(this: mut<Check>, bindings: Bindings, headers: Headers, site: Span, reports: mut<Reports>): boolean {
+        const rules = headers.rules(this.contract);
+        let numbered: uint32 = 0;
+        for (let index: uint32 = 0; index < headers.placeCount(this.contract); index += 1) {
+            const place = headers.place(this.contract, index);
+            const number = place.number;
+            if (number === null) {
+                this.reason = this.reason ?? refusedRest(bindings, headers, place, this.site, reports);
+                if (reports.stopped()) return false;
+                continue;
+            }
+            numbered += 1;
+            const rule = rules.inputs.place(number);
+            if (rule.stated && rule.later && !place.access.value()
+                && !reports.report(Finding.plain(issueEXTERNAL02, site, this.site))) return false;
+            if (!this.value(bindings, headers, new Value(place.type, place.access, site), rule, reports)) return false;
+        }
+        for (let index: uint32 = 0; index < rules.inputs.placeCount(); index += 1) {
+            if (rules.inputs.placeAt(index).number < numbered) continue;
+            return reports.report(Finding.plain(issueEXTERNAL02, site, this.site));
+        }
+        return true;
+    }
 }
 
 // Every declaration without a body, once all classes have their fields. False if the work is refused.
 export function checkCallbacks(bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
+    const syntax = bindings.syntax();
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);
         const header = headers.at(id);
-        const slot = is<CallableHeader>(header) ? header.external : null;
-        if (slot === null) continue;
-        const reason = check(bindings, headers, id, slot, reports);
-        if (reports.stopped()) return false;
-        if (reason !== null && headers.rules(slot).effects.unsupported === null) headers.refuse(slot, reason);
+        const contract = is<CallableHeader>(header) ? header.external : null;
+        if (contract === null || !is<CallableHeader>(header)) continue;
+        const places = resultPlaces(bindings, headers, id, header.signature, reports);
+        if (places === null) return false;
+        headers.split(contract, move(places));
+        const node = bindings.definition(id);
+        const form = syntax.production(node);
+        const result = is<Routine>(form) ? form.result.of(node) : node;
+        let check = new Check(syntax.span(node), contract);
+        if (!check.inputs(bindings, headers, id, header.signature, reports)
+            || !check.result(bindings, headers, syntax.span(result), reports)) return false;
+        const reason = check.reason;
+        if (reason !== null && headers.rules(contract).effects.unsupported === null) headers.refuse(contract, reason);
     }
     return true;
 }

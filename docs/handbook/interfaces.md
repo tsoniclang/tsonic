@@ -169,7 +169,7 @@ A class can implement several interfaces: `implements Shape, Source<int32>`. A b
 
 `Indexed<T>` is an interface of the language, for everything that has elements with a number.
 
-```ts
+```ts sketch
 interface Indexed<T> {
     count(): uint32;
     at(position: uint32): borrow<T, this>;
