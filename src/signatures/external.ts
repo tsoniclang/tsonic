@@ -15,6 +15,7 @@ import type { Item } from "../source/items.js";
 import { parameters } from "../names/inputs.js";
 import type { NodeId } from "../syntax/node.js";
 import { refusedClass } from "./categories.js";
+import { Supply } from "./supply.js";
 import { type Kind, kindApplication, kindBoolean, kindCallable, kindInt16, kindInt32, kindInt64, kindInt8, kindNever, kindString,
     kindUnion, kindVariable } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
@@ -315,6 +316,12 @@ export function contractOf(bindings: Bindings, head: ExternalHead, types: Types,
         appendRow(rules, rule(types, input, move(stated)));
     }
     if (!valid) return null;
+    const supplied = new Supply(signature, head.receiver, site).complete(types, reports);
+    if (supplied === null) return null;
+    if (!supplied) {
+        reports.report(Finding.plain(issueEXTERNAL02, site, null));
+        return null;
+    }
     const condition = requires.condition;
     const effects = new OperationRule(whole.fails, ends, independent, is<Residual>(condition) ? condition.text : null, unsupported);
     return new ExternalRules(item.id, item.place.start !== null, effects, move(receiver), move(rules));

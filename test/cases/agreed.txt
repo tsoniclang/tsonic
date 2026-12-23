@@ -3061,9 +3061,13 @@ modules/aliases:cycles-missing-names-rejected-bodies-2
 modules/aliases:cycles-missing-names-rejected-bodies-3
 modules/aliases:cycles-missing-names-rejected-bodies-4
 modules/aliases:forward-alias-references-retain-each
+modules/applied-externals:a-field-from-a-loan-in-an-owned-input
 modules/applied-externals:a-function-or-null
 modules/applied-externals:a-list
+modules/applied-externals:a-loan-for-change-becomes-one-for-reading
+modules/applied-externals:a-loan-for-reading-becomes-none-for-change
 modules/applied-externals:a-loan-in-a-list-that-no-input-gives
+modules/applied-externals:a-loan-in-an-owned-input
 modules/applied-externals:a-loan-is-kept
 modules/applied-externals:a-loan-is-not-kept
 modules/applied-externals:a-loan-that-no-input-gives
@@ -3073,6 +3077,9 @@ modules/applied-externals:a-result-that-can-come
 modules/applied-externals:a-result-that-never-comes
 modules/applied-externals:a-value-through-an-arrow
 modules/applied-externals:an-inferred-application
+modules/applied-externals:an-input-for-reading-gives-a-loan-for-reading
+modules/applied-externals:an-input-for-reading-gives-no-loan-for-change
+modules/applied-externals:an-owned-input-without-a-loan
 modules/applied-externals:an-unsupported-class
 modules/applied-externals:an-unsupported-class-inside
 modules/applied-externals:an-unsupported-class-that-the-signature-does-not-show
@@ -3084,6 +3091,7 @@ modules/applied-externals:generic-a-function-that-is-never-called
 modules/applied-externals:generic-a-loan-that-no-input-gives
 modules/applied-externals:generic-a-result-although-it-is-stated-never-to-end
 modules/applied-externals:generic-accepted
+modules/applied-externals:generic-an-input-for-reading-gives-no-loan-for-change
 modules/applied-externals:generic-an-unsupported-class
 modules/applied-externals:generic-in-a-method-of-a-generic-class
 modules/applied-externals:generic-in-an-arrow

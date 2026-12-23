@@ -11,7 +11,7 @@ import type { Headers } from "../signatures/completed.js";
 import { FieldHeader } from "../signatures/publication.js";
 import type { Span } from "../source/span.js";
 import { kindCallable, kindInterface, kindNominal, kindUnion, hasElements } from "../types/domains.js";
-import { expandOrigins } from "../types/origin-projection.js";
+import { expandOrigins, selectsLoan } from "../types/origin-projection.js";
 import type { LoanPath, ResultBinding } from "../types/origins.js";
 import { PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
 import type { Layouts } from "./layouts.js";
@@ -88,15 +88,7 @@ class Positions {
     }
 
     selects(position: uint32, binding: ResultBinding, row: uint32): boolean {
-        const item = binding.at(row);
-        const depth = item.inputDepth;
-        if (depth === null) return true;
-        const start = item.fieldCount() - depth;
-        const path = rowAt(this.paths, position);
-        for (let i: uint32 = 0; i < depth && i < path.fields.count(); i += 1) {
-            if (!path.fields.at(i).same(binding.field(row, start + i))) return false;
-        }
-        return true;
+        return selectsLoan(rowAt(this.paths, position), binding, row);
     }
 }
 
