@@ -194,13 +194,12 @@ export class Layouts {
     markReader(this: mut<Layouts>, type: TypeId): void { this.reads.mark(type); }
 
     include(this: mut<Layouts>, headers: Headers, type: TypeId): void {
-        const kind = headers.types().kind(type);
+        if (this.positions.lookup(type.position, 0) !== null) return;
         const release = this.answers.of(headers, this.bindings, type);
         if (release.same(releaseFails)) this.unreliable.insert(type.position, 0, 0);
         else if (release.same(releaseOpen)) this.open.insert(type.position, 0, 0);
-        if (!laidOut(kind)) return;
-        const next = this.order.count();
-        if (this.positions.insert(type.position, 0, next) !== null) return;
+        if (!laidOut(headers.types().kind(type))) return;
+        this.positions.insert(type.position, 0, this.order.count());
         this.order.append(type);
         appendRow(this.parents, new IdList<TypeRow>());
         appendRow(this.obliged, new IdList<TypeRow>());
