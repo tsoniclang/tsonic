@@ -355,6 +355,38 @@
           "limited": { "dimension": "diagnostics", "used": 1, "requested": "1" }
         }
       ]
+    },
+    {
+      "rule": "an exported external operation is not an entry of the library",
+      "cases": [
+        {
+          "name": "external-operation-beside-function",
+          "modules": [
+            {
+              "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts",
+              "text": [
+                "export declare function read(x: boolean): boolean;",
+                "export function twice(x: boolean): boolean { return read(read(x)); }"
+              ],
+              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 0, "independent": true, "parameters": [{}] }] }
+            }
+          ],
+          "library": true,
+          "accepted": ["twice"]
+        },
+        {
+          "name": "only-external-operations",
+          "modules": [
+            {
+              "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts",
+              "text": "export declare function read(x: boolean): boolean;",
+              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 0, "independent": true, "parameters": [{}] }] }
+            }
+          ],
+          "library": true,
+          "accepted": []
+        }
+      ]
     }
   ]
 }

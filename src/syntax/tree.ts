@@ -3,7 +3,7 @@ import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Activity } from "../diagnostics/dimensions.js";
 import type { Location, SourceIndex } from "../diagnostics/location.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { is, Error, invalidRange, isUint32, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { is, Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
 import type { ExternalRules } from "../source/external.js";
 import type { Span } from "../source/span.js";
@@ -50,7 +50,7 @@ export class Syntax implements SourceIndex {
         for (let position: uint32 = 0; position < count; position += 1) {
             const start = rowAt(this.files, position).start;
             const file: borrow<ParsedFile> = rowAt(this.files, position).parsed;
-            const items = file.rows.at(0).childCount;
+            const items = file.rows.childCount(0);
             for (let index: uint32 = 0; index < items; index += 1) {
                 const local = file.rows.offsets.at(index);
                 const data = file.rows.production(local);
@@ -58,7 +58,7 @@ export class Syntax implements SourceIndex {
                 const owner = this.definitions.count();
                 this.definitions.append(start + local);
                 this.parents.append(0);
-                const end = start + local + file.rows.at(local).width;
+                const end = start + local + file.rows.width(local);
                 if (is<Contract>(data)) {
                     const root = new Id<Node>(start + local);
                     for (let slot: uint32 = 0; slot < data.members.count; slot += 1) {
@@ -121,25 +121,29 @@ export class Syntax implements SourceIndex {
         throw new Error("Unreached source");
     }
 
-    private row(node: NodeId): Node {
-        const file = this.fileOf(node);
-        return file.parsed.rows.at(node.position - file.start);
-    }
-
     production(node: NodeId): Production {
         const file = this.fileOf(node);
         return file.parsed.rows.production(node.position - file.start);
     }
 
-    span(node: NodeId): Span { return this.row(node).span; }
-    subtreeEnd(node: NodeId): uint32 { return node.position + this.row(node).width; }
-    childCount(node: NodeId): uint32 { return this.row(node).childCount; }
+    span(node: NodeId): Span {
+        const file = this.fileOf(node);
+        return file.parsed.rows.span(node.position - file.start);
+    }
+
+    subtreeEnd(node: NodeId): uint32 {
+        const file = this.fileOf(node);
+        return node.position + file.parsed.rows.width(node.position - file.start);
+    }
+
+    childCount(node: NodeId): uint32 {
+        const file = this.fileOf(node);
+        return file.parsed.rows.childCount(node.position - file.start);
+    }
 
     child(node: NodeId, position: uint32): NodeId {
         const file = this.fileOf(node);
-        const row = file.parsed.rows.at(node.position - file.start);
-        if (!isUint32(position) || position >= row.childCount) invalidRange("Invalid child position");
-        return new Id<Node>(node.position + file.parsed.rows.offsets.at(row.firstChild + position));
+        return new Id<Node>(file.start + file.parsed.rows.child(node.position - file.start, position));
     }
 
     nameId(node: NodeId, identifier: Identifier): NameId {

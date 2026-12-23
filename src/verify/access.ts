@@ -202,15 +202,19 @@ export class Ledger {
     }
 
     // The slots of the scope end. That breaks the loans of them outside of it, except those in the cells of `kept`.
+    // What was made through the loan in a temporary refers to something else and stays.
     part(this: mut<Ledger>, held: mut<Lending>, scope: ScopeId, kept: SetId<Region>): void {
         const count = rowAt(this.outer, scope.position).count();
         for (let position: uint32 = 0; position < count; position += 1) {
             const pair = rowAt(this.outer, scope.position).at(position);
             const cell = new Id<Region>(this.pairs.rightAt(pair));
             if (this.supports.cells.contains(kept, cell)) continue;
-            const region = this.storage.slot(new Id<Slot>(this.pairs.leftAt(pair)));
+            const id = new Id<Slot>(this.pairs.leftAt(pair));
+            const slot = this.body.rows.slots.at(id);
+            const region = this.storage.slot(id);
             const at = new Reached(region, kept);
-            this.test(held, cell, at, true, true);
+            const whole = slot.content.owned() || slot.name !== null;
+            this.test(held, cell, at, true, whole);
         }
         this.work += count;
     }

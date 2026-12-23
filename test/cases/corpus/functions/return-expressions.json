@@ -427,6 +427,301 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "a return whose value ends the path returns nothing",
+      "cases": [
+        {
+          "name": "never-call",
+          "source": [
+            "import { type int32 } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function g(a: int32): int32 { if (a === 1) return no(a); return a; }",
+            "export function f(): int32 { return g(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 2 }]
+        },
+        {
+          "name": "never-call-caught",
+          "source": [
+            "import { type int32 } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function g(a: int32): int32 { try { return no(a); } catch (e) { return 7; } }",
+            "export function f(): int32 { return g(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 7 }]
+        },
+        {
+          "name": "never-call-in-finalizer",
+          "source": [
+            "import { type int32 } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function g(a: int32): int32 { try { try { return 1; } finally { if (a === 2) return no(a); } } catch (e) { return 8; } }",
+            "export function f(): int32 { return g(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 8 }]
+        },
+        {
+          "name": "choice-of-two-never-calls",
+          "source": [
+            "import { type int32 } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function g(a: int32): int32 { if (a === 1) return a === 1 ? no(1) : no(2); return a; }",
+            "export function f(): int32 { return g(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 2 }]
+        },
+        {
+          "name": "choice-with-one-never-call",
+          "source": [
+            "import { type int32 } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function g(a: int32): int32 { return a === 1 ? no(1) : a; }",
+            "export function f(): int32 { return g(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 2 }]
+        },
+        {
+          "name": "never-call-in-arrow",
+          "source": [
+            "import { type int32 } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function run(h: (x: int32) => int32): int32 { try { return h(1); } catch (e) { return 6; } }",
+            "function g(a: int32): int32 { return run((x: int32): int32 => no(x)); }",
+            "export function f(): int32 { return g(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 6 }]
+        },
+        {
+          "name": "never-call-in-never-function",
+          "source": [
+            "import { type int32 } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function twice(n: int32): never { return no(n); }",
+            "function g(a: int32): int32 { try { twice(a); } catch (e) { return 5; } }",
+            "export function f(): int32 { return g(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 5 }]
+        },
+        {
+          "name": "never-call-that-takes-an-owner",
+          "source": [
+            "import { type int32, type owned, move } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function stop(x: owned<A>): never { throw new Error(\"no\"); }",
+            "function g(a: int32): A { const x = new A(a); if (a === 1) return stop(move(x)); return new A(3); }",
+            "export function f(): int32 { return g(2).n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 3 }]
+        },
+        {
+          "name": "never-call-as-argument",
+          "source": [
+            "import { type int32 } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function h(a: int32): int32 { return a; }",
+            "function g(a: int32): int32 { if (a === 1) return h(no(1)); return a; }",
+            "export function f(): int32 { return g(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 2 }]
+        },
+        {
+          "name": "never-call-as-operand",
+          "source": [
+            "import { type int32 } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function g(a: int32): int32 { if (a === 1) return 1 + no(1); return a; }",
+            "export function f(): int32 { return g(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 2 }]
+        },
+        {
+          "name": "never-call-as-read-argument",
+          "source": [
+            "import { type int32 } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function h(a: A): int32 { return a.n; }",
+            "function g(a: int32): int32 { if (a === 1) return h(no(1)); return a; }",
+            "export function f(): int32 { return g(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 2 }]
+        },
+        {
+          "name": "never-call-inside-void-call",
+          "source": [
+            "import { type int32 } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function h(a: int32): int32 { return a; }",
+            "function v(a: int32): void { }",
+            "function w(a: int32): void { if (a === 1) return v(no(1)); return v(a); }",
+            "function g(a: int32): int32 { w(a); return a; }",
+            "export function f(): int32 { return g(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 2 }]
+        },
+        {
+          "name": "never-call-in-construction",
+          "source": [
+            "import { type int32, type owned, move } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function h(a: int32): int32 { return a; }",
+            "class B { readonly a: A; constructor(a: owned<A>) { this.a = move(a); } }",
+            "function k(a: int32): B { if (a === 1) return new B(new A(no(1))); return new B(new A(a)); }",
+            "function g(a: int32): int32 { return k(a).a.n; }",
+            "export function f(): int32 { return g(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 2 }]
+        },
+        {
+          "name": "never-call-with-nullable-result",
+          "source": [
+            "import { type int32 } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function h(a: int32): int32 { return a; }",
+            "function k(a: int32): int32 | null { if (a === 1) return h(no(1)); return a; }",
+            "function g(a: int32): int32 { return k(a) ?? 0; }",
+            "export function f(): int32 { return g(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 2 }]
+        },
+        {
+          "name": "ended-call-in-one-arm",
+          "source": [
+            "import { type int32 } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function h(a: int32): int32 { return a; }",
+            "function g(a: int32): int32 { return a === 1 ? h(no(1)) : a; }",
+            "export function f(): int32 { return g(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 2 }]
+        },
+        {
+          "name": "only-return-is-ended",
+          "source": [
+            "import { type int32 } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function h(a: int32): int32 { return a; }",
+            "function k(a: int32): int32 { return h(no(a)); }",
+            "function g(a: int32): int32 { try { return k(a); } catch (e) { return 9; } }",
+            "export function f(): int32 { return g(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 9 }]
+        },
+        {
+          "name": "never-call-after-short-circuit",
+          "source": [
+            "import { type int32 } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function h(a: int32): int32 { return a; }",
+            "function k(a: int32): boolean { return a === 1 && no(1); }",
+            "function g(a: int32): int32 { return k(a) ? 1 : a; }",
+            "export function f(): int32 { return g(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 2 }]
+        },
+        {
+          "name": "ended-return-in-loop",
+          "source": [
+            "import { type int32 } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function h(a: int32): int32 { return a; }",
+            "function g(a: int32): int32 { for (;;) { if (a === 1) return h(no(1)); return a; } }",
+            "export function f(): int32 { return g(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 2 }]
+        }
+      ]
+    },
+    {
+      "rule": "a return whose value never exists needs no loan",
+      "cases": [
+        {
+          "name": "never-call-with-loan-result",
+          "source": [
+            "import { type int32, type borrow } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function g(a: A): borrow<A, a> { if (a.n === 1) return no(a.n); return a; }",
+            "export function f(): int32 { return g(new A(4)).n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 4 }]
+        }
+      ]
     }
   ]
 }

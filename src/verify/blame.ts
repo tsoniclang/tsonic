@@ -3,10 +3,11 @@ import { Uint32Vector } from "../base/uint32-vector.js";
 import { type Edge, wayCompleted } from "../core/edge.js";
 import type { OperationId } from "../core/operation.js";
 import type { SlotId, Slot } from "../core/slot.js";
+import { Write } from "../core/transfer.js";
 import { issueACCESS03, issueLOAN02, issueSUSPEND03 } from "../diagnostics/codes.js";
 import type { DiagnosticCode } from "../diagnostics/detail.js";
 import type { Region, RegionId } from "../flow/regions.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { is, type mut, type uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
 import type { Ledger, Lending } from "./access.js";
 import { Journal, Misuse } from "./journal.js";
@@ -16,6 +17,12 @@ import { Endings, Search, Window } from "./uses.js";
 
 export function spanOf(ledger: Ledger, operation: OperationId): Span {
     return ledger.evidence.place(ledger.body.rows.operations.at(operation).origin);
+}
+
+// The operation that needs a broken loan. An assignment is one as a whole. After a suspension the place counts.
+function usedAt(ledger: Ledger, operation: OperationId, code: DiagnosticCode): Span {
+    const row = ledger.body.rows.operations.at(operation);
+    return is<Write>(row.operation) && code.name === issueLOAN02.name ? ledger.evidence.span(row.origin) : ledger.evidence.place(row.origin);
 }
 
 function named(ledger: Ledger, slot: SlotId): boolean { return ledger.body.rows.slots.at(slot).name !== null; }
@@ -81,13 +88,14 @@ export class Blame {
         const cause = this.search.cause(ledger, held, this.endings, cell, new Window(since, operation));
         if (cause === null) return true;
         const root = ledger.rootOf(cause);
-        const site = since === null ? spanOf(ledger, operation) : filledAt(ledger, slot, spanOf(ledger, operation));
+        const place = spanOf(ledger, operation);
         if (named(ledger, root)) {
             const code = lateCode(ledger, held, cause);
+            const site = since === null ? usedAt(ledger, operation, code) : filledAt(ledger, slot, place);
             this.add(new Misuse(code, site, declared(ledger, root, site)));
             return false;
         }
-        const related = filledAt(ledger, slot, site);
+        const related = filledAt(ledger, slot, place);
         this.overlapping(ledger, held, cell, cause, related);
         const support = ledger.supportOf(held, cause);
         const whole = ledger.supports.whole(support);

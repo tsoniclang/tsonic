@@ -120,6 +120,7 @@ Two returns with one slot are never alive together. A `return` leaves the finali
 
 - In a constructor every return names the slot of the object under construction, also inside of a finalizer.
 - If the result is `void` or `never`, a return names null.
+- If the path ends in the value of a return, as in `return stop(x)` and `return 1 + stop(x)`, there is no `Leave`, and the return needs no slot.
 
 ## 5. Effects
 
