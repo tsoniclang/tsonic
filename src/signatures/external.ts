@@ -5,7 +5,7 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowCount } from "../platform/list.js";
-import { ExternalRules, OperationRule, ParameterRule } from "../source/external.js";
+import { ExternalRules, OperationRule, ParameterRule, Passing } from "../source/external.js";
 import { AboveMinimum, Accepts, AllowedNumber, AllowedText, AllowedTruth, type AllowedValue, AnyThread, Calls, Ends, Escapes,
     Fails, InputThread, Keeps, ofClass, ProgramThread, Requires, Residual, type Statement, type Subject, subjectInput, subjectReceiver, subjectWhole, Writes, writesNothing,
     writesWhole } from "../source/facts.js";
@@ -237,7 +237,7 @@ function rule(types: Types, input: Input, stated: owned<Stated>): ParameterRule 
     const empty = createList<AllowedValue>();
     const values = move(stated.values);
     stated.values = move(empty);
-    return new ParameterRule(new Writes(first, second), retained, condition, called, every ? null : move(values));
+    return new ParameterRule(new Writes(first, second), new Passing(retained, input.plain), condition, called, every ? null : move(values));
 }
 
 // Statements about the whole or about inputs that this operation does not have.
@@ -257,7 +257,7 @@ function receiverRule(head: ExternalHead, types: Types, item: Item, fails: boole
     if (head.receiver === null) return null;
     const input = new Input(head.signature, null, head.receiver, fails, copied);
     let stated = new Stated(item, subjectReceiver, 0);
-    return !agrees(types, input, stated) || (copied && returned(types, input)) ? null : rule(types, input, move(stated));
+    return agrees(types, input, stated) ? rule(types, input, move(stated)) : null;
 }
 
 // Null if the declaration has no statements, or if they do not fit. The finding says where.
@@ -294,7 +294,6 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
         : refusedClass(bindings, types, used, reports, site);
     if (reports.stopped()) return null;
     let valid = true;
-    // A copy of a handle or a value has nothing that could be lent.
     const copied = head.owner !== null && supportsCopy(types, head.owner, implicitCopy, reports, site);
     const receiver = receiverRule(head, types, item, whole.fails, copied);
     if (receiver === null && head.receiver !== null) {
@@ -326,7 +325,8 @@ export function contractOf(bindings: Bindings, head: ExternalHead, types: Types,
     const rules = statedOf(bindings, head, types, reports);
     if (rules === null) return null;
     const site = bindings.syntax().span(head.node);
-    const supplied = new Supply(head.signature, head.receiver, site).complete(types, reports);
+    const lender = rules.receiver === null || rules.receiver.plain ? null : head.receiver;
+    const supplied = new Supply(head.signature, lender, site).complete(types, reports);
     if (supplied === null) return null;
     if (supplied) return move(rules);
     reports.report(Finding.plain(issueEXTERNAL02, site, null));

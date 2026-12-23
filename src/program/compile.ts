@@ -95,10 +95,11 @@ function build(bindings: Bindings, tasks: mut<HeaderTasks>, roots: Roots, rows: 
 
 function name(bindings: Bindings, id: DeclarationId, rows: mut<ProgramRows>): void {
     const syntax = bindings.syntax();
-    if (!syntax.outlined(bindings.definition(id))) rows.addName(id, spelling(syntax, bindings.nameNode(id)));
+    rows.addName(id, spelling(syntax, bindings.nameNode(id)));
 }
 
-// The name of everything that a closed type names, also if nothing has a value of that type.
+// The name of everything that a closed type names, also if nothing has a value of that type, as with the types of a file for
+// all targets that is not in force.
 function names(bindings: Bindings, types: Types, rows: mut<ProgramRows>): void {
     for (let position: uint32 = 0; position < types.count(); position += 1) {
         const row = types.at(new Id<TypeRow>(position));

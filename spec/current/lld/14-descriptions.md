@@ -364,6 +364,24 @@ The facts are shortened to what is special.
 | `make<never>()` with `ends: true`, `make<int32>()` with `ends: false` | LINK10: the statement does not agree with the result. Without the statement, and with the other one, each is accepted. |
 | `wrap<T>(): T { return make<T>(); }`, used as `wrap<View>()` | LINK10 at `make<T>()`, requested by `wrap<View>()` |
 
+**Results that can hold a loan.** A result that is a function or a type parameter can hold what an input lends, and the text says which input: by the rules of the language for the one input that is possible, or with `origins<…>` if there are several. `escapes` has to be `"result"` for exactly these inputs. It is a second statement of the same thing and never makes the text mean less, because everybody who reads the declaration relies on its text.
+
+| Text | Statements | Meaning for the program |
+| --- | --- | --- |
+| `later(call: owned<() => void>): () => string` | `escapes: "result"` for `call` | the result lives as long as what `call` has captured by loan. If `call` is kept, it holds no loan, so nothing is restricted. |
+| `pair(a: owned<() => void>, b: owned<() => void>): origins<() => string, a \| b>` | `"result"` for both | the same for both. Without `origins` the text is ORIGIN01. |
+| `log(name: string): () => string` | `"result"` for `name` | the result does not outlive the variable that is given. A constant text is no limit. |
+| `S.get<T>(): T` of a handle | `"result"` for the receiver | with `int32`, a text or a handle for `T` the result holds nothing. With a type that would hold a loan the application is LINK10, because a handle is copied and lends nothing. |
+| `S.reader(): () => string` of a handle | `"result"` for the receiver | the result does not outlive the variable with the handle |
+
+**Known limit.** A function that comes back is bound to an input also if the library keeps nothing of it. The text has no form that says otherwise, and `escapes: "no"` is refused (EXTERNAL02) and does not release it. So these three are refused, with `log(name: string): () => string` and a handle with `reader(): () => string`:
+
+    function named(a: string): () => string { const b = a.trim(); return log(b); }      // ORIGIN02: a local text
+    function reader(): () => string { const s = open(); return s.reader(); }             // ORIGIN02: a local handle
+    const read = open().reader(); read();                                                // LOAN02: a handle that nothing keeps
+
+The third one is right if the handle has a variable. A signature that says "no input", for functions with and without a body, would be a change of the language and is not decided.
+
 **Classes.** A class of a library takes the way of every class, and what has no body takes the way of every external operation. No stage has a second way for it.
 
 1. *Text.* `declareType` gives the head, `declareMember` the members. `project/descriptions` writes `head { members }`. A member has its own `Item`, and its place is the beginning of its text, as for a function.
@@ -375,7 +393,7 @@ The facts are shortened to what is special.
 7. *Use.* `new C(…)` without a body is a `Call` of the external operation and no construction in core. `x.m(…)` is a `Call` with the receiver as first input. Both ask the one contract, also for a condition and for what is not supported yet.
 8. *Storage.* A handle is one opaque value: no fields, copied without a hook, no release, `===` only with `identity`. `ClassLayout` names the category, so a target knows that the form is its own. A value has the fields of its text, and each has to be a number, a text, a truth value, a handle or such a value.
 
-The statements about the receiver have the subject `"receiver"`. It needs `escapes` if it is lent: if it is `mut`, or if the class is not copied implicitly. No method of a handle or a value gives out a loan of its receiver.
+The statements about the receiver have the subject `"receiver"`. It needs `escapes` if it is lent: if it is `mut`, or if the class is not copied implicitly. If its result is a function or a type parameter that can come from the receiver, `escapes` is `"result"` as for every input. A method of a handle or a value with a loan of its receiver as result, such as `name(): borrow<string>`, is EXTERNAL02.
 
 At first `owner` and `view`, type parameters of a class and interfaces in its head are not supported yet. The class is then known, and every operation that has it as receiver, input, result or type argument of one of these is LINK10 with this reason. So no program can have a value of it.
 
