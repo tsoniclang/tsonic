@@ -272,7 +272,8 @@ export class Loans {
 
     count(type: TypeId): uint32 {
         const row = this.lookup.lookup(type.position, 0);
-        return row === null || row === 0 ? 0 : rowAt(this.stored, row - 1).count();
+        if (row === null) throw new Error("Nobody has asked which loans the type has");
+        return row === 0 ? 0 : rowAt(this.stored, row - 1).count();
     }
 
     at(type: TypeId): borrow<Positions, this> {

@@ -167,9 +167,13 @@ export function landings(storage: mut<Storage>, supports: mut<Supports>, held: L
         return move(result);
     }
     const first = storage.around(entry.region);
-    let search = new Search(new Reached(first, entry.way), type, entry.access.changes);
     // Without loans in the value it does not matter which one it is.
-    const deep = storage.evidence.loanCount(type) !== 0;
+    if (storage.evidence.loanCount(type) === 0) {
+        const region = storage.inner(first, type);
+        appendRow(result, new Reached(region, entry.way));
+        return move(result);
+    }
+    let search = new Search(new Reached(first, entry.way), type, entry.access.changes);
     for (let position: uint32 = 0; position < rowCount(search.rows); position += 1) {
         const row: Reached = rowAt(search.rows, position);
         const whole = storage.typeOf(row.region);
@@ -177,7 +181,7 @@ export function landings(storage: mut<Storage>, supports: mut<Supports>, held: L
             const region = storage.inner(row.region, type);
             appendRow(result, new Reached(region, row.way));
         }
-        if (deep) search.follow(storage, supports, held, row);
+        search.follow(storage, supports, held, row);
     }
     if (rowCount(result) === 0) {
         // No type on the way has such a place, so the whole region stands for it.
