@@ -215,3 +215,16 @@ test("a function can live across a suspension if nothing that it calls is tied t
     const passed = { slots: [input(callable), temporary(task)], operations: [call([], 1), wait(1)] };
     assert.deepEqual(group([{ id: 0, body: passed, role: "suspend" }]), ["SEND01 1 s0"]);
 });
+
+test("a thousand suspensions with a thousand locals keep only what is used later", () => {
+    const body = size => ({
+        slots: [...count(2 * size, i => i < size ? local(int) : temporary(int)), ...count(size + 5, () => temporary(int))],
+        operations: [...count(size, i => [set(size + i), write(i, size + i)]).flat(), ...count(size, i => [set(2 * size + i), give(2 * size + i)]).flat(),
+            ...count(5, i => copy(3 * size + i, [i * 7]))],
+    });
+    const answer = accepted(body(1000));
+    for (const suspension of [2001, 3001, 3999]) assert.deepEqual(live(answer, suspension), ["0", "14", "21", "28", "7"]);
+    // Each suspension looks at every slot that holds something.
+    const enough = (size, work) => client.accepted(client.check(build(client, types, body(size)), effects, types, "suspend", work, text));
+    assert.deepEqual([enough(250, 135_000), enough(1000, 2_100_000), enough(1000, 1_000_000)], [true, true, false]);
+});
