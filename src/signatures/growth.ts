@@ -47,6 +47,19 @@ class Edge implements ImplicitlyCopyable {
     }
 }
 
+// One way through an argument: to which parameter it leads, and whether everything on it is below something that is no union.
+class Step implements ImplicitlyCopyable {
+    readonly to: uint32;
+    readonly grows: boolean;
+    readonly reason: Reason;
+
+    constructor(to: uint32, grows: boolean, reason: Reason) {
+        this.to = to;
+        this.grows = grows;
+        this.reason = reason;
+    }
+}
+
 function partCount(types: Types, type: TypeId): uint32 {
     const kind = types.kind(type);
     if (kind.same(kindCallable)) return types.parameterCount(type) + 1;
@@ -78,23 +91,37 @@ class Growth {
         return this.numbers.insert(declaration.position, position, next) ?? next;
     }
 
-    // All type parameters in the argument lead to the parameter that it stands for.
+    // All type parameters in the argument lead to the parameter that it stands for. A union does not make it larger: it has each
+    // member once, so `T | null` in the place of `T` gives `T | null` again.
     private argument(this: mut<Growth>, types: Types, argument: TypeId, to: uint32, reason: Reason, reports: mut<Reports>): boolean {
+        let inside = new IdList<TypeRow>();
+        let plain = new IdList<TypeRow>();
+        plain.append(argument);
+        return this.follow(types, new Step(to, false, reason), plain, inside, reports)
+            && this.follow(types, new Step(to, true, reason), inside, plain, reports);
+    }
+
+    // A type is looked at once as a member of the argument, and once below something else. While the first is done, what stands
+    // below something else is left for later.
+    private follow(this: mut<Growth>, types: Types, step: Step, pending: mut<IdList<TypeRow>>, later: mut<IdList<TypeRow>>, reports: mut<Reports>): boolean {
         let seen = new PairIndex();
-        let pending = new IdList<TypeRow>();
-        pending.append(argument);
         while (pending.count() !== 0) {
             const type = pending.pop();
             if (!types.open(type) || seen.insert(type.position, 0, 0) !== null) continue;
-            if (types.kind(type).same(kindVariable)) {
+            const kind = types.kind(type);
+            if (kind.same(kindVariable)) {
                 const variable = types.variable(type);
                 const from = this.number(variable.declaration, variable.position);
-                appendRow(this.edges, new Edge(from, to, !type.same(argument), reason));
+                appendRow(this.edges, new Edge(from, step.to, step.grows, step.reason));
                 continue;
             }
             const count = partCount(types, type);
-            if (!reports.admitWork(chargeHeaders, count, reason.site)) return false;
-            for (let position: uint32 = 0; position < count; position += 1) pending.append(partAt(types, type, position));
+            if (!reports.admitWork(chargeHeaders, count, step.reason.site)) return false;
+            for (let position: uint32 = 0; position < count; position += 1) {
+                const part = partAt(types, type, position);
+                if (step.grows || kind.same(kindUnion)) pending.append(part);
+                else later.append(part);
+            }
         }
         return true;
     }

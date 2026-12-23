@@ -46,13 +46,13 @@
         {
           "name": "class-in-a-function-type",
           "library": true,
-          "source": "export class Node<T> { call: (x: Node<T | null>) => void; constructor(call: owned<(x: Node<T | null>) => void>) { this.call = move(call); } }",
+          "source": "export class Node<T> { call: (x: Node<T[]>) => void; constructor(call: owned<(x: Node<T[]>) => void>) { this.call = move(call); } }",
           "refused": [
             {
               "code": "SIG12",
-              "at": "(x: Node<T | null>) => void",
+              "at": "(x: Node<T[]>) => void",
               "start": 29,
-              "end": 56,
+              "end": 51,
               "related": [
                 {
                   "at": "Node",
@@ -122,6 +122,46 @@
               ]
             }
           ]
+        },
+        {
+          "name": "member-of-a-union-beside-the-parameter",
+          "library": true,
+          "source": "export interface Tree<T> { child(): Tree<T | T[]>; } export function f(x: Tree<int32>): void {}",
+          "refused": [
+            {
+              "code": "SIG12",
+              "at": "child(): Tree<T | T[]>;",
+              "start": 27,
+              "end": 50,
+              "related": [
+                {
+                  "at": "Tree",
+                  "start": 17,
+                  "end": 21
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "union-below-an-array",
+          "library": true,
+          "source": "export interface Tree<T> { child(): Tree<(T | null)[]>; } export function f(x: Tree<int32>): void {}",
+          "refused": [
+            {
+              "code": "SIG12",
+              "at": "child(): Tree<(T | null)[]>;",
+              "start": 27,
+              "end": 55,
+              "related": [
+                {
+                  "at": "Tree",
+                  "start": 17,
+                  "end": 21
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -156,6 +196,24 @@
           "name": "method-of-a-class",
           "library": true,
           "source": "export class Seq<T> { items: T[]; constructor(items: owned<T[]>) { this.items = move(items); } parts(): Seq<T[]> { return new Seq<T[]>([]); } } export function f(x: Seq<int32>): void {}",
+          "accepted": true
+        },
+        {
+          "name": "union-in-a-function-type",
+          "library": true,
+          "source": "export class Node<T> { call: (x: Node<T | null>) => void; constructor(call: owned<(x: Node<T | null>) => void>) { this.call = move(call); } } export function f(x: Node<int32>): void {}",
+          "accepted": true
+        },
+        {
+          "name": "union-in-an-interface",
+          "library": true,
+          "source": "export interface Tree<T> { child(): Tree<T | null>; } export function f(x: Tree<int32>): void {}",
+          "accepted": true
+        },
+        {
+          "name": "exchanged-inside-unions",
+          "library": true,
+          "source": "export interface Pair<A, B> { other(): Pair<B | null, A | string>; } export function f(x: Pair<int32, boolean>): void {}",
           "accepted": true
         }
       ]
