@@ -23,6 +23,7 @@ import type { TypedBody, TypedRows } from "../typing/body.js";
 import { ArrowBodies, checkBody } from "../typing/check.js";
 import { Context, Unit } from "../typing/context.js";
 import { declaredOwner } from "../typing/targets.js";
+import { Unresolved } from "../typing/returned.js";
 import { Trials } from "../typing/trials.js";
 import type { Demand } from "./demand.js";
 import { ResolvedTargets } from "./targets.js";
@@ -82,6 +83,12 @@ export class Source {
     }
 }
 
+// No declaration has an open result yet.
+function complete(body: owned<TypedBody | Unresolved>): TypedBody {
+    if (is<Unresolved>(body)) throw new Error("Missing result of another function");
+    return move(body);
+}
+
 // First check the exact initializer expression. No return statement in the surrounding source can supply evidence.
 export function request(bindings: Bindings, headers: mut<Headers>, id: DeclarationId, reports: mut<Reports>): Source | null {
     const node = bindings.definition(id);
@@ -92,8 +99,7 @@ export function request(bindings: Bindings, headers: mut<Headers>, id: Declarati
     let trials = new Trials();
     let context = new Context(bindings, headers, bodies, trials, unit);
     const body = initializer(context, node, data, reports);
-    if (body === null) return null;
-    return new Source(id, move(body));
+    return body === null ? null : new Source(id, complete(move(body)));
 }
 
 // Checks a local or a request by itself. The body around it reports what is wrong there.
@@ -112,7 +118,7 @@ export function ask(bindings: Bindings, headers: mut<Headers>, owner: Declaratio
     headers.rewindAnnotations(annotations);
     headers.rewindSubstitutions(requirements);
     reports.discardTrial(findings);
-    return body === null || reports.stopped() ? null : new Source(owner, move(body));
+    return body === null || reports.stopped() ? null : new Source(owner, complete(move(body)));
 }
 
 export function check(bindings: Bindings, headers: mut<Headers>, id: DeclarationId, reports: mut<Reports>): Source | null {
@@ -128,5 +134,5 @@ export function check(bindings: Bindings, headers: mut<Headers>, id: Declaration
     let trials = new Trials();
     let context = new Context(bindings, headers, bodies, trials, new Unit(id, null, result));
     const body = checkBody(context, reports);
-    return body === null ? null : new Source(id, move(body));
+    return body === null ? null : new Source(id, complete(move(body)));
 }

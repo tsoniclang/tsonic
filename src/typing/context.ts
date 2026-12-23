@@ -14,7 +14,7 @@ import type { BodyResult, TypedBody, TypedRows } from "./body.js";
 import { Choices } from "./dependencies.js";
 import { Narrowing } from "./narrowing.js";
 import type { Trials } from "./trials.js";
-import type { TypeId, TypeRow } from "../types/type-rows.js";
+import type { PassingMode, TypeId, TypeRow } from "../types/type-rows.js";
 
 // Literal defaults and conversion targets need not occur in a written signature.
 export function preparePrimitives(types: mut<Types>): void {
@@ -38,22 +38,25 @@ export function preparePrimitives(types: mut<Types>): void {
 
 export type Expectation = TypeId | null;
 
-// A function, or an arrow inside it. `result` is what a return gives.
+// A function, or an arrow inside it. `result` is what a return gives, or null if the body says it.
 export class Unit implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
     readonly arrow: NodeId | null;
-    readonly result: TypeId;
+    readonly result: TypeId | null;
 
-    constructor(declaration: DeclarationId, arrow: NodeId | null, result: TypeId) {
+    constructor(declaration: DeclarationId, arrow: NodeId | null, result: TypeId | null) {
         this.declaration = declaration;
         this.arrow = arrow;
         this.result = result;
     }
 }
 
+// What a body has to give. With an access alone, the body says the type.
+export type Output = BodyResult | PassingMode;
+
 // The expression walk meets arrows. Their bodies contain statements, which are checked above it.
 export interface Bodies {
-    arrow(context: mut<Context>, inputs: owned<TypedRows>, output: BodyResult, reports: mut<Reports>): TypedBody | null;
+    arrow(context: mut<Context>, inputs: owned<TypedRows>, output: Output, reports: mut<Reports>): TypedBody | null;
 }
 
 export class Context {
@@ -67,7 +70,7 @@ export class Context {
     trials: mut<Trials, trials>;
     readonly declaration: DeclarationId;
     readonly arrow: NodeId | null;
-    readonly result: TypeId;
+    readonly result: TypeId | null;
     // In the trial of an arrow. The answers of requests are not used there.
     tried: boolean;
     // For a question by itself, which reads the locals of its function as answers.

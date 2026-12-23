@@ -184,6 +184,28 @@ function guarded(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Prote
     frame.endExpression(origin);
 }
 
+// The value of a `return` that a finalizer replaces, or that is never reached. It waits in a slot of its own type.
+function abandoned(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Return): void {
+    const origin = new Origin(node, roleResult);
+    let slot: SlotId | null = null;
+    frame.beginExpression();
+    if (action.value !== null) {
+        const mode = frame.output.access;
+        const type = rows.expressions.at(action.value).type;
+        const value = granted(frame, rows, action.value, mode);
+        if (frame.stopped()) return;
+        if (value !== null) {
+            slot = frame.builder.result(type, mode);
+            install(frame, origin, slot, value);
+        } else if (!frame.targets.kind(type).same(kindVoid)) {
+            frame.endExpression(origin);
+            return;
+        }
+    }
+    frame.emit(origin, new Leave(new ReturnExit(slot)));
+    frame.endExpression(origin);
+}
+
 function returned(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Return): void {
     const origin = new Origin(node, roleResult);
     let result: SlotId | null = null;
@@ -226,7 +248,10 @@ function statement(frame: mut<Frame>, rows: TypedRows, id: StatementId): void {
         discard(frame, rows, action.expression);
         if (!frame.stopped()) frame.endExpression(new Origin(row.node, roleWritten));
     }
-    else if (is<Return>(action)) returned(frame, rows, row.node, action);
+    else if (is<Return>(action)) {
+        if (rows.abandons(id)) abandoned(frame, rows, row.node, action);
+        else returned(frame, rows, row.node, action);
+    }
     else if (is<Branch>(action)) branch(frame, rows, action);
     else if (is<Loop>(action)) iteration(frame, rows, row.node, action);
     else if (is<Iteration>(action)) visited(frame, rows, row.node, action);
