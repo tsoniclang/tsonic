@@ -56,16 +56,12 @@ class Checker {
     readonly before: uint32;
     // Directly in a case of a `switch`, without a loop in between.
     private inCase: boolean;
-    // A statement failed without a finding here, because the finding is at a name that has no meaning. Nobody knows if it ends.
-    unknown: boolean;
-
     constructor(annotation: NodeId, rows: owned<TypedRows>, output: Output, before: uint32) {
         this.rows = move(rows);
         this.output = output;
         this.annotation = annotation;
         this.before = before;
         this.inCase = false;
-        this.unknown = false;
     }
 
     private test(this: mut<Checker>, context: mut<Context>, node: NodeId,
@@ -503,12 +499,8 @@ class Checker {
         if (reports.stopped() || !reports.admitWork(chargeStatement, 1, context.bindings.syntax().span(node))) return null;
         const first = this.rows.expressions.count();
         const reached = context.exits.active;
-        const findings = reports.findingCount();
         const action = this.action(context, node, reports);
-        if (action === null) {
-            if (reports.findingCount() === findings) this.unknown = true;
-            return null;
-        }
+        if (action === null) return null;
         const id = this.rows.statement(node, action);
         this.note(id, reached);
         this.release(context, id, first, reports);
@@ -535,11 +527,11 @@ function resulting(context: mut<Context>, checker: Checker, body: NodeId, open: 
 function completed(context: mut<Context>, checker: owned<Checker>, body: NodeId, root: StatementId | null,
     reports: mut<Reports>): TypedBody | null {
     if (root === null || reports.stopped()) return null;
-    const clean = !checker.unknown && reports.findingCount() === checker.before;
+    const clean = reports.findingCount() === checker.before;
     if (!clean && !is<BodyResult>(checker.output)) return null;
     const open = context.exits.active && !(context.tried && avoidable(context, checker.rows, root));
-    if (open && checker.unknown) return null;
-    let given = resulting(context, checker, body, open, reports);
+    const doubted = context.flow.doubted(checker.rows);
+    let given = resulting(context, checker, body, open && !doubted, reports);
     if (given === null || reports.stopped() || !clean) return null;
     // A refused readonly store leaves other paths to check for uninitialized fields.
     if (is<BodyResult>(given) && given.constructing && !installations(context, checker.rows, root, reports)) return null;
