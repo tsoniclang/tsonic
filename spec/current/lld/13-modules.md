@@ -180,7 +180,7 @@ A stage before the check. The compiler says what it needs, and the caller suppli
 
 ## 8. Building
 
-Two steps. Tsonic translates, and the tool of the platform compiles.
+Two compiles. Tsonic checks the program and translates it. The compiler of the platform makes the program from the output, the native files and the libraries. Tsonic does not start the second one.
 
 | Target | Before: install libraries | 1. `tsonic build <target>` writes | 2. The tool of the platform |
 | --- | --- | --- | --- |
@@ -255,13 +255,14 @@ For .NET the `.csproj` in the root is a library with the C# files and the packag
 
 **Tried with the compiler of today** (prototypes outside the repository): a project and a library with files for two targets; the layout of section 3 with five tools; library names of npm, .NET, Rust and Mojo as texts; described modules in memory with classes, methods and constructors; a handle held by two library objects and one object of the program; C# and CIL in one NativeAOT program. The second target was a stand-in that ran on JavaScript.
 
-**Decided on 2026-12-23:** no target needs Node or npm except JavaScript, and the compiler exists as a native program on the other platforms; files of a target beside each other is the default and can be changed; `tsonic build` only translates.
+**Decided on 2026-12-23:** no target needs Node or npm except JavaScript, and the compiler exists as a native program on the other platforms; each version of the compiler builds only for its own target; files of a target beside each other is the default and can be changed; a build has two compiles, and Tsonic does only the first.
 
 **To decide:**
 1. The prefix of the shared library for text, lists and maps.
 2. On JavaScript, whether `"fs"` without a prefix is Node's own module.
 3. Tsonic packages from the package manager of each platform, as proposed.
 4. `tsonic.json` as the place of the settings, as proposed.
+5. The names of the commands: `tsonic-js`, `tsonic-cil` and so on, so that several can be installed. `tsonic build <target>` in this part then becomes `tsonic-<target> build`.
 
 ## 11. Changes to the specification
 
