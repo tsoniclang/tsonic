@@ -31,19 +31,25 @@ All modules of ours have one style of name, `tsonic/…`, like `tsonic/core`, `t
 
 ## 3. Places in a text
 
-In `"a😀b"` the `b` is at 3 in UTF-16, at 5 in UTF-8, and it is the third character. A place as a number would be different on each target, and a fixed unit would make every text operation slow on the targets that use another one. So a place is a type of its own:
+In `"a😀b"` the `b` is at 3 in UTF-16, at 5 in UTF-8, and it is the third character. A place as a number would be different on each target, and a fixed unit would make every text operation slow on the targets that use another one. So a place is a type of its own, and it knows its text:
 
-    const open = find(text, "{{", start);              // Position | null
+    const open = find(start(text), "{{");              // Range | null
     if (open !== null) {
-        const name = slice(text, open.after("{{"), close);
+        const close = find(open.end, "}}");            // searches from there on
+        if (close !== null) print(slice(open.end, close.start));
     }
 
-- `Position` in `tsonic/text` is a small value that holds the place in the units of the target. It costs what a number costs.
-- A program cannot make one from a number or read the number. So a program that is right on one target is right on all.
-- `start(text)` and `end(text)` give the two ends, `find` and `tsonic/pattern` give places, `next(text, p)` and `previous(text, p)` go one character, `characterAt(text, p)` reads it, and `p.after("{{")` is the place behind a text that stands there. Two places can be compared.
-- A place is always between two characters. Used with another text, it can be past the end or inside a character. Then the function fails.
-- Whoever needs a number asks for it: `characterCount(text)`, `byteLength(text)`, `column16(text, p)` for tools that count in UTF-16. These read the text.
-- An empty match of a pattern goes on one character, and ends at the end.
+- `Position` in `tsonic/text` is a value of two parts: the text and the place in the units of the target. A program cannot make one from a number or read the number. `Range` has `start` and `end` in one text.
+- `start(text)` and `end(text)` give the two ends. `next(p)` and `previous(p)` go one character and give `null` at the end and at the start. `characterAt(p)` is `null` at the end. A character is a Unicode scalar value.
+- `find(from, what)` and `findLast(before, what)` search in the text of the position. `matchAt(p, what)` gives the place behind `what`, or `null` if it does not stand there. All groups of `tsonic/pattern` are a `Range`, or `null` if the group took no part.
+- **Two positions in one operation** (`slice`, a comparison, the end of a search) must have equal texts. Otherwise the operation fails. Equal means the same contents, as `===` says. So `end("é")` never works with `"abc"`, and two separate texts with the same contents give the same result on every target. For the same object this is one comparison of references.
+- A position keeps its text alive. If the compiler can prove that the positions of a function have one text, a backend can keep only the place. That changes no result.
+- `Scanner` is for reading a text from front to back: `peek`, `next`, `skip(what)`, `position`. It makes no new object for each character.
+- A builder gives a `Mark` for its present end and can go back to it. A mark that lies behind the present end fails, and so does one of another builder. `lastCharacter` reads the end without joining.
+- Whoever needs a number asks for it: `characterCount(text)`, `byteLength(text)`, `column16(p)` for tools that count in UTF-16. These read the text.
+- An empty match goes on one character. At the end it is given once, and then the search ends.
+
+Proof: the same programs with `é`, `😀` and combined characters on every target, a refused case for each operation with two texts, and a measurement of `Scanner` and `find` against code written by hand for the platform.
 
 The compiler does not use this type. Its own positions stay as they are, in UTF-16 on every target (part 1).
 
