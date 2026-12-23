@@ -85,7 +85,9 @@ Arguments independent of context are a common prefix of the candidates' work. Sc
 
 ### Array literals that wait
 
-An array literal is a fixed array or a list, and the place decides ([part 17](17-arrays.md)). In a call whose parameter is not known yet, it waits, also in parentheses. This is so for a parameter with an open type and for every call with overloads. An operand of a declared operator does not wait.
+An array literal is a fixed array or a list, and the place decides ([part 17](17-arrays.md)). In a call whose parameter is not known yet, it waits, also in parentheses. This is so for a parameter with an open type and for every call with overloads. An operand of a declared operator does not wait: it is a fixed array.
+
+A record literal does not wait either. In a call whose parameter is not known yet, each of its values has the type that it has alone. So `f({ xs: [1] })` with `r: { xs: T[] }` is CALL06, and `f({ a: 1 })` fits no overload with `r: { a: int64 }`.
 
 ```ts
 function each<T>(xs: T[], use: (value: T, index: uint32) => int32): int32

@@ -163,7 +163,8 @@ distinguish signatures. Imports of the same declaration do not add candidates.
    elements are typed, and the parameter says whether it is a fixed array, a
    list or a slice. For `T[]`, `T[N]` and `Slice<T>` the first element that is
    more than a bare number gives `T`, and otherwise the default of the numbers.
-   For `T` alone it is the fixed array that it is without a place.
+   For `T` alone it is the fixed array that it is without a place. An operand
+   of a declared operator does not wait: it is a fixed array.
    No inference from the desired result alone,
    inversion of arbitrary static computations or guessing a type constructor.
 3. Substitute, check constraints, then type pending expressions under each
@@ -191,7 +192,10 @@ distinguish signatures. Imports of the same declaration do not add candidates.
    everywhere and better somewhere. Apply the same test to literal injection
    within a union before considering inclusion. The elements of an array
    literal are compared like arguments of their own, and its form is one more:
-   a fixed array is better than a list or a slice, and those two tie.
+   a fixed array is better than a list or a slice, because it is what the
+   literal is without a place. Those two tie, so a call that only they
+   distinguish is ambiguous. It can become accepted later. A preference that
+   changed later would give existing programs another meaning.
    One surviving nondominated
    candidate is required. A generic does not lose merely for being generic.
 5. Only then enforce the actual selection's move, access, loan, safety and
