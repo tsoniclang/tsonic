@@ -96,11 +96,13 @@ export class Storage {
         return type === 0 ? null : this.typeAt(type - 1);
     }
 
-    // The holder of the loans below this region, if it is an array, a union or a part of one.
+    // The holder of the loans below this region, if it is an array, a union, a record or a part of one.
     private inside(region: RegionId, element: boolean): uint32 {
         const holder = this.holders.at(region.position);
         if (holder !== 0) return holder;
-        return element || this.fieldCount(region) === 0 ? region.position + 1 : 0;
+        if (element || this.fieldCount(region) === 0) return region.position + 1;
+        const type = this.types.at(region.position);
+        return this.evidence.together(this.typeAt(type - 1)) ? region.position + 1 : 0;
     }
 
     private fieldCount(region: RegionId): uint32 {

@@ -92,7 +92,7 @@ export function addField(types: mut<Types>, type: uint32, content: string): void
     appendRow(shape.fields, new Member(typeAt(type), modeOf(content)));
 }
 
-// The loans of a type with the fields on the way. A path ends at an array.
+// The loans of a type with the fields on the way. A path ends at an array, and at a type whose fields have one origin.
 class Way {
     readonly access: PassingMode;
     readonly cleanup: boolean;
@@ -111,6 +111,14 @@ function ways(types: Types, type: TypeId, steps: mut<IdList<Member>>, cleanup: b
     const hook = cleanup || shape.duty.same(dutyRelease);
     if (shape.trait === "guard") {
         appendRow(found, new Way(readPassing, true, steps));
+        return;
+    }
+    if (shape.trait === "together") {
+        let inside = createList<Way>();
+        for (let position: uint32 = 0; position < rowCount(shape.fields); position += 1) {
+            ways(types, rowAt(shape.fields, position).type, steps, hook, inside);
+        }
+        if (rowCount(inside) !== 0) appendRow(found, new Way(ownedPassing, hook, steps));
         return;
     }
     for (let position: uint32 = 0; position < rowCount(shape.fields); position += 1) {
@@ -208,6 +216,7 @@ export class Answers implements Evidence, SourceIndex {
     partial(type: TypeId): boolean { return false; }
     armCount(type: TypeId): uint32 { return 0; }
     arm(type: TypeId, position: uint32): TypeId { return type; }
+    together(type: TypeId): boolean { return this.shape(type).trait === "together"; }
     fieldCount(type: TypeId): uint32 {
         const shape: borrow<Shape> = this.shape(type);
         return shape.array ? 0 : rowCount(shape.fields);

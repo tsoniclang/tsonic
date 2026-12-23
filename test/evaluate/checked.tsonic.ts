@@ -93,6 +93,7 @@ class Answers implements Evidence {
     partial(type: TypeId): boolean { return false; }
     armCount(type: TypeId): uint32 { return 0; }
     arm(type: TypeId, position: uint32): TypeId { return type; }
+    together(type: TypeId): boolean { return false; }
     fieldCount(type: TypeId): uint32 {
         const layout = this.rows.classLayout(type);
         return layout === null ? 0 : layout.fields.count;

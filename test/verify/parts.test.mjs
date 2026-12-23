@@ -67,7 +67,7 @@ test("nothing goes on after a stop", () => {
 });
 
 // Loans.
-const int = 0, pair = 1, editor = 2, outer = 5, small = 6, editors = 9, either = 10, common = 11;
+const int = 0, pair = 1, editor = 2, outer = 5, small = 6, editors = 9, either = 10, common = 11, record = 12;
 const loan = (type, content) => ({ kind: "loan", type, content }), lend = (to, from, access) => ({ kind: "lend", to, from, access }), write = (to, value) => ({ kind: "write", to, value });
 const shared = (name, members, type = int) => ({ shared: name, type, members });
 
@@ -117,4 +117,18 @@ test("each element of a list can have the loans of all", () => {
             { kind: "divide", from: 6, count: 7, width: 2, named: [[0, 8], [1, 9]] }, write(10, 8), write(11, 9), ...changed, { kind: "copy", to: 12, from: [used, 0, "*"] }] });
     assert.deepEqual([body([], 10), body([], 11)], [[], []]);
     for (const used of [10, 11]) for (const changed of [0, 1]) assert.deepEqual(body([set(changed)], used), ["LOAN02 11 s" + used]);
+});
+
+test("the loans of a record have one origin, before and after it is taken apart", () => {
+    // const row = { one: edit(a), two: edit(b) }; a = 1; <use>;
+    const slots = [local(int), local(int), loan(int, "mut"), loan(int, "mut"), temporary(editor), temporary(editor), temporary(record), local(record), temporary(), temporary(record),
+        temporary(editor), temporary(editor), local(editor), local(editor)];
+    const made = [set(0), set(1), lend(2, 0, "mut"), lend(3, 1, "mut"), call(1, [2], 4), call(1, [3], 5), { kind: "begin", to: 6 },
+        write([6, 0], 4), write([6, 1], 5), { kind: "complete", to: 6 }, write(7, 6)];
+    const field = (changed, at) => lending.check({ slots, operations: [...made, ...changed, { kind: "copy", to: 8, from: [7, at, 0, "*"] }] });
+    assert.deepEqual([field([], 0), field([], 1)], [[], []]);
+    for (const at of [0, 1]) for (const changed of [0, 1]) assert.deepEqual(field([set(changed)], at), ["LOAN02 12 s7"]);
+    const part = (changed, used) => lending.check({ slots, operations: [...made, { kind: "move", to: 9, from: 7 }, { kind: "unpack", from: 9, parts: [10, 11] }, write(12, 10), write(13, 11),
+        ...changed, { kind: "copy", to: 8, from: [used, 0, "*"] }] });
+    for (const used of [12, 13]) assert.deepEqual([part([], used), part([set(0)], used), part([set(1)], used)], [[], ["LOAN02 16 s" + used], ["LOAN02 16 s" + used]]);
 });
