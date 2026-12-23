@@ -483,7 +483,7 @@ The third one is right if the handle has a variable. The language has no signatu
 
 The statements about the receiver have the subject `"receiver"`. It needs `escapes` if it is lent: if it is `mut`, or if the class is not copied implicitly. If its result is a function or a type parameter that can come from the receiver, `escapes` is `"result"` as for every input. A method of a handle or a value with a loan of its receiver as result, such as `name(): borrow<string>`, is EXTERNAL02.
 
-At first `owner` and `view`, type parameters of a class and interfaces in its head are not supported yet. The class is then known, and every operation that has it as receiver, input, result or type argument of one of these is LINK10 with this reason. So no program can have a value of it.
+At first `owner` and `view`, type parameters of a class and interfaces in its head are not supported yet. The class is then known, and every operation that has it as receiver, input, result or type argument of one of these is LINK10 with this reason. So no program can have a value of it. A reader can describe a class for the types that the library names, as one class without type parameters for each choice of types, with the types in its name: `Box_string` for `Box<string>`. The frontend sees nothing special in it. The reader for JavaScript does that, so it describes no class with type parameters. A function whose result is a `Box<T>` for a `T` that the caller chooses stays left out.
 
 `new C(…)` of a class of a library without a constructor in its description is CALL05, or LINK10 if constructors were left out. It has no constructor of its own accord, as a class of the program has. A member that is not described is FIELD04, or LINK10 if it was left out: an omission with an `owner` has the name `Owner.member`, that of a constructor is `constructor`, and that of an operator is `operators.add`, as in the text of a class. A method with the name `add` is something else.
 
@@ -597,16 +597,16 @@ A third run imported all names of these modules and named every member of their 
 
 | Outcome | Packages |
 | --- | --- |
-| builds | 39 |
-| refused because of a limit of this design | 24 |
+| builds | 45 |
+| refused because of a limit of this design | 18 |
 | refused although the rules can express it | 0, after the reader was corrected for 12 |
 | internal error | 0 |
 
 | Limit | Packages that it hits | Which |
 | --- | --- | --- |
-| a class or an interface with type parameters | 11 | express, fastify, koa, axios, undici, yup, papaparse, better-sqlite3, rxjs, eventemitter3, socket.io |
+| a class with type parameters, for types that the caller would choose | 4 | fastify, koa, axios, rxjs |
 | an object that can be called and also has members | 8 | express, unified, remark, axios, yargs, chalk, p-limit, cheerio |
 | plain data with a list, a function or other plain data in a field, as an input | 6 | react, react-dom, preact, hono, inquirer, esbuild |
 | a text with a pattern, such as `${number} days` | 1 | ms |
 
-express and axios are hit twice. A trial version of the reader for JavaScript described a class with known type arguments as a class of its own. That needs nothing from the frontend, and 6 of the 11 then build: undici, yup, papaparse, better-sqlite3, eventemitter3, socket.io.
+axios is hit twice. Six of the 45 use a class that is described for the types that the package names: undici, yup, papaparse, better-sqlite3, eventemitter3, socket.io. Before that, 39 built.
