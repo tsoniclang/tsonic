@@ -26,6 +26,8 @@ row.add(30);
     ^ FIELD04 "add" found int32[2] There is no member with this name. The size of an array is fixed. A list has this member, and it has the type string[], as in const names: string[] = [];
 ```
 
+`count` is missing in the same way: `["p"].count` is `FIELD04`, because the size of an array is part of its type.
+
 In an array of arrays all rows have the same length. If they differ, the same type is needed.
 
 ```ts fails CALL02
@@ -77,6 +79,41 @@ export function example(): uint32 {
     let names: string[] = ["a", "b"];
     names.add("c");
     return count(names);
+}
+```
+
+A list is not copied by itself, also not by `return`. A function that makes a list gives it away with `move`.
+
+```ts run evens([1, 2, 3, 4]) = [2, 4]
+export function evens(values: int32[]): int32[] {
+    let result: int32[] = [];
+    for (const n of values) if (n % 2 === 0) result.add(n);
+    return move(result);
+}
+```
+
+## Taking the values out
+
+A loop over a list lends its values. To own them, take them out with `pop` until it gives `null`. The last value comes first.
+
+```ts run example() = 3
+class Job {
+    readonly name: string;
+    constructor(name: owned<string>) { this.name = move(name); }
+}
+
+function run(job: owned<Job>): uint32 { return job.name.byteCount; }
+
+export function example(): uint32 {
+    let jobs: Job[] = [];
+    jobs.add(new Job("a"));
+    jobs.add(new Job("bc"));
+    let sum: uint32 = 0;
+    while (true) {
+        const job = jobs.pop();
+        if (job === null) return sum;
+        sum += run(move(job));
+    }
 }
 ```
 

@@ -323,6 +323,7 @@ The other differences:
 - A function cannot return a closure whose release uses a loan of an input, because the caller cannot see this use (ORIGIN02). The previous compiler accepted it, and the hook could read a value that was gone.
 - A captured value that is missing at the end of an arrow is ARROW02 at the closing brace, not at the whole body. A moving arrow inside an arrow that does not move is ARROW02 at the captured value, because the outer arrow cannot give it. The previous compiler reported the hole at the end of the outer arrow.
 - If the value of a local was refused, the uses of its name give no LOCAL01.
+- FIELD04 names the member and the type of the value. A finding about two types has their written form beside the word of the kind. The previous compiler gave only the code, and only the word.
 - Returning an arrow that changes a local is ARROW02, not ORIGIN02. Taking a value that has to be finished into a closure is only ARROW02, without the FINISH02 that follows from it.
 - A generic function can put a value of an unknown type into a closure, an interface value or shared storage. The instance refuses it if the value has to be finished. The previous compiler refused every closure of a template that takes such a value. ([Generics](lld/05-generics.md#open-ownership))
 - FINISH02 for a value in shared storage relates to the class that has to be finished. The previous compiler related the class of the payload or of the `@reference` object.

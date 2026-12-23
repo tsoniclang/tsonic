@@ -92,7 +92,38 @@ export async function example(pixel: Pixel): Task<int32> {
 }
 ```
 
-Or let the function own the value, with `owned<Pixel>`.
+Or let the function own the value, with `owned<Pixel>`. A `string` is borrowed like an object, so a text that is used after an `await` needs `owned<string>`.
+
+```ts run finished(example) = "Hello, Ada"
+async function wait(): Task<void> {}
+
+async function greet(name: owned<string>): Task<string> {
+    await wait();
+    return `Hello, ${name}`;
+}
+
+export async function example(): Task<string> {
+    return await greet("Ada");
+}
+```
+
+A loop over a list borrows the list, so its body cannot use `await`. Count with an index.
+
+```ts run finished(example) = 3
+async function send(name: owned<string>): Task<uint32> { return name.byteCount; }
+
+export async function example(): Task<uint32> {
+    const names: string[] = ["a", "bc"];
+    let sum: uint32 = 0;
+    for (let i: uint32 = 0; i < names.count; i += 1) {
+        const sent = await send(names[i]);
+        sum += sent;
+    }
+    return sum;
+}
+```
+
+If the values are objects that the other function has to own, [take them out](lists.md#taking-the-values-out) with `pop`.
 
 The same is true of a lock. A `Mutex` that is locked during an `await` would stop everyone else for an unknown time.
 
@@ -193,7 +224,7 @@ export async function example(): Task<int32> {
 - Each round of the loop waits. So nothing borrowed can be used after it, as after an `await`.
 - After a `break`, a `return` or a `throw` in the loop, the sequence is closed and its cleanup runs.
 - `yield*` in such a function takes a `Sequence` or an `AsyncSequence`.
-- `for await` does not take a plain [sequence](sequences.md) or a list. `for` is enough for them.
+- `for await` does not take a plain [sequence](sequences.md) or a list. `for` reads a sequence, and its body can use `await`. For a list with an `await` in the body, [count with an index](#borrows-end-before-await).
 
 ## Restrictions
 

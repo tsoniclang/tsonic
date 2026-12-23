@@ -45,6 +45,7 @@ const result = "0.2.0 has no `main` that gives a task, and names only the kind o
 const indexes = "0.2.0 has no `Indexed` (low-level design 15, section 1).";
 const unknowns = "0.2.0 has no `Unknown` (low-level design 15, section 6).";
 const rounds = "0.2.0 does not look at the body of an arrow for a type parameter. The arrows of a call are checked in rounds, before the numbers get their default types (low-level design 20, section 9).";
+const absent = "0.2.0 does not name a missing member. FIELD04 has its name and the type of the value (high-level design, section 11).";
 const generic = applied + " And 0.2.0 does not look at the body of an arrow for a type parameter (low-level design 20, section 9).";
 const points = "0.2.0 has no token `...` and reports its first point (high-level design, section 11).";
 const heads = "0.2.0 also reports what follows a broken name in the head of a function (high-level design, section 11).";
@@ -373,4 +374,10 @@ export const intended = new Map([
     ...["overloads", "one-of-two-constructors"].map(name => ["generics/union-arguments:" + name, united]),
     [contextual + "arrow-waits-11", united],
     [threads + "each-type-argument-use-own-3", united],
+    ...["other-name", "class", "behind-a-name"].map(name => ["functions/written-types:" + name, absent]),
+    ...["map", "map-result"].map(name => ["constants/advice:" + name, maps]),
+    ["constants/advice:running-name", once],
+    ...["dropped", "class"].map(name => ["generics/advice:" + name, brace]),
+    ["generics/advice:overwritten", overwritten],
+    ...["optional-field", "function"].map(name => ["syntax/left-out:" + name, heads]),
 ]);

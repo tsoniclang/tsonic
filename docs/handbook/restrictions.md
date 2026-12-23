@@ -60,7 +60,9 @@ These depend on the object model of JavaScript, where anything can change while 
 | `++` and `--` | `i += 1` |
 | An assignment as a value, the comma operator, `void` | Statements of their own |
 | Exponent `**`, unsigned shift `>>>`, `??=`, `&&=`, `\|\|=` | Write the operation in full |
-| Default exports, `export *`, an import without names | Named exports and imports |
+| `export default` and `import a from` | Exports with a name. The default export of an npm package [has a name](packages.md#the-default-export) too. |
+| `export *` | `export { a, b } from` |
+| `import "./setup.ts"`, an import that only runs a module | A function that is called |
 | Static fields | Constants of the module |
 | Arrow functions with type parameters | Functions and methods |
 | A function passed by its name with fewer inputs than its place asks for | An arrow function that calls it |

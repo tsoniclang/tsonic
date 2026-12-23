@@ -64,7 +64,15 @@ export function* count(range: Range): Sequence<uint32> {
                        ^ SUSPEND01 The result or an input does not fit a function that waits or yields. A generator runs after its call, so it cannot borrow an input. Write owned<T> for it.
 ```
 
-With `range: owned<Range>` it is correct. The values are owned too: a sequence cannot yield a borrow.
+With `range: owned<Range>` it is correct. A text needs it too:
+
+```ts run [...lines("a", 2)] = ["a1", "a2"]
+export function* lines(name: owned<string>, count: owned<uint32>): Sequence<string> {
+    for (let i: uint32 = 1; i <= count; i += 1) yield `${name}${i}`;
+}
+```
+
+The values are owned as well: a sequence cannot yield a borrow.
 
 ## Stopping early
 

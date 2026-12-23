@@ -43,7 +43,7 @@ node out/js/start.mjs
 
 The compiler begins with the file in `main` and reads every file that this one imports. No list of files is needed.
 
-The language itself has no way to print or to read a file. These operations come from [libraries](modules.md) such as `node:fs`, or from [external functions](external.md).
+The language itself has no way to print or to read a file. These operations come from [libraries](packages.md) such as `node:fs`, or from [external functions](external.md).
 
 ## Functions for JavaScript
 
