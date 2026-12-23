@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Modules and targets](13-modules.md) · [Descriptions](14-descriptions.md) · [Text and maps](18-text-and-maps.md)
 
-State: agreed with Codex and approved by Jeswin on 2026-12-23. Built for JavaScript. A name or an operation that the text calls proposed can still change, in the design first.
+State: built for JavaScript.
 
 ## 1. Three layers
 
@@ -22,13 +22,13 @@ There is no standard library of our own beside these. **Reasons:** Tsonic is a l
 | `js:globals` | the library in the repository `globals-js` | the same, for example `globals-cil` |
 
 - **Each of them is an ordinary library**, also for JavaScript. It is installed, it has the `name` `node:` or `js:` in its `tsonic.json`, and it is found by step 2 of part 13, section 6. The compiler and the targets do not know them. Anybody can publish a library with one of these names, and a project installs that one instead.
-- **Reason for a library on JavaScript too** (decided by Jeswin on 2026-12-23): if `node:fs` were Node itself on JavaScript and a library elsewhere, a program could use what the other platforms do not have, and nobody would notice before the first build for them.
+- **Reason for a library on JavaScript too**: if `node:fs` were Node itself on JavaScript and a library elsewhere, a program could use what the other platforms do not have, and nobody would notice before the first build for them.
 - **All libraries with one name offer the same**: the same modules, exports, types and rules. The list is the form of the library for JavaScript. One set of tests runs with each of them, and for `node:` also with Node itself. A function that one platform cannot have is in none of them.
 - **Without the library**, `node:fs` on JavaScript is not covered by an installed package, so it goes to the target, and there it is Node's own module with everything that Node has. That is right for a program that is made for JavaScript only. A program for several platforms installs the library.
 - The library for JavaScript reaches Node through `"fs"`, `"path"` and so on. These names are not covered by `node:`.
 - Each library is for one platform and has a repository of its own (part 13, P6).
 
-**What Node's own types allow** (read by Codex in `@types/node` 25.9.1, A-391). `node:path` fits completely. The common functions of the other four fit with the general forms of part 14, section 7: several signatures, a fixed list of values, options as a class, values that a module exports.
+**What Node's own types allow** (`@types/node` 25.9.1). `node:path` fits completely. The common functions of the other four fit with the general forms of part 14, section 7: several signatures, a fixed list of values, options as a class, values that a module exports.
 
 **`js:globals`** has the objects of JavaScript that a program often needs and that the language does not have. The names are those of JavaScript, the rules are those of Tsonic:
 
@@ -39,7 +39,7 @@ There is no standard library of our own beside these. **Reasons:** Tsonic is a l
 | `console` | `log`, `error` for a text |
 | `encodeURIComponent`, `decodeURIComponent` | for texts. A wrong text is an ordinary error. |
 
-**There is no JSON** (decided by Jeswin on 2026-12-23): neither the language nor our libraries have it. A tree of values is not worth its use, and a program that needs JSON takes a library. The command line has a small reader of its own for `tsonic.json`, which nobody else can import.
+**There is no JSON:** neither the language nor our libraries have it. A tree of values is not worth its use, and a program that needs JSON takes a library. The command line has a small reader of its own for `tsonic.json`, which nobody else can import.
 
 It is written in Tsonic with a small native file. A name of the language, such as `Map`, is never in it, so there is one kind of map and one kind of array. `Proxy`, `Reflect`, `eval` and changes of prototypes are not offered. `Promise` is no type of Tsonic: a function of npm that returns one gives a `Task`.
 

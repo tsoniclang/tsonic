@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Modules and targets](13-modules.md) · [External declarations](../BOUNDARIES.md) · [Ownership](../OWNERSHIP.md)
 
-State: agreed with Codex and approved by Jeswin on 2026-12-23. Built for JavaScript. A name or an operation that the text calls proposed can still change, in the design first.
+State: built for JavaScript, with the types of npm packages. [Section 11](#11-what-is-built-and-what-a-target-needs) says what is not built.
 
 A program uses a library of a platform that has no Tsonic source. The target reads the library and tells the checker everything that the checker needs. This part says what that is, for .NET, Rust, Mojo and npm, in one form.
 
@@ -348,9 +348,9 @@ The facts are shortened to what is special.
 
 **Not supported yet.** The contract then has a reason instead of a permission, and each use of the operation is LINK10 with it, as a call and as a value. At first these are: a function that can be called on another thread, a function that must not fail (`accepts` is `no`), a function whose calls can overlap if it can change something (rules 2 to 4 below), and `thread` with an input. An operation that is not used is no fault.
 
-**Calls that overlap.** *(Decided on 2026-12-23.)* Two calls of one function overlap if the second one begins before the first one has ended: the function calls something that calls it again, or it is async and is suspended when the library calls it the next time. All of this is on one thread. Another thread is `foreign`. It stays refused on every platform, because it needs rules of its own for lifetime, transfer and the thread of the call. Every npm package can do it, so `map(list, call)` depends on this rule.
+**Calls that overlap.** Two calls of one function overlap if the second one begins before the first one has ended: the function calls something that calls it again, or it is async and is suspended when the library calls it the next time. All of this is on one thread. Another thread is `foreign`. It stays refused on every platform, because it needs rules of its own for lifetime, transfer and the thread of the call. Every npm package can do it, so `map(list, call)` depends on this rule.
 
-1. **A function that only reads what it has captured can be given.** Nothing is asked at the call that is not asked today, for these reasons:
+1. **A function that only reads what it has captured can be given.** Nothing more is asked at the call, for these reasons:
    - The access of the input says already which functions can arrive. Only an input `mut<F>` takes a function that changes a capture. For a read or an `owned` input it is ARROW02, and so it is for a function in a field, an element, a union or a result ([part 6, section 6](06-closures.md)). This holds for `move(arrow)` too.
    - What such a function can reach is never changed by its own calls. It lends its captures for reading, and any number of calls can do that at once. A captured value that it owns cannot be replaced, moved out or finished in it. A `Mutex`, an `Atomic` and a handle of a library can change, and they have rules that do not depend on who calls: a lock that this thread holds already is an error of `lock`.
    - Inputs, locals and temporaries belong to one call.
@@ -391,7 +391,7 @@ The facts are shortened to what is special.
 
 The question needs the fields of all classes, and a class can stand behind the function that uses it. So `signatures/external` puts what is stated about the calls into the contract, and `signatures/callbacks` asks when all headers are complete: for each declaration, both whether the statement is allowed and whether a missing one prevents the use. `signatures/applied` asks again for each application, with the types put in. A direct call, a function value, a name that is passed on and the trial of an overload all read the one contract. The cases are the rows above, each also through a type parameter and as a function value, and a run on Node in which the package calls the function again from inside of it and while it is suspended.
 
-**Functions that a function of the result gets.** *(Decided on 2026-12-23.)* A library can give a function that itself takes one:
+**Functions that a function of the result gets.** A library can give a function that itself takes one:
 
     export declare function cors(): (req: Request, res: Response, next: owned<() => void>) => void;
 
@@ -406,7 +406,7 @@ The program gives `next` to the library when it calls the result, and at that ca
 - **Every place is asked by itself.** `make<T>(): ((a: T, call: owned<() => void>) => void) | ((b: int32, call: owned<() => void>) => void)` has the places 0 to 3. In `make<int32>()` both parts are one function. The statements of 1 and of 3 must both permit the use, and neither replaces the other.
 - **Type parameters.** `signatures/applied` asks again with the types put in, for each place of the declaration. A type that is put in moves no number and adds none. If the result is a `T` and the application gives a function for it that takes a function, no place exists, and it is LINK10.
 - **Parts that the text does not open.** A class of the program in the result can have a field with such a function, also through a type argument. It has no number, and it is LINK10 if the library really gets a function there. A field `(n: int32) => void` needs nothing. A handle has its own members, each with its own statements. If a member lends something of the object as `mut`, or gives a `Mutex`, the program can put a function into it, and that is LINK10 as well.
-- **Limit for now: interface values.** A value of an interface counts as a function in both directions. So a callback that receives an interface value from the package is refused when its calls can overlap, and an operation whose result has one is LINK10. It can become narrower when the methods are followed in the other direction.
+- **Limit: interface values.** A value of an interface counts as a function in both directions. So a callback that receives an interface value from the package is refused when its calls can overlap, and an operation whose result has one is LINK10. It can become narrower when the methods are followed in the other direction.
 
 | Form | |
 | --- | --- |
@@ -465,7 +465,7 @@ A path of steps, such as `["result", "input", 2]`, was the alternative. It needs
     function reader(): () => string { const s = open(); return s.reader(); }             // ORIGIN02: a local handle
     const read = open().reader(); read();                                                // LOAN02: a handle that nothing keeps
 
-The third one is right if the handle has a variable. A signature that says "no input", for functions with and without a body, would be a change of the language and is not decided.
+The third one is right if the handle has a variable. The language has no signature that says "no input", for functions with or without a body.
 
 **Classes.** A class of a library takes the way of every class, and what has no body takes the way of every external operation. No stage has a second way for it.
 
@@ -486,7 +486,7 @@ At first `owner` and `view`, type parameters of a class and interfaces in its he
 
 **Omissions.** The known types of omitted inputs are aliases in the text of the module that nothing can name, so they are resolved like every other type. `typing/omissions` compares them with the arguments before an overload is chosen. The choice itself does not know them. `Overloads` names every omission that the choice has to ask: those with the name of the function, method or constructor, and for an operator those of the classes of both operands, also if a class has only the omission. If no class has the operator and no omission fits, the operand is refused as without the omission.
 
-**Loading.** The rule that a described library does nothing that can be noticed when it is loaded is in BOUNDARIES. A `.d.ts` file does not say this. See section 12.
+**Loading.** A `.d.ts` file does not say what a package does while it is loaded. The rule is in section 12.
 
 **The same answer every time.** A cache is valid for the same content of the libraries, profile, versions of the tool and of this interface, and request.
 
@@ -513,37 +513,37 @@ At first `owner` and `view`, type parameters of a class and interfaces in its he
 | selected against full description | section 2 |
 | two versions of one library; the same library installed twice; a row for an old version | identity |
 | every contradiction and every double or unknown row | IN10 |
-| the counterexamples of the review, as cases | that they stay refused |
+| programs that would be unsafe if a statement or a check were missing | that they stay refused |
 | in each backend: a small library of its platform, described, compiled and run | the reader of the platform |
 
-## 11. What the compiler needs, and the order
+## 11. What is built, and what a target needs
 
-The size is the estimate of Codex. Everything whose first need is JavaScript is built. The rows for .NET, Rust and Mojo are not, and each comes with the first target that needs it.
+Everything whose first need is JavaScript is built. The other rows are not, and each comes with the first target that needs it.
 
-| Needed | Size | First needed for |
-| --- | --- | --- |
-| ids, content of a library, and the package in every key | medium | JavaScript |
-| one contract from text and facts, statements that are missing | medium | JavaScript |
-| `declare class`, handles, constructors, real copies of values that cross | large | JavaScript |
-| closed type arguments of external functions, with the check of section 5 for `T` | large | JavaScript, and the operations that the compiler owns, such as those of its lists. Static arguments with .NET or Mojo. |
-| functions as inputs: `calls`, `accepts`, `reenters`. Calls from another thread are refused. | large | JavaScript |
-| `protocol` | large | .NET. Asynchronous functions for JavaScript are built without it. |
-| the supplier for iteration with `for…of` | part of the next row | JavaScript |
-| conformance through external suppliers, `provided`, with the search for a claim that exists | large | .NET |
-| threads with aliases | large | .NET |
-| `uses` of a type parameter, owners in libraries | large | Rust, Mojo |
-| owners and views of a library | large | Rust, Mojo |
+| Needed | First needed for |
+| --- | --- |
+| ids, content of a library, and the package in every key | JavaScript |
+| one contract from text and facts, statements that are missing | JavaScript |
+| `declare class`, handles, constructors, real copies of values that cross | JavaScript |
+| closed type arguments of external functions, with the check of section 5 for `T` | JavaScript, and the operations that the compiler owns, such as those of its lists. Static arguments with .NET or Mojo. |
+| functions as inputs: `calls`, `accepts`, `reenters`. Calls from another thread are refused. | JavaScript |
+| the supplier for iteration with `for…of` | JavaScript |
+| `protocol` | .NET. Asynchronous functions for JavaScript need none. |
+| conformance through external suppliers, `provided`, with the search for a claim that exists | .NET |
+| threads with aliases | .NET |
+| `uses` of a type parameter, owners in libraries | Rust, Mojo |
+| owners and views of a library | Rust, Mojo |
 
-**The form of the answer is complete from the start, except `protocol`. The checker learns the rows in this order.** A row that is not built leaves the declaration out, with the reason "not supported yet". So nothing is accepted without its proof, and no format changes when a target is added.
+**The form of the answer has all rows, except `protocol`.** A row that is not built leaves the declaration out, with the reason "not supported yet". So nothing is accepted without its proof, and no format changes when a target is added.
 
-## 12. Decided and open
+## 12. Loading, errors, and measurements
 
-1. **Loading an npm package** (decided on 2026-12-23). Most packages do nothing that can be noticed, and none of them says so. So what a library of the platform does while it is loaded is outside the promises of the language. In return: it is loaded before `main`, in the order of the platform; it cannot reach the program at that time, because the program has given it nothing; an error while loading ends the program before `main`; an import of types alone, and a description, load nothing; which libraries are loaded follows from the imports and not from what the output leaves out. For native files and shared libraries the strict rule stays, also for what they import. This changes LANGUAGE and BOUNDARIES.
-2. **A closed type for unknown values** (decided on 2026-12-23), for `any` and `object`: `Unknown`, in [part 15](15-iteration-and-async.md), section 6.
+1. **Loading an npm package.** Most packages do nothing that can be noticed, and none of them says so. So what a library of the platform does while it is loaded is outside the promises of the language. In return: it is loaded before `main`, in the order of the platform; it cannot reach the program at that time, because the program has given it nothing; an error while loading ends the program before `main`; an import of types alone, and a description, load nothing; which libraries are loaded follows from the imports and not from what the output leaves out. For native files and shared libraries the strict rule stays, also for what they import.
+2. **A closed type for unknown values**, for `any` and `object`: `Unknown`, in [part 15](15-iteration-and-async.md), section 6.
 3. An error of a library becomes an `Error` with a text. A program cannot ask which kind it was.
-4. Whether type parameters for associated types can be inferred.
+4. Not designed: inference of type parameters for associated types.
 
-**Measured** (2026-12-23, prototypes outside the repository):
+**Measured with prototypes:**
 
 Size of an answer for .NET, for a program that uses files, `HttpClient` and `System.Text.Json`, with 53 spelled names:
 
@@ -552,7 +552,7 @@ Size of an answer for .NET, for a program that uses files, `HttpClient` and `Sys
 | everything that can be reached | 299 | 5146 | 336 KB |
 | only members that are spelled | 61 | 224 | 18 KB |
 
-Finding them took less than 0.1 s. The time of the check itself is not measured, because `declare class` does not exist yet.
+Finding them took less than 0.1 s. The time of the check itself is not measured.
 
 Functions and methods in the types of ten npm packages whose inputs and result have a form:
 
@@ -565,10 +565,3 @@ Functions and methods in the types of ten npm packages whose inputs and result h
 | chokidar | 72% | express | 13% |
 
 Together 5794 of 9835. This is an upper bound: the survey looks at the types of inputs and results, but not into the fields of an object that is passed. The reasons for the others are, in this order: `any` or `unknown`, function types with overloads, intersections, computed types, objects with any keys. Libraries whose interface is made of computed types, such as zod, cannot be used directly. A native file with a small interface can use them.
-
-## 13. Changes to the specification
-
-- BOUNDARIES: the contract follows from the declaration, careful values and statements. A missing statement refuses the declaration. Loading, if item 1 of section 12 is decided.
-- OWNERSHIP: handles beside values and `@reference` objects.
-- LANGUAGE: `declare class`.
-- Handbook, external functions: `<name>.rules.json` instead of `contracts.json` and `providers.json`.

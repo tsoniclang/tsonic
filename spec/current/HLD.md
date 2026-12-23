@@ -1,13 +1,12 @@
 # High-level design of the compiler
 
-This is the design that the compiler is built to. Code that differs from it is a defect, or the design is changed first, in a commit of its own that gives the reason. The [low-level design](lld/README.md) describes each part in detail. It is written and agreed before the part is coded.
+This is the design that the compiler is built to. Code that differs from it is a defect, or the design is changed first, in a commit of its own that gives the reason. The [low-level design](lld/README.md) describes each part in detail. It is written before the part is coded.
 
 The language is described in the other chapters of this folder. The design does not change it.
 
-The low-level design is agreed and built, except for these parts:
+All of the low-level design is built, except for these parts:
 
-- [arrows that leave out inputs](lld/05-generics.md#arrows-that-leave-out-inputs);
-- what a description can say only for libraries of .NET, Rust and Mojo ([part 14, section 11](lld/14-descriptions.md#11-what-the-compiler-needs-and-the-order));
+- what a description can say only for libraries of .NET, Rust and Mojo ([part 14, section 11](lld/14-descriptions.md#11-what-is-built-and-what-a-target-needs));
 - [the answers that the next backends need](lld/00-core-and-program.md#answers-that-the-next-backends-need).
 
 ## 1. Stages
@@ -104,7 +103,7 @@ Sets without data (punctuation, operators, numeric domains) are not unions of em
 
 **Phases as types.** Lowering makes a `Body`. Verify makes a `Verified`, which owns a `Body` and the facts about it. Only a `Verified` can be evaluated, instantiated or published. Only verify can create one.
 
-**A library of a platform** *(functions and constants are built, classes are not)* is a module like every other one after collecting: text, one contract for each external operation, and a link for the backend. No stage asks where a module came from. A question that a stage has about a declaration has a place in the description, and a missing answer is either a careful value that only forbids more, or the declaration is left out with a reason. ([Descriptions](lld/14-descriptions.md))
+**A library of a platform** is a module like every other one after collecting: text, one contract for each external operation, and a link for the backend. No stage asks where a module came from. A question that a stage has about a declaration has a place in the description, and a missing answer is either a careful value that only forbids more, or the declaration is left out with a reason. ([Descriptions](lld/14-descriptions.md))
 
 **Names of the language** are in no module. A name is looked up in the file, then in the language, then in the ambient modules of the package. Syntax leads to a role of the language directly and not through a name.
 
@@ -256,7 +255,7 @@ The folders have the order tree, runtime, printer, layout, selection, emit, proj
 
 It makes no ownership decision. Release, copy, move and borrow come from the program; layout decides only how they look.
 
-**Libraries** *(first part built)*. Beside `src`, a backend has the folder `libraries`. It finds an installed library of its platform and describes it for the checker. It imports nothing from `src`, and `src` nothing from it. For JavaScript it reads the types of npm packages with the compiler of TypeScript, and does not run the package. A target contains no library. Ours, such as `node:` and `js:`, are installed like every other one, also for JavaScript ([libraries](lld/16-our-libraries.md)). The design is in `docs/design/libraries.md` in tsonic-js.
+**Libraries.** Beside `src`, a backend has the folder `libraries`. It finds an installed library of its platform and describes it for the checker. It imports nothing from `src`, and `src` nothing from it. For JavaScript it reads the types of npm packages with the compiler of TypeScript, and does not run the package. A target contains no library. Ours, such as `node:` and `js:`, are installed like every other one, also for JavaScript ([libraries](lld/16-our-libraries.md)). The design is in `docs/design/libraries.md` in tsonic-js.
 
 **What only a target knows:** which forms a name can have on its platform, where a library is, what a library says about itself, how a value looks and how a call is written. **What no target decides:** whether a program is correct, what a relative import means, which installed package a name belongs to.
 
@@ -314,7 +313,7 @@ The other differences:
 - Checks that depend on the paths to a place say nothing about code that no path reaches. A second store to a readonly field after a `return` is accepted, and an assignment there narrows its destination like any other. The paths out of such code do not count behind it either: a handler for a block that cannot fail changes nothing after the `try`. The previous compiler reported FIELD06 and CALL03 for them.
 - A type error behind an operand that never returns is one finding: `-stop();` at the end of a function with a result is BODY03. The previous compiler added BODY01.
 - What a finalizer changes holds after the `try`, also if the place then has its declared type or the change is in a `try` inside the finalizer. After `v = 3; try { note(); } finally { v = read(); }` the place `v` can be null if `read` can return null. The previous compiler kept the fact from before the finalizer. If only one path of the finalizer changes the place, it has afterwards what it can have in the finalizer, also after a `try` that ended normally.
-- `return` with its value on the next line (SYN12) and an unknown escape in a text (SYN11) are refused. That was decided after 0.2.0.
+- `return` with its value on the next line (SYN12) and an unknown escape in a text (SYN11) are refused. The previous compiler read `return` without the value and accepted the escape.
 - A function that stores a view in a `@reference` object keeps the input it came from, also if it gets the input by read. If the argument depends on a local, that is ORIGIN02. The previous compiler looked only at owned inputs. ([Closures](lld/06-closures.md))
 - While a sequence or a task is being closed, no further `yield` or `await` may be reached, also after a `break` that leaves the finalizer (CLOSE01). The previous compiler accepted that.
 - A value that a generator yields must not depend on the generator's own storage (ORIGIN02). The previous compiler accepted it, although the value can outlive the sequence.

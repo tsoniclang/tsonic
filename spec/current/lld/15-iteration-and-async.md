@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Tasks and sequences](09-concurrency.md) · [Resources](../RESOURCES.md) · [Ownership](../OWNERSHIP.md)
 
-State: agreed with Codex and approved by Jeswin on 2026-12-23. Built: `for…of` and `yield*` (section 1), async methods and arrows (section 2), async generators and `for await` (section 3), the text of an error (section 5), unknown values (section 6), and generic code (section 7). `Indexed<T>` is part of section 1. Nothing is left. A name or an operation that the text calls proposed can still change, in the design first.
+State: built for JavaScript.
 
 ## 1. `for…of`
 
@@ -72,7 +72,7 @@ The scope of the item is that of one round. The source, the count and the index 
 
 ### Where `Indexed` is declared, and who implements it
 
-*(Agreed with Codex on 2026-12-23, built.)* `Indexed` is the first name of the language with methods. The other names of the language have no declaration in Tsonic, and an interface without one would need a second way through claims, bounds, witnesses, slots and deliveries.
+`Indexed` is the first name of the language with methods. The other names of the language have no declaration in Tsonic, and an interface without one would need a second way through claims, bounds, witnesses, slots and deliveries.
 
 1. **One source text inside of the compiler**, `src/names/language.ts`, contains the interface and the functions of point 3. It is parsed and checked like every source and has a module key that no package can have. It cannot be imported. The list of names of the language points to its declaration, so the name keeps its low rank and there is still one list.
 2. **It belongs to a program only if a name of the program leads to `Indexed` of the language.** The resolved name decides, never the text: a class, an import, a type parameter or a local with this name does not bring it in. So the names of the program are resolved first, and the inner source comes after all other modules. Every other program has the same modules in the same order, the same identities and the same budgets as now, byte for byte. A test compares them.
@@ -117,7 +117,7 @@ No program sees it ([part 13, section 6](13-modules.md)). The alternative is a k
 
 ### A `main` that waits
 
-*(Decided by Jeswin and agreed with Codex on 2026-12-23. The frontend is built; the start files of the targets are not.)* A program that waits for something begins with a `main` that gives a task:
+A program that waits for something begins with a `main` that gives a task:
 
     export async function main(): Task<void> {
         const text = await readFile("notes.txt", "utf8");
@@ -170,7 +170,7 @@ No program sees it ([part 13, section 6](13-modules.md)). The alternative is a k
 - `for await` takes only an `AsyncSequence`, and only in an async function. For a `Sequence` the message names the plain loop.
 - One item is asked for at a time. The next one is not prepared early.
 - Every step of the loop is a suspension with all its rules: no loan, no lock and no value that must be finished lives across it.
-- Items own what they contain. An item with a loan, or one that must be finished, is refused, also after type arguments are put in. For a plain `Sequence` of items that must be finished, the rule of today stays: the loop has to finish each item, and leaving the loop early is refused, because the items that are left could not be finished.
+- Items own what they contain. An item with a loan, or one that must be finished, is refused, also after type arguments are put in. For a plain `Sequence` of items that must be finished, the rule is: the loop has to finish each item, and leaving the loop early is refused, because the items that are left could not be finished.
 - Closing the loop ends the waiting. Whether the work of a library stops too, says its `protocol` (part 14). The `finally` blocks that closing reaches run once and cannot `await` or `yield` (CLOSE01).
 - `yield*` in an async generator takes a `Sequence` or an `AsyncSequence`.
 - The states and their owners:
@@ -269,22 +269,20 @@ And: 100,000 items that are ready at once need no growing stack and no growing m
 
 ## 7. Generic code
 
-1. **An arm without a value owes nothing.** After `if (row === null)` nothing is left to finish on that way, for every `T`. The compiler reports FINISH02 today, against RESOURCES. The place stays readable and is not treated as moved. The other way still owes the value.
-2. **A copyable value never has to be finished.** This is already true for every class that may be copied, but part 5 does not let generic code rely on it. The rule becomes: with `T extends Copyable` or `ImplicitlyCopyable`, a value can be dropped and overwritten. Its release, its loans and its rules for threads stay. For other `T` nothing changes. This changes part 5, section on open ownership, and one case.
+1. **An arm without a value owes nothing.** After `if (row === null)` nothing is left to finish on that way, for every `T`. The place stays readable and is not treated as moved. The other way still owes the value.
+2. **A copyable value never has to be finished.** This is already true for every class that may be copied, and generic code can rely on it: with `T extends Copyable` or `ImplicitlyCopyable`, a value can be dropped and overwritten. Its release, its loans and its rules for threads stay. Another `T` has to be finished if its type argument has to.
 
-Both are built: the first in [part 3](03-ownership.md), section 2, the second in [part 5](05-generics.md#open-ownership). The first one holds for every arm that owes nothing, not only for `null`.
+The details of the first are in [part 3](03-ownership.md), section 2, those of the second in [part 5](05-generics.md#open-ownership). The first one holds for every arm that owes nothing, not only for `null`.
 
-Not part of this PR: moving a field out of an owned object without putting something back (`return move(box.item)`). It is refused on purpose today. Allowing it is a change of the language with its own design: the order in which the other fields are released, conditions, errors in between, `@drop` and `@finish`.
+Not supported: moving a field out of an owned object without putting something back (`return move(box.item)`). It is refused on purpose. Allowing it needs a design for the order in which the other fields are released, conditions, errors in between, `@drop` and `@finish`.
 
-## 8. Changes to the files
+## 8. What each area does
 
-| Area | Change |
+| Area | Part |
 | --- | --- |
 | syntax | `of`, `for await`, `async` and `*` for methods and arrows, `yield*` |
 | core | the loop stays the one loop. A loop over an `Indexed` is lowered to an index. Three ways to go on are in the [high-level design](../HLD.md), section 5: a number, a cursor, and the step of a sequence, which is the one new operation. `for await` and `yield*` use the step too. |
 | typing | one file for the sources of a loop; one answer to what kind of function a body is |
-| verify | the rules stay. The step is added to what they look at: inputs, results, failure, close, threads. For threads also the task that is waiting, the inner sequence and an item that is not taken yet. |
+| verify | the ordinary rules, which look at the step too: inputs, results, failure, close, threads. For threads also the task that is waiting, the inner sequence and an item that is not taken yet. |
 | program | `AsyncSequence` beside `Task` and `Sequence` |
 | each backend | the state of an async generator; the text of an error; the checks of an `Unknown` |
-
-Estimate of Codex before the clean-up, for sections 1 to 3: 6,000 to 11,000 lines of source and 3,400 to 6,300 lines of tests. It has to be made again for the new compiler.

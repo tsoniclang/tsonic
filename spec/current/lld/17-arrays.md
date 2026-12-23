@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Iteration](15-iteration-and-async.md) · [Descriptions](14-descriptions.md) · [Ownership](../OWNERSHIP.md)
 
-State: agreed with Codex and approved by Jeswin on 2026-12-23. Built.
+State: built for JavaScript.
 
 ## 1. Three forms
 
@@ -57,7 +57,7 @@ If the number is a static parameter, the count is checked for each closed use.
 - A whole array or list fits an input `Slice<T>`. `a.slice(start, end)` lends a part, and `a.slice(start)` everything from there on. The end is not included, both are checked once, and an empty part is allowed. An end behind the last element fails like `a[i]`, and an end before the start fails like that of a text.
 - The place says whether a part can change: `a.slice(1, 3)` for a `mut<Slice<T>>` is one that can, and everywhere else it reads. Without an annotation a local gets one that reads. A part that can change is only given by a source that can be changed. A `const` never gives one (ACCESS01). The source is then lent for change before `start` and `end` are read, as for any method, so `a.slice(1, a.count)` needs a name for the count there.
 - While a part is lent for reading, nobody can change the elements, and a list cannot grow, shrink or move. While a part is lent for change, the source cannot be used at all. Single elements with known, different indexes are separate places, as in an array. This also holds for the elements of an input `data: Slice<T>`. But the check of an index of a list or a slice reads the count, and this ends a loan for change of another element. So two such loans at once need an array, or `split`. For a part that the same body has made it does not: `part[0]` is not the first element of the source, so all elements of such a part count as one place.
-- `a.split(at)` lends both halves at once, and both can be changed. Only the two halves of one split, and parts of them, are known to be separate. Two calls of `slice` never are. How a program gets the two is in [section 10](#10-split).
+- `a.split(at)` lends both halves at once, and both can be changed. Only the two halves of one split, and parts of them, are known to be separate. Two calls of `slice` never are. How a program gets the two is in [section 9](#9-split).
 
 **Elements with an owner** can be taken out of a list with `pop` or `remove`, and not out of a fixed array. Elements that must be finished cannot be in a list.
 
@@ -91,7 +91,7 @@ If the number is a static parameter, the count is checked for each closed use.
 
 - The size from which a fixed array has a block belongs to the target. It follows from the type alone, so every part of a program agrees on it, and it changes the place and no rule of the language.
 - .NET: a list has one owner in Tsonic, so it needs no object of its own as `List<int>` has. This has to be measured.
-- JavaScript: today a fixed array of numbers is an `Int32Array`. In a small test on Node 26, 4 million arrays of two elements took 69 ms in this form and 2 ms as a plain array. The form for each size and type of element has to be measured.
+- JavaScript: an array of numbers is a plain array, except that one of `uint8` is a `Uint8Array`. In a small test on Node 26, 4 million arrays of two elements took 69 ms as an `Int32Array` and 2 ms as a plain array.
 
 ## 5. `int[]` of .NET, and similar types
 
@@ -110,15 +110,11 @@ It has a size that is known when the program runs, and it cannot grow. A Tsonic 
 
 What .NET does not say in its metadata, such as whether an input is kept, follows the careful values of [part 14](14-descriptions.md).
 
-## 6. Order and size of the work
-
-As estimated by Codex, from the frontend to JavaScript: arrays with a fixed size medium, lists large, slices large. Slices for reading and for change are one step, because the second differs only in the access of the loan. `split` comes after it.
-
-## 7. Not in these forms
+## 6. Not in these forms
 
 Vectors for SIMD, memory that is not set to zero first, a prescribed layout or alignment, and memory at a given address (`unsafe`). Each needs its own design. None of them changes the three forms.
 
-## 8. The frontend
+## 7. The frontend
 
 - **Syntax.** An extent follows its element on the same line. All extents after one element are one `ArrayType(element, extents)`. The first is the outermost, so no node has a text with a gap. A literal is an `ArrayLiteral(elements)`. In `new T[4]()` the target of the `Construct` is an `ArrayType`. After `new`, `syntax/lookahead` looks past the name and its type arguments for a bracket.
 - **Name.** The kind `Array` is a library type of the compiler without a name in the catalog. Only brackets lead to it, so no name of a program can hide it.
@@ -139,7 +135,7 @@ Vectors for SIMD, memory that is not set to zero first, a prescribed layout or a
 - **Program.** `program/loans`, `program/layouts` and `program/type-contents` treat the slice as a type that names its element and owns nothing.
 - **Evaluator.** The value of such a loan is a source, a start and a count. A loan of a loan is the same value.
 
-## 9. What a backend does for these types
+## 8. What a backend does for these types
 
 Beside `Split` and `UnpackList`, core has no operation for a list or a slice other than a `Call` with a `BuiltInTarget`. Its `type` is the type that the operation works on, and the constant is one of `types/operations`. The operations of texts are in [part 18](18-text-and-maps.md#6-what-a-backend-does-for-texts).
 
@@ -162,9 +158,9 @@ Beside `Split` and `UnpackList`, core has no operation for a list or a slice oth
 - `ArrayBuild` and `AggregateConstant` can have the type of a list. `ArrayFill` of an array of arrays gives each inner array its own object.
 - `for…of` over an array, a list or a slice is a `Loop` with an index slot of the role `loop`, a `Compare` with the count from before the loop and an `ElementStep` without a `Bound`. Its index step cannot fail. Over a sequence it is an `Advance`.
 
-## 10. `split`
+## 9. `split`
 
-Agreed with Codex on 2026-12-23. Section 2 says what `split` means. No type stands for the pair, so the two results need names at once.
+Section 2 says what `split` means. No type stands for the pair, so the two results need names at once.
 
     const [left, right] = data.split(at);                             // both read
     let [low, high]: mut<Slice<int32>> = data.split(at);              // both can be changed
@@ -172,7 +168,7 @@ Agreed with Codex on 2026-12-23. Section 2 says what `split` means. No type stan
 
 - This is a binding of its own that looks like the pattern for positions of [part 20](20-records-and-patterns.md#7-destructuring). It makes two loans. Nothing is copied, no owner changes, and no value for the pair exists.
 - The left side has one or two names. `const [, tail] = data.split(at)` leaves out the first half. `const [head] = data.split(at)` leaves out the second one, and `[head, ]` is the same. No name, three names, a default, a rest and a pattern in place of a name are errors (PATTERN04).
-- A type after the pattern is the type of each half. Without it both read, as with `slice`. **Reason:** the place says today whether a part can change, and a pattern has no other place for it. A `let` that means "can be changed" would be a second rule. This is the only place where a type after a pattern does not describe the whole right side. A source that can only be read gives no halves that change (ACCESS01), as for a part.
+- A type after the pattern is the type of each half. Without it both read, as with `slice`. **Reason:** the place says whether a part can change, and a pattern has no other place for it. A `let` that means "can be changed" would be a second rule. This is the only place where a type after a pattern does not describe the whole right side. A source that can only be read gives no halves that change (ACCESS01), as for a part.
 - `split(at)` stands only there: in a `const` or a `let` of a function, also in parentheses. Anywhere else, also as an argument, in an assignment by pattern and in a constant of a module, it is PATTERN04, whose text proposes the two names. A `let` with `mut<…>` means what it means for a part: a loan never stands for another place later.
 - It takes an array, a list or a slice. The source and `at` are evaluated once. `at` may be the count, so a half can be empty, also both. It fails like `a[i]` if `at` is greater, and then there is no half.
 - While `at` is evaluated, the source is held and not lent: `data.split(data.count / 2)` can read it, also for halves that change. As for an index, `at` cannot replace or move the source or change its number of elements (ACCESS03, or LOAN02 through an arrow or an object that has a loan of the source already), but it can change an element. A source that is a loan already, from a call or a `slice`, is lent from there on. The two loans begin when the operation has succeeded.

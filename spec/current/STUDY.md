@@ -257,7 +257,6 @@ Do not claim a target complete from its easiest case.
 | Interface values | Two suppliers, one checked slot, no object search | Borrowed versus owned receiver lifetime | Fixed method signature and concrete release | Value receiver mutation without accidental boxing or copying |
 | External operations | Real registered provider, absence case | Unwind and lifetime assumptions | Exact ABI and retention | Pinning, error and callback lifetime |
 
-These are tests to run at each target's admission, not workarounds and
-not four implementations proposed for this phase. No hidden boxing,
+These are tests to run at each target's admission, not workarounds. No hidden boxing,
 heap lift, dynamic dispatch, wrapper or extra validation is justified
 merely by a backend gap.

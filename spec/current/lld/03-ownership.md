@@ -304,7 +304,7 @@ An ended loan stays ended, as after every access, also if the operand throws. So
 
     try { xs[parse(t)] = 1; } catch { more(); }    // LOAN02 at `more`
 
-Both halves of a [split](17-arrays.md#10-split) have the depth of their whole. A loan of one half is no loan of the other half. For a pin of the whole it is a loan of the whole.
+Both halves of a [split](17-arrays.md#9-split) have the depth of their whole. A loan of one half is no loan of the other half. For a pin of the whole it is a loan of the whole.
 
 An access of a region breaks a loan if one of its entries `e` fits and the loan is not one of those that were used on the way:
 

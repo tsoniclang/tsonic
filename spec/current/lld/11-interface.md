@@ -134,7 +134,7 @@ Whole programs with their outcome are [cases](12-cases.md).
 
 ## With parts 13 and 14
 
-Not built: `stateCondition`, `stateRelease`, `stateUses`, `stateSupplies` and `stateNote`. No library for JavaScript needs them. The first target that does adds them ([part 14, section 11](14-descriptions.md#11-what-the-compiler-needs-and-the-order)).
+Not built: `stateCondition`, `stateRelease`, `stateUses`, `stateSupplies` and `stateNote`. No library for JavaScript needs them. The first target that does adds them ([part 14, section 11](14-descriptions.md#11-what-is-built-and-what-a-target-needs)).
 
 The functions with which a caller answers the collecting stage and describes a library. There is no second way to give a contract: a function of the platform list, one in a native file and one of a library all state facts about an id.
 
