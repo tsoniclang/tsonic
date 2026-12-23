@@ -5,7 +5,7 @@ import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../p
 import type { SyntaxFile } from "../syntax/file.js";
 import type { NodeId } from "../syntax/node.js";
 import type { DeclarationId, DeclarationList, Declaration } from "./declaration.js";
-import type { CoreDeclaration } from "./core.js";
+import { CoreDeclaration } from "./core.js";
 
 export class DeclaredType implements ImplicitlyCopyable {
     readonly owner: DeclarationId;
@@ -127,6 +127,20 @@ export function firstSource(value: ValueBinding | null): DeclarationId | null {
     if (is<ClassValue>(value)) return value.owner;
     if (is<ConstantValue>(value)) return value.owner;
     return null;
+}
+
+// Whether two names that are exported mean the same declaration.
+export function sameType(left: TypeTarget | null, right: TypeTarget | null): boolean {
+    if (is<DeclaredType>(left)) return is<DeclaredType>(right) && left.site.same(right.site);
+    return is<CoreDeclaration>(left) && is<CoreDeclaration>(right) && left.id.same(right.id);
+}
+
+export function sameValue(left: ValueBinding | null, right: ValueBinding | null): boolean {
+    if (is<CoreDeclaration>(left)) return is<CoreDeclaration>(right) && left.id.same(right.id);
+    if (is<Family>(left) && is<Family>(right) && left.count() !== right.count()) return false;
+    const first = firstSource(left);
+    const second = firstSource(right);
+    return first !== null && second !== null && first.same(second);
 }
 
 export class Targets implements ImplicitlyCopyable {

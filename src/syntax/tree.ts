@@ -109,6 +109,7 @@ export class Syntax implements SourceIndex {
     nameCount(): uint32 { return this.names; }
     fileCount(): uint32 { return rowCount(this.files); }
     file(position: owned<uint32>): borrow<SyntaxFile> { return rowAt(this.files, position); }
+    unitOf(node: NodeId): uint32 { return this.units.at(node.position); }
     fileOf(node: owned<NodeId>): borrow<SyntaxFile> { return rowAt(this.files, this.units.at(node.position)); }
 
     belongsTo(position: uint32, owner: uint32): boolean {

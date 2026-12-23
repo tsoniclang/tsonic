@@ -8,7 +8,7 @@ import { appendRow, type List } from "./platform/list.js";
 import { Program } from "./program/program.js";
 import { checkProject } from "./project/check.js";
 import { itemMember, itemType, itemWhole } from "./source/items.js";
-import { DescribedInput, ItemInput, OmissionInput, OmittedRow, ReferenceInput, Refusal, StatementInput } from "./project/input-data.js";
+import { AmbientInput, DescribedInput, ItemInput, OmissionInput, OmittedRow, ReferenceInput, Refusal, StatementInput } from "./project/input-data.js";
 import { SourceProject } from "./project/project.js";
 import { Check } from "./public/check.js";
 import { type EntryRow, entryRows, type ModuleRow, moduleRows } from "./public/program.js";
@@ -58,6 +58,12 @@ export function addRoot(project: mut<SourceProject>, instance: string, module: s
 // In the package `owner` the specifier means this module.
 export function mapModule(project: mut<SourceProject>, owner: string, specifier: string, instance: string, module: string): void {
     project.input.mapping(new Route(owner, specifier, new ModuleKey(instance, module)));
+}
+
+// Every file of the package can use the exports of this module without an import. The place is in the settings of the package.
+export function useAmbient(project: mut<SourceProject>, instance: string, specifier: string, path: string, start: uint32,
+    end: uint32): void {
+    project.input.ambient(new AmbientInput(new ModuleKey(instance, path), specifier, start, end));
 }
 
 // The module exists for this target only.

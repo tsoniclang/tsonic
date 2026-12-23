@@ -3,7 +3,7 @@ import * as host from "@tsonic/host";
 import { describe, nameAll, state } from "../../bootstrap/statements.mjs";
 import { callAll } from "./emitted.mjs";
 
-export function build(api, { modules, roots, library, maps, limits, libraries = [], statements = [] }) {
+export function build(api, { modules, roots, library, maps, limits, ambients = [], libraries = [], statements = [] }) {
     const project = api.createProject(!library);
     api.limitSource(project, limits.modules, limits.bytes, limits.nodes, limits.diagnostics);
     api.limitAnalysis(project, limits.depth, limits.work, limits.instances);
@@ -15,6 +15,7 @@ export function build(api, { modules, roots, library, maps, limits, libraries = 
     }
     for (const [instance, module] of roots) api.addRoot(project, instance, module);
     for (const [owner, specifier, [instance, module]] of maps) api.mapModule(project, owner, specifier, instance, module);
+    for (const { instance, specifier, path, start, end } of ambients) api.useAmbient(project, instance, specifier, path, start, end);
     // The answer of a target comes after everything else.
     for (const row of modules) if (row.named) nameAll(api, project, row.instance, row.module, row.said ?? row.text, row.named);
     for (const row of libraries) describe(api, project, row);

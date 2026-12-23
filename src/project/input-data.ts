@@ -118,6 +118,21 @@ export class SourceInput {
     }
 }
 
+// One entry of the ambient modules of a package. The place is in its settings.
+export class AmbientInput {
+    readonly settings: ModuleKey;
+    readonly specifier: string;
+    readonly start: uint32;
+    readonly end: uint32;
+
+    constructor(settings: ModuleKey, specifier: string, start: uint32, end: uint32) {
+        this.settings = settings;
+        this.specifier = specifier;
+        this.start = start;
+        this.end = end;
+    }
+}
+
 export class InputLimits {
     source: SourceLimits | null;
     analysis: AnalysisLimits | null;
@@ -159,6 +174,7 @@ export class ProjectInput {
     mappings: List<Route>;
     restrictions: List<ModuleKey>;
     refusals: List<Refusal>;
+    ambients: List<AmbientInput>;
     descriptions: List<DescribedInput>;
     statements: List<StatementInput>;
     omitted: List<OmittedRow>;
@@ -177,6 +193,7 @@ export class ProjectInput {
         this.mappings = createList<Route>();
         this.restrictions = createList<ModuleKey>();
         this.refusals = createList<Refusal>();
+        this.ambients = createList<AmbientInput>();
         this.descriptions = createList<DescribedInput>();
         this.statements = createList<StatementInput>();
         this.omitted = createList<OmittedRow>();
@@ -223,6 +240,11 @@ export class ProjectInput {
     restrict(this: mut<ProjectInput>, key: ModuleKey): void {
         this.source("restriction");
         appendRow(this.restrictions, key);
+    }
+
+    ambient(this: mut<ProjectInput>, row: owned<AmbientInput>): void {
+        this.source("ambient");
+        appendRow(this.ambients, move(row));
     }
 
     refuse(this: mut<ProjectInput>, refusal: owned<Refusal>): void { appendRow(this.refusals, move(refusal)); }

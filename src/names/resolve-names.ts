@@ -1,13 +1,13 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { Table } from "../base/table.js";
-import { issueBIND01, issueBIND02, issueBIND04, issueLINK03, issueLINK06, issueLINK10, issueOP01, issueSIG08,
+import { issueBIND01, issueBIND02, issueLINK03, issueLINK06, issueLINK10, issueOP01, issueSIG08,
     issueSIG10 } from "../diagnostics/codes.js";
 import { chargeBinding } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { Error, is, type borrow, type mut, type uint32 } from "../platform/core.js";
+import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { Siblings } from "../syntax/children.js";
 import { Constructor, Contract, Parameter, Routine } from "../syntax/declaration.js";
 import { contractClass, ordinaryParameter, routineMethod, sequenceOriginMap,
@@ -23,6 +23,7 @@ import { Block, ForEach, ForLoop, Handler } from "../syntax/statement.js";
 import type { Span } from "../source/span.js";
 import type { Syntax } from "../syntax/tree.js";
 import { ArrayType, GroupedType, TypeApplication, TypeSequence } from "../syntax/type-syntax.js";
+import { ambientType, ambientValue, missingValue, unknownName } from "./ambient-names.js";
 import { Captures } from "./captures.js";
 import { typeRole, valueRole, type CoreDeclaration } from "./core.js";
 import { Scopes, nameId, spelling, type Declaration, type DeclarationId, pointed, type PointedName } from "./declaration.js";
@@ -46,16 +47,6 @@ function ungroup(syntax: Syntax, site: NodeId): NodeId {
 function variableName(syntax: Syntax, node: NodeId): boolean {
     const data = syntax.production(node);
     return is<Identifier>(data) && data.role.same(valueNameRole);
-}
-
-export function missingValue(syntax: Syntax, links: Links, site: NodeId, reports: mut<Reports>): null {
-    const key = nameId(syntax, site);
-    if (links.broken(key, false)) return null;
-    const imported = links.importedType(key);
-    const label = spelling(syntax, site);
-    reports.report(imported === null ? Finding.named(issueBIND04, syntax.span(site), label, null)
-        : Finding.named(issueLINK06, syntax.span(site), label, syntax.span(imported)));
-    return null;
 }
 
 export class Resolution {
@@ -147,7 +138,8 @@ export class Resolver {
         if (this.links.broken(name, false) || this.links.importedType(name) !== null) return null;
         const label = spelling(this.syntax, site);
         if (label === "undefined") return new Absence();
-        return valueRole(this.declared.heads.core.lookup(label));
+        return valueRole(this.declared.heads.core.lookup(label))
+            ?? ambientValue(this.syntax, this.links, this.declared.heads, site);
     }
 
     private operator(this: mut<Resolver>, method: DeclarationId, site: NodeId): boolean {
@@ -158,7 +150,7 @@ export class Resolver {
         const owner = row.parent;
         if (owner === null) throw new Error("Operator outside a class");
         if (table === null) {
-            missingValue(syntax, this.links, site, this.reports);
+            missingValue(syntax, this.links, this.declared.heads, site, this.reports);
             return !this.reports.stopped();
         }
         if (!is<CoreDeclaration>(table) || !table.isOperatorTable()) {
@@ -194,7 +186,7 @@ export class Resolver {
     }
 
     private through(this: mut<Resolver>, space: NamespaceValue, name: string, span: Span): Targets | null {
-        const found = this.links.member(this.syntax, this.declared.heads, space, name);
+        const found = this.links.member(this.syntax, this.declared.heads, space.module, name);
         if (!is<MissingMember>(found)) return found;
         const module = space.module;
         const left = this.syntax.items.left(this.syntax.file(module.position).parsed.unit().key(), name);
@@ -271,7 +263,7 @@ export class Resolver {
     private pointedConstant(this: mut<Resolver>, site: NodeId, written: PointedName, binder: NodeId | null): void {
         const space = namespaceNamed(this.syntax, this.links, this.declared.heads, site, written.space);
         if (space === null || space.typeOnly) return;
-        const found = this.links.member(this.syntax, this.declared.heads, space, written.name);
+        const found = this.links.member(this.syntax, this.declared.heads, space.module, written.name);
         const value = found === null || is<MissingMember>(found) ? null : found.value;
         if (is<ConstantValue>(value)) this.rows.inputs.add(site, value, binder);
     }
@@ -340,7 +332,8 @@ export class Resolver {
     }
 
     private unknown(this: mut<Resolver>, site: NodeId): boolean {
-        return this.reports.report(Finding.named(issueBIND02, this.syntax.span(site), spelling(this.syntax, site), null));
+        const finding = unknownName(this.syntax, this.links, this.declared.heads, site, issueBIND02);
+        return finding === null || this.reports.report(move(finding));
     }
 
     private typeName(this: mut<Resolver>, owner: DeclarationId, site: NodeId, data: Identifier): boolean {
@@ -358,7 +351,9 @@ export class Resolver {
             target = found.type;
         } else target = this.rows.inputs.variable(this.syntax, owner, name) ?? this.links.type(this.declared.heads, name);
         if (target === null && this.links.broken(name, false)) return true;
-        if (target === null) target = typeRole(this.declared.heads.core.lookup(label));
+        if (target === null) {
+            target = typeRole(this.declared.heads.core.lookup(label)) ?? ambientType(this.syntax, this.links, this.declared.heads, site);
+        }
         if (target === null) {
             if (this.rows.inputs.pending(site)) this.missing.append(site);
             else if (this.rows.inputs.source(this.syntax, site) === null) return this.unknown(site);

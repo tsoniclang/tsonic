@@ -1,7 +1,8 @@
-import { type mut, type uint32 } from "../platform/core.js";
+import { type borrow, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowCount } from "../platform/list.js";
 import { editLast } from "../base/stack.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
+import type { ParsedFile } from "../syntax/file.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Closure } from "./closure.js";
 
@@ -42,8 +43,9 @@ export class Components {
             appendRow(visits, new Visit(file, serial));
             while (rowCount(visits) !== 0) {
                 let visit = editLast(visits);
-                if (visit.edge < syntax.file(visit.file).parsed.pathCount()) {
-                    const edge = closure.target(visit.file, visit.edge);
+                const unit: borrow<ParsedFile> = syntax.file(visit.file).parsed;
+                if (visit.edge < unit.pathCount() + closure.ambients.count()) {
+                    const edge = closure.edge(visit.file, visit.edge, unit);
                     visit.edge += 1;
                     if (edge === null) continue;
                     const target = edge.position;

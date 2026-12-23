@@ -19,7 +19,7 @@ class Lines implements SourceIndex {
         this.cursor = move(cursor);
     }
     location(span: Span): Location {
-        return new Location(span, this.unit, this.cursor.lineAt(span.start()));
+        return Location.source(span, this.unit, this.cursor.lineAt(span.start()));
     }
 }
 

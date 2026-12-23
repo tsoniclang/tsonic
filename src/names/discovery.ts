@@ -6,7 +6,7 @@ import { issueLINK01, issueLINK07, issueLINK09 } from "../diagnostics/codes.js";
 import { chargeResolution } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { is, move, Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { is, move, Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, exchangeRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Catalog } from "../source/catalog.js";
 import type { Items } from "../source/items.js";
@@ -16,6 +16,7 @@ import type { ModuleList } from "../syntax/declaration.js";
 import { parseModule } from "../syntax/declarations.js";
 import type { ParsedFile, SyntaxFile } from "../syntax/file.js";
 import { compareUnits, Syntax } from "../syntax/tree.js";
+import { AmbientModule } from "./ambient.js";
 import type { Closure, ModuleTarget } from "./closure.js";
 import { Outline } from "./outline.js";
 import { Address, type AddressId, type ModulePaths } from "./paths.js";
@@ -23,6 +24,21 @@ import { relative, sourcePath, validPackagePath } from "./relative.js";
 
 // The text of an import has an address, leads to a module that a description names, or has a finding (null).
 export type Request = AddressId | ModuleId | null;
+
+// An entry of the ambient modules of a package. `place` is in its settings.
+export class AmbientRequest implements ImplicitlyCopyable {
+    readonly address: AddressId;
+    readonly owner: string;
+    readonly specifier: string;
+    readonly place: Span;
+
+    constructor(address: AddressId, owner: string, specifier: string, place: Span) {
+        this.address = address;
+        this.owner = owner;
+        this.specifier = specifier;
+        this.place = place;
+    }
+}
 
 // What is reached from the roots so far. It can go on whenever the caller has added modules. A file is parsed once.
 export class Discovery {
@@ -37,6 +53,7 @@ export class Discovery {
     // For each address one if an import has asked for it.
     private asked: Uint32Vector;
     private waiting: IdList<Address>;
+    private ambients: List<AmbientRequest>;
 
     constructor() {
         this.roots = new IdList<ModuleKey>();
@@ -47,6 +64,7 @@ export class Discovery {
         this.outlines = createList<Outline | null>();
         this.asked = new Uint32Vector(0xffff_ffff);
         this.waiting = new IdList<Address>();
+        this.ambients = createList<AmbientRequest>();
     }
 
     fileCount(): uint32 { return rowCount(this.files); }
@@ -59,6 +77,20 @@ export class Discovery {
 
     waitingCount(): uint32 { return this.waiting.count(); }
     waitingAt(position: uint32): AddressId { return this.waiting.at(position); }
+
+    ambientCount(): uint32 { return rowCount(this.ambients); }
+    ambientAt(position: uint32): AmbientRequest { return rowAt(this.ambients, position); }
+
+    // A module that every file of a package can use. It is asked for even if none does.
+    ambient(this: mut<Discovery>, owner: string, specifier: string, place: Span, paths: mut<ModulePaths>, reports: mut<Reports>): void {
+        if (!validPackagePath(specifier)) {
+            reports.report(Finding.unavailable(issueLINK07, place, specifier, null));
+            return;
+        }
+        const id = paths.address(new Address(owner, specifier, true));
+        appendRow(this.ambients, new AmbientRequest(id, owner, specifier, place));
+        this.ask(id, paths);
+    }
 
     begin(this: mut<Discovery>, id: ModuleId): void {
         this.roots.append(id);
@@ -171,6 +203,18 @@ export class Discovery {
                 if (reports.stopped()) return null;
             }
             closure.add(move(row), exchangeRow<Outline | null>(this.outlines, from, null));
+            closure.ambients.addFile(this.targeted(from, catalog));
+        }
+        for (let position: uint32 = 0; position < rowCount(this.ambients); position += 1) {
+            const row = rowAt(this.ambients, position);
+            const target = paths.destination(row.address);
+            if (target === null) {
+                if (open || paths.answered(row.address)) reports.report(paths.finding(row.address, row.place, row.specifier));
+                closure.ambients.miss(row.owner);
+                continue;
+            }
+            const file = new Id<SyntaxFile>(ranks.at(this.visits.at(target.position) - 1));
+            closure.ambients.add(new AmbientModule(row.owner, row.specifier, row.place, file, catalog.restricted(target)));
         }
         for (let index: uint32 = 0; index < this.roots.count(); index += 1) {
             closure.roots.append(ranks.at(this.visits.at(this.roots.at(index).position) - 1));
@@ -193,10 +237,15 @@ export class Discovery {
         return null;
     }
 
-    // A module for one target is used only by such modules, and by the file of this target for a module of all.
+    // Whether the file is for this target only: such a module, or the file of this target for a module of all.
+    private targeted(file: uint32, catalog: Catalog): boolean {
+        const module = this.modules.at(file);
+        return catalog.restricted(module) || catalog.form(module) !== null;
+    }
+
+    // Only such a file can use a module for one target.
     private allowed(from: uint32, slot: uint32, target: ModuleId, catalog: Catalog, reports: mut<Reports>): boolean {
-        const module = this.modules.at(from);
-        if (!catalog.restricted(target) || catalog.restricted(module) || catalog.form(module) !== null) return true;
+        if (!catalog.restricted(target) || this.targeted(from, catalog)) return true;
         const file: borrow<ParsedFile> = rowAt(this.files, from);
         reports.report(Finding.named(issueLINK09, file.pathSpan(slot), file.pathText(slot), null));
         return false;
