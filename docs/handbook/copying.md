@@ -78,7 +78,7 @@ export function example(): void {
 
 ```errors
 const b = a;
-          ^ BODY04 expected ImplicitlyCopyable found Nominal This use requires an implicit copy that the value does not support.
+          ^ BODY04 expected ImplicitlyCopyable found Nominal This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away. A return does not do that by itself either.
 ```
 
 A class with a method for [cleanup](cleanup.md), or one that [must be finished](finish.md), cannot be `Copyable`. Two copies would be cleaned up twice.

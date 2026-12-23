@@ -131,7 +131,7 @@ A method always belongs to an object. `const f = counter.value` is an error; wri
 
 ## Access
 
-Members are public. `private` limits a member to the class, including other objects of the same class. `readonly` allows a field to be set only in the constructor.
+Members are public. `private` limits a member to the class, including other objects of the same class. `readonly` allows a field to be set only in the constructor. What is in the field cannot be changed later either: a method can read a `readonly` list or map, and cannot add to it. Leave `readonly` out for such a field.
 
 ```ts fails FIELD06
 class Point {

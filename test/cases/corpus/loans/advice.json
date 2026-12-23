@@ -149,6 +149,27 @@
           ]
         },
         {
+          "name": "tree",
+          "library": true,
+          "source": "class N { next: N[]; constructor() { this.next = []; } } export function f(n: N): void { let at: borrow<N> = n; at = at.next[0]; }",
+          "refused": [
+            {
+              "code": "ACCESS01",
+              "at": "at",
+              "start": 112,
+              "end": 114,
+              "related": [
+                {
+                  "start": 93,
+                  "end": 95,
+                  "at": "at"
+                }
+              ],
+              "reason": "A borrow stays at its place and cannot be set to another one. Write a new const, or a function that calls itself with the next place."
+            }
+          ]
+        },
+        {
           "name": "input",
           "library": true,
           "source": "export function f(n: int32): void { n = 1; }",

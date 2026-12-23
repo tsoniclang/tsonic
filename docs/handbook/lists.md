@@ -26,6 +26,27 @@ row.add(30);
     ^ FIELD04 This receiver has no such member.
 ```
 
+In an array of arrays all rows have the same length. If they differ, the same type is needed.
+
+```ts fails CALL02
+export function example(): uint32 {
+    const lines = [["a", "b"], ["c"]];
+    return lines[0].count;
+}
+```
+
+```errors
+const lines = [["a", "b"], ["c"]];
+                           ^ CALL02 expected 2 found 1 No signature accepts this number of arguments, or an array has another number of elements.
+```
+
+```ts run example() = 2
+export function example(): uint32 {
+    const lines: string[][] = [["a", "b"], ["c"]];
+    return lines[0].count;
+}
+```
+
 ## Operations
 
 | Written | Meaning |
@@ -78,7 +99,7 @@ read(first);
      ^ LOAN02 This access conflicts with a loan that is still live.
 ```
 
-The list is lent before the inputs are read, as for every method. Read what comes from the list first.
+The list is lent before the inputs are read, as for [every method](ownership.md#inside-one-statement). Read what comes from the list first: `const count = row.count; row.add(count);`.
 
 ```ts fails ACCESS03
 export function example(row: mut<uint32[]>): void {
@@ -88,7 +109,7 @@ export function example(row: mut<uint32[]>): void {
 
 ```errors
 row.add(row.count);
-        ^ ACCESS03 Overlapping accesses require incompatible permissions.
+        ^ ACCESS03 Two parts of this statement use the same value, and one of them changes it or takes it away. Get this value in a statement before, and put it into a const.
 ```
 
 ## Release
@@ -114,3 +135,57 @@ export function example(): uint32 {
     return root.children.count;
 }
 ```
+
+## Going down a tree
+
+A variable cannot go from node to node. A borrow stays at the place where it was made.
+
+```ts fails ACCESS01
+class Node {
+    children: Node[];
+    constructor() { this.children = []; }
+}
+
+// ---
+export function depth(root: Node): uint32 {
+    let depth: uint32 = 1;
+    let at: borrow<Node> = root;
+    while (at.children.count > 0) {
+        at = at.children[0];
+        depth += 1;
+    }
+    return depth;
+}
+```
+
+```errors
+at = at.children[0];
+^ ACCESS01 This operation changes its value. The variable needs let, or the input mut<T>, and nothing on the way may be read-only. A borrow stays at its place and cannot be set to another one. Write a new const, or a function that calls itself with the next place.
+```
+
+A function that calls itself with the next node does it. This works for reading and, with `mut<Node>`, for changing.
+
+```ts run example() = 3
+class Node {
+    children: Node[];
+    constructor() { this.children = []; }
+}
+
+function depth(node: Node): uint32 {
+    return node.children.count === 0 ? 1 : depth(node.children[0]) + 1;
+}
+
+function extend(node: mut<Node>): void {
+    if (node.children.count === 0) node.children.add(new Node());
+    else extend(node.children[0]);
+}
+
+export function example(): uint32 {
+    let root = new Node();
+    extend(root);
+    extend(root);
+    return depth(root);
+}
+```
+
+The other way is one list with all nodes. A node then holds the positions of others, and a variable with a position can go from node to node.

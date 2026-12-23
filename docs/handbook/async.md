@@ -49,6 +49,8 @@ export async function main(): Task<void> {
 - An error that `main` throws ends the program, before an `await` and after it.
 - No other result is possible, for example `Task<int32>`.
 
+`numbers.add(await move(first))` is refused with `SUSPEND03`, because the call has the list for changing before the wait begins. Put the result into a `const` first: `const result = await move(first); numbers.add(result);`.
+
 ## Borrows end before `await`
 
 While a function waits, other code runs. The caller of the function has gone on, and the value it lent may no longer exist. So nothing borrowed can be used after an `await`.
@@ -69,7 +71,7 @@ export async function example(pixel: Pixel): Task<int32> {
 
 ```errors
 return n + pixel.red;
-           ^ SUSPEND03 A live loan or guard cannot cross this suspension point.
+           ^ SUSPEND03 Something that is borrowed or locked here cannot stay so while the function waits.
 ```
 
 There are two ways out. Read what you need before the `await`:
@@ -106,7 +108,7 @@ export async function update(total: owned<Mutex<int32>>): Task<int32> {
 
 ```errors
 await wait();
-^ SUSPEND03 A live loan or guard cannot cross this suspension point.
+^ SUSPEND03 Something that is borrowed or locked here cannot stay so while the function waits.
 ```
 
 ## Cleanup
@@ -164,7 +166,7 @@ export async function example(): Task<int32> {
 
 ```errors
 return n;
-       ^ SUSPEND03 A live loan or guard cannot cross this suspension point.
+       ^ SUSPEND03 Something that is borrowed or locked here cannot stay so while the function waits.
 ```
 
 With `const own = n;` before the `await` and `return own;` it is correct.

@@ -77,6 +77,39 @@ Use the type when classes are mixed, and the bound otherwise. The bound also let
 
 An interface type is never chosen for you. `const s = new Square(3)` is a `Square`. Write `const s: Shape = new Square(3)` to forget the class.
 
+## A function that makes one
+
+A value of an interface type can hold a borrow, because some class that implements the interface could. So the result of a function depends on the inputs that are lent to it. With one such input the compiler fills this in, and the input counts as in use for as long as the result is. With several it asks for [`origins<Shape, …>`](origins.md).
+
+If the result has nothing to do with the inputs, take them as `owned`. Strings are copied for it, and nobody has to write more at the call.
+
+```ts run example() = [16, 5]
+interface Shape { area(): int32; }
+
+class Square implements Shape {
+    readonly side: int32;
+    constructor(side: int32) { this.side = side; }
+    area(): int32 { return this.side * this.side; }
+}
+
+class Bar implements Shape {
+    readonly length: int32;
+    constructor(length: int32) { this.length = length; }
+    area(): int32 { return this.length; }
+}
+
+// ---
+function make(kind: owned<string>, size: owned<int32>): Shape {
+    if (kind === "square") return new Square(size);
+    return new Bar(size);
+}
+
+export function example(): int32[] {
+    const shapes: Shape[] = [make("square", 4), make("bar", 5)];
+    return [shapes[0].area(), shapes[1].area()];
+}
+```
+
 ## Methods that change the object
 
 An interface says what a method does with `this`, as a class does.

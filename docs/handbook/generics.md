@@ -22,7 +22,7 @@ export function example(): int32 {
 
 The compiler makes a version of the code for each set of types. An `int32` in a `Pair` is stored as an `int32`.
 
-`origins<A, first>` says that the value in this field came from the parameter `first`. A type argument can be a type that holds a [borrow](views.md), and then the compiler has to know which of the two parameters the borrow came from. A class that stores only one such value does not need this, because there is only one answer.
+`origins<A, first>` says that the value in this field came from the parameter `first`. A type argument can be a type that holds a [borrow](views.md), and then the compiler has to know which of the two parameters the borrow came from. A class whose constructor has only one input does not need this, because there is only one answer. Every other input that is lent counts, also a `name: string` or a `right: boolean`. The field then says where its value comes from, or the other input is taken as `owned<string>`.
 
 ## What the body may do
 
@@ -114,7 +114,24 @@ this.item = move(next);    // what happens to the old item?
 ^ FINISH02 Consume the required owner on every path, including failure and cancellation.
 ```
 
-This is refused for every bound, also for `Copyable`. For a class such as `Numbers` that is not generic, the same method is fine.
+A value that can be copied never has to be finished. So the same method is allowed with the bound `Copyable` or `ImplicitlyCopyable`.
+
+```ts run example() = 2
+class Box<T extends Copyable> {
+    item: T;
+    constructor(item: owned<T>) { this.item = move(item); }
+
+    replace(this: mut<Box<T>>, next: owned<T>): void { this.item = move(next); }
+}
+
+export function example(): int32 {
+    let box = new Box<int32>(1);
+    box.replace(2);
+    return box.item;
+}
+```
+
+Without the bound, a list or a map can take the values: `items.add(move(next))` puts a value there, and nothing is thrown away. In a class that is not generic the type is known, and the bound is not needed.
 
 ## Type arguments
 
@@ -131,6 +148,35 @@ export function example(): int32 {
     return each([1, 2, 3], x => x * 2) + each(["a"], text => 1);
 }
 ```
+
+## Results that come from a function
+
+A function with the result `R` can give a value that holds a borrow, because `R` can be such a type. So a generic function that collects results says where they come from: from the items, or from the function itself.
+
+```ts run example() = "2, 4, 6"
+function map<T, R>(items: Slice<T>, change: (item: T) => R): origins<R[], items | change> {
+    let results: R[] = [];
+    for (const item of items) results.add(change(item));
+    return move(results);
+}
+
+function reduce<T, A>(items: Slice<T>, start: owned<A>, join: (total: owned<A>, item: T) => origins<A, total | item>): origins<A, items | start | join> {
+    let total = move(start);
+    for (const item of items) total = join(move(total), item);
+    return move(total);
+}
+
+export function example(): string {
+    const doubled = map([1, 2, 3], n => n * 2);
+    return reduce(doubled, "", (text, n) => text === "" ? `${n}` : `${text}, ${n}`);
+}
+```
+
+`origins<A, total | item>` in the type of `join` is needed for the same reason: the new total can hold what was in the old one or in the item.
+
+If the result is always a type without a borrow, such as `int32` or `string`, nothing has to be written.
+
+## The expected result
 
 The expected result is not used.
 

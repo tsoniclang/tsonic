@@ -40,6 +40,8 @@ export function sign(n: int32): int32 {
 ^ BODY01 expected Int32 found Fallthrough A reachable path ends without returning a value.
 ```
 
+A list, a map or an object in a local variable is given back with `return move(list);`. See [Giving a result back](ownership.md#giving-a-result-back).
+
 ## The type of the result
 
 A function that is not exported can leave out the type of its result. It is then the type of the values that the function returns. If they have different types, it is the union of them.

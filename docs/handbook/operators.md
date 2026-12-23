@@ -13,7 +13,7 @@
 | `??` | A value that may be missing, and a fallback | The type without `null` |
 | `? :` | A condition and two values | The type of the values |
 
-`a += b` is `a = a + b`, but `a` is worked out only once. The same goes for `-=`, `*=`, `/=`, `%=`, `&=`, `|=`, `^=`, `<<=` and `>>=`.
+`a += b` is `a = a + b`, but the place `a` is worked out only once, before `b`. It is in use for changing from then on, so `b` cannot read it: `x += x`, `row[0] += row[1]` and `p.x += p.sum()` are refused with `ACCESS03`. Write `x = x + x`, or put the right side into a `const` first. The same goes for `-=`, `*=`, `/=`, `%=`, `&=`, `|=`, `^=`, `<<=` and `>>=`.
 
 [Numbers](numbers.md) describes overflow and division.
 
