@@ -109,7 +109,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "LOAN02", "at": "r", "start": 236, "end": 237, "related": [{ "at": "const r: borrow<int32 | null> = flag ? x : other;", "start": 171, "end": 220 }] }
+            { "code": "LOAN02", "at": "r", "start": 236, "end": 237, "related": [{ "at": "const r: borrow<int32 | null> = flag ? x…", "start": 171, "end": 220 }] }
           ]
         },
         {
@@ -120,7 +120,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "LOAN02", "at": "p", "start": 213, "end": 214, "related": [{ "at": "const p: borrow<int32> = (flag ? x : other) ?? other;", "start": 144, "end": 197 }] }
+            { "code": "LOAN02", "at": "p", "start": 213, "end": 214, "related": [{ "at": "const p: borrow<int32> = (flag ? x : oth…", "start": 144, "end": 197 }] }
           ]
         },
         {
@@ -144,7 +144,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "LOAN02", "at": "c.n", "start": 353, "end": 356, "related": [{ "at": "const c: borrow<A | B | null> = flag ? x : k;", "start": 273, "end": 318 }] }
+            { "code": "LOAN02", "at": "c.n", "start": 353, "end": 356, "related": [{ "at": "const c: borrow<A | B | null> = flag ? x…", "start": 273, "end": 318 }] }
           ]
         },
         {
@@ -157,7 +157,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "LOAN02", "at": "c.m", "start": 353, "end": 356, "related": [{ "at": "const c: borrow<A | B | null> = flag ? x : k;", "start": 273, "end": 318 }] }
+            { "code": "LOAN02", "at": "c.m", "start": 353, "end": 356, "related": [{ "at": "const c: borrow<A | B | null> = flag ? x…", "start": 273, "end": 318 }] }
           ]
         },
         {
@@ -199,7 +199,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "LOAN02", "at": "p", "start": 250, "end": 251, "related": [{ "at": "const p: borrow<int32> = (flag ? x : other) ?? other;", "start": 179, "end": 232 }] }
+            { "code": "LOAN02", "at": "p", "start": 250, "end": 251, "related": [{ "at": "const p: borrow<int32> = (flag ? x : oth…", "start": 179, "end": 232 }] }
           ]
         },
         {
