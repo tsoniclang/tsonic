@@ -1,4 +1,4 @@
-import type { TypeRow } from "../types/type-rows.js";
+import type { TypeId, TypeRow } from "../types/type-rows.js";
 import type { ImplicitlyCopyable } from "../platform/core.js";
 import { conversionRule, type ConversionRule } from "../types/domains.js";
 import type { ArithmeticPolicy, CompareSubject, NumericConversion, NumericOperation, Relation } from "../types/operators.js";
@@ -108,13 +108,16 @@ export class Bound implements ImplicitlyCopyable {
     }
 }
 
-// Is one of these arms of the union active?
+// Is one of these arms of the union active? With a `shape`, which only a template has, an arm that depends on a type parameter
+// also counts if it has all fields of that record type.
 export class Test implements ImplicitlyCopyable {
     readonly result: SlotId;
     readonly place: PlaceId;
     readonly arms: Run<TypeRow>;
+    readonly shape: TypeId | null;
 
-    constructor(result: SlotId, place: PlaceId, arms: Run<TypeRow>) {
+    constructor(result: SlotId, place: PlaceId, arms: Run<TypeRow>, shape: TypeId | null) {
+        this.shape = shape;
         this.result = result;
         this.place = place;
         this.arms = arms;

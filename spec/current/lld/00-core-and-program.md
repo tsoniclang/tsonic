@@ -22,12 +22,12 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/compute | `Arithmetic`, `Unary`, `Compare`, `Not`, `Convert`, `Bound`, `Test`, `Find` | the shared descriptors and arithmetic in `types` |
 | core/build | `Begin`, `Complete`, `ArrayBuild`, `ArrayFill`, `ClosureBuild`, `InterfaceBuild`, `Widen`, `Join` | layout of a target |
 | core/call | `Call`, the union `Target` | choosing a target |
-| core/control | `Scope`, `Choose`, `Loop`, `Protect`, `Leave`, `Start`, `Await`, `Yield` | |
+| core/control | `Scope`, `Choose`, `Loop`, `Protect`, `Leave`, `Start`, `Await`, `Yield`, `Stop` | |
 | core/operation | the union `Operation`, and which operation can fail by itself | |
 | core/block | `Block`: operations in order | |
 | core/body | `BodyRows`, which lowering fills, and `Body`, which owns them afterwards | facts found by verify |
 | core/builder | helpers of lowering that write common rows | |
-| core/inputs | the slots that an operation reads, in order | what the blocks inside it read |
+| core/inputs | the slots that an operation reads, in order, and the slots that `Unpack` and `UnpackList` fill | what the blocks inside it read |
 | core/walk | execution order | |
 | core/edge | `Edge { operation, way }` | |
 | core/release | `Release`, `ReleaseStep`, `ReleaseList`, `ScopeExit`, `Flag` | computing them |
@@ -75,6 +75,7 @@ A **place** is a root and steps: `Place { root, steps, type }`. The root is a sl
 | `Step` | From | To |
 | --- | --- | --- |
 | `FieldStep(position)` | object | the field at this position of its class |
+| `SharedStep(name, type, members)` | union, or a type parameter in a template | the field with this name in the member that is active. `members` has a row `MemberField(member, position)` for each member that can be active here. The position is null only in a template, for a member that depends on a type parameter. In a closed body the step stands only below a union, and every row has its position. A row for a member that a test has excluded changes nothing. See [part 20](20-records-and-patterns.md#a-field-that-several-members-have). |
 | `ElementStep(index)` | array or list | element. The index is a constant or a slot, and was checked before. |
 | `EntryStep(entry, key)` | map or set | the key or the value of an entry. The entry is a slot that a `Find`, `first` or `following` has filled, and was found. |
 | `ArmStep(arm)` | union whose active arm is known | its payload |
@@ -111,11 +112,13 @@ A `StaticConstant(type, term)` belongs only to a template. The type is the domai
 | `Convert` | result, from, to, rule, policy, operand, fails | | if `fails`. Typing decides it for these three from [what it knows about the operands](08-failure.md#2-which-operations-can-fail). |
 | `Bound` | index, length, fails | continues only if the index is below the length | until proved in range |
 | `Find` | result, map, key, fails | searches a map or a set. The result says which entry it is, or that there is none. | if `fails` is set and there is none |
-| `Test` | result, place, arms | is one of the arms active. In an instance the arms of a union can have become one type. The place then has this type and no arm, and the answer is whether `arms` names it. The operation stays, because it reads the place. | |
+| `Test` | result, place, arms, shape | is one of the arms active. `shape` is null, or in a template the record of a `has` whose arms depend on a type parameter. In a closed body it is always null, and `arms` names the members that fit, perhaps none. In an instance the arms of a union can have become one type. The place then has this type and no arm, and the answer is whether `arms` names it. The operation stays, because it reads the place. | |
 | `Begin` | result: Slot, type | an object under construction. The first write of a field is a place with the result as root and one field step. A longer place is part of an object that is already complete. | |
 | `Complete` | slot | ends the construction of a temporary: all its fields are written and the whole object can be used | |
 | `ArrayBuild` | result, type, elements | | |
 | `ArrayFill` | result, type | every element has the zero value of its type | |
+| `Unpack` | value: Taken, parts: Run of Slot | takes a record or an object of a class, and gives each field to a slot, in the order of the layout. No hook runs. Every part with an owner is an owner of its slot afterwards. | |
+| `UnpackList` | value: Taken, count, width, named, others | takes an array or a list and gives the elements that are there to slots. `width` is the number of positions in the pattern. `count` is the slot for the number of elements of a list, null for an array. `named` has rows `NamedElement(position, slot)` with rising positions. For a list the slot has the type with `null`, and gets `null` if there is no such element. `others.tail` is the slot of a list with the elements from `width` on. `others.skipped` is the slot of an array or a list with the elements in gaps and, without a `tail`, those from `width` on, in their order. Each is null if there is none. | |
 | `ClosureBuild` | result, body, captures | `Capture { value: Taken, source: Place, use: Origin }`: the value came from the source by `Move`, `Copy` or `Borrow`, and `use` is a use of it in the arrow | |
 | `InterfaceBuild` | result, delivery, value, access | the value itself or a loan of it, seen through the interface | |
 | `Widen` | result, from, to, value | converts the possible arms of a value to the destination union | |
@@ -129,6 +132,7 @@ A `StaticConstant(type, term)` belongs only to a template. The type is the domai
 | `Choose` | test: Operand, yes, no | both write the result slot, if there is one | |
 | `Loop` | body, step | repeats until a `Leave` | |
 | `Protect` | body, handler or null, finalizer or null | Each block is one `Scope`. The handler has an error slot, which belongs to its scope and is full when the scope opens. With a finalizer, `pending` has an error while the finalizer runs. An error owes nothing, so no list releases these slots. It belongs to a scope outside that contains only the `Protect`. A pending return value is in the result slot of its `return`. | |
+| `Stop` | | stands in an instance in front of an access that cannot happen there, because the test before it has no arm. It is the last operation of its block, and no way leads from it: nothing is released and no join has it. Control never gets there, so a target writes code that ends the program, or nothing. The evaluation in the compiler treats it as a fault of the compiler. | |
 | `Leave` | exit | `ReturnExit(value)`, `BreakExit(loop)`, `ContinueExit(loop)`, `ThrowExit(value)`. `value` of a return is its [result slot](08-failure.md#result-slots), which was written before, or null if the body gives nothing. | throw |
 
 **Union conversion.** In `Widen`, `from` describes the storage of the incoming value and `to` describes the destination. Every arm that can be active here belongs to `to`. For example, after a test excludes `A`, storage of type `A | B | C` can supply `B | C`. A target converts only the arms that both types have. The interpreter treats an active arm outside `to` as a compiler fault.

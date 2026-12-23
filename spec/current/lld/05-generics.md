@@ -34,6 +34,7 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | instances/template | The verified bodies of a group, its ranges of constants, closures and conversions, and references to types and selected targets | Checking syntax |
 | instances/relocate | Translate operand and target ids between a template and its instance | Forming types |
 | instances/substitute | Substitute a verified body, its places, slots, operations, constants and targets | Choosing calls |
+| instances/stops | `Stop` in front of an access that no member allows, and the end of the block behind it | Whether a test holds |
 | instances/normalize | Restore canonical tests, steps and conversions for closed unions | Ownership decisions |
 | instances/numbers | Recover numeric results of closed scalar operations and prove absence of faults | Evaluating user functions or mutable reads |
 | instances/checks | Repartition tests and discharge delayed checks on actual inputs | Running a verifier rule |

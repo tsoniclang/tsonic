@@ -7,10 +7,11 @@ import { Call, elementUse } from "../core/call.js";
 import { Find, Test } from "../core/compute.js";
 import { Leave, Advance, Yield } from "../core/control.js";
 import { type Edge, wayCompleted, wayLeft, wayReleased } from "../core/edge.js";
-import { Inputs, resultOf, returnedTo } from "../core/inputs.js";
+import { Inputs, resultOf, returnedTo, partSlots } from "../core/inputs.js";
 import { rootScope, type ScopeId } from "../core/marks.js";
 import type { Operation, OperationId, OperationRow } from "../core/operation.js";
-import { FieldStep, type PlaceId } from "../core/place.js";
+import type { Parts } from "../core/parts.js";
+import { FieldStep, type PlaceId, SharedStep } from "../core/place.js";
 import type { Run } from "../core/run.js";
 import { isResult, type Slot, type SlotId } from "../core/slot.js";
 import { Borrow, Copy, Move, Write } from "../core/transfer.js";
@@ -218,7 +219,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
 
     private partial(id: PlaceId): boolean {
         const place = this.body.rows.places.at(id);
-        return is<FieldStep>(this.body.rows.steps.at(this.body.rows.pool.at(place.steps, place.steps.count - 1)));
+        return is<FieldStep | SharedStep>(this.body.rows.steps.at(this.body.rows.pool.at(place.steps, place.steps.count - 1)));
     }
 
     // Everything on the way to the place has to be there, and for a read also the place and its parts.
@@ -334,6 +335,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
             if (again !== null && !this.fill(held, again, operation, reports)) return false;
             return this.fill(held, subject, operation, reports);
         }
+        if (is<Parts>(row)) return this.divide(held, row, operation, reports);
         if (!is<Write>(row)) return true;
         const target = this.records.subjects.target(row.place);
         if (target === null || !target.whole) return true;
@@ -341,6 +343,16 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         const all = this.records.subjects.slot(root).same(target.subject);
         if (all && isResult(this.body.rows.slots.at(root))) this.stored = operation;
         return this.fill(held, target.subject, operation, reports);
+    }
+
+    private divide(this: mut<Ownership>, held: mut<Holdings>, row: Parts, operation: OperationId, reports: mut<Reports>): boolean {
+        const slots = partSlots(this.body.rows, row);
+        for (let position: uint32 = 0; position < slots.count(); position += 1) {
+            const subject = this.records.subjects.slot(slots.at(position));
+            if (this.owned(held, subject)) throw new Error("A temporary owner is filled twice");
+            if (!this.fill(held, subject, operation, reports)) return false;
+        }
+        return true;
     }
 
     private owned(held: Holdings, subject: SubjectId): boolean {

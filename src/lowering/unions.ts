@@ -39,7 +39,7 @@ export function test(frame: mut<Frame>, subject: NodeId, check: Tested, place: P
     } else arms.append(matched);
     const matchedArms = frame.builder.rows.pool.run(arms);
     const origin = new Origin(subject, roleCondition);
-    frame.emit(origin, new Test(result, place, matchedArms));
+    frame.emit(origin, new Test(result, place, matchedArms, null));
     if (!deferred || !check.retain) return result;
     const present = frame.temporary(logical);
     const absent = frame.builder.place(result);

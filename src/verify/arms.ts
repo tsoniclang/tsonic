@@ -32,6 +32,8 @@ export class Arms {
         const test = body.rows.operations.at(new Id<OperationRow>(position - 1)).operation;
         const slot = is<Test>(test) ? wholeSlot(body, test.place) : null;
         if (slot === null || !is<Test>(test) || !holds(body.rows.slots.at(slot))) return null;
+        // Only the instance knows which arms have a shape.
+        if (test.shape !== null) return null;
         const type: TypeId = body.rows.slots.at(slot).type;
         const count = evidence.armCount(type);
         for (let next: uint32 = 0; next < count; next += 1) {

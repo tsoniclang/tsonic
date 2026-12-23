@@ -50,9 +50,15 @@ export function build(client, known, body) {
         return client.block(draft);
     };
     const inputs = slots => { for (const slot of slots ?? []) client.pass(draft, slot); };
-    // A field is its number, what a loan refers to is `*`, `#1` is element 1 and `@1` the element at the index in slot 1.
+    // A field is its number, what a loan refers to is `*`, `#1` is element 1 and `@1` the element at the index in slot 1. An arm
+    // of a union is { arm }, and a field that several members have { shared, type, members } with [type, position] for each.
     const step = field => {
         if (field === "*") client.stepTarget(draft);
+        else if (field.arm !== undefined) client.stepArm(draft, field.arm);
+        else if (field.shared !== undefined) {
+            for (const [type, position] of field.members) client.member(draft, type, position === null ? 0 : position + 1);
+            client.stepShared(draft, field.shared, field.type);
+        }
         else if (typeof field === "string") client.stepElement(draft, known, Number(field.slice(1)), field[0] === "#");
         else client.step(draft, known, field);
     };
@@ -94,6 +100,12 @@ export function build(client, known, body) {
         outside: row => { inputs(row.inputs); client.callExternal(draft, row.to ?? null, row.external); },
         lock: row => { inputs(row.inputs); client.callBuiltIn(draft, row.to, true); },
         share: row => { inputs(row.inputs); client.callBuiltIn(draft, row.to, false); },
+        unpack: row => { for (const part of row.parts) client.part(draft, part); client.unpack(draft, row.from); },
+        divide: row => {
+            for (const [position, slot] of row.named) client.named(draft, position, slot);
+            client.unpackList(draft, row.from, row.count ?? null, row.width, row.skipped ?? null, row.tail ?? null);
+        },
+        stop: () => client.stop(draft),
         start: () => client.starts(draft),
         yield: row => client.yields(draft, row.value),
         await: row => client.awaits(draft, row.to ?? null, row.task),

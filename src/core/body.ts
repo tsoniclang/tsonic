@@ -5,7 +5,8 @@ import { Block } from "./block.js";
 import type { Capture } from "./build.js";
 import type { LoopMark, ScopeMark } from "./marks.js";
 import type { OperationId, OperationRow } from "./operation.js";
-import type { Place, Step, Taken } from "./place.js";
+import type { NamedElement } from "./parts.js";
+import type { MemberField, Place, Step, Taken } from "./place.js";
 import { Pool } from "./pool.js";
 import { Run } from "./run.js";
 import type { Slot } from "./slot.js";
@@ -15,9 +16,11 @@ import type { PassingMode, TypeId } from "../types/type-rows.js";
 export class BodyRows {
     slots: Arena<Slot>;
     steps: Arena<Step>;
+    members: Arena<MemberField>;
     places: Arena<Place>;
     taken: Arena<Taken>;
     captures: Arena<Capture>;
+    elements: Arena<NamedElement>;
     operations: Arena<OperationRow>;
     scopes: Arena<ScopeMark>;
     loops: Arena<LoopMark>;
@@ -26,9 +29,11 @@ export class BodyRows {
     constructor() {
         this.slots = new Arena<Slot>();
         this.steps = new Arena<Step>();
+        this.members = new Arena<MemberField>();
         this.places = new Arena<Place>();
         this.taken = new Arena<Taken>();
         this.captures = new Arena<Capture>();
+        this.elements = new Arena<NamedElement>();
         this.operations = new Arena<OperationRow>();
         this.scopes = new Arena<ScopeMark>();
         this.loops = new Arena<LoopMark>();

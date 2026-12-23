@@ -1,7 +1,7 @@
 import { Id } from "../base/id.js";
 import type { Verified } from "../core/verified.js";
 import { AggregateConstant, type ConstantId, FilledConstant, type Constant } from "../core/constant.js";
-import { ArmStep, ElementStep, EntryStep, FieldStep, type Operand, type Place, type PlaceId, type Step, type Taken,
+import { ArmStep, ElementStep, EntryStep, FieldStep, type Operand, type Place, type PlaceId, SharedStep, type Step, type Taken,
     TargetStep } from "../core/place.js";
 import { CaptureSlot, type Slot, type SlotId } from "../core/slot.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
@@ -139,15 +139,31 @@ function entryAt(machine: Machine, code: Verified, location: Location, step: Ent
     return new CellPlace(step.key ? machine.memory.keysOf(map) : map, entry.position);
 }
 
+function fieldAt(machine: Machine, source: Source, location: Location, position: uint32): Spot {
+    if (is<CellPlace>(location)) return new Spot(new CellPlace(objectAt(machine, location), position), null);
+    if (!is<ConstantPlace>(location)) throw new Error("A zero has no fields");
+    return new Spot(new ConstantPlace(component(source, source.value(location.constant), position)), null);
+}
+
+// The field in the member that is active.
+function common(machine: Machine, source: Source, code: Verified, spot: Spot, step: SharedStep): Spot {
+    const arm = armAt(machine, source, spot);
+    for (let position: uint32 = 0; position < step.fields.count; position += 1) {
+        const row = code.body.rows.members.at(code.body.rows.pool.at(step.fields, position));
+        const field = row.position;
+        if (field === null || !row.member.same(arm)) continue;
+        const inside = payload(machine, source, spot, new ArmStep(arm));
+        return fieldAt(machine, source, inside.location, field);
+    }
+    throw new Error("The active member has no such field");
+}
+
 function follow(machine: Machine, source: Source, code: Verified, spot: Spot, step: Step): Spot {
     if (is<ArmStep>(step)) return payload(machine, source, spot, step);
     if (is<TargetStep>(step)) return referent(machine, spot);
     const location = spot.location;
-    if (is<FieldStep>(step)) {
-        if (is<CellPlace>(location)) return new Spot(new CellPlace(objectAt(machine, location), step.position), null);
-        if (!is<ConstantPlace>(location)) throw new Error("A zero has no fields");
-        return new Spot(new ConstantPlace(component(source, source.value(location.constant), step.position)), null);
-    }
+    if (is<FieldStep>(step)) return fieldAt(machine, source, location, step.position);
+    if (is<SharedStep>(step)) return common(machine, source, code, spot, step);
     if (is<EntryStep>(step)) return new Spot(entryAt(machine, code, location, step), null);
     if (!is<ElementStep>(step)) throw new Error("No shared value exists in the compiler");
     const at = step.index;
