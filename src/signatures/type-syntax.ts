@@ -1,4 +1,4 @@
-import { type borrow, type ImplicitlyCopyable, is, Error, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, is, move, Error, type mut, type uint32 } from "../platform/core.js";
 import { ArrayType, TypeApplication, GroupedType, UnionType, FunctionType, TypeSequence } from "../syntax/type-syntax.js";
 import { type Primitive, primitiveVoidType, primitiveBooleanType, primitiveStringType, primitiveNeverType,
     primitiveNullType, primitiveUndefinedType, openExtent, StaticAtom } from "../syntax/leaves.js";
@@ -123,17 +123,10 @@ export class CallableSite implements ImplicitlyCopyable {
     }
 }
 
-export function callable(bindings: Bindings, site: CallableSite, types: mut<Types>, annotations: Annotations,
-    reports: mut<Reports>): TypeId | null {
-    const syntax = bindings.syntax();
-    const node = site.node;
-    const owner = site.owner;
-    const data = syntax.production(node);
+// The inputs of a function or of a function type. Null after a finding.
+export function parameterList(syntax: Syntax, node: NodeId, annotations: Annotations): ParameterList | null {
     const inputs = inputRange(syntax, node);
     if (inputs === null) throw new Error("Expected callable");
-    const output = is<Routine>(data) ? data.written().of(node) : is<FunctionType>(data) ? data.result.of(node) : null;
-    const result = output === null ? types.primitive(kindVoid) : annotations.get(output);
-    if (result === null) return null;
     let items = new ParameterList();
     for (let slot: uint32 = 0; slot < inputs.count; slot += 1) {
         const parameter = syntax.child(node, inputs.first + slot);
@@ -141,6 +134,20 @@ export function callable(bindings: Bindings, site: CallableSite, types: mut<Type
         if (type === null) return null;
         items.append(type, annotations.access(syntax, parameter));
     }
+    return move(items);
+}
+
+export function callable(bindings: Bindings, site: CallableSite, types: mut<Types>, annotations: Annotations,
+    reports: mut<Reports>): TypeId | null {
+    const syntax = bindings.syntax();
+    const node = site.node;
+    const owner = site.owner;
+    const data = syntax.production(node);
+    const output = is<Routine>(data) ? data.written().of(node) : is<FunctionType>(data) ? data.result.of(node) : null;
+    const result = output === null ? types.primitive(kindVoid) : annotations.get(output);
+    if (result === null) return null;
+    const items = parameterList(syntax, node, annotations);
+    if (items === null) return null;
     const receiver = is<Routine>(data) && (data.modifiers.role.same(routineMethod) || data.modifiers.role.same(routineRequirement))
         ? annotations.receiverAccess(syntax, node) : null;
     const origins = new CallableOrigins(node, owner, receiver, items, result);

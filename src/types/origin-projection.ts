@@ -13,7 +13,7 @@ import { type borrow, move, type ImplicitlyCopyable, type mut, type uint32 } fro
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../base/stack.js";
 import type { Types } from "./formation.js";
-import { LoanPath, Provider, type OriginLayouts, commonOrigin, valueMode, ResultBinding, type ResultBindingId,
+import { LoanPath, Provider, type OriginLayouts, commonOrigin, subtreeOrigin, valueMode, ResultBinding, type ResultBindingId,
     type OriginExtent } from "./origins.js";
 
 // Goes from a type along the steps of a path. Between a class and the end of a path of its layout the type is not known.
@@ -75,7 +75,8 @@ function suffix(types: Types, type: TypeId, path: LoanPath): TypeId | null {
 // a union the path is opaque, just as in the syntax walk. A missing class
 // layout or an unresolved family leaves the original term intact.
 // All loans of an opaque part share one path, so each type is expanded once there.
-export function expandOrigins(layouts: OriginLayouts, types: Types, root: TypeId, reports: mut<Reports>, site: Span): List<LoanPath> | null {
+// With `open`, a type parameter counts as something that can hold a loan. Without it nothing is known about its loans.
+export function expandOrigins(types: Types, root: TypeId, open: boolean, reports: mut<Reports>, site: Span): List<LoanPath> | null {
     let result = createList<LoanPath>();
     let pending = createList<Projection>();
     let seen = new PairIndex();
@@ -93,7 +94,7 @@ export function expandOrigins(layouts: OriginLayouts, types: Types, root: TypeId
         let leaf = false;
         parts += 1;
         if (row !== null) {
-            const path = layouts.path(types.nominalOwner(type), row);
+            const path = types.layouts.path(types.nominalOwner(type), row);
             if (!reports.admitWork(chargeSubstitution, path.fields.count(), site)) return null;
             if (step.opaque === 0) {
                 for (let i: uint32 = 0; i < path.fields.count(); i += 1) fields.append(path.fields.at(i));
@@ -111,7 +112,7 @@ export function expandOrigins(layouts: OriginLayouts, types: Types, root: TypeId
         if (!leaf) {
             if (step.opaque !== 0 && seen.insert(step.opaque, type.position, 0) !== null) continue;
             const kind = types.kind(type);
-            if (bare(kind)) continue;
+            if (bare(kind, open)) continue;
             const at = insideAt(kind);
             const part = step.opaque === 0 ? parts : step.opaque;
             if (at !== null) {
@@ -120,32 +121,39 @@ export function expandOrigins(layouts: OriginLayouts, types: Types, root: TypeId
                 continue;
             }
             if (kind.same(kindNominal) || kind.same(kindUnion) || kind.same(kindRecord)) {
-                const count = widthOf(types, type, reports, site);
+                const count = widthOf(types, type, open, reports, site);
                 if (count === null || !reports.admitWork(chargeSubstitution, count, site)) return null;
                 new Projection(type, null, fields.count(), kind.same(kindUnion) ? part : step.opaque, null).schedule(types, count, pending);
                 continue;
             }
-            if (!kind.same(kindCallable) && !kind.same(kindInterface)) return null;
+            if (kind.same(kindVariable) || kind.same(kindApplication)) {
+                if (step.opaque === 0) shape = subtreeOrigin;
+            } else if (!kind.same(kindCallable) && !kind.same(kindInterface)) return null;
         }
         if (!reports.admitWork(chargeSubstitution, fields.count(), site)) return null;
         if (step.opaque !== 0 && rowCount(result) !== 0 && editLast(result).merge(fields, access)) continue;
-        let copy = new IdList<LoanStep>();
-        for (let i: uint32 = 0; i < fields.count(); i += 1) copy.append(fields.at(i));
-        appendRow(result, new LoanPath(move(copy), access, shape, null));
+        appendRow(result, new LoanPath(copied(fields), access, shape, null));
     }
     return move(result);
 }
 
+function copied(fields: StepList): StepList {
+    let result = new IdList<LoanStep>();
+    for (let i: uint32 = 0; i < fields.count(); i += 1) result.append(fields.at(i));
+    return move(result);
+}
+
 // No loan is in a value of this kind, or none is known yet.
-function bare(kind: Kind): boolean {
+function bare(kind: Kind, open: boolean): boolean {
     if (kind.library()) return insideAt(kind) === null;
+    if (kind.same(kindVariable) || kind.same(kindApplication)) return !open;
     return kind.numeric() || kind.same(kindAbsence) || kind.same(kindBoolean) || kind.same(kindString) || kind.same(kindVoid)
-        || kind.same(kindNever) || kind.same(kindEntry) || kind.same(kindVariable) || kind.same(kindApplication);
+        || kind.same(kindNever) || kind.same(kindEntry);
 }
 
 // Whether a loan can be in a value of this type. A record can name one type in many fields, and each type is asked once. Null if
 // the work is refused.
-function holdsLoan(types: Types, root: TypeId, reports: mut<Reports>, site: Span): boolean | null {
+function holdsLoan(types: Types, root: TypeId, open: boolean, reports: mut<Reports>, site: Span): boolean | null {
     let seen = new PairIndex();
     let pending = new IdList<TypeRow>();
     pending.append(root);
@@ -153,7 +161,7 @@ function holdsLoan(types: Types, root: TypeId, reports: mut<Reports>, site: Span
         const type = pending.pop();
         if (seen.insert(type.position, 0, 0) !== null) continue;
         const kind = types.kind(type);
-        if (bare(kind)) continue;
+        if (bare(kind, open)) continue;
         const at = insideAt(kind);
         if (at !== null) pending.append(types.argument(type, at));
         else if (kind.same(kindUnion) || kind.same(kindRecord)) {
@@ -166,10 +174,10 @@ function holdsLoan(types: Types, root: TypeId, reports: mut<Reports>, site: Span
 }
 
 // How many parts have to be looked at. Null if that is not known, or if the work is refused.
-function widthOf(types: Types, type: TypeId, reports: mut<Reports>, site: Span): uint32 | null {
+function widthOf(types: Types, type: TypeId, open: boolean, reports: mut<Reports>, site: Span): uint32 | null {
     if (types.kind(type).same(kindUnion)) return types.alternativeCount(type);
     if (types.kind(type).same(kindRecord)) {
-        const holds = holdsLoan(types, type, reports, site);
+        const holds = holdsLoan(types, type, open, reports, site);
         return holds === null ? null : holds ? types.argumentCount(type) : 0;
     }
     const layouts: borrow<OriginLayouts> = types.layouts;
@@ -285,7 +293,7 @@ function specialize(types: Types, parameters: ParameterList, output: ResultProje
         fields.clear();
         for (let i: uint32 = 0; i < width; i += 1) fields.append(binding.field(start, i));
         const actual = origin.access.value() && (origin.shape.subtree() || origin.shape.common()) ? project(types, result, fields) : null;
-        const paths = actual === null || types.open(actual) ? null : expandOrigins(types.layouts, types, actual, reports, site);
+        const paths = actual === null || types.open(actual) ? null : expandOrigins(types, actual, false, reports, site);
         if (reports.stopped()) return null;
         if (paths !== null) changed = true;
         const count: uint32 = paths === null ? 1 : rowCount(paths);

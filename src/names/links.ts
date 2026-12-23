@@ -15,9 +15,10 @@ import { AmbientConflict, ambientFinding, AmbientFailure, type AmbientMatch, typ
     Ambients } from "./ambient.js";
 import type { Closure, ModuleTarget } from "./closure.js";
 import { Components } from "./components.js";
-import { definitionName, nameId, spelling } from "./declaration.js";
+import { type DeclarationId, definitionName, nameId, spelling } from "./declaration.js";
 import type { Heads } from "./heads.js";
-import { DeclaredType, firstSource, NamedLink, NamespaceValue, sameType, sameValue, Targets, type TypeTarget, type ValueBinding } from "./symbol.js";
+import { DeclaredType, Family, firstSource, NamedLink, NamespaceValue, sameType, sameValue, Targets, type TypeTarget,
+    type ValueBinding } from "./symbol.js";
 
 class Edge implements ImplicitlyCopyable {
     readonly node: NodeId;
@@ -190,6 +191,9 @@ export class Links {
     private groups: List<Group>;
     private sites: PairIndex;
     private resolved: List<NamedLink>;
+    // The names that lists export, and the functions behind them by their first declaration.
+    private lists: IdList<Group>;
+    private passed: PairIndex;
     // The first list that passes `Indexed` of the language on.
     indexed: NodeId | null;
     private ambients: Ambients;
@@ -201,6 +205,8 @@ export class Links {
         this.groups = createList<Group>();
         this.sites = new PairIndex();
         this.resolved = createList<NamedLink>();
+        this.lists = new IdList<Group>();
+        this.passed = new PairIndex();
         this.indexed = null;
     }
 
@@ -220,9 +226,16 @@ export class Links {
                 if (!links.resolve(syntax, heads, stack, reports)) return null;
             }
         }
+        for (let slot: uint32 = 0; slot < links.lists.count(); slot += 1) {
+            const value = rowAt(links.groups, links.lists.at(slot).position).answer.value;
+            if (is<Family>(value)) links.passed.insert(value.first.position, 0, slot);
+        }
         if (!links.admitAmbients(syntax, heads, reports)) return null;
         return move(links);
     }
+
+    // Whether a list exports the functions of this family.
+    exportsFamily(first: DeclarationId): boolean { return this.passed.lookup(first.position, 0) !== null; }
 
     private group(name: NameId, external: boolean): uint32 | null {
         return external ? this.exports.lookup(name.position, 0) : this.imports.lookup(name.position, 0);
@@ -249,7 +262,10 @@ export class Links {
                 const next = rowCount(this.groups);
                 const prior = exporting ? this.exports.insert(name.position, 0, next)
                     : this.imports.insert(name.position, 0, next);
-                if (prior === null) appendRow(this.groups, new Group(syntax, heads.direct(syntax, name, exporting)));
+                if (prior === null) {
+                    appendRow(this.groups, new Group(syntax, heads.direct(syntax, name, exporting)));
+                    if (exporting) this.lists.append(new Id<Group>(next));
+                }
                 editRow(this.groups, prior ?? next).add(edge);
             }
         }

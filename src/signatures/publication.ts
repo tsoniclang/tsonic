@@ -8,7 +8,7 @@ import type { ExternalRules, RulesId } from "../source/external.js";
 import type { NodeId } from "../syntax/node.js";
 import type { ResultMode } from "../types/origins.js";
 import type { ClassRule } from "./categories.js";
-import { type PassingMode, type TypeId, TypeRow } from "../types/type-rows.js";
+import { type ParameterList, type PassingMode, type TypeId, TypeRow } from "../types/type-rows.js";
 
 export class CallableHeader implements ImplicitlyCopyable {
     readonly signature: TypeId;
@@ -22,6 +22,19 @@ export class CallableHeader implements ImplicitlyCopyable {
         this.receiver = receiver;
         this.bodyResult = bodyResult;
         this.external = external;
+    }
+}
+
+// The header of a function whose result comes from its body. It has no type before that.
+export class OpenFunction {
+    readonly id: DeclarationId;
+    readonly receiver: PassingMode | null;
+    readonly inputs: ParameterList;
+
+    constructor(id: DeclarationId, receiver: PassingMode | null, inputs: owned<ParameterList>) {
+        this.id = id;
+        this.receiver = receiver;
+        this.inputs = move(inputs);
     }
 }
 
@@ -100,6 +113,10 @@ export type Header = CallableHeader | ClassHeader | InterfaceHeader | FieldHeade
 
 export class Declarations {
     private headers: Table<Declaration, Header | null>;
+    // The functions without a written result, and those of them that have no result yet.
+    private opened: PairIndex;
+    private openings: List<OpenFunction>;
+    private refused: PairIndex;
     private contracts: Table<ExternalRules, ExternalRules>;
     // The contracts of applications: by the contract and the arguments of the class, and then by those of the operation.
     private families: PairIndex;
@@ -115,6 +132,9 @@ export class Declarations {
 
     constructor(count: uint32) {
         this.headers = new Table<Declaration, Header | null>();
+        this.opened = new PairIndex();
+        this.openings = createList<OpenFunction>();
+        this.refused = new PairIndex();
         this.contracts = new Table<ExternalRules, ExternalRules>();
         this.families = new PairIndex();
         this.results = new PairIndex();
@@ -180,6 +200,26 @@ export class Declarations {
         if (this.at(id) !== null) throw new Error("Header already published");
         this.headers.exchange(id, header);
     }
+
+    open(this: mut<Declarations>, header: owned<OpenFunction>): void {
+        const id = header.id;
+        if (this.at(id) !== null || this.opened.insert(id.position, 0, rowCount(this.openings)) !== null) throw new Error("Header already published");
+        appendRow(this.openings, move(header));
+    }
+
+    // Whether the function waits for the result of its body.
+    waits(id: DeclarationId): boolean {
+        return this.opened.lookup(id.position, 0) !== null && this.at(id) === null && this.refused.lookup(id.position, 0) === null;
+    }
+
+    opening(id: DeclarationId): borrow<OpenFunction, this> {
+        const row = this.opened.lookup(id.position, 0);
+        if (row === null) throw new Error("The function has a written result");
+        return rowAt(this.openings, row);
+    }
+
+    // The body gives no result.
+    refuseResult(this: mut<Declarations>, id: DeclarationId): void { this.refused.insert(id.position, 0, 0); }
 
     number(this: mut<Declarations>, id: DeclarationId, position: uint32): void {
         if (this.modules.insert(id.position, 0, position) !== null) throw new Error("Repeated constant declaration");
