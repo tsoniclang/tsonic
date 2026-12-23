@@ -23,6 +23,7 @@ import { Overloads } from "./overloads.js";
 import { Pattern } from "./patterns.js";
 import { ResourceUse } from "./resources.js";
 import { Explicit, type Grant } from "./transfers.js";
+import { Wrapping } from "./unknowns.js";
 import type { Destination } from "./findings.js";
 
 // An argument with what the parameter takes.
@@ -73,6 +74,10 @@ export class Apply implements ImplicitlyCopyable {
             if (protectedValue || is<Faulty>(rows.expressions.at(result).meaning)) return result;
             reports.report(Finding.plain(issueNUM03, context.bindings.syntax().span(node), null));
             return faulty(context, rows, node);
+        }
+        if (is<Wrapping>(target)) {
+            const result = target.apply(context, rows, node, results.pop(), reports);
+            return result === null ? faulty(context, rows, node) : result;
         }
         if (is<NewError>(target)) {
             const result = target.apply(context, rows, node, results.pop(), reports);

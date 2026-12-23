@@ -38,6 +38,7 @@ export class ClassRule implements ImplicitlyCopyable {
     }
 
     // One name for something of the platform, or a copy of all of it.
+    handle(): boolean { return this.category.same(categoryHandle); }
     copied(): boolean { return this.category.same(categoryHandle) || this.category.same(categoryValue); }
 }
 

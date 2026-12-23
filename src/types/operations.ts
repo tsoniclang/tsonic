@@ -88,6 +88,7 @@ export const familyList = new Family("list");
 export const familyText = new Family("text");
 export const familyMap = new Family("map");
 const familyPattern = new Family("pattern");
+const familyUnknown = new Family("unknown");
 
 // An operation of a type that the language has. Typing, core and a backend name it by its constant.
 class BuiltIn implements ImplicitlyCopyable {
@@ -205,3 +206,11 @@ export const builtGroupEnd = new BuiltIn("group end", familyPattern, readingValu
 export const builtNamed = new BuiltIn("named group", familyPattern, reading, fallible);
 export const builtNamedStart = new BuiltIn("named group start", familyPattern, reading, fallible);
 export const builtNamedEnd = new BuiltIn("named group end", familyPattern, reading, fallible);
+
+// A value goes into an `Unknown`. The type of the call is the type of the value.
+export const builtUnknown = new BuiltIn("create Unknown", familyUnknown, given, harmless);
+export const builtAsText = new BuiltIn("as text", familyUnknown, reading, harmless);
+export const builtAsTruth = new BuiltIn("as truth", familyUnknown, reading, harmless);
+// The type of the call is the number that this gives.
+export const builtAsNumber = new BuiltIn("as number", familyUnknown, reading, harmless);
+export const builtIsAbsent = new BuiltIn("is absent", familyUnknown, reading, harmless);

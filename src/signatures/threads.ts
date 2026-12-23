@@ -4,7 +4,7 @@ import { Contract, Routine, Field } from "../syntax/declaration.js";
 import { chargeRelation } from "../diagnostics/dimensions.js";
 import { kindApplication, kindCallable, kindArray, kindGuard, kindInterface, kindMutex, kindNominal, kindSelf, kindShared,
     kindStaticValue, kindTypeConstructor, kindUnion, kindVariable, kindVoid, kindWeak, kindWildcard, lengthVaries, kindMap,
-    produces } from "../types/domains.js";
+    kindUnknown, produces } from "../types/domains.js";
 import { sendable, shareable, type ThreadCapability } from "../names/standard.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
 import { type TypeId } from "../types/type-rows.js";
@@ -281,7 +281,8 @@ class Derivation {
                 if (!capability.send) return false;
                 if (!types.kind(types.argument(type, 0)).same(kindVoid)) this.demand(receiver, types.argument(type, 0), capability);
             } else if (kind.same(kindGuard) || kind.same(kindCallable) || kind.same(kindInterface) || kind.same(kindSelf) || kind.same(kindWildcard)
-                || kind.same(kindStaticValue) || kind.same(kindTypeConstructor) || kind.same(kindApplication) || kind.same(kindVoid)) {
+                || kind.same(kindStaticValue) || kind.same(kindTypeConstructor) || kind.same(kindApplication) || kind.same(kindVoid)
+                || kind.same(kindUnknown)) {
                 return false;
             }
         }

@@ -219,7 +219,7 @@ class Subject implements ImplicitlyCopyable {
 }
 
 // The type of values that is written here.
-function argumentAt(context: mut<Context>, argument: NodeId, reports: mut<Reports>): TypeId | null {
+export function argumentAt(context: mut<Context>, argument: NodeId, reports: mut<Reports>): TypeId | null {
     if (!resolve(context, argument, reports)) return null;
     const inside = context.headers.typeAt(argument);
     if (inside === null) return null;
@@ -318,6 +318,12 @@ export class ResourceUse implements ImplicitlyCopyable {
             return null;
         }
         return ResourceUse.of(context, target.offer, new Subject(base.type, base.node, target.receiver), reports);
+    }
+
+    // A member of a value whose call names a number type.
+    static counted(context: mut<Context>, rows: TypedRows, target: ResourceMember, number: TypeId, reports: mut<Reports>): ResourceUse | null {
+        const base = rows.expressions.at(target.receiver);
+        return ResourceUse.of(context, target.offer, new Subject(number, base.node, target.receiver), reports);
     }
 
     // A member of a type name. `name` is the node of the member.

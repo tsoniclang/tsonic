@@ -127,6 +127,30 @@ export declare function size(file: File): uint64;
 
 The program can hold a `File`, move it and pass it on, but cannot look inside.
 
+## Values without a known type
+
+Some libraries give a value and do not say what it is. Its type is then `Unknown`. The program asks what is inside:
+
+```ts sketch
+export declare function setting(name: string): Unknown;
+export declare function store(name: string, value: Unknown): void;
+
+function width(): int32 {
+    const value = setting("width");
+    if (value.isAbsent()) return 80;
+    return value.asNumber<int32>() ?? 80;
+}
+```
+
+| Member | Result |
+| --- | --- |
+| `value.asString()`, `value.asBoolean()` | the value, or `null` if it is something else |
+| `value.asNumber<int32>()` | the number, or `null` if it is no number or an `int32` cannot hold it exactly |
+| `value.isAbsent()` | whether it is `null` or `undefined` |
+| `Unknown.from(x)` | an `Unknown` from a text, a truth value, a number or `null` |
+
+Nothing is converted: the text `"3"` is no number. An `Unknown` can be held, copied and passed on. It cannot be compared, used in a constant, or given to another thread. An `Unknown` with nothing inside is not `null`: `value === null` is false for it, and `value.isAbsent()` is true.
+
 ## Restrictions
 
 - The compiler reads the native file to see what it exports, and never runs it.
