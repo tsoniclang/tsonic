@@ -173,7 +173,7 @@ function specialize(types: Types, parameters: ParameterList, output: ResultProje
         if (!reports.admitWork(chargeSubstitution, width, site)) return null;
         fields.clear();
         for (let i: uint32 = 0; i < width; i += 1) fields.append(binding.field(start, i));
-        const actual = origin.access.value() && origin.shape.subtree() ? project(types, result, fields) : null;
+        const actual = origin.access.value() && (origin.shape.subtree() || origin.shape.common()) ? project(types, result, fields) : null;
         const paths = actual === null || types.open(actual) ? null : expandOrigins(types.layouts, types, actual, reports, site);
         if (reports.stopped()) return null;
         if (paths !== null) changed = true;

@@ -76,21 +76,21 @@ export type ResultBindingId = Id<ResultBinding>;
 export class ResultBinding {
     readonly access: ResultMode;
     private origins: List<Origin>;
-    private subtrees: boolean;
+    private projectable: boolean;
     private fields: DeclarationList | null;
 
     constructor(access: ResultMode) {
         this.access = access;
         this.origins = createList<Origin>();
-        this.subtrees = false;
+        this.projectable = false;
         this.fields = null;
     }
 
-    needsProjection(): boolean { return this.subtrees && this.access.value(); }
+    needsProjection(): boolean { return this.projectable && this.access.value(); }
 
     append(this: mut<ResultBinding>, first: uint32, path: DeclarationList, source: Provider,
         access: ResultMode, shape: OriginExtent): void {
-        if (shape.subtree()) this.subtrees = true;
+        if (shape.subtree() || shape.common()) this.projectable = true;
         const width = path.count();
         let offset: uint32 = 0;
         if (width !== 0) {
