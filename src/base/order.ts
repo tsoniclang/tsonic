@@ -1,5 +1,5 @@
 import { invalidRange, isUint32, type int32, type mut, type uint32 } from "../platform/core.js";
-import { allocateWords, readWord, wordCapacity, type Words, writeWord } from "../platform/words.js";
+import { type Uint32Vector, zeros } from "./uint32-vector.js";
 
 type Compare = (first: uint32, second: uint32) => int32;
 
@@ -7,19 +7,19 @@ export function nextMergeWidth(width: uint32, count: uint32): uint32 {
     return width >= count - width ? count : width + width;
 }
 
-function pairs(output: mut<Words>, count: uint32, compare: Compare): void {
+function pairs(output: mut<Uint32Vector>, count: uint32, compare: Compare): void {
     let first: uint32 = 0;
     while (count - first > 1) {
         const second = first + 1;
         const ordered = compare(first, second) <= 0;
-        writeWord(output, first, ordered ? first : second);
-        writeWord(output, second, ordered ? second : first);
+        output.replace(first, ordered ? first : second);
+        output.replace(second, ordered ? second : first);
         first += 2;
     }
-    if (first < count) writeWord(output, first, first);
+    if (first < count) output.replace(first, first);
 }
 
-function merge(source: Words, output: mut<Words>, width: uint32, count: uint32, compare: Compare): void {
+function merge(source: Uint32Vector, output: mut<Uint32Vector>, width: uint32, count: uint32, compare: Compare): void {
     let start: uint32 = 0;
     while (start < count) {
         const middle = width >= count - start ? count : start + width;
@@ -27,11 +27,11 @@ function merge(source: Words, output: mut<Words>, width: uint32, count: uint32, 
         let left = start;
         let right = middle;
         for (let position = start; position < end; position += 1) {
-            if (right === end || (left < middle && compare(readWord(source, left), readWord(source, right)) <= 0)) {
-                writeWord(output, position, readWord(source, left));
+            if (right === end || (left < middle && compare(source.at(left), source.at(right)) <= 0)) {
+                output.replace(position, source.at(left));
                 left += 1;
             } else {
-                writeWord(output, position, readWord(source, right));
+                output.replace(position, source.at(right));
                 right += 1;
             }
         }
@@ -40,10 +40,10 @@ function merge(source: Words, output: mut<Words>, width: uint32, count: uint32, 
 }
 
 export class OrderedPositions {
-    private positions: Words;
+    private positions: Uint32Vector;
 
     constructor(count: uint32, compare: Compare) {
-        this.positions = allocateWords(count);
+        this.positions = zeros(count);
         if (count < 2) return;
         if (count === 2) {
             pairs(this.positions, count, compare);
@@ -53,7 +53,7 @@ export class OrderedPositions {
         // Select the first destination so the last run lands in positions.
         let inResult = true;
         for (let width: uint32 = 2; width < count; width = nextMergeWidth(width, count)) inResult = !inResult;
-        let scratch = allocateWords(count);
+        let scratch = zeros(count);
         if (inResult) pairs(this.positions, count, compare);
         else pairs(scratch, count, compare);
         for (let width: uint32 = 2; width < count; width = nextMergeWidth(width, count)) {
@@ -63,10 +63,10 @@ export class OrderedPositions {
         }
     }
 
-    count(): uint32 { return wordCapacity(this.positions); }
+    count(): uint32 { return this.positions.count(); }
 
     at(index: uint32): uint32 {
         if (!isUint32(index) || index >= this.count()) invalidRange("Invalid ordered position");
-        return readWord(this.positions, index);
+        return this.positions.at(index);
     }
 }

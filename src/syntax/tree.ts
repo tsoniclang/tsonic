@@ -35,7 +35,6 @@ export class Syntax implements SourceIndex {
         }
         for (let left: uint32 = 0; left < count - 1 - left; left += 1) swapRows(sources, left, count - 1 - left);
         this.units = new Uint32Vector(nodes);
-        this.units.reserve(nodes);
         this.definitions = new Uint32Vector(nodes);
         this.parents = new Uint32Vector(nodes);
         this.ends = new Uint32Vector(nodes);

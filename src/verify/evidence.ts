@@ -96,7 +96,7 @@ export interface Evidence {
     // The function that a constant is. Null for any other constant.
     supplied(constant: ConstantId): InstanceId | ExternalId | null;
     duty(type: TypeId): Duty;
-    // The class in the type that somebody has to finish. Null if the type is open.
+    // The name of the class in the type that somebody has to finish. Null if the type is open.
     obliged(type: TypeId): Span | null;
     // Whether the release of a value can fail, because it owns a task, a sequence, a function, an interface value or a value
     // of an open type.
@@ -121,7 +121,7 @@ export interface Evidence {
     // The inputs of a function type, and the parameter of a body.
     inputCount(type: TypeId): uint32;
     input(type: TypeId, position: uint32): Input;
-    parameter(body: BodyId, position: uint32): Span;
+    parameter(body: BodyId | ExternalId, position: uint32): Span;
     // Whether a call that does not name its body can come back. `callee` is the type of a function value or of an interface.
     returns(target: Target, callee: TypeId | null): boolean;
     // The origins that the target of a call declares, or only the type of a function value.

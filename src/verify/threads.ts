@@ -11,13 +11,13 @@ import { Slot, type SlotId } from "../core/slot.js";
 import { issueSEND01 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
-import type { Span } from "../source/span.js";
+import { compareSpans, type Span } from "../source/span.js";
 import type { TypeId } from "../types/type-rows.js";
 import { Callers } from "./callers.js";
 import type { Course } from "./course.js";
-import { type Owner, ownerOf } from "./demands.js";
+import { bodyOf, Owner, ownerOf } from "./demands.js";
 import { dutyRelease } from "./evidence.js";
 import { captured } from "./fallible.js";
 import { ForkStep, type ListStep, OwnerStep } from "./lists.js";
@@ -26,7 +26,7 @@ import type { Records } from "./records.js";
 import type { Suppliers } from "./suppliers.js";
 
 // A body, in the graph of calls.
-class Runner implements ImplicitlyCopyable {
+export class Runner implements ImplicitlyCopyable {
     constructor() {}
 }
 
@@ -43,6 +43,37 @@ class Need implements ImplicitlyCopyable {
     }
 }
 
+class Refusal implements ImplicitlyCopyable {
+    readonly site: Span;
+    readonly reason: Span;
+
+    constructor(site: Span, reason: Span) {
+        this.site = site;
+        this.reason = reason;
+    }
+}
+
+// A place gets one finding, although a type can rely on many methods.
+class Sites {
+    private rows: List<Span>;
+    private starts: PairIndex;
+
+    constructor() {
+        this.rows = createList<Span>();
+        this.starts = new PairIndex();
+    }
+
+    report(this: mut<Sites>, site: Span, reason: Span, reports: mut<Reports>): boolean {
+        for (let copy: uint32 = 0; true; copy += 1) {
+            const known = this.starts.insert(site.start(), copy, rowCount(this.rows));
+            if (known === null) break;
+            if (compareSpans(rowAt(this.rows, known), site) === 0) return true;
+        }
+        appendRow(this.rows, site);
+        return reports.report(Finding.plain(issueSEND01, site, reason));
+    }
+}
+
 // Which bodies are tied to their thread, by themselves or through calls. Bodies add to it in any order.
 export class Threads {
     private known: PairIndex;
@@ -52,6 +83,7 @@ export class Threads {
     private callees: IdList<Runner>;
     private calls: PairIndex;
     private needs: List<Need>;
+    private refusals: List<Refusal>;
 
     constructor() {
         this.known = new PairIndex();
@@ -60,6 +92,7 @@ export class Threads {
         this.callees = new IdList<Runner>();
         this.calls = new PairIndex();
         this.needs = createList<Need>();
+        this.refusals = createList<Refusal>();
     }
 
     private runner(this: mut<Threads>, owner: Owner): RunnerId {
@@ -90,6 +123,34 @@ export class Threads {
         appendRow(this.needs, new Need(site, runner));
     }
 
+    // SEND01 at the site for a reason that is known already.
+    refuse(this: mut<Threads>, site: Span, reason: Span): void { appendRow(this.refusals, new Refusal(site, reason)); }
+
+    // The calls by their caller. A stage that joins graphs follows them.
+    outgoing(): Callers<Runner> { return new Callers<Runner>(rowCount(this.reasons), this.callers); }
+
+    // What ties the body by itself.
+    reason(body: BodyId): Span | null {
+        const row = this.known.lookup(ownerOf(body).number, 0);
+        return row === null ? null : rowAt(this.reasons, row);
+    }
+
+    called(body: BodyId, outgoing: Callers<Runner>): List<BodyId> {
+        let bodies = createList<BodyId>();
+        const row = this.known.lookup(ownerOf(body).number, 0);
+        if (row === null) return move(bodies);
+        for (let link = outgoing.of(new Id<Runner>(row)); link !== 0; link = outgoing.after(link)) {
+            appendRow<BodyId>(bodies, this.body(this.callees.at(link - 1)));
+        }
+        return move(bodies);
+    }
+
+    private body(runner: RunnerId): BodyId { return bodyOf(new Owner(this.known.leftAt(runner.position))); }
+
+    needCount(): uint32 { return rowCount(this.needs); }
+    needSite(position: uint32): Span { return rowAt(this.needs, position).site; }
+    needBody(position: uint32): BodyId { return this.body(rowAt(this.needs, position).runner); }
+
     // From the bodies with a reason of their own to their callers, so each gets the reason with the fewest calls between.
     private spread(this: mut<Threads>): void {
         const uses = new Callers<Runner>(rowCount(this.reasons), this.callees);
@@ -111,13 +172,19 @@ export class Threads {
 
     // After the last body. False if there is a finding or if the work is refused.
     solve(this: mut<Threads>, reports: mut<Reports>): boolean {
+        const before = reports.findingCount();
+        let sites = new Sites();
+        for (let position: uint32 = 0; position < rowCount(this.refusals); position += 1) {
+            const row: Refusal = rowAt(this.refusals, position);
+            if (!sites.report(row.site, row.reason, reports)) return false;
+        }
         this.spread();
         for (let position: uint32 = 0; position < rowCount(this.needs); position += 1) {
             const need: Need = rowAt(this.needs, position);
             const reason: Span | null = rowAt(this.reasons, need.runner.position);
-            if (reason !== null && !reports.report(Finding.plain(issueSEND01, need.site, reason))) return false;
+            if (reason !== null && !sites.report(need.site, reason, reports)) return false;
         }
-        return !reports.hasErrors();
+        return reports.findingCount() === before;
     }
 }
 

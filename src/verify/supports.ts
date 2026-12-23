@@ -90,7 +90,7 @@ export class Supports {
 
     // The cells of all loans through which it was made.
     through(this: mut<Supports>, id: SupportId): SetId<Region> {
-        while (this.ways.count() <= id.position) this.ways.append(0);
+        if (this.ways.count() <= id.position) this.ways.extend(id.position + 1);
         const known = this.ways.at(id.position);
         if (known !== 0) return new Id<IdSet<Region>>(known - 1);
         let all = noMembers<Region>();
@@ -114,7 +114,7 @@ export class Supports {
 
     // A broken way breaks the loan, so all ways to one region with one access are one entry.
     private together(this: mut<Supports>, left: SetId<Entry>, right: SetId<Entry>): SetId<Entry> {
-        if (left.same(right) || this.entries.count(right) === 0) return left;
+        if (this.entries.within(right, left)) return left;
         if (this.entries.count(left) === 0) return right;
         let rows = new IdList<Entry>();
         this.gather(rows, left);
@@ -133,7 +133,7 @@ export class Supports {
             const id = this.entries.at(set, position);
             const row = this.entry(id);
             const place = placeOf(row);
-            while (this.places.count() <= place) this.places.append(0);
+            if (this.places.count() <= place) this.places.extend(place + 1);
             const known = this.places.at(place);
             if (known === 0) {
                 rows.append(id);

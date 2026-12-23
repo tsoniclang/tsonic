@@ -10,16 +10,19 @@ export class Attempt {
     private readonly annotations: uint32;
     private readonly requirements: SubstitutionMark;
     private readonly findings: TrialFindings;
+    private readonly claims: uint32;
 
     constructor(context: mut<Context>, rows: TypedRows, reports: mut<Reports>) {
         this.start = rows.boundary();
         this.annotations = context.headers.annotationMark();
         this.requirements = context.headers.substitutionMark();
         this.findings = reports.beginTrial();
+        this.claims = context.headers.claimMark();
     }
 
     discard(context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): boolean {
         rows.rewind(this.start);
+        context.headers.rewindClaims(this.claims);
         context.headers.rewindAnnotations(this.annotations);
         context.headers.rewindSubstitutions(this.requirements);
         return reports.discardTrial(this.findings);

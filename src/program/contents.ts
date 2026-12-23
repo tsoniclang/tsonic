@@ -8,7 +8,8 @@ import type { Types } from "../types/formation.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import type { Layouts } from "./layouts.js";
 
-function inside(headers: Headers, layouts: Layouts, type: TypeId, weak: boolean): IdList<TypeRow> {
+// What a value of the type holds directly.
+export function inside(headers: Headers, layouts: Layouts, type: TypeId, weak: boolean): IdList<TypeRow> {
     const types: borrow<Types> = headers.types();
     const kind = types.kind(type);
     let found = new IdList<TypeRow>();
@@ -31,17 +32,17 @@ function inside(headers: Headers, layouts: Layouts, type: TypeId, weak: boolean)
 }
 
 // The types of everything that a value of a type owns, each once, and the type itself first. A weak reference does not own
-// what it refers to, but whoever upgrades it can get that. So `weak` says whether it counts.
+// what it refers to.
 export class Contents {
     private seen: PairIndex;
     private types: IdList<TypeRow>;
 
-    constructor(headers: Headers, layouts: Layouts, type: TypeId, weak: boolean) {
+    constructor(headers: Headers, layouts: Layouts, type: TypeId) {
         this.seen = new PairIndex();
         this.types = new IdList<TypeRow>();
         this.add(type);
         for (let next: uint32 = 0; next < this.types.count(); next += 1) {
-            const found = inside(headers, layouts, this.types.at(next), weak);
+            const found = inside(headers, layouts, this.types.at(next), false);
             for (let position: uint32 = 0; position < found.count(); position += 1) this.add(found.at(position));
         }
     }

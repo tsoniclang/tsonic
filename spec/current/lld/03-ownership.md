@@ -12,9 +12,10 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | verify/state | `Empty`, `Full`, `Maybe`, `Unfinished`, and how two of them are joined | Subjects |
 | verify/ownership | The rule: what each operation does to the state, and LOCAL01, MOVE02, FIELD01, FIELD03, FIELD05. | Releases |
 | verify/arrival | The release order of the fields of an unfinished object | Named owners |
-| verify/release | The list of releases on one edge or before a write, MOVE02 on an edge, and FINISH02 | When an edge exists |
+| verify/release | What one owner contributes to an edge, the release before a write, MOVE02 on an edge, and FINISH02 | When an edge exists |
+| verify/standing | For each scope the owners that are there and the list from each one to the end | What an owner contributes |
 | verify/scopes | The slots of each scope, and those with a release in the order of release | The state |
-| verify/lists | Release steps and lists, each stored once | Their order |
+| verify/lists | Release steps and lists, each stored once. A list is a step in front of another list | Their order |
 | verify/holdings | Reading and changing the state of a subject and its parts, and the first hole | Findings |
 | verify/records | What the rule and the releases of one body share | The walk |
 | verify/journal | What the rounds record: findings, exits, previous values, fills and clears. Cut back at the start of a round | Its meaning |
@@ -33,7 +34,17 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 
 **What `Evidence` answers in addition**: `terminal()`, whether this is the body of a `@finish` method; `duty(type)`, one of `nothing` (implicitly copyable), `plain`, `release` and `finish`; `fieldCount(type)` and `field(type, position)` for the fields of a class; `loanCount(type)`, `loan(type, position)` and `loanField(type, position, depth)` for the loan positions; `promiseCount` and `promise` for the origins that a call target declares, `ownPromiseCount` and `ownPromise` for those of this body; `index(constant)`, the value of a constant index; `hook()`, whether this is the body of a `@drop` method; `routine()`, the whole declaration of the function; `replaces(target, input)` for a target without a body; `root(origin)` and `member(origin, depth)`, the names in the source at the root of a place and of a field below it; `declaration(name)`, the whole declaration of a slot, for FINISH02. There is one object for each body. The closing brace of a block is the span of an origin with the role `closing`.
 
-**The rule and the walk.** `Rule` gets `forget(facts, scope)`, called where control goes on outside a scope, and `mark()` and `rewind(mark)` for the journal. `take`, `give`, `leave` and `forget` receive the reports and return false if a unit of work is refused: one release list can need much work, so the charge cannot wait for its end.
+**The rule and the walk.** `Rule` gets `end(key)`, `quit(facts, scope)` and `forget(facts, scope)` for the end of a scope (section 4), and `mark()` and `rewind(mark)` for the journal. `take`, `give`, `leave`, `quit` and `forget` receive the reports and return false if a unit of work is refused: one release list can need much work, so the charge cannot wait for its end.
+
+**Work of the rule for owners.** The walk charges one unit for each visit of an operation, and one for each scope that an edge leaves. The rule charges the rest, one unit for each subject that it looks at or changes:
+
+- an operation that takes, fills or tests a whole subject: the known parts below this subject, and not those beside it. A field without parts costs nothing more than the operation.
+- `Begin`: the fields of the object. An arrival in an unfinished object: its fields, because each one can have arrived before.
+- an edge out of a scope: each owner that is looked at, for one that is there also its parts, and each list that is made again (section 3).
+- `forget`, at the normal end of a scope: its slots and their parts. An edge that leaves the scope does not touch them.
+- the order of arrival: see below.
+
+`Subjects` keeps the number of known parts below each subject, so a charge is made before the work and costs no walk itself.
 
 A refused local declaration still binds the name. Locals records that declaration without a slot. A later read propagates the failed expression. A read before the declaration still gives LOCAL01.
 
@@ -94,7 +105,7 @@ An unfinished object is one owner from the moment the last field is filled, not 
 | `failed` | the operation that can fail |
 | `completed`, the normal end of a scope | the closing brace of the block of this `Scope` |
 
-Each edge gives at most one MOVE02: for the first owner in the order of release, with its first hole in order of declaration, from outside to inside. FINISH02 comes once for each owner on each edge. An owner with a hole is reported only for the hole. A temporary has no brace: at a `completed` edge its finding is at the operation that filled it, and at every other edge this operation is the related position.
+Each edge gives at most one MOVE02: for the first owner in the order of release, with its first hole in order of declaration, from outside to inside. FINISH02 comes once for each owner on each edge. An owner with a hole is reported only for the hole. A return whose value was refused has no findings on its `left` edges: control does not leave with a value that is not there. Its result slot is not `Full`, which shows this. So `return move(sheet);` with a hole in `sheet` is one MOVE02, at `sheet`. A temporary has no brace: at a `completed` edge its finding is at the operation that filled it, and at every other edge this operation is the related position.
 
 An assignment has two positions. `Evidence.span` is the whole assignment without the semicolon, for a value that is lost by it (FINISH02). `Evidence.place` is its destination, for everything that is wrong with the way to it (MOVE02, LOAN02, ACCESS03). For any other operation both are the same.
 
@@ -117,6 +128,18 @@ The result slot has no release on a `ReturnExit`: the caller owns it. On other e
 | `Empty` | none |
 
 A type that must be finished has no release. If such a slot is `Full` or `Maybe` on an edge out of its scope, or before a write, this is FINISH02 at the operation of the edge, with the declaration of the slot. Part 4 adds the arms of a union: an arm that is known to be empty owes nothing, and `ByArm` can replace a flag.
+
+**Only what has changed.** A scope with many owners can have many exits, and most owners have the same state on all of them. `verify/standing` keeps for each scope the owners that contribute something, with the list from each one to the end of the scope. For an edge out of the scope:
+
+1. `flow/facts` has a log of the keys that were changed, by a rule, a join or an undo. The owners in it since the last time are looked at again. So are those whose contribution depends on the edge or is a finding: the result slot, a value with a hole, an unfinished object, a type that must be finished, and the receiver of a `@finish` method.
+2. They are looked at in the order of release, so the findings are the same as if all owners were looked at.
+3. The lists are made again from the last owner in the order of release whose contribution is another one, up to the first owner. The lists behind it stay.
+
+Only an owner that is looked at, and a list that is made again, charge work. An owner that is `Empty` and was so before costs nothing. A `released` edge of a return releases only the result. It does not use what is kept, and does not change it.
+
+    const a = open(1);      // edge of open(1): nothing
+    const b = open(2);      // looks at a, and makes the list a
+    const c = open(3);      // looks at b, and makes the list b, a. `a` is not looked at.
 
 **Before a write.** `Write.previous` is the release of what the place holds: always, by flag, or nothing. The value is ready before; then the old one is released, then the new one is stored. If the state is `Maybe`, the write is a first store on some paths.
 
@@ -168,7 +191,15 @@ The state can now get worse in a loop: a move in the body makes a slot `Maybe` a
 
 **Results of a round.** Findings, lists of releases, exits and flags are recorded in a list. Each round of a loop first cuts the list back to its length at the start of the loop, so only the last round of each visit remains. After the walk the list is published. Nothing is filtered by operation or code: two missing fields at one return are two findings.
 
-- On the way out of a scope its slots become `Empty` again. In part 2 this was not necessary, because an empty slot joined with a full one was not ready in any case. Here it would give `Maybe` and a flag that nothing needs. `Rule` gets `forget(facts, scope)`, called where control goes on outside the scope.
+- On the way out of a scope its slots become `Empty` again. In part 2 this was not necessary, because an empty slot joined with a full one was not ready in any case. Here it would give `Maybe` and a flag that nothing needs. A scope can have many exits and many slots, so an edge does not empty them one by one. `end(key)` gives the `Scope` operation of the slot that the key belongs to, and `flow/facts` keeps its position. A `Scope` comes after everything in it. So at a join behind an operation `p` all keys whose scope ends before `p` are gone, and the join leaves them out:
+
+      while (more()) {                  // the loop is p
+          const a = open(1);            // the scope of `a` ends before p
+          if (test()) continue;         // the join at the step has no row for `a`
+      }
+
+  The handler of a `Protect` has a scope of its own, with the error in it. For the join at the handler only the keys of the protected body are gone.
+- `quit(facts, scope)` is called where an edge goes on outside the scope. The rule for loans breaks there what still refers into the scope. `forget(facts, scope)` is called at the normal end, where the same facts go on. It does the same and also removes the rows of the scope.
 
 **Loops in loops.** Each round of an outer loop walks the inner loop again. If the inner loop began from its entry each time, `n` loops that each need two rounds would take `2^n` walks. It begins instead with what the previous visit has learned.
 
@@ -238,6 +269,8 @@ An access of a region breaks a loan if one of its entries `e` fits and the loan 
 | `Borrow` | reads or changes, as the loan that it makes |
 | `Move`, `Write` | changes |
 | the end of the scope of a slot | changes the slot, without a use |
+
+Most slots have a type without loans, and nothing refers to them. An operation that reads or writes such a slot as a whole changes and breaks nothing here, so the rule does not look at it.
 
 A borrow gives its result the regions it has reached, with the used cells. A copy or a move of a value gives each position of the result the fact of the same position of the source. A move empties the source. A `Widen`, an array, a closure and an interface value put all loans of their inputs into one cell.
 

@@ -15,7 +15,7 @@ import type { LoopMark, ScopeMark } from "../../src/core/marks.js";
 import { type Operation, OperationRow } from "../../src/core/operation.js";
 import { Origin, roleClosing, roleReceiver, roleWritten } from "../../src/core/origin.js";
 import { ElementStep, FieldStep, type Operand, Place, type PlaceId, type Step, type Taken, TargetStep } from "../../src/core/place.js";
-import { ByFlag, type Continuation, Either, type Flag, type FlagChange, type LivePlace, Release, type ReleaseStep, type ScopeExit } from "../../src/core/release.js";
+import { ByFlag, type Continuation, Either, type Flag, type FlagChange, type LivePlace, Release, type ReleaseListId, type ReleaseStep, type ScopeExit } from "../../src/core/release.js";
 import { Run } from "../../src/core/run.js";
 import { errorSlot, Slot, type SlotId, SlotName } from "../../src/core/slot.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../src/core/transfer.js";
@@ -266,7 +266,7 @@ class Answers implements Evidence, SourceIndex {
     reference(type: TypeId): boolean { return false; }
     inputCount(type: TypeId): uint32 { return 0; }
     input(type: TypeId, position: uint32): Input { throw new Error("The type is not a function"); }
-    parameter(body: BodyId, position: uint32): Span { return this.span(at(names + position)); }
+    parameter(body: BodyId | ExternalId, position: uint32): Span { return this.span(at(names + position)); }
     returns(target: Target, callee: TypeId | null): boolean { return true; }
     index(constant: ConstantId): uint32 | null { return constant.position; }
 
@@ -701,15 +701,26 @@ export function exitWay(answer: Answer, scope: uint32, position: uint32): string
     return exitAt(answer, scope, position).edge.way.label;
 }
 
-// A list of releases is a run of steps.
+// The steps of a list of releases.
 export class Steps {
-    readonly run: Run<ReleaseStep>;
+    readonly steps: IdList<ReleaseStep>;
 
-    constructor(run: Run<ReleaseStep>) { this.run = run; }
+    constructor(steps: owned<IdList<ReleaseStep>>) { this.steps = move(steps); }
 }
 
-export function exitSteps(answer: Answer, scope: uint32, position: uint32): Steps { return new Steps(exitAt(answer, scope, position).releases); }
-export function previousSteps(answer: Answer, operation: uint32): Steps { return new Steps(factsAt(answer, operation).previous); }
+function stepsOf(answer: Answer, list: ReleaseListId | null): Steps {
+    let steps = new IdList<ReleaseStep>();
+    let next = list;
+    while (next !== null) {
+        const row = facts(answer).lists.at(next);
+        steps.append(row.step);
+        next = row.rest;
+    }
+    return new Steps(move(steps));
+}
+
+export function exitSteps(answer: Answer, scope: uint32, position: uint32): Steps { return stepsOf(answer, exitAt(answer, scope, position).releases); }
+export function previousSteps(answer: Answer, operation: uint32): Steps { return stepsOf(answer, factsAt(answer, operation).previous); }
 // What waits for the finalizer of a protected region. The slot is one more than its number, or zero.
 export function waitCount(answer: Answer, protect: uint32): uint32 { return factsAt(answer, protect).continuations.count; }
 function waitAt(answer: Answer, protect: uint32, position: uint32): Continuation {
@@ -733,11 +744,10 @@ export function liveSlot(answer: Answer, operation: uint32, position: uint32): u
     if (!is<Id<Slot>>(root)) throw new Error("Not a slot");
     return root.position;
 }
-export function stepCount(steps: Steps): uint32 { return steps.run.count; }
-export function stepRun(steps: Steps): uint32 { return steps.run.first; }
+export function stepCount(steps: Steps): uint32 { return steps.steps.count(); }
 
 function releaseStep(answer: Answer, steps: Steps, position: uint32): ReleaseStep {
-    return facts(answer).releases.at(facts(answer).pool.at(steps.run, position));
+    return facts(answer).releases.at(steps.steps.at(position));
 }
 
 function either(answer: Answer, steps: Steps, position: uint32): Either {
@@ -753,8 +763,8 @@ function release(answer: Answer, steps: Steps, position: uint32): Release {
 }
 
 export function isEither(answer: Answer, steps: Steps, position: uint32): boolean { return is<Either>(releaseStep(answer, steps, position)); }
-export function firstSteps(answer: Answer, steps: Steps, position: uint32): Steps { return new Steps(either(answer, steps, position).first); }
-export function secondSteps(answer: Answer, steps: Steps, position: uint32): Steps { return new Steps(either(answer, steps, position).second); }
+export function firstSteps(answer: Answer, steps: Steps, position: uint32): Steps { return stepsOf(answer, either(answer, steps, position).first); }
+export function secondSteps(answer: Answer, steps: Steps, position: uint32): Steps { return stepsOf(answer, either(answer, steps, position).second); }
 export function isPlain(answer: Answer, steps: Steps, position: uint32): boolean { return release(answer, steps, position).plain; }
 
 // Null for a release without a condition.

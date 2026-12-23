@@ -342,7 +342,7 @@
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"ORIGIN02","at":"new V(n)","start":215,"end":223,"related":[{"at":"n","start":221,"end":222}]}
+            { "code": "ORIGIN02", "at": "new V(n)", "start": 215, "end": 223, "related": [{ "at": "n: int32", "start": 184, "end": 192 }] }
           ]
         },
         {

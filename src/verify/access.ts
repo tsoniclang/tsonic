@@ -2,9 +2,10 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { noMembers, type SetId } from "../base/id-sets.js";
 import { PairIndex } from "../base/pair-index.js";
-import { Uint32Vector } from "../base/uint32-vector.js";
+import { Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
 import type { Constant } from "../core/constant.js";
+import type { ScopeId } from "../core/marks.js";
 import type { OperationId, OperationRow } from "../core/operation.js";
 import { ArmStep, ElementStep, FieldStep, PayloadStep, type Place, type PlaceId, type Step, stepType, TargetStep } from "../core/place.js";
 import { InputSlot, Slot, type SlotId } from "../core/slot.js";
@@ -16,6 +17,7 @@ import { ownedPassing, type PassingMode, type TypeId } from "../types/type-rows.
 import type { Evidence } from "./evidence.js";
 import type { Scopes } from "./scopes.js";
 import { Storage } from "./storage.js";
+import type { Suppliers } from "./suppliers.js";
 import { Entry, noSupport, type Support, type SupportId, Supports } from "./supports.js";
 
 export type Lending = Facts<Region, Support>;
@@ -58,13 +60,19 @@ export class Ledger {
     readonly body: borrow<Body, body>;
     readonly evidence: borrow<Evidence, evidence>;
     readonly scopes: borrow<Scopes, scopes>;
+    private readonly suppliers: borrow<Suppliers, suppliers>;
     storage: origins<Storage, body | evidence>;
     supports: Supports;
-    // For each root the cells whose loans can depend on it.
-    private dependents: List<Uint32Vector>;
+    // The cells whose loans can depend on each root: one more than the first and the last pair of root and cell, and than the
+    // pair after each one. Zero ends the list.
+    private firsts: Uint32Vector;
+    private lasts: Uint32Vector;
+    private nexts: Uint32Vector;
     private pairs: PairIndex;
     // One if the pair is in the list of its root.
     private present: Uint32Vector;
+    // For each scope the pairs with a root in it and a cell that lives longer.
+    private outer: List<Uint32Vector>;
     // The cells whose loans have been broken, each once while its scope is open.
     private struck: IdList<Region>;
     private listed: Uint32Vector;
@@ -82,15 +90,20 @@ export class Ledger {
     // What the current operation has cost.
     work: uint32;
 
-    constructor(body: Body, evidence: Evidence, scopes: Scopes) {
+    constructor(body: Body, evidence: Evidence, scopes: Scopes, suppliers: Suppliers) {
         this.body = body;
         this.evidence = evidence;
         this.scopes = scopes;
+        this.suppliers = suppliers;
         this.storage = new Storage(body, evidence);
         this.supports = new Supports();
-        this.dependents = createList<Uint32Vector>();
+        this.firsts = zeros(body.rows.slots.count());
+        this.lasts = zeros(body.rows.slots.count());
+        this.nexts = new Uint32Vector(0xffff_ffff);
         this.pairs = new PairIndex();
         this.present = new Uint32Vector(0xffff_ffff);
+        this.outer = createList<Uint32Vector>();
+        for (let scope: uint32 = 0; scope < body.rows.scopes.count(); scope += 1) appendRow(this.outer, new Uint32Vector(0xffff_ffff));
         this.struck = new IdList<Region>();
         this.listed = new Uint32Vector(0xffff_ffff);
         this.cuts = new PairIndex();
@@ -103,11 +116,11 @@ export class Ledger {
         this.work = 0;
         for (let position: uint32 = 0; position < body.rows.slots.count(); position += 1) {
             const slot: Slot = body.rows.slots.at(new Id<Slot>(position));
-            const guard = slot.content.owned() && evidence.guard(slot.type);
-            appendRow(this.dependents, new Uint32Vector(0xffff_ffff));
+            const bare = this.storage.bare(new Id<Slot>(position));
+            const guard = !bare && slot.content.owned() && evidence.guard(slot.type);
             this.guards.append(guard ? 1 : 0);
             if (guard) this.holders.append(new Id<Slot>(position));
-            if (!slot.content.owned() || evidence.loanCount(slot.type) !== 0) this.lenders.append(new Id<Slot>(position));
+            if (!bare) this.lenders.append(new Id<Slot>(position));
         }
     }
 
@@ -157,15 +170,49 @@ export class Ledger {
         return support.same(normal) ? null : support;
     }
 
+    // Whether nothing can break or be broken when the slot as a whole is read or replaced.
+    idle(slot: SlotId): boolean { return this.storage.bare(slot) && this.firsts.at(slot.position) === 0; }
+
     private depend(this: mut<Ledger>, root: uint32, cell: RegionId): void {
         const next = this.present.count();
         const known = this.pairs.insert(root, cell.position, next);
-        if (known === null) this.present.append(0);
+        if (known === null) {
+            this.present.append(0);
+            this.nexts.append(0);
+            this.outlive(root, cell, next);
+        }
         const pair = known ?? next;
         if (this.present.at(pair) !== 0) return;
         this.present.replace(pair, 1);
-        let list: mut<Uint32Vector> = editRow(this.dependents, root);
+        this.nexts.replace(pair, 0);
+        const last = this.lasts.at(root);
+        if (last === 0) this.firsts.replace(root, pair + 1);
+        else this.nexts.replace(last - 1, pair + 1);
+        this.lasts.replace(root, pair + 1);
+    }
+
+    // The cell can still hold its loan when the scope of the root has ended.
+    private outlive(this: mut<Ledger>, root: uint32, cell: RegionId, pair: uint32): void {
+        const scope = this.body.rows.slots.at(new Id<Slot>(root)).scope;
+        const first = this.scopes.end(scope);
+        const later = this.scopes.end(this.body.rows.slots.at(this.rootOf(cell)).scope);
+        if (first === null || (later !== null && later.position <= first.position)) return;
+        let list: mut<Uint32Vector> = editRow(this.outer, scope.position);
         list.append(pair);
+    }
+
+    // The slots of the scope end. That breaks the loans of them outside of it, except those in the cells of `kept`.
+    part(this: mut<Ledger>, held: mut<Lending>, scope: ScopeId, kept: SetId<Region>): void {
+        const count = rowAt(this.outer, scope.position).count();
+        for (let position: uint32 = 0; position < count; position += 1) {
+            const pair = rowAt(this.outer, scope.position).at(position);
+            const cell = new Id<Region>(this.pairs.rightAt(pair));
+            if (this.supports.cells.contains(kept, cell)) continue;
+            const region = this.storage.slot(new Id<Slot>(this.pairs.leftAt(pair)));
+            const at = new Reached(region, kept);
+            this.test(held, cell, at, true, true);
+        }
+        this.work += count;
     }
 
     private over(cell: RegionId): boolean {
@@ -244,23 +291,23 @@ export class Ledger {
     // Breaks the loans that do not allow this access. `whole` is false if only the loan in this place is read.
     strike(this: mut<Ledger>, held: mut<Lending>, at: Reached, changes: boolean, whole: boolean): void {
         const root = this.storage.regions.at(at.region).root;
-        const count = rowAt(this.dependents, root).count();
-        let kept: uint32 = 0;
-        for (let position: uint32 = 0; position < count; position += 1) {
-            const pair = rowAt(this.dependents, root).at(position);
+        let next = this.firsts.at(root);
+        let before: uint32 = 0;
+        while (next !== 0) {
+            const pair: uint32 = next - 1;
+            next = this.nexts.at(pair);
+            this.work += 1;
             const cell = new Id<Region>(this.pairs.rightAt(pair));
             if (this.over(cell)) {
                 this.present.replace(pair, 0);
+                if (before === 0) this.firsts.replace(root, next);
+                else this.nexts.replace(before - 1, next);
+                if (next === 0) this.lasts.replace(root, before);
                 continue;
             }
-            let list: mut<Uint32Vector> = editRow(this.dependents, root);
-            list.replace(kept, pair);
-            kept += 1;
+            before = pair + 1;
             if (!this.supports.cells.contains(at.used, cell)) this.test(held, cell, at, changes, whole);
         }
-        let rest: mut<Uint32Vector> = editRow(this.dependents, root);
-        rest.truncate(kept);
-        this.work += count;
     }
 
     private test(this: mut<Ledger>, held: mut<Lending>, cell: RegionId, at: Reached, changes: boolean, whole: boolean): void {
@@ -296,6 +343,23 @@ export class Ledger {
         return true;
     }
 
+    // Whether the loan in this cell is one of a temporary in which there is no loan.
+    private framed(this: mut<Ledger>, held: Lending, slot: SlotId, support: SupportId): boolean {
+        const temporary = this.body.rows.slots.at(slot).content.owned() ? null : this.suppliers.temporary(slot);
+        if (temporary === null) return false;
+        for (let position: uint32 = 0; position < this.supports.entryCount(support); position += 1) {
+            const region = this.supports.entryAt(support, position).region;
+            if (!this.rootOf(region).same(temporary) || this.storage.behind(region)) return false;
+        }
+        const cells = this.storage.ofSlot(temporary);
+        this.work += cells.count();
+        for (let position: uint32 = 0; position < cells.count(); position += 1) {
+            const inside = this.supportOf(held, cells.at(position));
+            if (this.supports.entryCount(inside) !== 0) return false;
+        }
+        return true;
+    }
+
     // The frame of a body that waits can move to another place. That breaks every loan of something in it, and every loan that
     // came with a parameter.
     suspend(this: mut<Ledger>, held: mut<Lending>): void {
@@ -305,11 +369,13 @@ export class Ledger {
             this.work += 1;
             if (end !== null && end.position < this.now) continue;
             this.storage.ofSlot(slot);
-            for (let next: uint32 = 0; next < this.storage.cellCount(slot.position); next += 1) {
-                const cell = this.storage.cellAt(slot.position, next);
+            let next = this.storage.first(slot.position);
+            while (next !== null) {
+                const cell: RegionId = next;
+                next = this.storage.after(cell);
                 const support = this.supportOf(held, cell);
                 this.work += 1 + this.supports.entryCount(support);
-                if (this.supports.at(support).broken() || this.carried(support)) continue;
+                if (this.supports.at(support).broken() || this.carried(support) || this.framed(held, slot, support)) continue;
                 const cut = this.supports.brokenBy(support, new Id<OperationRow>(this.now));
                 this.store(held, cell, cut);
                 this.list(cell);

@@ -1,6 +1,6 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { Uint32Vector } from "../base/uint32-vector.js";
+import { Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
 import { Begin } from "../core/build.js";
 import { Scope } from "../core/control.js";
@@ -35,6 +35,8 @@ export class Scopes {
     // All slots, and those with a release. Both in the order of release.
     private slots: List<IdList<Subject>>;
     private owners: List<IdList<Subject>>;
+    // The position of each slot among all slots of its scope.
+    private ranks: Uint32Vector;
     // One more than the `Scope` operation of each scope, or zero for the root.
     private operations: Uint32Vector;
     // One more than the last operation that fills each slot, or zero.
@@ -47,6 +49,7 @@ export class Scopes {
         this.slots = createList<IdList<Subject>>();
         this.owners = createList<IdList<Subject>>();
         this.operations = new Uint32Vector(scopes);
+        this.ranks = zeros(body.rows.slots.count());
         this.fillers = new Uint32Vector(body.rows.slots.count());
         this.builds = false;
         for (let scope: uint32 = 0; scope < scopes; scope += 1) {
@@ -55,12 +58,14 @@ export class Scopes {
             this.operations.append(0);
         }
         for (let slot: uint32 = 0; slot < body.rows.slots.count(); slot += 1) this.fillers.append(0);
-        this.read(body);
-        this.temporaries(body, subjects);
+        // One more than the slot that each operation fills, or zero.
+        let filling = zeros(body.rows.operations.count());
+        this.read(body, filling);
+        this.temporaries(body, subjects, filling);
         this.named(body, subjects);
     }
 
-    private read(this: mut<Scopes>, body: Body): void {
+    private read(this: mut<Scopes>, body: Body, filling: mut<Uint32Vector>): void {
         for (let row: uint32 = 0; row < body.rows.operations.count(); row += 1) {
             const id = new Id<OperationRow>(row);
             const operation = body.rows.operations.at(id).operation;
@@ -68,18 +73,21 @@ export class Scopes {
             const result = body.result;
             if (is<Begin>(operation) && result !== null && operation.result.same(result)) this.builds = true;
             const slot = filled(body, id);
-            if (slot !== null) this.fillers.replace(slot.position, row + 1);
+            if (slot === null) continue;
+            this.fillers.replace(slot.position, row + 1);
+            filling.replace(row, slot.position + 1);
         }
     }
 
     // The one that was filled last comes first.
-    private temporaries(this: mut<Scopes>, body: Body, subjects: Subjects): void {
+    private temporaries(this: mut<Scopes>, body: Body, subjects: Subjects, filling: Uint32Vector): void {
         for (let row = body.rows.operations.count(); row > 0; row -= 1) {
-            const slot = filled(body, new Id<OperationRow>(row - 1));
-            if (slot === null || this.fillers.at(slot.position) !== row) continue;
+            const entry = filling.at(row - 1);
+            if (entry === 0 || this.fillers.at(entry - 1) !== row) continue;
+            const slot = new Id<Slot>(entry - 1);
             const known = body.rows.slots.at(slot);
             if (!isTemporary(known)) continue;
-            appendTo(this.slots, known.scope, subjects.slot(slot));
+            this.list(known.scope, subjects.slot(slot));
             this.own(body, slot, subjects);
         }
     }
@@ -91,9 +99,14 @@ export class Scopes {
             const slot = body.rows.slots.at(id);
             // A temporary that nothing fills holds nothing.
             if (isTemporary(slot) && this.fillers.at(id.position) !== 0) continue;
-            appendTo(this.slots, slot.scope, subjects.slot(id));
+            this.list(slot.scope, subjects.slot(id));
             this.own(body, id, subjects);
         }
+    }
+
+    private list(this: mut<Scopes>, scope: ScopeId, slot: SubjectId): void {
+        this.ranks.replace(slot.position, rowAt(this.slots, scope.position).count());
+        appendTo(this.slots, scope, slot);
     }
 
     private own(this: mut<Scopes>, body: Body, id: SlotId, subjects: Subjects): void {
@@ -104,6 +117,8 @@ export class Scopes {
 
     all(scope: ScopeId): borrow<IdList<Subject>, this> { return rowAt(this.slots, scope.position); }
     owning(scope: ScopeId): borrow<IdList<Subject>, this> { return rowAt(this.owners, scope.position); }
+
+    rank(slot: SlotId): uint32 { return this.ranks.at(slot.position); }
 
     // The operation of the scope, which comes after everything in it. Null for the root.
     end(scope: ScopeId): Id<OperationRow> | null {

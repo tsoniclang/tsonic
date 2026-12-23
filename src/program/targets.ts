@@ -1,6 +1,6 @@
 import { EvaluationTarget } from "../core/call.js";
 import type { Constant } from "../core/constant.js";
-import type { InstanceId, ModuleConstantId } from "../core/key.js";
+import type { ExternalId, InstanceId, ModuleConstantId } from "../core/key.js";
 import type { Targets } from "../lowering/frame.js";
 import { Error, type borrow, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/completed.js";
@@ -25,7 +25,11 @@ export class ResolvedTargets implements Targets {
         return this.demand.symbolic ? new EvaluationTarget(node) : this.demand.answers.at(node);
     }
 
-    instance(target: Selected): InstanceId { return this.demand.instance(target); }
+    target(target: Selected): InstanceId | ExternalId {
+        if (target.header.external !== null) return this.demand.externals.lookup(target.declaration);
+        return this.demand.instance(target);
+    }
+
     receiver(node: NodeId): NodeId | null { return this.demand.receiver(node); }
     span(node: NodeId): Span { return this.demand.span(node); }
 

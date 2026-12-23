@@ -8,7 +8,8 @@ import type { DeclarationId } from "../names/declaration.js";
 import { typeParameterCount } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
 import { type borrow, Error, is, move, type mut, type owned } from "../platform/core.js";
-import type { List } from "../platform/list.js";
+import { type List, rowAt } from "../platform/list.js";
+import type { InstanceKey } from "../core/key.js";
 import type { Headers } from "../signatures/completed.js";
 import { Constructor, ModuleConstant, Routine } from "../syntax/declaration.js";
 import { routineFunction, routineMethod, routineStaticMethod } from "../syntax/declaration-roles.js";
@@ -25,6 +26,19 @@ export function generic(bindings: Bindings, headers: Headers, id: DeclarationId)
     if (typeParameterCount(bindings.syntax(), bindings.definition(id)) !== 0) return true;
     const owner = declaredOwner(bindings, headers, id);
     return owner !== null && headers.types().open(owner);
+}
+
+// A requirement of an interface and an external operation have a signature and no body.
+export function written(bindings: Bindings, headers: Headers, id: DeclarationId): boolean {
+    if (headers.bodyResult(id) === null) return false;
+    const data = bindings.syntax().production(bindings.definition(id));
+    return !is<Routine>(data) || data.body !== null;
+}
+
+// The definition of something generic. It stands for every application, and only its template has a body.
+export function symbolic(bindings: Bindings, headers: Headers, key: InstanceKey): boolean {
+    if (key.actuals.open || key.actuals.count !== typeParameterCount(bindings.syntax(), bindings.definition(key.declaration))) return true;
+    return key.owner !== null && headers.types().open(key.owner);
 }
 
 // An ordinary helper of a template can enter two effect graphs. Check its source only once.
@@ -47,6 +61,7 @@ export class Source {
         const arrows = arrowsOf(this.body.rows, demand.arrows.count());
         const lowered = lower(this.body, arrows, new ResolvedTargets(headers, demand), constants, reports);
         demand.arrows.append(arrows);
+        if (lowered !== null && !demand.suspending(headers, this.declaration, rowAt(lowered, 0), reports)) return null;
         return move(lowered);
     }
 }
@@ -70,7 +85,6 @@ export function check(bindings: Bindings, headers: mut<Headers>, id: Declaration
     if (is<Routine>(data)) {
         const role = data.modifiers.role;
         if (!role.same(routineFunction) && !role.same(routineMethod) && !role.same(routineStaticMethod)) return unwritten(node);
-        if (data.modifiers.suspension !== null) return unwritten(node);
     } else if (!is<Constructor>(data)) return unwritten(node);
     const result = headers.bodyResult(id);
     if (result === null) return unwritten(node);

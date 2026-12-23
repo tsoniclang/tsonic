@@ -155,8 +155,7 @@
             }
           ],
           "refused": [
-            { "code": "UNSAFE01", "at": "abs(x)", "start": 91, "end": 97, "related": [{ "at": "abs", "start": 24, "end": 27 }] },
-            { "code": "LOCAL01", "at": "cb", "start": 123, "end": 125, "related": [{ "at": "cb", "start": 78, "end": 80 }] }
+            { "code": "UNSAFE01", "at": "abs(x)", "start": 91, "end": 97, "related": [{ "at": "abs", "start": 24, "end": 27 }] }
           ]
         }
       ]
@@ -602,7 +601,9 @@
               "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "independent": true, "reentrant": true, "parameters": [{ "retained": true, "callback": "Retained" }] }] }
             }
           ],
-          "refused": [{ "code": "ORIGIN02", "at": "() => x", "start": 87, "end": 94, "related": [{ "at": "x", "start": 93, "end": 94 }] }]
+          "refused": [
+            { "code": "ORIGIN02", "at": "() => x", "start": 87, "end": 94, "related": [{ "at": "x:int32", "start": 66, "end": 73 }] }
+          ]
         },
         {
           "name": "retained-access-cannot-come-from-6",

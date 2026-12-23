@@ -2,9 +2,8 @@ import { Id } from "../../src/base/id.js";
 import { IdList } from "../../src/base/id-list.js";
 import { Body, BodyRows } from "../../src/core/body.js";
 import type { InstanceKey } from "../../src/core/key.js";
-import { type Continuation, type LivePlace, type ReleaseStep, ScopeExit } from "../../src/core/release.js";
+import { type Continuation, type LivePlace, ScopeExit } from "../../src/core/release.js";
 import { Facts, OperationFacts, Verified } from "../../src/core/verified.js";
-import { rowAt } from "../../src/platform/list.js";
 import { Delivery } from "../../src/core/delivery.js";
 import { type BodyForm, Closure, Instance, ordinaryForm, sequenceForm, taskForm } from "../../src/core/function.js";
 import { ProgramRows } from "../../src/program/program.js";
@@ -13,6 +12,7 @@ import { checked } from "./checked.tsonic.js";
 import { move, type mut, type owned, type uint32 } from "../../src/platform/core.js";
 import { type Builder, definition, origin, passing, slotAt, typeAt } from "./builder.tsonic.js";
 import type { Draft } from "./bodies.tsonic.js";
+import { listAt } from "./releases.tsonic.js";
 
 // Functions. `result` is one more than the position of a slot, or zero.
 function signature(builder: mut<Builder>, draft: Draft, type: uint32, mode: uint32): CallSignature {
@@ -27,10 +27,9 @@ function signature(builder: mut<Builder>, draft: Draft, type: uint32, mode: uint
 
 // The facts of the operations that have none yet: nothing waits, nothing is released, and the operation completes.
 export function plainFacts(facts: mut<Facts>, count: uint32): void {
-    const releases = facts.pool.run(new IdList<ReleaseStep>());
     const live = facts.pool.run(new IdList<LivePlace>());
     const continuations = facts.pool.run(new IdList<Continuation>());
-    while (facts.operations.count() < count) facts.operations.append(new OperationFacts(true, true, releases, live, continuations));
+    while (facts.operations.count() < count) facts.operations.append(new OperationFacts(true, true, null, live, continuations));
 }
 
 function finish(draft: owned<Draft>, result: uint32, rows: ProgramRows): Verified {
@@ -45,12 +44,10 @@ function finish(draft: owned<Draft>, result: uint32, rows: ProgramRows): Verifie
     const none = new Facts();
     let facts = move(draft.facts);
     draft.facts = move(none);
-    const nothing = facts.pool.run(new IdList<ReleaseStep>());
     const live = facts.pool.run(new IdList<LivePlace>());
     const continuations = facts.pool.run(new IdList<Continuation>());
     for (let position: uint32 = 0; position < draft.previous.count(); position += 1) {
-        const known = draft.previous.at(position);
-        const previous = known === 0 ? nothing : rowAt(draft.runs, known - 1);
+        const previous = listAt(draft.previous.at(position));
         facts.operations.append(new OperationFacts(true, draft.completes.at(position) !== 0, previous, live, continuations));
     }
     plainFacts(facts, body.rows.operations.count());

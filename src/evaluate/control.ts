@@ -82,10 +82,10 @@ export function control(machine: mut<Machine>, source: Source, account: mut<Acco
 function release(machine: mut<Machine>, code: Verified, mark: ScopeId, departure: Departure): boolean {
     machine.current = departure.edge.operation;
     const goal = departure.goal;
-    const list = is<Breaking>(goal) ? afterRelease(code, mark, departure.edge) : exitOf(code, mark, departure.edge);
-    if (list === null || list.count === 0) return false;
+    const exit = is<Breaking>(goal) ? afterRelease(code, mark, departure.edge) : exitOf(code, mark, departure.edge);
+    if (exit === null || exit.releases === null) return false;
     machine.departure = null;
-    machine.push(new Draining(list, 0, departure, null));
+    machine.push(new Draining(exit.releases, departure, null));
     return true;
 }
 
@@ -231,10 +231,10 @@ function throughBody(machine: mut<Machine>, protect: Protect, departure: Departu
 function abandonResult(machine: mut<Machine>, source: Source, departure: Departure): boolean {
     if (!is<Breaking>(departure.goal) || !departure.edge.way.same(wayLeft)) return false;
     const edge = new Edge(departure.edge.operation, wayReleased);
-    const list = exitOf(codeOf(source, machine.frame().code), rootScope(), edge);
-    if (list === null || list.count === 0) return false;
+    const exit = exitOf(codeOf(source, machine.frame().code), rootScope(), edge);
+    if (exit === null || exit.releases === null) return false;
     machine.departure = null;
-    machine.push(new Draining(list, 0, new Departure(edge, departure.goal), null));
+    machine.push(new Draining(exit.releases, new Departure(edge, departure.goal), null));
     return true;
 }
 

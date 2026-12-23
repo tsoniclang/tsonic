@@ -81,10 +81,10 @@ export class Release implements ImplicitlyCopyable {
 // Two paths acquired the owners in a different order. The first list belongs to the paths that set the flag.
 export class Either implements ImplicitlyCopyable {
     readonly flag: FlagId;
-    readonly first: Run<ReleaseStep>;
-    readonly second: Run<ReleaseStep>;
+    readonly first: ReleaseListId | null;
+    readonly second: ReleaseListId | null;
 
-    constructor(flag: FlagId, first: Run<ReleaseStep>, second: Run<ReleaseStep>) {
+    constructor(flag: FlagId, first: ReleaseListId | null, second: ReleaseListId | null) {
         this.flag = flag;
         this.first = first;
         this.second = second;
@@ -93,13 +93,26 @@ export class Either implements ImplicitlyCopyable {
 
 export type ReleaseStep = Release | Either;
 
-// What a scope releases if control goes out of it by this edge. Equal lists are the same run.
+// The first release and the list after it. The empty list is null. Equal lists have one id, and `rest` has a smaller one.
+export class ReleaseList implements ImplicitlyCopyable {
+    readonly step: Id<ReleaseStep>;
+    readonly rest: Id<ReleaseList> | null;
+
+    constructor(step: Id<ReleaseStep>, rest: Id<ReleaseList> | null) {
+        this.step = step;
+        this.rest = rest;
+    }
+}
+
+export type ReleaseListId = Id<ReleaseList>;
+
+// What a scope releases if control goes out of it by this edge.
 export class ScopeExit implements ImplicitlyCopyable {
     readonly scope: ScopeId;
     readonly edge: Edge;
-    readonly releases: Run<ReleaseStep>;
+    readonly releases: ReleaseListId | null;
 
-    constructor(scope: ScopeId, edge: Edge, releases: Run<ReleaseStep>) {
+    constructor(scope: ScopeId, edge: Edge, releases: ReleaseListId | null) {
         this.scope = scope;
         this.edge = edge;
         this.releases = releases;

@@ -1,24 +1,29 @@
 import { Error, invalidRange, isUint32, type mut, type uint32 } from "../platform/core.js";
-import { Uint32Vector } from "./uint32-vector.js";
-import { allocateWords, hashPair, readWord, wordCapacity, type Words, writeWord } from "../platform/words.js";
+import { hashPair } from "../platform/words.js";
+import { Uint32Vector, zeros } from "./uint32-vector.js";
+
+// Up to this many rows a search from the first one is faster than a table.
+const few: uint32 = 8;
 
 function bucket(left: uint32, right: uint32, width: uint32): uint32 {
     return hashPair(left, right) & (width - 1);
 }
 
 export class PairIndex {
-    private heads: Words;
+    // One more than the last row of each bucket, and for each row one more than the one before it. Zero ends a chain.
+    // Both are empty while there are few rows.
+    private heads: Uint32Vector;
+    private links: Uint32Vector;
     private lefts: Uint32Vector;
     private rights: Uint32Vector;
     private values: Uint32Vector;
-    private links: Uint32Vector;
 
     constructor() {
-        this.heads = allocateWords(0);
+        this.heads = new Uint32Vector(0xffff_ffff);
+        this.links = new Uint32Vector(0xffff_ffff);
         this.lefts = new Uint32Vector(0xffff_ffff);
         this.rights = new Uint32Vector(0xffff_ffff);
         this.values = new Uint32Vector(0xffff_ffff);
-        this.links = new Uint32Vector(0xffff_ffff);
     }
 
     count(): uint32 { return this.values.count(); }
@@ -28,9 +33,9 @@ export class PairIndex {
 
     lookup(left: uint32, right: uint32): uint32 | null {
         if (!isUint32(left) || !isUint32(right)) invalidRange("Invalid pair key");
-        const width = wordCapacity(this.heads);
-        if (width === 0) return null;
-        let link = readWord(this.heads, bucket(left, right, width));
+        const width = this.heads.count();
+        if (width === 0) return this.search(left, right);
+        let link = this.heads.at(bucket(left, right, width));
         while (link !== 0) {
             const row = link - 1;
             if (this.lefts.at(row) === left && this.rights.at(row) === right) return this.values.at(row);
@@ -39,19 +44,33 @@ export class PairIndex {
         return null;
     }
 
-    private link(this: mut<PairIndex>, row: uint32, left: uint32, right: uint32): void {
-        const index = bucket(left, right, wordCapacity(this.heads));
-        this.links.append(readWord(this.heads, index));
-        writeWord(this.heads, index, row + 1);
+    private search(left: uint32, right: uint32): uint32 | null {
+        for (let row: uint32 = 0; row < this.count(); row += 1) {
+            if (this.lefts.at(row) === left && this.rights.at(row) === right) return this.values.at(row);
+        }
+        return null;
+    }
+
+    private link(this: mut<PairIndex>, row: uint32): void {
+        const index = bucket(this.lefts.at(row), this.rights.at(row), this.heads.count());
+        this.links.append(this.heads.at(index));
+        this.heads.replace(index, row + 1);
+    }
+
+    private spread(this: mut<PairIndex>, width: uint32): void {
+        this.heads = zeros(width);
+        this.links.clear();
+        for (let row: uint32 = 0; row < this.count(); row += 1) this.link(row);
     }
 
     pop(this: mut<PairIndex>): void {
         const count = this.count();
         if (count === 0) invalidRange("Empty pair index");
-        const row = count - 1;
-        const index = bucket(this.lefts.at(row), this.rights.at(row), wordCapacity(this.heads));
-        if (readWord(this.heads, index) !== count) throw new Error("Crossed bucket head");
-        writeWord(this.heads, index, this.links.pop());
+        if (this.heads.count() !== 0) {
+            const index = bucket(this.lefts.at(count - 1), this.rights.at(count - 1), this.heads.count());
+            if (this.heads.at(index) !== count) throw new Error("Crossed bucket head");
+            this.heads.replace(index, this.links.pop());
+        }
         this.lefts.pop();
         this.rights.pop();
         this.values.pop();
@@ -62,19 +81,14 @@ export class PairIndex {
         const existing = this.lookup(left, right);
         if (existing !== null) return existing;
         const row = this.count();
-        if (row === wordCapacity(this.heads) && row < 0x8000_0000) {
-            this.heads = allocateWords(row === 0 ? 8 : row * 2);
-            this.links.clear();
-            for (let position: uint32 = 0; position < row; position += 1) {
-                const first = this.lefts.at(position);
-                const second = this.rights.at(position);
-                this.link(position, first, second);
-            }
-        }
         this.values.append(value);
         this.lefts.append(left);
         this.rights.append(right);
-        this.link(row, left, right);
+        const width = this.heads.count();
+        const room = width === 0 ? few : width;
+        // The width stays a power of two.
+        if (row === room && room < 0x8000_0000) this.spread(room * 2);
+        else if (width !== 0) this.link(row);
         return null;
     }
 }

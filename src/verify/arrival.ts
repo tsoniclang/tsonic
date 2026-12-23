@@ -5,7 +5,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
 import { arrived } from "./holdings.js";
-import { type ListId, type Lists, noReleases } from "./lists.js";
+import type { ListId, ListRow, Lists } from "./lists.js";
 import type { Holdings } from "./records.js";
 import type { Subject, SubjectId, Subjects } from "./subjects.js";
 
@@ -147,17 +147,17 @@ export function remaining(subjects: Subjects, held: Holdings, fields: owned<IdLi
 // The fields in reverse order of arrival. Null if the work is refused.
 export function ordered(subjects: Subjects, lists: mut<Lists>, rest: owned<Remaining>, site: Span,
     reports: mut<Reports>): ListId | null {
-    let list = noReleases();
+    let list = new IdList<ListRow>();
     while (true) {
         if (!reports.admitWork(chargeFlow, rest.count(), site)) return null;
         const next = rest.latest();
         if (next !== null) {
-            list = lists.owner(list, rest.field(next), !rest.isSure(next));
+            list.append(lists.owner(rest.field(next), !rest.isSure(next)));
             rest.remove(next);
             continue;
         }
         const start = rest.first();
-        if (start === null) return list;
+        if (start === null) return lists.join(move(list));
         if (!reports.admitWork(chargeFlow, rest.count() * rest.count(), site)) return null;
         let other = rest.copy();
         const pair = rest.conflict();
@@ -173,18 +173,21 @@ export function ordered(subjects: Subjects, lists: mut<Lists>, rest: owned<Remai
             rest.require(unsure);
             other.remove(unsure);
         }
-        if (flag === null) return declared(lists, list, rest);
+        if (flag === null) {
+            declared(lists, list, rest);
+            return lists.join(move(list));
+        }
         const first = ordered(subjects, lists, move(rest), site, reports);
         const second = first === null ? null : ordered(subjects, lists, move(other), site, reports);
-        return first === null || second === null ? null : lists.fork(list, flag, first, second);
+        if (first === null || second === null) return null;
+        list.append(lists.fork(flag, first, second));
+        return lists.join(move(list));
     }
 }
 
 // All of these fields are there and each arrived before another one. No path does that, so any complete list is right.
-function declared(lists: mut<Lists>, before: ListId, rest: Remaining): ListId {
-    let list = before;
+function declared(lists: mut<Lists>, list: mut<IdList<ListRow>>, rest: Remaining): void {
     for (let position = rest.count(); position > 0; position -= 1) {
-        if (rest.isOpen(position - 1)) list = lists.owner(list, rest.field(position - 1), false);
+        if (rest.isOpen(position - 1)) list.append(lists.owner(rest.field(position - 1), false));
     }
-    return list;
 }

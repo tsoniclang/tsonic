@@ -4,7 +4,10 @@ import { PairIndex } from "../base/pair-index.js";
 import { Table } from "../base/table.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { type InstanceId, InstanceKey } from "../core/key.js";
+import type { Body } from "../core/body.js";
+import { ordinaryForm } from "../core/function.js";
+import { type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
+import { Slot } from "../core/slot.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Keys } from "../instances/keys.js";
 import { Arrows } from "../lowering/closures.js";
@@ -25,6 +28,7 @@ import type { Local } from "../typing/locals.js";
 import { declaredOwner, Selected } from "../typing/targets.js";
 import { Conversion } from "../instances/template.js";
 import { signature } from "./applications.js";
+import { formOf, publishExternal } from "./declarations.js";
 import { Externals } from "./externals.js";
 import { Layouts } from "./layouts.js";
 import type { ProgramRows } from "./program.js";
@@ -179,6 +183,32 @@ export class Demand {
         this.methods.insert(callee.position, 0, method.position);
     }
 
+    private enlist(this: mut<Demand>, headers: Headers, target: Selected, site: Span, reports: mut<Reports>): InstanceId | ExternalId | null {
+        if (target.header.external !== null) return this.external(headers, target.declaration, reports);
+        return this.request(selectedKey(target), site, reports);
+    }
+
+    // An external operation has an id here, and a contract instead of a body.
+    external(this: mut<Demand>, headers: Headers, declaration: DeclarationId, reports: mut<Reports>): ExternalId | null {
+        const header = headers.at(declaration);
+        if (!is<CallableHeader>(header) || header.external === null) throw new Error("Missing contract of an external operation");
+        const count = this.externals.count();
+        const id = this.externals.intern(declaration, header.external);
+        if (this.externals.count() === count) return id;
+        const target = new Selected(declaration, null, noArguments, header);
+        return this.promises.external(this.bindings, headers, target, reports) ? id : null;
+    }
+
+    // Everything in a slot can live across a suspension. Verification needs an answer for each type, and has no budget for it.
+    suspending(this: mut<Demand>, headers: Headers, declaration: DeclarationId, body: Body, reports: mut<Reports>): boolean {
+        if (formOf(this.bindings, declaration).same(ordinaryForm)) return true;
+        const site = this.span(this.bindings.nameNode(declaration));
+        for (let i: uint32 = 0; i < body.rows.slots.count(); i += 1) {
+            if (!this.reliable(headers, body.rows.slots.at(new Id<Slot>(i)).type, site, reports)) return false;
+        }
+        return true;
+    }
+
     references(this: mut<Demand>, headers: Headers, rows: TypedRows, range: Range, reports: mut<Reports>): boolean {
         for (let i = range.first; i < range.end; i += 1) {
             if (rows.hasRequests) i = range.next(i);
@@ -187,12 +217,12 @@ export class Demand {
             const meaning = row.meaning;
             const site = this.span(row.node);
             if (is<FunctionReference>(meaning)) {
-                const target = this.request(selectedKey(meaning.target), site, reports);
+                const target = this.enlist(headers, meaning.target, site, reports);
                 if (target === null) return false;
                 appendRow(this.conversions, new Conversion(target, row.type, site));
             }
             if (!is<DirectCall>(meaning)) continue;
-            if (this.request(selectedKey(meaning.target), site, reports) === null) return false;
+            if (this.enlist(headers, meaning.target, site, reports) === null) return false;
             if (meaning.target.header.receiver !== null) this.receive(rows, row, meaning);
         }
         if (rowCount(rows.arrows) === 0) return true;
@@ -222,18 +252,26 @@ export class Demand {
 
     expand(this: mut<Demand>, headers: mut<Headers>, declaration: DeclarationId, start: uint32,
         reports: mut<Reports>): boolean {
+        const site = this.span(this.bindings.nameNode(declaration));
+        return this.settle(headers, start, site, reports);
+    }
+
+    private siteOf(headers: Headers, type: TypeId, other: Span): Span {
+        if (!headers.types().kind(type).same(kindNominal)) return other;
+        return this.span(this.bindings.nameNode(headers.types().nominalOwner(type)));
+    }
+
+    // Completes the layouts from this position on.
+    settle(this: mut<Demand>, headers: mut<Headers>, start: uint32, other: Span, reports: mut<Reports>): boolean {
         for (let i = start; i < this.layouts.count(); i += 1) {
             const type = this.layouts.at(i);
-            const nominal = headers.types().kind(type).same(kindNominal);
-            const owner = nominal ? headers.types().nominalOwner(type) : declaration;
-            const site = this.span(this.bindings.nameNode(owner));
+            const site = this.siteOf(headers, type, other);
             if (!this.layouts.expand(headers, type, site, reports)) return false;
         }
         // An origin path can cross the field of an application added by a preceding projection.
         for (let i = start; i < this.layouts.count(); i += 1) {
             const type = this.layouts.at(i);
-            const owner = headers.types().kind(type).same(kindNominal) ? headers.types().nominalOwner(type) : declaration;
-            const site = this.span(this.bindings.nameNode(owner));
+            const site = this.siteOf(headers, type, other);
             if (!this.promises.loans.include(this.bindings, headers, type, site, reports)) return false;
             const callable = headers.types().kind(type).same(kindCallable);
             if (callable && !this.promises.callable(this.bindings, headers, type, site, reports)) return false;
@@ -258,7 +296,7 @@ export class Demand {
     // Requests the methods of the types that were noted since the last call. Nobody has to call them.
     rely(this: mut<Demand>, headers: Headers, reports: mut<Reports>): boolean {
         while (this.asked < this.relied.count()) {
-            const methods = reliedMethods(this.bindings, headers, this.layouts, this.relied.at(this.asked));
+            const methods = reliedMethods(this.bindings, headers, this.layouts, this.relied.at(this.asked), true);
             this.asked += 1;
             for (let position: uint32 = 0; position < rowCount(methods); position += 1) {
                 if (this.reserve(rowAt(methods, position), reports) === null) return false;
@@ -273,6 +311,9 @@ export class Demand {
             const hook = this.layouts.hook(headers, type);
             const instance = hook === null ? null : this.required(new InstanceKey(hook, type, noArguments));
             this.layouts.publish(headers, type, instance, rows);
+        }
+        for (let i: uint32 = 0; i < this.externals.count(); i += 1) {
+            publishExternal(this.bindings, headers, this.externals.at(new Id<ExternalKey>(i)), rows);
         }
     }
 

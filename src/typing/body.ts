@@ -7,7 +7,8 @@ import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../pl
 import { shift } from "../syntax/operators.js";
 import type { NodeId } from "../syntax/node.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
-import { ArrayValue, ArrowValue, Calculation, Element, type CapturedPlace, DirectCall, type ExpressionId, type Meaning, Required, TypedExpression, ValueCall, View } from "./expressions.js";
+import { ArrayValue, ArrowValue, Calculation, type CapturedPlace, DirectCall, Element, type ExpressionId, type Meaning, Required,
+    ResourceCall, type ResourceOperation, TypedExpression, ValueCall, View } from "./expressions.js";
 import { Known } from "./known.js";
 import { Locals } from "./locals.js";
 import { Places } from "./paths.js";
@@ -166,6 +167,15 @@ export class TypedRows {
         for (let i: uint32 = 0; i < inputs.count(); i += 1) this.arguments.append(inputs.at(i));
     }
 
+    // `input` is the type of the value that is given.
+    resource(this: mut<TypedRows>, operation: ResourceOperation, type: TypeId, receiver: ExpressionId | null,
+        given: ExpressionId | null, input: TypeId | null): ResourceCall {
+        const first = this.arguments.count();
+        if (receiver !== null) this.arguments.append(receiver);
+        if (given !== null) this.arguments.append(given);
+        return new ResourceCall(operation, type, first, this.arguments.count() - first, input);
+    }
+
     array(this: mut<TypedRows>, element: TypeId, inputs: IdList<TypedExpression>, fill: boolean): ArrayValue {
         const first = this.arguments.count();
         this.append(inputs);
@@ -204,8 +214,11 @@ export class TypedBody {
     readonly root: StatementId;
     readonly result: BodyResult;
     readonly fallsThrough: boolean;
+    // The declaration of a generator, whose body waits before its first statement.
+    readonly generator: NodeId | null;
 
-    constructor(rows: owned<TypedRows>, root: StatementId, result: BodyResult, fallsThrough: boolean) {
+    constructor(rows: owned<TypedRows>, root: StatementId, result: BodyResult, fallsThrough: boolean, generator: NodeId | null) {
+        this.generator = generator;
         this.rows = move(rows);
         this.root = root;
         this.result = result;

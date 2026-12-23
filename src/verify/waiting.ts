@@ -62,32 +62,33 @@ export class Departing implements ImplicitlyCopyable {
     }
 }
 
-export class Wait<K, V> {
+export class Wait implements ImplicitlyCopyable {
     // The position of the frame whose finalizer it waits for.
     readonly guard: uint32;
     readonly departing: Departing;
     readonly recording: Recording;
     // It comes from a walk for the facts of a finalizer further inside, so it arrives nowhere.
     readonly shadow: boolean;
-    readonly state: Delta<K, V>;
+    // The position of its state in the frame.
+    readonly state: uint32;
 
-    constructor(guard: uint32, departing: Departing, recording: Recording, shadow: boolean, state: owned<Delta<K, V>>) {
+    constructor(guard: uint32, departing: Departing, recording: Recording, shadow: boolean, state: uint32) {
         this.guard = guard;
         this.departing = departing;
         this.recording = recording;
         this.shadow = shadow;
-        this.state = move(state);
+        this.state = state;
     }
 
-    joins(other: Wait<K, V>): boolean {
-        return this.departing.failing === other.departing.failing && this.departing.closing === other.departing.closing
-            && this.state.same(other.state);
+    // Whether it can be in a group with the other one if their states are the same.
+    like(other: Wait): boolean {
+        return this.departing.failing === other.departing.failing && this.departing.closing === other.departing.closing;
     }
 }
 
 // Everything that waits for one finalizer. What waits with the same state is a group.
-export class Waiting<K, V> {
-    private waits: List<Wait<K, V>>;
+export class Waiting {
+    private waits: List<Wait>;
     // The last member of each group, and one more than the member before each one.
     private lasts: Uint32Vector;
     private links: Uint32Vector;
@@ -96,7 +97,7 @@ export class Waiting<K, V> {
     work: uint32;
 
     constructor() {
-        this.waits = createList<Wait<K, V>>();
+        this.waits = createList<Wait>();
         this.lasts = new Uint32Vector(0xffff_ffff);
         this.links = new Uint32Vector(0xffff_ffff);
         this.closing = false;
@@ -106,26 +107,30 @@ export class Waiting<K, V> {
     groups(): uint32 { return this.lasts.count(); }
     // The members of a group go from the last one to the first one.
     last(group: uint32): uint32 { return this.lasts.at(group); }
-    at(wait: uint32): borrow<Wait<K, V>, this> { return rowAt(this.waits, wait); }
+    at(wait: uint32): Wait { return rowAt(this.waits, wait); }
 
     before(wait: uint32): uint32 | null {
         const link = this.links.at(wait);
         return link === 0 ? null : link - 1;
     }
 
-    private groupOf(this: mut<Waiting<K, V>>, wait: Wait<K, V>): uint32 | null {
+    private groupOf<K, V>(this: mut<Waiting>, wait: Wait, states: List<Delta<K, V>>): uint32 | null {
         for (let group: uint32 = 0; group < this.lasts.count(); group += 1) {
-            this.work += 1 + wait.state.count();
-            if (wait.joins(rowAt(this.waits, this.lasts.at(group)))) return group;
+            const other = rowAt(this.waits, this.lasts.at(group));
+            this.work += 1;
+            if (!wait.like(other)) continue;
+            if (wait.state === other.state) return group;
+            this.work += rowAt(states, wait.state).count();
+            if (rowAt(states, wait.state).same(rowAt(states, other.state))) return group;
         }
         return null;
     }
 
-    add(this: mut<Waiting<K, V>>, wait: owned<Wait<K, V>>): void {
+    add<K, V>(this: mut<Waiting>, wait: Wait, states: List<Delta<K, V>>): void {
         const position = rowCount(this.waits);
-        const group = this.groupOf(wait);
+        const group = this.groupOf(wait, states);
         if (wait.departing.closing) this.closing = true;
-        appendRow(this.waits, move(wait));
+        appendRow(this.waits, wait);
         this.links.append(group === null ? 0 : this.lasts.at(group) + 1);
         if (group === null) this.lasts.append(position);
         else this.lasts.replace(group, position);
@@ -133,14 +138,14 @@ export class Waiting<K, V> {
 }
 
 // Takes out what waits for this frame. It has come after `start`.
-export function gather<K, V>(all: mut<List<Wait<K, V>>>, guard: uint32, start: uint32): Waiting<K, V> {
-    let later = createList<Wait<K, V>>();
+export function gather<K, V>(all: mut<List<Wait>>, states: List<Delta<K, V>>, guard: uint32, start: uint32): Waiting {
+    let later = createList<Wait>();
     while (rowCount(all) > start) appendRow(later, popRow(all));
-    let result = new Waiting<K, V>();
+    let result = new Waiting();
     while (rowCount(later) !== 0) {
         const wait = popRow(later);
-        if (wait.guard === guard) result.add(move(wait));
-        else appendRow(all, move(wait));
+        if (wait.guard === guard) result.add(wait, states);
+        else appendRow(all, wait);
     }
     return move(result);
 }

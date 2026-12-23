@@ -3,11 +3,13 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import type { BodyRows } from "../core/body.js";
 import { ArrayBuild } from "../core/build.js";
+import { Call } from "../core/call.js";
 import { type Constant } from "../core/constant.js";
+import { type ExternalId, ExternalKey } from "../core/key.js";
 import type { Origin } from "../core/origin.js";
 import { Arithmetic, Bound, Convert, Test, Unary } from "../core/compute.js";
 import type { OperationRow } from "../core/operation.js";
-import { issueCALL02, issueINDEX01, issueNUM04 } from "../diagnostics/codes.js";
+import { issueCALL02, issueINDEX01, issueNUM04, issueUNSAFE03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { appendRow, createList } from "../platform/list.js";
@@ -33,6 +35,8 @@ export interface Sites {
     shift(origin: Origin): Locations;
     index(origin: Origin): Locations;
     array(origin: Origin): Span;
+    excludes(target: ExternalId, input: uint32): boolean;
+    input(origin: Origin, target: ExternalId, position: uint32): Locations;
 }
 
 export class Dimensions {
@@ -54,6 +58,22 @@ export class Dimensions {
     bound(index: uint32, size: uint32, origin: Origin, reports: mut<Reports>): void {
         const sites = this.sites.index(origin);
         reports.report(Finding.difference(issueINDEX01, sites.primary, sites.related, size, index));
+    }
+
+    // A number that a contract excludes.
+    external(types: Types, map: Relocation, numbers: Numbers, row: OperationRow, reports: mut<Reports>): boolean {
+        const op = row.operation;
+        if (!is<Call>(op)) return true;
+        const target = op.target;
+        if (!is<Id<ExternalKey>>(target)) return true;
+        let valid = true;
+        for (let i: uint32 = 0; i < op.inputs.count; i += 1) {
+            if (!this.sites.excludes(target, i) || !numbers.least(types, map, op, i)) continue;
+            const sites = this.sites.input(row.origin, target, i);
+            reports.report(Finding.plain(issueUNSAFE03, sites.primary, sites.related));
+            valid = false;
+        }
+        return valid;
     }
 
     array(types: Types, map: Relocation, op: ArrayBuild, origin: Origin, reports: mut<Reports>): boolean {
@@ -96,6 +116,7 @@ export function checks(types: mut<Types>, rows: BodyRows, map: mut<Relocation>, 
             }
         }
         if (is<ArrayBuild>(op) && !dimensions.array(types, map, op, row.origin, reports)) valid = false;
+        if (!dimensions.external(types, map, numbers, row, reports)) valid = false;
         if (!is<Test>(op)) continue;
         const source = map.type(rows.places.at(op.place).type);
         let arms = new IdList<TypeRow>();

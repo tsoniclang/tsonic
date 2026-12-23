@@ -133,7 +133,7 @@ A failure that a handler catches does not get out, so it is not recorded. A hand
     const tx = new Tx();
     try { first(); move(tx).commit(); second(); } finally { note(); }    // FINISH02 at first(), not at second()
 
-One walk with a join of all edges would report both. One walk for each edge would take too long. The state at a finalizer depends on few edges, because the slots inside the body are gone. So edges with the same state are one **group**, whatever kind of exit they are, and the finalizer is walked once for each group. Afterwards each edge of the group goes on outwards from the state at the end, with exits of its own.
+One walk with a join of all edges would report both. One walk for each edge would take too long. The state at a finalizer depends on few edges, because the slots inside the body are gone. So edges with the same state are one **group**, whatever kind of exit they are, and the finalizer is walked once for each group. An edge has the state of the edge before it if no key that lives longer than the region has another value now. The log of `flow/facts` answers this, so a call that fails does not cost what the body has stored before it. Afterwards each edge of the group goes on outwards from the state at the end, with exits of its own.
 
 **Facts of the finalizer.** The body of the finalizer exists once, so each operation in it has one list of releases for each edge, valid for all groups. If there is more than one group, one more walk starts with the join of all groups. The two kinds of walk differ in what the rule records:
 

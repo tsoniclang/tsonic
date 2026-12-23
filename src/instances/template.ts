@@ -6,10 +6,9 @@ import { ArrayBuild, ArrayFill, Begin, Widen } from "../core/build.js";
 import { BuiltInTarget, Call } from "../core/call.js";
 import { Test } from "../core/compute.js";
 import { AbsentConstant, CallableConstant, type Constant, ScalarConstant, StaticConstant, TextConstant } from "../core/constant.js";
-import type { InstanceKey } from "../core/key.js";
+import { type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
 import type { Operation, OperationRow } from "../core/operation.js";
 import { type Place, type Step, stepType } from "../core/place.js";
-import type { InstanceId } from "../core/key.js";
 import type { Run } from "../core/run.js";
 import type { Slot } from "../core/slot.js";
 import type { Verified } from "../core/verified.js";
@@ -22,16 +21,19 @@ import type { TypeId, TypeRow } from "../types/type-rows.js";
 export class References {
     types: IdList<TypeRow>;
     calls: IdList<InstanceKey>;
+    externals: IdList<ExternalKey>;
 
     constructor() {
         this.types = new IdList<TypeRow>();
         this.calls = new IdList<InstanceKey>();
+        this.externals = new IdList<ExternalKey>();
     }
 
     private operation(this: mut<References>, rows: BodyRows, op: Operation): void {
         if (is<Call>(op)) {
             const target = op.target;
             if (is<Id<InstanceKey>>(target)) this.calls.append(target);
+            else if (is<Id<ExternalKey>>(target)) this.externals.append(target);
             else if (is<BuiltInTarget>(target)) this.types.append(target.type);
         } else if (is<Test>(op)) {
             for (let i: uint32 = 0; i < op.arms.count; i += 1) this.types.append(rows.pool.at(op.arms, i));
@@ -65,6 +67,7 @@ export class References {
                 this.types.append(row.type);
                 const target = row.target;
                 if (is<Id<InstanceKey>>(target)) this.calls.append(target);
+                else this.externals.append(target);
             } else if (!is<TextConstant>(row)) throw new Error("Aggregate constant requires an evaluation result");
         }
     }
@@ -85,11 +88,11 @@ export class GroupCode {
 
 // A declared function as a value of a function type.
 export class Conversion implements ImplicitlyCopyable {
-    readonly target: InstanceId;
+    readonly target: InstanceId | ExternalId;
     readonly type: TypeId;
     readonly site: Span;
 
-    constructor(target: InstanceId, type: TypeId, site: Span) {
+    constructor(target: InstanceId | ExternalId, type: TypeId, site: Span) {
         this.target = target;
         this.type = type;
         this.site = site;

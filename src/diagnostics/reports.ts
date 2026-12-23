@@ -249,6 +249,9 @@ export class Reports {
         return this.refusal === null;
     }
 
+    // Takes work without a place. False if it does not fit; then `admitWork` with the place refuses it.
+    spend(this: mut<Reports>, count: uint32): boolean { return !this.stopped() && this.work.take(count); }
+
     admitWork(this: mut<Reports>, site: Activity, count: uint32, span: Span): boolean {
         if (this.stopped()) return false;
         this.refusal = this.work.admitAt(count, site, span);

@@ -20,6 +20,7 @@ export function setState(subjects: Subjects, held: mut<Holdings>, subject: Subje
 
 // Removes what is known about the parts of the subject.
 export function settle(subjects: Subjects, held: mut<Holdings>, subject: SubjectId): void {
+    if (subjects.firstBelow(subject) === null) return;
     let open = new IdList<Subject>();
     open.append(subject);
     while (open.count() !== 0) {

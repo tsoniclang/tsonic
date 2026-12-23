@@ -123,10 +123,10 @@ export class Inference {
 
     complete(context: mut<Context>, node: NodeId, reports: mut<Reports>): Selected | null {
         const declaration = this.call.callee.declaration;
-        const syntax = context.bindings.syntax();
-        const list = typeParameters(syntax, context.bindings.definition(declaration));
+        const list = typeParameters(context.bindings.syntax(), context.bindings.definition(declaration));
         if (list === null) throw new Error("Missing type parameters");
         for (let i = this.call.written; i < this.actuals.count(); i += 1) {
+            const syntax = context.bindings.syntax();
             const binder = syntax.child(list, i);
             const source = this.evidence.lookup(i, 0);
             if (source === null) {

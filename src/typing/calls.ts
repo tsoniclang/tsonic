@@ -23,11 +23,12 @@ import type { TypedRows } from "./body.js";
 import { FunctionValue, isFunction } from "./callables.js";
 import { type Context, unwritten } from "./context.js";
 import { ScalarCall } from "./conversions.js";
-import { DefaultObject, type ExpressionId, Faulty } from "./expressions.js";
+import { DefaultObject, type ExpressionId, Faulty, storeAtomic } from "./expressions.js";
 import { NewError } from "./errors.js";
 import { Destination } from "./findings.js";
 import { fitNumber, type WrittenNumber } from "./literals.js";
 import { Pattern } from "./patterns.js";
+import { creates, type ResourceMember, ResourceUse } from "./resources.js";
 import { Callee, constructed, PartialCall } from "./callee.js";
 import { declaredOwner, type Selected } from "./targets.js";
 import { Grant, Explicit } from "./transfers.js";
@@ -89,7 +90,13 @@ export class CheckedCall implements ImplicitlyCopyable {
     constructor() {}
 }
 
-export type Selection = Family | FunctionValue | PartialCall | Collection | NewError | DeclaredCall | ScalarCall | CheckedCall
+// The other names of the core are types, or are only meant for `new`.
+function called(value: CoreDeclaration): boolean {
+    return value.isComptimeOperation() || value.isPatternOperation() || value.isMoveOperation() || value.isCopyOperation()
+        || value.isScalar() || value.isOverflowScope();
+}
+
+export type Selection = Family | FunctionValue | PartialCall | Collection | NewError | ResourceUse | DeclaredCall | ScalarCall | CheckedCall
     | Explicit | Pattern;
 
 export function ungroup(syntax: Syntax, site: NodeId): NodeId {
@@ -102,37 +109,43 @@ export function ungroup(syntax: Syntax, site: NodeId): NodeId {
 }
 
 export class Invocation implements ImplicitlyCopyable {
+    // The expression that has the result.
     readonly node: NodeId;
+    // The call itself. It differs only inside of an `unsafe(…)`.
+    readonly call: NodeId;
     readonly inputs: Siblings;
     readonly supplied: Child | null;
     readonly checked: boolean;
     readonly expected: TypeId | null;
 
-    constructor(node: NodeId, call: Call | Construct, checked: boolean, expected: TypeId | null) {
+    constructor(node: NodeId, call: NodeId, data: Call | Construct, checked: boolean, expected: TypeId | null) {
         this.expected = expected;
         this.node = node;
-        if (is<Call>(call)) {
-            this.inputs = call.inputs;
-            this.supplied = call.typeArguments;
+        this.call = call;
+        if (is<Call>(data)) {
+            this.inputs = data.inputs;
+            this.supplied = data.typeArguments;
         } else {
-            this.inputs = call.inputs;
+            this.inputs = data.inputs;
             this.supplied = null;
         }
         this.checked = checked;
     }
+
+    acknowledged(): boolean { return !this.node.same(this.call); }
 
     count(): uint32 {
         return this.inputs.count;
     }
 
     argument(syntax: Syntax, position: uint32): NodeId {
-        return syntax.child(this.node, this.inputs.first + position);
+        return syntax.child(this.call, this.inputs.first + position);
     }
 
     private runtimeArity(syntax: Syntax, site: NodeId, expected: uint32, reports: mut<Reports>): boolean {
         const count = this.count();
         if (count !== expected) {
-            reports.report(Finding.difference(issueCALL02, syntax.span(this.node), syntax.span(site), expected, count));
+            reports.report(Finding.difference(issueCALL02, syntax.span(this.call), syntax.span(site), expected, count));
             return false;
         }
         return true;
@@ -145,7 +158,7 @@ export class Invocation implements ImplicitlyCopyable {
     private noTypeArguments(syntax: Syntax, site: NodeId, reports: mut<Reports>): boolean {
         const supplied = this.supplied;
         if (supplied === null) return true;
-        const list = supplied.of(this.node);
+        const list = supplied.of(this.call);
         reports.report(Finding.difference(issueSIG03, syntax.span(list), syntax.span(site), 0, syntax.childCount(list)));
         return false;
     }
@@ -158,18 +171,17 @@ export class Invocation implements ImplicitlyCopyable {
         if (!is<CallableHeader>(header)) {
             const type = context.headers.typeAt(definition);
             if (type === null) return unwritten(definition);
-            reports.report(Finding.difference(issueCALL01, syntax.span(this.node), null, "Callable",
+            reports.report(Finding.difference(issueCALL01, syntax.span(this.call), null, "Callable",
                 typeName(context.headers.types().kind(type))));
             return null;
         }
-        if (header.external !== null) return unwritten(this.node);
         const count = context.headers.types().parameterCount(header.signature);
         if (!this.runtimeArity(syntax, context.bindings.nameNode(id), count, reports)) return null;
         const owner = receiver === null ? constructed ?? declaredOwner(context.bindings, context.headers, id) : receiver.type;
         const callee = new Callee(id, owner, header);
-        const supplied = this.supplied === null ? null : this.supplied.of(this.node);
+        const supplied = this.supplied === null ? null : this.supplied.of(this.call);
         const input = receiver === null ? null : receiver.id;
-        const selected = callee.select(context, this.node, supplied, input, reports);
+        const selected = callee.select(context, this.call, supplied, input, reports);
         if (selected === null || is<PartialCall>(selected)) return selected;
         const result = constructed ?? context.headers.types().resultType(selected.header.signature);
         return new DeclaredCall(selected, result, input);
@@ -191,26 +203,27 @@ export class Invocation implements ImplicitlyCopyable {
 
     factory(context: mut<Context>, callee: NodeId, reports: mut<Reports>): Collection | null {
         const syntax = context.bindings.syntax();
-        const list = this.supplied === null ? null : this.supplied.of(this.node);
+        const list = this.supplied === null ? null : this.supplied.of(this.call);
         if (this.count() !== 1) {
-            reports.report(Finding.difference(issueCALL02, syntax.span(this.node), syntax.span(callee), 1, this.count()));
+            reports.report(Finding.difference(issueCALL02, syntax.span(this.call), syntax.span(callee), 1, this.count()));
             return null;
         }
-        return factory(context, this.node, callee, list, reports);
+        return factory(context, this.call, callee, list, reports);
     }
 
-    construct(context: mut<Context>, data: Construct, reports: mut<Reports>): DeclaredCall | PartialCall | DefaultObject | Collection | NewError | null {
+    construct(context: mut<Context>, data: Construct, reports: mut<Reports>): DeclaredCall | PartialCall | DefaultObject | Collection | NewError | ResourceUse | null {
         const syntax = context.bindings.syntax();
-        const target = data.target.of(this.node);
+        const target = data.target.of(this.call);
         const name = syntax.child(target, 0);
         const value = context.bindings.requireValue(name, reports);
         if (value === null) return null;
         if (is<CoreDeclaration>(value) && value.isCollection()) {
-            if (value.denotes(libraryFixedArray)) return array(context, this.node, target, this.count(), reports);
+            if (value.denotes(libraryFixedArray)) return array(context, this.call, target, this.count(), reports);
             reports.report(Finding.expectedName(issueCALL05, syntax.span(name), null, "Constructor", spelling(syntax, name)));
             return null;
         }
         if (is<CoreDeclaration>(value) && value.denotes(libraryError)) return this.error(context, target, reports);
+        if (is<CoreDeclaration>(value) && creates(value)) return this.resource(context, target, value, reports);
         if (!is<ClassValue>(value)) return unwritten(name);
         const header = context.headers.at(value.owner);
         if (!is<ClassHeader>(header)) throw new Error("Missing class header");
@@ -233,6 +246,25 @@ export class Invocation implements ImplicitlyCopyable {
         return NewError.select(context);
     }
 
+    private resource(context: mut<Context>, target: NodeId, value: CoreDeclaration, reports: mut<Reports>): ResourceUse | null {
+        const syntax = context.bindings.syntax();
+        const types = syntax.childCount(target) - 1;
+        if (types !== 1) {
+            reports.report(Finding.difference(issueSIG03, syntax.span(target), null, 1, types));
+            return null;
+        }
+        if (!this.arity(syntax, target, 1, reports)) return null;
+        return ResourceUse.construct(context, target, value, reports);
+    }
+
+    // A member of a library type. Its type arguments come first, because the member has none.
+    member(context: mut<Context>, rows: TypedRows, callee: NodeId, target: ResourceMember, reports: mut<Reports>): ResourceUse | null {
+        const syntax = context.bindings.syntax();
+        const count: uint32 = target.operation.same(storeAtomic) ? 1 : 0;
+        if (!this.noTypeArguments(syntax, callee, reports) || !this.runtimeArity(syntax, callee, count, reports)) return null;
+        return ResourceUse.member(context, rows, target, reports);
+    }
+
     select(context: mut<Context>, callee: NodeId, reports: mut<Reports>): Selection | null {
         const syntax = context.bindings.syntax();
         const name = ungroup(syntax, callee);
@@ -244,7 +276,7 @@ export class Invocation implements ImplicitlyCopyable {
             return this.declared(context, value.first, null, null, reports);
         }
         if (is<CoreDeclaration>(value)) {
-            if (value.isCollection()) {
+            if (!called(value)) {
                 if (reports.report(Finding.expected(issueBODY05, syntax.span(name), null, "Callable"))) {
                     this.noTypeArguments(syntax, name, reports);
                 }
@@ -256,16 +288,16 @@ export class Invocation implements ImplicitlyCopyable {
                     return null;
                 }
                 const list = this.supplied;
-                return Pattern.select(context, this.node, callee, list === null ? null : list.of(this.node), reports);
+                return Pattern.select(context, this.call, callee, list === null ? null : list.of(this.call), reports);
             }
             if (value.isMoveOperation() || value.isCopyOperation()) {
                 if (!this.arity(syntax, callee, 1, reports)) return null;
-                return new Explicit(this.node, callee, this.argument(syntax, 0), value.isMoveOperation());
+                return new Explicit(this.call, callee, this.argument(syntax, 0), value.isMoveOperation());
             }
-            if (!value.isScalar() && !value.isOverflowScope()) return unwritten(name);
+            if (value.isComptimeOperation()) return unwritten(name);
             if (!this.arity(syntax, callee, 1, reports)) return null;
             if (value.isOverflowScope()) return new CheckedCall();
-            return new ScalarCall(this.node, callee, scalarDomain(value), this.checked);
+            return new ScalarCall(this.call, callee, scalarDomain(value), this.checked);
         }
         return unwritten(name);
     }

@@ -1,21 +1,21 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
-import { Uint32Vector } from "../base/uint32-vector.js";
+import { type Uint32Vector, zeros } from "../base/uint32-vector.js";
 import { Leave, ReturnExit } from "../core/control.js";
 import { Edge, wayClosed, wayCompleted, wayFailed, wayLeft, wayReleased } from "../core/edge.js";
 import { FieldStep, type Place, type PlaceId } from "../core/place.js";
-import { always, ByFlag, Continuation, Either, Flag, FlagChange, type FlagId, LivePlace, Release, type ReleaseStep,
+import { always, ByFlag, Continuation, Either, Flag, FlagChange, type FlagId, LivePlace, Release, ReleaseList, type ReleaseListId, type ReleaseStep,
     ScopeExit } from "../core/release.js";
 import { Run } from "../core/run.js";
 import { CaptureSlot, InputSlot, type Slot, type SlotId } from "../core/slot.js";
 import { type Facts, OperationFacts } from "../core/verified.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
-import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { TypeId } from "../types/type-rows.js";
 import { dutyNothing, dutyPlain } from "./evidence.js";
 import { Departure, Drain, Fill, Pause, Replacement } from "./journal.js";
-import { type ForkStep, type ListId, type ListStep, OwnerStep, PartStep } from "./lists.js";
+import { type ForkStep, type ListId, type ListRow, type ListStep, OwnerStep, PartStep } from "./lists.js";
 import type { Outcome } from "./outcome.js";
 import type { Survivors } from "./suspension.js";
 import type { Records } from "./records.js";
@@ -33,12 +33,6 @@ export class NewPlace {
         this.steps = move(steps);
         this.type = type;
     }
-}
-
-function zeros(count: uint32): Uint32Vector {
-    let result = new Uint32Vector(count);
-    for (let position: uint32 = 0; position < count; position += 1) result.append(0);
-    return move(result);
 }
 
 // Entries of the journal that belong together. Each number is one more than a position, and zero ends a chain.
@@ -78,7 +72,7 @@ class Publisher {
     private placed: Uint32Vector;
     private flagged: Uint32Vector;
     private stepped: Uint32Vector;
-    private runs: List<Run<ReleaseStep> | null>;
+    private listed: Uint32Vector;
     // The scopes that each `break` or `continue` goes out of, and the scopes and regions with an exit for a release that fails.
     private jumps: PairIndex;
     private spilled: PairIndex;
@@ -96,11 +90,10 @@ class Publisher {
         this.placed = zeros(records.subjects.count());
         this.flagged = zeros(records.subjects.count());
         this.stepped = zeros(records.lists.steps());
-        this.runs = createList<Run<ReleaseStep> | null>();
+        this.listed = zeros(records.lists.count());
         this.jumps = new PairIndex();
         this.spilled = new PairIndex();
         this.waited = new PairIndex();
-        for (let list: uint32 = 0; list < records.lists.count(); list += 1) appendRow<Run<ReleaseStep> | null>(this.runs, null);
         for (let entry = entries; entry > 0; entry -= 1) {
             const row = records.journal.at(entry - 1);
             if (is<Departure>(row)) {
@@ -220,15 +213,26 @@ class Publisher {
         return new Either(flag, first, second);
     }
 
-    private releases(this: mut<Publisher>, list: ListId): Run<ReleaseStep> {
-        const known: Run<ReleaseStep> | null = rowAt(this.runs, list.position);
-        if (known !== null) return known;
-        const steps = this.records.lists.read(list);
-        let rows = new IdList<ReleaseStep>();
-        for (let position: uint32 = 0; position < steps.count(); position += 1) rows.append(this.step(steps.at(position)));
-        const run = this.facts.pool.run(rows);
-        exchangeRow<Run<ReleaseStep> | null>(this.runs, list.position, run);
-        return run;
+    // The steps get their ids in the order of the list, and the lists from the last one that is new.
+    private releases(this: mut<Publisher>, list: ListId): ReleaseListId | null {
+        let fresh = new IdList<ListRow>();
+        let steps = new IdList<ReleaseStep>();
+        let at = list;
+        while (this.listed.at(at.position) === 0) {
+            const row: ListRow = this.records.lists.at(at);
+            if (row.step === null || row.rest === null) break;
+            fresh.append(at);
+            steps.append(this.step(row.step));
+            at = row.rest;
+        }
+        const known = this.listed.at(at.position);
+        let result: ReleaseListId | null = known === 0 ? null : new Id<ReleaseList>(known - 1);
+        while (fresh.count() !== 0) {
+            const id = this.facts.lists.add(new ReleaseList(steps.pop(), result));
+            this.listed.replace(fresh.pop().position, id.position + 1);
+            result = id;
+        }
+        return result;
     }
 
     private continuations(this: mut<Publisher>, protect: uint32): Run<Continuation> {
@@ -254,18 +258,21 @@ class Publisher {
 
     operations(this: mut<Publisher>, survivors: Survivors): void {
         const count = this.records.body.rows.operations.count();
-        let previous = createList<Run<ReleaseStep>>();
-        for (let row: uint32 = 0; row < count; row += 1) appendRow(previous, new Run<ReleaseStep>(0, 0));
+        let previous = zeros(count);
         for (let entry: uint32 = 0; entry < this.records.journal.count(); entry += 1) {
             const row = this.records.journal.at(entry);
-            if (is<Replacement>(row)) exchangeRow(previous, row.operation.position, this.releases(row.releases));
+            if (is<Replacement>(row)) {
+                const list = this.releases(row.releases);
+                previous.replace(row.operation.position, list === null ? 0 : list.position + 1);
+            }
         }
         for (let row: uint32 = 0; row < count; row += 1) {
             const outcome: Outcome = rowAt(this.outcomes, row);
+            const old = previous.at(row);
             const waiting = this.continuations(row);
             const live = this.survivors(survivors, row);
-            this.facts.operations.append(new OperationFacts(outcome.fails, outcome.completes, rowAt(previous, row),
-                live, waiting));
+            this.facts.operations.append(new OperationFacts(outcome.fails, outcome.completes,
+                old === 0 ? null : new Id<ReleaseList>(old - 1), live, waiting));
         }
     }
 

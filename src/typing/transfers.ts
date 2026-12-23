@@ -11,7 +11,7 @@ import { typeName } from "../types/type-names.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
-import { ArrowValue, Building, Choice, DirectCall, Element, type ExpressionId, Faulty, Present, Projection, Read, ModuleRead, Transfer, ValueCall, View, type TypedExpression } from "./expressions.js";
+import { ArrowValue, Building, Choice, DirectCall, Element, type ExpressionId, Faulty, Payload, Present, Projection, Read, ModuleRead, Transfer, ValueCall, View, type TypedExpression } from "./expressions.js";
 import { calledSignature, rights } from "./places.js";
 
 export class Explicit implements ImplicitlyCopyable {
@@ -61,7 +61,7 @@ function ownedValue(context: Context, rows: TypedRows, value: TypedExpression, r
     const access = rights(context, rows, value);
     if (is<Present>(form)) {
         if (form.temporary) return true;
-    } else if (access.content.owned() && !is<Read | Building | Element | Projection | View>(form)) return true;
+    } else if (access.content.owned() && !is<Read | Building | Element | Projection | View | Payload>(form)) return true;
     const types = context.headers.types();
     const syntax = context.bindings.syntax();
     const site = syntax.span(value.node);
@@ -104,6 +104,10 @@ export function lasting(context: Context, rows: TypedRows, source: ExpressionId,
             continue;
         }
         if (is<View>(form)) {
+            pending.append(form.base);
+            continue;
+        }
+        if (is<Payload>(form)) {
             pending.append(form.base);
             continue;
         }
@@ -203,7 +207,7 @@ export class Grant implements ImplicitlyCopyable {
         }
         if (!this.argument) {
             if (this.mode.mutable() ? access.writable
-                : is<Read | Projection | Element | Building | View | Present>(value.meaning) || !access.content.owned()) return true;
+                : is<Read | Projection | Element | Building | View | Present | Payload>(value.meaning) || !access.content.owned()) return true;
             reports.report(Finding.plain(issueLOAN01, site, null));
             return false;
         }

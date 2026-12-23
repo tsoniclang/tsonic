@@ -18,7 +18,7 @@ import type { NodeId } from "../syntax/node.js";
 import { BodyResult, type TypedBody, type TypedRows } from "../typing/body.js";
 import { ArrowValue, type ExpressionId, type TypedExpression } from "../typing/expressions.js";
 import { Branch, Break, Continue, Declaration, Evaluation, type Handler, Loop, Protect, Return, Sequence, type StatementId,
-    Store, Throw, Update } from "../typing/statements.js";
+    Store, Throw, Update, Yielding } from "../typing/statements.js";
 import { Arrows, enclosed } from "./closures.js";
 import { begin } from "./construction.js";
 import { assign } from "./assignment.js";
@@ -27,6 +27,7 @@ import { discard, expression, granted } from "./expressions.js";
 import { caught, thrown } from "./failure.js";
 import { type Enclosed, Frame, Numbers, Surroundings, type Targets } from "./frame.js";
 import { guard, jump } from "./loops.js";
+import { give, start } from "./suspension.js";
 import { widen } from "./unions.js";
 import { install } from "./values.js";
 
@@ -180,6 +181,13 @@ function statement(frame: mut<Frame>, rows: TypedRows, id: StatementId): void {
     else if (is<Branch>(action)) branch(frame, rows, action);
     else if (is<Loop>(action)) iteration(frame, rows, row.node, action);
     else if (is<Throw>(action)) thrown(frame, rows, row.node, action);
+    else if (is<Yielding>(action)) {
+        frame.beginExpression();
+        const value = expression(frame, rows, action.value);
+        if (frame.stopped()) return;
+        give(frame, rows, row.node, action, value);
+        frame.endExpression(new Origin(row.node, roleWritten));
+    }
     else if (is<Protect>(action)) guarded(frame, rows, row.node, action);
     else if (is<Break>(action)) jump(frame, row.node, true);
     else if (is<Continue>(action)) jump(frame, row.node, false);
@@ -212,6 +220,7 @@ function lowerBody(body: TypedBody, around: Surroundings, targets: Targets, cons
     let frame = new Frame(body, around, targets, constants, reports);
     if (!frame.admit(root.node)) return null;
     begin(frame, root.node);
+    start(frame, body.generator);
     sequence(frame, body.rows, group);
     if (frame.stopped()) return null;
     if (body.fallsThrough) frame.emit(new Origin(root.node, roleClosing), new Leave(returnExit));

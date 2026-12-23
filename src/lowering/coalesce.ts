@@ -8,7 +8,7 @@ import { is, type mut } from "../platform/core.js";
 import { type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import { readPassing, type PassingMode, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "../typing/body.js";
-import { Building, Choice, Element, Present, Projection, Read, type TypedExpression, View } from "../typing/expressions.js";
+import { Building, Choice, Element, Payload, Present, Projection, Read, type TypedExpression, View } from "../typing/expressions.js";
 import type { Fork } from "./conditions.js";
 import type { Frame } from "./frame.js";
 import { widen } from "./unions.js";
@@ -16,7 +16,7 @@ import { widen } from "./unions.js";
 // The present arm borrows a named place or takes the payload of an owned temporary.
 export function retained(source: TypedExpression, access: PassingMode): PassingMode | null {
     if (is<Choice>(source.meaning)) return access;
-    return is<Building | Read | Element | Projection | View>(source.meaning) ? readPassing : null;
+    return is<Building | Read | Element | Projection | View | Payload>(source.meaning) ? readPassing : null;
 }
 
 // The test may have already borrowed exactly the union the destination needs.

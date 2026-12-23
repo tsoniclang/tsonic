@@ -65,5 +65,5 @@ export function initializer(context: mut<Context>, node: NodeId, data: ModuleCon
     const result = new Result(output, annotation ?? node).take(context, rows, source, id, reports);
     if (reports.stopped() || reports.findingCount() !== before) return null;
     const root = expressionBody(rows, source, source, result);
-    return new TypedBody(move(rows), root, output, false);
+    return new TypedBody(move(rows), root, output, false, null);
 }

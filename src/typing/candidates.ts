@@ -79,7 +79,7 @@ class Candidates {
     consider(this: mut<Candidates>, context: mut<Context>, rows: mut<TypedRows>, inputs: Solution, declaration: DeclarationId,
         reports: mut<Reports>): void {
         const invocation = inputs.invocation;
-        const site = context.bindings.syntax().span(invocation.node);
+        const site = context.bindings.syntax().span(invocation.call);
         if (!reports.admitWork(chargeCandidate, invocation.count() + 1, site)) return;
         const trial = new Attempt(context, rows, reports);
         const call = invocation.declared(context, declaration, null, null, reports);
@@ -111,7 +111,7 @@ class Candidates {
             if (i === best || choice.beats(other)) continue;
             const syntax = context.bindings.syntax();
             const name = context.bindings.nameNode(other.declaration);
-            reports.report(Finding.plain(issueCALL04, syntax.span(inputs.invocation.node), syntax.span(name)));
+            reports.report(Finding.plain(issueCALL04, syntax.span(inputs.invocation.call), syntax.span(name)));
             return null;
         }
         return choice.declaration;

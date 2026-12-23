@@ -3,14 +3,14 @@ import { issueBODY01, issueBODY02 } from "../diagnostics/codes.js";
 import { chargeStatement } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { routeBreak, routeError, routeReturn } from "../flow/routes.js";
+import { routeBreak, routeClosed, routeError, routeReturn } from "../flow/routes.js";
 import { Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { Span } from "../source/span.js";
 import { Constructor, Routine } from "../syntax/declaration.js";
 import { Arrow } from "../syntax/expression.js";
 import { LoopExit } from "../syntax/leaves.js";
 import type { NodeId } from "../syntax/node.js";
-import { evaluateForUpdate, evaluateStatement, evaluateThrow } from "../syntax/operation-roles.js";
+import { evaluateForUpdate, evaluateStatement, evaluateThrow, evaluateYield } from "../syntax/operation-roles.js";
 import { Assignment, Block, Branch as If, Evaluation as Evaluate, Finalizer, ForLoop, Handler as Written,
     Local as Binding, Protected, Return as Returning, Uninitialized, WhileLoop } from "../syntax/statement.js";
 import { kindVoid } from "../types/domains.js";
@@ -30,8 +30,9 @@ import { installations } from "./installation.js";
 import { exits } from "./narrowing.js";
 import { Request } from "./operands.js";
 import { checkExpression } from "./spine.js";
+import { elementType, suspension, YieldSite } from "./suspension.js";
 import { type Action, Branch, Evaluation, Handler, Loop, Protect, Return, type StatementId, type Store,
-    type Throw, type TypedStatement, type Update } from "./statements.js";
+    type Throw, type TypedStatement, type Update, type Yielding } from "./statements.js";
 
 class Checker {
     rows: TypedRows;
@@ -86,6 +87,7 @@ class Checker {
         context.flow.collect(header, context.headers.editTypes(), site, reports);
         const boundary = this.rows.boundary();
         const annotations = context.headers.annotationMark();
+            const claims = context.headers.claimMark();
         const inputs = context.flow.inputs.count();
         while (!reports.stopped()) {
             header.resume(context.flow.facts);
@@ -108,6 +110,7 @@ class Checker {
                 reports.discardFlow(findings);
                 this.rows.rewind(boundary);
                 context.headers.rewindAnnotations(annotations);
+                context.headers.rewindClaims(claims);
                 while (context.flow.inputs.count() > inputs) context.flow.inputs.pop();
                 context.exits.closeLoop(context.flow.facts, true);
                 context.flow.forgetAnswer();
@@ -188,14 +191,26 @@ class Checker {
         return expressionBody(this.rows, arrow, source, result);
     }
 
+    // A body that waits here can also be closed instead of going on.
+    private yielded(this: mut<Checker>, context: mut<Context>, node: NodeId, data: Evaluate,
+        reports: mut<Reports>): Yielding | null {
+        const element = elementType(context);
+        const id = checkExpression(context, this.rows, new Request(data.expression.of(node), element, false), reports);
+        const result = id === null ? null : new YieldSite(node, this.annotation, element).give(context, this.rows, id, reports);
+        const site = context.bindings.syntax().span(node);
+        go(context, routeClosed, site, reports);
+        return result;
+    }
+
     private evaluate(this: mut<Checker>, context: mut<Context>, node: NodeId, data: Evaluate,
-        reports: mut<Reports>): Evaluation | Store | Update | Throw | null {
+        reports: mut<Reports>): Evaluation | Store | Update | Throw | Yielding | null {
         if (data.role.same(evaluateThrow)) {
             const site = context.bindings.syntax().span(node);
             const result = thrown(context, this.rows, node, data, reports);
             leave(context, routeError, site, reports);
             return result;
         }
+        if (data.role.same(evaluateYield)) return this.yielded(context, node, data, reports);
         if (!data.role.same(evaluateStatement) && !data.role.same(evaluateForUpdate)) return unwritten(node);
         const source = data.expression.of(node);
         const value = context.bindings.syntax().production(source);
@@ -272,7 +287,9 @@ function completed(context: mut<Context>, checker: owned<Checker>, body: NodeId,
     const empty = new TypedRows();
     const rows = move(checker.rows);
     checker.rows = move(empty);
-    return new TypedBody(move(rows), root, checker.output, context.exits.active);
+    const modifier = suspension(context);
+    const generator = modifier === null || !modifier.generator ? null : context.bindings.definition(context.declaration);
+    return new TypedBody(move(rows), root, checker.output, context.exits.active, generator);
 }
 
 export class ArrowBodies implements Bodies {

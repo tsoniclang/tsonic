@@ -2,6 +2,7 @@ import type { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import { Table } from "../base/table.js";
 import type { BodyRows } from "../core/body.js";
+import type { Call } from "../core/call.js";
 import { Arithmetic, Convert, type Unary } from "../core/compute.js";
 import { type Constant, ScalarConstant, StaticConstant } from "../core/constant.js";
 import type { Operand } from "../core/place.js";
@@ -9,7 +10,8 @@ import { Slot, type SlotId } from "../core/slot.js";
 import type { NumericBits } from "../platform/bits.js";
 import { is, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { Calculation } from "../types/arithmetic.js";
-import { arithmeticFails, shiftWidth } from "../types/faults.js";
+import { numeric } from "../types/domains.js";
+import { arithmeticFails, isMinimum, shiftWidth } from "../types/faults.js";
 import type { Types } from "../types/formation.js";
 import { NumericOperation } from "../types/operators.js";
 import type { Relocation } from "./relocate.js";
@@ -47,6 +49,18 @@ export class Numbers {
         const root = place.root;
         if (!is<Id<Slot>>(root) || place.steps.count !== 0 || root.position >= this.facts.count()) return null;
         return this.facts.at(root);
+    }
+
+    // Whether an input of a call is known to be the least number of its domain.
+    least(types: Types, map: Relocation, call: Call, position: uint32): boolean {
+        const input = this.rows.taken.at(this.rows.pool.at(call.inputs, position));
+        const slot = is<Id<Slot>>(input) ? this.rows.slots.at(input) : null;
+        const row = is<Id<Constant>>(input) ? this.constants.at(input) : null;
+        const type = slot !== null ? slot.type : is<ScalarConstant>(row) ? row.type : is<StaticConstant>(row) ? row.type : null;
+        const domain = type === null ? null : numeric(types.kind(map.type(type)));
+        const bits = is<Id<Constant>>(input) ? this.value(types, map, input)
+            : input.position < this.facts.count() ? this.facts.at(input) : null;
+        return domain !== null && bits !== null && isMinimum(domain, bits);
     }
 
     private record(this: mut<Numbers>, slot: SlotId, bits: NumericBits | null): void {

@@ -1,7 +1,8 @@
+import { codeOf } from "./frame.js";
 import type { Body } from "../core/body.js";
 import type { ClosureKey, InstanceId } from "../core/key.js";
 import { ArmPart, type CleanupPart, ElementsPart, FieldPart } from "../core/layout.js";
-import { ByArm, ByFlag, Either, type Release, type ReleaseStep } from "../core/release.js";
+import { ByArm, ByFlag, Either, type Release, type ReleaseListId, type ReleaseStep } from "../core/release.js";
 import type { Verified } from "../core/verified.js";
 import { Id } from "../base/id.js";
 import { type borrow, Error, is, type mut, type uint32 } from "../platform/core.js";
@@ -27,14 +28,16 @@ function applies(machine: Machine, source: Source, code: Verified, release: Rele
 }
 
 // The next step of a list. A value that it releases goes on top of the list.
-export function release(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,
-    draining: Draining): void {
+export function release(machine: mut<Machine>, source: Source, account: mut<Account>, draining: Draining,
+    list: ReleaseListId): void {
     if (!account.takeSteps(1)) return;
-    const step: ReleaseStep = code.facts.releases.at(code.facts.pool.at(draining.list, draining.position));
-    machine.replace(new Draining(draining.list, draining.position + 1, draining.then, draining.error));
+    const code = codeOf(source, machine.frame().code);
+    const row = code.facts.lists.at(list);
+    const step: ReleaseStep = code.facts.releases.at(row.step);
+    machine.replace(new Draining(row.rest, draining.then, draining.error));
     if (is<Either>(step)) {
-        const list = machine.isSet(step.flag) ? step.first : step.second;
-        machine.push(new Draining(list, 0, new Selected(), null));
+        const own = machine.isSet(step.flag) ? step.first : step.second;
+        machine.push(new Draining(own, new Selected(), null));
         return;
     }
     if (step.plain || !applies(machine, source, code, step)) return;

@@ -4,7 +4,7 @@ import { Id } from "../base/id.js";
 import { Table } from "../base/table.js";
 import type { Body } from "../core/body.js";
 import type { Constant } from "../core/constant.js";
-import { ClosureKey, type InstanceKey } from "../core/key.js";
+import { ClosureKey, type ExternalKey, type InstanceKey } from "../core/key.js";
 import { chargeSpecialization } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { checks, Dimensions } from "../instances/checks.js";
@@ -20,6 +20,7 @@ import type { Span } from "../source/span.js";
 import type { Types } from "../types/formation.js";
 import { bind, project } from "./applications.js";
 import type { Demand } from "./demand.js";
+import { Externals } from "./externals.js";
 import { DimensionSites } from "./sites.js";
 
 // What the templates of one graph share. An application here can be open.
@@ -28,12 +29,14 @@ export class Shared {
     constants: Arena<Constant>;
     arrows: Arrows;
     conversions: List<Conversion>;
+    externals: Externals;
 
     constructor() {
         this.applications = new Table<InstanceKey, InstanceKey>();
         this.constants = new Arena<Constant>();
         this.arrows = new Arrows(0);
         this.conversions = createList<Conversion>();
+        this.externals = new Externals();
     }
 }
 
@@ -62,6 +65,14 @@ export class Expansion {
             const target = demand.request(key, this.site, reports);
             if (target === null) return false;
             map.targets.insert(id.position, 0, target.position);
+        }
+        const externals: borrow<IdList<ExternalKey>> = this.template.references.externals;
+        for (let i: uint32 = 0; i < externals.count(); i += 1) {
+            const id = externals.at(i);
+            if (map.externals.lookup(id.position, 0) !== null) continue;
+            const target = demand.external(headers, this.shared.externals.at(id), reports);
+            if (target === null) return false;
+            map.externals.insert(id.position, 0, target.position);
         }
         return true;
     }
@@ -95,7 +106,7 @@ export class Expansion {
         }
         for (let i: uint32 = 0; i < range.conversions.count; i += 1) {
             const row = rowAt(this.shared.conversions, range.conversions.first + i);
-            appendRow(demand.conversions, new Conversion(map.instance(row.target), map.type(row.type), row.site));
+            appendRow(demand.conversions, new Conversion(map.declared(row.target), map.type(row.type), row.site));
         }
     }
 
@@ -110,7 +121,7 @@ export class Expansion {
         if (!this.types(headers, context, demand, map, reports)) return null;
         if (!this.calls(headers, context, demand, map, reports)) return null;
         if (!demand.expand(headers, key.declaration, start, reports)) return null;
-        const sites = new DimensionSites(demand.bindings.syntax());
+        const sites = new DimensionSites(demand.bindings, this.shared.externals);
         const dimensions = new Dimensions(this.shared.constants, sites, this.site);
         let bodies = createList<Body>();
         let valid = true;
@@ -123,6 +134,7 @@ export class Expansion {
             if (reports.stopped()) return null;
         }
         this.share(headers.types(), demand, map, output);
-        return valid ? move(bodies) : null;
+        if (!valid || !demand.suspending(headers, key.declaration, rowAt(bodies, 0), reports)) return null;
+        return move(bodies);
     }
 }

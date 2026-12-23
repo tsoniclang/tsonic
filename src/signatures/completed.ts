@@ -1,9 +1,10 @@
 import type { Bindings } from "../names/scopes.js";
 import { sendable } from "../names/standard.js";
-import { createList } from "../platform/list.js";
+import { type List, popRow, rowCount } from "../platform/list.js";
 import { Id } from "../base/id.js";
 import type { Reports } from "../diagnostics/reports.js";
-import type { DeclarationId } from "../names/declaration.js";
+import type { IdList } from "../base/id-list.js";
+import type { Declaration, DeclarationId } from "../names/declaration.js";
 import { Error, is, type borrow, type mut, type uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
 import type { ExternalSlot } from "../syntax/external-slot.js";
@@ -13,20 +14,25 @@ import type { Environment } from "../types/environments.js";
 import type { Types } from "../types/formation.js";
 import type { ResultMode } from "../types/origins.js";
 import { inputPosition, type SubstitutionMark, type ValuePosition } from "../types/requirements.js";
-import { ClassType, type ParameterList, type PassingMode, type TypeId, type TypeList, type TypeRow } from "../types/type-rows.js";
+import { ClassType, type ParameterList, type PassingMode, type TypeId, type TypeList, type TypeRow, type Variable } from "../types/type-rows.js";
 
 import { CallableHeader, FieldHeader, type Header, type Declarations, type MemberEvidence } from "./publication.js";
 import type { SignatureFormation } from "./annotations.js";
 import { CallableOrigins, resultBinding } from "./origins.js";
-import { ThreadBounds, type ThreadUse } from "./threads.js";
+import { permitsThreads, type ThreadInput } from "./applications.js";
+import { ThreadBounds, ThreadClaim } from "./threads.js";
 
 export class Headers {
     private table: mut<Types, types>;
     private formation: mut<SignatureFormation, formation>;
     private declarations: mut<Declarations, rows>;
     private readonly evidence: borrow<MemberEvidence, evidence>;
+    // Of the type arguments in signatures, in annotations and, as they are checked, in bodies.
+    claims: mut<List<ThreadClaim>, claims>;
 
-    constructor(types: mut<Types>, rows: mut<Declarations>, formation: mut<SignatureFormation>, evidence: MemberEvidence) {
+    constructor(types: mut<Types>, rows: mut<Declarations>, formation: mut<SignatureFormation>, evidence: MemberEvidence,
+        claims: mut<List<ThreadClaim>>) {
+        this.claims = claims;
         this.formation = formation;
         this.table = types;
         this.declarations = rows;
@@ -94,8 +100,23 @@ export class Headers {
     // What the methods of the type do is not asked here.
     sendable(syntax: Syntax, type: TypeId, reports: mut<Reports>, site: Span): boolean {
         const bounds = new ThreadBounds(syntax, this.table, this.formation.annotations);
-        let uses = createList<ThreadUse>();
-        return bounds.supports(type, sendable, uses, reports, site);
+        return bounds.supports(new ThreadClaim(site, type, sendable), reports);
+    }
+
+    permitsThreads(this: mut<Headers>, syntax: Syntax, parameter: Variable, input: ThreadInput, reports: mut<Reports>): boolean {
+        const bounds = new ThreadBounds(syntax, this.table, this.formation.annotations);
+        return permitsThreads(bounds, parameter, input, this.claims, reports);
+    }
+
+    claimMark(): uint32 { return rowCount(this.claims); }
+    rewindClaims(this: mut<Headers>, mark: uint32): void {
+        while (rowCount(this.claims) > mark) popRow(this.claims);
+    }
+
+    // The definitions of the methods behind a claim on an open type.
+    claimed(syntax: Syntax, claim: ThreadClaim, reports: mut<Reports>): IdList<Declaration> {
+        const bounds = new ThreadBounds(syntax, this.table, this.formation.annotations);
+        return bounds.methods(claim, reports);
     }
 
     dropHook(id: DeclarationId): DeclarationId | null { return this.declarations.dropHook(id); }
