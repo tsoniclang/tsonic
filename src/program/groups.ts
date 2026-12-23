@@ -45,10 +45,11 @@ export class Groups {
 
     // Declared functions that are used as values. No body builds them.
     convert(constants: Arena<Constant>, demands: mut<Demands>): void {
+        // The questions about a function type do not depend on the body.
+        const evidence = new BodyEvidence(constants, this.facts.demand, this.facts.headers, null);
         const conversions: borrow<List<Conversion>> = this.facts.demand.conversions;
         for (let i: uint32 = 0; i < rowCount(conversions); i += 1) {
             const row = rowAt(conversions, i);
-            const evidence = new BodyEvidence(constants, this.facts.demand, this.facts.headers, row.target);
             convert(demands, evidence, row.target, row.type, row.site);
         }
     }

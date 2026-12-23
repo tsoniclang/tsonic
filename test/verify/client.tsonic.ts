@@ -266,7 +266,7 @@ class Answers implements Evidence, SourceIndex {
     reference(type: TypeId): boolean { return false; }
     inputCount(type: TypeId): uint32 { return 0; }
     input(type: TypeId, position: uint32): Input { throw new Error("The type is not a function"); }
-    parameter(body: BodyId, position: uint32): Span { return this.span(at(names + position)); }
+    parameter(body: BodyId | ExternalId, position: uint32): Span { return this.span(at(names + position)); }
     returns(target: Target, callee: TypeId | null): boolean { return true; }
     index(constant: ConstantId): uint32 | null { return constant.position; }
 

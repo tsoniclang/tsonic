@@ -1,5 +1,5 @@
 import { PairIndex } from "../base/pair-index.js";
-import { ScalarConstant } from "../core/constant.js";
+import { AggregateConstant, FilledConstant, ScalarConstant } from "../core/constant.js";
 import { issueCONST03 } from "../diagnostics/codes.js";
 import { chargeDependency } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -24,6 +24,8 @@ import { Evaluation } from "./evaluation.js";
 import type { Initializers } from "./initializers.js";
 import { type Evaluations, failure } from "./outcomes.js";
 import { ProgramRows } from "./program.js";
+import { unwritten } from "../typing/context.js";
+import { Answers } from "./answers.js";
 import { Values, Writer } from "./values.js";
 
 class Running {
@@ -198,6 +200,20 @@ export class Execution {
         return !reports.hasErrors();
     }
 
+    // Copying the value here leaves the constant table of an unused function untouched.
+    answers(headers: Headers): Answers {
+        let answers = new Answers();
+        for (let i = this.requests.count(); i < this.requests.end(); i += 1) {
+            if (headers.module(this.requests.at(i)) !== null) continue;
+            const site = this.requests.site(this.bindings, i);
+            const id = this.results.value(i);
+            const value = this.rows.constants.at(id);
+            if (is<AggregateConstant | FilledConstant>(value)) return unwritten(site);
+            answers.add(site, value);
+        }
+        return move(answers);
+    }
+
     publish(this: mut<Execution>, headers: Headers, rows: mut<ProgramRows>): void {
         this.results.publish(this.bindings, headers, this.requests, this.rows, rows);
     }
@@ -212,15 +228,16 @@ export class Constants {
         this.evaluations = move(evaluations);
     }
 
-    finish(this: mut<Constants>, bindings: Bindings, headers: mut<Headers>, bodies: mut<Bodies>, rows: mut<ProgramRows>,
+    finish(this: mut<Constants>, demand: mut<Demand>, headers: mut<Headers>, bodies: mut<Bodies>, rows: mut<ProgramRows>,
         reports: mut<Reports>): boolean {
-        if (this.requests.count() === 0) return true;
-        let group = new Demand(bindings, false);
+        let group = new Demand(demand.bindings, false);
         let code = new ProgramRows();
         if (!this.requests.verify(headers, bodies, group, code, reports)) return false;
-        let execution = new Execution(bindings, this.requests, move(code));
+        if (this.requests.end() === 0) return true;
+        let execution = new Execution(demand.bindings, this.requests, move(code));
         if (!execution.evaluate(headers, this.evaluations, reports)) return false;
         execution.publish(headers, rows);
+        demand.answers = execution.answers(headers);
         return true;
     }
 }

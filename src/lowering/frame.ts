@@ -7,7 +7,7 @@ import type { Body } from "../core/body.js";
 import { Builder } from "../core/builder.js";
 import type { Constant } from "../core/constant.js";
 import { Scope } from "../core/control.js";
-import type { ClosureId, ClosureKey, ExternalId, InstanceId } from "../core/key.js";
+import type { ClosureId, ClosureKey, ExternalId, InstanceId, ModuleConstantId } from "../core/key.js";
 import type { LoopId, ScopeId } from "../core/marks.js";
 import type { Operation, OperationRow } from "../core/operation.js";
 import { Origin, roleWritten } from "../core/origin.js";
@@ -68,7 +68,7 @@ export class Surroundings {
 }
 
 export interface Targets {
-    required(node: NodeId): uint32;
+    required(node: NodeId): Constant | ModuleConstantId;
     target(target: Selected): InstanceId | ExternalId;
     resultAccess(target: Selected): PassingMode;
     parameter(target: Selected, position: uint32): TypeId | null;
@@ -115,6 +115,7 @@ export class Frame {
     private captures: PairIndex;
     private readonly around: borrow<Surroundings, around>;
     readonly result: SlotId | null;
+    readonly fragment: boolean;
     readonly output: BodyResult;
     private blocks: List<PendingBlock>;
 
@@ -131,6 +132,7 @@ export class Frame {
             }
         }
         const output = is<BodyResult>(body) ? body : body.result;
+        this.fragment = is<BodyResult>(body);
         this.output = output;
         const kind = targets.kind(output.type);
         this.result = kind.same(kindVoid) || kind.same(kindNever) ? null : builder.result(output.type, output.access);

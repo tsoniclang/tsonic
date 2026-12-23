@@ -117,6 +117,22 @@ export class Known {
         return outer === null ? null : outer.value;
     }
 
+    // Report the initializer that failed to establish a scalar, or the dynamic input that prevented it.
+    reason(rows: Arena<TypedExpression>, local: LocalId): ExpressionId | null {
+        let id = this.locals.get(local);
+        while (id !== null) {
+            const form = rows.at(id).meaning;
+            if (is<Read>(form)) {
+                const earlier = this.locals.get(form.local);
+                if (earlier === null) return id;
+                id = earlier;
+            } else if (is<ShortCircuit>(form) && !this.closed.at(id)) {
+                id = this.closed.at(form.left) ? form.right : form.left;
+            } else return id;
+        }
+        return null;
+    }
+
     localBody(rows: Arena<TypedExpression>, local: LocalId): KnownBody | null {
         const initializer = this.locals.get(local);
         if (initializer !== null) return this.body(rows, initializer);

@@ -17,8 +17,9 @@ const signatureOrder = [
     ["named-types", "requests"],
     ["ranges"],
     ["annotations"],
-    ["contracts", "completed"],
+    ["contracts"],
     ["applications"],
+    ["completed"],
 ].flatMap((group, level) => group.map(name => ["signatures/" + name + ".ts", level] as const));
 const signatureLevel = new Map(signatureOrder);
 

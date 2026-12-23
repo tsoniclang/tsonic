@@ -1,22 +1,33 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import type { Body } from "../core/body.js";
-import { Closure, Instance, ordinaryForm } from "../core/function.js";
+import { type BodyForm, Closure, Instance, ordinaryForm, sequenceForm, taskForm } from "../core/function.js";
 import { Origin, roleWritten } from "../core/origin.js";
 import { CallSignature, Definition, Input } from "../core/signature.js";
 import type { Verified } from "../core/verified.js";
 import { spelling, type DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
-import { move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/completed.js";
+import { CallableHeader } from "../signatures/publication.js";
 import type { ModuleKey } from "../source/project.js";
+import { Routine } from "../syntax/declaration.js";
 import type { NodeId } from "../syntax/node.js";
+import { kindTask } from "../types/domains.js";
 import { PassingMode, type TypeId } from "../types/type-rows.js";
 import type { Selected } from "../typing/targets.js";
+import { External } from "./boundary.js";
 import type { ProgramRows } from "./program.js";
 
+export function formOf(bindings: Bindings, id: DeclarationId): BodyForm {
+    const data = bindings.syntax().production(bindings.definition(id));
+    const modifier = is<Routine>(data) ? data.modifiers.suspension : null;
+    if (modifier === null) return ordinaryForm;
+    return modifier.generator ? sequenceForm : taskForm;
+}
+
 // The body has the receiver before the written inputs and the constructed value in its result slot.
-function signature(headers: Headers, type: TypeId, body: Body, rows: mut<ProgramRows>): CallSignature {
+function signature(headers: Headers, type: TypeId, body: Body, form: BodyForm, rows: mut<ProgramRows>): CallSignature {
     const types = headers.types();
     const count = body.inputs.count;
     let inputs = new IdList<Input>();
@@ -24,7 +35,8 @@ function signature(headers: Headers, type: TypeId, body: Body, rows: mut<Program
         const input = body.rows.slots.at(body.rows.pool.at(body.inputs, i));
         inputs.append(rows.inputs.add(new Input(input.type, input.content)));
     }
-    const slot = body.result;
+    // The body of a task has a slot for its value. A caller gets the task.
+    const slot = types.kind(types.resultType(type)).same(kindTask) && !form.same(ordinaryForm) ? null : body.result;
     const result = slot === null ? types.resultType(type) : body.rows.slots.at(slot).type;
     const mode = slot === null ? new PassingMode(types.resultBinding(type).access) : body.rows.slots.at(slot).content;
     return new CallSignature(rows.pool.run(inputs), result, mode, types.resultBindingId(type));
@@ -41,12 +53,28 @@ export function definition(bindings: Bindings, id: DeclarationId): Definition {
 export function publish(bindings: Bindings, headers: Headers, target: Selected, code: owned<Verified>,
     rows: mut<ProgramRows>): void {
     const source = definition(bindings, target.declaration);
-    const contract = signature(headers, target.header.signature, code.body, rows);
-    rows.instances.append(new Instance(source, ordinaryForm, contract, move(code)));
+    const form = formOf(bindings, target.declaration);
+    const contract = signature(headers, target.header.signature, code.body, form, rows);
+    rows.instances.append(new Instance(source, form, contract, move(code)));
 }
 
 // The captures are not inputs of the signature. They belong to the value.
 export function publishClosure(headers: Headers, arrow: NodeId, type: TypeId, code: owned<Verified>, rows: mut<ProgramRows>): void {
-    const contract = signature(headers, type, code.body, rows);
+    const contract = signature(headers, type, code.body, ordinaryForm, rows);
     rows.closures.append(new Closure(new Origin(arrow, roleWritten), ordinaryForm, contract, move(code)));
+}
+
+export function publishExternal(bindings: Bindings, headers: Headers, id: DeclarationId, rows: mut<ProgramRows>): void {
+    const header = headers.at(id);
+    if (!is<CallableHeader>(header) || header.external === null) throw new Error("Missing contract of an external operation");
+    const types = headers.types();
+    const type = header.signature;
+    let inputs = new IdList<Input>();
+    for (let i: uint32 = 0; i < types.parameterCount(type); i += 1) {
+        inputs.append(rows.inputs.add(new Input(types.parameterType(type, i), types.parameterAccess(type, i))));
+    }
+    const mode = new PassingMode(types.resultBinding(type).access);
+    const contract = new CallSignature(rows.pool.run(inputs), types.resultType(type), mode, types.resultBindingId(type));
+    const rules = bindings.syntax().external(header.external).copied();
+    rows.externals.append(new External(definition(bindings, id), contract, move(rules)));
 }

@@ -11,7 +11,7 @@ import { Id } from "../base/id.js";
 import { chargeDependency, chargeHeaders } from "../diagnostics/dimensions.js";
 import { issueKIND03 } from "../diagnostics/codes.js";
 import { kindVoid } from "../types/domains.js";
-import { type ThreadUse } from "./threads.js";
+import { type ThreadClaim } from "./threads.js";
 import { ExternalBindings } from "./external.js";
 import { declareLayouts } from "./origin-paths.js";
 import { typeOrder } from "../names/type-order.js";
@@ -37,10 +37,10 @@ import { SignatureFormation } from "./annotations.js";
 export class HeaderMark implements ImplicitlyCopyable {
     readonly obligations: SubstitutionMark;
     readonly annotations: uint32;
-    readonly threadUses: uint32;
+    readonly claimed: uint32;
 
-    constructor(formation: mut<SignatureFormation>, uses: uint32) {
-        this.threadUses = uses;
+    constructor(formation: mut<SignatureFormation>, claimed: uint32) {
+        this.claimed = claimed;
         this.obligations = formation.substitutions.mark();
         this.annotations = formation.mark();
     }
@@ -54,7 +54,7 @@ export class HeaderTasks {
     private contracts: Contracts;
     private conformance: Conformance;
     private inputs: HeaderInputs;
-    private threadUses: List<ThreadUse>;
+    private claimed: List<ThreadClaim>;
     private external: ExternalBindings;
     private claims: List<Claim> | null;
     at(id: DeclarationId): Header | null { return this.rows.at(id); }
@@ -62,7 +62,7 @@ export class HeaderTasks {
         this.contracts = new Contracts();
         this.conformance = new Conformance();
         this.inputs = new HeaderInputs();
-        this.threadUses = createList<ThreadUse>();
+        this.claimed = createList<ThreadClaim>();
         this.external = new ExternalBindings();
         this.claims = null;
         this.pendingStorage = new Storage();
@@ -81,12 +81,12 @@ export class HeaderTasks {
     }
 
     mark(this: mut<HeaderTasks>): HeaderMark {
-        const uses = rowCount(this.threadUses);
-        return new HeaderMark(this.editFormation(), uses);
+        const claimed = rowCount(this.claimed);
+        return new HeaderMark(this.editFormation(), claimed);
     }
 
     rewind(this: mut<HeaderTasks>, mark: HeaderMark): void {
-        while (rowCount(this.threadUses) > mark.threadUses) popRow(this.threadUses);
+        while (rowCount(this.claimed) > mark.claimed) popRow(this.claimed);
         let formation = this.editFormation();
         formation.substitutions.rewind(mark.obligations);
         formation.rewind(mark.annotations);
@@ -185,7 +185,7 @@ export class HeaderTasks {
     available(this: mut<HeaderTasks>, request: NeedConstant): origins<Headers, this> {
         this.signatures.requireOpen();
         if (this.inputs.pending(request.constant)) throw new Error("Pending initializer type");
-        return new Headers(this.table, this.rows, this.signatures, this.conformance.evidence);
+        return new Headers(this.table, this.rows, this.signatures, this.conformance.evidence, this.claimed);
     }
 
     number(this: mut<HeaderTasks>, id: DeclarationId, position: uint32): void { this.rows.number(id, position); }
@@ -287,7 +287,7 @@ export class HeaderTasks {
     finishDomains(this: mut<HeaderTasks>, syntax: Syntax, reports: mut<Reports>): boolean {
         this.inputs.assertComplete();
         if (this.claims !== null) throw new Error("Unchecked header set");
-        let applications = new Applications(syntax, this.contracts, this.threadUses);
+        let applications = new Applications(syntax, this.contracts, this.claimed);
         if (!applications.check(this.table, this.signatures, reports)) return false;
         let values = this.signatures.substitutions.requirements();
         if (!values.finishRequirements(this.table, reports)
@@ -311,7 +311,7 @@ export class HeaderTasks {
             throw new Error("Cannot publish unfinished headers");
         }
         this.signatures.requireClosed();
-        return new Headers(this.table, this.rows, this.signatures, this.conformance.finished());
+        return new Headers(this.table, this.rows, this.signatures, this.conformance.finished(), this.claimed);
     }
 
     count(): uint32 { return this.rows.count(); }

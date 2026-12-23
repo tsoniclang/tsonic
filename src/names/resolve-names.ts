@@ -4,6 +4,7 @@ import { Table } from "../base/table.js";
 import { issueBIND01, issueBIND02, issueBIND04, issueLINK06, issueOP01, issueSIG08, issueSIG10 } from "../diagnostics/codes.js";
 import { chargeBinding } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { Constructor, Contract, Parameter, Routine } from "../syntax/declaration.js";
@@ -59,6 +60,7 @@ export class Resolution {
     owners: Table<Node, DeclarationId | null>;
     inputs: Inputs;
     values: Table<Node, ValueBinding | null>;
+    required: PairIndex;
     captures: Captures;
     operators: Operators;
     decorators: Table<Declaration, CoreDeclaration | null>;
@@ -68,6 +70,7 @@ export class Resolution {
         this.owners = new Table<Node, DeclarationId | null>();
         this.inputs = new Inputs();
         this.values = new Table<Node, ValueBinding | null>();
+        this.required = new PairIndex();
         this.captures = new Captures();
         this.operators = new Operators();
         this.decorators = new Table<Declaration, CoreDeclaration | null>();
@@ -293,6 +296,7 @@ export class Resolver {
         if (!role.same(valueNameRole) && !role.same(constructorNameRole)) return true;
         const value = this.value(owner, site);
         this.rows.values.exchange(site, value);
+        if (is<CoreDeclaration>(value) && value.isComptimeOperation()) this.rows.required.insert(owner.position, 0, 0);
         if (role.same(constructorNameRole)) this.constructorInputs(owner, site, value);
         else if (this.arrows.count() !== 0) {
             const root = is<LocalValue>(value) ? value.site : is<ParameterValue>(value)

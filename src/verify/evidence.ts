@@ -119,7 +119,7 @@ export interface Evidence {
     // The inputs of a function type, and the parameter of a body.
     inputCount(type: TypeId): uint32;
     input(type: TypeId, position: uint32): Input;
-    parameter(body: BodyId, position: uint32): Span;
+    parameter(body: BodyId | ExternalId, position: uint32): Span;
     // Whether a call that does not name its body can come back. `callee` is the type of a function value or of an interface.
     returns(target: Target, callee: TypeId | null): boolean;
     // The origins that the target of a call declares, or only the type of a function value.

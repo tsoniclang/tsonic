@@ -5,12 +5,12 @@ import type { Reports } from "../diagnostics/reports.js";
 import type { DeclarationId } from "../names/declaration.js";
 import { typeParameterCount, typeParameters } from "../names/inputs.js";
 import { move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
-import { permitsTransfer } from "../signatures/applications.js";
+import { permitsTransfer, ThreadInput } from "../signatures/applications.js";
 import type { CallableHeader } from "../signatures/publication.js";
 import { Application } from "../signatures/specialize.js";
 import type { NodeId } from "../syntax/node.js";
 import { kindVoid } from "../types/domains.js";
-import { noArguments, sameTypeId, type TypeId, type TypeList, type TypeRow } from "../types/type-rows.js";
+import { noArguments, sameTypeId, type TypeId, type TypeList, type TypeRow, Variable } from "../types/type-rows.js";
 import type { ExpressionId } from "./expressions.js";
 import type { Context } from "./context.js";
 import { writtenType } from "./static.js";
@@ -25,7 +25,7 @@ export class Argument implements ImplicitlyCopyable {
         this.index = index;
     }
 
-    check(context: Context, actual: TypeId, site: NodeId, binder: NodeId, reports: mut<Reports>): TypeId | null {
+    check(context: mut<Context>, actual: TypeId, site: NodeId, binder: NodeId, reports: mut<Reports>): TypeId | null {
         const domain = context.headers.types().bounds.binderDomain(this.declaration, this.index);
         const types = context.headers.types();
         const syntax = context.bindings.syntax();
@@ -51,7 +51,12 @@ export class Argument implements ImplicitlyCopyable {
             if (!reports.stopped()) reports.report(Finding.plain(issueBOUND01, syntax.span(site), syntax.span(binder)));
             return null;
         }
-        return actual;
+        if (!types.bounds.threadConstrained(this.declaration, this.index)) return actual;
+        const input = new ThreadInput(actual, syntax.span(site));
+        const parameter = new Variable(this.declaration, this.index);
+        if (context.headers.permitsThreads(syntax, parameter, input, reports)) return actual;
+        if (!reports.stopped()) reports.report(Finding.plain(issueBOUND01, syntax.span(site), syntax.span(binder)));
+        return null;
     }
 }
 

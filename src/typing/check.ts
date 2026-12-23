@@ -87,6 +87,7 @@ class Checker {
         context.flow.collect(header, context.headers.editTypes(), site, reports);
         const boundary = this.rows.boundary();
         const annotations = context.headers.annotationMark();
+            const claims = context.headers.claimMark();
         const inputs = context.flow.inputs.count();
         while (!reports.stopped()) {
             header.resume(context.flow.facts);
@@ -109,6 +110,7 @@ class Checker {
                 reports.discardFlow(findings);
                 this.rows.rewind(boundary);
                 context.headers.rewindAnnotations(annotations);
+                context.headers.rewindClaims(claims);
                 while (context.flow.inputs.count() > inputs) context.flow.inputs.pop();
                 context.exits.closeLoop(context.flow.facts, true);
                 context.flow.forgetAnswer();
@@ -193,7 +195,7 @@ class Checker {
     private yielded(this: mut<Checker>, context: mut<Context>, node: NodeId, data: Evaluate,
         reports: mut<Reports>): Yielding | null {
         const element = elementType(context);
-        const id = checkExpression(context, this.rows, new Request(data.expression.of(node), element, false), reports);
+        const id = checkExpression(context, this.rows, new Request(data.expression.of(node), null, false), reports);
         const result = id === null ? null : new YieldSite(node, this.annotation, element).give(context, this.rows, id, reports);
         const site = context.bindings.syntax().span(node);
         go(context, routeClosed, site, reports);

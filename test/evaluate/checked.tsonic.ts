@@ -75,7 +75,7 @@ class Answers implements Evidence {
     reference(type: TypeId): boolean { return false; }
     inputCount(type: TypeId): uint32 { throw new Error("The type is not a function"); }
     input(type: TypeId, position: uint32): Input { throw new Error("The type is not a function"); }
-    parameter(body: BodyId, position: uint32): Span { throw new Error("The body has no declaration"); }
+    parameter(body: BodyId | ExternalId, position: uint32): Span { throw new Error("The body has no declaration"); }
     returns(target: Target, callee: TypeId | null): boolean { return true; }
     ownPromiseCount(): uint32 { return 0; }
     ownPromise(position: uint32): OriginPromise { throw new Error("The body has no origins"); }

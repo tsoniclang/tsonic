@@ -1,50 +1,29 @@
+import { Sources } from "./sources.js";
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
 import { IdList } from "../base/id-list.js";
 import type { Body } from "../core/body.js";
 import type { Constant } from "../core/constant.js";
-import { InstanceKey } from "../core/key.js";
+import { type BodyId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
 import { Run } from "../core/run.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type Conversion, Range, Template } from "../instances/template.js";
 import type { DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
-import { type borrow, Error, move, type mut, type uint32 } from "../platform/core.js";
-import { appendRow, type List, rowAt, rowCount } from "../platform/list.js";
+import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
 import { Demands } from "../verify/demands.js";
-import { Threads } from "../verify/threads.js";
+import { Callers } from "../verify/callers.js";
+import { Runner, Threads } from "../verify/threads.js";
+import type { Span } from "../source/span.js";
 import { Demand } from "./demand.js";
 import { Groups } from "./groups.js";
 import { Expansion, Shared } from "./instantiate.js";
 import { Facts, Pending } from "./pending.js";
-import { check, generic, type Source } from "./translation.js";
+import { check, generic } from "./translation.js";
 
-
-// A helper can enter a template, one or more private requests, and the executable.
-class Sources {
-    private positions: PairIndex;
-    private checked: Arena<Source>;
-    saving: boolean;
-
-    constructor() {
-        this.positions = new PairIndex();
-        this.checked = new Arena<Source>();
-        this.saving = false;
-    }
-
-    translate(this: mut<Sources>, headers: mut<Headers>, demand: mut<Demand>, id: DeclarationId,
-        output: mut<Arena<Constant>>, reports: mut<Reports>): List<Body> | null {
-        const prior = this.positions.lookup(id.position, 0);
-        if (prior !== null) return this.checked.at(new Id<Source>(prior)).translate(headers, demand, output, reports);
-        const source = check(demand.bindings, headers, id, reports);
-        if (source === null) return null;
-        const result = source.translate(headers, demand, output, reports);
-        if (this.saving) this.positions.insert(id.position, 0, this.checked.add(move(source)).position);
-        return move(result);
-    }
-}
 
 class ProofWork {
     pending: Pending;
@@ -58,16 +37,59 @@ class ProofWork {
     }
 }
 
+export class Reach {
+    readonly reason: Span | null;
+    readonly calls: IdList<InstanceKey>;
+
+    constructor(reason: Span | null, calls: owned<IdList<InstanceKey>>) {
+        this.reason = reason;
+        this.calls = move(calls);
+    }
+}
+
 // Each proof has its own symbolic application ids. A recursive call points to the representative for effects.
-class Proof {
+export class Proof {
     private definitions: PairIndex;
     bodies: Arena<Template>;
     shared: Shared;
+    private roots: IdList<InstanceKey>;
+    // What the bodies call and what ties them, before anything is spread.
+    threads: Threads;
+    private outgoing: Callers<Runner>;
 
     constructor() {
         this.definitions = new PairIndex();
         this.bodies = new Arena<Template>();
         this.shared = new Shared();
+        this.roots = new IdList<InstanceKey>();
+        this.threads = new Threads();
+        this.outgoing = new Callers<Runner>(0, new IdList<Runner>());
+    }
+
+    root(id: DeclarationId): InstanceId {
+        const position = this.definitions.lookup(id.position, 0);
+        if (position === null) throw new Error("Missing proof for a generic declaration");
+        return this.roots.at(position);
+    }
+
+    // What ties this body, and the declared functions that it calls. The body of an arrow belongs to its function.
+    reach(start: BodyId): Reach {
+        let reason: Span | null = null;
+        let calls = new IdList<InstanceKey>();
+        let seen = new PairIndex();
+        let pending = createList<BodyId>();
+        appendRow<BodyId>(pending, start);
+        for (let next: uint32 = 0; next < rowCount(pending); next += 1) {
+            const body = rowAt(pending, next);
+            if (reason === null) reason = this.threads.reason(body);
+            const callees = this.threads.called(body, this.outgoing);
+            for (let i: uint32 = 0; i < rowCount(callees); i += 1) {
+                const callee = rowAt(callees, i);
+                if (is<Id<InstanceKey>>(callee)) calls.append(callee);
+                else if (seen.insert(callee.position, 0, 0) === null) appendRow<BodyId>(pending, callee);
+            }
+        }
+        return new Reach(reason, move(calls));
     }
 
     template(id: DeclarationId): borrow<Template, this> {
@@ -78,7 +100,12 @@ class Proof {
 
     private collect(this: mut<Proof>, headers: mut<Headers>, group: mut<Demand>,
         work: mut<ProofWork>, sources: mut<Sources>, reports: mut<Reports>): boolean {
-        while (work.pending.count() < group.count()) {
+        while (true) {
+            if (work.pending.count() === group.count()) {
+                // The methods that the types behind a suspension rely on.
+                if (!group.rely(headers, reports)) return false;
+                if (work.pending.count() === group.count()) break;
+            }
             const i = work.pending.count();
             const id = group.at(i);
             this.shared.applications.append(group.key(i));
@@ -108,6 +135,11 @@ class Proof {
         if (!headers.finishRequirements(reports)) return false;
         work.pending.published = group.count();
         this.shared.arrows.append(group.arrows);
+        for (let i: uint32 = 0; i < group.externals.count(); i += 1) {
+            const id = new Id<ExternalKey>(i);
+            this.shared.externals.intern(group.externals.at(id), group.externals.slot(id));
+        }
+        for (let i: uint32 = 0; i < work.roots.count(); i += 1) this.roots.append(work.roots.at(i));
         for (let i: uint32 = 0; i < rowCount(group.conversions); i += 1) {
             appendRow(this.shared.conversions, rowAt(group.conversions, i));
         }
@@ -136,6 +168,8 @@ class Proof {
         }
         groups.convert(constants, demands);
         demands.solve(reports);
+        this.outgoing = threads.outgoing();
+        this.threads = move(threads);
         return !reports.stopped() && !reports.hasErrors();
     }
 }
@@ -143,7 +177,7 @@ class Proof {
 export class Templates {
     private groups: Arena<Proof>;
     private owners: PairIndex;
-    private sources: Sources;
+    sources: Sources;
 
     constructor() {
         this.groups = new Arena<Proof>();
@@ -171,6 +205,7 @@ export class Templates {
     }
 
     prove(this: mut<Templates>, bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
+        if (!this.sources.prepare(bindings, headers, reports)) return false;
         let group = new Demand(bindings, true);
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);
@@ -180,18 +215,29 @@ export class Templates {
         return this.verify(headers, group, reports);
     }
 
+    count(): uint32 { return this.groups.count(); }
+    proof(position: uint32): borrow<Proof, this> { return this.groups.at(new Id<Proof>(position)); }
+
+    at(id: DeclarationId): borrow<Proof, this> {
+        const position = this.owners.lookup(id.position, 0);
+        if (position === null) throw new Error("Missing template group");
+        return this.proof(position);
+    }
+
+    // Proves the definition if nobody has asked for it yet.
+    require(this: mut<Templates>, bindings: Bindings, headers: mut<Headers>, id: DeclarationId, reports: mut<Reports>): boolean {
+        if (this.has(id)) return true;
+        let group = new Demand(bindings, true);
+        return group.reserveDefinition(headers, id, reports) !== null && this.verify(headers, group, reports);
+    }
+
     body(this: mut<Templates>, headers: mut<Headers>, demand: mut<Demand>, index: uint32, output: mut<Arena<Constant>>,
         reports: mut<Reports>): List<Body> | null {
         const key = demand.key(index);
         const id = key.declaration;
         if (!generic(demand.bindings, headers, id)) return this.sources.translate(headers, demand, id, output, reports);
-        if (!this.has(id)) {
-            let group = new Demand(demand.bindings, true);
-            if (group.reserveDefinition(headers, id, reports) === null || !this.verify(headers, group, reports)) return null;
-        }
-        const position = this.owners.lookup(id.position, 0);
-        if (position === null) throw new Error("Missing template group");
-        const proof: borrow<Proof> = this.groups.at(new Id<Proof>(position));
+        if (!this.require(demand.bindings, headers, id, reports)) return null;
+        const proof = this.at(id);
         const expansion = new Expansion(proof.template(id), proof.shared, demand.requested(index));
         return expansion.build(headers, key, demand, output, reports);
     }

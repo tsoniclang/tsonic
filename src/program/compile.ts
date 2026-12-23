@@ -41,7 +41,7 @@ export function compile(bindings: Bindings, roots: Roots, reports: mut<Reports>)
     } else if (!library(bindings, roots, demand, rows, reports)) return null;
     if (reports.stopped() || reports.hasErrors()) return null;
     if (!bodies.prove(bindings, headers, reports)) return null;
-    if (!constants.finish(bindings, headers, bodies, rows, reports)) return null;
+    if (!constants.finish(demand, headers, bodies, rows, reports)) return null;
     if (!bodies.collect(bindings, headers, demand, rows, reports)) return null;
     if (!demand.contracts(headers, reports)) return null;
     bodies.finish(bindings, headers, demand, rows, reports);

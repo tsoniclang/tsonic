@@ -55,12 +55,17 @@ function resource(kind: Kind): boolean {
         || kind.same(kindTask) || kind.same(kindSequence);
 }
 
+// Nobody can finish what is shared, so that is refused where the storage is made.
+function passesDuty(kind: Kind): boolean { return !kind.same(kindShared) && !kind.same(kindMutex); }
+
 // Follow all fields for layout. A cleanup reaches its containers only along owned fields.
 export class Layouts {
     private readonly bindings: borrow<Bindings, bindings>;
     private positions: PairIndex;
     private order: IdList<TypeRow>;
     private parents: List<IdList<TypeRow>>;
+    // The same, but only where a value that has to be finished may be.
+    private obliged: List<IdList<TypeRow>>;
     private finishes: Reachable;
     private releases: Reachable;
     private reads: Reachable;
@@ -74,6 +79,7 @@ export class Layouts {
         this.positions = new PairIndex();
         this.order = new IdList<TypeRow>();
         this.parents = createList<IdList<TypeRow>>();
+        this.obliged = createList<IdList<TypeRow>>();
         this.finishes = new Reachable();
         this.releases = new Reachable();
         this.reads = new Reachable();
@@ -150,14 +156,18 @@ export class Layouts {
         if (this.positions.insert(type.position, 0, next) !== null) return;
         this.order.append(type);
         appendRow(this.parents, new IdList<TypeRow>());
+        appendRow(this.obliged, new IdList<TypeRow>());
     }
 
     private contain(this: mut<Layouts>, headers: Headers, type: TypeId, child: TypeId): void {
         this.include(headers, child);
-        if (this.needsFinish(headers, child)) this.finishes.mark(type);
         if (open(headers.types().kind(child))) this.unreliable.mark(type);
         const position = this.positions.lookup(child.position, 0);
         if (position === null) return;
+        if (passesDuty(headers.types().kind(type))) {
+            if (this.needsFinish(headers, child)) this.finishes.mark(type);
+            editRow(this.obliged, position).append(type);
+        }
         editRow(this.parents, position).append(type);
         if (this.releases.has(child)) this.releases.mark(type);
         if (this.reads.has(child)) this.reads.mark(type);
@@ -219,7 +229,7 @@ export class Layouts {
     }
 
     propagate(this: mut<Layouts>): void {
-        this.finishes.propagate(this.positions, this.parents);
+        this.finishes.propagate(this.positions, this.obliged);
         this.releases.propagate(this.positions, this.parents);
         this.reads.propagate(this.positions, this.parents);
         this.unreliable.propagate(this.positions, this.parents);

@@ -6,12 +6,12 @@ This part covers `async`, `await`, `function*`, `yield`, the types of `tsonic/re
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| typing/suspension (not written yet) | Whether `await` and `yield` are allowed here, their operand and their type | What lives across them |
-| typing/resources (not written yet) | Creating `Shared`, `Mutex` and `Atomic`, and the members of the library types | Loans, releases |
-| typing/guards (not written yet) | The local of `using`, and where the name of a guard may be | Whether the lock is held already |
-| typing/externals (not written yet) | `unsafe(() => …)`, and what a contract says about the inputs of a call | Choosing the overload |
-| lowering/suspension (not written yet) | `Start`, `Await`, `Yield` and the form of a body | Rules |
-| lowering/resources (not written yet) | Built-in calls, and the step into the payload of a `Shared` or a guard | Rules |
+| typing/suspension | Whether `await` and `yield` are allowed here, their operand and their type | What lives across them |
+| typing/resources | Creating `Shared`, `Mutex` and `Atomic`, and the members of the library types | Loans, releases |
+| typing/guards | The local of `using`, and where the name of a guard may be | Whether the lock is held already |
+| typing/externals | `unsafe(() => …)`, and what a contract says about the inputs of a call | Choosing the overload |
+| lowering/suspension | `Start`, `Await`, `Yield` and the form of a body | Rules |
+| lowering/resources | Built-in calls, and the step into the payload of a `Shared` or a guard | Rules |
 | verify/suspension | The third walk, for bodies with a suspension: values that live across one, and a suspension while the body is being closed | Loans |
 | verify/suppliers | The one body, or external operation, that a function slot is known to hold | |
 | verify/fallible | Which releases of a body can end with an error, and at which scope and operation one does | Where the error goes |
@@ -20,6 +20,7 @@ This part covers `async`, `await`, `function*`, `yield`, the types of `tsonic/re
 | verify/transport | Whether a value at a suspension can go to another thread. What depends on other bodies becomes a demand. | The capability of a type |
 | program/externals | The external operations that bodies use, in the order of first use, and their rows in the program | The provider |
 | program/contents | Everything that a value of a type owns, each type once | What the answer is for |
+| program/bonds | The nodes of the thread graph that no closed body has: definitions of generic functions, the demands of templates and those of type arguments | What a body does |
 | program/reliances | Whether the types that can live across a suspension are sendable. Asked while bodies are read, because the answer costs work. | What a method does |
 
 `signatures/threads` derives `Sendable` and `Shareable` of a type and `signatures/external` checks a contract against its declaration. Both exist and stay.
@@ -28,9 +29,9 @@ This part covers `async`, `await`, `function*`, `yield`, the types of `tsonic/re
 
 | What is added | Where |
 | --- | --- |
-| an `await` goes to `awaited`, a call of the core operation `unsafe` to `acknowledged` | typing/spine |
-| `yield` goes to `yielded`, `using` to `guarded`; the result of an async body is the argument of its `Task`, the one of a generator is void | typing/check |
-| a member of a library type goes to `resourceMember`, `new` of one to `constructResource`; a chosen external operation goes through `permitted` | typing/callee, typing/calls |
+| an `await` goes to `AwaitSite`, a call of the core operation `unsafe` to `acknowledged` | typing/spine |
+| `yield` goes to `YieldSite`, `using` to `GuardSite`; the result of an async body is the argument of its `Task`, the one of a generator is void | typing/check |
+| a member of a library type goes to `ResourceUse.member`, `new` of one to `ResourceUse.construct`; a chosen external operation goes through `ExternalUse` | typing/callee, typing/calls |
 | the change of a `mut` input is that of the contract, at both ends of the call | typing/application, typing/spine |
 | `Payload` in each walk over places: what is known, narrowing, captures, coalescing, transfers | typing/paths, typing/places, typing/known, typing/captures, typing/coalesce, typing/transfers, typing/callables |
 | the variants of section 2 | typing/expressions, typing/statements |
@@ -161,7 +162,7 @@ A handler does not help, because the operation has run. A release runs the hooks
 
 `verify/threads` adds each body after it is verified: its own first reason and its calls. `solve` runs once at the end. It goes from the bodies with a reason of their own to their callers, breadth first and in the order of the source, so the reason that is reported is one with the fewest calls between.
 
-**Demands.** A demand is a site and a body. It comes from a type argument or a bound that relies on methods, or from a function that lives across a suspension. The type of a value that lives across a suspension makes one too, at the position of its SEND01. SEND01 is at the site, with the reason. For a function value the site is its declaration. If the type is open, each instance makes its own demand with its closed type. The demands of a body come from its typed rows after the body was accepted. So an overload that was not chosen, a round of a loop and a trial of an arrow leave none.
+**Demands.** A demand is a site and a body. It comes from a type argument or a bound that relies on methods, or from a function that lives across a suspension. The type of a value that lives across a suspension makes one too, at the position of its SEND01. SEND01 is at the site, with the reason. For a function value the site is its declaration. Signatures and bodies put the type arguments that they accept in one list, so each place in the source asks once, however many instances there are. A closed type is answered by its own methods. `A<N>` is accepted if the methods of `A<N>` have no reason, also if those of another `A` have one. An open type, and a method with type parameters of its own, is answered by the definition: a reason in its template, or behind a call that the template makes, is a finding, whether somebody uses the generic function or not. `program/bonds` adds these definitions to the graph of the closed program. They have no body there, only calls and reasons. The demands of a body come from its typed rows after the body was accepted. So an overload that was not chosen, a round of a loop and a trial of an arrow leave none.
 
     function send<T extends Sendable>(x: T): void {}
     send<Handle>(h);       // SEND01 at Handle, with the call of the external operation in its hook
@@ -202,7 +203,7 @@ A contract gives, for the operation: may fail, independent, reentrant, a conditi
 | change `None`, `Contents`, `Replace`, for each of the two ends | typing: facts of the place after the call and at the handler. verify: `replaces`, for either end |
 | kept | `verify/retention` |
 | independent | `verify/threads` |
-| condition | `permitted` |
+| condition | `ExternalUse.permitted` |
 | reentrant, called during the call | the row in `Program`. A function that is passed can be called in any case, so no check depends on it. |
 
 After `Contents`, what is known about the place itself stays and what is known about anything below it ends. After `Replace` both end. After `None` nothing changes, although the parameter is `mut`. Both columns start from the facts after the arguments and their moves. A change of a value that a test has narrowed leaves the tag around it.

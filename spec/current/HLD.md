@@ -250,6 +250,13 @@ Example of the intended style (lowering/coalesce.ts):
 - DROP03 for a hook that hands its receiver on is at the argument or the arrow that carries it, for example at `other` in `let other = reborrow(this); reset(other);`. If the hook can also fail, that is a finding of its own.
 - A hole in the receiver of a method call is at the receiver, without the name of the method. The place of an argument does not include the parentheses around it.
 - An access in a branch that never returns does not conflict with an argument that is already prepared, because the call is never made: `write(value, flag ? stop(value) : 0)`. The same holds for a call behind `true ||`.
+- The thread rule decides a closed type by its closed methods. If `A<T>` calls a method of `T` that is tied to its thread for one `T` and not for another, only the first `A` is refused. The previous compiler refused both. ([Concurrency](lld/09-concurrency.md))
+- Each type argument that relies on a method tied to its thread has its own SEND01. The previous compiler reported only the first of a program.
+- A value that has to be finished and lives across several points where a sequence can be closed has a finding at each of them, as in an async function. The previous compiler reported a generator once.
+- A task whose result has to be finished cannot be dropped: `load();` is FINISH02 if `load` is `async` and returns such a value. The previous compiler accepted it, and the result was lost.
+- A moving arrow that uses the payload of an owned `Shared` takes the `Shared`. The previous compiler tried to move the payload and reported ARROW02.
+- `await` of something that is not a task is SUSPEND02, also if the operand could not be moved. Each lock call at a wrong place has its own LOCK01.
+- A constructor that calls a method before all fields are set, as in `this.height = this.area()`, gets FIELD03 at `this.area`, the place that needs the whole object.
 - Any other difference in acceptance, code or position is a defect until it is listed here.
 
 ## 12. Order of work

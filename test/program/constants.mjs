@@ -121,4 +121,23 @@ export function checkConstants(client, check, accepted) {
         assert.deepEqual(result.diagnostics.map(d => [d.code, text.slice(d.site.start, d.site.end)]),
             [["CONST04", "comptime(uint32(1)/0)"]]);
     });
+
+    test("requests in ordinary functions retain no private helpers or runtime arguments", () => {
+        const program = accepted(check({ "entry.ts": `
+            function twice(n: int32): int32 { return n + n; }
+            function unused(): int32 { return comptime(twice(0)); }
+            export function run(n: int32): int32 {
+                const left = 20;
+                const right = left + 1;
+                return n + comptime(twice(right));
+            }
+        ` }));
+        assert.equal(client().instanceCount(program), 1);
+        assert.equal(client().moduleConstantCount(program), 0);
+        for (const [expression, code] of [["comptime(n)", "CONST03"], ["comptime(1/0)", "CONST04"]]) {
+            const text = `function unused(n: int32): int32 { return ${expression}; } export function run(): void {}`;
+            const result = check({ "entry.ts": text });
+            assert.deepEqual(result.diagnostics.map(d => [d.code, text.slice(d.site.start, d.site.end)]), [[code, expression]]);
+        }
+    });
 }

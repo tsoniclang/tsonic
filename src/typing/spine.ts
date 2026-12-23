@@ -5,7 +5,6 @@ import type { Reports } from "../diagnostics/reports.js";
 import { routeClosed } from "../flow/routes.js";
 import { CoreDeclaration } from "../names/core.js";
 import { spelling } from "../names/declaration.js";
-import { ModuleConstant } from "../syntax/declaration.js";
 import { ClassValue, Family, LocalValue, ParameterValue } from "../names/symbol.js";
 import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
@@ -167,9 +166,7 @@ class Spine {
                 this.acknowledge(context, rows, invocation, reports);
                 return;
             }
-            const scope = context.bindings.definition(context.declaration);
-            if (is<CoreDeclaration>(name) && name.isComptimeOperation() && context.arrow === null
-                && is<ModuleConstant>(syntax.production(scope))) {
+            if (is<CoreDeclaration>(name) && name.isComptimeOperation() && context.arrow === null) {
                 if (invocation.arity(syntax, callee, 1, reports)) {
                     this.push(new Require(invocation.node, name, rows.expressions.count()));
                     this.push(new Request(invocation.argument(syntax, 0), invocation.expected, invocation.checked));

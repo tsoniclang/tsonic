@@ -7,39 +7,42 @@ import { IdList } from "../base/id-list.js";
 import { chargeConformance } from "../diagnostics/dimensions.js";
 import { issueBOUND01 } from "../diagnostics/codes.js";
 import { kindNominal, kindVariable, kindVoid, kindWildcard } from "../types/domains.js";
-import { sendable, shareable, type TransferCapability } from "../names/standard.js";
-import { ThreadBounds, type ThreadUse } from "./threads.js";
+import { sendable, shareable, type ThreadCapability, type TransferCapability } from "../names/standard.js";
+import { ThreadBounds, ThreadClaim } from "./threads.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
-import { rowAt, rowCount, type List } from "../platform/list.js";
+import { appendRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type Environment } from "../types/environments.js";
 import type { Types } from "../types/formation.js";
 import { inputPosition } from "../types/requirements.js";
 import type { SignatureFormation } from "./annotations.js";
 
-class Actual implements ImplicitlyCopyable {
-    readonly parameter: Variable;
-    readonly type: TypeId;
+function permitsThread(bounds: ThreadBounds, bound: Variable, capability: ThreadCapability, input: ThreadInput,
+    claims: mut<List<ThreadClaim>>, reports: mut<Reports>): boolean {
+    if (!bounds.types.bounds.threadBound(bound.declaration, bound.position, capability)) return true;
+    const claim = new ThreadClaim(input.site, input.type, capability);
+    if (!bounds.supports(claim, reports)) return false;
+    appendRow(claims, claim);
+    return true;
+}
 
-    constructor(parameter: Variable, type: TypeId) {
-        this.parameter = parameter;
+export class ThreadInput implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly site: Span;
+
+    constructor(type: TypeId, site: Span) {
         this.type = type;
+        this.site = site;
     }
 }
 
-function permitsThread(bounds: ThreadBounds, input: Actual, uses: mut<List<ThreadUse>>,
-    reports: mut<Reports>, site: Span): boolean {
-    const parameter = input.parameter;
-    const actual = input.type;
-    const owner = parameter.declaration;
-    const slot = parameter.position;
-    const types: borrow<Types> = bounds.types;
-    if (types.bounds.threadBound(owner, slot, sendable)
-        && !bounds.supports(actual, sendable, uses, reports, site)) return false;
-    return !types.bounds.threadBound(owner, slot, shareable)
-        || bounds.supports(actual, shareable, uses, reports, site);
+// Whether the type can take the place of this type parameter. What follows from it is added to the claims.
+export function permitsThreads(bounds: ThreadBounds, parameter: Variable, input: ThreadInput, claims: mut<List<ThreadClaim>>,
+    reports: mut<Reports>): boolean {
+    return permitsThread(bounds, parameter, sendable, input, claims, reports)
+        && permitsThread(bounds, parameter, shareable, input, claims, reports);
 }
 
 export function permitsTransfer(types: Types, transfer: TransferCapability | null, actual: TypeId,
@@ -52,12 +55,12 @@ export function permitsTransfer(types: Types, transfer: TransferCapability | nul
 export class Applications {
     private readonly syntax: borrow<Syntax, syntax>;
     private readonly claims: borrow<Contracts, claims>;
-    private uses: mut<List<ThreadUse>, uses>;
+    private found: mut<List<ThreadClaim>, found>;
 
-    constructor(syntax: Syntax, claims: Contracts, uses: mut<List<ThreadUse>>) {
+    constructor(syntax: Syntax, claims: Contracts, found: mut<List<ThreadClaim>>) {
         this.syntax = syntax;
         this.claims = claims;
-        this.uses = uses;
+        this.found = found;
     }
 
     check(this: mut<Applications>, types: mut<Types>, formation: mut<SignatureFormation>, reports: mut<Reports>): boolean {
@@ -90,9 +93,9 @@ export class Applications {
                 if (types.kind(actual).same(kindWildcard)) continue;
                 if (types.kind(actual).same(kindVariable)) formation.substitutions.requirements().value(types, actual, inputPosition, reports, site);
                 const bounds = new ThreadBounds(syntax, types, formation.annotations);
-                const input = new Actual(new Variable(owner, slot), actual);
+                const input = new ThreadInput(actual, site);
                 if (types.kind(actual).same(kindVoid)
-                    || !permitsThread(bounds, input, this.uses, reports, site)
+                    || !permitsThreads(bounds, new Variable(owner, slot), input, this.found, reports)
                     || !permitsTransfer(types, transfer, actual, reports, site)) {
                     if (reports.stopped() || !reports.report(Finding.plain(issueBOUND01, site, syntax.span(binder)))) return false;
                     continue;

@@ -51,6 +51,12 @@ export class Values {
         this.published = new PairIndex();
     }
 
+    value(position: uint32): ConstantId {
+        const id = this.ready.lookup(position, 0);
+        if (id === null) throw new Error("Missing private answer");
+        return new Id<Constant>(id);
+    }
+
     hide(this: mut<Values>, first: uint32, end: uint32): void {
         this.hidden.insert(first, 0, end);
     }
