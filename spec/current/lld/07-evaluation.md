@@ -406,7 +406,7 @@ const y: uint32 = false ? 3 : out;     // with width<y>() CONST02
 
 **Giving up.** A step is *useful* if its result only improves the check: the values for tests, and the initializers that a request may read. When a step needs a source that is being checked, the innermost useful step above that source is given up, with everything that was begun for it. If every step in between is necessary, this is a cycle: CONST01 if each asks for a type, otherwise CONST02. Findings of a question that is only useful are dropped, and the ordinary request reports them.
 
-**Answers that are not scalar.** An object, an array, a text or an absent value of a `comptime` operand in a function becomes a constant of the program, like the value of a module constant. The operand then reads this constant. The type of the operand has to be implicitly copyable, so each evaluation gives its own value. A scalar answer is written into the code.
+**Answers that are not scalar.** An object, an array, a text or an absent value of a `comptime` operand in a function becomes a constant of the program, like the value of a module constant. The operand then reads this constant. If a path begins at the operand, as in `comptime(new P(3)).n`, a temporary holds a loan of the constant, and the path begins there. The type of the operand has to be implicitly copyable, so each evaluation gives its own value. A scalar answer is written into the code.
 
 **Bounds in functions that run.** Before the machine runs a function that is not generic, the shift widths and indexes in it are checked with the answers at hand. A finding there, for example NUM04, ends the evaluation without a finding for the constant.
 
