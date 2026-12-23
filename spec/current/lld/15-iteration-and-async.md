@@ -86,7 +86,7 @@ The scope of the item is that of one round. The source, the count and the index 
 5. **Nobody sees the inner source.** The names of the six functions and the key of the module stand in no message and in nothing that a program or a caller of the compiler can ask for. A finding never points into this source. It points to the claim or to the call in the program.
 6. **It is the only one.** There is no list of inner sources, no option, and no way for a target or a library to add one.
 
-It is no prelude ([part 13, section 6](13-modules.md)). The alternative is a kind `Indexed` without a declaration. It needs a second case in conformance, in the search for witnesses, in slots, in deliveries and in the text of a type, and each backend has to make the methods of the three kinds itself.
+No program sees it ([part 13, section 6](13-modules.md)). The alternative is a kind `Indexed` without a declaration. It needs a second case in conformance, in the search for witnesses, in slots, in deliveries and in the text of a type, and each backend has to make the methods of the three kinds itself.
 
 ### How `Indexed` is built
 

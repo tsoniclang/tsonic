@@ -38,6 +38,18 @@ test("a held place breaks if it is replaced, moved or ended as a whole", () => {
     assert.deepEqual(check(named), ["LOAN02 6 s2"]);
 });
 
+test("a pin reads the way to its place, also if nothing comes to the place later", () => {
+    // const m: mut<P> = s; s = new P(); m.0 = fail();
+    const body = (between, from, inside = []) => ({ slots: [local(pair), loan(pair, "mut"), local(pair, "mut"), temporary(pair), loan(pair, "read"), temporary(int)],
+        operations: [call(0, [], 0), lend(1, 0, "mut"), write(2, 1), ...between, { kind: "pin", to: 4, from }, ...inside, set(5), { kind: "throw", error: 5 }] });
+    const again = [call(0, [], 3), write(0, 3)];
+    assert.deepEqual(check(body([], [2, "*"])), []);
+    assert.deepEqual(check(body(again, [2, "*"])), ["LOAN02 5 s2"]);
+    // The older loan of the whole ends, one for reading does not.
+    assert.deepEqual(check(body([], [0], [lend(1, [2, "*"], "mut"), call(0, [1])])), ["LOAN02 4 s2"]);
+    assert.deepEqual(check(body([], [0], [])), []);
+});
+
 test("a broken loan that nobody uses is no finding", () => {
     const body = { slots: [local(int), loan(int, "mut"), loan(int, "mut")], operations: [set(0), lend(1, 0, "mut"), set(0), lend(2, 0, "mut"), call(0, [2])] };
     assert.deepEqual(check(body), []);

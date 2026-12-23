@@ -200,16 +200,15 @@ This is the common mechanism, and it is in the compiler. No target has to know a
 | abilities | `Movable`, `Copyable`, `ImplicitlyCopyable`, `Sendable`, `Shareable` | |
 | errors, async | `Error`, `Task`, `Sequence` | `AsyncSequence` |
 | sharing, threads | `Shared`, `Weak`, `Atomic`, `Mutex` | |
-| arrays | `Index<N>`, until now `Fin<N>` | `Slice`, `Indexed` |
+| arrays | `Index<N>` | `Slice`, `Indexed` |
 | text | | `Position` |
 | maps | | `Map`, `Set` |
 | libraries | | `Unknown` |
 
 - **What belongs here:** what a feature of the language needs, and the basic types that must have the full speed of the platform. Nothing else. `Map` and `Set` are here for the second reason.
-- **There is no module for them.** `tsonic/core`, `tsonic/collections` and `tsonic/resources` are removed, and so is the option `prelude`. **Reason:** nobody should have to import a part of the language, and a second way to the same names has no use. The inner source for `Indexed` ([part 15](15-iteration-and-async.md)) is no prelude: no program, target or library can name, import, choose or replace it, and it adds no name that the list above does not have.
+- **There is no module for them, and no option that chooses them.** **Reason:** nobody should have to import a part of the language, and a second way to the same names has no use. The inner source for `Indexed` ([part 15](15-iteration-and-async.md)) is not one either: no program, target or library can name, import, choose or replace it, and it adds no name that the list above does not have.
 - They have a low rank: a name that the file declares or imports comes first, so a class of a program can be called `Task`. A module can pass a name of the language on, also with another name: `export { Task as LanguageTask, move }`. It stays the same declaration, for types and for values. A file that needs both names imports it from there.
 - Syntax leads to the roles of the language directly, and a written name goes the ordinary way. In a file with a class `int32`, the brackets in `int32[3]` still make an array, and its elements are the class of the file. A message says "built-in `Task`" where a file has its own.
-- `FixedArray` is removed ([part 17](17-arrays.md)).
 
 An import without an owner is LINK07 with the reason, for example "no installed library has `node:fs`, and .NET does not know it".
 
@@ -355,27 +354,11 @@ Also decided on 2026-12-23: the three steps of section 6 are the common mechanis
 
 Applications can have files for one target, libraries cannot (P6).
 
-## 11. Changes to the specification
+## 11. The first build
 
-- LANGUAGE, prelude and compiler vocabulary: always there, no module, no option; ambient modules; the new names.
-- LANGUAGE, project and names, 2 and 3: both endings, library names, `import * as`, the collecting stage. The sentence "no host-loader fallback or filesystem search" stays.
-- Handbook: modules, external functions, targets, restrictions.
+The compiler 0.2.0 that is released builds the first generation, and it does not know the new form. So the source of the frontend and of the backend keeps to what both compilers read, until the next release takes the place of 0.2.0:
 
-## 12. Order of work for parts 13 to 16
-
-Each step ends with its tests and stays inside the one PR of each repository.
-
-1. The platform modules of the frontend in one list. The first generation of the compiler keeps its input.
-2. Imports, `tsonic.json`, files of a target, ids, collecting, the one contract. All on invented libraries and an invented target.
-3. The names of the language without modules, `int32[3]` instead of `FixedArray`, `Index`, `error.message`, the corrections for generic code.
-4. Lists, `for…of` and the step of a sequence, slices for reading, text, maps and sets.
-5. Handles, copies, closed type arguments, `Unknown`, the reader for npm with real calls of Node, our libraries `node:` and `js:` for JavaScript, ambient modules, and with these the command line in Tsonic.
-6. Slices that can change, `split`, functions as inputs of a library, async methods and arrows, async generators, asynchronous functions of a library.
-7. Tsumo, the compiler built by itself, documentation, website, preparation of the release.
-
-**First build.** The compiler 0.2.0 that is released builds the first generation, and it does not know the new form. So the source of the frontend and of the backend keeps to what both compilers read, until the next release takes the place of 0.2.0:
-
-1. The source takes the names of the language from `platform/core` and never from a module of the language. The 94 files of the backend that import `tsonic/core` today change to this.
-2. For 0.2.0, `platform/core` is the form of today, byte for byte, with its contracts. For the new compiler it is a module that passes the names on. Both come from one list. There is no rule for it in the compiler.
+1. The source takes the names of the language from `platform/core` and never from a module of the language.
+2. For 0.2.0, `platform/core` passes on the modules that 0.2.0 has for them. For the new compiler it is a module that passes the names on. Both come from one list. There is no rule for it in the compiler.
 3. What 0.2.0 does not compile can use everything at once: the command line, our libraries, the reader for npm and Tsumo.
 4. The old compiler builds the frontend and the backend without the command line. These build the command line. The result builds everything again, and the last two results must be equal. No step needs a part that is built later. This is done at every checkpoint, not only at the end.

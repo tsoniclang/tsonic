@@ -1,6 +1,5 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { PairIndex } from "../base/pair-index.js";
 import { TextIndex } from "../base/text-index.js";
 import { Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
@@ -39,7 +38,6 @@ export class Storage {
     // The names of shared fields.
     private names: TextIndex;
     // By the number of a split and a position.
-    private halved: PairIndex;
 
     constructor(body: Body, evidence: Evidence) {
         this.body = body;
@@ -55,7 +53,6 @@ export class Storage {
         this.listed = new Uint32Vector(0xffff_ffff);
         this.slots = zeros(body.rows.slots.count());
         this.names = new TextIndex(0xffff_fff0);
-        this.halved = new PairIndex();
         for (let position: uint32 = 0; position < body.rows.slots.count(); position += 1) {
             const slot: Slot = body.rows.slots.at(new Id<Slot>(position));
             this.plain.append(slot.content.owned() && evidence.loanCount(slot.type) === 0 ? 1 : 0);
@@ -157,51 +154,9 @@ export class Storage {
     // One of the two parts that a split makes of the elements in the region. Their loans are those of the whole.
     half(this: mut<Storage>, region: RegionId, split: uint32, second: boolean): RegionId {
         const holder = this.inside(region, true);
-        const root = this.regions.at(region).root;
-        let next: uint32 = 0;
-        let known = this.divided(split, next);
-        while (known !== null && known !== root) {
-            next += 1;
-            known = this.divided(split, next);
-        }
-        this.halved.insert(split, next, root);
         const half = this.regions.half(region, split, second);
         const type = this.typeOf(region);
         return this.keep(half, type, holder);
-    }
-
-    // The roots of everything that the split has divided, one after the other. Null behind the last one.
-    divided(split: uint32, position: uint32): uint32 | null { return this.halved.lookup(split, position); }
-
-    // The place without the steps to the halves that this split has made.
-    widened(this: mut<Storage>, region: RegionId, split: uint32): RegionId {
-        let path = new IdList<Region>();
-        let at: RegionId | null = region;
-        let known: uint32 = 0;
-        while (at !== null) {
-            path.append(at);
-            if (this.regions.halved(at, split)) known = path.count();
-            at = this.regions.at(at).parent;
-        }
-        if (known === 0) return region;
-        let result = path.at(known);
-        for (let position = known - 1; position > 0; position -= 1) {
-            const step = path.at(position - 1);
-            if (!this.regions.halved(step, split)) result = this.moved(result, step);
-        }
-        return result;
-    }
-
-    // The place that the last step of the other one leads to from here.
-    private moved(this: mut<Storage>, region: RegionId, other: RegionId): RegionId {
-        const holder = this.inside(region, true);
-        const type = this.typeOf(other);
-        const lent = this.lent.at(other.position);
-        const next = this.regions.again(region, other);
-        this.keep(next, type, holder);
-        if (lent === 0) return next;
-        const target = this.typeAt(lent - 1);
-        return this.refer(next, target);
     }
 
     // What the caller has put into the cell. An array or a union can have loans of several types, so the fields of what

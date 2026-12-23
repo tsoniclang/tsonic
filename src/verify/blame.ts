@@ -3,7 +3,7 @@ import { Uint32Vector } from "../base/uint32-vector.js";
 import { type Edge, wayCompleted } from "../core/edge.js";
 import type { OperationId } from "../core/operation.js";
 import type { SlotId, Slot } from "../core/slot.js";
-import { Write } from "../core/transfer.js";
+import { Pin, Write } from "../core/transfer.js";
 import { suspends } from "../core/walk.js";
 import { issueACCESS03, issueLOAN02, issueSUSPEND03 } from "../diagnostics/codes.js";
 import type { DiagnosticCode } from "../diagnostics/detail.js";
@@ -19,10 +19,10 @@ export function spanOf(ledger: Ledger, operation: OperationId): Span {
     return ledger.evidence.place(ledger.body.rows.operations.at(operation).origin);
 }
 
-// The operation that needs a broken loan. An assignment is one as a whole. After a suspension the place counts.
+// The operation that needs a broken loan. An assignment is one as a whole, also when its destination is held. After a suspension the place counts.
 function usedAt(ledger: Ledger, operation: OperationId, code: DiagnosticCode): Span {
     const row = ledger.body.rows.operations.at(operation);
-    return is<Write>(row.operation) && code.name === issueLOAN02.name ? ledger.evidence.span(row.origin) : ledger.evidence.place(row.origin);
+    return is<Write | Pin>(row.operation) && code.name === issueLOAN02.name ? ledger.evidence.span(row.origin) : ledger.evidence.place(row.origin);
 }
 
 function named(ledger: Ledger, slot: SlotId): boolean { return ledger.body.rows.slots.at(slot).name !== null; }
@@ -109,7 +109,7 @@ export class Blame {
         const cell = cells.at(0);
         const window = new Window(ledger.scopes.filler(pin), operation);
         if (!this.search.alone(ledger, held, this.endings, cell, window)) return;
-        const related = filledAt(ledger, pin, spanOf(ledger, operation));
+        const related = spanOf(ledger, ledger.scopes.filler(pin) ?? operation);
         this.overlapping(ledger, held, cell, cell, related);
     }
 
@@ -120,7 +120,7 @@ export class Blame {
         const breaks = ledger.supports.at(support).breaks;
         for (let position: uint32 = 0; position < ledger.supports.operations.count(breaks); position += 1) {
             const by = ledger.supports.operations.at(breaks, position);
-            const maker = ledger.maker(cause, by) ?? ledger.maker(cell, by);
+            const maker = ledger.makers.maker(cause, by) ?? ledger.makers.maker(cell, by);
             const source = maker === null ? related : ledger.evidence.filled(ledger.body.rows.operations.at(maker).origin);
             this.add(new Misuse(codeOf(ledger, by, issueACCESS03), spanOf(ledger, by), source));
         }

@@ -15,9 +15,9 @@ function compare(guarded, splitting = false, most = splitting ? 200 : 4000) {
         const found = findings(answered(body));
         let real, ruled;
         try {
-            real = lendings(body, false, most);
-            // The rule for a split refuses more than the runs alone.
-            ruled = splitting ? lendings(body, true, most) : real;
+            real = lendings(body, most);
+            // The rule for a pin refuses more than the runs alone.
+            ruled = lendings(body, most, true);
         } catch (error) {
             if (!(error instanceof TooManyPaths)) throw new Error("seed " + seed, { cause: error });
             counts.skipped += 1;

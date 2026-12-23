@@ -7,17 +7,16 @@ import { costTable, counts, growthTable, stageTable } from "./report.mjs";
 import { shapeNames, shapeSize } from "./shapes.mjs";
 import { results } from "./workers.mjs";
 
-const usage = `Usage: node test/projects/run.mjs compare [--tsumo FOLDER] [--list] RELEASED CURRENT [NAME ...]
-       node test/projects/run.mjs time [--tsumo FOLDER] CURRENT [NAME ...]
+const usage = `Usage: node test/projects/run.mjs compare [--list] RELEASED CURRENT [NAME ...]
+       node test/projects/run.mjs time CURRENT [NAME ...]
        node test/projects/run.mjs scale CURRENT [SHAPE ...]`;
 const large = 100_000;
 
 function parse([mode, ...words]) {
-    const options = { mode, tsumo: null, list: false, words: [] };
+    const options = { mode, list: false, words: [] };
     while (words.length > 0) {
         const word = words.shift();
-        if (word === "--tsumo" && words.length > 0) options.tsumo = resolve(words.shift());
-        else if (word === "--list") options.list = true;
+        if (word === "--list") options.list = true;
         else if (word.startsWith("--")) throw new Error(usage);
         else options.words.push(word);
     }
@@ -25,7 +24,7 @@ function parse([mode, ...words]) {
     return options;
 }
 
-const { mode, tsumo, list, words } = parse(process.argv.slice(2));
+const { mode, list, words } = parse(process.argv.slice(2));
 await mkdir(".temp", { recursive: true });
 const work = await mkdtemp(resolve(".temp/projects-"));
 
@@ -50,7 +49,7 @@ async function sized(options, names) {
 }
 
 async function compare([old, present, ...names]) {
-    const options = { backend: resolve(present), tsumo, groups: names.map(name => name.split("/")[0]) };
+    const options = { backend: resolve(present), groups: names.map(name => name.split("/")[0]) };
     const projects = await sized(options, names);
     const [was, is] = await Promise.all([compiled("released", old, projects, options), compiled("current", present, projects, options)]);
     const judged = projects.map(({ name, observe }) => {
@@ -74,7 +73,7 @@ async function largest(folder, options) {
 }
 
 async function time([folder, ...names]) {
-    const options = { backend: resolve(folder), tsumo, groups: names.map(name => name.split("/")[0]) };
+    const options = { backend: resolve(folder), groups: names.map(name => name.split("/")[0]) };
     const selected = names.length === 0 ? await largest(folder, options) : (await sized(options, names)).map(row => row.name);
     const rows = [];
     for (const [i, name] of selected.entries()) {
@@ -91,7 +90,7 @@ async function scale([folder, ...names]) {
     const series = [];
     for (const name of names.length === 0 ? shapeNames : names) {
         const sizes = [1, 2, 4, 8].map(factor => "shapes/" + name + "/" + shapeSize(name) * factor);
-        const found = await results({ kind: "current", folder: resolve(folder), options: { backend: resolve(folder), tsumo: null }, repeat: 3, stages: true, runs: false,
+        const found = await results({ kind: "current", folder: resolve(folder), options: { backend: resolve(folder) }, repeat: 3, stages: true, runs: false,
             work: join(work, name) }, sizes);
         series.push({ name: name + " " + shapeSize(name), results: sizes.map(size => found.get(size)) });
     }

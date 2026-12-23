@@ -104,7 +104,7 @@ A `StaticConstant(type, term)` belongs only to a template. The type is the domai
 | `Copy` | result, place, written | an independent value, or one more owner of a `Shared`; the closed type decides. `written` tells `copy(x)` from an implicit copy, because the two have different requirements. | |
 | `Borrow` | result, place, access, view | a loan of the place. `view` is the type that the checker has for the place here. It has only some arms of the stored type if a test has excluded the others, and is the stored type otherwise and in every loan for change. Only verify reads it. A target ignores it. | |
 | `Write` | place, value: Taken | stores; verify says what happens to a previous value | |
-| `Pin` | result: Slot, place | holds the place until the `Unpin`. Nothing may change, move or end the place or something around it. A read and a change inside are allowed. It is no access, and a target does nothing for it. | |
+| `Pin` | result: Slot, place | reads the place without what is inside, and holds it until the `Unpin`. Nothing may change, move or end the place or something around it. A read and a change inside are allowed. The read ends every older loan for change of the place or of something around it ([part 3](03-ownership.md#accesses)). A target does nothing for it. | |
 | `Unpin` | pin: Slot | takes the pin. A target does nothing for it. | |
 | `Arithmetic` | result, operator, domain, policy, left, right, fails | two operands of one domain. The right operand of a shift has its own domain. | if `fails` |
 | `Unary` | result, operator, domain, policy, operand, fails | | if `fails` |
@@ -142,7 +142,7 @@ An owned input gives an owned result. A read loan gives a read loan. The backing
 
 A compound assignment uses a `Borrow` for change. Evaluate each index into a slot once before borrowing. Only places with a `TargetStep` name this loan temporary. No operation takes it. While the loan lives, no other access can change the place or the path to it. A target needs no storage for this loan. It reads and writes the original place directly.
 
-**Held places.** The language resolves the destination of an assignment before the right side, and an array before its index. A target can look for the place at the end, because the verifier shows with a pin that it is still the same one. `s.red = value` is
+**Held places.** The language resolves the destination of an assignment before the right side, and an array before its index. A target can look for the place at the beginning or at the end, because the verifier shows with a pin that it is the same one: no operation between the two can change it, also no call through a loan that was made before. `s.red = value` is
 
     pin = Pin(s); value; Unpin(pin); Write(s.red, value)
 
@@ -299,7 +299,7 @@ Read only. All lists have a stable order that depends only on the sources. The n
 | `instances()`, `instance(id)` | `Instance { module, name, application, form, signature, body }`. `application` has the closed type of the class that a method or a constructor belongs to, and the closed type arguments of the function itself. The form has two answers that do not depend on each other: `waits`, whether the body can wait for a task, and `yields`, whether it gives a sequence. An async generator has both. |
 | `closure(id)` | signature, form and body of an arrow. The form is that of an instance. |
 | `delivery(id)` | class type, interface type, and one instance for each slot of the interface |
-| `externals()`, `external(id)` | module, name, `application`, signature and rules. There is one row for each application of an operation: `application` is that of an instance, so it has the closed type arguments and the closed class of a member, and the signature and the rules are closed as well. Several rows can have the same id in their rules, which is the one by which a target links the function. Whether it writes one body for them or several is its own choice. The receiver is the first input, and a constructor has its class as result. A call through a function value that is known names the row, too *(through an interface not built)*. The rules have the id, the effects of the operation, and those of each input. |
+| `externals()`, `external(id)` | module, name, `application`, signature and rules. There is one row for each application of an operation: `application` is that of an instance, so it has the closed type arguments and the closed class of a member, and the signature and the rules are closed as well. Several rows can have the same id in their rules, which is the one by which a target links the function. Whether it writes one body for them or several is its own choice. The receiver is the first input, and a constructor has its class as result. A call through a function value that is known names the row, too. A call through an interface always leads to a function of the program, because a class of a library fulfils no interface. The rules have the id, the effects of the operation, and those of each input. |
 | `entries()` | exported name, module and instance, for each root |
 | `main()` | instance of the program, or null for a library |
 | `site(origin)` | package, module path, start and end in the source |
@@ -409,21 +409,11 @@ Both answers ignore the order of the operations. A variable that gets two loans 
 
 **Text for people.** `textOfInstance` gives `combine<int32, Point>` or `Box<string>.get`, and `textOfType` the text of a type. An argument that is a type constructor has the name with which it is declared: `probe<Box, boolean, 3>`, or `Fixed` for an alias that fixes some of the arguments. `ProgramRows` keeps the name of every class, interface and alias that a closed type names, also if nothing has a value of it. A text has at most 64 types and then `…`. It identifies nothing: two classes of different modules can have the same text.
 
-### Answers that several backends need and that are not built
+### Answers that the next backends need
 
-The designs of the targets .NET and Mojo ask the questions below. An answer that would be the same in every backend is given once, here. What depends on a platform, such as a size or a form, stays in the backend.
+The designs of the targets .NET and Mojo ask the questions below. None of the answers is built, because JavaScript needs none. An answer that would be the same in every backend is given once, here. What depends on a platform, such as a size or a form, stays in the backend.
 
-**For the operations of parts 17 and 18**, built together with them:
-
-| Operation | Meaning |
-| --- | --- |
-| `Join { result, parts }` | one text from several parts. A chain of `+` between texts is one `Join`, and so is a template. A part is a text, a number or a truth value that was computed before, and it is not made into a text first. So the order of evaluation does not change, and a target can measure all parts before it copies. |
-| `Find { result, map, key, fails }` | one search in a map or a set. `map` is a place and `key` an operand, so a text is not copied for a search. The result is a slot of the type `Entry`, a number that has a meaning only in the backend: it says which entry was found, or none. A test of it is `has`, and a step of a place leads from it to the key or the value. With `fails` the operation fails if there is none, which is `m[k]`. |
-| a call for each function of a list, a slice, a text, a map or a set | a constant with its closed type, never a name that a backend has to know. `fails` answers for this use. The slot of an element says whether it is moved, copied or lent. Every one that is built is in a table with its inputs, its result and its errors: [lists and slices](17-arrays.md#9-what-a-backend-does-for-these-types), [texts](18-text-and-maps.md#6-what-a-backend-does-for-texts), [maps and sets](18-text-and-maps.md#7-what-a-backend-does-for-maps-and-sets). |
-
-`split` and the entry of a map give two results in two slots. There is no object for the pair.
-
-**Of `Program`**, each built before the first part of a backend that needs it. A backend does not wait with what depends on none of them, such as its tree, its printer and its runtime. It never makes an answer of its own meanwhile.
+Each one is built before the first part of a backend that needs it. A backend does not wait with what depends on none of them, such as its tree, its printer and its runtime. It never makes an answer of its own meanwhile.
 
 | Question | Answer |
 | --- | --- |

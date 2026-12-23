@@ -23,7 +23,7 @@ function link(api, program, options, providers) {
     }
 }
 
-// `api` has the functions of the compiler, and `publish` writes an output into a new folder.
+// `api` has the functions of the compiler, and `publish` writes an output into a new folder. A backend has it in `scripts/project.mjs`.
 export function adapted(api, publish) {
     return {
         prepare: project => build(api, project),
@@ -42,7 +42,7 @@ export function adapted(api, publish) {
 }
 
 export async function current(folder) {
-    const load = name => import(pathToFileURL(join(resolve(folder), "dist", name)));
-    const [api, { publish }] = await Promise.all([load("index.js"), load("publish.js")]);
-    return adapted(api, publish);
+    const at = name => join(resolve(folder), name), load = name => import(pathToFileURL(at(name)));
+    const [api, { write }] = await Promise.all([load("dist/index.js"), load("scripts/project.mjs")]);
+    return adapted(api, (path, output) => write(path, output, { runtime: at("dist/runtime") }));
 }

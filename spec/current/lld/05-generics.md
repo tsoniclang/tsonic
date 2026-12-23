@@ -107,7 +107,7 @@ An immutable scalar initializer supplies its known value on paths where the loca
 
 ### Arrows that leave out inputs
 
-*(Approved by Jeswin on 2026-12-23 and agreed with Codex, not built yet.)* An arrow in the place of a function type may write fewer inputs than the type has. The inputs that it leaves out are the last ones.
+*(Approved by Jeswin on 2026-12-23 and agreed with Codex. Not built: today such an arrow is ARROW01.)* An arrow in the place of a function type may write fewer inputs than the type has. The inputs that it leaves out are the last ones.
 
 ```ts
 // map<U>(call: (item: T, index: uint32, list: T[]) => U): U[]
@@ -380,6 +380,8 @@ Collect the origin promises of the projected signature with its receiver at inpu
 - Operator on either side, repeated dimensions, a shared candidate and a compound place evaluated once. Check BODY02 on the result.
 - Independent writes, refreshed facts, exiting paths, two dependent calls and a nonreturning choice. Assert all LOOP02 sites in order.
 - The answers of an instance against typing: each program of the group once with a type parameter and once with the closed types written out. Compare the members at each test, the answers, the edges that run, and the results. They are equal, except in the programs with a way of a value that is listed above: these are marked, and run with each member to show that nothing takes the edge that is left out. Changes by a call with a loan, a captured place, a sequence, a hook, a wait, a slot in the next round and a new value after a move.
+- An instance and the release of an open type (`failure/open-releases`): every kind of operation in a handler that only such an error reaches, and the error through calls in both orders, over several functions, in a circle, through a bound, an interface value, an arrow and a task. Each runs with elements whose release throws and with numbers. `generics/instance-reads` has what the verification of an instance finds because nothing was left out before it.
+- The same by results: a backend runs each generic function of the cases with chosen types, one of which has a release that throws, and the same function with these types written into its body. The comparison of the answers alone is not enough: it does not run anything, and none of its programs has a release that fails.
 - Repeated and recursive instances, distinct owners, an unused invalid template, an expanding family at the limit, collapsed arms, newly known INDEX01, NUM04 and FIELD04 (an operation that the closed type does not have), CALL02 for a wrong length, ORIGIN02 and FINISH02.
 - The closed program, and emitted JavaScript for distinct specializations, a constrained call, an interface loan and an owned receiver: results, effects, hooks and order.
 

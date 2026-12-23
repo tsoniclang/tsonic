@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Iteration](15-iteration-and-async.md) · [Descriptions](14-descriptions.md) · [Ownership](../OWNERSHIP.md)
 
-State: agreed with Codex and approved by Jeswin on 2026-12-23. Built: `T[N]` with its literal, `Index`, lists and slices. `split` is not built yet. A name or an operation that the text calls proposed can still change, in the design first.
+State: agreed with Codex and approved by Jeswin on 2026-12-23. Built.
 
 ## 1. Three forms
 
@@ -24,8 +24,7 @@ State: agreed with Codex and approved by Jeswin on 2026-12-23. Built: `T[N]` wit
 - `new uint8[4096]()` needs an element that has a start: numbers, `boolean`, a type with `null`, and arrays of these. Other elements are given one by one. The name before the bracket is a type. With 0 elements every type is allowed.
 - `N` in `int32[N]` can be a static parameter.
 - `const` covers the contents, so a list that changes is a `let`.
-- `FixedArray` is removed. There is no second way to write it. **Reason:** the size in brackets is short, known from C, and TypeScript's parser accepts it.
-- `Fin<N>` is now called `Index<N>`, because that says what it is.
+- There is no second way to write a fixed array. **Reason:** the size in brackets is short, known from C, and TypeScript's parser accepts it.
 
 **The elements of a literal.** If the place asks for an array, its element type is the type of every element, and the number has to be the same. A place that asks for a union asks for the array in it, if there is exactly one. If the place asks for nothing, the first element that is more than a bare number gives the type of all. `[1, 2]` is `int32[2]` and `[1, 2.5]` is `float64[2]`. The compiler does not look for a type that all elements would fit: `[1, null]` needs a type. The elements are evaluated from left to right. Each one gives its value away as in an assignment, so an owner needs `move`.
 
@@ -176,7 +175,7 @@ Agreed with Codex on 2026-12-23. Section 2 says what `split` means. No type stan
 - A type after the pattern is the type of each half. Without it both read, as with `slice`. **Reason:** the place says today whether a part can change, and a pattern has no other place for it. A `let` that means "can be changed" would be a second rule. This is the only place where a type after a pattern does not describe the whole right side. A source that can only be read gives no halves that change (ACCESS01), as for a part.
 - `split(at)` stands only there: in a `const` or a `let` of a function, also in parentheses. Anywhere else, also as an argument, in an assignment by pattern and in a constant of a module, it is PATTERN04, whose text proposes the two names. A `let` with `mut<…>` means what it means for a part: a loan never stands for another place later.
 - It takes an array, a list or a slice. The source and `at` are evaluated once. `at` may be the count, so a half can be empty, also both. It fails like `a[i]` if `at` is greater, and then there is no half.
-- While `at` is evaluated, the source is held and not lent: `data.split(data.count / 2)` can read it, also for halves that change. As for an index, `at` cannot replace or move the source or change its number of elements (ACCESS03), but it can change an element. A source that is a loan already, from a call or a `slice`, is lent from there on. The two loans begin when the operation has succeeded.
+- While `at` is evaluated, the source is held and not lent: `data.split(data.count / 2)` can read it, also for halves that change. As for an index, `at` cannot replace or move the source or change its number of elements (ACCESS03, or LOAN02 through an arrow or an object that has a loan of the source already), but it can change an element. A source that is a loan already, from a call or a `slice`, is lent from there on. The two loans begin when the operation has succeeded.
 - Both halves are loans with the origin of `data`, also if `data` is itself a slice that a call returned. They end before what `data` refers to ends, and none can be used after an `await` or a `yield`. While a half that can be changed lives, `data` cannot be used at all, not even to read `data.count`. While a half that reads lives, `data` can be read and not changed. A half that was left out ends at once.
 - The text method `split` stays. It gives a `string[]`, for which the ordinary pattern holds. The type of `data` decides.
 
@@ -194,7 +193,8 @@ Agreed with Codex on 2026-12-23. Section 2 says what `split` means. No type stan
 - An element of a half has an index that is not known in the source, as in every part that the body has made.
 - A second split of a half gives halves below that half. They are apart from each other and from the other half. Two splits of the same source are not apart, whatever their numbers are.
 - If the source can be one of several parts of one whole, for example after an `if` that has split it, the halves lie in the smallest part that holds all of these. So the number of places does not grow with the number of ways.
-- **Again.** The two halves that a split has just made are always apart. When the same split runs again, as in the next round of a loop, it first widens what still refers to one of its earlier halves: that counts as the whole of that half from then on. This is so for a name, for a loan inside of an object, for something below a half, and for the source itself. Halves of other splits on the way, the access, the origin, the loans on the way and what is known about broken loans stay. Then the split finds the part in which the new pair lies, and then it makes the pair. So an earlier half overlaps both new ones, no half lies in one of the same split, and the loop needs no rule of its own. If the split fails, nothing is widened, because no half was made.
+- **Again.** The two halves that a split has just made are always apart. When the same split runs again, as in the next round of a loop, the loop needs no rule of its own. The source is then an older half, and its sister lies beside the new pair, or it is a new loan of the whole, and this ordinary `Borrow` ends the older halves that overlap it.
+- The verifier does not tell the rounds apart. So a half for change that an object has kept from an earlier round is refused in a few places where it lies beside the new ones.
 - A name of a loan never stands for another place, so a loop splits a new part in each round:
 
       for (let start: uint32 = 0; start + 4 < data.count; start += 4) {
@@ -208,6 +208,6 @@ Agreed with Codex on 2026-12-23. Section 2 says what `split` means. No type stan
 | typing/splits | finding the split behind a pattern, its two names and their type | patterns that take values |
 | lowering/splits | the pin, the loan, the `Split` and the names | |
 | core/split | the operation `Split` | |
-| verify/splits | the loans of the two halves, and what counts as their whole | loans in general, and what overlaps, which is in `flow/regions` |
+| verify/splits | the loans of the two halves, and the part of the source in which they lie | loans in general, and what overlaps, which is in `flow/regions` |
 
 **Proof:** for an array, a list and a slice: both halves changed in turn while both live, the source refused meanwhile, 0 and the count as the position, one that is too large, and a half that is split again. Also a source without elements, an index that throws, one that reads the count and one that changes the source, a half left out, a change in each half that the source shows afterwards, two splits of one source, the last use of a half and the source after it, a loop, a half that is returned from a slice and one that would leave a local, `await` with a live half, and each refused form.

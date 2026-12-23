@@ -56,6 +56,20 @@ export function example(): int32 {
 
 A record has no methods, implements no [interface](interfaces.md) and cannot be compared with `===`. Use a class if values need any of these, or if two types with the same fields must not be mixed up.
 
+## Names for the fields
+
+A pattern takes fields out of a record by their names. `...others` collects the rest in a new record.
+
+```ts run example() = 60
+export function example(): int32 {
+    const { name, ...others } = { name: "Mira", age: 55, floor: 5 };
+    if (name !== "Mira") return 0;
+    return others.age + others.floor;
+}
+```
+
+The rules are in [Several names from one value](variables.md#several-names-from-one-value).
+
 ## Asking for fields
 
 `is<T>` asks for one exact member of a union. `has<{ … }>` asks for every member that has at least these public fields with these types, whether it is a record or a class.

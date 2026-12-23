@@ -187,6 +187,19 @@ export class Omission {
     }
 }
 
+// Where the text for an id begins in a described module: a declaration, the type of an omitted input, or an import.
+class TextPart {
+    readonly module: ModuleKey;
+    readonly start: uint32;
+    readonly id: string;
+
+    constructor(module: ModuleKey, start: uint32, id: string) {
+        this.module = module;
+        this.start = start;
+        this.id = id;
+    }
+}
+
 export class Items {
     private ids: TextIndex;
     // For each id, twice the position of its item, or one more than twice the position of its omission.
@@ -202,6 +215,8 @@ export class Items {
     // The definition of each alias for an omitted input.
     private aliases: TextIndex;
     private definitions: Uint32Vector;
+    // In the order of the texts.
+    private parts: List<TextPart>;
 
     constructor() {
         this.ids = new TextIndex(0xffff_ffff);
@@ -214,6 +229,7 @@ export class Items {
         this.befores = new Uint32Vector(0xffff_ffff);
         this.aliases = new TextIndex(0xffff_ffff);
         this.definitions = new Uint32Vector(0xffff_ffff);
+        this.parts = createList<TextPart>();
     }
 
     count(): uint32 { return rowCount(this.rows); }
@@ -309,13 +325,16 @@ export class Items {
     // The next one after it with the same name in the same module.
     another(position: uint32): uint32 | null { return this.nearest(this.befores.at(position), this.omission(position).module); }
 
-    // The item of a described module whose declaration contains this place.
-    around(module: ModuleKey, place: uint32): uint32 | null {
-        let found: uint32 | null = null;
-        for (let position: uint32 = 0; position < this.count(); position += 1) {
-            const item = this.at(position);
-            const start = item.place.start;
-            if (start !== null && start <= place && item.module.compare(module) === 0) found = position;
+    begin(this: mut<Items>, module: ModuleKey, start: uint32, id: string): void {
+        appendRow(this.parts, new TextPart(module, start, id));
+    }
+
+    // The id for which the text at this place of a described module was written.
+    around(module: ModuleKey, place: uint32): string | null {
+        let found: string | null = null;
+        for (let position: uint32 = 0; position < rowCount(this.parts); position += 1) {
+            const part = rowAt(this.parts, position);
+            if (part.start <= place && part.module.compare(module) === 0) found = part.id;
         }
         return found;
     }

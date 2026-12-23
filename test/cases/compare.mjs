@@ -48,7 +48,7 @@ export function compare(project, content, outcome) {
     if (kind === "accepted") {
         return expected === true || same(expected, outcome.accepted) ? [] : ["exports " + show(expected) + " expected, " + show(outcome.accepted) + " found"];
     }
-    const names = kind === "invalid" ? ["code", "field", "instance", "module", "path"] : Object.keys(expected);
+    const names = kind === "invalid" ? ["code", "field", "instance", "module", "path", "item"] : Object.keys(expected);
     return names.filter(name => !same(expected[name] ?? null, outcome[kind][name] ?? null))
         .map(name => kind + " " + name + " " + show(expected[name] ?? null) + " expected, " + show(outcome[kind][name] ?? null) + " found");
 }
