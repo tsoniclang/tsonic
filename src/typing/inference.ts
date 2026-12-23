@@ -7,15 +7,16 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { typeParameters } from "../names/inputs.js";
 import type { DeclarationId } from "../names/declaration.js";
-import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import { kindCallable, kindUnion, hasElements, kindSlice } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
-import { Application, ClassType, InterfaceType, LibraryType, PassingMode, RecordType, Signature, type TypeId, type TypeList, type TypeRow,
-    Variable } from "../types/type-rows.js";
-import { parameterCount, written } from "./arrows.js";
+import { children } from "../types/substitution.js";
+import { Application, ClassType, InterfaceType, LibraryType, ownedPassing, ParameterList, PassingMode, RecordType, Signature, type TypeId,
+    type TypeList, type TypeRow, Variable } from "../types/type-rows.js";
+import { OpenBody, parameterCount, waits, writtenInputs, written } from "./arrows.js";
 import { Argument, type PartialCall } from "./callee.js";
 import type { Context } from "./context.js";
 import type { Selected } from "./targets.js";
@@ -51,8 +52,11 @@ class Slots {
     private readonly written: uint32;
     private rows: List<Slot>;
     filled: uint32;
+    // The evidence that the last equation contradicts.
+    clash: NodeId | null;
 
     constructor(declaration: DeclarationId, written: uint32) {
+        this.clash = null;
         this.declaration = declaration;
         this.written = written;
         this.rows = createList<Slot>();
@@ -79,10 +83,47 @@ class Slots {
         return shape.position < this.written ? null : shape.position;
     }
 
+    // Whether the type mentions a parameter that has no type yet.
+    waits(types: Types, pattern: TypeId, site: Span, reports: mut<Reports>): boolean {
+        let pending = new IdList<TypeRow>();
+        let seen = new PairIndex();
+        pending.append(pattern);
+        while (pending.count() !== 0) {
+            const type = pending.pop();
+            if (!types.open(type) || seen.insert(type.position, 0, 0) !== null) continue;
+            if (!reports.admitWork(chargeCandidate, 1, site)) return false;
+            const position = this.variable(types, type);
+            if (position !== null) {
+                if (this.at(position).site === null) return true;
+                continue;
+            }
+            const shape = types.at(type).shape;
+            const parts = children(shape);
+            if (parts === null) continue;
+            for (let i: uint32 = 0; i < parts.count; i += 1) pending.append(types.argument(parts, i));
+            if (is<Signature>(shape)) pending.append(shape.result);
+            else if (is<Application>(shape)) pending.append(shape.head);
+        }
+        return false;
+    }
+
+    // The types so far. A parameter without one stands for itself, and so does one that is written, because no pattern has it.
+    actuals(types: mut<Types>): TypeList {
+        let result = new IdList<TypeRow>();
+        for (let i: uint32 = 0; i < this.count(); i += 1) {
+            result.append(i < this.written ? types.parameter(this.declaration, i) : this.at(i).type);
+        }
+        return move(result);
+    }
+
     // False if the slot is something else already. A literal gives way to every other evidence.
     bind(this: mut<Slots>, position: uint32, type: TypeId, site: NodeId, literal: boolean): boolean {
         const slot = this.at(position);
-        if (slot.site !== null) return (literal && !slot.literal) || slot.type.same(type);
+        if (slot.site !== null) {
+            if ((literal && !slot.literal) || slot.type.same(type)) return true;
+            this.clash = slot.site;
+            return false;
+        }
         this.filled += 1;
         exchangeRow(this.rows, position, new Slot(type, site, literal));
         return true;
@@ -216,6 +257,30 @@ class Site implements ImplicitlyCopyable {
     }
 }
 
+// The only arm of a union that can take a function, with what it then says. `count` is the number of arms that can.
+class Fits {
+    count: uint32;
+    arm: TypeId | null;
+    slots: Slots | null;
+
+    constructor() {
+        this.count = 0;
+        this.arm = null;
+        this.slots = null;
+    }
+}
+
+// An arrow whose body can be asked. `pattern` is what its answer is compared with.
+export class ReadyArrow {
+    readonly pattern: TypeId;
+    readonly body: OpenBody;
+
+    constructor(pattern: TypeId, body: owned<OpenBody>) {
+        this.pattern = pattern;
+        this.body = move(body);
+    }
+}
+
 export class Inference {
     readonly call: PartialCall;
     private slots: Slots;
@@ -254,19 +319,82 @@ export class Inference {
 
     // Whether the site needs no other round.
     private decided(this: mut<Inference>, context: Context, site: Site, reports: mut<Reports>): boolean {
+        let fits = this.fits(context, site, reports);
+        if (fits.count > 1) return false;
+        // The check of the argument explains why no arm fits.
+        const slots = move(fits.slots);
+        fits.slots = null;
+        if (slots !== null) this.slots = move(slots);
+        return true;
+    }
+
+    private fits(context: Context, site: Site, reports: mut<Reports>): Fits {
         const types = context.headers.types();
         const count = types.alternativeCount(site.pattern);
-        if (!reports.admitWork(chargeCandidate, count, context.bindings.syntax().span(site.node))) return true;
-        let found: Slots | null = null;
-        for (let arm: uint32 = 0; arm < count; arm += 1) {
+        let found = new Fits();
+        if (!reports.admitWork(chargeCandidate, count, context.bindings.syntax().span(site.node))) return move(found);
+        for (let position: uint32 = 0; position < count && found.count < 2; position += 1) {
+            const arm = types.alternative(site.pattern, position);
             let slots = this.slots.copy();
-            if (!site.fits(context, types.alternative(site.pattern, arm), slots, reports)) continue;
-            if (found !== null) return false;
-            found = move(slots);
+            if (!site.fits(context, arm, slots, reports)) continue;
+            found.count += 1;
+            found.arm = arm;
+            found.slots = move(slots);
         }
-        // The check of the argument explains why no arm fits.
-        if (found !== null) this.slots = move(found);
-        return true;
+        return move(found);
+    }
+
+    // The type with what is known so far.
+    private known(context: mut<Context>, type: TypeId, site: Span, reports: mut<Reports>): TypeId | null {
+        if (!context.headers.types().open(type)) return type;
+        const actuals = this.slots.actuals(context.headers.editTypes());
+        const environment = context.headers.bind(this.call.callee.declaration, actuals, reports, site);
+        return environment === null ? null : context.headers.project(environment, type, reports, site);
+    }
+
+    // Null if an input of the arrow has no type yet, or if its body says nothing new.
+    ready(context: mut<Context>, pattern: TypeId, arrow: NodeId, node: NodeId, reports: mut<Reports>): ReadyArrow | null {
+        const site = context.bindings.syntax().span(node);
+        if (!context.headers.types().open(pattern)) return null;
+        let arm = pattern;
+        if (context.headers.types().kind(pattern).same(kindUnion)) {
+            const fits = this.fits(context, new Site(pattern, arrow, node), reports);
+            if (fits.count !== 1 || fits.arm === null) return null;
+            arm = fits.arm;
+        }
+        const count = parameterCount(context, arrow);
+        const slot = this.slots.variable(context.headers.types(), arm);
+        if (slot !== null) {
+            if (this.slots.at(slot).site !== null) return null;
+            for (let i: uint32 = 0; i < count; i += 1) if (written(context, arrow, i) === null) return null;
+            return new ReadyArrow(arm, new OpenBody(writtenInputs(context, arrow), ownedPassing, true));
+        }
+        const types = context.headers.types();
+        if (!types.kind(arm).same(kindCallable) || types.parameterCount(arm) !== count) return null;
+        const result = types.resultType(arm);
+        const access = waits(context, arrow) ? ownedPassing : new PassingMode(types.resultBinding(arm).access);
+        if (!this.slots.waits(types, result, site, reports)) return null;
+        let inputs = new ParameterList();
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const own = written(context, arrow, i);
+            if (own !== null) {
+                inputs.append(own.type, own.access);
+                continue;
+            }
+            const input = context.headers.types().input(arm, i);
+            if (this.slots.waits(context.headers.types(), input.type, site, reports)) return null;
+            const type = this.known(context, input.type, site, reports);
+            if (type === null) return null;
+            inputs.append(type, input.access);
+        }
+        return new ReadyArrow(result, new OpenBody(move(inputs), access, false));
+    }
+
+    // What a body gives. If it contradicts an earlier argument, that one.
+    give(this: mut<Inference>, context: Context, pattern: TypeId, type: TypeId, site: NodeId, reports: mut<Reports>): NodeId | null {
+        let work = new Equations(site);
+        work.add(pattern, type);
+        return work.solve(context, this.slots, reports) ? null : this.slots.clash;
     }
 
     settle(this: mut<Inference>, context: Context, reports: mut<Reports>): void {

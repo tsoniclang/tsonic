@@ -1,0 +1,453 @@
+{
+  "rules": [
+    {
+      "rule": "An arrow without a written result",
+      "cases": [
+        {
+          "name": "an-expression",
+          "source": [
+            "export function run(): int32 { const next = (x: int32) => x + 1; return next(2); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 3 }]
+        },
+        {
+          "name": "a-block-with-two-types",
+          "source": [
+            "export function run(): int32 { const f = (b: boolean) => { if (b) return 1; return \"a\"; }; const x: int32 | string = f(true); const y: int32 | string = f(false); return (is<int32>(x) ? 1 : 0) + (is<string>(y) ? 2 : 0); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 3 }]
+        },
+        {
+          "name": "a-block-with-null",
+          "source": [
+            "export function run(): int32 { const f = (x: int32) => { if (x > 1) return x; return null; }; return (f(3) ?? 10) + (f(1) ?? 20); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 23 }]
+        },
+        {
+          "name": "a-type-stands-once",
+          "source": [
+            "export function run(): int32 { const f = (x: int32) => { if (x > 1) return x; if (x > 0) return 7; return 9; }; const y: int32 = f(1); return y; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 7 }]
+        },
+        {
+          "name": "no-return-gives-nothing",
+          "source": [
+            "export function run(): int32 { let n = 0; let f = (x: int32) => { n += x; }; f(3); f(4); return n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 7 }]
+        },
+        {
+          "name": "a-body-that-only-throws-gives-nothing",
+          "source": [
+            "export function run(): int32 { const f = () => { throw new Error(\"no\"); }; try { f(); } catch { return 4; } return 5; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 4 }]
+        },
+        {
+          "name": "an-expression-that-never-arrives-gives-never",
+          "source": [
+            "function fail(): never { throw new Error(\"a\"); }",
+            "export function run(): int32 { const f = (): int32 => { const g = () => fail(); return g(); }; try { return f(); } catch { return 6; } }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 6 }]
+        },
+        {
+          "name": "a-return-that-never-arrives-does-not-count",
+          "source": [
+            "function fail(): never { throw new Error(\"a\"); }",
+            "export function run(): int32 { const f = (b: boolean) => { if (b) return fail(); return 1; }; const n: int32 = f(false); return n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "some-ways-give-a-value",
+          "source": [
+            "export function run(): int32 { const f = (x: int32) => { if (x > 1) return x; }; f(3); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "RESULT02", "at": "}", "start": 78, "end": 79, "related": [{ "at": "x", "start": 75, "end": 76 }] }
+          ]
+        },
+        {
+          "name": "one-way-has-a-bare-return",
+          "source": [
+            "export function run(): int32 { const f = (x: int32) => { if (x > 1) return x; return; }; f(3); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "RESULT02", "at": "return;", "start": 78, "end": 85, "related": [{ "at": "x", "start": 75, "end": 76 }] }
+          ]
+        },
+        {
+          "name": "one-way-returns-an-expression-without-a-value",
+          "source": [
+            "function log(x: int32): void { }",
+            "export function run(): int32 { const f = (x: int32) => { if (x > 1) return x; return log(x); }; f(3); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "RESULT02", "at": "return log(x);", "start": 111, "end": 125, "related": [{ "at": "x", "start": 108, "end": 109 }] }
+          ]
+        },
+        {
+          "name": "a-return-that-a-finalizer-replaces",
+          "source": [
+            "export function run(): int32 { const f = (x: int32) => { try { return \"a\"; } finally { return x; } }; const y: int32 = f(5); return y; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 5 }]
+        },
+        {
+          "name": "a-replaced-value-with-an-owner",
+          "source": [
+            "class Box { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function run(): int32 { const f = (x: int32) => { try { return new Box(x); } finally { return \"abc\"; } }; const y: string = f(1); return y === \"abc\" ? 3 : 0; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 3 }]
+        },
+        {
+          "name": "a-replaced-value-is-evaluated",
+          "source": [
+            "function mark(xs: mut<int32[]>): string { xs.add(7); return \"a\"; }",
+            "export function run(): int32 { const f = () => { let xs: int32[] = []; try { return mark(xs); } finally { return xs[0]; } }; return f(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 7 }]
+        },
+        {
+          "name": "a-return-after-a-return",
+          "source": [
+            "export function run(): int32 { const f = (x: int32) => { return x; return \"a\"; }; const y: int32 = f(8); return y; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 8 }]
+        },
+        {
+          "name": "a-finalizer-that-goes-on-keeps-the-returns",
+          "source": [
+            "export function run(): int32 { const f = (b: boolean) => { let n = 0; try { if (b) return 1; return \"a\"; } finally { n += 1; } }; return is<string>(f(false)) ? 2 : 3; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 2 }]
+        },
+        {
+          "name": "a-new-value-of-a-class",
+          "source": [
+            "class Box { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function run(): int32 { const f = (n: int32) => new Box(n); const b = f(2); return b.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 2 }]
+        },
+        {
+          "name": "a-record",
+          "source": [
+            "export function run(): int32 { const f = () => ({ a: 1, b: \"x\" }); const r = f(); return r.a; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "the-expected-type-of-another-kind",
+          "source": [
+            "export function run(): int32 { const f: int32 = (x: int32) => x; return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "(x: int32) => x", "start": 48, "end": 63, "related": [{ "at": "int32", "start": 40, "end": 45 }] }
+          ]
+        },
+        {
+          "name": "an-input-without-a-type",
+          "source": [
+            "export function run(): int32 { const f = x => 1; return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ARROW01", "at": "x", "start": 41, "end": 42, "related": [] }
+          ]
+        },
+        {
+          "name": "a-value-without-a-copy",
+          "source": [
+            "class Box { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function run(): int32 { const f = (x: Box) => x; return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY04", "at": "x", "start": 115, "end": 116, "related": [{ "at": "x: Box", "start": 104, "end": 110 }] }
+          ]
+        },
+        {
+          "name": "the-name-of-a-loan",
+          "source": [
+            "export function run(): int32 { const f = (x: Slice<int32>) => x; return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY04", "at": "x", "start": 62, "end": 63, "related": [{ "at": "x: Slice<int32>", "start": 42, "end": 57 }] }
+          ]
+        },
+        {
+          "name": "an-async-arrow",
+          "source": [
+            "export async function run(): Task<int32> { const f = async (x: int32) => x > 1; const b: boolean = await f(2); return b ? 1 : 2; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-type-parameter-in-the-result",
+          "source": [
+            "function outer<T extends ImplicitlyCopyable>(x: T): T { const f = (y: T) => y; return f(x); }",
+            "export function run(): int32 { return outer(4); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 4 }]
+        },
+        {
+          "name": "in-a-loop",
+          "source": [
+            "export function run(): int32 { let i = 0; while (i < 5) { const f = (x: int32) => x + i; i = f(1) + 1; } return i; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 6 }]
+        },
+        {
+          "name": "a-result-that-holds-a-loan",
+          "source": [
+            "class Box { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class View { readonly box: borrow<Box, box>; constructor(box: Box) { this.box = box; } }",
+            "export function run(): int32 { const f = (x: Box) => new View(x); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "RESULT01", "at": "(x: Box) => new View(x)", "start": 192, "end": 215, "related": [] }
+          ]
+        },
+        {
+          "name": "a-written-result-that-holds-a-loan",
+          "source": [
+            "class Box { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class View { readonly box: borrow<Box, box>; constructor(box: Box) { this.box = box; } }",
+            "export function run(): int32 { const b = new Box(4); const f = (x: Box): View => new View(x); return f(b).box.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 4 }]
+        }
+      ]
+    },
+    {
+      "rule": "Rounds of arrows in a call",
+      "cases": [
+        {
+          "name": "the-result-of-the-body-gives-the-type",
+          "source": [
+            "function map<T extends ImplicitlyCopyable, U extends ImplicitlyCopyable>(list: T[], call: (item: T) => U): origins<U[], call> { let out: U[] = []; for (const item of list) out.add(call(item)); return move(out); }",
+            "export function run(): int32 { const xs: int32[] = [1, 2]; const ys = map(map(xs, x => x > 1), b => b ? \"a\" : \"b\"); const z: string = ys[1]; return z === \"a\" ? 1 : 0; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "one-round-gives-the-input-of-the-next",
+          "source": [
+            "function pipe<A extends ImplicitlyCopyable, B extends ImplicitlyCopyable, C extends ImplicitlyCopyable>(g: (b: B) => C, f: (a: A) => B, a: A): origins<C, g> { return g(f(a)); }",
+            "export function run(): int32 { return pipe(b => b ? int32(1) : int32(2), x => x > 1, 1.5); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "a-body-comes-before-the-default-of-a-number",
+          "source": [
+            "function pick<U extends ImplicitlyCopyable>(a: U, call: () => U): origins<U, a | call> { return call(); }",
+            "export function run(): int32 { const r: int64 = pick(1, () => int64(2)); return r === int64(2) ? 1 : 0; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "a-default-gives-the-input",
+          "source": [
+            "function use<T extends ImplicitlyCopyable, U extends ImplicitlyCopyable>(a: T, call: (a: T) => U): origins<U, call> { return call(a); }",
+            "export function run(): int32 { return use(1, a => a > 0) ? 3 : 4; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 3 }]
+        },
+        {
+          "name": "two-bodies-disagree",
+          "source": [
+            "function two<U extends ImplicitlyCopyable>(a: () => U, b: () => U): origins<U, a> { return a(); }",
+            "export function run(): int32 { two(() => 1, () => \"a\"); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL06", "at": "() => \"a\"", "start": 142, "end": 151, "related": [{ "at": "() => 1", "start": 133, "end": 140 }] }
+          ]
+        },
+        {
+          "name": "each-needs-the-other",
+          "source": [
+            "function two<A extends ImplicitlyCopyable, B extends ImplicitlyCopyable>(a: (b: B) => A, b: (a: A) => B): void { }",
+            "export function run(): int32 { two(b => 1, a => 2); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL06", "at": "two(b => 1, a => 2)", "start": 146, "end": 165, "related": [{ "at": "A extends ImplicitlyCopyable", "start": 13, "end": 41 }] }
+          ]
+        },
+        {
+          "name": "every-way-throws",
+          "source": [
+            "function fail(): never { throw new Error(\"a\"); }",
+            "function one<U>(a: () => U): void { }",
+            "export function run(): int32 { one(() => fail()); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL06", "at": "one(() => fail())", "start": 118, "end": 135, "related": [{ "at": "U", "start": 62, "end": 63 }] }
+          ]
+        },
+        {
+          "name": "a-body-without-a-value",
+          "source": [
+            "function one<U>(a: () => U): void { }",
+            "export function run(): int32 { one(() => { }); return 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "the-whole-arrow-is-the-evidence",
+          "source": [
+            "function id<T>(x: owned<T>): T { return move(x); }",
+            "export function run(): int32 { const f = id((x: int32) => x > 1); return f(2) ? 1 : 2; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "a-finding-of-the-body-is-reported-once",
+          "source": [
+            "function use<T extends ImplicitlyCopyable, U extends ImplicitlyCopyable>(a: T, call: (a: T) => U): origins<U, call> { return call(a); }",
+            "export function run(): int32 { use(1, x => x.name); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "name", "start": 181, "end": 185, "related": [] }
+          ]
+        },
+        {
+          "name": "the-bodies-of-a-round-are-all-checked",
+          "source": [
+            "function two<U, V>(a: () => U, b: () => V): void { }",
+            "export function run(): int32 { two(() => one, () => other); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BIND04", "at": "one", "start": 94, "end": 97, "related": [] },
+            { "code": "BIND04", "at": "other", "start": 105, "end": 110, "related": [] }
+          ]
+        },
+        {
+          "name": "an-async-arrow-gives-the-inner-type",
+          "source": [
+            "function start<U>(call: () => Task<U>): Task<U> { return call(); }",
+            "export async function run(): Task<int32> { const b: boolean = await start(async () => 1 > 2); return b ? 1 : 2; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-body-decides-between-two-functions",
+          "source": [
+            "function on<U extends ImplicitlyCopyable>(call: (a: string) => U): origins<U, call> { return call(\"a\"); }",
+            "function on<U extends ImplicitlyCopyable>(a: int32, call: (a: int32) => U): origins<U, call> { return call(a); }",
+            "export function run(): int32 { const s: boolean = on(1, a => a > 1); const t: string = on(a => a); return s ? 1 : 2; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "a-parameter-that-can-be-null",
+          "source": [
+            "function maybe<T extends ImplicitlyCopyable, U extends ImplicitlyCopyable>(a: T, call: ((a: T) => U) | null): origins<U | null, call> { return call === null ? null : call(a); }",
+            "export function run(): int32 { const t: boolean | null = maybe(\"a\", a => a === \"a\"); return t === null ? 0 : t ? 1 : 2; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "arrows-inside-arrows",
+          "source": [
+            "function go<U extends ImplicitlyCopyable>(call: () => U): origins<U, call> { return call(); }",
+            "export function run(): int32 { const a = 3; const s = \"x\"; return go(() => go(() => go(() => go(() => go(() => go(() => go(() => go(() => go(() => go(() => go(() => go(() => go(() => go(() => go(() => go(() => s === \"x\" ? a : 2)))))))))))))))); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 3 }]
+        },
+        {
+          "name": "arrows-inside-arrows-of-two-functions",
+          "source": [
+            "function go<U extends ImplicitlyCopyable>(call: () => U): origins<U, call> { return call(); }",
+            "function go<U extends ImplicitlyCopyable>(call: (a: int32) => U): origins<U, call> { return call(1); }",
+            "export function run(): int32 { return go(() => go(() => go(() => go(() => go(() => go(() => go(() => go(() => go(() => go(() => go(() => go(() => go((x) => x))))))))))))); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "inside-the-same-function",
+          "source": [
+            "function pick<T extends ImplicitlyCopyable, U extends ImplicitlyCopyable>(x: T, call: (x: T) => U, n: int32): origins<U, call> { if (n > 0) return call(x); const y = pick(1, z => x, 2); return call(y); }",
+            "export function run(): int32 { return pick(5, z => z > 1, 0) ? 1 : 2; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1 }]
+        }
+      ]
+    }
+  ]
+}

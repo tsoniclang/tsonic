@@ -339,7 +339,7 @@ How the grammar tells the forms apart:
 | typing/pattern-bindings (not written yet) | patterns that make names, with defaults and rest, in declarations, inputs and loops | assignments |
 | typing/pattern-assignments (not written yet) | parts first, then destinations, and the two sides of a list literal | |
 | typing/returned | the types of the returns that count, and the error for a mixed function | when it is asked |
-| typing/arrow-results (not written yet) | rounds of arrows and their equations | trials between candidates |
+| typing/arrow-results | rounds of arrows and their equations | trials between candidates |
 | core/parts | `Unpack`, `UnpackList` | `Split`, which is in part 17 |
 | lowering/patterns (not written yet) | the scope of a pattern, defaults, release of what is left | |
 | instances/shared-fields | positions of shared steps, and the arms of a `has` in an instance | |

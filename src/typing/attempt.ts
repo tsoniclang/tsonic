@@ -28,6 +28,16 @@ export class Attempt {
         context.headers.rewindSubstitutions(this.requirements);
         return reports.discardTrial(this.findings);
     }
+
+    // As `discard`, but what was found stays.
+    report(context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): void {
+        rows.rewind(this.start);
+        context.headers.rewindClaims(this.claims);
+        context.headers.rewindAnnotations(this.annotations);
+        context.headers.rewindSubstitutions(this.requirements);
+        if (reports.stopped()) reports.discardTrial(this.findings);
+        else reports.commitFlow(this.findings.count);
+    }
 }
 
 // What a path knows and has written.

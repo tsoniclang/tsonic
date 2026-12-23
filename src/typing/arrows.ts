@@ -1,10 +1,10 @@
-import type { Node, NodeId } from "../syntax/node.js";
+import type { NodeId } from "../syntax/node.js";
 import type { Id } from "../base/id.js";
 import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { issueSUSPEND01 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { Error, is, move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { gives } from "../signatures/type-syntax.js";
 import { Parameter } from "../syntax/declaration.js";
 import { Arrow } from "../syntax/expression.js";
@@ -13,8 +13,15 @@ import { ownedPassing, ParameterList, PassingMode, type TypeId, type TypeRow } f
 import { BodyResult } from "./body.js";
 import { type Context, type Expectation } from "./context.js";
 
+// Everything about the arrow is known except its result, which only the body can say.
+export class ResultMissing implements ImplicitlyCopyable {
+    constructor() {}
+}
+
+const resultMissing = new ResultMissing();
+
 // The type of an arrow, or the node whose type is missing. Null after a finding.
-export type Signature = TypeId | NodeId | null;
+export type Signature = TypeId | NodeId | ResultMissing | null;
 
 export class WrittenPart implements ImplicitlyCopyable {
     readonly type: TypeId;
@@ -62,6 +69,43 @@ export function complete(context: Context, node: NodeId): boolean {
 
 export function parameterCount(context: Context, node: NodeId): uint32 { return arrowAt(context, node).parameters.count; }
 
+// A look at the body of an arrow whose result is not known.
+export class OpenBody {
+    readonly inputs: ParameterList;
+    readonly access: PassingMode;
+    // Whether the arrow itself is the evidence, and not only its result.
+    readonly whole: boolean;
+
+    constructor(inputs: owned<ParameterList>, access: PassingMode, whole: boolean) {
+        this.inputs = move(inputs);
+        this.access = access;
+        this.whole = whole;
+    }
+}
+
+// The inputs of the arrow, which are all written.
+export function writtenInputs(context: Context, node: NodeId): ParameterList {
+    let items = new ParameterList();
+    for (let slot: uint32 = 0; slot < parameterCount(context, node); slot += 1) {
+        const own = written(context, node, slot);
+        if (own === null) throw new Error("Missing type of a parameter");
+        items.append(own.type, own.access);
+    }
+    return move(items);
+}
+
+export function inputsOf(context: Context, type: TypeId): ParameterList {
+    const types = context.headers.types();
+    let items = new ParameterList();
+    for (let slot: uint32 = 0; slot < types.parameterCount(type); slot += 1) {
+        const input = types.input(type, slot);
+        items.append(input.type, input.access);
+    }
+    return move(items);
+}
+
+export function waits(context: Context, node: NodeId): boolean { return arrowAt(context, node).suspension !== null; }
+
 // The result of the body. An arrow that waits gives a task of it.
 export function bodyResult(context: Context, node: NodeId, type: TypeId): BodyResult {
     const types = context.headers.types();
@@ -97,7 +141,7 @@ function joined(context: mut<Context>, node: NodeId, source: TypeId | null, repo
     }
     const output = written(context, node, count);
     if (output !== null) return context.headers.arrow(context.bindings, node, items, output.type, reports);
-    if (source === null) return node;
+    if (source === null) return resultMissing;
     const result = context.headers.types().resultType(source);
     const binding = context.headers.types().resultBindingId(source);
     return context.headers.editTypes().callable(items, result, binding);
@@ -109,7 +153,7 @@ function supplies(context: Context, node: NodeId, type: TypeId): boolean {
 }
 
 // Exactly one arm has to be the signature that it leads to.
-function selected(context: mut<Context>, node: NodeId, union: TypeId, missing: NodeId, reports: mut<Reports>): Signature {
+function selected(context: mut<Context>, node: NodeId, union: TypeId, missing: NodeId | ResultMissing, reports: mut<Reports>): Signature {
     const count = context.headers.types().alternativeCount(union);
     if (!reports.admitWork(chargeCandidate, count, context.bindings.syntax().span(node))) return null;
     let found: TypeId | null = null;
@@ -132,7 +176,7 @@ function selected(context: mut<Context>, node: NodeId, union: TypeId, missing: N
 
 export function signature(context: mut<Context>, node: NodeId, expected: Expectation, reports: mut<Reports>): Signature {
     const own = formed(context, node, null, reports);
-    if (!is<Id<Node>>(own) || expected === null) return own;
+    if (own === null || is<Id<TypeRow>>(own) || expected === null) return own;
     if (context.headers.types().kind(expected).same(kindUnion)) return selected(context, node, expected, own, reports);
     return supplies(context, node, expected) ? formed(context, node, expected, reports) : own;
 }

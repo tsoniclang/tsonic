@@ -12,19 +12,21 @@ import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "
 import { Literal } from "../syntax/leaves.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import type { Id } from "../base/id.js";
-import { mutablePassing, ownedPassing, PassingMode, readPassing, type TypeId } from "../types/type-rows.js";
+import { outcome } from "../signatures/results.js";
+import { mutablePassing, ownedPassing, type ParameterList, PassingMode, readPassing, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
-import { signature, bodyResult } from "./arrows.js";
+import { bodyResult, inputsOf, type OpenBody, signature, writtenInputs } from "./arrows.js";
 import { Attempt } from "./attempt.js";
 import { emptied, startReader } from "./callables.js";
-import { type TypedBody, type TypedRows } from "./body.js";
-import { type Bodies, Context, type Expectation, Unit } from "./context.js";
-import { openArrow } from "./enclosing.js";
+import { BodyResult, type TypedBody, type TypedRows } from "./body.js";
+import { type Bodies, Context, type Expectation, type Output, Unit } from "./context.js";
+import { openArrow, outerPath } from "./enclosing.js";
 import { CapturedPlace, Element, type ExpressionId, FieldAt, Payload, Projection, Read, Transfer, type TypedExpression, View } from "./expressions.js";
 import { faulty } from "./findings.js";
 import type { Local } from "./locals.js";
 import { rights } from "./places.js";
-import { contradicted, outerTypes } from "./trials.js";
+import type { Returned } from "./returned.js";
+import { BodyType, contradicted } from "./trials.js";
 
 // A place outside that the body uses. `site` is the first use that needs this access.
 class Use implements ImplicitlyCopyable {
@@ -226,6 +228,13 @@ function declaration(context: Context, rows: TypedRows, place: ExpressionId): No
     }
 }
 
+function found(body: TypedBody | null): BodyType | null {
+    if (body === null) return null;
+    const returned: borrow<Returned | null> = body.returned;
+    if (returned === null) throw new Error("Missing result of an open body");
+    return new BodyType(returned.ends ? returned.type : null);
+}
+
 export class ArrowSite implements ImplicitlyCopyable {
     // The arrow, and the expression `move(…)` around it or the arrow again.
     readonly arrow: NodeId;
@@ -259,12 +268,12 @@ export class ArrowSite implements ImplicitlyCopyable {
         return new CapturedPlace(taken, ownedPassing, use.region, use.site);
     }
 
-    private body(context: mut<Context>, rows: TypedRows, type: TypeId, tried: boolean, reports: mut<Reports>): TypedBody | null {
-        const output = bodyResult(context, this.arrow, type);
+    private body(context: mut<Context>, rows: TypedRows, items: ParameterList, output: Output, tried: boolean,
+        reports: mut<Reports>): TypedBody | null {
         let readers = new IdList<Local>();
-        let inputs = openArrow(context, rows, this.arrow, type, readers);
+        let inputs = openArrow(context, rows, this.arrow, items, readers);
         const bodies: borrow<Bodies> = context.bodies;
-        const unit = new Unit(context.declaration, this.arrow, output.type);
+        const unit = new Unit(context.declaration, this.arrow, is<BodyResult>(output) ? output.type : null);
         let inner = new Context(context.bindings, context.headers, bodies, context.trials, unit);
         inner.tried = tried || context.tried;
         inner.asked = context.asked;
@@ -272,16 +281,57 @@ export class ArrowSite implements ImplicitlyCopyable {
         return bodies.arrow(inner, move(inputs), output, reports);
     }
 
+    private admit(context: Context, reports: mut<Reports>): boolean {
+        const names = context.bindings.captureCount(this.arrow);
+        return reports.admitWork(chargeCandidate, names + 1, context.bindings.syntax().span(this.arrow));
+    }
+
+    // What the body gives for these inputs. Null after a finding. The outer body stays as it is.
+    private opened(context: mut<Context>, rows: mut<TypedRows>, wanted: OpenBody, reports: mut<Reports>): BodyType | null {
+        if (!this.admit(context, reports)) return null;
+        const names = outerPath(context, rows, this.arrow);
+        const path = names === null ? null : context.trials.opened(names, wanted.inputs, wanted.access);
+        const known = path === null ? null : context.trials.given(path);
+        if (known !== null) return known;
+        const trial = new Attempt(context, rows, reports);
+        const type = found(this.body(context, rows, wanted.inputs, wanted.access, true, reports));
+        if (type === null) {
+            trial.report(context, rows, reports);
+            return null;
+        }
+        trial.discard(context, rows, reports);
+        if (path !== null) context.trials.give(path, type);
+        return type;
+    }
+
+    // The result of the arrow, or its whole type if `whole`. The type is null if every way throws.
+    given(context: mut<Context>, rows: mut<TypedRows>, wanted: OpenBody, reports: mut<Reports>): BodyType | null {
+        const body = this.opened(context, rows, wanted, reports);
+        const result = body === null ? null : body.type;
+        if (result === null || reports.stopped()) return body;
+        if (!wanted.whole) {
+            const syntax = context.bindings.syntax();
+            return new BodyType(outcome(syntax, this.arrow, result, context.headers.editTypes()));
+        }
+        const type = this.typed(context, wanted.inputs, result, reports);
+        return type === null ? null : new BodyType(type);
+    }
+
+    private typed(context: mut<Context>, inputs: ParameterList, result: TypeId, reports: mut<Reports>): TypeId | null {
+        return context.headers.inferredArrow(context.bindings, this.arrow, inputs, result, reports);
+    }
+
     // Whether the types in the body fit this signature. The outer body stays as it is.
     tried(context: mut<Context>, rows: mut<TypedRows>, type: TypeId, reports: mut<Reports>): boolean {
-        const names = outerTypes(context.bindings, rows, this.arrow);
-        if (names !== null && !reports.admitWork(chargeCandidate, names.count() + 1, context.bindings.syntax().span(this.arrow))) return false;
-        const path = names === null ? null : context.trials.path(this.arrow, names);
+        if (!this.admit(context, reports)) return false;
+        const path = outerPath(context, rows, this.arrow);
         const known = path === null ? null : context.trials.answer(path, type);
         if (known !== null) return known;
         const trial = new Attempt(context, rows, reports);
         const first = reports.findingCount();
-        const body = this.body(context, rows, type, true, reports);
+        const output = bodyResult(context, this.arrow, type);
+        const items = inputsOf(context, type);
+        const body = this.body(context, rows, items, output, true, reports);
         const fits = body !== null || !contradicted(first, reports);
         trial.discard(context, rows, reports);
         if (reports.stopped()) return false;
@@ -291,14 +341,19 @@ export class ArrowSite implements ImplicitlyCopyable {
 
     // Checks the body, then uses each captured place once in the outer body.
     check(context: mut<Context>, rows: mut<TypedRows>, expected: Expectation, reports: mut<Reports>): ExpressionId {
-        const type = signature(context, this.arrow, expected, reports);
-        if (type === null) return faulty(context, rows, this.node);
-        if (is<Id<Node>>(type)) {
-            reports.report(Finding.plain(issueARROW01, context.bindings.syntax().span(type), null));
+        const own = signature(context, this.arrow, expected, reports);
+        if (own === null) return faulty(context, rows, this.node);
+        if (is<Id<Node>>(own)) {
+            reports.report(Finding.plain(issueARROW01, context.bindings.syntax().span(own), null));
             return faulty(context, rows, this.node);
         }
-        const body = this.body(context, rows, type, false, reports);
+        const known = is<Id<TypeRow>>(own) ? own : null;
+        const items = known === null ? writtenInputs(context, this.arrow) : inputsOf(context, known);
+        const output: Output = known === null ? ownedPassing : bodyResult(context, this.arrow, known);
+        const body = this.body(context, rows, items, output, false, reports);
         if (body === null) return faulty(context, rows, this.node);
+        const type = known ?? this.typed(context, items, body.result.type, reports);
+        if (type === null) return faulty(context, rows, this.node);
         let uses = new Uses();
         uses.collect(body.rows);
         const places = uses.merged(body.rows, this.arrow, context, reports);
