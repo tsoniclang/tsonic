@@ -1,0 +1,224 @@
+{
+  "rules": [
+    {
+      "rule": "a write through a broken loan is reported at the whole assignment, and a compound write at the place that it reads",
+      "cases": [
+        {
+          "name": "write-through-broken-loan",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class F { p: P; constructor(n: int32) { this.p = new P(n); } }",
+            "function see(n: int32): int32 { return n; }",
+            "function change(n: mut<int32>): void { n = 3; }",
+            "export function f(): int32 { let r = new F(3); let p: mut<P> = r.p; r.p.n = 4; p.n = 8; return r.p.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "p.n = 8", "start": 294, "end": 301, "related": [{ "at": "let p: mut<P> = r.p;", "start": 262, "end": 282 }] }
+          ]
+        },
+        {
+          "name": "compound-write-through-broken-loan",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class F { p: P; constructor(n: int32) { this.p = new P(n); } }",
+            "function see(n: int32): int32 { return n; }",
+            "function change(n: mut<int32>): void { n = 3; }",
+            "export function f(): int32 { let r = new F(3); let p: mut<P> = r.p; r.p.n = 4; p.n += 8; return r.p.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "p.n", "start": 294, "end": 297, "related": [{ "at": "let p: mut<P> = r.p;", "start": 262, "end": 282 }] }
+          ]
+        },
+        {
+          "name": "compound-write-with-call",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class F { p: P; constructor(n: int32) { this.p = new P(n); } }",
+            "function see(n: int32): int32 { return n; }",
+            "function change(n: mut<int32>): void { n = 3; }",
+            "export function f(): int32 { let r = new F(3); let p: mut<P> = r.p; r.p.n = 4; p.n -= see(2); return r.p.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "p.n", "start": 294, "end": 297, "related": [{ "at": "let p: mut<P> = r.p;", "start": 262, "end": 282 }] }
+          ]
+        },
+        {
+          "name": "replacement-through-broken-loan",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class F { p: P; constructor(n: int32) { this.p = new P(n); } }",
+            "function see(n: int32): int32 { return n; }",
+            "function change(n: mut<int32>): void { n = 3; }",
+            "export function f(): int32 { let r = new F(3); let p: mut<P> = r.p; r.p.n = 4; p = new P(4); return r.p.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "p = new P(4)", "start": 294, "end": 306, "related": [{ "at": "let p: mut<P> = r.p;", "start": 262, "end": 282 }] }
+          ]
+        },
+        {
+          "name": "read-in-value-through-broken-loan",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class F { p: P; constructor(n: int32) { this.p = new P(n); } }",
+            "function see(n: int32): int32 { return n; }",
+            "function change(n: mut<int32>): void { n = 3; }",
+            "export function f(): int32 { let r = new F(3); let p: mut<P> = r.p; r.p.n = 4; r.p.n = p.n; return r.p.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "p.n", "start": 302, "end": 305, "related": [{ "at": "let p: mut<P> = r.p;", "start": 262, "end": 282 }] }
+          ]
+        },
+        {
+          "name": "write-through-two-fields",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class F { p: P; constructor(n: int32) { this.p = new P(n); } }",
+            "function see(n: int32): int32 { return n; }",
+            "function change(n: mut<int32>): void { n = 3; }",
+            "export function f(): int32 { let r = new F(3); let p: mut<F> = r; r.p.n = 4; p.p.n = 8; return r.p.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "p.p.n = 8", "start": 292, "end": 301, "related": [{ "at": "let p: mut<F> = r;", "start": 262, "end": 280 }] }
+          ]
+        },
+        {
+          "name": "owned-field-replaced-through-broken-loan",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class F { p: P; constructor(n: int32) { this.p = new P(n); } }",
+            "function see(n: int32): int32 { return n; }",
+            "function change(n: mut<int32>): void { n = 3; }",
+            "export function f(): int32 { let r = new F(3); let p: mut<F> = r; r.p.n = 4; p.p = new P(1); return r.p.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "p.p = new P(1)", "start": 292, "end": 306, "related": [{ "at": "let p: mut<F> = r;", "start": 262, "end": 280 }] }
+          ]
+        },
+        {
+          "name": "element-written-through-broken-loan",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class F { p: P; constructor(n: int32) { this.p = new P(n); } }",
+            "function see(n: int32): int32 { return n; }",
+            "function change(n: mut<int32>): void { n = 3; }",
+            "export function f(): int32 { let xs: int32[2] = [1, 2]; let p: mut<int32[2]> = xs; xs[0] = 4; p[1] = 8; return xs[0]; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "p[1] = 8", "start": 309, "end": 317, "related": [{ "at": "let p: mut<int32[2]> = xs;", "start": 271, "end": 297 }] }
+          ]
+        },
+        {
+          "name": "compound-element-write",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class F { p: P; constructor(n: int32) { this.p = new P(n); } }",
+            "function see(n: int32): int32 { return n; }",
+            "function change(n: mut<int32>): void { n = 3; }",
+            "export function f(): int32 { let xs: int32[2] = [1, 2]; let p: mut<int32[2]> = xs; xs[0] = 4; p[1] += 8; return xs[0]; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "p[1]", "start": 309, "end": 313, "related": [{ "at": "let p: mut<int32[2]> = xs;", "start": 271, "end": 297 }] }
+          ]
+        },
+        {
+          "name": "write-through-broken-view",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class F { p: P; constructor(n: int32) { this.p = new P(n); } }",
+            "function see(n: int32): int32 { return n; }",
+            "function change(n: mut<int32>): void { n = 3; }",
+            "class M { p: mut<P, p>; constructor(p: mut<P>) { this.p = p; } }",
+            "export function f(): int32 { let r = new P(3); let m = new M(r); r.n = 4; m.p.n = 8; return r.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "m.p.n = 8", "start": 354, "end": 363, "related": [{ "at": "let m = new M(r);", "start": 327, "end": 344 }] }
+          ]
+        },
+        {
+          "name": "write-through-returned-loan",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class F { p: P; constructor(n: int32) { this.p = new P(n); } }",
+            "function see(n: int32): int32 { return n; }",
+            "function change(n: mut<int32>): void { n = 3; }",
+            "function give(p: mut<P>): mut<P, p> { return p; }",
+            "export function f(): int32 { let r = new P(3); let p: mut<P> = r; r.n = 4; give(p).n = 8; return r.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "p", "start": 345, "end": 346, "related": [{ "at": "let p: mut<P> = r;", "start": 312, "end": 330 }] }
+          ]
+        },
+        {
+          "name": "loan-broken-by-assigned-value",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class F { p: P; constructor(n: int32) { this.p = new P(n); } }",
+            "function see(n: int32): int32 { return n; }",
+            "function change(n: mut<int32>): void { n = 3; }",
+            "function eat(p: mut<P>): int32 { return 1; }",
+            "export function f(): int32 { let r = new P(3); let p: mut<P> = r; p.n = eat(r); return r.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "p.n = eat(r)", "start": 326, "end": 338, "related": [{ "at": "let p: mut<P> = r;", "start": 307, "end": 325 }] }
+          ]
+        },
+        {
+          "name": "loan-broken-by-compound-value",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class F { p: P; constructor(n: int32) { this.p = new P(n); } }",
+            "function see(n: int32): int32 { return n; }",
+            "function change(n: mut<int32>): void { n = 3; }",
+            "function eat(p: mut<P>): int32 { return 1; }",
+            "export function f(): int32 { let r = new P(3); let p: mut<P> = r; p.n += eat(r); return r.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "p.n", "start": 326, "end": 329, "related": [{ "at": "let p: mut<P> = r;", "start": 307, "end": 325 }] }
+          ]
+        },
+        {
+          "name": "write-after-owner-ended",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class F { p: P; constructor(n: int32) { this.p = new P(n); } }",
+            "function see(n: int32): int32 { return n; }",
+            "function change(n: mut<int32>): void { n = 3; }",
+            "export function f(): int32 { let o = new P(1); let k: int32 = 0; { let m = new M(o); { let q = new P(2); m = new M(q); } m.p.n = 4; } return o.n; }",
+            "class M { p: mut<P, p>; constructor(p: mut<P>) { this.p = p; } }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "m.p.n = 4", "start": 336, "end": 345, "related": [{ "at": "let m = new M(o);", "start": 282, "end": 299 }] }
+          ]
+        },
+        {
+          "name": "write-in-branch-through-broken-loan",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class F { p: P; constructor(n: int32) { this.p = new P(n); } }",
+            "function see(n: int32): int32 { return n; }",
+            "function change(n: mut<int32>): void { n = 3; }",
+            "export function f(b: boolean): int32 { let r = new P(3); let p: mut<P> = r; r.n = 4; if (b) p.n = 8; return r.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "p.n = 8", "start": 307, "end": 314, "related": [{ "at": "let p: mut<P> = r;", "start": 272, "end": 290 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

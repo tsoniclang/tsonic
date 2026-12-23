@@ -1,0 +1,266 @@
+{
+  "rules": [
+    {
+      "rule": "the operations of shared storage",
+      "cases": [
+        {
+          "name": "operations-shared-storage-1",
+          "source": [
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function f(s: owned<Shared<P>>): void { const j = move((): Weak<P> => s.weak()); j(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "operations-shared-storage-2",
+          "source": [
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function f(s: Shared<P>): void { const x = s; }",
+            "function g(s: Shared<P>): void { const x = copy(s); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BODY04", "at": "s", "start": 125, "end": 126, "related": [{ "at": "s: Shared<P>", "start": 93, "end": 105 }] }
+          ]
+        },
+        {
+          "name": "operations-shared-storage-3",
+          "source": [
+            "function f(n: int32): void { const u = Shared<int32>; }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN03", "at": ";", "start": 52, "end": 53, "related": [] }]
+        },
+        {
+          "name": "operations-shared-storage-4",
+          "source": [
+            "async function f(x: int32): Task<int32> { return await (x); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND02", "at": "(x)", "start": 55, "end": 58, "related": [{ "at": "async", "start": 0, "end": 5 }] }
+          ]
+        },
+        {
+          "name": "operations-shared-storage-5",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(): Task<int32> { return await await pau(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND02", "at": "await pau()", "start": 95, "end": 106, "related": [{ "at": "async", "start": 48, "end": 53 }] }
+          ]
+        },
+        {
+          "name": "operations-shared-storage-6",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "async function g(): Task<Task<int32>> { return pau(); }",
+            "async function f(): Task<int32> { return await await g(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "operations-shared-storage-7",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(): Task<int32> { await pau(); await pau(); return 1; }",
+            "async function v(): Task<void> { return; }",
+            "async function w(): Task<void> { await v(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "operations-shared-storage-8",
+          "source": [
+            "async function f(): Task<void> { const x = await v(); }",
+            "async function v(): Task<void> { }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOCAL03", "at": "await v()", "start": 43, "end": 52, "related": [{ "at": "x", "start": 39, "end": 40 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the names of the library in a program",
+      "cases": [
+        {
+          "name": "names-library-program-1",
+          "source": [
+            "function f(g: Guard<int32>): int32 { return g.value; }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "BIND02", "at": "Guard", "start": 14, "end": 19, "spelling": "Guard" }]
+        },
+        {
+          "name": "names-library-program-2",
+          "source": [
+            "function f(m: Mutex<int32>): int32 { using g: Guard<int32> = m.lock(); return g.value; }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN03", "at": ":", "start": 44, "end": 45, "expected": "Assign", "actual": "Colon" }]
+        },
+        {
+          "name": "names-library-program-3",
+          "source": [
+            "function f(m: Mutex<int32>): void { const u = move; }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "BODY05", "at": "move", "start": 46, "end": 50, "related": [] }]
+        },
+        {
+          "name": "names-library-program-4",
+          "source": [
+            "function f(m: Mutex<int32>): void { const u = int32; }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "BODY05", "at": "int32", "start": 46, "end": 51, "related": [] }]
+        },
+        {
+          "name": "names-library-program-5",
+          "source": [
+            "function f(m: Mutex<int32>): void { const u = checked; }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "BODY05", "at": "checked", "start": 46, "end": 53, "related": [] }]
+        },
+        {
+          "name": "names-library-program-6",
+          "source": [
+            "function f(m: Mutex<int32>): void { const u = Error; }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "BODY05", "at": "Error", "start": 46, "end": 51, "related": [] }]
+        },
+        {
+          "name": "names-library-program-7",
+          "source": [
+            "function f(m: Mutex<int32>): void { const u = Error(\"a\"); }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "BODY05", "at": "Error", "start": 46, "end": 51, "related": [] }]
+        },
+        {
+          "name": "names-library-program-8",
+          "source": [
+            "interface Run { run(k: () => void): void; }",
+            "class N implements Run { constructor() {} run(k: () => void): void { } }",
+            "class A<T extends Run> { t: T; constructor(t: owned<T>) { this.t = move(t); } m(k: () => void): void { this.t.run(k); } }",
+            "function send<T extends Sendable>(t: T): void {}",
+            "function f(a: A<N>): void { send(a); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "names-library-program-9",
+          "source": [
+            "class H { constructor() {} run(k: () => void): void { k(); } }",
+            "function send<T extends Sendable>(t: T): void {}",
+            "class U<X> { constructor() {} m(h: H): void { send(h); } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SEND01", "at": "h", "start": 163, "end": 164, "related": [{ "at": "k()", "start": 54, "end": 57 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "where a lock may be taken",
+      "cases": [
+        {
+          "name": "where-lock-may-taken-1",
+          "source": [
+            "function f(m: Mutex<int32>): void { using g = m.lock(); using h = g; }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "LOCK01", "at": "g", "start": 66, "end": 67, "related": [{ "at": "g", "start": 42, "end": 43 }] }]
+        },
+        {
+          "name": "where-lock-may-taken-2",
+          "source": [
+            "function f(m: Mutex<int32>, n: Mutex<int32>, b: boolean): void { using g = b ? m.lock() : n.lock(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOCK01", "at": "m.lock()", "start": 79, "end": 87, "related": [] },
+            { "code": "LOCK01", "at": "n.lock()", "start": 90, "end": 98, "related": [] }
+          ]
+        },
+        {
+          "name": "where-lock-may-taken-3",
+          "source": [
+            "function f(m: Mutex<int32>): void { using g = 1; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOCK01", "at": "1", "start": 46, "end": 47, "related": [{ "at": "using g = 1;", "start": 36, "end": 48 }] }
+          ]
+        },
+        {
+          "name": "where-lock-may-taken-4",
+          "source": [
+            "function f(m: Mutex<int32>): void { using g = null; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOCK01", "at": "null", "start": 46, "end": 50, "related": [{ "at": "using g = null;", "start": 36, "end": 51 }] }
+          ]
+        },
+        {
+          "name": "where-lock-may-taken-5",
+          "source": [
+            "function f(m: Mutex<int32>): void { for (using g = m.lock(); true; ) {} }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN03", "at": "g", "start": 47, "end": 48, "related": [] }]
+        },
+        {
+          "name": "where-lock-may-taken-6",
+          "source": [
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function* f(): Sequence<P> { yield new P(1); }",
+            "function g(): void { const s = f(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "where-lock-may-taken-7",
+          "source": [
+            "async function f(m: Mutex<int32>): Task<void> { using g = m.lock(); g.value = 1; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "where-lock-may-taken-8",
+          "source": [
+            "async function f(): Task<never> { throw new Error(\"a\"); }",
+            "async function g(): Task<int32> { await f(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "where-lock-may-taken-9",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f<T extends Sendable>(t: owned<T>): Task<T> { await pau(); return move(t); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FINISH02", "at": "await pau()", "start": 109, "end": 120, "related": [{ "at": "t: owned<T>", "start": 85, "end": 96 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

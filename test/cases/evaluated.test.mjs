@@ -98,7 +98,7 @@ const left = [
         "records/instance-members:a-protected-region-in-a-handler-that-only-an-instance-reaches",
         "records/instance-members:an-error-of-a-release-that-only-an-instance-knows",
     ]],
-    ["A pattern is matched only at run time.", ["patterns/results"]],
+    ["A pattern is matched only at run time.", ["patterns/results", "patterns/splits-and-groups"]],
     ["An `Unknown` is made only at run time.", ["unknown/values"]],
 ];
 

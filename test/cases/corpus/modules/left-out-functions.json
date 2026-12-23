@@ -1,0 +1,423 @@
+{
+  "rules": [
+    {
+      "rule": "a name that was left out is refused with the reason",
+      "cases": [
+        {
+          "name": "imported",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": "import { open } from \"files\";" }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(path: string): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }], "omitted": [{ "id": "files.open.1", "name": "open", "count": null, "reason": "no form", "inputs": [] }] }
+          ],
+          "refused": [
+            { "code": "LINK10", "at": "open", "start": 9, "end": 13, "spelling": "open", "reason": "no form" }
+          ]
+        },
+        {
+          "name": "not-imported",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { size } from \"files\";", "export function f(): int32 { return size(\"a\"); }"] }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(path: string): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }], "omitted": [{ "id": "files.open.1", "name": "open", "count": null, "reason": "no form", "inputs": [] }] }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "behind-the-name-of-a-module",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import * as files from \"files\";", "export function f(): void { files.open(); }"] }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(path: string): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }], "omitted": [{ "id": "files.open.1", "name": "open", "count": null, "reason": "no form", "inputs": [] }] }
+          ],
+          "refused": [
+            { "code": "LINK10", "at": "open", "start": 66, "end": 70, "spelling": "open", "reason": "no form" }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a call that could mean an overload that was left out is refused",
+      "cases": [
+        {
+          "name": "another-number-of-inputs",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { size } from \"files\";", "export function f(): void { size(\"a\"); }"] }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(path: string): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }], "omitted": [{ "id": "files.size.1", "name": "size", "count": 2, "reason": "no form", "inputs": [] }] }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "the-same-number-and-nothing-known",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { size } from \"files\";", "export function f(): void { size(\"a\"); }"] }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(path: string): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }], "omitted": [{ "id": "files.size.1", "name": "size", "count": 1, "reason": "no form", "inputs": [] }] }
+          ],
+          "refused": [
+            { "code": "LINK10", "at": "size(\"a\")", "start": 58, "end": 67, "spelling": "size", "reason": "no form" }
+          ]
+        },
+        {
+          "name": "inputs-that-are-not-known",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { size } from \"files\";", "export function f(): void { size(\"a\"); }"] }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(path: string): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }], "omitted": [{ "id": "files.size.1", "name": "size", "count": null, "reason": "no form", "inputs": [] }] }
+          ],
+          "refused": [
+            { "code": "LINK10", "at": "size(\"a\")", "start": 58, "end": 67, "spelling": "size", "reason": "no form" }
+          ]
+        },
+        {
+          "name": "a-type-that-does-not-take-it",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { size } from \"files\";", "export function f(): void { size(\"a\"); }"] }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(path: string): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }], "omitted": [{ "id": "files.size.1", "name": "size", "count": 1, "reason": "no form", "inputs": [{ "at": 0, "type": "int32" }] }] }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "a-type-that-takes-it",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { size } from \"files\";", "export function f(): void { size(1); }"] }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(path: string): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }], "omitted": [{ "id": "files.size.1", "name": "size", "count": 1, "reason": "no form", "inputs": [{ "at": 0, "type": "int32" }] }] }
+          ],
+          "refused": [
+            { "code": "LINK10", "at": "size(1)", "start": 58, "end": 65, "spelling": "size", "reason": "no form" }
+          ]
+        },
+        {
+          "name": "a-type-of-several",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { size } from \"files\";", "export function f(): void { size(\"a\"); }"] }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(path: string): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }], "omitted": [{ "id": "files.size.1", "name": "size", "count": 1, "reason": "no form", "inputs": [{ "at": 0, "type": "int32 | string" }] }] }
+          ],
+          "refused": [
+            { "code": "LINK10", "at": "size(\"a\")", "start": 58, "end": 67, "spelling": "size", "reason": "no form" }
+          ]
+        },
+        {
+          "name": "a-kind-that-does-not-take-it",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { size } from \"files\";", "export function f(): void { size(\"a\"); }"] }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(path: string): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }], "omitted": [{ "id": "files.size.1", "name": "size", "count": 1, "reason": "no form", "inputs": [{ "at": 0, "kinds": ["object", "list"] }] }] }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "a-kind-that-takes-it",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { size } from \"files\";", "export function f(): void { size(\"a\"); }"] }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(path: string): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }], "omitted": [{ "id": "files.size.1", "name": "size", "count": 1, "reason": "no form", "inputs": [{ "at": 0, "kinds": ["object", "text"] }] }] }
+          ],
+          "refused": [
+            { "code": "LINK10", "at": "size(\"a\")", "start": 58, "end": 67, "spelling": "size", "reason": "no form" }
+          ]
+        },
+        {
+          "name": "a-value-of-the-list",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { size } from \"files\";", "export function f(): void { size(\"a\", \"raw\"); }"] }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size(string,string)", "name": "size", "text": "export declare function size(path: string, encoding: string): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }, { "values": ["utf8"] }] } }], "omitted": [{ "id": "files.size.1", "name": "size", "count": 2, "reason": "no form", "inputs": [{ "at": 0, "type": "string" }, { "at": 1, "type": "string", "values": ["raw"] }] }] }
+          ],
+          "refused": [
+            { "code": "LINK10", "at": "size(\"a\", \"raw\")", "start": 58, "end": 74, "spelling": "size", "reason": "no form" }
+          ]
+        },
+        {
+          "name": "a-value-that-is-not-in-the-list",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { size } from \"files\";", "export function f(): void { size(\"a\", \"utf8\"); }"] }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size(string,string)", "name": "size", "text": "export declare function size(path: string, encoding: string): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }, { "values": ["utf8"] }] } }], "omitted": [{ "id": "files.size.1", "name": "size", "count": 2, "reason": "no form", "inputs": [{ "at": 0, "type": "string" }, { "at": 1, "type": "string", "values": ["raw"] }] }] }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "a-number-of-a-list",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { size } from \"files\";", "export function f(): void { size(1); }"] }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size(int32)", "name": "size", "text": "export declare function size(path: int32): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }], "omitted": [{ "id": "files.size.1", "name": "size", "count": 1, "reason": "no form", "inputs": [{ "at": 0, "type": "int32", "values": [2] }] }] }
+          ],
+          "refused": [
+            { "code": "LINK10", "at": "size(1)", "start": 58, "end": 65, "spelling": "size", "reason": "no form" }
+          ]
+        },
+        {
+          "name": "never-takes-nothing",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { size } from \"files\";", "export function f(): void { size(\"a\"); }"] }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(path: string): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }], "omitted": [{ "id": "files.size.1", "name": "size", "count": 1, "reason": "no form", "inputs": [{ "at": 0, "type": "never" }] }] }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "one-of-several-is-possible",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { size } from \"files\";", "export function f(): void { size(\"a\"); }"] }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(path: string): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }], "omitted": [{ "id": "files.size.1", "name": "size", "count": 1, "reason": "no form", "inputs": [{ "at": 0, "type": "int32" }] }, { "id": "files.size.2", "name": "size", "count": 1, "reason": "no form", "inputs": [{ "at": 0, "kinds": ["text"] }] }] }
+          ],
+          "refused": [
+            { "code": "LINK10", "at": "size(\"a\")", "start": 58, "end": 67, "spelling": "size", "reason": "no form" }
+          ]
+        },
+        {
+          "name": "two-given-and-one-left-out",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { size } from \"files\";", "export function f(): void { size(\"a\"); size(1); }"] }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(path: string): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }, { "id": "files.size(int32)", "name": "size", "text": "export declare function size(path: int32): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }], "omitted": [{ "id": "files.size.1", "name": "size", "count": 1, "reason": "no form", "inputs": [{ "at": 0, "kinds": ["function"] }] }] }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "a-written-function",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { size } from \"files\";", "export function f(): void { size(() => {}); }"] }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(path: string): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }], "omitted": [{ "id": "files.size.1", "name": "size", "count": 1, "reason": "no form", "inputs": [{ "at": 0, "kinds": ["function"] }] }] }
+          ],
+          "refused": [
+            { "code": "LINK10", "at": "size(() => {})", "start": 58, "end": 72, "spelling": "size", "reason": "no form" }
+          ]
+        },
+        {
+          "name": "a-written-number",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { size } from \"files\";", "export function f(): void { size(1); }"] }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(path: string): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }], "omitted": [{ "id": "files.size.1", "name": "size", "count": 1, "reason": "no form", "inputs": [{ "at": 0, "kinds": ["number"] }] }] }
+          ],
+          "refused": [
+            { "code": "LINK10", "at": "size(1)", "start": 58, "end": 65, "spelling": "size", "reason": "no form" }
+          ]
+        },
+        {
+          "name": "a-written-null",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { size } from \"files\";", "export function f(): void { size(null); }"] }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(path: string | null): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }], "omitted": [{ "id": "files.size.1", "name": "size", "count": 1, "reason": "no form", "inputs": [{ "at": 0, "kinds": ["null"] }] }] }
+          ],
+          "refused": [
+            { "code": "LINK10", "at": "size(null)", "start": 58, "end": 68, "spelling": "size", "reason": "no form" }
+          ]
+        },
+        {
+          "name": "one-arm-of-a-union",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { size } from \"files\";", "export function f(p: string | null): void { size(p); }"] }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(path: string | null): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }], "omitted": [{ "id": "files.size.1", "name": "size", "count": 1, "reason": "no form", "inputs": [{ "at": 0, "kinds": ["null"] }] }] }
+          ],
+          "refused": [
+            { "code": "LINK10", "at": "size(p)", "start": 74, "end": 81, "spelling": "size", "reason": "no form" }
+          ]
+        },
+        {
+          "name": "no-arm-of-a-union",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { size } from \"files\";", "export function f(p: string | null): void { size(p); }"] }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(path: string | null): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }], "omitted": [{ "id": "files.size.1", "name": "size", "count": 1, "reason": "no form", "inputs": [{ "at": 0, "kinds": ["object"] }] }] }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "omitted-as-a-value",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { size } from \"files\";", "export function f(): void { const g = size; }"] }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(path: string): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }], "omitted": [{ "id": "files.size.1", "name": "size", "count": 2, "reason": "no form", "inputs": [] }] }
+          ],
+          "refused": [
+            { "code": "LINK10", "at": "size", "start": 68, "end": 72, "spelling": "size", "reason": "no form" }
+          ]
+        },
+        {
+          "name": "fits-nothing",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { size } from \"files\";", "export function f(): void { size(true); }"] }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(path: string): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }], "omitted": [{ "id": "files.size.1", "name": "size", "count": 1, "reason": "no form", "inputs": [{ "at": 0, "type": "int32" }] }] }
+          ],
+          "refused": [
+            { "code": "CALL03", "at": "true", "start": 63, "end": 67, "related": [{ "module": ["sys", "files"], "at": "path: string", "start": 29, "end": 41 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the functions of a file are named with exactly its text",
+      "cases": [
+        {
+          "name": "both-named",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["export declare function a(x: boolean): void;", "export declare function b(): void;"], "named": [{ "id": "a", "name": "a", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }, { "id": "b", "name": "b", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }] }
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "one-that-is-not-named",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["export declare function a(x: boolean): void;", "export declare function b(): void;"], "named": [{ "id": "a", "name": "a", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }] }
+          ],
+          "library": true,
+          "refused": [
+            { "code": "EXTERNAL01", "at": "export declare function b(): void;", "start": 45, "end": 79 }
+          ]
+        },
+        {
+          "name": "another-text",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["export declare function a(x: boolean): void;", "export declare function b(): void;"], "named": [{ "id": "a", "name": "a", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }, { "id": "b", "name": "b", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }], "said": "export declare function a(x: boolean): void;" }
+          ],
+          "library": true,
+          "invalid": { "code": "IN10", "instance": "app", "module": "entry", "field": "text" }
+        },
+        {
+          "name": "a-name-that-does-not-exist",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["export declare function a(x: boolean): void;", "export declare function b(): void;"], "named": [{ "id": "a", "name": "a", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }, { "id": "b", "name": "c", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }] }
+          ],
+          "library": true,
+          "invalid": { "code": "IN10", "instance": "app", "module": "entry", "field": "name", "item": "b" }
+        },
+        {
+          "name": "one-function-twice",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["export declare function a(x: boolean): void;", "export declare function b(): void;"], "named": [{ "id": "a", "name": "a", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }, { "id": "b", "name": "a", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }] }
+          ],
+          "library": true,
+          "invalid": { "code": "IN10", "instance": "app", "module": "entry", "field": "name", "item": "b" }
+        },
+        {
+          "name": "overload-by-its-types",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["export declare function a(x: boolean): void;", "export declare function a(x: int32): void;"], "named": [{ "id": "a", "name": "a( boolean )", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }, { "id": "b", "name": "a(int32)", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }] }
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "overload-without-types",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["export declare function a(x: boolean): void;", "export declare function a(x: int32): void;"], "named": [{ "id": "a", "name": "a", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }] }
+          ],
+          "library": true,
+          "invalid": { "code": "IN10", "instance": "app", "module": "entry", "field": "name", "item": "a" }
+        },
+        {
+          "name": "a-condition-needs-a-text",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["export declare function a(x: boolean): void;", "export declare function b(): void;"], "named": [{ "id": "a", "name": "a", "facts": { "fails": false, "thread": "any", "requires": { "text": "" }, "inputs": [{  }] } }, { "id": "b", "name": "b", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }] }
+          ],
+          "library": true,
+          "invalid": { "code": "IN10", "instance": "app", "module": "entry", "field": "requires", "item": "a" }
+        },
+        {
+          "name": "a-condition-of-an-input",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["export declare function a(x: boolean): void;", "export declare function b(): void;", "export function f(): void { unsafe(() => a(true)); b(); }"], "named": [{ "id": "a", "name": "a", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "requires": { "text": "x is true" } }] } }, { "id": "b", "name": "b", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }] }
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "a-condition-that-nobody-acknowledged",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["export declare function a(x: boolean): void;", "export declare function b(): void;", "export function f(): void { a(true); }"], "named": [{ "id": "a", "name": "a", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "requires": { "text": "x is true" } }] } }, { "id": "b", "name": "b", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }] }
+          ],
+          "library": true,
+          "refused": [
+            { "code": "UNSAFE01", "at": "a(true)", "start": 108, "end": 115, "related": [{ "at": "a", "start": 24, "end": 25 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

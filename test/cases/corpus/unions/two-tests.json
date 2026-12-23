@@ -1,0 +1,569 @@
+{
+  "rules": [
+    {
+      "rule": "both edges of every two-test conjunction and disjunction agree with the four possible presence combinations",
+      "cases": [
+        {
+          "name": "both-edges-two-test-conjunction-1",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(x!==null&&x!==null)return x;return 0;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "both-edges-two-test-conjunction-2",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(x!==null&&x!==null)return y;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 78, "end": 79, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-3",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(x!==null&&x!==null)return 0;return x;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 87, "end": 88, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-4",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(x!==null&&x!==null)return 0;return y;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 87, "end": 88, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-5",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(x!==null||x!==null)return x;return 0;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "both-edges-two-test-conjunction-6",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(x!==null||x!==null)return y;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 78, "end": 79, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-7",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(x!==null||x!==null)return 0;return x;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 87, "end": 88, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-8",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(x!==null||x!==null)return 0;return y;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 87, "end": 88, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-9",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(x!==null&&y!==null)return x;return 0;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "both-edges-two-test-conjunction-10",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(x!==null&&y!==null)return y;return 0;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "both-edges-two-test-conjunction-11",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(x!==null&&y!==null)return 0;return x;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 87, "end": 88, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-12",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(x!==null&&y!==null)return 0;return y;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 87, "end": 88, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-13",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(x!==null||y!==null)return x;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 78, "end": 79, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-14",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(x!==null||y!==null)return y;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 78, "end": 79, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-15",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(x!==null||y!==null)return 0;return x;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 87, "end": 88, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-16",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(x!==null||y!==null)return 0;return y;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 87, "end": 88, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-17",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(x!==null&&!(x!==null))return 0;return x;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 90, "end": 91, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-18",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(x!==null&&!(x!==null))return 0;return y;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 90, "end": 91, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-19",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(x!==null||!(x!==null))return x;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 81, "end": 82, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-20",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(x!==null||!(x!==null))return y;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 81, "end": 82, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-21",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(x!==null&&!(y!==null))return x;return 0;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "both-edges-two-test-conjunction-22",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(x!==null&&!(y!==null))return y;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 81, "end": 82, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-23",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(x!==null&&!(y!==null))return 0;return x;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 90, "end": 91, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-24",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(x!==null&&!(y!==null))return 0;return y;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 90, "end": 91, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-25",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(x!==null||!(y!==null))return x;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 81, "end": 82, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-26",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(x!==null||!(y!==null))return y;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 81, "end": 82, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-27",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(x!==null||!(y!==null))return 0;return x;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 90, "end": 91, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-28",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(x!==null||!(y!==null))return 0;return y;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "both-edges-two-test-conjunction-29",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(y!==null&&x!==null)return x;return 0;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "both-edges-two-test-conjunction-30",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(y!==null&&x!==null)return y;return 0;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "both-edges-two-test-conjunction-31",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(y!==null&&x!==null)return 0;return x;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 87, "end": 88, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-32",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(y!==null&&x!==null)return 0;return y;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 87, "end": 88, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-33",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(y!==null||x!==null)return x;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 78, "end": 79, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-34",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(y!==null||x!==null)return y;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 78, "end": 79, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-35",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(y!==null||x!==null)return 0;return x;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 87, "end": 88, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-36",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(y!==null||x!==null)return 0;return y;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 87, "end": 88, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-37",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(y!==null&&y!==null)return x;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 78, "end": 79, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-38",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(y!==null&&y!==null)return y;return 0;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "both-edges-two-test-conjunction-39",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(y!==null&&y!==null)return 0;return x;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 87, "end": 88, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-40",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(y!==null&&y!==null)return 0;return y;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 87, "end": 88, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-41",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(y!==null||y!==null)return x;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 78, "end": 79, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-42",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(y!==null||y!==null)return y;return 0;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "both-edges-two-test-conjunction-43",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(y!==null||y!==null)return 0;return x;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 87, "end": 88, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-44",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(y!==null||y!==null)return 0;return y;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 87, "end": 88, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-45",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(y!==null&&!(x!==null))return x;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 81, "end": 82, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-46",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(y!==null&&!(x!==null))return y;return 0;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "both-edges-two-test-conjunction-47",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(y!==null&&!(x!==null))return 0;return x;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 90, "end": 91, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-48",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(y!==null&&!(x!==null))return 0;return y;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 90, "end": 91, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-49",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(y!==null||!(x!==null))return x;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 81, "end": 82, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-50",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(y!==null||!(x!==null))return y;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 81, "end": 82, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-51",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(y!==null||!(x!==null))return 0;return x;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "both-edges-two-test-conjunction-52",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(y!==null||!(x!==null))return 0;return y;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 90, "end": 91, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-53",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(y!==null&&!(y!==null))return 0;return x;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 90, "end": 91, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-54",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(y!==null&&!(y!==null))return 0;return y;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 90, "end": 91, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-55",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(y!==null||!(y!==null))return x;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 81, "end": 82, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-56",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(y!==null||!(y!==null))return y;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 81, "end": 82, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-57",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(x!==null)&&x!==null)return 0;return x;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 90, "end": 91, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-58",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(x!==null)&&x!==null)return 0;return y;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 90, "end": 91, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-59",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(x!==null)||x!==null)return x;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 81, "end": 82, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-60",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(x!==null)||x!==null)return y;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 81, "end": 82, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-61",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(x!==null)&&y!==null)return x;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 81, "end": 82, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-62",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(x!==null)&&y!==null)return y;return 0;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "both-edges-two-test-conjunction-63",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(x!==null)&&y!==null)return 0;return x;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 90, "end": 91, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-64",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(x!==null)&&y!==null)return 0;return y;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 90, "end": 91, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-65",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(x!==null)||y!==null)return x;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 81, "end": 82, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-66",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(x!==null)||y!==null)return y;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 81, "end": 82, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-67",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(x!==null)||y!==null)return 0;return x;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "both-edges-two-test-conjunction-68",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(x!==null)||y!==null)return 0;return y;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 90, "end": 91, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-69",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(x!==null)&&!(x!==null))return x;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 84, "end": 85, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-70",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(x!==null)&&!(x!==null))return y;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 84, "end": 85, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-71",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(x!==null)&&!(x!==null))return 0;return x;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "both-edges-two-test-conjunction-72",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(x!==null)&&!(x!==null))return 0;return y;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 93, "end": 94, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-73",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(x!==null)||!(x!==null))return x;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 84, "end": 85, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-74",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(x!==null)||!(x!==null))return y;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 84, "end": 85, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-75",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(x!==null)||!(x!==null))return 0;return x;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "both-edges-two-test-conjunction-76",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(x!==null)||!(x!==null))return 0;return y;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 93, "end": 94, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-77",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(x!==null)&&!(y!==null))return x;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 84, "end": 85, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-78",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(x!==null)&&!(y!==null))return y;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 84, "end": 85, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-79",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(x!==null)&&!(y!==null))return 0;return x;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 93, "end": 94, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-80",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(x!==null)&&!(y!==null))return 0;return y;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 93, "end": 94, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-81",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(x!==null)||!(y!==null))return x;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 84, "end": 85, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-82",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(x!==null)||!(y!==null))return y;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 84, "end": 85, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-83",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(x!==null)||!(y!==null))return 0;return x;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "both-edges-two-test-conjunction-84",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(x!==null)||!(y!==null))return 0;return y;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "both-edges-two-test-conjunction-85",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(y!==null)&&x!==null)return x;return 0;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "both-edges-two-test-conjunction-86",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(y!==null)&&x!==null)return y;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 81, "end": 82, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-87",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(y!==null)&&x!==null)return 0;return x;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 90, "end": 91, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-88",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(y!==null)&&x!==null)return 0;return y;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 90, "end": 91, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-89",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(y!==null)||x!==null)return x;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 81, "end": 82, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-90",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(y!==null)||x!==null)return y;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 81, "end": 82, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-91",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(y!==null)||x!==null)return 0;return x;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 90, "end": 91, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-92",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(y!==null)||x!==null)return 0;return y;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "both-edges-two-test-conjunction-93",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(y!==null)&&y!==null)return 0;return x;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 90, "end": 91, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-94",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(y!==null)&&y!==null)return 0;return y;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 90, "end": 91, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-95",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(y!==null)||y!==null)return x;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 81, "end": 82, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-96",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(y!==null)||y!==null)return y;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 81, "end": 82, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-97",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(y!==null)&&!(x!==null))return x;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 84, "end": 85, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-98",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(y!==null)&&!(x!==null))return y;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 84, "end": 85, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-99",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(y!==null)&&!(x!==null))return 0;return x;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 93, "end": 94, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-100",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(y!==null)&&!(x!==null))return 0;return y;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 93, "end": 94, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-101",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(y!==null)||!(x!==null))return x;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 84, "end": 85, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-102",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(y!==null)||!(x!==null))return y;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 84, "end": 85, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-103",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(y!==null)||!(x!==null))return 0;return x;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "both-edges-two-test-conjunction-104",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(y!==null)||!(x!==null))return 0;return y;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "both-edges-two-test-conjunction-105",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(y!==null)&&!(y!==null))return x;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 84, "end": 85, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-106",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(y!==null)&&!(y!==null))return y;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 84, "end": 85, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-107",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(y!==null)&&!(y!==null))return 0;return x;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 93, "end": 94, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-108",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(y!==null)&&!(y!==null))return 0;return y;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "both-edges-two-test-conjunction-109",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(y!==null)||!(y!==null))return x;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 84, "end": 85, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-110",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(y!==null)||!(y!==null))return y;return 0;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "y", "start": 84, "end": 85, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-111",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(y!==null)||!(y!==null))return 0;return x;}export function main(): void {}",
+          "refused": [{ "code": "BODY02", "at": "x", "start": 93, "end": 94, "related": [{ "at": "int32", "start": 43, "end": 48 }] }]
+        },
+        {
+          "name": "both-edges-two-test-conjunction-112",
+          "source": "function choose(x:int32|null,y:int32|null):int32{if(!(y!==null)||!(y!==null))return 0;return y;}export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

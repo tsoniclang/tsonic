@@ -28,11 +28,12 @@ test("the limits count explicit inputs and the complete function", () => {
     assert.throws(() => inspect("base/a.ts", "function f() {" + "\n".repeat(60) + "}"), /61 lines/);
 });
 
-test("no source, test or script has more than 600 lines", () => {
+test("no source, test, script or file of cases has more than 600 lines", () => {
     const files = ["src", "test", "scripts", "bootstrap"].flatMap(folder =>
         readdirSync(folder, { recursive: true, encoding: "utf8" }).map(name => folder + "/" + name));
-    const code = files.filter(file => /\.(?:ts|mts|mjs|js)$/.test(file));
-    assert.ok(code.includes("src/index.ts") && code.includes("test/owners/client.d.mts") && code.includes("test/architecture/rules.ts"));
+    const code = files.filter(file => /\.(?:ts|mts|mjs|js)$|^test\/cases\/corpus\/.*\.json$/.test(file));
+    assert.ok(code.includes("src/index.ts") && code.includes("test/owners/client.d.mts") && code.includes("test/architecture/rules.ts")
+        && code.includes("test/cases/corpus/results/circles.json"));
     for (const file of code) rules.checkLength(file, readFileSync(file, "utf8"));
     rules.checkLength("a.ts", "\n".repeat(600));
     assert.throws(() => rules.checkLength("a.ts", "\n".repeat(601)), /601 lines/);

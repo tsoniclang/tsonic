@@ -1,0 +1,411 @@
+{
+  "rules": [
+    {
+      "rule": "the end of a temporary that is a loan itself breaks nothing",
+      "cases": [
+        {
+          "name": "temporary-loan-ends-1",
+          "source": [
+            "export function f(k: int32 | null, other: int32): int32 { const p: borrow<int32> = k ?? other; return p; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            { "call": "f", "with": [null, 4], "gives": 4 },
+            { "call": "f", "with": [3, 4], "gives": 3 }
+          ]
+        },
+        {
+          "name": "temporary-loan-ends-2",
+          "source": [
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function f(k: A | null, other: A, b: boolean): int32 { const p: borrow<A> = b ? other : k ?? other; return p.n; }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "temporary-loan-ends-3",
+          "source": [
+            "class H { v: int32 | null; constructor(v: int32 | null) { this.v = v; } }",
+            "export function f(k: H, other: int32): int32 { const p: borrow<int32> = k.v ?? other; return p; }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "temporary-loan-ends-4",
+          "source": [
+            "function see(n: int32): void {}",
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class E { v: borrow<A>; constructor(v: A) { this.v = v; } @drop end(this: mut<E>): void { see(this.v.n); } }",
+            "export function f(k: A | null, other: A): void { const e = new E(k ?? other); }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "temporary-loan-ends-5",
+          "source": [
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class V { v: borrow<A>; constructor(v: A) { this.v = v; } }",
+            "export function f(k: A | null, other: A): int32 { let g = new V(other); if (other.n === 1) { g = new V(k ?? other); } return g.v.n; }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "temporary-loan-ends-6",
+          "source": [
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class V { v: borrow<A>; constructor(v: A) { this.v = v; } }",
+            "export function f(k: A | null, other: A): int32 { let g = new V(other); for (let i: int32 = 0; i < 3; i += 1) { g = new V(k ?? other); } return g.v.n; }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "temporary-loan-ends-7",
+          "source": [
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class V { v: borrow<A>; constructor(v: A) { this.v = v; } }",
+            "export function f(k: mut<A | null>, other: A): int32 { let g = new V(other); if (other.n === 1) { g = new V(k ?? other); } k = null; return g.v.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "g.v.n", "start": 260, "end": 265, "related": [{ "at": "let g = new V(other);", "start": 175, "end": 196 }] }
+          ]
+        },
+        {
+          "name": "temporary-loan-ends-8",
+          "source": [
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function f(k: mut<A | null>, other: A): int32 { const p: borrow<A> = k ?? other; k = null; return p.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "p.n", "start": 165, "end": 168, "related": [{ "at": "const p: borrow<A> = k ?? other;", "start": 115, "end": 147 }] }
+          ]
+        },
+        {
+          "name": "temporary-loan-ends-9",
+          "source": [
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class V { v: borrow<A>; constructor(v: A) { this.v = v; } }",
+            "export function f(k: A | null, other: A): int32 { let g = new V(other); if (other.n === 1) { const v: borrow<A> = other; g = new V(v); } return g.v.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "g.v.n", "start": 264, "end": 269, "related": [{ "at": "let g = new V(other);", "start": 170, "end": 191 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a loan made through a loan outlives the slot of the first one, and a part of a temporary owner does not",
+      "cases": [
+        {
+          "name": "part-of-returned-loan",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class F { parsed: P; constructor(n: int32) { this.parsed = new P(n); } at(): borrow<F, this> { return this; } edit(this: mut<F>): mut<F, this> { return this; } }",
+            "class V { readonly p: borrow<P, p>; constructor(p: P) { this.p = p; } }",
+            "function id(v: F): borrow<F, v> { return v; }",
+            "export function f(): int32 { const r = new F(3); const p: borrow<P> = id(r).parsed; return p.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 3 }]
+        },
+        {
+          "name": "part-of-loan-returned-twice",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class F { parsed: P; constructor(n: int32) { this.parsed = new P(n); } at(): borrow<F, this> { return this; } edit(this: mut<F>): mut<F, this> { return this; } }",
+            "class V { readonly p: borrow<P, p>; constructor(p: P) { this.p = p; } }",
+            "function id(v: F): borrow<F, v> { return v; }",
+            "export function f(): int32 { const r = new F(3); const p: borrow<P> = r.at().at().parsed; return p.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 3 }]
+        },
+        {
+          "name": "part-of-returned-loan-in-loop",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class F { parsed: P; constructor(n: int32) { this.parsed = new P(n); } at(): borrow<F, this> { return this; } edit(this: mut<F>): mut<F, this> { return this; } }",
+            "class V { readonly p: borrow<P, p>; constructor(p: P) { this.p = p; } }",
+            "function id(v: F): borrow<F, v> { return v; }",
+            "export function f(): int32 { const r = new F(3); let s: int32 = 0; for (let i: int32 = 0; i < 3; i += 1) { const p: borrow<P> = r.at().parsed; s += p.n; } return s; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 9 }]
+        },
+        {
+          "name": "view-of-part-of-returned-loan",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class F { parsed: P; constructor(n: int32) { this.parsed = new P(n); } at(): borrow<F, this> { return this; } edit(this: mut<F>): mut<F, this> { return this; } }",
+            "class V { readonly p: borrow<P, p>; constructor(p: P) { this.p = p; } }",
+            "function id(v: F): borrow<F, v> { return v; }",
+            "export function f(): int32 { const r = new F(3); const v = new V(r.at().parsed); return v.p.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 3 }]
+        },
+        {
+          "name": "part-of-returned-exclusive-loan",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class F { parsed: P; constructor(n: int32) { this.parsed = new P(n); } at(): borrow<F, this> { return this; } edit(this: mut<F>): mut<F, this> { return this; } }",
+            "class V { readonly p: borrow<P, p>; constructor(p: P) { this.p = p; } }",
+            "function id(v: F): borrow<F, v> { return v; }",
+            "export function f(): int32 { let r = new F(3); { let p: mut<P> = r.edit().parsed; p.n = 8; } return r.parsed.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 8 }]
+        },
+        {
+          "name": "part-of-returned-loan-after-change",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class F { parsed: P; constructor(n: int32) { this.parsed = new P(n); } at(): borrow<F, this> { return this; } edit(this: mut<F>): mut<F, this> { return this; } }",
+            "class V { readonly p: borrow<P, p>; constructor(p: P) { this.p = p; } }",
+            "function id(v: F): borrow<F, v> { return v; }",
+            "export function f(): int32 { let r = new F(3); const p: borrow<P> = r.at().parsed; r.parsed.n = 5; return p.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "p.n", "start": 446, "end": 449, "related": [{ "at": "const p: borrow<P> = r.at().parsed;", "start": 387, "end": 422 }] }
+          ]
+        },
+        {
+          "name": "part-of-temporary-owner",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class F { parsed: P; constructor(n: int32) { this.parsed = new P(n); } at(): borrow<F, this> { return this; } edit(this: mut<F>): mut<F, this> { return this; } }",
+            "class V { readonly p: borrow<P, p>; constructor(p: P) { this.p = p; } }",
+            "function id(v: F): borrow<F, v> { return v; }",
+            "export function f(): int32 { const p: borrow<P> = new F(3).parsed; return p.n; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "LOAN01", "at": "new F(3)", "start": 390, "end": 398 }]
+        },
+        {
+          "name": "part-of-temporary-view",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class F { parsed: P; constructor(n: int32) { this.parsed = new P(n); } at(): borrow<F, this> { return this; } edit(this: mut<F>): mut<F, this> { return this; } }",
+            "class V { readonly p: borrow<P, p>; constructor(p: P) { this.p = p; } }",
+            "function id(v: F): borrow<F, v> { return v; }",
+            "export function f(): int32 { const r = new P(3); const p: borrow<P> = new V(r).p; return p.n; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "LOAN01", "at": "new V(r)", "start": 410, "end": 418 }]
+        },
+        {
+          "name": "part-of-loan-of-temporary-owner",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class F { parsed: P; constructor(n: int32) { this.parsed = new P(n); } at(): borrow<F, this> { return this; } edit(this: mut<F>): mut<F, this> { return this; } }",
+            "class V { readonly p: borrow<P, p>; constructor(p: P) { this.p = p; } }",
+            "function id(v: F): borrow<F, v> { return v; }",
+            "export function f(): int32 { const p: borrow<P> = id(new F(3)).parsed; return p.n; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "LOAN01", "at": "new F(3)", "start": 393, "end": 401 }]
+        },
+        {
+          "name": "closure-with-part-of-returned-loan",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class F { parsed: P; constructor(n: int32) { this.parsed = new P(n); } at(): borrow<F, this> { return this; } edit(this: mut<F>): mut<F, this> { return this; } }",
+            "class V { readonly p: borrow<P, p>; constructor(p: P) { this.p = p; } }",
+            "function id(v: F): borrow<F, v> { return v; }",
+            "function use(g: () => int32): int32 { return g(); }",
+            "export function f(): int32 { const r = new F(3); const p: borrow<P> = r.at().parsed; return use(() => p.n); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 3 }]
+        }
+      ]
+    },
+    {
+      "rule": "a loan does not live longer than the name through which it was made",
+      "cases": [
+        {
+          "name": "view-through-named-loan-of-block",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class F { parsed: P; constructor(n: int32) { this.parsed = new P(n); } }",
+            "class V { p: borrow<P, p>; constructor(p: P) { this.p = p; } }",
+            "class M { p: mut<P, p>; constructor(p: mut<P>) { this.p = p; } }",
+            "export function f(): int32 { const r = new F(3); const o = new P(1); let s = new V(o); { const q: borrow<F> = r; s = new V(q.parsed); } return s.p.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "s.p.n", "start": 404, "end": 409, "related": [{ "at": "let s = new V(o);", "start": 330, "end": 347 }] }
+          ]
+        },
+        {
+          "name": "view-of-owner-of-block",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class F { parsed: P; constructor(n: int32) { this.parsed = new P(n); } }",
+            "class V { p: borrow<P, p>; constructor(p: P) { this.p = p; } }",
+            "class M { p: mut<P, p>; constructor(p: mut<P>) { this.p = p; } }",
+            "export function f(): int32 { const o = new P(1); let s = new V(o); { const q = new F(3); s = new V(q.parsed); } return s.p.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "s.p.n", "start": 380, "end": 385, "related": [{ "at": "let s = new V(o);", "start": 310, "end": 327 }] }
+          ]
+        },
+        {
+          "name": "view-through-named-view-of-block",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class F { parsed: P; constructor(n: int32) { this.parsed = new P(n); } }",
+            "class V { p: borrow<P, p>; constructor(p: P) { this.p = p; } }",
+            "class M { p: mut<P, p>; constructor(p: mut<P>) { this.p = p; } }",
+            "export function f(): int32 { const r = new P(3); const o = new P(1); let s = new V(o); { const v = new V(r); s = new V(v.p); } return s.p.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "s.p.n", "start": 395, "end": 400, "related": [{ "at": "let s = new V(o);", "start": 330, "end": 347 }] }
+          ]
+        },
+        {
+          "name": "view-through-named-loan-after-change",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class F { parsed: P; constructor(n: int32) { this.parsed = new P(n); } }",
+            "class V { p: borrow<P, p>; constructor(p: P) { this.p = p; } }",
+            "class M { p: mut<P, p>; constructor(p: mut<P>) { this.p = p; } }",
+            "export function f(): int32 { let r = new F(3); const o = new P(1); let s = new V(o); { const q: borrow<F> = r; s = new V(q.parsed); } r.parsed.n = 5; return s.p.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "s.p.n", "start": 418, "end": 423, "related": [{ "at": "let s = new V(o);", "start": 328, "end": 345 }] }
+          ]
+        },
+        {
+          "name": "view-through-named-loan-replaced",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class F { parsed: P; constructor(n: int32) { this.parsed = new P(n); } }",
+            "class V { p: borrow<P, p>; constructor(p: P) { this.p = p; } }",
+            "class M { p: mut<P, p>; constructor(p: mut<P>) { this.p = p; } }",
+            "export function f(): int32 { let r = new F(3); const o = new P(1); let s = new V(o); { let q: mut<F> = r; s = new V(q.parsed); q = new F(9); } return s.p.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "s.p.n", "start": 411, "end": 416, "related": [{ "at": "let s = new V(o);", "start": 328, "end": 345 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a loan behind several loans of one class",
+      "cases": [
+        {
+          "name": "behind-one-class-1",
+          "source": [
+            "class N { v: int32; up: mut<N, up>; constructor(v: int32, up: mut<N>) { this.v = v; this.up = up; } }",
+            "export function f(head: N): int32 { return head.up.up.up.up.v; }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "behind-one-class-2",
+          "source": [
+            "class N { v: int32; up: mut<N, up>; constructor(v: int32, up: mut<N>) { this.v = v; this.up = up; } }",
+            "export function f(head: mut<N>): int32 { const a: borrow<N> = head.up.up.up.up; head.v = 1; return a.v; }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "behind-one-class-3",
+          "source": [
+            "class N { v: int32; up: mut<N, up>; constructor(v: int32, up: mut<N>) { this.v = v; this.up = up; } }",
+            "export function f(head: mut<N>): int32 { const a: borrow<N> = head.up.up.up.up; head.up.up.up.up.v = 1; return a.v; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "a.v", "start": 213, "end": 216, "related": [{ "at": "const a: borrow<N> = head.up.up.up.up;", "start": 143, "end": 181 }] }
+          ]
+        },
+        {
+          "name": "behind-one-class-4",
+          "source": [
+            "class N { v: int32; up: mut<N, up>; constructor(v: int32, up: mut<N>) { this.v = v; this.up = up; } }",
+            "export function f(head: mut<N>): int32 { const a: borrow<N> = head.up.up.up.up.up.up; head.up.up.up.up.v = 1; return a.v; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "a.v", "start": 219, "end": 222, "related": [{ "at": "const a: borrow<N> = head.up.up.up.up.up…", "start": 143, "end": 187 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "all elements of an array hold their loans together",
+      "cases": [
+        {
+          "name": "elements-of-array-1",
+          "source": [
+            "class C { n: int32; constructor() { this.n = 0; } }",
+            "class V { c: borrow<C, c>; constructor(c: C) { this.c = c; } }",
+            "export function f(a: C, b: mut<C>): int32 {",
+            "  let xs: V[2] = [new V(a), new V(a)];",
+            "  xs[0] = new V(b); b.n = 1; return xs[1].c.n;",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "xs[1].c.n", "start": 234, "end": 243, "related": [{ "at": "let xs: V[2] = [new V(a), new V(a)];", "start": 161, "end": 197 }] }
+          ]
+        },
+        {
+          "name": "elements-of-array-2",
+          "source": [
+            "class C { n: int32; constructor() { this.n = 0; } }",
+            "class V { c: borrow<C, c>; constructor(c: C) { this.c = c; } }",
+            "export function f(a: C, b: mut<C>): int32 {",
+            "  let xs: (V[1])[2] = [[new V(a)], [new V(a)]];",
+            "  xs[0][0] = new V(b); b.n = 1; return xs[1][0].c.n;",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "xs[1][0].c.n", "start": 246, "end": 258, "related": [{ "at": "let xs: (V[1])[2] = [[new V(a)], [new V(…", "start": 161, "end": 206 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a new value for a mutex keeps its loans",
+      "cases": [
+        {
+          "name": "payload-keeps-loan-1",
+          "source": [
+            "class C { n: int32; constructor() { this.n = 0; } }",
+            "class V { c: borrow<C, c>; constructor(c: C) { this.c = c; } }",
+            "export function f(d: C, m: Mutex<V>): void { using g = m.lock(); g.value = new V(d); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ORIGIN02", "at": "new V(d)", "start": 190, "end": 198, "related": [{ "at": "d: C", "start": 133, "end": 137 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

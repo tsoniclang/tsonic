@@ -1,0 +1,289 @@
+{
+  "rules": [
+    {
+      "rule": "each signed and unsigned integer width accepts its real endpoints, not the adjacent outside values",
+      "cases": [
+        {
+          "name": "each-signed-unsigned-integer-width-1",
+          "source": "function value():int8{return -128;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-2",
+          "source": "function value():int8{return -127;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-3",
+          "source": "function value():int8{return 126;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-4",
+          "source": "function value():int8{return 127;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-5",
+          "source": "function value():int8{return -129;}export function main(): void {}",
+          "refused": [{ "code": "NUM01", "at": "-129", "start": 29, "end": 33 }]
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-6",
+          "source": "function value():int8{return 128;}export function main(): void {}",
+          "refused": [{ "code": "NUM01", "at": "128", "start": 29, "end": 32 }]
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-7",
+          "source": "function value():uint8{return 0;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-8",
+          "source": "function value():uint8{return 1;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-9",
+          "source": "function value():uint8{return 254;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-10",
+          "source": "function value():uint8{return 255;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-11",
+          "source": "function value():uint8{return -1;}export function main(): void {}",
+          "refused": [{ "code": "NUM01", "at": "-1", "start": 30, "end": 32 }]
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-12",
+          "source": "function value():uint8{return 256;}export function main(): void {}",
+          "refused": [{ "code": "NUM01", "at": "256", "start": 30, "end": 33 }]
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-13",
+          "source": "function value():int16{return -32768;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-14",
+          "source": "function value():int16{return -32767;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-15",
+          "source": "function value():int16{return 32766;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-16",
+          "source": "function value():int16{return 32767;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-17",
+          "source": "function value():int16{return -32769;}export function main(): void {}",
+          "refused": [{ "code": "NUM01", "at": "-32769", "start": 30, "end": 36 }]
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-18",
+          "source": "function value():int16{return 32768;}export function main(): void {}",
+          "refused": [{ "code": "NUM01", "at": "32768", "start": 30, "end": 35 }]
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-19",
+          "source": "function value():uint16{return 0;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-20",
+          "source": "function value():uint16{return 1;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-21",
+          "source": "function value():uint16{return 65534;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-22",
+          "source": "function value():uint16{return 65535;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-23",
+          "source": "function value():uint16{return -1;}export function main(): void {}",
+          "refused": [{ "code": "NUM01", "at": "-1", "start": 31, "end": 33 }]
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-24",
+          "source": "function value():uint16{return 65536;}export function main(): void {}",
+          "refused": [{ "code": "NUM01", "at": "65536", "start": 31, "end": 36 }]
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-25",
+          "source": "function value():int32{return -2147483648;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-26",
+          "source": "function value():int32{return -2147483647;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-27",
+          "source": "function value():int32{return 2147483646;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-28",
+          "source": "function value():int32{return 2147483647;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-29",
+          "source": "function value():int32{return -2147483649;}export function main(): void {}",
+          "refused": [{ "code": "NUM01", "at": "-2147483649", "start": 30, "end": 41 }]
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-30",
+          "source": "function value():int32{return 2147483648;}export function main(): void {}",
+          "refused": [{ "code": "NUM01", "at": "2147483648", "start": 30, "end": 40 }]
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-31",
+          "source": "function value():uint32{return 0;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-32",
+          "source": "function value():uint32{return 1;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-33",
+          "source": "function value():uint32{return 4294967294;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-34",
+          "source": "function value():uint32{return 4294967295;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-35",
+          "source": "function value():uint32{return -1;}export function main(): void {}",
+          "refused": [{ "code": "NUM01", "at": "-1", "start": 31, "end": 33 }]
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-36",
+          "source": "function value():uint32{return 4294967296;}export function main(): void {}",
+          "refused": [{ "code": "NUM01", "at": "4294967296", "start": 31, "end": 41 }]
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-37",
+          "source": "function value():int64{return -9223372036854775808;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-38",
+          "source": "function value():int64{return -9223372036854775807;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-39",
+          "source": "function value():int64{return 9223372036854775806;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-40",
+          "source": "function value():int64{return 9223372036854775807;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-41",
+          "source": "function value():int64{return -9223372036854775809;}export function main(): void {}",
+          "refused": [{ "code": "NUM01", "at": "-9223372036854775809", "start": 30, "end": 50 }]
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-42",
+          "source": "function value():int64{return 9223372036854775808;}export function main(): void {}",
+          "refused": [{ "code": "NUM01", "at": "9223372036854775808", "start": 30, "end": 49 }]
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-43",
+          "source": "function value():uint64{return 0;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-44",
+          "source": "function value():uint64{return 1;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-45",
+          "source": "function value():uint64{return 18446744073709551614;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-46",
+          "source": "function value():uint64{return 18446744073709551615;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-47",
+          "source": "function value():uint64{return -1;}export function main(): void {}",
+          "refused": [{ "code": "NUM01", "at": "-1", "start": 31, "end": 33 }]
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-48",
+          "source": "function value():uint64{return 18446744073709551616;}export function main(): void {}",
+          "refused": [{ "code": "NUM01", "at": "18446744073709551616", "start": 31, "end": 51 }]
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-49",
+          "source": "function value():int8{return (-((0b1000_0000)));}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-50",
+          "source": "function value():int16{return -0o100_000;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-51",
+          "source": "function value():uint64{return 0xFFFF_FFFF_FFFF_FFFF;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-52",
+          "source": "function value():uint64{return +9_007_199_254_740_993;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-53",
+          "source": "function value():uint8{return -0;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-54",
+          "source": "function value():int8{return 127.0;}export function main(): void {}",
+          "refused": [{ "code": "NUM01", "at": "127.0", "start": 29, "end": 34 }]
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-55",
+          "source": "function value():int8{return int8((128));}export function main(): void {}",
+          "refused": [{ "code": "NUM01", "at": "(128)", "start": 34, "end": 39 }]
+        },
+        {
+          "name": "each-signed-unsigned-integer-width-56",
+          "source": "function value():uint32{return uint32((-1));}export function main(): void {}",
+          "refused": [{ "code": "NUM01", "at": "(-1)", "start": 38, "end": 42 }]
+        }
+      ]
+    }
+  ]
+}
