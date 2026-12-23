@@ -23,7 +23,7 @@ The [high-level design](../HLD.md) says what the compiler consists of. These fil
 | | our libraries, ambient modules | [16-our-libraries.md](16-our-libraries.md) | agreed, not built |
 | | arrays, lists and slices | [17-arrays.md](17-arrays.md) | agreed; built, without `split` |
 | | text, maps and sets | [18-text-and-maps.md](18-text-and-maps.md) | agreed; built |
-| | regular expressions | [19-regular-expressions.md](19-regular-expressions.md) | agreed, not built |
+| | regular expressions | [19-regular-expressions.md](19-regular-expressions.md) | agreed; the frontend is built, JavaScript is not |
 | | JavaScript tree, printer, runtime, project | `docs/design/output.md` in tsonic-js | |
 | | reading npm packages | `docs/design/libraries.md` in tsonic-js | first part built |
 

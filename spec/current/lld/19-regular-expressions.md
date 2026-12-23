@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Text and maps](18-text-and-maps.md) · [Libraries of ours](16-our-libraries.md)
 
-State: decided by Jeswin and agreed with Codex on 2026-12-23. The frontend is being built. This part has the syntax, the types and the JavaScript target. The engine for other platforms gets its design with the first native target that needs it.
+State: decided by Jeswin and agreed with Codex on 2026-12-23. The frontend is built and reviewed; the JavaScript target is being built. This part has the syntax, the types and the JavaScript target. The engine for other platforms gets its design with the first native target that needs it.
 
 ## 1. What a program writes
 
@@ -30,6 +30,7 @@ State: decided by Jeswin and agreed with Codex on 2026-12-23. The frontend is be
 
 - **What matches is what ECMAScript says**, on every platform: ECMA-262, 15th edition of 2024, section 22.2, with the flag `u`, without the flag `v` and without annex B. This holds for the order of alternatives, repetition, what a group holds after a repetition, references back, looking ahead and behind, `\d`, `\w`, `\s`, `\b`, `.`, `^`, `$` and `\p{…}`.
 - **What is newer is refused** on every platform, also if the engine knows it: flags for a part of a pattern, `(?i:…)`, and one name for groups in different alternatives. The names for `\p{…}` are those of the edition. `Katakana_Or_Hiragana` is not among them: no character has this value, and engines refuse the name.
+- **The numbers of a repetition are compared exactly.** `a{2147483648,2147483647}` is refused, because the smaller number comes first. V8 accepts it, since it cuts both numbers to the same limit. This is the one known difference from V8 with `u`, besides what is newer.
 - **What programs for JavaScript lose:** escapes that only exist without `u`, such as `\-` outside of a set, octal escapes, halves of pairs, the set operations of `v`, and `\p{RGI_Emoji}`. The handbook lists them.
 - **Whole characters.** A pattern always behaves as with the flag `u`, so half of a pair is never matched. **Reason:** a text of Tsonic has whole characters only.
 - **Flags** are `i`, `m` and `s`. `u` and `v` are refused, because the first is always on and the second changes the meaning of sets. `g` and `y` are refused with a reason that names `findAll`, `replaceAll` and `find(text, from)`. A program that used `y` compares `m.start` with the position from which it searched. `d` is refused, because positions are always there. A flag that stands twice is refused.
