@@ -391,6 +391,42 @@ The facts are shortened to what is special.
 
 The question needs the fields of all classes, and a class can stand behind the function that uses it. So `signatures/external` puts what is stated about the calls into the contract, and `signatures/callbacks` asks when all headers are complete: for each declaration, both whether the statement is allowed and whether a missing one prevents the use. `signatures/applied` asks again for each application, with the types put in. A direct call, a function value, a name that is passed on and the trial of an overload all read the one contract. The cases are the rows above, each also through a type parameter and as a function value, and a run on Node in which the package calls the function again from inside of it and while it is suspended.
 
+**Functions that a function of the result gets.** *(Proposed on 2026-12-23, not built. The compiler accepts such a declaration until then, and nothing says how the function is called.)* A library can give a function that itself takes one:
+
+    export declare function cors(): (req: Request, res: Response, next: () => void) => void;
+
+The program gives `next` to the library when it calls the result, and at that call only the type is known. So the description of `cors` says it. A statement belongs to one position in the type, because two inputs can differ.
+
+- **Position.** The inputs of the functions that come from the library with the result are numbered from 0, in the order in which the text of the declaration has them: `req` is 0, `res` 1, `next` 2. This is the subject `"result"` with this number. Functions in a list, a union, a task or behind `null` count as well, and so do those that such a function gives as its own result, at any depth: in `(a: A) => (b: B, call: () => void) => void` they are 0, 1 and 2.
+- **What is inside of an input has no number of its own.** For `next: (done: () => void) => void` one statement holds for `next` and for everything that the library gets through it. It is the rule for the inputs of the operation itself (rule 4 above).
+- **What is stated.** `calls` and `accepts`, with the same values and the same rules: `later` needs an input that is `owned`, an input `mut<F>` cannot be called overlapping, and a statement at an input that can hold no function is EXTERNAL02. The access in the text says already whether the library keeps the input, and `during` is the time of the call of that function.
+- **Without a statement** the use of the operation is LINK10, if the library can get a function there. The use of `cors` is the place, because nobody can tell later where a function value came from.
+- **Type parameters.** The numbers belong to the text of the declaration. `signatures/applied` asks again with the types put in. If the result is a `T` and the application gives a function for it that takes a function, no position exists, and it is LINK10.
+- **Not covered.** A class of the program in the result can have a field with such a function. The text of the operation does not show it, so it is LINK10. A handle has its own members, each with its own statements.
+
+| Form | |
+| --- | --- |
+| rules file | `result`: a list with one object for each position, like `inputs`. Each has `calls` and `accepts` or is empty. The entries at the end can be left out if they are empty. |
+| interface ([part 11](11-interface.md)) | `stateFact(project, id, "result", 2, "accepts", "native")`, and `stateCalls` gets a subject before the position: `stateCalls(project, id, "result", 2, …)`. The old form without a subject is removed. |
+
+    "cors": { "fails": true, "thread": "program", "requires": "nothing", "inputs": [],
+              "result": [{}, {}, { "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }] }
+
+*What the reader of TypeScript declarations can state by itself.* Nothing in a `.d.ts` file says how a function is called. But two things are true for every function on JavaScript: it is called on the thread of the program, and an error that it throws can be handled there. The rest gets the widest value: during the call, later, often and overlapping. So the reader states both facts at every position that can hold a function, as it does for the inputs of the operation, and `cors()`, `express.json()` and `Router()` need no file with rules. A reader for .NET cannot do this: a delegate can be called on any thread, so it is LINK10 unless the evidence of section 6 says more.
+
+A path of steps, such as `["result", "input", 2]`, was the alternative. It needs a step for each list, union and task on the way and a second way to write a position, and the number says the same.
+
+| Written | Result |
+| --- | --- |
+| `cors()` with the statement above | accepted, also for a `next` that reads captures |
+| `cors()` without it | LINK10 at `cors()` |
+| `"calls"` at position 0, a `Request` that is a handle | EXTERNAL02 |
+| `open(): (list: mut<Buffer>) => void` | accepted, the library gets no function |
+| `on(): (call: (list: mut<Buffer>) => void) => void` with `"overlapping"` | LINK10 (rule 3) |
+| `first<T>(): (value: T) => void` with nothing, as `first<int32>()` and as `first<() => void>()` | accepted, and LINK10 |
+
+It changes `source/facts` and `project/input-data` (the subject), `signatures/external` and `source/external` (a `CallRule` for each position), `signatures/callbacks` (it numbers the positions of the declared result and starts at each of them), the command that reads the rules file, and each reader.
+
 **Type parameters.** An external function can have type parameters: `export declare function make<T>(): T;`. Each application, such as `make<int32>()`, has its own closed signature, contract and row in `Program`. The rule is: an application is checked like the same declaration with the types written out. What would be EXTERNAL02 at such a declaration, for its author, is LINK10 at the call here, with the reason, because the author of the call has chosen the type.
 
 - At the declaration only that is refused which no type argument can make right. A fact about functions (`calls`, `accepts`) may stand at an input of type `T`. It says what the operation does if `T` is a function. `calls` without any kind of call says that it never calls it, and then `accepts` is not needed.
