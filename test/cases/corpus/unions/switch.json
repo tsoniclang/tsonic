@@ -342,6 +342,153 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "`has` in a `switch` can take every member that is left",
+      "cases": [
+        {
+          "name": "has-takes-the-only-member-left",
+          "source": [
+            "function f(x: { a: int32 } | null): int32 { switch (x) { case null: return 0; case has<{ a: int32 }>: return x.a; } }",
+            "export function run(): int32 { return f({ a: 3 }); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 3 }]
+        },
+        {
+          "name": "has-takes-the-only-class-left",
+          "source": [
+            "class C { a: int32; constructor() { this.a = 1; } }",
+            "function f(x: C | null): int32 { switch (x) { case null: return 0; case has<{ a: int32 }>: return x.a; } }",
+            "export function run(): int32 { return f(new C()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "has-takes-all-members-left",
+          "source": [
+            "function f(x: { a: int32 } | { a: int32, b: int32 } | null): int32 { switch (x) { case null: return 0; case has<{ a: int32 }>: return x.a; } }",
+            "export function run(): int32 { return f({ a: 3 }); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 3 }]
+        },
+        {
+          "name": "has-before-null",
+          "source": [
+            "function f(x: { a: int32 } | null): int32 { switch (x) { case has<{ a: int32 }>: return x.a; case null: return 0; } }",
+            "export function run(): int32 { return f({ a: 3 }); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 3 }]
+        },
+        {
+          "name": "a-has-whose-members-is-has-taken",
+          "source": [
+            "class C { a: int32; constructor() { this.a = 1; } }",
+            "function f(x: C | null | string): int32 { switch (x) { case is<C>: return 0; case has<{ a: int32 }>: return 1; default: return 2; } }",
+            "export function run(): int32 { return f(new C()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SWITCH02", "at": "has<{ a: int32 }>", "start": 134, "end": 151, "related": [{ "at": "is<C>", "start": 112, "end": 117 }] }
+          ]
+        },
+        {
+          "name": "an-is-whose-member-has-has-taken",
+          "source": [
+            "class C { a: int32; constructor() { this.a = 1; } }",
+            "function f(x: C | null | string): int32 { switch (x) { case has<{ a: int32 }>: return 1; case is<C>: return 0; default: return 2; } }",
+            "export function run(): int32 { return f(new C()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SWITCH02", "at": "is<C>", "start": 146, "end": 151, "related": [{ "at": "has<{ a: int32 }>", "start": 112, "end": 129 }] }
+          ]
+        },
+        {
+          "name": "a-has-that-no-member-meets",
+          "source": [
+            "function f(x: null | string): int32 { switch (x) { case has<{ a: int32 }>: return 1; default: return 2; } }",
+            "export function run(): int32 { return f(\"a\"); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SWITCH02", "at": "has<{ a: int32 }>", "start": 56, "end": 73, "related": [] }
+          ]
+        },
+        {
+          "name": "a-has-after-the-last-member",
+          "source": [
+            "class C { a: int32; constructor() { this.a = 1; } }",
+            "function f(x: C | null): int32 { switch (x) { case is<C>: return 1; case null: return 2; case has<{ a: int32 }>: return 3; } }",
+            "export function run(): int32 { return f(new C()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SWITCH02", "at": "has<{ a: int32 }>", "start": 146, "end": 163, "related": [{ "at": "is<C>", "start": 103, "end": 108 }] }
+          ]
+        },
+        {
+          "name": "a-has-in-a-group-that-takes-the-rest",
+          "source": [
+            "class C { a: int32; constructor() { this.a = 1; } }",
+            "function f(x: C | null | string): int32 { switch (x) { case is<string>: return 0; case null: case has<{ a: int32 }>: return x === null ? 1 : x.a + 1; } }",
+            "export function run(): int32 { return f(new C()) * 10 + f(null); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 21 }]
+        },
+        {
+          "name": "one-has-for-every-member",
+          "source": [
+            "class C { a: int32; constructor() { this.a = 4; } }",
+            "function f(x: C | { a: int32 }): int32 { switch (x) { case has<{ a: int32 }>: return x.a; } }",
+            "export function run(): int32 { return f(new C()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 4 }]
+        },
+        {
+          "name": "has-on-an-open-member",
+          "source": [
+            "function f<T extends ImplicitlyCopyable>(x: T | null): int32 { switch (x) { case null: return 1; case has<{ a: int32 }>: return x.a; default: return 3; } }",
+            "export function run(): int32 { return f<{ a: int32 }>({ a: 5 }) * 10 + f<int32>(1); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 53 }]
+        },
+        {
+          "name": "the-same-has-in-an-if",
+          "source": [
+            "function f(x: { a: int32 } | { a: int32, b: int32 }): int32 { if (has<{ a: int32 }>(x)) return 1; return 0; }",
+            "export function run(): int32 { return f({ a: 3 }); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SHAPE01", "at": "{ a: int32 }", "start": 70, "end": 82, "related": [] }
+          ]
+        },
+        {
+          "name": "an-open-member-is-left-after-has",
+          "source": [
+            "function f<T extends ImplicitlyCopyable>(x: T | null): int32 { switch (x) { case null: return 1; case has<{ a: int32 }>: return x.a; } }",
+            "export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SWITCH01", "at": "x", "start": 71, "end": 72, "related": [] }
+          ]
+        }
+      ]
     }
   ]
 }

@@ -47,6 +47,8 @@ const rounds = "0.2.0 does not look at the body of an arrow for a type parameter
 const generic = applied + " And 0.2.0 does not look at the body of an arrow for a type parameter (low-level design 20, section 9).";
 const points = "0.2.0 has no token `...` and reports its first point (high-level design, section 11).";
 const heads = "0.2.0 also reports what follows a broken name in the head of a function (high-level design, section 11).";
+const shorter = "0.2.0 asks an arrow for every input of its place. The last ones can be left out (low-level design 05, section 3).";
+const whole = "0.2.0 reports the expression after `=>`. An arrow without a block ends with the whole arrow (low-level design 05, section 3).";
 const nested = "0.2.0 ends such classes with the work. The number of instances has a ceiling of its own (high-level design, section 11).";
 const contextual = "closures/contextual-calls:";
 const waiting = "concurrency/waiting:";
@@ -313,6 +315,13 @@ export const intended = new Map([
         "a-missing-function", "a-missing-type", "not-exported", "the-module-alone"].map(name => ["modules/namespaces:" + name, namespaces]),
     ...["async-main", "async-main-without-await", "main-that-passes-a-task-on", "name-for-the-task", "name-for-the-value"]
         .map(name => ["modules/entries:" + name, tasks]),
+    ...["local", "written", "overload-closer", "overload-tie", "overload-body", "union-longer", "union-body", "in-a-conditional",
+        "must-finish", "loan-result", "released-in-order", "a-method", "a-type-argument", "left-out-comes-later", "released-with-an-error",
+        "union-or-plain", "union-same-length", "must-finish-in-an-instance", "released-once"]
+        .map(name => ["closures/arrow-inputs:" + name, shorter]),
+    ["closures/arrow-inputs:a-longer-arrow", broken],
+    ["closures/arrow-inputs:must-finish-named", whole],
+    ...["the-value-for-a-field", "the-value-for-a-field-and-the-whole"].map(name => ["ownership/held:" + name, destination]),
     ["patterns/members:replace-a-text", texts],
     ["closures/inferred-results:the-name-of-a-loan", slices],
     ["closures/inferred-results:one-round-gives-the-input-of-the-next", copyable],

@@ -1,6 +1,4 @@
 import { IdList } from "../base/id-list.js";
-import { issueSHAPE01 } from "../diagnostics/codes.js";
-import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { spelling } from "../names/declaration.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
@@ -8,7 +6,7 @@ import { appendRow, createList, rowCount } from "../platform/list.js";
 import { hasShape, prepareShape, shapeField } from "../signatures/shapes.js";
 import type { Span } from "../source/span.js";
 import type { NodeId } from "../syntax/node.js";
-import { kindUnion, kindVariable } from "../types/domains.js";
+import { kindNever, kindUnion, kindVariable } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { ownedPassing, Partition, type TypeId, type TypeRow } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
@@ -56,10 +54,11 @@ function learn(rows: mut<TypedRows>, types: Types, subject: ExpressionId, shape:
 }
 
 function joined(context: mut<Context>, members: IdList<TypeRow>, site: Span, reports: mut<Reports>): TypeId | null {
+    if (members.count() === 0) return context.headers.types().existingPrimitive(kindNever);
     return members.count() === 1 ? members.at(0) : context.headers.editTypes().union(members, reports, site);
 }
 
-// The members that have the shape, and the others. A member that depends on a type parameter is in both.
+// The members that have the shape, and the others. One of the two can be none. A member that depends on a type parameter is in both.
 export function shapeTest(context: mut<Context>, rows: mut<TypedRows>, subject: ExpressionId, asked: Asked,
     reports: mut<Reports>): Shaped | null {
     const source = rows.expressions.at(subject).type;
@@ -79,16 +78,22 @@ export function shapeTest(context: mut<Context>, rows: mut<TypedRows>, subject: 
         if (fits || unknown) matched.append(member);
         if (!fits) remaining.append(member);
     }
-    if (matched.count() === 0 || remaining.count() === 0) {
-        const answer = matched.count() === 0 ? "Never" : "Always";
-        reports.report(Finding.named(issueSHAPE01, site, answer, null));
-        return null;
-    }
     const yes = joined(context, matched, site, reports);
     const no = joined(context, remaining, site, reports);
     if (yes === null || no === null) return null;
     const test = learn(rows, context.headers.types(), subject, shape, open);
     return new Shaped(new Partition(yes, no), test);
+}
+
+// Whether a member of the type has this shape.
+export function hasMember(context: mut<Context>, type: TypeId, shape: TypeId, site: Span, reports: mut<Reports>): boolean {
+    if (!prepareShape(context.bindings, context.headers, type, site, reports)) return false;
+    const count = memberCount(context.headers.types(), type);
+    for (let position: uint32 = 0; position < count; position += 1) {
+        const member = memberAt(context.headers.types(), type, position);
+        if (hasShape(context.bindings, context.headers, member, shape)) return true;
+    }
+    return false;
 }
 
 // A read of a field, and its name in the source.

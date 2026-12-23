@@ -211,7 +211,8 @@ A `FieldStep` has one position in one class. For `x: Cat | Person` and for `T ex
 
 - **Operand.** It has to be a place that keeps its facts: a variable, a field, or an element with a known index. Otherwise SWITCH04. Each case reads it with the facts that the cases before it have left.
 - **Cases.** `is<T>` and `null` give the same `Tested` as `is<T>(x)` and `x === null`. Several cases with one body are joined as with `||`. The facts of the ways into a body are united, and what is left goes to the next case.
-- **Dead cases.** A test that is known to fail, a case after which nothing is left before it, and such a `default` are SWITCH02. The finding names the first case before it that took a part of the same type. If the operand never had the member, it names none.
+- **`has`.** Outside of a `switch` an answer that is known is SHAPE01. In a case it is none: `has` can take every member that is left, and one that takes none is a dead case.
+- **Dead cases.** A test that is known to fail, a case after which nothing is left before it, and such a `default` are SWITCH02. The finding names the first case before it that took a part of the same type, or for `has` a member with these fields. If the operand never had the member, it names none.
 - **The end.** If something is left, there is one SWITCH01 for each member, with the text of its type: `{ x: int32 }`, `Cat`, `Box<T>`. If nothing is left after a case, this case gets no test at all: its body is the last branch. A `switch` with one body is a read of the operand and the body.
 - **`break`.** The checker knows whether it is directly in a case. A loop ends that, and so does the body of an arrow.
 - **Nesting.** The whole `switch` counts one level, whatever the number of its cases. A union can have hundreds of members, and the author has written one level.
@@ -386,7 +387,7 @@ A step is merged when its cases pass. `types/records` comes first and alone, bec
 | --- | --- |
 | RECORD01 | the fields of a literal are not those of the expected record: the field that is missing or too much |
 | RECORD02 | no member, or more than one, of an expected union fits a literal |
-| SHAPE01 | a `has` with a known answer |
+| SHAPE01 | a `has` with a known answer, outside of a `switch` |
 | SHAPE02 | the type of a `has` is no record type |
 | SWITCH01 | a member without a case |
 | SWITCH02 | a case or `default` that nothing can reach, related to the case that took the members |

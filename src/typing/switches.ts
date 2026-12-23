@@ -18,6 +18,7 @@ import { type ExpressionId, Faulty, ShortCircuit, Tested } from "./expressions.j
 import { type Exits, exits } from "./narrowing.js";
 import { Request } from "./operands.js";
 import { absenceTest, Pattern } from "./patterns.js";
+import { hasMember } from "./shared-fields.js";
 import { checkExpression } from "./spine.js";
 import { Branch, Evaluation, type Sequence, type StatementId, type TypedStatement } from "./statements.js";
 
@@ -85,10 +86,14 @@ export class Cases {
         return new Cases(context, value, subject, site);
     }
 
-    // The case that took what this type has, or null if the value never had it.
-    private taker(context: mut<Context>, type: TypeId, reports: mut<Reports>): Span | null {
+    // The case that took what this type has, or a member with these fields. Null if the value never had it.
+    private taker(context: mut<Context>, type: TypeId, shape: boolean, reports: mut<Reports>): Span | null {
         for (let position: uint32 = 0; position < rowCount(this.taken); position += 1) {
             const row = rowAt(this.taken, position);
+            if (shape) {
+                if (hasMember(context, row.type, type, row.site, reports)) return row.site;
+                continue;
+            }
             const split = partition(context.headers.editTypes(), type, row.type, reports, row.site);
             if (split === null) return null;
             if (!context.headers.types().kind(split.matched).same(kindNever)) return row.site;
@@ -96,10 +101,7 @@ export class Cases {
         return null;
     }
 
-    private dead(this: mut<Cases>, context: mut<Context>, node: NodeId, type: TypeId | null, reports: mut<Reports>): void {
-        const count = rowCount(this.taken);
-        const last = count === 0 ? null : rowAt(this.taken, count - 1).site;
-        const related = type === null ? last : this.taker(context, type, reports);
+    private dead(this: mut<Cases>, context: Context, node: NodeId, related: Span | null, reports: mut<Reports>): void {
         reports.report(Finding.plain(issueSWITCH02, context.bindings.syntax().span(node), related));
         this.valid = false;
     }
@@ -112,22 +114,25 @@ export class Cases {
             this.valid = false;
             return null;
         }
+        const shape = pattern !== null && pattern.shape;
         const type = pattern === null ? context.headers.types().existingPrimitive(kindAbsence) : pattern.type;
         if (!this.left) {
-            this.dead(context, label, type, reports);
+            const taker = this.taker(context, type, shape, reports);
+            this.dead(context, label, taker, reports);
             return null;
         }
         const subject = checkExpression(context, rows, new Request(this.value, null, false, false), reports);
         if (subject === null) return null;
         const id = pattern === null ? absenceTest(context, rows, label, subject, reports)
-            : pattern.apply(context, rows, label, subject, reports);
+            : pattern.test(context, rows, label, subject, reports);
         const test = id === null ? null : rows.expressions.at(id).meaning;
         if (test === null || !is<Tested>(test)) {
             this.valid = false;
             return null;
         }
         if (test.known !== null && !test.known) {
-            this.dead(context, label, type, reports);
+            const taker = this.taker(context, type, shape, reports);
+            this.dead(context, label, taker, reports);
             return null;
         }
         const site = context.bindings.syntax().span(label);
@@ -144,7 +149,9 @@ export class Cases {
             const label = context.bindings.syntax().child(node, data.labels.first + position);
             const role = context.bindings.syntax().production(label);
             if (is<CaseLabel>(role) && role.same(caseOther)) {
-                if (!this.left) this.dead(context, label, null, reports);
+                const count = rowCount(this.taken);
+                const last = count === 0 ? null : rowAt(this.taken, count - 1).site;
+                if (!this.left) this.dead(context, label, last, reports);
                 else context.flow.collect(into, context.headers.editTypes(), this.site, reports);
                 this.left = false;
                 continue;
