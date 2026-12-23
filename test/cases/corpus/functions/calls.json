@@ -228,9 +228,7 @@
           "name": "refusals-identify-actual-callee-arity-6",
           "source": "export function main():void { missing(left, right); }",
           "refused": [
-            { "code": "BIND04", "at": "missing", "start": 30, "end": 37, "spelling": "missing" },
-            { "code": "BIND04", "at": "left", "start": 38, "end": 42, "spelling": "left" },
-            { "code": "BIND04", "at": "right", "start": 44, "end": 49, "spelling": "right" }
+            { "code": "BIND04", "at": "missing", "start": 30, "end": 37, "related": [] }
           ]
         },
         {

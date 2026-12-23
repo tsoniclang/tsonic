@@ -397,6 +397,7 @@ export function resolveHeaders(bindings: Bindings, reports: mut<Reports>): Heade
     const order = typeOrder(syntax, bindings, reports);
     if (order === null) return null;
     let headers = new HeaderTasks(syntax);
-    if (!headers.declare(bindings, order, reports)) return null;
+    // What a finding did not reach stays usable.
+    if (!headers.declare(bindings, order, reports) && reports.stopped()) return null;
     return move(headers);
 }

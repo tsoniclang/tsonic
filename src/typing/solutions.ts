@@ -67,8 +67,8 @@ export class Solution {
     }
 
     // What the types of the values say, or what the written parts of the arrows say.
-    private evidence(context: Context, rows: TypedRows, call: PartialCall, solution: mut<Inference>, arrows: boolean,
-        reports: mut<Reports>): boolean {
+    private evidence(context: Context, rows: TypedRows, solution: mut<Inference>, arrows: boolean, reports: mut<Reports>): boolean {
+        const call = solution.call;
         const syntax = context.bindings.syntax();
         const count = this.invocation.count();
         if (!reports.admitWork(chargeCandidate, count, syntax.span(this.invocation.call))) return false;
@@ -92,7 +92,8 @@ export class Solution {
         return true;
     }
 
-    private defaults(context: Context, call: PartialCall, solution: mut<Inference>, reports: mut<Reports>): boolean {
+    private defaults(context: Context, solution: mut<Inference>, reports: mut<Reports>): boolean {
+        const call = solution.call;
         const types = context.headers.types();
         for (let i: uint32 = 0; i < this.invocation.count(); i += 1) {
             const number = this.number(i);
@@ -108,10 +109,10 @@ export class Solution {
 
     private infer(context: mut<Context>, rows: TypedRows, call: PartialCall, reports: mut<Reports>): DeclaredCall | null {
         let solution = new Inference(context.headers.types(), call);
-        if (!this.evidence(context, rows, call, solution, false, reports)) return null;
-        if (!this.evidence(context, rows, call, solution, true, reports)) return null;
+        if (!this.evidence(context, rows, solution, false, reports)) return null;
+        if (!this.evidence(context, rows, solution, true, reports)) return null;
         solution.settle(context, reports);
-        if (reports.stopped() || !this.defaults(context, call, solution, reports)) return null;
+        if (reports.stopped() || !this.defaults(context, solution, reports)) return null;
         solution.settle(context, reports);
         if (reports.stopped()) return null;
         const selected = solution.complete(context, this.invocation.call, reports);
@@ -120,12 +121,9 @@ export class Solution {
         return new DeclaredCall(selected, type, call.receiver);
     }
 
-    private fitted(context: mut<Context>, rows: mut<TypedRows>, call: DeclaredCall, position: uint32, number: WrittenNumber,
-        reports: mut<Reports>): ExpressionId | null {
-        const syntax = context.bindings.syntax();
-        const node = this.invocation.argument(syntax, position);
-        if (!reports.admitWork(chargeExpression, 1, syntax.span(node))) return null;
-        return new LiteralInput(node, call.input(context, position), number).fit(context, rows, reports);
+    private fitted(context: mut<Context>, rows: mut<TypedRows>, input: LiteralInput, reports: mut<Reports>): ExpressionId | null {
+        if (!reports.admitWork(chargeExpression, 1, context.bindings.syntax().span(input.node))) return null;
+        return input.fit(context, rows, reports);
     }
 
     // The types that the arguments have for this candidate. An arrow has a signature, and nobody looks at its body.
@@ -142,7 +140,11 @@ export class Solution {
                 offered.append(type);
                 continue;
             }
-            const id = is<WrittenNumber>(operand) ? this.fitted(context, rows, target, i, operand, reports) : operand;
+            let id = is<WrittenNumber>(operand) ? null : operand;
+            if (is<WrittenNumber>(operand)) {
+                const input = new LiteralInput(this.invocation.argument(context.bindings.syntax(), i), target.input(context, i), operand);
+                id = this.fitted(context, rows, input, reports);
+            }
             if (id === null) return null;
             const value = rows.expressions.at(id);
             if (is<Faulty>(value.meaning)) return null;
@@ -158,9 +160,13 @@ export class Solution {
         if (target === null) return null;
         for (let i: uint32 = 0; i < this.invocation.count(); i += 1) {
             const operand = this.operand(i);
-            const input = target.input(context, i).type;
-            const id = is<WrittenNumber>(operand) ? this.fitted(context, rows, target, i, operand, reports)
-                : is<ArrowSite>(operand) ? operand.check(context, rows, input, reports) : operand;
+            const input = target.input(context, i);
+            let id: ExpressionId | null = null;
+            if (is<ArrowSite>(operand)) id = operand.check(context, rows, input.type, reports);
+            else if (is<WrittenNumber>(operand)) {
+                const literal = new LiteralInput(this.invocation.argument(context.bindings.syntax(), i), input, operand);
+                id = this.fitted(context, rows, literal, reports);
+            } else id = operand;
             if (id === null || reports.stopped()) return null;
             given.append(id);
         }

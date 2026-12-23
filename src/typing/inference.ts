@@ -215,7 +215,7 @@ class Site implements ImplicitlyCopyable {
 }
 
 export class Inference {
-    private readonly call: PartialCall;
+    readonly call: PartialCall;
     private slots: Slots;
     private sites: List<Site>;
 

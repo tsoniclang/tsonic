@@ -22,6 +22,12 @@ const given = "0.2.0 names the receiver. The place is the value or the arrow tha
 const passage = "0.2.0 names the local. The place is the whole use that needs the loan (high-level design, section 11).";
 const broken = "0.2.0 also reports the name whose value was refused (high-level design, section 11).";
 const each = "0.2.0 reports only the first type argument that relies on a method (high-level design, section 11).";
+const reached = "0.2.0 also checks a body that mentions a refused declaration. It waits until that is corrected (high-level design, section 11).";
+const once = "0.2.0 reports what follows from a refused expression. It has one finding (high-level design, section 11).";
+const value = "0.2.0 does not check the value if the place may not be written (high-level design, section 11).";
+const applied = "0.2.0 refuses the generic body for every type. Only an application with an origin is refused (high-level design, section 11).";
+const parameter = "0.2.0 relates the name of a parameter of an arrow. It is the whole parameter (low-level design 06, section 10).";
+const contextual = "closures/contextual-calls:";
 const waiting = "concurrency/waiting:";
 const guards = "concurrency/guards:";
 const threads = "concurrency/threads:";
@@ -152,4 +158,17 @@ export const intended = new Map([
         "inactive-call-still-checks-own-3"].map(name => [choices + name, dead]),
     ["ownership/nested-fields:nested-field-holes-reject-ancestor-3", "0.2.0 includes the name of the method. The place is the receiver with the hole (high-level design, section 11)."],
     ...["lifetime-runs-through-all-arguments-4", "lifetime-runs-through-all-arguments-11"].map(name => ["loans/access:" + name, grouped]),
+    ...["arrays/factory:ordinary-integer-different-bound-missing-11", "classes/operator-slots:only-bound-compiler-table-introduces-2",
+        "generics/static-arguments:bound-names-compiler-declaration-open-2", "generics/static-arguments:bounds-value-namespace-ordinary-types-19",
+        "generics/transfer-bounds:unused-generic-body-gets-only-4", "generics/transfer-bounds:unused-generic-body-gets-only-5",
+        "unions/type-tests:pattern-spelling-does-not-confer-2", "syntax/recovery:independent-body-3", "syntax/recovery:independent-body-4"]
+        .map(name => [name, reached]),
+    ...["functions/calls:refusals-identify-actual-callee-arity-6",
+        ...[2, 3, 4].map(number => "generics/wildcards:recognition-follows-resolved-operation-through-" + number)].map(name => [name, once]),
+    ...[1, 2, 3].map(number => ["syntax/recovery:refused-write-" + number, value]),
+    ...[3, 6].map(number => ["functions/trial-effects:ability-mutate-does-not-break-" + number, parameter]),
+    ...[3, 4, 6].map(number => [contextual + "arrow-waits-" + number, applied]),
+    [contextual + "arrow-waits-7", "0.2.0 names the later argument. Typed arguments come first, so the place is the arrow (low-level design 05, section 3)."],
+    [contextual + "arrow-waits-10", "0.2.0 relates only the application. The input that the value depends on is related too (high-level design, section 11)."],
+    [contextual + "arrow-waits-8", "0.2.0 reports CALL03. An arrow with a wrong number of parameters is ARROW01 in every call (high-level design, section 11)."],
 ]);

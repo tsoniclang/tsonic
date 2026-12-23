@@ -98,15 +98,20 @@ export function assign(context: mut<Context>, rows: mut<TypedRows>, node: NodeId
     const direct = is<Projection>(place) && is<Building>(rows.expressions.at(place.base).meaning);
     const simple = data.operator.same(simpleAssignment);
     const initial = direct && simple && (!access.writable || !access.content.owned());
-    if (!initial && !writable(context, rows, left, reports)) return null;
-    if (!simple) return new CompoundWrite(node, target, data.value.of(node), id, compound(data.operator)).check(context, rows, reports);
+    const allowed = initial || writable(context, rows, left, reports);
+    if (reports.stopped()) return null;
+    if (!simple) {
+        const write = new CompoundWrite(node, target, data.value.of(node), id, compound(data.operator)).check(context, rows, reports);
+        return allowed ? write : null;
+    }
     const expression = checkExpression(context, rows, new Request(data.value.of(node), left.type, false), reports);
     if (expression === null) return null;
     const value: TypedExpression = rows.expressions.at(expression);
     if (is<Faulty>(value.meaning)) return null;
     if (!initial && !Grant.binding(ownedPassing, left.type).accepts(context, rows, value, reports)) return null;
     if (!Destination.value(left.type, access.site).fits(context, data.value.of(node), value.type, reports)) return null;
-    if (!stored(context, rows, id, expression, reports)) return null;
+    // The value was checked in any case, so that both errors are known.
+    if (!allowed || !stored(context, rows, id, expression, reports)) return null;
     const fact = factAfter(context, rows, id, expression);
     context.flow.assign(rows, id, fact, context.bindings.syntax().span(target), reports);
     return new Store(id, expression);

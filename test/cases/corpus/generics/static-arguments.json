@@ -13,8 +13,7 @@
           "name": "bound-names-compiler-declaration-open-2",
           "source": "type comptime<T>=T;function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
           "refused": [
-            { "code": "KIND01", "at": "comptime<uint32>", "start": 44, "end": 60 },
-            { "code": "BIND04", "at": "N", "start": 78, "end": 79 }
+            { "code": "KIND01", "at": "comptime<uint32>", "start": 44, "end": 60, "related": [] }
           ]
         },
         {
@@ -510,8 +509,7 @@
           "name": "bounds-value-namespace-ordinary-types-19",
           "source": "interface Sized{size<N extends comptime<uint32>>():uint32;}class Item implements Sized{size<M extends comptime<int32>>():uint32{return M;}}export function main(): void {}",
           "refused": [
-            { "code": "IMPL02", "at": "size", "start": 87, "end": 91, "related": [{ "at": "size", "start": 16, "end": 20 }] },
-            { "code": "BODY02", "at": "M", "start": 135, "end": 136, "related": [{ "at": "uint32", "start": 121, "end": 127 }] }
+            { "code": "IMPL02", "at": "size", "start": 87, "end": 91, "related": [{ "at": "size", "start": 16, "end": 20 }] }
           ]
         }
       ]
