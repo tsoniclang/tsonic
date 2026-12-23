@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import { readCases } from "../cases/read.mjs";
 import { textOf } from "../cases/text.mjs";
 import { observed } from "./observations.mjs";
@@ -19,10 +18,9 @@ function prepend(content, source, bytes) {
 }
 
 export async function variants(groups) {
-    const agreed = new Set((await readFile(new URL("../cases/agreed.txt", import.meta.url), "utf8")).split("\n"));
     const projects = new Map();
     for (const { name, content } of await readCases()) {
-        if (!agreed.has(name) || content.cuts || content.limits || content.limited || content.invalid) continue;
+        if (content.cuts || content.limits || content.limited || content.invalid) continue;
         if (content.source === undefined) {
             // A contract can contain source positions. Only change the order of the modules.
             if (groups.includes("variants") && content.modules.length > 1) {

@@ -1,14 +1,10 @@
-import { readFile, writeFile } from "node:fs/promises";
 import { intended } from "./intended.mjs";
 import { judge } from "./judge.mjs";
 import { projectOf, readCases } from "./read.mjs";
 
-const usage = "Usage: node test/cases/run.mjs current [NAME ...] | released PACKAGE [NAME ...] | agree";
-const agreed = new URL("agreed.txt", import.meta.url);
+const usage = "Usage: node test/cases/run.mjs current [NAME ...] | released PACKAGE [NAME ...]";
 const [mode, ...words] = process.argv.slice(2);
-if (!["current", "released", "agree"].includes(mode) || mode === "released" && words.length === 0 || mode === "agree" && words.length > 0) {
-    throw new Error(usage);
-}
+if (!["current", "released"].includes(mode) || mode === "released" && words.length === 0) throw new Error(usage);
 
 const old = mode === "released" ? await import("./released.mjs") : null;
 const compiler = old === null ? (await import("./current.mjs")).current : await old.released(words.shift());
@@ -53,17 +49,4 @@ function report(rows) {
     if (wrong.length > 0) process.exitCode = 1;
 }
 
-async function agree() {
-    const before = (await readFile(agreed, "utf8")).split("\n").filter(Boolean);
-    const now = new Set((await judged([])).filter(row => row.result === "agrees").map(row => row.name));
-    const lost = before.filter(name => !now.has(name));
-    for (const name of lost) console.log(name + " no longer agrees");
-    if (lost.length > 0) process.exitCode = 1;
-    else {
-        await writeFile(agreed, [...now].sort().join("\n") + "\n");
-        console.log((now.size - before.length) + " new names, " + now.size + " in all");
-    }
-}
-
-if (mode === "agree") await agree();
-else report(await judged(words));
+report(await judged(words));
