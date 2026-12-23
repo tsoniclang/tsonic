@@ -18,7 +18,7 @@ import { Edge, wayCompleted } from "../../src/core/edge.js";
 import { ScopeMark } from "../../src/core/marks.js";
 import { type Operation, OperationRow } from "../../src/core/operation.js";
 import { Origin, roleWritten } from "../../src/core/origin.js";
-import { ElementStep, FieldStep, Place, type Step, type Taken, TargetStep } from "../../src/core/place.js";
+import { ElementStep, FieldStep, PayloadStep, Place, type Step, type Taken, TargetStep } from "../../src/core/place.js";
 import { always, type Continuation, type LivePlace, Release, ReleaseList, type ReleaseListId, ScopeExit } from "../../src/core/release.js";
 import { Run } from "../../src/core/run.js";
 import { localSlot, Slot, temporarySlot } from "../../src/core/slot.js";
@@ -54,7 +54,7 @@ export class Writer {
 }
 
 function type(): TypeId { return new Id<TypeRow>(0); }
-// A class whose values are handles of one object.
+// A `@reference` class.
 function handle(): TypeId { return new Id<TypeRow>(1); }
 function slotAt(position: uint32): Id<Slot> { return new Id<Slot>(position); }
 function placeAt(position: uint32): Id<Place> { return new Id<Place>(position); }
@@ -74,12 +74,13 @@ export function slot(writer: mut<Writer>, temporary: boolean, loan: boolean): ui
     return writer.rows.slots.add(row).position;
 }
 
-export function handleSlot(writer: mut<Writer>): uint32 {
-    return writer.rows.slots.add(new Slot(localSlot, handle(), ownedPassing, null, new Id<ScopeMark>(0))).position;
+export function handleSlot(writer: mut<Writer>, temporary: boolean): uint32 {
+    return writer.rows.slots.add(new Slot(temporary ? temporarySlot : localSlot, handle(), ownedPassing, null, new Id<ScopeMark>(0))).position;
 }
 
 export function field(writer: mut<Writer>): void { writer.steps.append(writer.rows.steps.add(new FieldStep(0, type()))); }
 export function target(writer: mut<Writer>): void { writer.steps.append(writer.rows.steps.add(new TargetStep(type()))); }
+export function payload(writer: mut<Writer>): void { writer.steps.append(writer.rows.steps.add(new PayloadStep(type()))); }
 export function element(writer: mut<Writer>, index: uint32): void {
     writer.steps.append(writer.rows.steps.add(new ElementStep(slotAt(index), type())));
 }
@@ -189,7 +190,7 @@ export function analyseLate(writer: owned<Writer>, root: uint32): Nesting {
     const origin = new Origin(new Id<Node>(0), roleWritten);
     rows.addClass(new ClassLayout(origin, handle(), "Handle", new ClassForm(true, null, true, null), new Run<Field>(0, 0)));
     const program = new Program(move(types), move(rows), new Table<Node, Site>(), createList<Lines>(), null);
-    return lateNesting(program, new TypeContents(program), code(move(writer), root));
+    return lateNesting(new TypeContents(program), code(move(writer), root));
 }
 
 export function nests(nesting: Nesting, temporary: uint32): boolean { return nesting.nests(slotAt(temporary)); }

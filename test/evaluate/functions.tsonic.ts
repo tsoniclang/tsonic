@@ -24,7 +24,7 @@ function signature(builder: mut<Builder>, draft: Draft, type: uint32, mode: uint
         inputs.append(builder.rows.inputs.add(new Input(slot.type, slot.content)));
     }
     const run = builder.rows.pool.run(inputs);
-    return new CallSignature(run, typeAt(type), passing(mode), builder.types.ownedBinding());
+    return new CallSignature(run, false, typeAt(type), passing(mode), builder.types.ownedBinding());
 }
 
 // The facts of the operations that have none yet: nothing waits, nothing is released, and the operation completes.

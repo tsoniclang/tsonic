@@ -1,0 +1,275 @@
+import { Id } from "../base/id.js";
+import { PairIndex } from "../base/pair-index.js";
+import type { Body } from "../core/body.js";
+import { ClosureBuild, InterfaceBuild } from "../core/build.js";
+import { BuiltInTarget, Call, SlotTarget, ValueTarget } from "../core/call.js";
+import { Compare } from "../core/compute.js";
+import { CallableConstant, type Constant } from "../core/constant.js";
+import type { ClosureKey, DeliveryKey, ExternalKey, InstanceId, InstanceKey } from "../core/key.js";
+import { type Cleanup, type CleanupPart, ElementsPart, FieldPart, partType, PayloadPart } from "../core/layout.js";
+import type { OperationRow } from "../core/operation.js";
+import type { Operand, Taken } from "../core/place.js";
+import { Release, type ReleaseStep } from "../core/release.js";
+import type { Slot } from "../core/slot.js";
+import { Borrow, Copy, Move, Write } from "../core/transfer.js";
+import type { Facts } from "../core/verified.js";
+import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../platform/core.js";
+import { kindList } from "../types/domains.js";
+import { compareIdentity, PlainSubject } from "../types/operators.js";
+import { builtLock } from "../types/operations.js";
+import type { TypeId } from "../types/type-rows.js";
+import type { BodyList } from "./body-list.js";
+import { inputCount, type LoanNodes } from "./loan-nodes.js";
+import { LoanPlaces } from "./loan-place.js";
+import { BodyPlace, LoanTable } from "./loan-table.js";
+import type { Program } from "./program.js";
+
+// One body, while its operations are read.
+class LoanBody {
+    readonly program: borrow<Program, program>;
+    readonly bodies: borrow<BodyList, bodies>;
+    readonly nodes: borrow<LoanNodes, nodes>;
+    readonly number: uint32;
+    readonly body: borrow<Body, program>;
+    readonly facts: borrow<Facts, program>;
+    readonly places: origins<LoanPlaces, { program: program; nodes: nodes; rows: program }>;
+
+    constructor(program: Program, bodies: BodyList, nodes: LoanNodes, number: uint32) {
+        this.program = program;
+        this.bodies = bodies;
+        this.nodes = nodes;
+        this.number = number;
+        this.body = bodies.code(program, number).body;
+        this.facts = bodies.code(program, number).facts;
+        this.places = new LoanPlaces(program, nodes, bodies.code(program, number).body.rows, number);
+    }
+
+    // The node of a value that is a loan.
+    loan(value: Taken): uint32 | null {
+        if (!is<Id<Slot>>(value)) return null;
+        return this.body.rows.slots.at(value).content.owned() ? null : this.nodes.slot(this.number, value);
+    }
+
+    type(value: Taken): TypeId {
+        if (is<Id<Slot>>(value)) return this.body.rows.slots.at(value).type;
+        const constant = this.program.rows.constants.at(value);
+        if (!is<CallableConstant>(constant)) throw new Error("Expected a function");
+        return constant.type;
+    }
+
+    taken(call: Call, position: uint32): Taken { return this.body.rows.taken.at(this.body.rows.pool.at(call.inputs, position)); }
+
+    // What a call gives to the input of the function that it reaches.
+    input(call: Call, position: uint32): uint32 | null {
+        const target = call.target;
+        if (is<Id<InstanceKey>>(target)) return this.nodes.slots.listed(this.program, this.bodies, target.position, false, position);
+        if (is<Id<ExternalKey>>(target)) return this.nodes.outside;
+        if (is<ValueTarget>(target)) return this.nodes.functionInput(this.type(target.callee), position);
+        if (is<SlotTarget>(target)) return position === 0 ? null : this.nodes.member(this.type(this.taken(call, 0)), target.position, position);
+        if (!is<BuiltInTarget>(target)) return null;
+        const result = call.result;
+        return target.operation.same(builtLock) && result !== null ? this.nodes.guard(this.body.rows.slots.at(result).type) : null;
+    }
+
+    // Where the result of the call comes from.
+    output(call: Call): uint32 | null {
+        const target = call.target;
+        if (is<Id<InstanceKey>>(target)) return this.nodes.slots.result(this.program, this.bodies, target.position);
+        if (is<Id<ExternalKey>>(target)) return this.nodes.outside;
+        if (is<ValueTarget>(target)) return this.nodes.functionResult(this.program, this.type(target.callee));
+        return is<SlotTarget>(target) ? this.nodes.member(this.type(this.taken(call, 0)), target.position, call.inputs.count) : null;
+    }
+}
+
+function scanCall(table: mut<LoanTable>, at: LoanBody, call: Call): void {
+    for (let position: uint32 = 0; position < call.inputs.count; position += 1) {
+        const loan = at.loan(at.taken(call, position));
+        if (loan !== null) table.same(loan, at.input(call, position));
+    }
+    const result = call.result;
+    if (result !== null) {
+        const loan = at.loan(result);
+        if (loan !== null) table.same(at.output(call), loan);
+    }
+    const target = call.target;
+    if (!is<BuiltInTarget>(target) || !target.operation.inputs.at(0).mutable() || call.inputs.count === 0) return;
+    const list = at.loan(at.taken(call, 0));
+    if (list === null) return;
+    table.changed.replace(list, 1);
+    // Elements that go away are released in their place.
+    if (target.operation.effect.elements.releases) table.same(list, at.nodes.released(target.type));
+}
+
+function scanClosure(table: mut<LoanTable>, at: LoanBody, build: ClosureBuild): void {
+    const body = at.bodies.closure(build.body);
+    for (let position: uint32 = 0; position < build.captures.count; position += 1) {
+        const capture = at.body.rows.captures.at(at.body.rows.pool.at(build.captures, position));
+        table.same(at.loan(capture.value), at.nodes.slots.listed(at.program, at.bodies, body, true, position));
+    }
+}
+
+function identity(operation: Compare): boolean {
+    const subject = operation.subject;
+    return is<PlainSubject>(subject) && subject.same(compareIdentity);
+}
+
+function scanCompare(table: mut<LoanTable>, at: LoanBody, value: Operand): void {
+    if (is<Id<Constant>>(value)) return;
+    const start = at.places.start(value);
+    table.compared.replace(start.node, 1);
+}
+
+function scanOperation(table: mut<LoanTable>, at: LoanBody, id: Id<OperationRow>): void {
+    const operation = at.body.rows.operations.at(id).operation;
+    if (is<Borrow>(operation)) {
+        const start = at.places.start(operation.place);
+        table.lend(start, at.nodes.slot(at.number, operation.result), new BodyPlace(at.number, operation.place));
+    } else if (is<Copy>(operation)) table.same(at.places.held(operation.place), at.nodes.slot(at.number, operation.result));
+    else if (is<Move>(operation)) {
+        const held = at.places.held(operation.place);
+        if (held !== null) table.same(held, at.nodes.slot(at.number, operation.result));
+        else table.write(at.places.start(operation.place));
+    } else if (is<Write>(operation)) {
+        const held = at.places.held(operation.place);
+        if (held !== null) table.same(at.loan(operation.value), held);
+        else table.write(at.places.start(operation.place));
+    } else if (is<Call>(operation)) scanCall(table, at, operation);
+    else if (is<ClosureBuild>(operation)) {
+        scanClosure(table, at, operation);
+    } else if (is<InterfaceBuild>(operation)) {
+        table.same(at.loan(operation.value), at.nodes.view(at.body.rows.slots.at(operation.result).type));
+    } else if (is<Compare>(operation) && identity(operation)) {
+        scanCompare(table, at, operation.left);
+        scanCompare(table, at, operation.right);
+    }
+}
+
+// A release lends the value to the hook of its type.
+function scanReleases(table: mut<LoanTable>, at: LoanBody): void {
+    for (let position: uint32 = 0; position < at.facts.releases.count(); position += 1) {
+        const step = at.facts.releases.at(new Id<ReleaseStep>(position));
+        if (!is<Release>(step) || step.plain) continue;
+        const released = at.nodes.released(step.type);
+        if (released !== null) table.lend(at.places.start(step.place), released, new BodyPlace(at.number, step.place));
+    }
+}
+
+// What the program has beside its bodies.
+class LoanProgram {
+    private readonly program: borrow<Program, program>;
+    private readonly bodies: borrow<BodyList, bodies>;
+    private readonly nodes: borrow<LoanNodes, nodes>;
+    private shared: PairIndex;
+
+    constructor(program: Program, bodies: BodyList, nodes: LoanNodes) {
+        this.program = program;
+        this.bodies = bodies;
+        this.nodes = nodes;
+        this.shared = new PairIndex();
+    }
+
+    // A function that is a value of this type. A caller knows only the type.
+    share(this: mut<LoanProgram>, table: mut<LoanTable>, type: TypeId, body: uint32 | null): void {
+        const count = this.program.types.parameterCount(type);
+        if (this.shared.insert(type.position, body === null ? 0 : body + 1, 0) !== null) return;
+        for (let position: uint32 = 0; position < count; position += 1) {
+            const own = body === null ? this.nodes.outside : this.nodes.slots.listed(this.program, this.bodies, body, false, position);
+            table.unify(this.nodes.functionInput(type, position), own);
+        }
+        const result = body === null ? this.nodes.outside : this.nodes.slots.result(this.program, this.bodies, body);
+        table.unify(this.nodes.functionResult(this.program, type), result);
+    }
+
+    constants(this: mut<LoanProgram>, table: mut<LoanTable>): void {
+        for (let position: uint32 = 0; position < this.program.rows.constants.count(); position += 1) {
+            const constant = this.program.rows.constants.at(new Id<Constant>(position));
+            if (!is<CallableConstant>(constant)) continue;
+            const target = constant.target;
+            const body: uint32 | null = is<Id<InstanceKey>>(target) ? this.bodies.instance(target) : null;
+            const type: TypeId = constant.type;
+            this.share(table, type, body);
+        }
+    }
+
+    private implementation(table: mut<LoanTable>, seen: TypeId, member: uint32, id: InstanceId): void {
+        const count = inputCount(this.program, id);
+        const body = this.bodies.instance(id);
+        for (let position: uint32 = 0; position <= count; position += 1) {
+            const shared = this.nodes.member(seen, member, position);
+            if (shared === null) throw new Error("Missing function of an interface");
+            table.unify(shared, position === count ? this.nodes.slots.result(this.program, this.bodies, body)
+                : this.nodes.slots.listed(this.program, this.bodies, body, false, position));
+        }
+        table.same(this.nodes.view(seen), this.nodes.member(seen, member, 0));
+    }
+
+    // The value of an interface that owns its object has it in a place of its own.
+    interfaces(table: mut<LoanTable>): void {
+        for (let position: uint32 = 0; position < this.program.rows.deliveries.count(); position += 1) {
+            const delivery = this.program.rows.deliveries.at(new Id<DeliveryKey>(position));
+            for (let member: uint32 = 0; member < delivery.functions.count; member += 1) {
+                this.implementation(table, delivery.seen, member, this.program.rows.pool.at(delivery.functions, member));
+            }
+            const whole = this.nodes.released(delivery.seen);
+            const object = this.nodes.released(delivery.concrete);
+            if (whole !== null && object !== null) table.part(whole, object, true);
+        }
+    }
+
+    private crosses(type: TypeId, part: CleanupPart): boolean {
+        if (is<PayloadPart>(part)) return true;
+        if (is<ElementsPart>(part)) return this.program.types.kind(type).same(kindList);
+        const layout = this.program.rows.classLayout(type);
+        return is<FieldPart>(part) && layout !== null && layout.form.reference;
+    }
+
+    releases(table: mut<LoanTable>): void {
+        for (let position: uint32 = 0; position < this.program.rows.cleanups.count(); position += 1) {
+            const cleanup = this.program.rows.cleanups.at(new Id<Cleanup>(position));
+            const whole = this.nodes.released(cleanup.type);
+            if (whole === null) throw new Error("Missing release of a type");
+            const hook = cleanup.hook;
+            if (hook !== null) table.same(whole, this.nodes.slots.listed(this.program, this.bodies, hook.position, false, 0));
+            for (let next: uint32 = 0; next < cleanup.parts.count; next += 1) {
+                const part = this.program.rows.parts.at(this.program.rows.pool.at(cleanup.parts, next));
+                const inner = this.nodes.released(partType(part));
+                if (inner !== null) table.part(whole, inner, this.crosses(cleanup.type, part));
+            }
+        }
+    }
+
+    // A function value owns some of its captures and releases them with itself.
+    captures(table: mut<LoanTable>, id: Id<ClosureKey>): void {
+        const code: borrow<Body> = this.program.rows.closures.at(id).code.body;
+        const number = this.bodies.closure(id);
+        for (let position: uint32 = 0; position < code.captures.count; position += 1) {
+            const slot = code.rows.pool.at(code.captures, position);
+            const row = code.rows.slots.at(slot);
+            const released = this.nodes.released(row.type);
+            if (row.content.owned() && released !== null) table.part(this.nodes.slot(number, slot), released, false);
+        }
+    }
+}
+
+// Reads every operation of a program that makes, passes on or uses a loan. The entries of a library are not in it.
+export function scanLoans(program: Program, bodies: BodyList, known: LoanNodes): LoanTable {
+    let table = new LoanTable(known.count());
+    let others = new LoanProgram(program, bodies, known);
+    for (let number: uint32 = 0; number < bodies.count; number += 1) {
+        const at = new LoanBody(program, bodies, known, number);
+        for (let position: uint32 = 0; position < at.body.rows.operations.count(); position += 1) {
+            const id = new Id<OperationRow>(position);
+            scanOperation(table, at, id);
+            const operation = at.body.rows.operations.at(id).operation;
+            if (is<ClosureBuild>(operation)) {
+                others.share(table, at.body.rows.slots.at(operation.result).type, bodies.closure(operation.body));
+            }
+        }
+        scanReleases(table, at);
+    }
+    for (let position: uint32 = 0; position < program.rows.closures.count(); position += 1) others.captures(table, new Id<ClosureKey>(position));
+    others.constants(table);
+    others.interfaces(table);
+    others.releases(table);
+    return move(table);
+}

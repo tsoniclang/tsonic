@@ -1,0 +1,117 @@
+import { Id } from "../../src/base/id.js";
+import { type Uint32Vector, zeros } from "../../src/base/uint32-vector.js";
+import type { Body } from "../../src/core/body.js";
+import type { ClassLayout, Field } from "../../src/core/layout.js";
+import type { InstanceKey } from "../../src/core/key.js";
+import type { Slot } from "../../src/core/slot.js";
+import { type borrow, move, type uint32 } from "../../src/platform/core.js";
+import { BodyList } from "../../src/program/body-list.js";
+import { LoanFlow } from "../../src/program/loan-flow.js";
+import { LoanSources } from "../../src/program/loan-sources.js";
+import { Outline } from "../../src/program/outline.js";
+import type { Program } from "../../src/program/program.js";
+import { TypeContents } from "../../src/program/type-contents.js";
+import { textOfInstance, textOfType } from "../../src/program/type-text.js";
+import type { TypeRow } from "../../src/types/type-rows.js";
+
+export function bodyCount(program: Program): uint32 { return new BodyList(program).count; }
+// Null for an arrow.
+export function bodyText(program: Program, body: uint32): string | null {
+    return body < program.rows.instances.count() ? textOfInstance(program, new Id<InstanceKey>(body)) : null;
+}
+export function slotCount(program: Program, body: uint32): uint32 { return new BodyList(program).code(program, body).body.rows.slots.count(); }
+export function slotText(program: Program, body: uint32, slot: uint32): string | null {
+    const code: borrow<Body> = new BodyList(program).code(program, body).body;
+    const name = code.rows.slots.at(new Id<Slot>(slot)).name;
+    return name === null ? null : name.text;
+}
+
+export function loanFlow(program: Program): LoanFlow { return new LoanFlow(program, new BodyList(program)); }
+export function slotNode(flow: LoanFlow, body: uint32, slot: uint32): uint32 { return flow.nodes.slot(body, new Id<Slot>(slot)); }
+export function resultNode(program: Program, flow: LoanFlow, body: uint32): uint32 {
+    return flow.nodes.slots.result(program, new BodyList(program), body);
+}
+export function outsideNode(flow: LoanFlow): uint32 { return flow.nodes.outside; }
+export function nodeCount(flow: LoanFlow): uint32 { return flow.nodes.count(); }
+export function typeCount(program: Program): uint32 { return program.types.count(); }
+// Null for a type that no value of a closed program has.
+export function typeText(program: Program, type: uint32): string | null {
+    const id = new Id<TypeRow>(type);
+    return program.types.open(id) || program.types.at(id).patterned ? null : textOfType(program, id);
+}
+export function guardNode(flow: LoanFlow, type: uint32): uint32 | null { return flow.nodes.guard(new Id<TypeRow>(type)); }
+export function viewNode(flow: LoanFlow, type: uint32): uint32 | null { return flow.nodes.view(new Id<TypeRow>(type)); }
+export function releasedNode(flow: LoanFlow, type: uint32): uint32 | null { return flow.nodes.released(new Id<TypeRow>(type)); }
+
+export function classCount(program: Program): uint32 { return program.rows.classes.count(); }
+export function className(program: Program, position: uint32): string { return program.rows.classes.at(new Id<ClassLayout>(position)).name; }
+export function fieldCount(program: Program, position: uint32): uint32 { return program.rows.classes.at(new Id<ClassLayout>(position)).fields.count; }
+export function fieldName(program: Program, position: uint32, field: uint32): string {
+    return program.rows.fields.at(program.rows.pool.at<Field>(program.rows.classes.at(new Id<ClassLayout>(position)).fields, field)).name;
+}
+export function fieldNode(program: Program, flow: LoanFlow, position: uint32, field: uint32): uint32 {
+    return flow.nodes.field(program.rows.pool.at<Field>(program.rows.classes.at(new Id<ClassLayout>(position)).fields, field));
+}
+
+export function replaced(flow: LoanFlow, node: uint32): boolean { return flow.replaced(node); }
+export function changed(flow: LoanFlow, node: uint32): boolean { return flow.changed(node); }
+
+// Whether something that comes from the node, in the same object, is compared.
+export function comparedLater(flow: LoanFlow, node: uint32): boolean {
+    const marks = reached(flow, node, false, false);
+    for (let other: uint32 = 0; other < marks.count(); other += 1) if (marks.at(other) !== 0 && flow.compared(other)) return true;
+    return false;
+}
+
+export function changedLater(flow: LoanFlow, node: uint32): boolean {
+    const marks = reached(flow, node, false, false);
+    for (let other: uint32 = 0; other < marks.count(); other += 1) if (marks.at(other) !== 0 && flow.changed(other)) return true;
+    return false;
+}
+
+// What one loan comes from, or what comes from it. `crossing` follows also the edges into another object.
+export function reached(flow: LoanFlow, node: uint32, origins: boolean, crossing: boolean): Uint32Vector {
+    let marks = zeros(flow.nodes.count());
+    marks.replace(node, 1);
+    const stops = crossing ? zeros(flow.edgeCount()) : flow.crossings();
+    if (origins) flow.towardsOrigins(marks, stops);
+    else flow.towardsUses(marks, stops);
+    return move(marks);
+}
+export function marked(marks: Uint32Vector, node: uint32): boolean { return marks.at(node) !== 0; }
+
+// Each borrow is an edge into its result, and the steps after the last loan are at most all steps of the place.
+export function sound(program: Program, flow: LoanFlow): boolean {
+    const bodies = new BodyList(program);
+    for (let position: uint32 = 0; position < flow.edgeCount(); position += 1) {
+        const edge = flow.edge(position);
+        const place = edge.place;
+        if (edge.from >= flow.nodes.count() || edge.to >= flow.nodes.count()) return false;
+        if (place === null) continue;
+        const code: borrow<Body> = bodies.code(program, place.body).body;
+        if (edge.steps > code.rows.places.at(place.place).steps.count) return false;
+    }
+    return true;
+}
+
+export function loanSources(program: Program, body: uint32): LoanSources {
+    return new LoanSources(program, new TypeContents(program), new BodyList(program).code(program, body));
+}
+export function refers(sources: LoanSources, slot: uint32, other: uint32): boolean {
+    const found = sources.of(new Id<Slot>(slot));
+    for (let position: uint32 = 0; position < found.count(); position += 1) if (found.at(position).position === other) return true;
+    return false;
+}
+export function lastUses(program: Program, sources: LoanSources, body: uint32): Uint32Vector {
+    const code = new BodyList(program).code(program, body);
+    const outline = new Outline(code.body);
+    return sources.lastUses(code, outline);
+}
+export function value(rows: Uint32Vector, position: uint32): uint32 { return rows.at(position); }
+
+// The size of the block of the scope of a slot.
+export function blockSize(program: Program, body: uint32, slot: uint32): uint32 {
+    const code: borrow<Body> = new BodyList(program).code(program, body).body;
+    const outline = new Outline(code);
+    return outline.size(outline.scope(code.rows.slots.at(new Id<Slot>(slot)).scope));
+}
