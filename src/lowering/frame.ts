@@ -106,9 +106,7 @@ class PendingBlock {
 }
 
 export function slotName(local: Local): SlotName {
-    const name = local.name;
-    if (name === null) throw new Error("Expected a local with a name");
-    return new SlotName(name, new Origin(local.site, roleWritten));
+    return new SlotName(local.name, new Origin(local.site, roleWritten));
 }
 
 export class Frame {

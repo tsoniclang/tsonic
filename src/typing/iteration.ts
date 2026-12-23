@@ -2,6 +2,7 @@ import { issueLOOP03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { spelling } from "../names/declaration.js";
+import { hasParts } from "../names/destructuring.js";
 import { Error, is, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import { CallableHeader } from "../signatures/publication.js";
 import { Parameter } from "../syntax/declaration.js";
@@ -89,6 +90,12 @@ export class Visited implements ImplicitlyCopyable {
         return context.headers.types().kind(type).same(kindAsyncSequence);
     }
 
+    // The pattern that takes the item apart, or null if the item has a name.
+    pattern(context: Context): NodeId | null {
+        const name = context.bindings.syntax().child(this.item, 0);
+        return hasParts(context.bindings.syntax(), name) ? name : null;
+    }
+
     // Each round has a new name.
     declare(context: Context, rows: mut<TypedRows>): LocalId {
         const syntax = context.bindings.syntax();
@@ -99,11 +106,14 @@ export class Visited implements ImplicitlyCopyable {
         // A character is a value of its own.
         const lent = bound !== null && (is<Asking>(bound) || !context.headers.types().kind(bound).same(kindString));
         const content = lent ? readPassing : ownedPassing;
-        const id = rows.locals.declare(this.item, new Local(name, spelling(syntax, name), this.element, content, false));
+        const parts = hasParts(syntax, name);
+        const text = parts ? null : spelling(syntax, name);
+        const local = new Local(name, text, this.element, content, false);
+        const id = parts ? rows.locals.hide(local) : rows.locals.declare(this.item, local);
         const types = context.headers.types();
         // The item of a map is the key of an entry, and the value is a local next to it.
         if (bound !== null && !is<Asking>(bound) && types.kind(bound).same(kindMap)) {
-            rows.locals.pair(id, new Local(name, spelling(syntax, name), types.argument(bound, 1), readPassing, false), null);
+            rows.locals.pair(id, new Local(name, text, types.argument(bound, 1), readPassing, false), null);
         }
         return id;
     }

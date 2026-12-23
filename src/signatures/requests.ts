@@ -5,6 +5,7 @@ import { TypeApplication, GroupedType, FunctionType } from "../syntax/type-synta
 import { typeNameRole } from "../syntax/leaves.js";
 import { Identifier } from "../syntax/production.js";
 import { Parameter } from "../syntax/declaration.js";
+import { Parts } from "../syntax/parts.js";
 import type { Bindings } from "../names/scopes.js";
 import type { DeclaredType } from "../names/symbol.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -58,6 +59,13 @@ export class WrittenRange implements ImplicitlyCopyable {
         this.self = self;
         this.direct = direct;
         this.role = role;
+    }
+
+    // The pattern of an input that begins here. It has no types of its own.
+    pattern(syntax: Syntax): NodeId | null {
+        const data = syntax.production(this.root);
+        const name = is<Parameter>(data) ? data.name.of(this.root) : null;
+        return name !== null && is<Parts>(syntax.production(name)) ? name : null;
     }
 }
 
@@ -138,7 +146,9 @@ export class Preparation {
         const end = written.end;
         const role = written.role;
         if (role !== null && role.local()) this.annotations.loans.authorize(bindings, written.root, false);
+        const pattern = written.pattern(syntax);
         for (let index = start; index < end; index += 1) {
+            if (pattern !== null && pattern.position === index) index = syntax.subtreeEnd(pattern);
             const input = new Id<Node>(index);
             if (bindings.originTerm(input)) continue;
             const form = syntax.production(input);

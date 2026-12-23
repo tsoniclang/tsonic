@@ -4,7 +4,8 @@ import { Uint32Vector } from "../base/uint32-vector.js";
 import { chargeDependency } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
-import { typeParameters } from "../names/inputs.js";
+import { hasParts } from "../names/destructuring.js";
+import { parameters, typeParameters } from "../names/inputs.js";
 import { bodyOf } from "../names/locals.js";
 import type { Bindings } from "../names/scopes.js";
 import { ClassValue, ConstantValue, DeclaredType, Family } from "../names/symbol.js";
@@ -15,7 +16,9 @@ import type { Span } from "../source/span.js";
 import { ModuleConstant } from "../syntax/declaration.js";
 import { constructorNameRole, decoratorNameRole, operatorBaseName, typeHeadName, typeNameRole, valueNameRole } from "../syntax/leaves.js";
 import type { Node, NodeId } from "../syntax/node.js";
+import { Parts } from "../syntax/parts.js";
 import { Identifier } from "../syntax/production.js";
+import type { Syntax } from "../syntax/tree.js";
 
 // What a finding reaches. The header of a declaration includes the value of a constant.
 const wrongBody: uint32 = 1;
@@ -63,6 +66,17 @@ function around(bindings: Bindings, span: Span, reports: mut<Reports>): Declarat
         position = syntax.containingDeclaration(position);
     }
     return null;
+}
+
+// Whether the span is in a pattern of an input. The body takes the parts, so it has such a finding.
+function inPattern(syntax: Syntax, definition: NodeId, span: Span): boolean {
+    const inputs = parameters(syntax, definition);
+    if (inputs === null) return false;
+    for (let slot: uint32 = 0; slot < inputs.count; slot += 1) {
+        const name = syntax.child(syntax.child(definition, inputs.first + slot), 0);
+        if (hasParts(syntax, name) && covers(syntax.span(name), span)) return true;
+    }
+    return false;
 }
 
 // Which declarations can be relied on after a finding.
@@ -144,10 +158,14 @@ export class Intact {
         const nested = member < bindings.count() && syntax.belongsTo(member, id.position);
         const end = nested ? syntax.definition(member).position : bindings.extent(id);
         if (!reports.admitWork(chargeDependency, end - definition.position, syntax.span(definition))) return;
+        let inner: uint32 = body === null ? end : body.position;
         for (let position = definition.position; position < end; position += 1) {
             const node = new Id<Node>(position);
             const data = syntax.production(node);
-            const header = body === null || position < body.position;
+            const parts = body !== null && position < body.position && is<Parts>(data);
+            if (parts) inner = position;
+            else if (body !== null && inner < body.position && position >= syntax.subtreeEnd(new Id<Node>(inner))) inner = body.position;
+            const header = position < inner;
             if (!is<Identifier>(data)) {
                 if (bindings.pointed(node)) this.valueName(bindings, id, node, header);
                 continue;
@@ -166,7 +184,7 @@ export class Intact {
         if (found === null) return;
         const definition = bindings.definition(found);
         const body = bodyOf(syntax, definition);
-        const inside = body !== null && span.start() >= syntax.span(body).start();
+        const inside = body !== null && (span.start() >= syntax.span(body).start() || inPattern(syntax, definition, span));
         const binders = typeParameters(syntax, definition);
         if (inside || (binders !== null && covers(syntax.span(binders), span))) this.blocked.replace(found.position, 1);
         this.refuse(found, inside ? wrongBody : wrongHeader);

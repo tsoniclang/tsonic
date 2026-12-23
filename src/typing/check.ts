@@ -6,7 +6,9 @@ import type { Reports } from "../diagnostics/reports.js";
 import { routeBreak, routeClosed, routeError, routeReturn } from "../flow/routes.js";
 import { Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { Span } from "../source/span.js";
+import { hasParts } from "../names/destructuring.js";
 import { bodyOf } from "../names/locals.js";
+import type { Siblings } from "../syntax/children.js";
 import { Constructor, Routine } from "../syntax/declaration.js";
 import { Arrow } from "../syntax/expression.js";
 import { exitBreak, LoopExit } from "../syntax/leaves.js";
@@ -33,6 +35,7 @@ import type { LocalId } from "./locals.js";
 import { errorName, thrown } from "./failure.js";
 import { installations } from "./installation.js";
 import { relayed, Visited } from "./iteration.js";
+import { parted, Whole } from "./pattern-bindings.js";
 import { ReturnSource } from "../signatures/results.js";
 import { conclude, type Returned, type Unresolved, Way } from "./returned.js";
 import { exits } from "./narrowing.js";
@@ -174,7 +177,10 @@ class Checker {
                 context.exits.active = choice.enter(context.flow.facts, true) && context.exits.active;
             }
             const item = is<Visited>(before) ? this.next(context, before, site, reports) : null;
-            const body = this.statement(context, data.body.of(node), reports);
+            const pattern = is<Visited>(before) ? before.pattern(context) : null;
+            const whole = item === null || !is<Visited>(before) ? null : new Whole(item, this.rows.expressions.at(before.source).node);
+            const body = pattern === null || whole === null ? this.statement(context, data.body.of(node), reports)
+                : this.inside(context, pattern, whole, data.body.of(node), reports);
             step(context, site, reports);
             const update = data.update;
             const last = update === null ? null : this.statement(context, update.of(node), reports);
@@ -192,6 +198,63 @@ class Checker {
             return item === null ? null : new Iteration(before.source, item, before.bound, body, before.holds);
         }
         return null;
+    }
+
+    // The names of the pattern live around the body.
+    private inside(this: mut<Checker>, context: mut<Context>, pattern: NodeId, whole: Whole, body: NodeId, reports: mut<Reports>): StatementId | null {
+        context.exits.openScope();
+        const names = this.divided(context, pattern, whole, reports);
+        const rest = this.statement(context, body, reports);
+        const site = context.bindings.syntax().span(body);
+        closeScope(context, site, reports);
+        if (names === null || rest === null) return null;
+        let children = new IdList<TypedStatement>();
+        children.append(names);
+        children.append(rest);
+        const group = this.rows.sequence(children);
+        return this.rows.statement(body, group);
+    }
+
+    private divided(this: mut<Checker>, context: mut<Context>, pattern: NodeId, whole: Whole, reports: mut<Reports>): StatementId | null {
+        if (reports.stopped() || !reports.admitWork(chargeStatement, 1, context.bindings.syntax().span(pattern))) return null;
+        const first = this.rows.expressions.count();
+        const group = parted(context, this.rows, pattern, whole, reports);
+        if (group === null) return null;
+        const id = this.rows.statement(pattern, group);
+        this.release(context, id, first, reports);
+        return id;
+    }
+
+    private start(this: mut<Checker>, context: mut<Context>, owner: NodeId, body: NodeId, reports: mut<Reports>): StatementId | null {
+        if (is<Block>(context.bindings.syntax().production(body))) return this.statement(context, body, reports);
+        return this.expression(context, owner, body, reports);
+    }
+
+    // The body of a function or of an arrow. The parts of its inputs are taken first.
+    whole(this: mut<Checker>, context: mut<Context>, owner: NodeId, inputs: Siblings, body: NodeId, reports: mut<Reports>): StatementId | null {
+        const syntax = context.bindings.syntax();
+        let divided = false;
+        for (let slot: uint32 = 0; slot < inputs.count; slot += 1) {
+            if (hasParts(syntax, syntax.child(syntax.child(owner, inputs.first + slot), 0))) divided = true;
+        }
+        if (!divided) return this.start(context, owner, body, reports);
+        let children = new IdList<TypedStatement>();
+        context.exits.openScope();
+        for (let slot: uint32 = 0; slot < inputs.count; slot += 1) {
+            const site = context.bindings.syntax().child(owner, inputs.first + slot);
+            const pattern = context.bindings.syntax().child(site, 0);
+            if (!hasParts(context.bindings.syntax(), pattern)) continue;
+            const whole = new Whole(this.rows.locals.written(slot), site);
+            const id = this.divided(context, pattern, whole, reports);
+            if (id !== null) children.append(id);
+        }
+        const root = this.start(context, owner, body, reports);
+        const site = context.bindings.syntax().span(body);
+        closeScope(context, site, reports);
+        if (root === null) return null;
+        children.append(root);
+        const group = this.rows.sequence(children);
+        return this.rows.statement(body, group);
     }
 
     // The head of a round ends the loop or gives an item.
@@ -491,8 +554,7 @@ export class ArrowBodies implements Bodies {
         const body = data.body.of(node);
         const annotation = data.annotation === null ? node : data.annotation.of(node);
         let checker = new Checker(annotation, move(inputs), output, reports.findingCount());
-        const root = is<Block>(syntax.production(body)) ? checker.statement(context, body, reports)
-            : checker.expression(context, node, body, reports);
+        const root = checker.whole(context, node, data.parameters, body, reports);
         return completed(context, move(checker), body, root, reports);
     }
 }
@@ -514,6 +576,7 @@ function declared(context: mut<Context>, reports: mut<Reports>): TypedBody | nul
     let inputs = new TypedRows();
     const output = bindInputs(context, data, inputs);
     let checker = new Checker(annotation, move(inputs), output, reports.findingCount());
-    const root = checker.statement(context, body, reports);
+    const written = is<Routine>(data) ? data.parameters.inputs : data.parameters;
+    const root = checker.whole(context, definition, written, body, reports);
     return completed(context, move(checker), body, root, reports);
 }

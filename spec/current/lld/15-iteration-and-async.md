@@ -31,7 +31,8 @@ State: agreed with Codex and approved by Jeswin on 2026-12-23. Built: `for…of`
 - One step of a sequence has three results: an item, the end, an error. An item can be `null`, and that is not the end.
 - `await` and `yield` inside a loop over any source that is lent (`Indexed`, `Map`, `Set`, `string`) are SUSPEND03, because the loan would cross them. The message names a way without the loan: a loop with an index, or with positions for a text.
 - `yield* other()` in a generator passes on all items of a sequence with the same item type.
-- Not possible: `for…in`, a pattern in the head, a source of any other type.
+- The item can be a pattern, which begins each round ([part 20](20-records-and-patterns.md#7-destructuring)).
+- Not possible: `for…in`, a source of any other type.
 
 ### How the frontend does it
 

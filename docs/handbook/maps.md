@@ -89,6 +89,8 @@ export function example(): string {
 }
 ```
 
+The two parts can have names in the head of the loop: `for (const { key, value } of ages)`. One of them can be left out, and `{ key: name }` gives it another name.
+
 A new value for a key does not change its place in the order. A key that was removed and comes again is the last one.
 
 ```ts fails MAP02

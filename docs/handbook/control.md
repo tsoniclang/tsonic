@@ -71,6 +71,17 @@ if (item === 0) row.pop();
                 ^ LOAN02 This access conflicts with a loan that is still live.
 ```
 
+The item can be a [pattern](variables.md#several-names-from-one-value) that gives names to its parts.
+
+```ts run example() = 37
+export function example(): int32 {
+    const rows = [{ x: 1, y: 2 }, { x: 3, y: 7 }];
+    let last = 0;
+    for (const { x, y } of rows) last = x * 10 + y;
+    return last;    // 37
+}
+```
+
 A loop with an index can change the list, and can contain an `await`.
 
 There is no `++`, no `do` and no `for...in`.
