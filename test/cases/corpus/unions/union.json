@@ -111,6 +111,53 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "a part of a union cannot be lent for change if it is a union or can become one",
+      "cases": [
+        {
+          "name": "part-of-union-lent-for-change-1",
+          "source": [
+            "class A implements ImplicitlyCopyable { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "class B implements ImplicitlyCopyable { readonly m: int32; constructor(m: int32) { this.m = m; } }",
+            "function put(v: mut<A | string>): void { v = \"text\"; }",
+            "export function main(): void { let v: A | B | string = new A(3); if (is<A | string>(v)) put(v); }"
+          ],
+          "refused": [{ "code": "ACCESS02", "at": "v", "start": 345, "end": 346, "related": [{ "at": "v: mut<A | string>", "start": 211, "end": 229 }] }]
+        },
+        {
+          "name": "part-of-union-lent-for-change-2",
+          "source": [
+            "class A implements ImplicitlyCopyable { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "class B implements ImplicitlyCopyable { readonly m: int32; constructor(m: int32) { this.m = m; } }",
+            "export function main(): void { let v: A | B | string = new A(3); if (is<A | string>(v)) { const w: mut<A | string> = v; } }"
+          ],
+          "refused": [{ "code": "ACCESS02", "at": "v", "start": 315, "end": 316, "related": [] }]
+        },
+        {
+          "name": "part-of-union-lent-for-change-3",
+          "source": [
+            "class A implements ImplicitlyCopyable { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "class B implements ImplicitlyCopyable { readonly m: int32; constructor(m: int32) { this.m = m; } }",
+            "function set<T extends ImplicitlyCopyable>(v: mut<T>): void {}",
+            "function change<T extends ImplicitlyCopyable>(v: mut<T | B>): void { if (is<B>(v)) return; set(v); }",
+            "export function main(): void { let v: A | B = new A(3); change<A>(v); }"
+          ],
+          "refused": [{ "code": "ACCESS02", "at": "v", "start": 356, "end": 357, "related": [{ "at": "v: mut<T>", "start": 241, "end": 250 }] }]
+        },
+        {
+          "name": "part-of-union-lent-for-change-4",
+          "source": [
+            "class A implements ImplicitlyCopyable { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "class B implements ImplicitlyCopyable { readonly m: int32; constructor(m: int32) { this.m = m; } }",
+            "function put(v: mut<A>): void { v = new A(4); }",
+            "export function f(): int32 { let v: A | B | string = new A(3); if (is<A>(v)) put(v); return is<A>(v) ? v.n : 0; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 4 }]
+        }
+      ]
     }
   ]
 }

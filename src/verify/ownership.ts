@@ -108,6 +108,8 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         return work === 0 || reports.spend(work) || reports.admitWork(chargeFlow, work, this.records.span(operation));
     }
 
+    skips(operation: OperationId): boolean { return false; }
+
     take(this: mut<Ownership>, held: mut<Holdings>, operation: OperationId, reports: mut<Reports>): boolean {
         const row = this.body.rows.operations.at(operation).operation;
         this.inputs.read(this.body.rows, row);

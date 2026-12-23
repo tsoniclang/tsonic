@@ -4235,6 +4235,10 @@ unions/type-tests:type-value-argument-arities-void-8
 unions/type-tests:type-value-argument-arities-void-9
 unions/union:known-type-test-outcome-never-1
 unions/union:known-type-test-outcome-never-2
+unions/union:part-of-union-lent-for-change-1
+unions/union:part-of-union-lent-for-change-2
+unions/union:part-of-union-lent-for-change-3
+unions/union:part-of-union-lent-for-change-4
 unions/union:transparent-union-aliases-select-unique-1
 unions/union:transparent-union-aliases-select-unique-2
 unions/union:transparent-union-aliases-select-unique-3

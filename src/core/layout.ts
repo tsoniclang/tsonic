@@ -10,12 +10,15 @@ export class Field implements ImplicitlyCopyable {
     readonly name: string;
     readonly type: TypeId;
     readonly content: PassingMode;
+    // It is declared `readonly`.
+    readonly frozen: boolean;
 
-    constructor(origin: Origin, name: string, type: TypeId, content: PassingMode) {
+    constructor(origin: Origin, name: string, type: TypeId, content: PassingMode, frozen: boolean) {
         this.origin = origin;
         this.name = name;
         this.type = type;
         this.content = content;
+        this.frozen = frozen;
     }
 }
 

@@ -38,6 +38,7 @@ const retention = "closures/retention:";
 const captures = "closures/captures:";
 const choices = "ownership/owned-choices:";
 const arms = "0.2.0 loses the value of a releasable arm that is moved out of a union (high-level design, section 11).";
+const part = "0.2.0 reports LOAN01 for a binding. It is ACCESS02 at the value, as for an argument (high-level design, section 11).";
 const lent = "0.2.0 accepts a closure that is lent for change but has no output for it (JS_OPERATION).";
 const fields = "classes/fields:constructor-completion-read-authority-visibility-";
 const branches = "functions/branches:constructor-field-order-read-permission-";
@@ -47,6 +48,7 @@ const numbered = (name, count, reason) => Array.from({ length: count }, (_, i) =
 
 export const intended = new Map([
     ["constants/comptime:immutable-statically-known-input-not-4", "A flow query used to change the related site. Both forms name the runtime input (high-level design, section 11)."],
+    ["unions/union:part-of-union-lent-for-change-2", part],
     ...numbered("functions/return-expressions:split-return-rejected-at-expression", 19, breaks),
     ...numbered("syntax/source-surfaces:unknown-escapes-have-exact-source", 3, escapes),
     ...[fields + "2", fields + "4", branches + "4", branches + "7", "functions/loops:zero-iterations-continue-step-constructor-10",

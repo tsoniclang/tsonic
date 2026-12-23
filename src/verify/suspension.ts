@@ -247,6 +247,8 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
         return work === 0 || reports.spend(work) || reports.admitWork(chargeFlow, work, this.records.span(operation));
     }
 
+    skips(operation: OperationId): boolean { return false; }
+
     take(this: mut<Suspension>, facts: mut<Facts<Slot, Mark>>, operation: OperationId, reports: mut<Reports>): boolean {
         const row = this.body.rows.operations.at(operation).operation;
         this.inputs.read(this.body.rows, row);

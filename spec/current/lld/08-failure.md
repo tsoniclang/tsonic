@@ -124,7 +124,7 @@ Two returns with one slot are never alive together. A `return` leaves the finali
 
 ## 5. Effects
 
-`verify/scan` walks each body once and asks what can get out of it. For that walk every call of an instance can fail. When an edge leaves the root scope, the operation of the edge decides:
+`verify/scan` walks each body once and asks what can get out of it. The walk skips a transfer, a computation or a construction that cannot fail. The releases need a second walk, and only if the body has a slot of a type whose release can fail. For that walk every call of an instance can fail. When an edge leaves the root scope, the operation of the edge decides:
 
 - A call of an instance is recorded as a dependency: the body can fail if that instance can.
 - Any other operation makes the body one that can fail.

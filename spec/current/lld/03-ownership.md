@@ -30,6 +30,7 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | verify/origins | What a written value may depend on: ORIGIN02 | Inference of origins in a signature |
 | verify/loans | The rule: what each operation does to the loans | The state of owners |
 | verify/arms | Which temporaries hold no loan in one arm of a choice | The state of owners |
+| verify/quiet | Which operations have nothing to do with loans | The state of the walk |
 | verify/handover | What one body does to the whole of what a caller has lent: writes, and calls that get it. DROP03 and FINISH03 | Calls of calls, which are in [verify/demands](06-closures.md) |
 | flow/regions | Places as paths from a root, and whether two of them overlap. Also used by `typing/paths` | Types and declarations |
 | flow/seeds | The changes that a visit of a loop leaves for the next one | The walk |
@@ -230,13 +231,17 @@ The changes belong to `Paths` in `flow`: `seed(changes, entry, rule)` and `chang
 
 ## 5. Loans
 
-Loans have a walk of their own, after the one for ownership: the rule `Loans` with `Forward`, `Facts` and `Merge` as in section 4. The two rules ask each other nothing. A body in which no slot can hold a loan skips the second walk. A body with findings of the first walk gets the second one as well, and both report.
+Loans have a walk of their own, after the one for ownership: the rule `Loans` with `Forward`, `Facts` and `Merge` as in section 4. The two rules ask each other nothing. A slot is **quiet** if its value has no loans and it is an owner, or an input or a capture that is lent for reading. Nothing in the body can break the loan of such an input, because a change through it is impossible and a change through another input does not touch it. Only a suspension breaks it, so in a task and in a sequence no loan is quiet. A body in which every slot is quiet skips the second walk. The body of a `@finish` method never does. A body with findings of the first walk gets the second one as well, and both report.
+
+In a body with other slots the walk skips an operation if it transfers, computes or builds a value and every slot that it reads or fills is quiet and never the root of a `Borrow` or a `Pin`. No loan refers to such a slot, so the operation can neither use nor break one. The walk still charges one unit for its visit. If the body has a protected region or an owner whose release uses loans, an operation that can fail is not skipped, because its error needs the state of the loans.
 
 ### What is stored
 
 A **region** is a place as a path from a root: `flow/regions` has a tree of them. A root is a slot. The steps are a field, an element with a known index, an element with an unknown index, and `target`, which is what a loan refers to if the caller has provided it. An `ArmStep` is no step: a union and its active arm are the same region. Two regions **overlap** if no step on the common part of their paths is proved different. Different fields and different known indices are.
 
 A type has **loan positions**: the borrows in it, each with its path of fields, as `types/origin-projection` lists them. A function value and an interface value have one position, because they can hold loans. Everything below an array or a union shares one position. A **cell** is a region that holds a loan: a slot or a field with a loan as its content, or an array or a union that has loans inside. Cells are the keys of the walk.
+
+`program/loans` lists the positions of each closed type once. Most types have none, and that is decided first: a type holds a loan if it is a function or an interface value, if a path of its layout ends at a loan, or if the actual type at the end of another path, an arm or an element holds one. The answer is kept for each type on the way, so each type looks at its own paths once, and `n` types that contain each other, like `Box<Box<Box<int32>>>`, cost `n` steps and not `n²`. Only a type that holds a loan is expanded into positions. That costs the length of all its paths, which is the size of the answer.
 
 The fact of a cell is a `Support { entries, breaks }`.
 
@@ -377,7 +382,7 @@ A capture of a closure is an input of its body. A function value and an interfac
 | lowering/places | One evaluation of a root, field positions and steps through a loan | Access checks |
 | lowering/transfers | Preparation of inputs, loans, moves and copies from the selected use | Selection of a grant |
 | lowering/construction | Start and completion of the result object | Whether completion is legal |
-| program/loans | Numbered loan positions of a closed type, field positions and hooks that can reach a loan | Active loans at a point |
+| program/loans | Whether a closed type holds a loan, its numbered loan positions, field positions and hooks that can reach a loan | Active loans at a point |
 | program/promises | Signature origins projected to numbered input and result positions for each instance | Body analysis |
 | program/layouts | Reachable layouts, fields, hooks and cleanup parts in the program | Physical representation |
 

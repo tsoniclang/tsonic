@@ -1,13 +1,16 @@
 import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { Body } from "../core/body.js";
+import type { Build } from "../core/build.js";
 import { Call, ValueTarget } from "../core/call.js";
+import type { Compute } from "../core/compute.js";
 import { Leave, ThrowExit } from "../core/control.js";
 import { type Edge, wayClosed } from "../core/edge.js";
 import type { BodyId, InstanceKey } from "../core/key.js";
 import { rootScope, type ScopeId } from "../core/marks.js";
 import type { OperationId } from "../core/operation.js";
 import { Slot, type SlotId } from "../core/slot.js";
+import type { Transfer } from "../core/transfer.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Facts } from "../flow/facts.js";
 import type { Merge } from "../flow/paths.js";
@@ -16,8 +19,9 @@ import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../pl
 import { Course } from "./course.js";
 import type { Summaries } from "./effects.js";
 import type { Evidence } from "./evidence.js";
-import { Fallible } from "./fallible.js";
+import { Fallible, uncertain } from "./fallible.js";
 import { Forward } from "./forward.js";
+import { computeFails } from "./outcome.js";
 import { Ownership } from "./ownership.js";
 import type { Recording } from "./recording.js";
 import type { Rule } from "./rule.js";
@@ -41,6 +45,11 @@ class Calls implements Rule<Slot, NoFact>, Merge<Slot, NoFact> {
         this.body = body;
         this.callees = createList<BodyId>();
         this.fails = false;
+    }
+
+    skips(operation: OperationId): boolean {
+        const row = this.body.rows.operations.at(operation).operation;
+        return is<Transfer | Build>(row) || (is<Compute>(row) && !computeFails(row));
     }
 
     take(this: mut<Calls>, facts: mut<Facts<Slot, NoFact>>, operation: OperationId, reports: mut<Reports>): boolean { return true; }
@@ -116,6 +125,7 @@ function hooks(summaries: mut<Summaries>, id: BodyId, body: Body, evidence: Evid
 
 // Whether a release lets an error out of the body. Null if the work is refused.
 function leaks(course: Course, reports: mut<Reports>): boolean | null {
+    if (!uncertain(course)) return false;
     const suppliers = new Suppliers(course.body);
     const fallible = new Fallible(course, suppliers);
     if (!fallible.any) return false;

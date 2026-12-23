@@ -28,6 +28,7 @@ import type { Fallible } from "./fallible.js";
 import type { Handover } from "./handover.js";
 import { Misuse } from "./journal.js";
 import { Installation, Origins, settled } from "./origins.js";
+import { Quiet } from "./quiet.js";
 import type { Recording } from "./recording.js";
 import { suspends } from "./outcome.js";
 import { enclosed, passed, persist, started } from "./retention.js";
@@ -41,16 +42,6 @@ import { join, pooled, promised } from "./supply.js";
 import { Entry, noSupport, type Support, type SupportId } from "./supports.js";
 import { loansIn } from "./uses.js";
 import type { Departing } from "./waiting.js";
-
-// Whether any slot of the body can hold a loan, or whether its receiver has to stay whole.
-export function lends(body: Body, evidence: Evidence): boolean {
-    if (evidence.terminal()) return true;
-    for (let position: uint32 = 0; position < body.rows.slots.count(); position += 1) {
-        const slot: Slot = body.rows.slots.at(new Id<Slot>(position));
-        if (!slot.content.owned() || evidence.loanCount(slot.type) !== 0) return true;
-    }
-    return false;
-}
 
 // Whether the release of a slot can use a loan. Only a function or an interface value itself knows what it owns.
 function cleans(slot: Slot, evidence: Evidence): boolean {
@@ -103,6 +94,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     // Something can happen between a return and the end of the body. Then the return that waits is known.
     private readonly guarded: boolean;
     private arms: Arms;
+    private readonly quiet: Quiet;
     private waiting: Returns;
 
     constructor(course: Course, scopes: Scopes, handover: mut<Handover>, fallible: Fallible, suppliers: Suppliers) {
@@ -131,6 +123,8 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
             if (found.count() !== 0) this.hooked = true;
             appendRow(this.hooks, move(found));
         }
+        const asked = this.guarded || this.hooked;
+        this.quiet = new Quiet(body, evidence, fallible, asked);
     }
 
     private charge(this: mut<Loans>, operation: OperationId, reports: mut<Reports>): boolean {
@@ -142,6 +136,8 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     private useAll(this: mut<Loans>, held: mut<Lending>, cells: IdList<Region>, operation: OperationId): void {
         if (!this.blame.useAll(this.ledger, held, cells, operation)) this.refused = true;
     }
+
+    skips(operation: OperationId): boolean { return this.quiet.at(operation); }
 
     take(this: mut<Loans>, held: mut<Lending>, operation: OperationId, reports: mut<Reports>): boolean {
         const row = this.body.rows.operations.at(operation).operation;
