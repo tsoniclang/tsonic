@@ -9,8 +9,8 @@ import { move, Error, is, type borrow, type mut, type owned, type uint32 } from 
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Span } from "../source/span.js";
 import { TypeBounds } from "./bounds.js";
-import { kindAbsence, kindBoolean, kindIndex, kindArray, kindInterface, kindNever, kindNominal,
-    kindStaticValue, kindString, kindUInt32, kindVoid, kindWildcard, type Kind, libraryArity, numeric } from "./domains.js";
+import { kindAbsence, kindBoolean, kindIndex, kindArray, kindInterface, kindNever, kindNominal, kindStaticValue, kindString,
+    kindUInt32, kindVoid, kindWildcard, type Kind, libraryArity, numeric, kindEntry } from "./domains.js";
 import { Environments, type Environment } from "./environments.js";
 import { OriginLayouts, ResultBindings, type ResultBinding, type ResultBindingId } from "./origins.js";
 import { Sequences } from "./sequences.js";
@@ -145,7 +145,7 @@ export class Types {
 
     primitive(this: mut<Types>, kind: Kind): TypeId {
         if (!kind.numeric() && !kind.same(kindBoolean) && !kind.same(kindString) && !kind.same(kindAbsence)
-            && !kind.same(kindVoid) && !kind.same(kindNever)) throw new Error("Expected primitive");
+            && !kind.same(kindVoid) && !kind.same(kindNever) && !kind.same(kindEntry)) throw new Error("Expected primitive");
         const known = this.knownPrimitive(kind);
         if (known !== null) return known;
         const id = this.rows.add(new TypeRow(new Primitive(kind), false, false));

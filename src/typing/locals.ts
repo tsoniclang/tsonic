@@ -50,6 +50,8 @@ export class Locals {
     private inputs: uint32;
     private receivers: uint32;
     private outsides: List<Outside>;
+    // For the name of an entry of a map, which is the local of its key, the local of its value.
+    private entries: PairIndex;
 
     constructor() {
         this.declarations = new PairIndex();
@@ -57,6 +59,7 @@ export class Locals {
         this.inputs = 0;
         this.receivers = 0;
         this.outsides = createList<Outside>();
+        this.entries = new PairIndex();
     }
 
     receiver(this: mut<Locals>, local: Local): void {
@@ -94,6 +97,19 @@ export class Locals {
         return id;
     }
 
+    // The other half of an entry has no name of its own.
+    pair(this: mut<Locals>, key: LocalId, value: Local, outside: Outside | null): LocalId {
+        const id = this.rows.add(value);
+        if (outside !== null) appendRow(this.outsides, outside);
+        this.entries.insert(key.position, 0, id.position);
+        return id;
+    }
+
+    valueOf(key: LocalId): LocalId | null {
+        const position = this.entries.lookup(key.position, 0);
+        return position === null ? null : new Id<Local>(position);
+    }
+
     outside(id: LocalId): Outside | null {
         if (id.position < this.inputs || id.position - this.inputs >= rowCount(this.outsides)) return null;
         return rowAt(this.outsides, id.position - this.inputs);
@@ -125,6 +141,7 @@ export class Locals {
     discardFrom(this: mut<Locals>, count: uint32, mark: uint32): void {
         while (this.declarations.count() > mark) this.declarations.pop();
         while (this.rows.count() > count) this.rows.pop();
+        while (this.entries.count() !== 0 && this.entries.leftAt(this.entries.count() - 1) >= count) this.entries.pop();
     }
 
     resolve(value: LocalValue | ParameterValue): LocalId | null {

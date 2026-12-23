@@ -157,7 +157,7 @@ Which operations can fail is a property of the operation, defined once in core. 
 
 Structured regions, not a graph of blocks: JavaScript and Mojo have no goto, and rules join only at Choose, Loop, Protect and Leave. One walker (`core/walk`) defines execution order. Nothing else does.
 
-**Values of many elements.** `T[N]` is a value with its elements in place. `T[]` is one owner of one block. *(The others are not built:)* `Slice<T>` is no value but a place of many elements, lent from one of the two. `Map` and `Set` own their entries. ([Arrays](lld/17-arrays.md), [text and maps](lld/18-text-and-maps.md))
+**Values of many elements.** `T[N]` is a value with its elements in place. `T[]` is one owner of one block. `Slice<T>` is no value but a place of many elements, lent from one of the two. `Map` and `Set` own their entries. ([Arrays](lld/17-arrays.md), [text and maps](lld/18-text-and-maps.md))
 
 A loan says two things that can differ: what it may **reach**, and what it **excludes** while it lives.
 
@@ -174,7 +174,7 @@ So with `let v: mut<int32> = m["a"]`, the statement `m["b"] = 2` is refused whil
 
 New steps of a place say this in core: a part, a half with its split, an entry. Each states what it reaches and what it excludes, and each operation states which places it can move or invalidate. Verify compares these facts and never the name of a type. Only a split that succeeded gives the proof for two halves. `Pin` allows changes inside its place, so it is not enough for the source of a loop.
 
-**Ways to go through values** *(built for arrays, lists, `string` and `Sequence`)*. There is one `Loop` and one walker. What differs is how the loop goes on, and that is written in core. A backend never derives it from a type. ([Iteration](lld/15-iteration-and-async.md))
+**Ways to go through values** *(built, except for `Indexed` and `AsyncSequence`)*. There is one `Loop` and one walker. What differs is how the loop goes on, and that is written in core. A backend never derives it from a type. ([Iteration](lld/15-iteration-and-async.md))
 
 | Source | Goes on by | Item |
 | --- | --- | --- |

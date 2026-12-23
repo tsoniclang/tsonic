@@ -7,6 +7,8 @@ import type { Headers } from "../signatures/completed.js";
 import type { Span } from "../source/span.js";
 import type { NodeId } from "../syntax/node.js";
 import { type Kind, kindInterface } from "../types/domains.js";
+import { passing } from "../types/keys.js";
+import type { BuiltIn } from "../types/operations.js";
 import { type Input, PassingMode, type TypeId } from "../types/type-rows.js";
 import type { Selected } from "../typing/targets.js";
 import { slotOf } from "./deliveries.js";
@@ -72,6 +74,10 @@ export class ResolvedTargets implements Targets {
     }
 
     primitive(kind: Kind): TypeId { return this.headers.types().existingPrimitive(kind); }
+
+    passing(operation: BuiltIn, type: TypeId, position: uint32): PassingMode {
+        return passing(this.headers.types(), operation, type, position);
+    }
 
     input(type: TypeId, position: uint32): Input { return this.headers.types().input(type, position); }
     output(type: TypeId): PassingMode { return new PassingMode(this.headers.types().resultBinding(type).access); }

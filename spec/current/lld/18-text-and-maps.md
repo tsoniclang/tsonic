@@ -90,13 +90,16 @@ The compiler does not use this type for its own source positions. They stay in U
 | `for (const entry of m)` | `entry.key` and `entry.value`, both lent from the map itself. There is no object for the pair, so `entry` alone is no value: it cannot be passed, stored or shown. |
 | `Set<K>` | `add` (whether it is new), `has`, `remove`, `count`, `clear`, `reserve`. `for (const key of s)` lends each key. |
 
-- **Keys** are texts, whole numbers and `boolean`. A type of the program as a key needs an interface for equality and a hash. That is a later design. `float32` and `float64` are no keys.
+- **Keys** are texts, whole numbers and `boolean`. Another type is MAP01, also a type parameter: a type of the program as a key needs an interface for equality and a hash. That is a later design. `float32` and `float64` are no keys.
 - **Order.** `for…of` gives the entries in the order in which their keys were added. Replacing keeps the place. A key that is removed and added again comes last. **Reason:** with an order that is not defined, the same program would write different files on different platforms, and some platforms change the order with every run. The order costs little: the entries stand in one block in this order, and a table of numbers finds them. Python, the dictionary of Mojo and JavaScript do the same.
 - **Cost.** Finding, adding and removing do not depend on the number of entries, on average. A removed entry leaves a gap, and the gaps are closed when there are too many.
 - While an entry is lent or a loop runs, nothing else in the map can be changed, also not another entry and not by `reserve`. A value that is lent for change can be changed itself. `m[k]` never changes the key and leaves no hole.
 - `if (m.has(k))` and then `m[k]` with the same map and key looks the entry up once, if nothing in between can change either.
-- `get`, `replace` and `remove`, and `pop` of a list, use `null` for "there is none". They do not exist for a value type that can be `null` itself, because the two would be mixed up. There, `has` and `m[k]` say it exactly.
+- `get`, `replace` and `remove`, and `pop` of a list, use `null` for "there is none". They do not exist for a value type that can be `null` itself, because the two would be mixed up. There, `has` and `m[k]` say it exactly. `get` gives a copy, so it exists only for a value that is copied by itself. For another one `m[k]` lends it.
 - Values that must be finished cannot be stored. An owner that can be dropped can.
+- A map and a set have one owner, like a list. They are moved or lent, never copied, and have no `===`.
+- `m.set(k, v)`, `m.replace(k, v)` and `s.add(k)` take a key that they keep, so a text is given as in every other place that stores it. `has`, `get`, `m[k]` and `remove` only read the key.
+- `Map` and `Set` are names of the language and need no import. `new Map<K, V>()` and `new Set<K>()` have no arguments and always their type arguments.
 
 | | Form |
 | --- | --- |
@@ -144,6 +147,34 @@ An operation with a second input that can be left out, such as `find(b, from)`, 
 
 **Evaluation.** The compiler does all operations of this part, with two exceptions: `upper` and `lower` need the tables of Unicode, which are part of a platform, so a constant that needs them is CONST03. `evaluate/digits` writes numbers. It finds the shortest digits with whole numbers of any size, so the result does not depend on the host. A position is a text and an offset in UTF-16. It cannot be a constant of a module, because its number would differ between platforms.
 
+**A map** is the kind `Map` with two type arguments, a set the kind `Set` with one. `types/domains` says which argument is the type of what a container has inside, so layouts, releases, loans and threads treat a map as a list of its values. A key never has a release, a loan or a duty. `types/keys` says which types are keys and how a key is passed: a text is lent for reading, a number and a truth value are given.
+
+**An entry** is a value of the kind `Entry`, which has no name in the language and no place in a program: a number that means something only for one map and one backend, or none. `Find`, and `first` and `following` for a loop, give one. `found` tests it. The step `EntryStep` leads from the map to the key or to the value of the entry. An entry is good as long as nothing is added to the map or taken out of it. Lowering uses it at once, or holds the map until then, as it does for the index of a list.
+
+    m.has(k)          entry = Find(m, k); result = Call found(entry)
+    m[k]              entry = Find(m, k, fails); then the place m, EntryStep(entry)
+    m.get(k)          Call get(m, k), and the same for the other members
+
+In typing `m[k]` is the same `Element` as `a[i]`: an element with an unknown index, whose bound is the type of the map. So a loan of a value excludes the whole map, and two values can never be shown to be separate. In verify the key and the value of an entry are two parts of the map that do not overlap.
+
+**The loop over a map** is the one `Loop` with an entry instead of an index.
+
+    entry = Call first(map)
+    loop {
+        valid = Call found(entry); Choose valid { } { Leave(break) }
+        key   = Borrow map, EntryStep(entry, key)
+        value = Borrow map, EntryStep(entry, value)
+        body
+    } step { entry = Call following(map, entry) }
+
+`entry.key` and `entry.value` are two locals of the body, each a loan. There is no object for the pair, and what a test shows about `entry.value` is known as for every other name. The name `entry` alone is MAP02, also in an arrow. An arrow takes the loans that it uses.
+
+**`set`** releases the old value before it stores the new one. If that release fails, the new value is stored nevertheless and then the error goes on, as for a `Write`. So `set` has the effects `adds` and `releases`, and `clear` has `releases`. A `clear` releases the values from the last to the first.
+
+**Evaluation.** The compiler does all operations of maps and sets. The result of a constant cannot be a map or a set: no backend has a form for one, so it is CONST03.
+
+**Open:** one search for `m.has(k)` and `m[k]`. The two searches have the same map and key, and a backend can see that nothing lies between them. The question for all backends, "which earlier `Find` has this result", is not built.
+
 **Open:** the fact that a position belongs to a text, so that a backend can leave the check out ("Without the check" in section 2). Every operation with a text and a position can fail until then.
 
 | Mistake | Report |
@@ -152,6 +183,11 @@ An operation with a second input that can be left out, such as `find(b, from)`, 
 | a value in a template that is no text, number or truth value | BODY03 at the value, with `Scalar` |
 | `"ab".code`, `name.code` with an unknown text | TEXT01 at the member |
 | `text.length`, `text[0]` | FIELD04, INDEX02 |
+| `Map<float64, V>`, `Set<Point>`, `Map<K, V>` with an open `K` | MAP01 at the key |
+| `entry` without `.key` or `.value` | MAP02 at the name |
+| `m.get(k)` for a value that is not copied by itself | CAP04 at the map |
+| `m.get(k)`, `m.remove(k)`, `m.replace(k, v)` for a value that can be `null` | FIELD04, as for `pop` of a list |
+| `m[k]` with another type | INDEX02 at the key |
 
 ## 6. What a backend does for texts
 
@@ -178,7 +214,33 @@ Every operation is a `Call` with a `BuiltInTarget` of the family `text`, except 
 - `find` with a start, `slice` and `offset16` fail with `faultForeign` if a position belongs to an unequal text, and `slice` then with `faultOrder` if the end is before the start. A `Compare` of positions fails with `faultForeign`. The texts of the errors are in `types/operators`.
 - `Join { result, parts }` takes its parts by copy, in order. A part is a text, a number or a truth value. It cannot fail.
 
-## 7. Proof
+## 7. What a backend does for maps and sets
+
+Every operation is a `Call` with a `BuiltInTarget`, except `Find`, the steps and the loop, which section 5 describes. The type of the target is that of the map or the set. `count`, `clear` and `reserve` are the constants of lists, and the type says which one is meant. The first input is a loan of it, for change if the table says so. A key `K` is a loan if it is a text, and a value if it is a number or a truth value. `E` is an entry.
+
+| Constants | Inputs | Result |
+| --- | --- | --- |
+| `builtMap`, `builtSet` | none | a new empty map or set |
+| `builtCount` | map or set | `uint32` |
+| `builtGet` | map, K | a copy of the value, or `null` |
+| `builtPut` | map for change, key owned, value owned | nothing. An old value is released first, and only then the new one is stored. |
+| `builtReplace` | the same | the old value, or `null` |
+| `builtTake` | map for change, K | the value, or `null` |
+| `builtInclude` | set for change, key owned | `boolean`: the key is new |
+| `builtExclude` | set for change, K | `boolean`: the key was there |
+| `builtClear` | map or set for change | nothing. The values are released from the last to the first. The memory is kept. |
+| `builtReserve` | map or set for change, `uint32` | nothing |
+| `builtFound` | E | `boolean` |
+| `builtFirst`, `builtFollowing` | map; map, E | E. Only for a loop. `following` goes over the gaps of removed entries. |
+
+- None of them fails by itself. `builtPut` and `builtClear` have an error edge `released` if the release of a value can fail. Everything is complete then: the new value is stored, or the map is empty.
+- `Find` with `fails` fails with `faultKey`.
+- `EntryStep(entry, key)` is a place in the map. With `key` it can only be read. Without it a `Write`, a `Move` of a part and a loan for change are possible, and none of them changes which entries there are.
+- `for…of` is a `Loop` with an entry slot of the role `loop`. The map does not change in it, so a backend can use an iterator of its platform for the two calls.
+- The order is that of the first insertion. `builtPut` and `builtReplace` for a key that is there keep its place.
+- For a `Set`, `EntryStep` has always `key`.
+
+## 8. Proof
 
 1. The same programs with `é`, `😀` and combined characters on every platform give the same output, also for `upper`, `lower`, numbers as text and the order of a map.
 2. A refused case for each operation with two texts.

@@ -343,6 +343,38 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "A slice owns nothing",
+      "cases": [
+        {
+          "name": "a-list-beside-a-slice",
+          "source": [
+            "class View { tasks: borrow<Slice<Task<void>>, tasks>; constructor(tasks: Slice<Task<void>>) { this.tasks = tasks; } }",
+            "class Owner { tasks: Task<void>[]; constructor() { this.tasks = []; } }",
+            "export function quiet(all: mut<View[]>): int32 { try { all.clear(); return 1; } catch (e) {} }",
+            "export function fails(all: mut<Owner[]>): int32 { try { all.clear(); return 1; } catch (e) {} }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY01", "at": "}", "start": 379, "end": 380, "related": [{ "at": "int32", "start": 327, "end": 332 }], "expected": "Int32", "actual": "Fallthrough" }
+          ]
+        },
+        {
+          "name": "the-name-of-a-part-ends",
+          "source": "export function run(tasks: Slice<Task<void>>): int32 { try { { const part: borrow<Slice<Task<void>>> = tasks; } return 1; } catch (e) {} }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-write-through-a-slice",
+          "source": "export function run(tasks: mut<Slice<Task<void>>>, work: owned<Task<void>>): int32 { try { tasks[0] = move(work); return 1; } catch (e) {} }",
+          "library": true,
+          "refused": [
+            { "code": "BODY01", "at": "}", "start": 139, "end": 140, "related": [{ "at": "int32", "start": 77, "end": 82 }], "expected": "Int32", "actual": "Fallthrough" }
+          ]
+        }
+      ]
     }
   ]
 }

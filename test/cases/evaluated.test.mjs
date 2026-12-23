@@ -1,10 +1,10 @@
-// The compiler evaluates the calls of the cases about texts, lists, slices and loops, and gets what a program gets.
+// The compiler evaluates the calls of the cases about texts, lists, maps, slices and loops, and gets what a program gets.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { current } from "./current.mjs";
 import { projectOf, readCases } from "./read.mjs";
 
-const groups = ["lists", "loops", "slices", "text"];
+const groups = ["lists", "loops", "maps", "slices", "text"];
 const quoted = value => JSON.stringify(value);
 
 // A literal with this type, or null if the type is not a plain one.
@@ -44,7 +44,7 @@ function check(text, { call, with: given = [], gives, throws }, index) {
 }
 
 // It counts with an `Atomic`, which the compiler does not evaluate.
-const skipped = ["lists/release:the-last-one-comes-first"];
+const skipped = ["lists/release:the-last-one-comes-first", "maps/release:the-order"];
 
 test("the calls of cases have the same results in the compiler", async () => {
     const wrong = [];

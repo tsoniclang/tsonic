@@ -7,7 +7,7 @@ import { CallableHeader } from "../signatures/publication.js";
 import { Parameter } from "../syntax/declaration.js";
 import type { NodeId } from "../syntax/node.js";
 import { ForEach } from "../syntax/statement.js";
-import { kindSequence, kindString, kindUInt32, lengthVaries, hasElements } from "../types/domains.js";
+import { kindSequence, kindString, kindUInt32, insideAt, kindArray, kindMap } from "../types/domains.js";
 import { typeName } from "../types/type-names.js";
 import { ownedPassing, readPassing, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
@@ -27,7 +27,7 @@ import { Grant } from "./transfers.js";
 export class Visited implements ImplicitlyCopyable {
     readonly source: ExpressionId;
     readonly element: TypeId;
-    // The extent of an array, or the type of a list, a slice or a text. Null for a sequence: the loop asks for each item.
+    // The extent of an array, or the type of the other sources that are lent. Null for a sequence: the loop asks for each item.
     readonly bound: TypeId | null;
     private readonly item: NodeId;
     // The loop owns something whose release can fail.
@@ -43,7 +43,7 @@ export class Visited implements ImplicitlyCopyable {
 
     static check(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, data: ForEach,
         reports: mut<Reports>): Visited | null {
-        const first = rows.expressions.count();
+        const start = rows.expressions.count();
         const id = checkExpression(context, rows, new Request(data.source.of(node), null, false,false), reports);
         if (id === null) return null;
         const value: TypedExpression = rows.expressions.at(id);
@@ -52,7 +52,8 @@ export class Visited implements ImplicitlyCopyable {
         const kind = types.kind(value.type);
         const stepped = kind.same(kindSequence);
         const text = kind.same(kindString);
-        if (!stepped && !text && !hasElements(kind)) {
+        const first = insideAt(kind);
+        if (!stepped && !text && first === null) {
             const site = context.bindings.syntax().span(value.node);
             reports.report(Finding.difference(issueLOOP03, site, null, "Iterable", typeName(kind)));
             return null;
@@ -60,9 +61,9 @@ export class Visited implements ImplicitlyCopyable {
         // The storage of a temporary lives as long as the loop.
         const grant = stepped ? Grant.binding(ownedPassing, value.type) : Grant.argument(readPassing, value.type, null);
         if (!grant.accepts(context, rows, value, reports)) return null;
-        const bound = stepped ? null : text || lengthVaries(kind) ? value.type : types.argument(value.type, 1);
+        const bound = stepped ? null : kind.same(kindArray) ? types.argument(value.type, 1) : value.type;
         const element = text ? types.existingPrimitive(kindUInt32) : types.argument(value.type, 0);
-        const holds = leaves(context, rows, first, null);
+        const holds = leaves(context, rows, start, null);
         return new Visited(id, element, bound, data.item.of(node), holds);
     }
 
@@ -76,7 +77,13 @@ export class Visited implements ImplicitlyCopyable {
         // A character is a value of its own.
         const lent = bound !== null && !context.headers.types().kind(bound).same(kindString);
         const content = lent ? readPassing : ownedPassing;
-        return rows.locals.declare(this.item, new Local(name, spelling(syntax, name), this.element, content, false));
+        const id = rows.locals.declare(this.item, new Local(name, spelling(syntax, name), this.element, content, false));
+        const types = context.headers.types();
+        // The item of a map is the key of an entry, and the value is a local next to it.
+        if (bound !== null && types.kind(bound).same(kindMap)) {
+            rows.locals.pair(id, new Local(name, spelling(syntax, name), types.argument(bound, 1), readPassing, false), null);
+        }
+        return id;
     }
 }
 

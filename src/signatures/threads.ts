@@ -4,7 +4,7 @@ import { Routine, Field } from "../syntax/declaration.js";
 import { chargeRelation } from "../diagnostics/dimensions.js";
 import { kindApplication, kindCallable, kindArray, kindGuard, kindInterface, kindMutex, kindNominal, kindSelf, kindSequence,
     kindShared, kindStaticValue, kindTask, kindTypeConstructor, kindUnion, kindVariable, kindVoid, kindWeak, kindWildcard,
-    lengthVaries } from "../types/domains.js";
+    lengthVaries, kindMap } from "../types/domains.js";
 import { sendable, shareable, type ThreadCapability } from "../names/standard.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
 import { type TypeId } from "../types/type-rows.js";
@@ -214,7 +214,8 @@ class Derivation {
                 }
             } else if (kind.same(kindArray)) {
                 if (!types.emptyExtent(types.extent(type))) this.demand(receiver, types.argument(type, 0), capability);
-            } else if (lengthVaries(kind)) this.demand(receiver, types.argument(type, 0), capability);
+            } else if (kind.same(kindMap)) this.demand(receiver, types.argument(type, 1), capability);
+            else if (lengthVaries(kind)) this.demand(receiver, types.argument(type, 0), capability);
             else if (kind.same(kindShared) || kind.same(kindWeak)) {
                 this.demand(receiver, types.argument(type, 0), sendable);
                 this.demand(receiver, types.argument(type, 0), shareable);

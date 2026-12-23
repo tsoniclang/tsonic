@@ -15,7 +15,7 @@ import { binaryCoalesce, binaryLogicalAnd, binaryLogicalOr, unaryAwait, unaryGro
 import type { NodeId } from "../syntax/node.js";
 import { FieldHeader } from "../signatures/publication.js";
 import { bits, comparison, shift } from "../syntax/operators.js";
-import { Kind, kindFloat64, kindInt32, kindNever, kindUInt32, kindVoid } from "../types/domains.js";
+import { Kind, kindFloat64, kindInt32, kindNever, kindUInt32, kindVoid, kindMap } from "../types/domains.js";
 import { builtLock } from "../types/operations.js";
 import { modeChecked } from "../types/operators.js";
 import type { TypedRows } from "./body.js";
@@ -40,9 +40,10 @@ import { Explicit } from "./transfers.js";
 import { fixedInput, operatorOverloads, Overloads } from "./overloads.js";
 import { Pattern } from "./patterns.js";
 import { Apply } from "./application.js";
-import { Alternatives, Arms, FirstElement, Joined, Listed, Method, Otherwise, Pair, Prefix, Ready, Require, type Task, Then, Through, Weave } from "./tasks.js";
+import { Alternatives, Arms, FirstElement, Joined, Listed, Method, Otherwise, Pair, Prefix, Ready, Require, type Task, Then,
+    Through, Weave, Selector } from "./tasks.js";
 import { Receiver, requiredMembers } from "./interfaces.js";
-import { instanceMember, member, SelectField } from "./members.js";
+import { instanceMember, member, SelectField, entryName } from "./members.js";
 import { domainFloat64, type NumericDomain } from "../names/standard.js";
 import { Peers } from "./peers.js";
 import { woven } from "./joining.js";
@@ -298,6 +299,14 @@ class Spine {
         this.elements(context, rows, listed, target, null);
     }
 
+    // The index of an element, or the key of an entry. The receiver says which type it has.
+    private select(this: mut<Spine>, context: Context, rows: TypedRows, task: Selector): void {
+        const types = context.headers.types();
+        const receiver = rows.expressions.at(this.results.at(this.results.count() - 1)).type;
+        const key = types.kind(receiver).same(kindMap);
+        this.push(task.request.child(task.index, key ? types.argument(receiver, 0) : types.existingPrimitive(kindUInt32)));
+    }
+
     private alike(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, first: FirstElement, reports: mut<Reports>): void {
         const id = this.results.pop();
         const value: TypedExpression = rows.expressions.at(id);
@@ -457,7 +466,7 @@ class Spine {
             this.push(request.child(data.test.of(node), null));
         } else if (is<Index>(data)) {
             this.push(new Subscript(node));
-            this.push(request.child(data.index.of(node), context.headers.types().existingPrimitive(kindUInt32)));
+            this.push(new Selector(request, data.index.of(node)));
             this.push(request.child(data.receiver.of(node), null));
         } else if (is<Member>(data) && !context.bindings.pointed(node)) {
             const receiver = data.receiver.of(node);
@@ -475,7 +484,8 @@ class Spine {
             this.results.append(new ArrowSite(node, node, false).check(context, rows, request.expected, reports));
         } else {
             const name = request.leaf(context, rows, reports);
-            const value = guardName(context, rows, name, this.base, reports);
+            const guard = guardName(context, rows, name, this.base, reports);
+            const value = entryName(context, rows, guard, this.base, reports);
             const refined = refine(context, rows, value);
             this.results.append(noteFunction(context, rows, refined));
         }
@@ -597,6 +607,7 @@ class Spine {
             if (is<Request>(task)) this.visit(context, rows, task, reports);
             else if (is<Ready>(task)) this.results.append(task.id);
             else if (is<FirstElement>(task)) this.alike(context, rows, task, reports);
+            else if (is<Selector>(task)) this.select(context, rows, task);
             else if (is<Method>(task)) this.method(context, rows, task, reports);
             else if (is<Through>(task)) this.through(context, rows, task, reports);
             else if (is<Pair>(task)) this.next(context, rows, task, reports);

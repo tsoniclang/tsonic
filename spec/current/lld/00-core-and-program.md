@@ -19,7 +19,7 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/slot | `Slot`, `SlotRole`, `SlotName` | releases |
 | core/place | `Place`, the union `Step`, `Operand`, `Taken` | whether an access is allowed |
 | core/transfer | `Move`, `Copy`, `Borrow`, `Write` | |
-| core/compute | `Arithmetic`, `Unary`, `Compare`, `Not`, `Convert`, `Bound`, `Test` | the shared descriptors and arithmetic in `types` |
+| core/compute | `Arithmetic`, `Unary`, `Compare`, `Not`, `Convert`, `Bound`, `Test`, `Find` | the shared descriptors and arithmetic in `types` |
 | core/build | `Begin`, `Complete`, `ArrayBuild`, `ArrayFill`, `ClosureBuild`, `InterfaceBuild`, `Widen`, `Join` | layout of a target |
 | core/call | `Call`, the union `Target` | choosing a target |
 | core/control | `Scope`, `Choose`, `Loop`, `Protect`, `Leave`, `Start`, `Await`, `Yield` | |
@@ -70,6 +70,7 @@ A **place** is a root and steps: `Place { root, steps, type }`. The root is a sl
 | --- | --- | --- |
 | `FieldStep(position)` | object | the field at this position of its class |
 | `ElementStep(index)` | array or list | element. The index is a constant or a slot, and was checked before. |
+| `EntryStep(entry, key)` | map or set | the key or the value of an entry. The entry is a slot that a `Find`, `first` or `following` has filled, and was found. |
 | `ArmStep(arm)` | union whose active arm is known | its payload |
 | `TargetStep` | slot or field that holds a loan | the referent |
 | `PayloadStep` | `Shared` or guard | the value inside |
@@ -103,6 +104,7 @@ A `StaticConstant(type, term)` belongs only to a template. The type is the domai
 | `Not` | result, operand | | |
 | `Convert` | result, from, to, rule, policy, operand, fails | | if `fails`. Typing decides it for these three from [what it knows about the operands](08-failure.md#2-which-operations-can-fail). |
 | `Bound` | index, length, fails | continues only if the index is below the length | until proved in range |
+| `Find` | result, map, key, fails | searches a map or a set. The result says which entry it is, or that there is none. | if `fails` is set and there is none |
 | `Test` | result, place, arms | is one of the arms active. In an instance the arms of a union can have become one type. The place then has this type and no arm, and the answer is whether `arms` names it. The operation stays, because it reads the place. | |
 | `Begin` | result: Slot, type | an object under construction. The first write of a field is a place with the result as root and one field step. A longer place is part of an object that is already complete. | |
 | `Complete` | slot | ends the construction of a temporary: all its fields are written and the whole object can be used | |
@@ -151,7 +153,7 @@ Not in core: a load of a constant, because a constant is an operand; `while`, `f
 | `RequirementTarget` | Head of the selected bound, receiver type, requirement declaration, method arguments and projected signature. This target exists only inside a proof. |
 | `EvaluationTarget` | a compile-time request that depends on open types |
 
-Built in, one constant each in `types/operations`: create `Shared`, `Atomic`, `Mutex` and `Error`; `error text`; `weaken`, `upgrade`, `load`, `store`, `lock`; for [lists](17-arrays.md#8-the-frontend) `count`, `add`, `pop`, `remove`, `clear`, `reserve` and `resize`; for lists, arrays and slices `part` and `part to change`; for lists and slices of texts `join`; for [texts and positions](18-text-and-maps.md#5-how-the-frontend-does-it) the members in the tables there, and `units`, `code at` and `width` for a loop over characters. The type of `parse` is the number that it gives. Releasing a guard or an owner is not a call but part of a release.
+Built in, one constant each in `types/operations`: create `Shared`, `Atomic`, `Mutex` and `Error`; `error text`; `weaken`, `upgrade`, `load`, `store`, `lock`; for [lists](17-arrays.md#8-the-frontend) `count`, `add`, `pop`, `remove`, `clear`, `reserve` and `resize`; for lists, arrays and slices `part` and `part to change`; for lists and slices of texts `join`; for [maps and sets](18-text-and-maps.md#7-what-a-backend-does-for-maps-and-sets) the operations in the table there; for [texts and positions](18-text-and-maps.md#5-how-the-frontend-does-it) the members in the tables there, and `units`, `code at` and `width` for a loop over characters. The type of `parse` is the number that it gives. Releasing a guard or an owner is not a call but part of a release.
 
 The [template table](05-generics.md#5-from-a-template-to-an-instance) can hold a selected declaration applied to symbolic arguments. An instance substitutes those arguments and maps the id to the closed program table. An id in a published body always denotes a closed instance.
 
@@ -343,8 +345,8 @@ The designs of the targets .NET and Mojo ask the questions below. An answer that
 | Operation | Meaning |
 | --- | --- |
 | `Join { result, parts }` | one text from several parts. A chain of `+` between texts is one `Join`, and so is a template. A part is a text, a number or a truth value that was computed before, and it is not made into a text first. So the order of evaluation does not change, and a target can measure all parts before it copies. |
-| `Find { result, map, key }` | one search in a map. The result is a slot that says which entry was found, or none. A test of it is `has`, and a step of a place leads from it to the value. Both use one search where nothing between them can change the map or the key. |
-| a call for each function of a list, a slice, a text, a map or a set | a constant with its closed type, never a name that a backend has to know. `fails` answers for this use. The slot of an element says whether it is moved, copied or lent. Every one that is built is in a table with its inputs, its result and its errors: [lists and slices](17-arrays.md#9-what-a-backend-does-for-these-types), [texts](18-text-and-maps.md#6-what-a-backend-does-for-texts). |
+| `Find { result, map, key, fails }` | one search in a map or a set. `map` is a place and `key` an operand, so a text is not copied for a search. The result is a slot of the type `Entry`, a number that has a meaning only in the backend: it says which entry was found, or none. A test of it is `has`, and a step of a place leads from it to the key or the value. With `fails` the operation fails if there is none, which is `m[k]`. |
+| a call for each function of a list, a slice, a text, a map or a set | a constant with its closed type, never a name that a backend has to know. `fails` answers for this use. The slot of an element says whether it is moved, copied or lent. Every one that is built is in a table with its inputs, its result and its errors: [lists and slices](17-arrays.md#9-what-a-backend-does-for-these-types), [texts](18-text-and-maps.md#6-what-a-backend-does-for-texts), [maps and sets](18-text-and-maps.md#7-what-a-backend-does-for-maps-and-sets). |
 
 `split` and the entry of a map give two results in two slots. There is no object for the pair.
 

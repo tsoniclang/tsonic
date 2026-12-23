@@ -17,7 +17,7 @@ import type { NodeId } from "../syntax/node.js";
 import { unaryGroupedExpression } from "../syntax/operation-roles.js";
 import type { Syntax } from "../syntax/tree.js";
 import { ArrayType } from "../syntax/type-syntax.js";
-import { scalarDomain } from "../types/domains.js";
+import { scalarDomain, hasEntries, libraryKind } from "../types/domains.js";
 import { typeName } from "../types/type-names.js";
 import { type TypeId } from "../types/type-rows.js";
 import { type Collection, factory, zeros } from "./arrays.js";
@@ -294,11 +294,13 @@ export class Invocation implements ImplicitlyCopyable {
     private resource(context: mut<Context>, target: NodeId, value: CoreDeclaration, reports: mut<Reports>): ResourceUse | null {
         const syntax = context.bindings.syntax();
         const types = syntax.childCount(target) - 1;
-        if (types !== 1) {
-            reports.report(Finding.difference(issueSIG03, syntax.span(target), null, 1, types));
+        if (types !== value.arity()) {
+            reports.report(Finding.difference(issueSIG03, syntax.span(target), null, value.arity(), types));
             return null;
         }
-        if (!this.arity(syntax, target, 1, reports)) return null;
+        const empty = hasEntries(libraryKind(value));
+        if (!this.arity(syntax, target, empty ? 0 : 1, reports)) return null;
+        if (empty) return ResourceUse.collection(context, target, value, reports);
         return ResourceUse.construct(context, target, value, reports);
     }
 

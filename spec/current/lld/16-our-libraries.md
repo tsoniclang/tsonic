@@ -36,7 +36,7 @@ There is no standard library of our own beside these. **Reasons:** Tsonic is a l
 | --- | --- |
 | `Math` | the functions for `float64`, with a fixed number of inputs. `sqrt`, `floor`, `abs` and the like are exact. `sin`, `exp` and the like can differ in the last digit between platforms. |
 | `RegExp` | the flags are given when it is made. `find(text, from)` keeps nothing between two calls and gives a `Match` or `null`. A group is a `Range` with two positions, or `null`. An empty match goes on one character. `replace` takes a text. |
-| `Date` | a moment that does not change, in milliseconds: now, from parts in UTC, from ISO text with a zone. A date that does not exist gives `null`. |
+| `Date` | a moment that does not change, in milliseconds: now, from parts in UTC, from ISO text with a zone, or a date alone, which means UTC. A date that does not exist gives `null`. |
 | `JSON` | `parse` to an owned, finite tree `JsonValue`, and `stringify` of such a tree. `null` in JSON is not the same as a missing member. Members keep their order, a double name is an error, a number keeps its digits until it is asked for, size and depth have limits, and errors have a place. No object of a class is read or made by looking at its fields. |
 | `console` | `log`, `error` for a text |
 | `encodeURIComponent`, `decodeURIComponent` | for texts. A wrong text is an ordinary error. |

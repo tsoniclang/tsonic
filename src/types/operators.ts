@@ -25,6 +25,7 @@ export const faultZeroDivisor = new Fault("ZeroDivisor", "Division by zero");
 export const faultShiftRange = new Fault("ShiftRange", "The shift count is out of range");
 export const faultConversionRange = new Fault("ConversionRange", "The value does not fit the type");
 export const faultBounds = new Fault("Bounds", "The index is out of range");
+export const faultKey = new Fault("Key", "The key is not in the map");
 export const faultForeign = new Fault("Foreign", "The position belongs to another text");
 export const faultOrder = new Fault("Order", "The end is before the start");
 export const faultSeparator = new Fault("Separator", "The separator is empty");

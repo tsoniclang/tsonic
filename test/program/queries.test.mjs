@@ -150,6 +150,21 @@ export function value(): int32 { const use: (n: int32) => int32 = named; return 
     assert.equal(api.consistent(program), true);
 });
 
+test("the release of a value of an open type can fail only in the instances where it does", () => {
+    // Whether a call in the function can fail.
+    const functions = [["one", "items: mut<int32[]>", "clear", false], ["two", "items: mut<Task<void>[]>", "clear", true],
+        ["three", "items: mut<Map<string, int32>>", "forget", false], ["four", "items: mut<Map<string, Task<void>>>", "forget", true]];
+    for (const order of [functions, functions.toReversed()]) {
+        const program = compile({ "entry.ts": `
+function clear<T>(items: mut<T[]>): void { items.clear(); }
+function forget<T>(items: mut<Map<string, T>>): void { items.clear(); }
+${order.map(([name, input, call]) => `export function ${name}(${input}): void { ${call}(items); }`).join("\n")}
+` });
+        const fails = new Map(range(api.instanceCount(program)).map(i => [api.instanceText(program, i), api.failing(program, i)]));
+        for (const [name, , , expected] of functions) assert.equal(fails.get(name), expected, name);
+    }
+});
+
 test("the blocks of nested statements form a tree in the order of the source", () => {
     const program = compile({ "entry.ts": `
 export function run(n: int32): int32 {

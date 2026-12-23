@@ -7,7 +7,7 @@ import { chargeSubstitution } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import { type Kind, kindAbsence, kindApplication, kindBoolean, kindCallable, kindInterface, kindNever, kindNominal, kindString,
-    kindUnion, kindVariable, kindVoid, hasElements } from "./domains.js";
+    kindUnion, kindVariable, kindVoid, insideAt, kindEntry } from "./domains.js";
 import { move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../base/stack.js";
@@ -85,17 +85,18 @@ export function expandOrigins(layouts: OriginLayouts, types: Types, root: TypeId
             if (step.opaque !== 0 && seen.insert(step.opaque, type.position, 0) !== null) continue;
             const kind = types.kind(type);
             if (bare(kind)) continue;
-            if (hasElements(kind)) {
+            const at = insideAt(kind);
+            const part = step.opaque === 0 ? parts : step.opaque;
+            if (at !== null) {
                 if (!reports.admitWork(chargeSubstitution, 1, site)) return null;
-                appendRow(pending, new Projection(types.argument(type, 0), null, fields.count(), step.opaque === 0 ? parts : step.opaque));
+                appendRow(pending, new Projection(types.argument(type, at), null, fields.count(), part));
                 continue;
             }
             if (kind.same(kindUnion) || kind.same(kindNominal)) {
                 const count = widthOf(layouts, types, type);
                 if (count === null) return null;
                 if (!reports.admitWork(chargeSubstitution, count, site)) return null;
-                const part = step.opaque === 0 && kind.same(kindUnion) ? parts : step.opaque;
-                const container = new Projection(type, null, fields.count(), part);
+                const container = new Projection(type, null, fields.count(), kind.same(kindUnion) ? part : step.opaque);
                 container.schedule(types, count, pending);
                 continue;
             }
@@ -112,9 +113,9 @@ export function expandOrigins(layouts: OriginLayouts, types: Types, root: TypeId
 
 // No loan is in a value of this kind, or none is known yet.
 function bare(kind: Kind): boolean {
-    if (kind.library()) return !hasElements(kind);
+    if (kind.library()) return insideAt(kind) === null;
     return kind.numeric() || kind.same(kindAbsence) || kind.same(kindBoolean) || kind.same(kindString) || kind.same(kindVoid)
-        || kind.same(kindNever) || kind.same(kindVariable) || kind.same(kindApplication);
+        || kind.same(kindNever) || kind.same(kindEntry) || kind.same(kindVariable) || kind.same(kindApplication);
 }
 
 function widthOf(layouts: OriginLayouts, types: Types, type: TypeId): uint32 | null {

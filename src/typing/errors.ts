@@ -2,7 +2,7 @@ import { IdList } from "../base/id-list.js";
 import { is, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { kindError, kindString } from "../types/domains.js";
+import { kindError, kindString, insideAt } from "../types/domains.js";
 import { positions } from "../types/operators.js";
 import { ownedPassing, type TypeId, type TypeRow } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
@@ -27,8 +27,11 @@ export function canFail(context: mut<Context>, meaning: Meaning): boolean {
         const operation = meaning.operation;
         if (operation.fails(meaning.count)) return true;
         if (!operation.effect.elements.releases) return false;
-        const element = context.headers.types().argument(meaning.type, 0);
-        return uncertain(context, element);
+        const types = context.headers.types();
+        const at = insideAt(types.kind(meaning.type));
+        if (at === null) return false;
+        const inside = types.argument(meaning.type, at);
+        return uncertain(context, inside);
     }
     if (is<Comparison>(meaning)) return positions(meaning.subject);
     if (is<Element>(meaning)) return meaning.bound !== null;

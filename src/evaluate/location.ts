@@ -1,7 +1,7 @@
 import { Id } from "../base/id.js";
 import type { Verified } from "../core/verified.js";
 import { AggregateConstant, type ConstantId, FilledConstant, type Constant } from "../core/constant.js";
-import { ArmStep, ElementStep, FieldStep, type Operand, type Place, type PlaceId, type Step, type Taken,
+import { ArmStep, ElementStep, EntryStep, FieldStep, type Operand, type Place, type PlaceId, type Step, type Taken,
     TargetStep } from "../core/place.js";
 import { CaptureSlot, type Slot, type SlotId } from "../core/slot.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
@@ -12,7 +12,7 @@ import type { Account } from "./account.js";
 import { armOf, flat, isUnion, valueOf, zeroOf } from "./constants.js";
 import type { Machine } from "./machine.js";
 import type { Source } from "./source.js";
-import { Cell, CellPlace, ConstantPlace, emptyCell, type Location, type ObjectId, ObjectMark, plainCell, ShownValue, type Value,
+import { Cell, CellPlace, ConstantPlace, emptyCell, EntryValue, type Location, type ObjectId, ObjectMark, plainCell, ShownValue, type Value,
     ZeroPlace, placeOf, SlicePlace } from "./value.js";
 
 // Where a place is. `arm` is set if a loan on the way shows a value as this arm of a union.
@@ -132,6 +132,13 @@ export function elementAt(machine: Machine, source: Source, location: Location, 
     return new Spot(element(source, source.value(place.constant), position, type), null);
 }
 
+function entryAt(machine: Machine, code: Verified, location: Location, step: EntryStep): CellPlace {
+    const entry = slotCell(machine, code, step.entry).value;
+    if (!is<CellPlace>(location) || !is<EntryValue>(entry) || entry.position === null) throw new Error("Expected an entry");
+    const map = objectAt(machine, location);
+    return new CellPlace(step.key ? machine.memory.keysOf(map) : map, entry.position);
+}
+
 function follow(machine: Machine, source: Source, code: Verified, spot: Spot, step: Step): Spot {
     if (is<ArmStep>(step)) return payload(machine, source, spot, step);
     if (is<TargetStep>(step)) return referent(machine, spot);
@@ -141,6 +148,7 @@ function follow(machine: Machine, source: Source, code: Verified, spot: Spot, st
         if (!is<ConstantPlace>(location)) throw new Error("A zero has no fields");
         return new Spot(new ConstantPlace(component(source, source.value(location.constant), step.position)), null);
     }
+    if (is<EntryStep>(step)) return new Spot(entryAt(machine, code, location, step), null);
     if (!is<ElementStep>(step)) throw new Error("No shared value exists in the compiler");
     const at = step.index;
     const index = scalar(is<Id<Slot>>(at) ? slotCell(machine, code, at).value : flat(source.value(at))).bits.low;

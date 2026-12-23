@@ -53,6 +53,8 @@ export const libraryGuard = new Library("Guard", false, 1);
 export const libraryTask = new Library("Task", false, 1);
 export const librarySequence = new Library("Sequence", false, 1);
 export const libraryError = new Library("Error", true, 0);
+export const libraryMap = new Library("Map", true, 2);
+export const librarySet = new Library("Set", true, 1);
 // A place in a text.
 export const libraryPosition = new Library("Position", false, 0);
 

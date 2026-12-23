@@ -205,4 +205,15 @@ export class Ready implements ImplicitlyCopyable {
     constructor(id: ExpressionId) { this.id = id; }
 }
 
-export type Task = Ready | FirstElement | Require | Subscript | Then | Otherwise | Method | Through | Request | LiteralInput | SelectField | Prefix | Pair | Joined | Weave | Alternatives | Apply;
+// What stands in brackets after a value.
+export class Selector implements ImplicitlyCopyable {
+    readonly request: Request;
+    readonly index: NodeId;
+
+    constructor(request: Request, index: NodeId) {
+        this.request = request;
+        this.index = index;
+    }
+}
+
+export type Task = Ready | Selector | FirstElement | Require | Subscript | Then | Otherwise | Method | Through | Request | LiteralInput | SelectField | Prefix | Pair | Joined | Weave | Alternatives | Apply;
