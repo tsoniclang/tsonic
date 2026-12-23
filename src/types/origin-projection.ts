@@ -6,8 +6,8 @@ import { PairIndex } from "../base/pair-index.js";
 import { chargeSubstitution } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
-import { type Kind, kindAbsence, kindApplication, kindBoolean, kindCallable, kindInterface, kindNever, kindNominal, kindString,
-    kindUnion, kindVariable, kindVoid, insideAt, kindEntry } from "./domains.js";
+import { type Kind, kindAbsence, kindApplication, kindBoolean, kindCallable, kindInterface, kindNever, kindNominal, kindRecord,
+    kindString, kindUnion, kindVariable, kindVoid, insideAt, kindEntry } from "./domains.js";
 import { move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../base/stack.js";
@@ -45,8 +45,8 @@ function suffix(types: Types, type: TypeId, path: LoanPath): TypeId | null {
     return actual !== null && actual.same(type) ? null : actual;
 }
 
-// Expand one closed substitution in field order. Across an array or a
-// union the path is opaque, just as in the syntax walk. A missing class
+// Expand one closed substitution in field order. Across an array, a
+// union or a record the path is opaque, just as in the syntax walk. A missing class
 // layout or an unresolved family leaves the original term intact.
 // All loans of an opaque part share one path, so each type is expanded once there.
 export function expandOrigins(layouts: OriginLayouts, types: Types, root: TypeId, reports: mut<Reports>, site: Span): List<LoanPath> | null {
@@ -92,11 +92,11 @@ export function expandOrigins(layouts: OriginLayouts, types: Types, root: TypeId
                 if (!reports.admitWork(chargeSubstitution, 1, site)) return null;
                 continue;
             }
-            if (kind.same(kindUnion) || kind.same(kindNominal)) {
+            if (kind.same(kindNominal) || together(kind)) {
                 const count = widthOf(layouts, types, type);
                 if (count === null) return null;
                 if (!reports.admitWork(chargeSubstitution, count, site)) return null;
-                new Projection(type, null, fields.count(), kind.same(kindUnion) ? part : step.opaque).schedule(types, count, pending);
+                new Projection(type, null, fields.count(), together(kind) ? part : step.opaque).schedule(types, count, pending);
                 continue;
             }
             if (!kind.same(kindCallable) && !kind.same(kindInterface)) return null;
@@ -117,8 +117,12 @@ function bare(kind: Kind): boolean {
         || kind.same(kindNever) || kind.same(kindEntry) || kind.same(kindVariable) || kind.same(kindApplication);
 }
 
+// Its parts have no path of their own.
+function together(kind: Kind): boolean { return kind.same(kindUnion) || kind.same(kindRecord); }
+
 function widthOf(layouts: OriginLayouts, types: Types, type: TypeId): uint32 | null {
     if (types.kind(type).same(kindUnion)) return types.alternativeCount(type);
+    if (types.kind(type).same(kindRecord)) return types.argumentCount(type);
     const owner = types.nominalOwner(type);
     return layouts.empty(owner) ? 0 : layouts.pathCount(owner);
 }
@@ -127,7 +131,7 @@ class Projection implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly row: uint32 | null;
     readonly depth: uint32;
-    // The number of the opaque part below an array or a union, or zero.
+    // The number of the opaque part below an array, a union or a record, or zero.
     readonly opaque: uint32;
 
     constructor(type: TypeId, row: uint32 | null, depth: uint32, opaque: uint32) {
@@ -138,12 +142,11 @@ class Projection implements ImplicitlyCopyable {
     }
 
     schedule(types: Types, count: uint32, pending: mut<List<Projection>>): void {
-        const union = types.kind(this.type).same(kindUnion);
+        const kind = types.kind(this.type);
         for (let i = count; i > 0; i -= 1) {
-            const next = union
-                ? new Projection(types.alternative(this.type, i - 1), null, this.depth, this.opaque)
-                : new Projection(this.type, i - 1, this.depth, this.opaque);
-            appendRow(pending, next);
+            const part = kind.same(kindUnion) ? types.alternative(this.type, i - 1)
+                : kind.same(kindRecord) ? types.argument(this.type, i - 1) : null;
+            appendRow(pending, new Projection(part ?? this.type, part === null ? i - 1 : null, this.depth, this.opaque));
         }
     }
 }

@@ -156,6 +156,8 @@ A record type is a row in `types` with its fields in the order of positions: nam
 
 `signatures/shapes` is the only place that answers "does this type have a public field with this name and this type, and at which position". It reads headers of classes and rows of records. `has`, bounds, common fields and the instances use it.
 
+**The loans of a record have one origin together,** like those of an array or of a union: a loan that is read from one field can come from everything that gave the record a loan. A path of loans is a list of fields that are declared, and a field of a record has no declaration. A class keeps its fields apart. This refuses some programs that would be right, such as a change of the source of `row.a` while only `row.b` is used, and never accepts a wrong one.
+
 ### A field that several members have
 
 A `FieldStep` has one position in one class. For `x: Cat | Person` and for `T extends { name: string }` the position depends on the member or on the instance. The place gets one step for this:
@@ -240,15 +242,23 @@ Three lanes work at the same time. A file has one owner. A lane that needs a cha
 | File | Owns | Excludes |
 | --- | --- | --- |
 | syntax/records (not written yet) | grammar of record types and literals | patterns |
-| syntax/patterns (not written yet) | the rows of a pattern, for declarations, inputs and loops, and an expression that turns out to be the pattern of an assignment | what it takes |
+| syntax/destructuring (not written yet) | the rows of a pattern, for declarations, inputs and loops, and an expression that turns out to be the pattern of an assignment | what it takes |
 | syntax/switches (not written yet) | grammar of `switch` and its cases | which members a case has |
-| names/patterns (not written yet) | the names of a pattern in their scope, and from where each can be used | types |
-| types/records (not written yet) | forming a record row, its positions, finding a name, and the text of the type | classes |
+| names/destructuring (not written yet) | the names of a pattern in their scope, and from where each can be used | types |
+| names/switches (not written yet) | the scopes of the bodies of a `switch`, and the types that its cases name | which members a case has |
+| names/unbuilt (not written yet) | the forms that have syntax and are not built yet, and the finding for each | |
+| types/records | the sets of names of record types, the order of the names, and the position of a name | the types of the fields, classes |
 | signatures/shapes (not written yet) | the public field of a type by name, whether a type has a shape, and the members of a union that have it | narrowing |
 | signatures/results (not written yet) | open results, the reasons for a written one, completing a header once | checking a body |
 | program/results (not written yet) | the step `NeedResult`: its needs, the check, the second attempt | the rules of a result |
 
-It extends `types/type-rows`, `types/substitution`, `types/origin-projection`, `types/domains`, `signatures/headers`, `signatures/form`, `signatures/counterpart`, `core/layout`, `program/prerequisites`, `program/dependencies`, `program/needs`, `program/sources`, `program/layouts` and `program/contents`.
+It extends:
+
+- step 1: `syntax/types`, `syntax/expressions`, `syntax/statements`, `syntax/members`, `syntax/declarations`, `syntax/lookahead`, `syntax/children`, `names/resolve-names`, `names/type-order`, `types/type-rows`, `types/domains`, `types/formation`, `types/substitution`, `types/origin-projection`, `types/relations`, `types/patterns`. `names/resolve-names` has 548 lines, so it only calls the new files.
+- step 2: `types/bounds`, `types/requirements`, `signatures/kinds`, `signatures/contracts`, `signatures/form` and `signatures/counterpart` for bounds by shape in the two forms of a module, `core/layout`, `program/layouts`, `program/contents` and `program/type-text` for records in `Program`.
+- step 3: `signatures/headers`, `program/prerequisites`, `program/dependencies`, `program/needs` and `program/sources`.
+
+`syntax/pattern` belongs to regular expressions, `types/patterns` and `typing/patterns` to `is`. So the patterns of this part are called destructuring in `syntax` and `names`.
 
 **Language lane**: typing, core, lowering, instances, verify, evaluation.
 
@@ -280,7 +290,9 @@ It extends `core/place`, `core/compute`, `core/operation`, `core/walk`, `core/in
 | 3 | `signatures/results`, `program/results` | `typing/returned`, then patterns on places, inputs and loops | cost tests of records and common fields | 2. The driver needs only `typing/returned`. |
 | 4 | complete runs, limits, circles | taking apart, defaults, rest, assignments, arrows, `split` | `UnpackList` without a copy of the tail, `Split` | 3 |
 
-A step is merged when its cases pass. A form that has syntax and no typing yet is refused with a finding and never accepted without a meaning.
+A step is merged when its cases pass. `types/records` comes first and alone, because all lanes need its row.
+
+**Forms that are not built yet.** Step 1 gives all forms their syntax. `names/unbuilt` has one table of the forms that have no typing yet. It runs directly after the names and refuses each of them with a finding, so typing and the backends never see such a node. The lane that builds a form removes its row in the same change. The table is empty at the end of step 4, and a test then says that it stays so.
 
 ## 12. Codes
 

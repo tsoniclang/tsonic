@@ -40,6 +40,7 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | base/graph | `Graph`: edges between numbered nodes, and `spread`, which marks everything that marked nodes reach. The backends use it. | what a node or a mark means |
 | base/pair-index | Exact ordered pairs. Up to 8 rows are searched from the first one. More rows have a table of buckets with collision chains, which doubles when it is full. | interpreting a key |
 | base/text-index | Spelling interning and reverse lookup | case or Unicode normalization |
+| base/text-order | Compare two texts by the numbers of their characters | an order for people |
 | base/order | Stable index merge, ties retain input order | moving input rows |
 | base/range | Check a slice without overflowing its end | allocation |
 | base/digits | Digit and radix recognition, and the decimal text of a number | choosing a numeric type |
@@ -207,10 +208,11 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 | Open application | Head and ordered actuals |
 | Callable | Ordered input type and passing-mode pairs, result type and result binding |
 | Union | Ordered distinct non-bottom alternatives |
+| Record | The set of the names of its fields, and the types of the fields in the order of the names |
 
 `Types` returns an existing id on an equal key. Exact pair indices and interned prefixes are implementation details. A storage index never selects a type case. A singleton union returns its member. Reject invalid written constituents before simplifying. Substituting two variables to one type can collapse two arms. Keep the original occurrence and its source span for checks in part 5.
 
-`types/origin-projection` expands the paths of a closed type. Below an array or a union the path is opaque: all loans there share one path. So an opaque part expands each type once, and a second time would add nothing. That is also why the expansion ends. A class that contains itself by value is SIG06, and a `@reference` class has no paths. A class can still contain itself through an array of length 0, as `Tree<None>` does with `type None<T> = T[0]` and a field `F<Tree<F>>`. Such a way back goes through the array, so it is opaque.
+`types/origin-projection` expands the paths of a closed type. Below an array, a union or a record the path is opaque: all loans there share one path. So an opaque part expands each type once, and a second time would add nothing. That is also why the expansion ends. A class that contains itself by value is SIG06, and a `@reference` class has no paths. A class can still contain itself through an array of length 0, as `Tree<None>` does with `type None<T> = T[0]` and a field `F<Tree<F>>`. Such a way back goes through the array, so it is opaque.
 
 `ResultBinding` records result access and ordered origins. Each origin names receiver or parameter, access, path extent, and any carried projection. Substitution projects both type and binding. An environment is scoped by its owner, receiver and ordered arguments. Failed speculative obligations rewind to their mark without deleting canonical types used by other headers.
 

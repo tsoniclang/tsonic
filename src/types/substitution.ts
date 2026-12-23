@@ -1,4 +1,4 @@
-import { Application, ClassType, InterfaceType, LibraryType, SelfType, Signature, UnionType, Variable,
+import { Application, ClassType, InterfaceType, LibraryType, RecordType, SelfType, Signature, UnionType, Variable,
     type Type, type TypeRange, sameTypeId, type TypeId, type TypeRow, ParameterList, type TypeList } from "./type-rows.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
@@ -85,6 +85,7 @@ export function children(shape: Type): TypeRange | null {
     if (is<LibraryType>(shape)) return shape.actuals;
     if (is<InterfaceType>(shape)) return shape.actuals;
     if (is<ClassType>(shape)) return shape.actuals;
+    if (is<RecordType>(shape)) return shape.fields;
     return null;
 }
 
@@ -252,6 +253,7 @@ export class Substitutions {
         if (is<ClassType>(shape)) return types.nominal(shape.declaration, this.items, kindNominal);
         if (is<InterfaceType>(shape)) return types.nominal(shape.declaration, this.items, kindInterface);
         if (is<UnionType>(shape)) return types.union(this.items, reports, site);
+        if (is<RecordType>(shape)) return types.recordOf(shape.names, this.items);
         throw new Error("Unexpected substitution target");
     }
 
