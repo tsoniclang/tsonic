@@ -32,6 +32,23 @@ export async function example(): Task<int32> {
 }
 ```
 
+## A program that waits
+
+The `main` of a program can return a `Task<void>`.
+
+```ts compiles
+async function twice(n: owned<int32>): Task<int32> { return n * 2; }
+
+export async function main(): Task<void> {
+    const result = await twice(21);
+    if (result !== 42) throw new Error("Wrong result");
+}
+```
+
+- The program calls `main` once and ends when its task has ended.
+- An error that `main` throws ends the program, before an `await` and after it.
+- No other result is possible, for example `Task<int32>`.
+
 ## Borrows end before `await`
 
 While a function waits, other code runs. The caller of the function has gone on, and the value it lent may no longer exist. So nothing borrowed can be used after an `await`.

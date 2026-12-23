@@ -73,6 +73,8 @@ A program starts at the exported function `main` of the module given with `--app
 export function main(): void {}
 ```
 
+A program that waits for something returns a `Task<void>`. It ends when the task has ended. [Async functions](async.md#a-program-that-waits) has an example.
+
 A library has no start. Its exported functions are called from outside.
 
 ## Every file is checked

@@ -98,7 +98,7 @@ It is no prelude ([part 13, section 6](13-modules.md)). The alternative is a kin
 
 ### A `main` that waits
 
-*(Decided by Jeswin and agreed with Codex on 2026-12-23. Not built.)* A program that waits for something begins with a `main` that gives a task:
+*(Decided by Jeswin and agreed with Codex on 2026-12-23. The frontend is built; the start files of the targets are not.)* A program that waits for something begins with a `main` that gives a task:
 
     export async function main(): Task<void> {
         const text = await readFile("notes.txt", "utf8");
@@ -116,7 +116,7 @@ It is no prelude ([part 13, section 6](13-modules.md)). The alternative is a kin
 | --- | --- |
 | `program/entries` | accepts the two results. The text of ENTRY02 becomes "The application entry must return void or Task<void>." |
 | core, `verify` | nothing. `main` is a function like every other. |
-| start file of a target | reads the result of the entry from its signature, because the result of an `async` body itself is `void`. For `Task<void>` it takes the task once in the ordinary way and waits for it. |
+| start file of a target | reads the result of the entry from its signature, which has the declared one. The `result` slot of an `async` body is the one of its value and does not say it. For `Task<void>` it takes the task once in the ordinary way and waits for it. |
 
 ### How the frontend does it
 

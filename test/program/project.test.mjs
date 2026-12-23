@@ -42,6 +42,15 @@ test("an empty application has an exit at the closing brace", () => {
     assert.equal(api.instanceCount(program), 1);
 });
 
+test("the signature of main has the declared result, also of an async function", () => {
+    for (const [text, result] of [
+        ["export function main(): void {}", "Void"],
+        ["export async function main(): Task<void> {}", "Task"],
+        ["async function work(): Task<void> {} export function main(): Task<void> { return work(); }", "Task"],
+    ]) assert.equal(api.startResult(accepted(application(text))), result, text);
+    assert.equal(api.startResult(accepted(check({ "entry.ts": "export function run(): void {}" }))), null);
+});
+
 test("application diagnostics identify the entry declaration or the offending part of its signature", () => {
     for (const [text, code, at] of [
         ["function main(): void {}", "ENTRY01", "main"],
