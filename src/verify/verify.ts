@@ -12,6 +12,7 @@ import { type borrow, is, move, type mut, type owned, type uint32 } from "../pla
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";
 import { Course } from "./course.js";
+import { bodyOf } from "./demands.js";
 import type { Effects } from "./effects.js";
 import type { Evidence } from "./evidence.js";
 import { Forward } from "./forward.js";
@@ -132,6 +133,8 @@ function addPlaces(body: mut<Body>, places: List<NewPlace>): void {
 // the demands that the handovers have recorded.
 export function verify(body: owned<Body>, effects: Effects, evidence: Evidence, handover: mut<Handover>, reports: mut<Reports>): Verified | null {
     let facts = new Facts();
+    const owner = bodyOf(handover.owner);
+    facts.fails = effects.fails(owner);
     const places = analyse(new Course(body, effects, evidence, false), handover, facts, reports);
     if (places === null) return null;
     addPlaces(body, places);

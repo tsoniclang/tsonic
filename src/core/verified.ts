@@ -41,8 +41,11 @@ export class Facts {
     continuations: Arena<Continuation>;
     live: Arena<LivePlace>;
     pool: Pool;
+    // Whether a call of the body can end with an error, of an operation or of a release.
+    fails: boolean;
 
     constructor() {
+        this.fails = false;
         this.operations = new Table<OperationRow, OperationFacts>();
         this.scopes = new Table<ScopeMark, Run<ScopeExit>>();
         this.exits = new Arena<ScopeExit>();

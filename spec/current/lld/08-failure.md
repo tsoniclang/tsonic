@@ -167,7 +167,7 @@ Two returns with one slot are never alive together. A `return` leaves the finali
 
 ## 5. Effects
 
-`verify/scan` walks each body once and asks what can get out of it. The walk skips a transfer, a computation or a construction that cannot fail. The releases need a second walk, and only if the body has a slot of a type whose release can fail. For that walk every call of an instance can fail. When an edge leaves the root scope, the operation of the edge decides:
+`verify/scan` walks each body once and asks what can get out of it. The walk skips a transfer, a computation or a construction that cannot fail. The releases need a second walk, and only if the body can release a type whose release can fail. These are the types of its owned slots, of the places that a `Write` changes, and of the elements that a call removes, also behind a loan: `x.clear()` and `x = null` release something that no slot of the body owns. For that walk every call of an instance can fail. When an edge leaves the root scope, the operation of the edge decides:
 
 - A call of an instance is recorded as a dependency: the body can fail if that instance can.
 - Any other operation makes the body one that can fail.
@@ -175,6 +175,8 @@ Two returns with one slot are never alive together. A `return` leaves the finali
 A failure that a handler catches does not get out, so it is not recorded. A handler counts as reached if a call in the body could fail. `solve` stays as it is.
 
 **`@drop`.** A hook that can let an error out is DROP03 at its block, related to the method. This is asked after `solve`, for each hook that is used.
+
+**Tests.** `failure/releases-in-tasks` and `failure/releases-in-hooks` have values whose release fails two levels below them, by a task or by a cleanup method that closes one: in a class, an optional value, a union, a record, a list, an array and a map, released by `clear`, `remove`, `set`, an assignment to an element, a field and a whole value, and the end of a scope, in a called function and one further. The caller has an owner in its `try`, which is released. `failure/failed-releases` has an owner that must be finished in its place, which is refused, a cleanup method that fails before other releases, and handlers that read the new value after the release of the old one has failed.
 
 ## 6. The walk through a protected region
 
