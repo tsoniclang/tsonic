@@ -262,16 +262,14 @@ For .NET the `.csproj` in the root is a library with the C# files and the packag
 
 **tsonic/src**, relative to `src`:
 
-| File | State | Owns | Excludes |
-| --- | --- | --- | --- |
-| project/wanted | planned | requests: modules that are missing, with the names used | finding them |
-| project/answers | planned | unknown names with their reason | reading a library |
-| names/relative | revised | paths with both endings and without one | library names |
-| names/namespaces | planned | `import * as`: names behind a point | a value for a module |
-| names/closure | revised | reads the parsed files of the collecting stage | parsing |
-| signatures/form | planned | compares a file of a target with its form | choosing the file |
+| File | Owns | Excludes |
+| --- | --- | --- |
+| project/wanted (not written yet) | requests: modules that are missing, with the names used | finding them |
+| project/answers (not written yet) | unknown names with their reason | reading a library |
+| names/namespaces (not written yet) | `import * as`: names behind a point | a value for a module |
+| signatures/form (not written yet) | compares a file of a target with its form | choosing the file |
 
-`planned` is a file that is not written yet. `revised` is one that exists, and its row here says what is new. When it is built, its row moves to the part that owns the stage.
+Two files that exist change: `names/relative` takes paths with both endings and without one, and `names/closure` reads the parsed files of the collecting stage and does not parse.
 
 `ExternalSite` and every key of an external declaration contain the package. Today they contain only the module, and two packages with a module of the same name get each other's functions.
 
@@ -279,13 +277,13 @@ For .NET the `.csproj` in the root is a library with the C# files and the packag
 
 The files stand in the folder `command`, beside `src` and not in it. All are planned.
 
-| File outside `src` | Owns |
+| File in `command` | Owns |
 | --- | --- |
-| command/package | `tsonic.json` and the form of a package, P1 to P5 |
-| command/files | the file of a module, section 4 |
-| command/libraries | finding a name, section 6 |
-| command/collect | the loop of section 7 |
-| command/target | the interface of part 14 and the check of an answer |
+| `package` | `tsonic.json` and the form of a package, P1 to P5 |
+| `files` | the file of a module, section 4 |
+| `libraries` | finding a name, section 6 |
+| `collect` | the loop of section 7 |
+| `target` | the interface of part 14 and the check of an answer |
 
 What stays in a backend: its options, reading its libraries, the runtime, what its output has to fulfil, and starting it. For JavaScript a small entry gives `command` the arguments and the files of the computer. There is one way through `command` and no second search for modules.
 
