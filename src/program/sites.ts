@@ -27,7 +27,7 @@ import { Assignment, Evaluation, Local, Uninitialized } from "../syntax/statemen
 import type { Node, NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
 import { ungroup } from "../typing/calls.js";
-import { kindGuard, kindList, kindNever, kindNominal, kindUnion } from "../types/domains.js";
+import { kindGuard, kindList, kindNever, kindNominal, kindUnion, kindSlice } from "../types/domains.js";
 import { type Input, noArguments, readPassing, type TypeId } from "../types/type-rows.js";
 import { type Duty, type Evidence, LoanPosition, OriginPromise } from "../verify/evidence.js";
 import { Contents } from "./contents.js";
@@ -305,12 +305,15 @@ export class BodyEvidence implements Evidence {
 
     promiseCount(target: Target | null, callee: TypeId | null): uint32 {
         if (is<EvaluationTarget>(target)) return 0;
-        if (is<BuiltInTarget>(target)) return target.operation.same(builtLock) ? 1 : 0;
+        if (is<BuiltInTarget>(target)) return target.operation.same(builtLock) || target.operation.effect.lends ? 1 : 0;
         return rowCount(this.promises(target, callee));
     }
 
     promise(target: Target | null, callee: TypeId | null, position: uint32): OriginPromise {
-        if (is<BuiltInTarget>(target)) return new OriginPromise(0, 0, null, readPassing);
+        if (is<BuiltInTarget>(target)) {
+            const lends = target.operation.effect.lends;
+            return new OriginPromise(lends ? null : 0, 0, null, lends ? target.operation.inputs.at(0) : readPassing);
+        }
         return rowAt(this.promises(target, callee), position);
     }
 
@@ -427,6 +430,7 @@ export class BodyEvidence implements Evidence {
         const types = this.headers.types();
         return types.kind(type).same(kindList) ? types.argument(type, 0) : null;
     }
+    partial(type: TypeId): boolean { return this.headers.types().kind(type).same(kindSlice); }
     armCount(type: TypeId): uint32 {
         const types = this.headers.types();
         return types.kind(type).same(kindUnion) ? types.alternativeCount(type) : 0;

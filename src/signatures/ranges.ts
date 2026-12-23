@@ -17,7 +17,7 @@ import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Types } from "../types/formation.js";
 import { Kinds } from "./kinds.js";
-import { inputPosition, storagePosition } from "../types/requirements.js";
+import { inputPosition, lentPosition, storagePosition, type ValuePosition } from "../types/requirements.js";
 import { Substitutions } from "../types/substitution.js";
 import { Annotations, TypeReader } from "./type-syntax.js";
 
@@ -47,6 +47,11 @@ export class Ranges {
         return names.named(node, types, direct !== null && direct.same(node), reports);
     }
 
+    private position(site: NodeId, local: boolean): ValuePosition {
+        if (!local) return inputPosition;
+        return this.annotations.loans.access(site).value() ? storagePosition : lentPosition;
+    }
+
     form(this: mut<Ranges>, bindings: Bindings, types: mut<Types>,
         written: WrittenRange, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
@@ -62,8 +67,7 @@ export class Ranges {
             if (is<Identifier>(kind) && (kind.role.same(bindingNameRole) || kind.role.same(receiverNameRole)
                 || kind.role.same(typeHeadName))) continue;
             if (is<StaticAtom>(kind) && (kind.same(staticMagnitude) || kind.same(openExtent))) continue;
-            const input = bindings.extentArgument(node) ? extentInput
-                : this.kinds.staticBinder(node) ?? bindings.staticInput(node);
+            const input = bindings.extentArgument(node) ? extentInput : this.kinds.staticBinder(node) ?? bindings.staticInput(node);
             if (input !== null) {
                 if (this.annotations.get(node) !== null) continue;
                 if (bindings.wildcardOwner(node) !== null) {
@@ -101,7 +105,8 @@ export class Ranges {
             const site = new Id<Node>(start);
             const type = this.annotations.get(site);
             if (type !== null && (role.local() || types.kind(type).same(kindVariable))) {
-                this.substitutions.requirements().value(types, type, role.local() ? storagePosition : inputPosition, reports, syntax.span(site));
+                const position = this.position(site, role.local());
+                this.substitutions.requirements().value(types, type, position, reports, syntax.span(site));
                 if (reports.stopped()) return false;
             }
         }

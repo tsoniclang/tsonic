@@ -14,7 +14,7 @@ import { NumericBits } from "../platform/bits.js";
 import type { NodeId } from "../syntax/node.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { List } from "../platform/list.js";
-import { kindAbsence, kindBoolean, kindList, kindString, kindUInt32 } from "../types/domains.js";
+import { kindAbsence, kindBoolean, kindString, kindUInt32, lengthVaries } from "../types/domains.js";
 import { relationLess } from "../types/operators.js";
 import { readPassing, type TypeId } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
@@ -58,7 +58,7 @@ function countOf(frame: mut<Frame>, node: NodeId, list: PlaceId, type: TypeId): 
 // How many elements the array or the list has. `bound` is the extent of an array, or the type of a list or a text.
 export function lengthOf(frame: mut<Frame>, node: NodeId, place: PlaceId, bound: TypeId): Taken {
     const kind = frame.targets.kind(bound);
-    return kind.same(kindList) || kind.same(kindString) ? countOf(frame, node, place, bound) : extentOf(frame, bound);
+    return lengthVaries(kind) || kind.same(kindString) ? countOf(frame, node, place, bound) : extentOf(frame, bound);
 }
 
 export function buildArray(frame: mut<Frame>, row: TypedExpression, array: ArrayValue,
@@ -96,7 +96,7 @@ export class Snapshot implements ImplicitlyCopyable {
         const bound = part.bound;
         if (bound !== null) {
             const list = this.place;
-            const growing = frame.targets.kind(bound).same(kindList);
+            const growing = lengthVaries(frame.targets.kind(bound));
             if (growing && list === null) return;
             const length = list === null ? extentOf(frame, bound) : lengthOf(frame, row.node, list, bound);
             const left = operand(frame, index);

@@ -10,13 +10,14 @@ import type { Bindings } from "../names/scopes.js";
 import { Error, is, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
+import { releaseFails, Releases } from "../signatures/releases.js";
 import { ClassHeader, FieldHeader } from "../signatures/publication.js";
 import type { Items } from "../source/items.js";
 import type { Span } from "../source/span.js";
 import { Field as FieldSyntax } from "../syntax/declaration.js";
 import { explicitCopy, implicitCopy, offersCopy, supportsCopy } from "../types/relations.js";
-import { type Kind, kindApplication, kindAtomic, kindCallable, kindArray, kindGuard, kindInterface, kindList, kindMutex, kindNominal, kindSequence,
-    kindShared, kindTask, kindUnion, kindVariable, kindWeak } from "../types/domains.js";
+import { type Kind, kindApplication, kindAtomic, kindCallable, kindArray, kindGuard, kindInterface, kindList, kindMutex,
+    kindNominal, kindSequence, kindShared, kindTask, kindUnion, kindVariable, kindWeak, lengthVaries, hasElements } from "../types/domains.js";
 import { PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { type Duty, dutyFinish, dutyNothing, dutyPlain, dutyRelease } from "../verify/evidence.js";
 import type { ProgramRows } from "./program.js";
@@ -82,8 +83,9 @@ export class Layouts {
     private unknown: Reachable;
     private releases: Reachable;
     private reads: Reachable;
-    // The release can fail, and nobody knows what it runs.
-    private unreliable: Reachable;
+    private answers: Releases;
+    // The types whose release can fail whatever the cleanup methods do.
+    private unreliable: PairIndex;
     private conceals: Reachable;
     private owners: PairIndex;
 
@@ -98,7 +100,8 @@ export class Layouts {
         this.unknown = new Reachable();
         this.releases = new Reachable();
         this.reads = new Reachable();
-        this.unreliable = new Reachable();
+        this.answers = new Releases();
+        this.unreliable = new PairIndex();
         this.conceals = new Reachable();
         this.owners = new PairIndex();
     }
@@ -176,14 +179,15 @@ export class Layouts {
     releasesValue(type: TypeId): boolean { return this.releases.has(type); }
     readsLoans(type: TypeId): boolean { return this.reads.has(type); }
 
-    failing(type: TypeId): boolean { return this.unreliable.has(type); }
+    failing(type: TypeId): boolean { return this.unreliable.lookup(type.position, 0) !== null; }
     concealing(type: TypeId): boolean { return this.conceals.has(type); }
 
     markReader(this: mut<Layouts>, type: TypeId): void { this.reads.mark(type); }
 
     include(this: mut<Layouts>, headers: Headers, type: TypeId): void {
         const kind = headers.types().kind(type);
-        if (!kind.same(kindNominal) && !kind.same(kindUnion) && !kind.same(kindArray) && !kind.same(kindList) && !hidden(kind) && !resource(kind)) return;
+        if (this.answers.of(headers, this.bindings, type).same(releaseFails)) this.unreliable.insert(type.position, 0, 0);
+        if (!kind.same(kindNominal) && !kind.same(kindUnion) && !hasElements(kind) && !hidden(kind) && !resource(kind)) return;
         const next = this.order.count();
         if (this.positions.insert(type.position, 0, next) !== null) return;
         this.order.append(type);
@@ -208,7 +212,6 @@ export class Layouts {
         if (this.releases.has(child)) this.releases.mark(type);
         if (this.reads.has(child)) this.reads.mark(type);
         if (asks && this.unknown.has(child)) this.unknown.mark(type);
-        if (this.unreliable.has(child)) this.unreliable.mark(type);
         if (this.conceals.has(child)) this.conceals.mark(type);
     }
 
@@ -218,7 +221,6 @@ export class Layouts {
         const kind = types.kind(type);
         const payload = types.argument(type, 0);
         this.releases.mark(type);
-        if (kind.same(kindTask) || kind.same(kindSequence)) this.unreliable.mark(type);
         if (kind.same(kindWeak) || kind.same(kindGuard)) this.include(headers, payload);
         else this.contain(headers, type, payload);
     }
@@ -249,7 +251,6 @@ export class Layouts {
         if (hidden(kind)) {
             // Only the value knows what it owns.
             this.releases.mark(type);
-            this.unreliable.mark(type);
             this.conceals.mark(type);
             return this.mention(headers, type, site, reports);
         }
@@ -270,8 +271,10 @@ export class Layouts {
             else this.contain(headers, type, element);
             return true;
         }
-        if (kind.same(kindList)) {
-            this.contain(headers, type, types.argument(type, 0));
+        if (lengthVaries(kind)) {
+            const element = types.argument(type, 0);
+            if (kind.same(kindList)) this.contain(headers, type, element);
+            else this.include(headers, element);
             return reports.admitWork(chargePublication, 1, site);
         }
         const count = this.fieldCount(headers, type);
@@ -292,7 +295,6 @@ export class Layouts {
         this.unknown.propagate(this.positions, this.undecided);
         this.releases.propagate(this.positions, this.parents);
         this.reads.propagate(this.positions, this.parents);
-        this.unreliable.propagate(this.positions, this.parents);
         this.conceals.propagate(this.positions, this.parents);
     }
 

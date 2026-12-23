@@ -10,7 +10,9 @@ import type { TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
 import { type ExpressionId, Faulty, Shown, type TypedExpression } from "./expressions.js";
+import { covers, viewed } from "./slices.js";
 import { Requirement } from "./targets.js";
+import type { Grant } from "./transfers.js";
 
 export class Receiver implements ImplicitlyCopyable {
     readonly id: ExpressionId;
@@ -105,16 +107,24 @@ function interfaceOf(context: mut<Context>, to: TypeId, from: TypeId, site: Span
 }
 
 export function converts(context: mut<Context>, to: TypeId, from: TypeId, site: Span, reports: mut<Reports>): boolean {
-    return interfaceOf(context, to, from, site, reports) !== null;
+    return covers(context.headers.types(), to, from) || interfaceOf(context, to, from, site, reports) !== null;
 }
 
 // The value as this destination holds it. A value that is not converted keeps its row.
-export function shown(context: mut<Context>, rows: mut<TypedRows>, to: TypeId, id: ExpressionId, reports: mut<Reports>): ExpressionId {
+export function shown(context: mut<Context>, rows: mut<TypedRows>, grant: Grant, id: ExpressionId, reports: mut<Reports>): ExpressionId {
     const value: TypedExpression = rows.expressions.at(id);
     if (is<Faulty>(value.meaning)) return id;
     const site = context.bindings.syntax().span(value.node);
-    const fit = interfaceOf(context, to, value.type, site, reports);
-    return fit === null ? id : rows.expression(value.node, fit.seen, new Shown(id, fit.head));
+    const fit = interfaceOf(context, grant.type, value.type, site, reports);
+    if (fit === null) return viewed(context, rows, grant, id, reports);
+    const result = rows.expression(value.node, fit.seen, new Shown(id, fit.head));
+    if (rows.fails(id)) rows.fail(result);
+    return result;
+}
+
+// The same for a place that can have a loan for change. Only storage of exactly its type can be changed as this type.
+export function held(context: mut<Context>, rows: mut<TypedRows>, grant: Grant, id: ExpressionId, reports: mut<Reports>): ExpressionId {
+    return grant.mode.mutable() ? viewed(context, rows, grant, id, reports) : shown(context, rows, grant, id, reports);
 }
 
 // Whether an argument of a class says nothing about the parameter.

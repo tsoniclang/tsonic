@@ -1,7 +1,7 @@
 import type { Id } from "../base/id.js";
 import type { ConstantId } from "../core/constant.js";
 import type { ClosureId, DeliveryId, ExternalId, InstanceId } from "../core/key.js";
-import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
+import { type ImplicitlyCopyable, is, type uint32 } from "../platform/core.js";
 import type { Fault } from "../types/operators.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { Scalar } from "../types/value.js";
@@ -44,7 +44,22 @@ export class ZeroPlace implements ImplicitlyCopyable {
     constructor(type: TypeId) { this.type = type; }
 }
 
-export type Location = CellPlace | ConstantPlace | ZeroPlace;
+export type Whole = CellPlace | ConstantPlace | ZeroPlace;
+
+// A part of the elements of an array or a list.
+export class SlicePlace implements ImplicitlyCopyable {
+    readonly whole: Whole;
+    readonly start: uint32;
+    readonly count: uint32;
+
+    constructor(whole: Whole, start: uint32, count: uint32) {
+        this.whole = whole;
+        this.start = start;
+        this.count = count;
+    }
+}
+
+export type Location = Whole | SlicePlace;
 
 export class TextValue implements ImplicitlyCopyable {
     readonly text: string;
@@ -101,6 +116,11 @@ export class ErrorValue implements ImplicitlyCopyable {
 }
 
 export type Value = Scalar | TextValue | PositionValue | ObjectId | FunctionValue | ShownValue | ErrorValue | Location;
+
+// What a loan refers to, or null if the value is no loan.
+export function placeOf(value: Value | null): Location | null {
+    return is<CellPlace | ConstantPlace | ZeroPlace | SlicePlace>(value) ? value : null;
+}
 
 // `arm` is the active arm if the type is a union. With a loan it is the arm as which the referent is seen.
 export class Cell implements ImplicitlyCopyable {

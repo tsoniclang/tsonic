@@ -6,7 +6,7 @@ import type { Block } from "../core/block.js";
 import type { Taken } from "../core/place.js";
 import { Error, is, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import { appendRow, type List, rowAt, rowCount } from "../platform/list.js";
-import { kindList } from "../types/domains.js";
+import { lengthVaries } from "../types/domains.js";
 import { type PassingMode, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "../typing/body.js";
 import { Element, Payload, Present, Projection, Transfer, Choice, type ExpressionId, type TypedExpression, View } from "../typing/expressions.js";
@@ -159,7 +159,7 @@ export function scheduleIndices(frame: Frame, rows: TypedRows, segments: mut<Are
             else if (is<Payload>(op)) current = op.base;
             else if (is<Element>(op)) {
                 let pin: ArrayPin | null = null;
-                if (needsPin(rows, op.index) || frame.targets.kind(rows.expressions.at(op.base).type).same(kindList)) {
+                if (needsPin(rows, op.index) || lengthVaries(frame.targets.kind(rows.expressions.at(op.base).type))) {
                     const site = leaves.count() === 0 ? row.node : rows.expressions.at(leaves.at(0)).node;
                     pin = new ArrayPin(site, arrayPath(rows, segments, leaves, op.base));
                 }

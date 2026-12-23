@@ -9,13 +9,14 @@ import { kindBoolean, kindNever, kindPosition, kindString, kindUnion, kindVoid, 
 import { compareIdentity, comparePosition, compareText, compareTruth, type CompareSubject } from "../types/operators.js";
 import { accepts, joinAbsence } from "../types/relations.js";
 import { typeName } from "../types/type-names.js";
-import { ClassType, type TypeId } from "../types/type-rows.js";
+import { ClassType, ownedPassing, type TypeId } from "../types/type-rows.js";
 import type { Context } from "./context.js";
 import type { TypedRows } from "./body.js";
 import { type ExpressionId, Faulty, type TypedExpression, Undecided } from "./expressions.js";
 import { invalidOperand } from "./findings.js";
 import { common } from "./alternatives.js";
 import { shown } from "./interfaces.js";
+import { Grant } from "./transfers.js";
 
 export function condition(context: Context, operand: TypedExpression, reports: mut<Reports>): boolean {
     if (is<Faulty>(operand.meaning)) return false;
@@ -81,8 +82,9 @@ export class ChoiceSite implements ImplicitlyCopyable {
     // Each arm by itself becomes an interface value. Null if this destination does not take both.
     private converted(context: mut<Context>, rows: mut<TypedRows>, to: TypeId, arms: Join, reports: mut<Reports>): Join | null {
         const site = context.bindings.syntax().span(this.node);
-        const yes = shown(context, rows, to, arms.yes, reports);
-        const no = shown(context, rows, to, arms.no, reports);
+        const grant = Grant.binding(ownedPassing, to);
+        const yes = shown(context, rows, grant, arms.yes, reports);
+        const no = shown(context, rows, grant, arms.no, reports);
         if (yes.same(arms.yes) && no.same(arms.no)) return null;
         const first = rows.expressions.at(yes).type;
         const second = rows.expressions.at(no).type;

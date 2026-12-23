@@ -102,6 +102,12 @@ class Installation {
         this.facts.set(part.field, filled());
     }
 
+    // Whether the field has had no value before.
+    private first(action: Store): boolean {
+        const part = this.rows.expressions.at(action.target).meaning;
+        return is<Projection>(part) && is<Building>(this.rows.expressions.at(part.base).meaning) && this.facts.get(part.field) === null;
+    }
+
     // An error leaves with the fields stored before the statement.
     private evaluate(this: mut<Installation>, id: ExpressionId): void {
         if (this.rows.fails(id)) this.exits.go(routeError, this.facts, this.join);
@@ -128,7 +134,13 @@ class Installation {
     }
 
     private loop(this: mut<Installation>, action: Loop, reports: mut<Reports>): void {
+        this.exits.openScope();
         if (action.initializer !== null) this.walk(action.initializer, reports);
+        this.repeated(action, reports);
+        this.exits.closeScope(this.facts, this.join);
+    }
+
+    private repeated(this: mut<Installation>, action: Loop, reports: mut<Reports>): void {
         const test = action.test;
         const known = test === null ? true : this.rows.known.test(this.rows.expressions, test);
         const mark = this.facts.mark();
@@ -152,6 +164,13 @@ class Installation {
 
     private iteration(this: mut<Installation>, action: Iteration, reports: mut<Reports>): void {
         this.evaluate(action.source);
+        this.exits.openScope();
+        if (action.holds) this.exits.hold();
+        this.rounds(action, reports);
+        this.exits.closeScope(this.facts, this.join);
+    }
+
+    private rounds(this: mut<Installation>, action: Iteration, reports: mut<Reports>): void {
         const mark = this.facts.mark();
         let start = new Paths<Declaration, Fill>(mark);
         if (this.exits.active) start.collect(this.facts, this.join);
@@ -228,13 +247,20 @@ class Installation {
         else if (is<Iteration>(action)) this.iteration(action, reports);
         else if (is<Protect>(action)) this.guarded(action, reports);
         else if (is<Sequence>(action)) {
+            this.exits.openScope();
             for (let i: uint32 = 0; i < action.count && this.exits.active; i += 1) {
                 const child = this.rows.child(action, i);
                 this.walk(child, reports);
             }
+            this.exits.closeScope(this.facts, this.join);
         } else if (is<Break>(action)) this.exits.leave(routeBreak, this.facts, this.join);
         else if (is<Continue>(action)) this.exits.leave(routeContinue, this.facts, this.join);
-        else this.simple(action, reports);
+        else {
+            const replaces = this.rows.renews(id) && !(is<Store>(action) && this.first(action));
+            this.simple(action, reports);
+            if (replaces || this.rows.leaks(id)) this.exits.go(routeError, this.facts, this.join);
+            if (this.rows.holds(id)) this.exits.hold();
+        }
     }
 }
 

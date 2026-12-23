@@ -4,11 +4,17 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { move, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
+import { kindNever } from "../types/domains.js";
 import { accepts } from "../types/relations.js";
 import { typeName } from "../types/type-names.js";
 import type { TypeId } from "../types/type-rows.js";
+import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
-import type { TypedExpression } from "./expressions.js";
+import { type ExpressionId, Faulty, type TypedExpression } from "./expressions.js";
+
+export function faulty(context: Context, rows: mut<TypedRows>, node: NodeId): ExpressionId {
+    return rows.expression(node, context.headers.types().existingPrimitive(kindNever), new Faulty());
+}
 
 export function invalidOperand(context: Context, operand: TypedExpression, expected: Expected, related: NodeId | null,
     reports: mut<Reports>): null {

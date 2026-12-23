@@ -46,6 +46,22 @@ Every object that belongs to a scope is [cleaned up](cleanup.md) before the `cat
 
 A `mut` parameter must hold a complete value when the function throws. Changes that were already made stay. Nothing is rolled back.
 
+The release itself can fail for a few types: a task, a sequence, a function, an interface value, and everything that owns one of them. So the end of a block, or a `clear()` of a list of tasks, can also lead to the `catch`. What the compiler knows there is what holds at that point.
+
+```ts fails BODY01
+export function example(work: mut<Task<void>[]>): int32 {
+    try {
+        work.clear();
+        return 1;
+    } catch (error) {}
+}
+```
+
+```errors
+}
+^ BODY01 expected Int32 found Fallthrough A reachable path ends without returning a value.
+```
+
 ## finally
 
 `finally` runs after the body and the handler, however they end.

@@ -39,6 +39,8 @@ row.add(30);
 | `a.reserve(n)` | makes room for `n` values in one step |
 | `a.resize(n, value)` | makes the number of values `n`. New ones are copies of `value`. |
 
+`a.slice(start, end)` lends a [part](slices.md) of a list.
+
 `pop` is not there for a list whose values can be `null`, because the result would not say which one was meant.
 
 ## A list has one owner

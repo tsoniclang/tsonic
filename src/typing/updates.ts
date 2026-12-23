@@ -19,6 +19,7 @@ import { joins, sound } from "./joining.js";
 import { writtenNumber } from "./literals.js";
 import { Request } from "./operands.js";
 import { arithmetic, ArithmeticRequest, shiftInRange } from "./operators.js";
+import { uncertain } from "./releases.js";
 import { fixedInput, operatorOverloads, type Overloads } from "./overloads.js";
 import { Peers } from "./peers.js";
 import { checkExpression, checkOperator } from "./spine.js";
@@ -117,6 +118,7 @@ export class CompoundWrite implements ImplicitlyCopyable {
         if (!Grant.binding(ownedPassing, type).accepts(context, rows, result, reports)) return null;
         if (!Destination.value(type, this.target).fits(context, this.node, result.type, reports)) return null;
         context.flow.exclusive(rows, this.place, context.bindings.syntax().span(this.target), reports);
+        if (uncertain(context, type)) rows.replace(this.place);
         return new Combine(this.place, call);
     }
 }

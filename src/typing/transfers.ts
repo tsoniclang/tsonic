@@ -12,8 +12,9 @@ import { typeName } from "../types/type-names.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
-import { ArrowValue, Building, Choice, DirectCall, Element, type ExpressionId, Faulty, Payload, Present, Projection, Read, type Meaning, ModuleRead, Shown, Transfer, ValueCall, View, type TypedExpression } from "./expressions.js";
-import { calledSignature, rights } from "./places.js";
+import { ArrowValue, Building, Choice, DirectCall, Element, type ExpressionId, Faulty, Payload, Present, Projection, Read,
+    type Meaning, ModuleRead, Shown, Transfer, ValueCall, View, type TypedExpression, ResourceCall } from "./expressions.js";
+import { calledSignature, mayLend, rights } from "./places.js";
 
 export class Explicit implements ImplicitlyCopyable {
     readonly node: NodeId;
@@ -70,7 +71,7 @@ function ownedValue(context: Context, rows: TypedRows, value: TypedExpression, r
     const types = context.headers.types();
     const syntax = context.bindings.syntax();
     const site = syntax.span(value.node);
-    if (is<DirectCall | ValueCall>(form)) {
+    if (mayLend(form)) {
         if (access.content.read() && supportsCopy(types, value.type, implicitCopy, reports, site)) return true;
         if (!reports.stopped()) reports.report(Finding.plain(issueLOAN01, site, null));
         return false;
@@ -132,6 +133,10 @@ export function lasting(context: Context, rows: TypedRows, source: ExpressionId,
                 }
                 continue;
             }
+        }
+        if (is<ResourceCall>(form) && form.operation.effect.lends) {
+            pending.append(rows.argument(form.first, 0));
+            continue;
         }
         reports.report(Finding.plain(issueLOAN01, site, null));
         return false;

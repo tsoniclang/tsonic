@@ -1,0 +1,194 @@
+import { IdList } from "../base/id-list.js";
+import { PairIndex } from "../base/pair-index.js";
+import type { DeclarationId } from "../names/declaration.js";
+import type { Bindings } from "../names/scopes.js";
+import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "../platform/list.js";
+import { hasElements, type Kind, kindApplication, kindArray, kindAtomic, kindCallable, kindInterface, kindMutex, kindNominal,
+    kindSelf, kindSequence, kindShared, kindTask, kindUnion, kindVariable } from "../types/domains.js";
+import type { Types } from "../types/formation.js";
+import { implicitCopy, offersCopy } from "../types/relations.js";
+import type { TypeId, TypeRow } from "../types/type-rows.js";
+import type { Headers } from "./completed.js";
+import { CallableHeader, FieldHeader } from "./publication.js";
+
+// What is known about the release of a value of a type.
+class Release implements ImplicitlyCopyable {
+    readonly rank: uint32;
+
+    constructor(rank: uint32) { this.rank = rank; }
+    same(other: Release): boolean { return this.rank === other.rank; }
+}
+
+export type { Release };
+
+export const releaseQuiet = new Release(0);
+// As far as the cleanup methods of its classes can fail.
+export const releaseMethods = new Release(1);
+// The type arguments decide. Verify asks again for each instance.
+export const releaseOpen = new Release(2);
+// It runs something that nobody knows, or a body that is suspended.
+export const releaseFails = new Release(3);
+
+// A type that a value owns. Its type parameters belong to the class at `owner`, or to the program if it is 0.
+class Part implements ImplicitlyCopyable {
+    readonly owner: uint32;
+    readonly type: TypeId;
+
+    constructor(owner: uint32, type: TypeId) {
+        this.owner = owner;
+        this.type = type;
+    }
+}
+
+// One declaration of a class, with the type parameters of which it owns a value.
+class Owner {
+    readonly declaration: DeclarationId | null;
+    seen: PairIndex;
+    owned: PairIndex;
+    users: List<Part>;
+
+    constructor(declaration: DeclarationId | null) {
+        this.declaration = declaration;
+        this.seen = new PairIndex();
+        this.owned = new PairIndex();
+        this.users = createList<Part>();
+    }
+}
+
+function suspended(kind: Kind): boolean { return kind.same(kindTask) || kind.same(kindSequence); }
+function hidden(kind: Kind): boolean { return kind.same(kindCallable) || kind.same(kindInterface); }
+function undecided(kind: Kind): boolean { return kind.same(kindApplication) || kind.same(kindSelf); }
+
+// Goes through everything that a value owns. Each class is read once, whatever its type arguments are.
+class Search {
+    private known: PairIndex;
+    private owners: List<Owner>;
+    private pending: List<Part>;
+    private methods: boolean;
+    private open: boolean;
+
+    constructor() {
+        this.known = new PairIndex();
+        this.owners = createList<Owner>();
+        this.pending = createList<Part>();
+        this.methods = false;
+        this.open = false;
+    }
+
+    private add(this: mut<Search>, owner: uint32, type: TypeId): void {
+        let row = editRow(this.owners, owner);
+        if (row.seen.insert(type.position, 0, 0) === null) appendRow(this.pending, new Part(owner, type));
+    }
+
+    // False if the cleanup method is one of a library that can fail.
+    private hook(this: mut<Search>, headers: Headers, declaration: DeclarationId): boolean {
+        const hook = headers.dropHook(declaration);
+        if (hook === null) return true;
+        const header = headers.at(hook);
+        const rules = is<CallableHeader>(header) ? header.external : null;
+        if (rules === null) this.methods = true;
+        return rules === null || !headers.rules(rules).effects.mayFail;
+    }
+
+    private read(this: mut<Search>, headers: Headers, bindings: Bindings, declaration: DeclarationId): uint32 {
+        const position = rowCount(this.owners);
+        this.known.insert(declaration.position, 0, position);
+        appendRow(this.owners, new Owner(declaration));
+        for (let at: uint32 = 0; at < bindings.fieldCount(declaration); at += 1) {
+            const field = headers.at(bindings.fieldAt(declaration, at));
+            if (is<FieldHeader>(field) && field.access.value()) this.add(position, field.type);
+        }
+        return position;
+    }
+
+    private nominal(this: mut<Search>, headers: Headers, bindings: Bindings, part: Part): boolean {
+        const types = headers.types();
+        const declaration = types.nominalOwner(part.type);
+        const found = this.known.lookup(declaration.position, 0);
+        if (found === null && !this.hook(headers, declaration)) return false;
+        const position = found ?? this.read(headers, bindings, declaration);
+        let owner = editRow(this.owners, position);
+        appendRow(owner.users, part);
+        let inputs = new IdList<TypeRow>();
+        for (let at: uint32 = 0; at < owner.owned.count(); at += 1) inputs.append(types.argument(part.type, owner.owned.leftAt(at)));
+        while (inputs.count() !== 0) {
+            const input = inputs.pop();
+            this.add(part.owner, input);
+        }
+        return true;
+    }
+
+    private variable(this: mut<Search>, types: Types, part: Part): void {
+        const variable = types.variable(part.type);
+        let owner = editRow(this.owners, part.owner);
+        const declaration = owner.declaration;
+        if (declaration === null || !declaration.same(variable.declaration)) {
+            if (!offersCopy(types, part.type, implicitCopy)) this.open = true;
+            return;
+        }
+        if (owner.owned.insert(variable.position, 0, 0) !== null) return;
+        for (let at: uint32 = 0; at < rowCount(rowAt(this.owners, part.owner).users); at += 1) {
+            const user: Part = rowAt(rowAt(this.owners, part.owner).users, at);
+            const input = types.argument(user.type, variable.position);
+            this.add(user.owner, input);
+        }
+    }
+
+    // False if the release can fail whatever the cleanup methods do.
+    private visit(this: mut<Search>, headers: Headers, bindings: Bindings, part: Part): boolean {
+        const types = headers.types();
+        const type = part.type;
+        const kind = types.kind(type);
+        if (suspended(kind) || hidden(kind)) return false;
+        if (undecided(kind)) this.open = true;
+        if (kind.same(kindNominal)) return this.nominal(headers, bindings, part);
+        if (kind.same(kindVariable)) this.variable(types, part);
+        if (kind.same(kindUnion)) {
+            for (let at: uint32 = 0; at < types.alternativeCount(type); at += 1) {
+                const arm = types.alternative(type, at);
+                this.add(part.owner, arm);
+            }
+            return true;
+        }
+        const elements = hasElements(kind) && !(kind.same(kindArray) && types.emptyExtent(types.extent(type)));
+        if (elements || kind.same(kindShared) || kind.same(kindMutex) || kind.same(kindAtomic)) {
+            const inner = types.argument(type, 0);
+            this.add(part.owner, inner);
+        }
+        return true;
+    }
+
+    run(this: mut<Search>, headers: Headers, bindings: Bindings, type: TypeId): Release {
+        appendRow(this.owners, new Owner(null));
+        this.add(0, type);
+        while (rowCount(this.pending) !== 0) {
+            const part = popRow(this.pending);
+            if (!this.visit(headers, bindings, part)) return releaseFails;
+        }
+        if (this.open) return releaseOpen;
+        return this.methods ? releaseMethods : releaseQuiet;
+    }
+}
+
+function plain(kind: Kind): boolean {
+    return !kind.same(kindNominal) && !kind.same(kindUnion) && !hasElements(kind) && !kind.same(kindVariable) && !kind.same(kindShared)
+        && !kind.same(kindMutex) && !kind.same(kindAtomic) && !suspended(kind) && !hidden(kind) && !undecided(kind);
+}
+
+// The answers for the types that were asked.
+export class Releases {
+    private answers: PairIndex;
+
+    constructor() { this.answers = new PairIndex(); }
+
+    of(this: mut<Releases>, headers: Headers, bindings: Bindings, type: TypeId): Release {
+        if (plain(headers.types().kind(type))) return releaseQuiet;
+        const known = this.answers.lookup(type.position, 0);
+        if (known !== null) return new Release(known);
+        let search = new Search();
+        const result = search.run(headers, bindings, type);
+        this.answers.insert(type.position, 0, result.rank);
+        return result;
+    }
+}

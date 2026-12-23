@@ -1,10 +1,10 @@
-// The compiler evaluates the calls of the cases about texts, lists and loops, and gets what a program gets.
+// The compiler evaluates the calls of the cases about texts, lists, slices and loops, and gets what a program gets.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { current } from "./current.mjs";
 import { projectOf, readCases } from "./read.mjs";
 
-const groups = ["lists", "loops", "text"];
+const groups = ["lists", "loops", "slices", "text"];
 const quoted = value => JSON.stringify(value);
 
 // A literal with this type, or null if the type is not a plain one.

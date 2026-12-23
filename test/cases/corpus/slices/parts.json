@@ -1,0 +1,125 @@
+{
+  "rules": [
+    {
+      "rule": "A part starts at the first number and ends before the second",
+      "cases": [
+        {
+          "name": "of-an-array-a-list-and-a-slice",
+          "source": [
+            "export function run(from: uint32, to: uint32): uint32 {",
+            "    const list: int32[] = [1, 2, 3, 4, 5];",
+            "    const part = list.slice(from, to);",
+            "    const rest = part.slice(1);",
+            "    return part.count * 10 + rest.count;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [1, 4], "gives": 32 },
+            { "call": "run", "with": [4, 5], "gives": 10 },
+            { "call": "run", "with": [1, 6], "throws": "The index is out of range" },
+            { "call": "run", "with": [3, 2], "throws": "The end is before the start" },
+            { "call": "run", "with": [2, 2], "throws": "The index is out of range" }
+          ]
+        },
+        {
+          "name": "the-start-alone-is-checked",
+          "source": "export function run(from: uint32): uint32 { const list: int32[] = [1, 2]; return list.slice(from).count; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [2], "gives": 0 },
+            { "call": "run", "with": [3], "throws": "The index is out of range" }
+          ]
+        },
+        {
+          "name": "its-elements-are-those-of-the-source",
+          "source": "export function run(at: uint32): int32 { let list: int32[] = [1, 2, 3, 4]; let part: mut<Slice<int32>> = list.slice(1, 3); part[at] += 10; let inner: mut<Slice<int32>> = part.slice(1); inner[0] *= 2; return list[0] + list[1] * 100 + list[2]; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [0], "gives": 1207 },
+            { "call": "run", "with": [1], "gives": 227 },
+            { "call": "run", "with": [2], "throws": "The index is out of range" }
+          ]
+        },
+        {
+          "name": "a-known-place-behind-an-array",
+          "source": "export function run(): void { const items: int32[3] = [1, 2, 3]; items.slice(1, 4); items.slice(4); items.slice(3); }",
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "4", "start": 80, "end": 81, "related": [{ "at": "items.slice(1, 4)", "start": 65, "end": 82 }], "expected": 3, "actual": 4 },
+            { "code": "INDEX01", "at": "4", "start": 96, "end": 97, "related": [{ "at": "items.slice(4)", "start": 84, "end": 98 }], "expected": 3, "actual": 4 }
+          ]
+        },
+        {
+          "name": "an-array-has-no-count",
+          "source": "export function run(items: int32[3]): uint32 { return items.count; }",
+          "library": true,
+          "refused": [{ "code": "FIELD04", "at": "count", "start": 60, "end": 65 }]
+        },
+        {
+          "name": "inputs",
+          "source": "export function run(items: int32[]): void { items.slice(); items.slice(0, 1, 2); items.slice(\"a\"); items.slice<int32>(0); }",
+          "library": true,
+          "refused": [
+            { "code": "CALL02", "at": "items.slice()", "start": 44, "end": 57, "related": [{ "at": "items.slice", "start": 44, "end": 55 }], "expected": 1, "actual": 0 },
+            { "code": "CALL02", "at": "items.slice(0, 1, 2)", "start": 59, "end": 79, "related": [{ "at": "items.slice", "start": 59, "end": 70 }], "expected": 2, "actual": 3 },
+            { "code": "CALL03", "at": "\"a\"", "start": 93, "end": 96, "expected": "UInt32", "actual": "String" },
+            { "code": "SIG03", "at": "<int32>", "start": 110, "end": 117, "related": [{ "at": "items.slice", "start": 99, "end": 110 }], "expected": 0, "actual": 1 }
+          ]
+        },
+        {
+          "name": "only-an-operation-of-reading",
+          "source": "export function run(items: Slice<int32>): void { items.add(1); items.clear(); }",
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "add", "start": 55, "end": 58 },
+            { "code": "FIELD04", "at": "clear", "start": 69, "end": 74 }
+          ]
+        },
+        {
+          "name": "texts-are-joined-and-bytes-are-read",
+          "source": "export function run(): string { const words = \"a,b,c\".split(\",\"); const data: uint8[4] = [65, 66, 67, 255]; return words.slice(1).join(\"-\") + (string.fromBytes(data.slice(0, 3)) ?? \"none\"); }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": "b-cABC" }]
+        },
+        {
+          "name": "owners-stay-in-the-source",
+          "source": [
+            "class Item { value: int32; constructor(value: int32) { this.value = value; } }",
+            "export function run(): int32 { let items: Item[] = [new Item(1), new Item(2), new Item(3)]; let part: mut<Slice<Item>> = items.slice(1); part[0].value = 7; part[1] = new Item(8); return items[1].value * 10 + items[2].value; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 78 }]
+        },
+        {
+          "name": "an-element-is-not-moved-out",
+          "source": [
+            "class Item { value: int32; constructor(value: int32) { this.value = value; } }",
+            "export function run(data: mut<Slice<Item>>): Item { return move(data[0]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "MOVE01", "at": "data[0]", "start": 143, "end": 150, "related": [{ "at": "move", "start": 138, "end": 142 }] }
+          ]
+        },
+        {
+          "name": "in-a-constant-expression",
+          "source": [
+            "const items: int32[] = [1, 2, 3];",
+            "function sum(data: Slice<int32>): int32 { let all: int32 = 0; for (const item of data.slice(1)) { all += item; } return all; }",
+            "const total: int32 = sum(items);",
+            "export function run(): int32 { return total; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 5 }]
+        }
+      ]
+    }
+  ]
+}
