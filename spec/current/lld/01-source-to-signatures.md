@@ -96,7 +96,7 @@ Speculative angle parsing restores the scanner, event suffix, provisional findin
 | syntax/declaration-roles | Routine, contract, parameter, list, link and sequence choices | type lookup |
 | syntax/operation-roles | Separate unary, binary, assignment, evaluation and local choices | precedence or checking |
 | syntax/children | `Child(offset).of(parent)` and `Siblings(first, count)` | absolute file placement |
-| syntax/node | `Node(span, width, firstChild, childCount)`, node and name identities | type or binding |
+| syntax/node | Node and name identities | storing a row, type or binding |
 | syntax/production | `Production` union, module, identifier with name id, quoted text and path | reverse projection to a tag |
 | syntax/declaration | Routines, fields, constructors, classes, interfaces, aliases, module constants, parameters, links and decorators | inferred declarations |
 | syntax/type-syntax | Application, signature, union, group, sequence, binder and negative argument | normalization |
@@ -115,10 +115,12 @@ Speculative angle parsing restores the scanner, event suffix, provisional findin
 | syntax/expressions | Iterate pending operators and questions. Resume after a block arrow | recursive descent along a flat chain |
 | syntax/statements | Statement grammar, line breaks and unmatched brace depth | reachability |
 | syntax/builder | Commit complete items in preorder, intern spellings, record child offsets | guessing a production from its children |
-| syntax/file-tree | File-local node arena, keyed production table, path offsets and spellings | assigning global ids |
+| syntax/file-tree | File-local columns of the nodes, keyed production table, path offsets and spellings | assigning global ids |
 | syntax/file | Parsed file and its placement with node and name bases | resolution |
 | syntax/external-slot | Declaration site and provider operation position | choosing a provider |
 | syntax/tree | Global traversal, spans, definitions and typed production lookup | projecting a form for new consumers |
+
+A node has no object of its own. `FileTree` keeps the start and end of its text, the width of its subtree, its first child and its number of children in five columns of `uint32`. All nodes of a file have the same module, so `span(index)` makes a `Span` from the module of the file and two columns. The tree lives until the program is complete, because every later finding needs its spans. With one object for each node and one for its span, it was the largest part of the front end's memory after the bodies.
 
 Closing a production consumes a suffix of roots. For a child ending at postorder position `end`, its relative preorder offset is `end + 1 - width - first + 1`, where `first` starts the parent's child forest. The grammar records optional slots as it consumes them. For a loop it records the initializer, test and update slots independently, including absence. For a call it records the type-argument slot before scanning ordinary arguments. A single-child body of `for (;;) work()` has no initializer. The last child is always the body. No earlier production gets renumbered when a preview is discarded.
 
