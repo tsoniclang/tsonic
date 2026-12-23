@@ -17,7 +17,7 @@ import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
 import { Building, type ExpressionId, Projection } from "./expressions.js";
 import { Branch, Break, Continue, Declaration as Local, Evaluation, Loop, Protect, Return, Sequence, type StatementId,
-    Store, Throw, type Update } from "./statements.js";
+    Store, Throw, type Update, Yielding } from "./statements.js";
 import { Grant } from "./transfers.js";
 
 // Absence means that no path installed the field. Paths calls merge only on unequal facts.
@@ -167,11 +167,12 @@ class Installation {
         this.exits.closeGuard(this.facts, this.join, none, 0);
     }
 
-    private simple(this: mut<Installation>, action: Local | Store | Update | Evaluation | Return | Throw,
+    private simple(this: mut<Installation>, action: Local | Store | Update | Evaluation | Return | Throw | Yielding,
         reports: mut<Reports>): void {
         if (is<Local>(action)) {
             if (action.initializer !== null) this.evaluate(action.initializer);
         } else if (is<Evaluation>(action)) this.evaluate(action.expression);
+        else if (is<Yielding>(action)) this.evaluate(action.value);
         else if (is<Throw>(action)) {
             this.evaluate(action.value);
             this.exits.leave(routeError, this.facts, this.join);

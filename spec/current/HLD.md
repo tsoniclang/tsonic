@@ -244,12 +244,24 @@ Example of the intended style (lowering/coalesce.ts):
 - Closing a task or a sequence can fail. A value that has to be finished must not be lost then either (FINISH02). The previous compiler did not follow this path.
 - A function cannot return a closure whose release uses a loan of an input, because the caller cannot see this use (ORIGIN02). The previous compiler accepted it, and the hook could read a value that was gone.
 - A captured value that is missing at the end of an arrow is ARROW02 at the closing brace, not at the whole body. A moving arrow inside an arrow that does not move is ARROW02 at the captured value, because the outer arrow cannot give it. The previous compiler reported the hole at the end of the outer arrow.
-- If an arrow has a finding, the name that it would have been stored in gives no LOCAL01.
+- If the value of a local was refused, the uses of its name give no LOCAL01.
 - Returning an arrow that changes a local is ARROW02, not ORIGIN02. Taking a value that has to be finished into a closure is only ARROW02, without the FINISH02 that follows from it.
 - FINISH02 for a value that is overwritten is at the assignment, without its semicolon, and relates to the declaration of the destination. For a field it relates to the field. The previous compiler related the write, the method or the constructor.
 - DROP03 for a hook that hands its receiver on is at the argument or the arrow that carries it, for example at `other` in `let other = reborrow(this); reset(other);`. If the hook can also fail, that is a finding of its own.
 - A hole in the receiver of a method call is at the receiver, without the name of the method. The place of an argument does not include the parentheses around it.
 - An access in a branch that never returns does not conflict with an argument that is already prepared, because the call is never made: `write(value, flag ? stop(value) : 0)`. The same holds for a call behind `true ||`.
+- The thread rule decides a closed type by its closed methods. If `A<T>` calls a method of `T` that is tied to its thread for one `T` and not for another, only the first `A` is refused. The previous compiler refused both. ([Concurrency](lld/09-concurrency.md))
+- Each type argument that relies on a method tied to its thread has its own SEND01. The previous compiler reported only the first of a program.
+- A value that has to be finished and lives across several points where a sequence can be closed has a finding at each of them, as in an async function. The previous compiler reported a generator once.
+- A task whose result has to be finished cannot be dropped: `load();` is FINISH02 if `load` is `async` and returns such a value. The previous compiler accepted it, and the result was lost.
+- A moving arrow that uses the payload of an owned `Shared` takes the `Shared`. The previous compiler tried to move the payload and reported ARROW02.
+- A yielded value gets the element type as its expected type, like a returned one: `yield 1` is a `uint8` in a `Sequence<uint8>`. The previous compiler did that only for arrows.
+- If the result of an async function depends on a loan in one of its inputs, the finding is at the call that passes a loan of something that ends (ORIGIN02), as for any function that keeps an input. The previous compiler refused the function.
+- An object with loans that is made from a temporary, as in `const v = new View(n + 1);`, is LOAN02 where `v` uses the loan. Typing reports LOAN01 only for a loan that is itself the value of a local. The previous compiler reported LOAN01 also for the object, used or not.
+- A loan that a suspension has ended is SUSPEND03 at the use that needs it, with the whole place, for example `v.n`. If there is no such use, there is no finding. The previous compiler named only `v`, and for a closure also the `await`.
+- An owner of an open type that lives across an `await` is FINISH02 at the `await`. That it may not be sendable either follows only when that is fixed. An assignment `p.n = await load()` uses `p` after the `await`, so SUSPEND03 is at the assignment.
+- `await` of something that is not a task is SUSPEND02, also if the operand could not be moved. Each lock call at a wrong place has its own LOCK01.
+- A constructor that calls a method before all fields are set, as in `this.height = this.area()`, gets FIELD03 at `this.area`, the place that needs the whole object.
 - Any other difference in acceptance, code or position is a defect until it is listed here.
 
 ## 12. Order of work

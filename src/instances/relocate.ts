@@ -2,7 +2,7 @@ import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
 import { BuiltInTarget, EvaluationTarget, RequirementTarget, type Target, ValueTarget } from "../core/call.js";
 import { AbsentConstant, CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant, TextConstant } from "../core/constant.js";
-import { type BodyId, type ClosureId, ClosureKey, type InstanceId, InstanceKey } from "../core/key.js";
+import { type BodyId, type ClosureId, ClosureKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
 import type { Operand, Taken } from "../core/place.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import type { Types } from "../types/formation.js";
@@ -13,6 +13,7 @@ import type { Range } from "./template.js";
 export class Relocation {
     types: PairIndex;
     targets: PairIndex;
+    externals: PairIndex;
     matches: PairIndex;
     private safe: PairIndex;
     private readonly source: Range;
@@ -26,6 +27,7 @@ export class Relocation {
         this.closures = closures;
         this.types = new PairIndex();
         this.targets = new PairIndex();
+        this.externals = new PairIndex();
         this.matches = new PairIndex();
         this.safe = new PairIndex();
     }
@@ -48,6 +50,17 @@ export class Relocation {
         return new Id<InstanceKey>(result);
     }
 
+    external(id: ExternalId): ExternalId {
+        const result = this.externals.lookup(id.position, 0);
+        if (result === null) throw new Error("Missing external operation");
+        return new Id<ExternalKey>(result);
+    }
+
+    // A declared function, with a body or without one.
+    declared(id: InstanceId | ExternalId): InstanceId | ExternalId {
+        return is<Id<InstanceKey>>(id) ? this.instance(id) : this.external(id);
+    }
+
     private constant(id: ConstantId): ConstantId {
         const source = this.source.constants;
         if (id.position < source.first || id.position - source.first >= source.count) {
@@ -68,7 +81,7 @@ export class Relocation {
     operand(value: Operand): Operand { return is<Id<Constant>>(value) ? this.constant(value) : value; }
 
     target(target: Target): Target {
-        if (is<Id<InstanceKey>>(target)) return this.instance(target);
+        if (is<Id<InstanceKey> | Id<ExternalKey>>(target)) return this.declared(target);
         if (is<BuiltInTarget>(target)) return new BuiltInTarget(target.operation, this.type(target.type));
         if (is<ValueTarget>(target)) {
             const known = target.known;
@@ -90,8 +103,7 @@ export class Relocation {
         if (is<ScalarConstant>(row)) return new ScalarConstant(this.type(row.type), row.value);
         if (is<AbsentConstant>(row)) return new AbsentConstant(this.type(row.type));
         if (is<CallableConstant>(row)) {
-            const target = row.target;
-            return new CallableConstant(this.type(row.type), is<Id<InstanceKey>>(target) ? this.instance(target) : target);
+            return new CallableConstant(this.type(row.type), this.declared(row.target));
         }
         throw new Error("Aggregate constant requires an evaluation result");
     }

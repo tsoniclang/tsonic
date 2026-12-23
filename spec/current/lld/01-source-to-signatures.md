@@ -245,7 +245,7 @@ Within signatures, each arrow points from the importer to its dependency. The st
 ```text
 applications -> contracts -> annotations -> ranges -> named-types, requests
 named-types -> kinds, types/substitution
-completed -> annotations, publication
+completed -> applications, threads, annotations, publication
 ```
 
 Publication is below all of these files and imports none of them. Annotations keeps the two passes that prepare written positions and form their types. Named types check binder sorts and value requirements while resolving the application. Applications checks claims after collection. Reversing this order would require the complete set of claims to form the types from which the claims are collected.

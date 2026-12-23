@@ -31,6 +31,8 @@ class Answers implements Evidence {
     constructor(rows: ProgramRows) { this.rows = rows; }
 
     span(origin: Origin): Span { return new Span(new ModuleKey("app", "a"), origin.node.position, origin.node.position); }
+    singleUseRoot(): boolean { return false; }
+
     truth(constant: ConstantId): boolean | null {
         const row: Constant = this.rows.constants.at(constant);
         return is<ScalarConstant>(row) && row.value.bits.low === 1;
@@ -75,7 +77,7 @@ class Answers implements Evidence {
     reference(type: TypeId): boolean { return false; }
     inputCount(type: TypeId): uint32 { throw new Error("The type is not a function"); }
     input(type: TypeId, position: uint32): Input { throw new Error("The type is not a function"); }
-    parameter(body: BodyId, position: uint32): Span { throw new Error("The body has no declaration"); }
+    parameter(body: BodyId | ExternalId, position: uint32): Span { throw new Error("The body has no declaration"); }
     returns(target: Target, callee: TypeId | null): boolean { return true; }
     ownPromiseCount(): uint32 { return 0; }
     ownPromise(position: uint32): OriginPromise { throw new Error("The body has no origins"); }

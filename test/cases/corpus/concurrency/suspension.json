@@ -68,7 +68,7 @@
             "    }export function main(): void {}"
           ],
           "refused": [
-            { "code": "SUSPEND03", "at": "v", "start": 414, "end": 415, "related": [{ "at": "const v = new View(x);", "start": 343, "end": 365 }] }
+            { "code": "SUSPEND03", "at": "v.n", "start": 414, "end": 417, "related": [{ "at": "x:int32", "start": 312, "end": 319 }] }
           ]
         }
       ]
@@ -95,7 +95,7 @@
             "    }export function main(): void {}"
           ],
           "refused": [
-            { "code": "SUSPEND03", "at": "v", "start": 441, "end": 442, "related": [{ "at": "const v = cb(new View(x));", "start": 366, "end": 392 }] }
+            { "code": "SUSPEND03", "at": "v.n", "start": 441, "end": 444, "related": [{ "at": "x:int32", "start": 335, "end": 342 }] }
           ]
         }
       ]
@@ -122,8 +122,7 @@
             "    }export function main(): void {}"
           ],
           "refused": [
-            { "code": "SUSPEND03", "at": "cb", "start": 400, "end": 402, "related": [{ "at": "cb:(v:owned<View>)=>View", "start": 309, "end": 333 }] },
-            { "code": "LOCAL01", "at": "v", "start": 432, "end": 433, "related": [{ "at": "v", "start": 396, "end": 397 }] }
+            { "code": "SUSPEND03", "at": "cb", "start": 400, "end": 402, "related": [{ "at": "cb:(v:owned<View>)=>View", "start": 309, "end": 333 }] }
           ]
         }
       ]
@@ -150,8 +149,7 @@
             "    }export function main(): void {}"
           ],
           "refused": [
-            { "code": "SUSPEND03", "at": "await pause()", "start": 384, "end": 397, "related": [{ "at": "const cb = ():int32 => x;", "start": 340, "end": 365 }] },
-            { "code": "SUSPEND03", "at": "cb", "start": 414, "end": 416, "related": [{ "at": "const cb = ():int32 => x;", "start": 340, "end": 365 }] }
+            { "code": "SUSPEND03", "at": "cb", "start": 414, "end": 416, "related": [{ "at": "x:int32", "start": 309, "end": 316 }] }
           ]
         }
       ]

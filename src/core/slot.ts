@@ -27,7 +27,6 @@ export class SlotUse implements ImplicitlyCopyable {
 export const localSlot = new SlotUse("local");
 export const temporarySlot = new SlotUse("temporary");
 export const resultSlot = new SlotUse("result");
-export const errorSlot = new SlotUse("error");
 
 export type SlotRole = InputSlot | CaptureSlot | SlotUse;
 

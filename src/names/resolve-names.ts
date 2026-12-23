@@ -4,6 +4,7 @@ import { Table } from "../base/table.js";
 import { issueBIND01, issueBIND02, issueBIND04, issueLINK06, issueOP01, issueSIG08, issueSIG10 } from "../diagnostics/codes.js";
 import { chargeBinding } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { Constructor, Contract, Parameter, Routine } from "../syntax/declaration.js";
@@ -27,7 +28,7 @@ import type { Links } from "./links.js";
 import { LexicalNames, Region } from "./locals.js";
 import { Operators, type Declarations } from "./members.js";
 import { coreModule, libraryFin } from "./standard.js";
-import { Absence, BinderValue, ClassValue, ConstantValue, DeclaredType, LocalValue, ParameterValue,
+import { Absence, BinderValue, ClassValue, ConstantValue, DeclaredType, Family, LocalValue, ParameterValue,
     firstSource, type TypeTarget, type ValueBinding } from "./symbol.js";
 
 function ungroup(syntax: Syntax, site: NodeId): NodeId {
@@ -59,6 +60,7 @@ export class Resolution {
     owners: Table<Node, DeclarationId | null>;
     inputs: Inputs;
     values: Table<Node, ValueBinding | null>;
+    required: PairIndex;
     captures: Captures;
     operators: Operators;
     decorators: Table<Declaration, CoreDeclaration | null>;
@@ -68,6 +70,7 @@ export class Resolution {
         this.owners = new Table<Node, DeclarationId | null>();
         this.inputs = new Inputs();
         this.values = new Table<Node, ValueBinding | null>();
+        this.required = new PairIndex();
         this.captures = new Captures();
         this.operators = new Operators();
         this.decorators = new Table<Declaration, CoreDeclaration | null>();
@@ -202,8 +205,8 @@ export class Resolver {
         this.candidate(owner, site, null);
     }
 
-    private argumentsOf(this: mut<Resolver>, owner: DeclarationId, list: NodeId, formal: NodeId | null): void {
-        const offset: uint32 = formal === null ? 0 : 1;
+    private argumentsOf(this: mut<Resolver>, owner: DeclarationId, list: NodeId, formal: NodeId | null,
+        offset: uint32): void {
         const count = this.syntax.childCount(list);
         if (formal !== null && count !== this.syntax.childCount(formal) + offset) return;
         for (let index = offset; index < count; index += 1) {
@@ -231,7 +234,7 @@ export class Resolver {
             if (type.isCollection() && count === type.arity() + 1) this.extent(owner, site);
         } else if (is<DeclaredType>(type)) {
             const list = typeParameters(this.syntax, type.site);
-            if (list !== null) this.argumentsOf(owner, site, list);
+            if (list !== null) this.argumentsOf(owner, site, list, 1);
         }
         return true;
     }
@@ -278,7 +281,7 @@ export class Resolver {
         const application = new Id<Node>(site.position - 1);
         if (is<ClassValue>(value)) {
             const list = typeParameters(this.syntax, this.syntax.definition(value.owner.position));
-            if (list !== null) this.argumentsOf(owner, application, list);
+            if (list !== null) this.argumentsOf(owner, application, list, 1);
         } else if (is<CoreDeclaration>(value) && value.isCollection()
             && this.syntax.childCount(application) === value.arity() + 1) {
             this.extent(owner, application);
@@ -293,6 +296,7 @@ export class Resolver {
         if (!role.same(valueNameRole) && !role.same(constructorNameRole)) return true;
         const value = this.value(owner, site);
         this.rows.values.exchange(site, value);
+        if (is<CoreDeclaration>(value) && value.isComptimeOperation()) this.rows.required.insert(owner.position, 0, 0);
         if (role.same(constructorNameRole)) this.constructorInputs(owner, site, value);
         else if (this.arrows.count() !== 0) {
             const root = is<LocalValue>(value) ? value.site : is<ParameterValue>(value)
@@ -321,6 +325,12 @@ export class Resolver {
         this.pendingCall = null;
         if (call !== null) {
             const target = this.rows.callTarget(this.syntax, call);
+            if (is<Family>(target) && target.count() === 1) {
+                const binding = this.syntax.definition(target.first.position);
+                const formals = typeParameters(this.syntax, binding);
+                this.argumentsOf(owner, site, formals, 0);
+                return;
+            }
             if (is<CoreDeclaration>(target) && target.isPatternOperation()) {
                 this.patternCall = call;
                 this.patternEnd = this.syntax.subtreeEnd(site);
@@ -329,7 +339,7 @@ export class Resolver {
                 return;
             }
         }
-        if (site.position >= this.patternEnd) this.argumentsOf(owner, site, null);
+        if (site.position >= this.patternEnd) this.argumentsOf(owner, site, null, 0);
     }
 
     private wildcards(this: mut<Resolver>, site: NodeId, application: TypeApplication): void {

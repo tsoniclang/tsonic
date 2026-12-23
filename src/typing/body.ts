@@ -4,13 +4,15 @@ import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
 import { type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
+import { shift } from "../syntax/operators.js";
 import type { NodeId } from "../syntax/node.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
-import { ArrayValue, ArrowValue, type CapturedPlace, DirectCall, type ExpressionId, type Meaning, TypedExpression, ValueCall, View } from "./expressions.js";
+import { ArrayValue, ArrowValue, Calculation, type CapturedPlace, DirectCall, Element, type ExpressionId, type Meaning, Required,
+    ResourceCall, type ResourceOperation, TypedExpression, ValueCall, View } from "./expressions.js";
 import { Known } from "./known.js";
 import { Locals } from "./locals.js";
 import { Places } from "./paths.js";
-import { type Action, Sequence, type StatementId, TypedStatement } from "./statements.js";
+import { type Action, Sequence, Update, type StatementId, TypedStatement } from "./statements.js";
 import type { Selected } from "./targets.js";
 
 export class Boundary implements ImplicitlyCopyable {
@@ -60,6 +62,8 @@ export class TypedRows {
     private changing: PairIndex;
     arrows: List<TypedBody>;
     private captures: List<CapturedPlace>;
+    pendingBounds: boolean;
+    hasRequests: boolean;
     expressions: Arena<TypedExpression>;
     statements: Arena<TypedStatement>;
     private arguments: IdList<TypedExpression>;
@@ -76,6 +80,8 @@ export class TypedRows {
         this.changing = new PairIndex();
         this.arrows = createList<TypedBody>();
         this.captures = createList<CapturedPlace>();
+        this.pendingBounds = false;
+        this.hasRequests = false;
         this.expressions = new Arena<TypedExpression>();
         this.statements = new Arena<TypedStatement>();
         this.arguments = new IdList<TypedExpression>();
@@ -100,7 +106,10 @@ export class TypedRows {
     }
 
     expression(this: mut<TypedRows>, node: NodeId, type: TypeId, meaning: Meaning): ExpressionId {
-        this.known.record(this.expressions, meaning);
+        if (is<Calculation>(meaning) && shift(meaning.operation.operator)) this.pendingBounds = true;
+        if (is<Element>(meaning) && meaning.bound !== null) this.pendingBounds = true;
+        if (is<Required>(meaning)) this.hasRequests = true;
+        this.known.record(this.expressions, this.locals, meaning);
         const id = this.expressions.add(new TypedExpression(node, type, meaning));
         this.places.record(id, meaning);
         return id;
@@ -142,6 +151,7 @@ export class TypedRows {
     fails(id: ExpressionId): boolean { return this.failing.lookup(id.position, 0) !== null; }
 
     statement(this: mut<TypedRows>, node: NodeId, action: Action): StatementId {
+        if (is<Update>(action) && shift(action.operation.operator)) this.pendingBounds = true;
         return this.statements.add(new TypedStatement(node, action));
     }
 
@@ -155,6 +165,15 @@ export class TypedRows {
 
     private append(this: mut<TypedRows>, inputs: IdList<TypedExpression>): void {
         for (let i: uint32 = 0; i < inputs.count(); i += 1) this.arguments.append(inputs.at(i));
+    }
+
+    // `input` is the type of the value that is given.
+    resource(this: mut<TypedRows>, operation: ResourceOperation, type: TypeId, receiver: ExpressionId | null,
+        given: ExpressionId | null, input: TypeId | null): ResourceCall {
+        const first = this.arguments.count();
+        if (receiver !== null) this.arguments.append(receiver);
+        if (given !== null) this.arguments.append(given);
+        return new ResourceCall(operation, type, first, this.arguments.count() - first, input);
     }
 
     array(this: mut<TypedRows>, element: TypeId, inputs: IdList<TypedExpression>, fill: boolean): ArrayValue {
@@ -195,8 +214,11 @@ export class TypedBody {
     readonly root: StatementId;
     readonly result: BodyResult;
     readonly fallsThrough: boolean;
+    // The declaration of a generator, whose body waits before its first statement.
+    readonly generator: NodeId | null;
 
-    constructor(rows: owned<TypedRows>, root: StatementId, result: BodyResult, fallsThrough: boolean) {
+    constructor(rows: owned<TypedRows>, root: StatementId, result: BodyResult, fallsThrough: boolean, generator: NodeId | null) {
+        this.generator = generator;
         this.rows = move(rows);
         this.root = root;
         this.result = result;

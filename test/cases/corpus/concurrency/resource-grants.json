@@ -293,7 +293,7 @@
             "    function leak():()=>void { const v=new File(); return move(() => { consume(move(v)); }); }export function main(): void {}"
           ],
           "refused": [
-            { "code": "ARROW02", "at": "{ consume(move(v)); }", "start": 273, "end": 294, "related": [{ "at": "const v=new File();", "start": 235, "end": 254 }] }
+            { "code": "ARROW02", "at": "move(() => { consume(move(v)); })", "start": 262, "end": 295, "related": [{ "at": "() => { consume(move(v)); }", "start": 267, "end": 294 }] }
           ]
         }
       ]
@@ -471,7 +471,7 @@
             "    }export function main(): void {}"
           ],
           "refused": [
-            { "code": "ORIGIN02", "at": "new Editor(a.value)", "start": 325, "end": 344, "related": [{ "at": "a.value", "start": 336, "end": 343 }] }
+            { "code": "ORIGIN02", "at": "new Editor(a.value)", "start": 325, "end": 344, "related": [{ "at": "using a=m.lock();", "start": 293, "end": 310 }] }
           ]
         }
       ]

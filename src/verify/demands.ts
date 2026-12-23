@@ -2,7 +2,7 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
-import { type BodyId, type ClosureId, type InstanceId, InstanceKey } from "../core/key.js";
+import { type BodyId, type ClosureId, ClosureKey, type InstanceId, InstanceKey } from "../core/key.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
@@ -21,6 +21,10 @@ export class Owner implements ImplicitlyCopyable {
 export function instanceOwner(id: InstanceId): Owner { return new Owner(id.position); }
 export function closureOwner(id: ClosureId): Owner { return new Owner(closures + id.position); }
 export function ownerOf(id: BodyId): Owner { return is<Id<InstanceKey>>(id) ? instanceOwner(id) : closureOwner(id); }
+
+export function bodyOf(owner: Owner): BodyId {
+    return owner.number < closures ? new Id<InstanceKey>(owner.number) : new Id<ClosureKey>(owner.number - closures);
+}
 
 // The inputs of a body and its captures.
 export function captureNumber(position: uint32): uint32 { return closures + position; }
@@ -109,6 +113,7 @@ export class Demands {
 
     // After the last body. False if there is a finding or if the work is refused.
     solve(this: mut<Demands>, reports: mut<Reports>): boolean {
+        const before = reports.findingCount();
         if (!report(this.direct, reports)) return false;
         while (this.pending.count() !== 0) {
             const node = this.pending.pop();
@@ -119,7 +124,7 @@ export class Demands {
                 this.mark(caller);
             }
         }
-        return !reports.hasErrors();
+        return reports.findingCount() === before;
     }
 }
 

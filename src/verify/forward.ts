@@ -17,7 +17,7 @@ import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type o
     type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, exchangeRow, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { Course } from "./course.js";
-import { ChooseFrame, type Frame, GuardFrame, guardBody, guardFinalizer, guardHandler, LoopFrame, Position, Purpose,
+import { ChooseFrame, Entry, type Frame, guardBody, guardFinalizer, GuardFrame, guardHandler, LoopFrame, Position, Purpose,
     ScopeFrame } from "./frames.js";
 import { nowhere, Outcome, outcomeOf } from "./outcome.js";
 import { everything, nothing } from "./recording.js";
@@ -144,7 +144,7 @@ export class Forward<K, V> {
             const place = new Position(id, this.at.next());
             const inner = last(course.body, form.body);
             const start: uint32 = inner === null ? 0 : inner.position + 1;
-            const frame = new GuardFrame<K, V>(place, form, start, this.facts.mark(), rowCount(this.waits), this.purpose);
+            const frame = new GuardFrame<K, V>(place, form, new Entry(start, this.facts.mark(), rowCount(this.waits)), this.purpose);
             appendRow<Frame<K, V>>(this.frames, move(frame));
             this.guards += 1;
             this.at = new Cursor(form.body, 0);

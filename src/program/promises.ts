@@ -1,6 +1,6 @@
 import { PairIndex } from "../base/pair-index.js";
 import { Table } from "../base/table.js";
-import type { InstanceId, InstanceKey } from "../core/key.js";
+import type { ExternalId, ExternalKey, InstanceId, InstanceKey } from "../core/key.js";
 import { chargePublication } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Bindings } from "../names/scopes.js";
@@ -73,6 +73,7 @@ function contractOf(bindings: Bindings, headers: Headers, target: Selected): Con
 export class Promises {
     loans: Loans;
     private rows: Table<InstanceKey, List<OriginPromise>>;
+    private externals: Table<ExternalKey, List<OriginPromise>>;
     // The same for each function type.
     private callables: List<List<OriginPromise>>;
     private positions: PairIndex;
@@ -80,6 +81,7 @@ export class Promises {
     constructor() {
         this.loans = new Loans();
         this.rows = new Table<InstanceKey, List<OriginPromise>>();
+        this.externals = new Table<ExternalKey, List<OriginPromise>>();
         this.callables = createList<List<OriginPromise>>();
         this.positions = new PairIndex();
     }
@@ -107,6 +109,16 @@ export class Promises {
         return true;
     }
 
+    // The operations come in the order of their ids.
+    external(this: mut<Promises>, bindings: Bindings, headers: Headers, target: Selected, reports: mut<Reports>): boolean {
+        const site = bindings.syntax().span(bindings.nameNode(target.declaration));
+        const contract = contractOf(bindings, headers, target);
+        const selected = this.project(bindings, headers, contract, site, reports);
+        if (selected === null) return false;
+        this.externals.append(move(selected));
+        return true;
+    }
+
     callable(this: mut<Promises>, bindings: Bindings, headers: Headers, type: TypeId, site: Span, reports: mut<Reports>): boolean {
         const types = headers.types();
         // The arguments of an unknown function are asked for their loans.
@@ -128,4 +140,5 @@ export class Promises {
     }
 
     of(id: InstanceId): borrow<List<OriginPromise>, this> { return this.rows.at(id); }
+    ofExternal(id: ExternalId): borrow<List<OriginPromise>, this> { return this.externals.at(id); }
 }

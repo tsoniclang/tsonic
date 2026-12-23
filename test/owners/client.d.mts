@@ -462,8 +462,8 @@ export class Uint32Vector {
     count(): uint32;
     at(index: uint32): uint32;
     append(this: mut<Uint32Vector>, value: uint32): void;
+    extend(this: mut<Uint32Vector>, count: uint32): void;
     clear(this: mut<Uint32Vector>): void;
-    reserve(this: mut<Uint32Vector>, count: uint32): boolean;
 }
 export class UnitSource {
     private readonly brand: void; constructor(id: ModuleId, key: ModuleKey, logicalPath: string, diagnosticPath: string, text: SourceText, contracts: owned<List<ExternalRules> | null>);

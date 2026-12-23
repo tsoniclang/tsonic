@@ -5,6 +5,7 @@ import type { Program } from "../../src/program/program.js";
 
 export function instanceCount(program: Program): uint32 { return program.rows.instances.count(); }
 export function constantCount(program: Program): uint32 { return program.rows.constants.count(); }
+export function moduleConstantCount(program: Program): uint32 { return program.rows.moduleConstants.count(); }
 
 export function returnPosition(program: Program): uint32 | null {
     const main = program.main;

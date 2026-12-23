@@ -1,3 +1,5 @@
+import { Range } from "../typing/requests.js";
+import { type Fragment, freePlaces } from "./required.js";
 import type { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import type { Body } from "../core/body.js";
@@ -8,15 +10,15 @@ import type { ClosureKey } from "../core/key.js";
 import { Origin, roleClosing, roleCondition, roleResult, roleWritten } from "../core/origin.js";
 import type { Operand } from "../core/place.js";
 import type { SlotId } from "../core/slot.js";
-import type { TypeId } from "../types/type-rows.js";
+import { ownedPassing, type TypeId } from "../types/type-rows.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
 import type { NodeId } from "../syntax/node.js";
-import type { TypedBody, TypedRows } from "../typing/body.js";
+import { BodyResult, type TypedBody, type TypedRows } from "../typing/body.js";
 import { ArrowValue, type ExpressionId, type TypedExpression } from "../typing/expressions.js";
 import { Branch, Break, Continue, Declaration, Evaluation, type Handler, Loop, Protect, Return, Sequence, type StatementId,
-    Store, Throw, Update } from "../typing/statements.js";
+    Store, Throw, Update, Yielding } from "../typing/statements.js";
 import { Arrows, enclosed } from "./closures.js";
 import { begin } from "./construction.js";
 import { assign } from "./assignment.js";
@@ -25,6 +27,7 @@ import { discard, expression, granted } from "./expressions.js";
 import { caught, thrown } from "./failure.js";
 import { type Enclosed, Frame, Numbers, Surroundings, type Targets } from "./frame.js";
 import { guard, jump } from "./loops.js";
+import { give, start } from "./suspension.js";
 import { widen } from "./unions.js";
 import { install } from "./values.js";
 
@@ -180,10 +183,35 @@ function statement(frame: mut<Frame>, rows: TypedRows, id: StatementId): void {
     else if (is<Branch>(action)) branch(frame, rows, action);
     else if (is<Loop>(action)) iteration(frame, rows, row.node, action);
     else if (is<Throw>(action)) thrown(frame, rows, row.node, action);
+    else if (is<Yielding>(action)) {
+        frame.beginExpression();
+        const value = expression(frame, rows, action.value);
+        if (frame.stopped()) return;
+        give(frame, rows, row.node, action, value);
+        frame.endExpression(new Origin(row.node, roleWritten));
+    }
     else if (is<Protect>(action)) guarded(frame, rows, row.node, action);
     else if (is<Break>(action)) jump(frame, row.node, true);
     else if (is<Continue>(action)) jump(frame, row.node, false);
     else throw new Error("Unknown typed statement");
+}
+
+// Lower only the selected operand and its arrows, with no inputs from the enclosing body.
+export function operand(fragment: Fragment, arrows: Arrows, targets: Targets, constants: mut<Arena<Constant>>,
+    reports: mut<Reports>): List<Body> | null {
+    const rows: borrow<TypedRows> = fragment.rows;
+    const row = rows.expressions.at(fragment.input);
+    const output = new BodyResult(row.type, ownedPassing, false);
+    let group = new Group(arrows);
+    const around = new Surroundings(group.numbers, freePlaces(rows, fragment.range));
+    let frame = new Frame(output, around, targets, constants, reports);
+    if (!frame.admit(row.node)) return null;
+    returned(frame, rows, row.node, new Return(fragment.input));
+    if (frame.stopped()) return null;
+    const root = move(frame).finish();
+    if (!group.inside(rows, fragment.range, targets, constants, reports)) return null;
+    group.put(0, move(root));
+    return group.finish();
 }
 
 function lowerBody(body: TypedBody, around: Surroundings, targets: Targets, constants: mut<Arena<Constant>>,
@@ -194,6 +222,7 @@ function lowerBody(body: TypedBody, around: Surroundings, targets: Targets, cons
     let frame = new Frame(body, around, targets, constants, reports);
     if (!frame.admit(root.node)) return null;
     begin(frame, root.node);
+    start(frame, body.generator);
     sequence(frame, body.rows, group);
     if (frame.stopped()) return null;
     const end = new Leave(new ReturnExit(frame.object));
@@ -201,20 +230,22 @@ function lowerBody(body: TypedBody, around: Surroundings, targets: Targets, cons
     return move(frame).finish();
 }
 
-function gather(rows: TypedRows, found: mut<Arrows>): void {
-    for (let i: uint32 = 0; i < rows.expressions.count(); i += 1) {
+export function gather(rows: TypedRows, range: Range, found: mut<Arrows>): void {
+    for (let i = range.first; i < range.end; i += 1) {
+        if (rows.hasRequests) i = range.next(i);
         const row = rows.expressions.at(new Id<TypedExpression>(i));
         const form = row.meaning;
         if (!is<ArrowValue>(form)) continue;
         found.insert(form.arrow, row.type);
-        gather(rowAt(rows.arrows, form.body).rows, found);
+        const inner: borrow<TypedRows> = rowAt(rows.arrows, form.body).rows;
+        gather(inner, new Range(inner, 0, inner.expressions.count()), found);
     }
 }
 
 // The arrows inside a function, in the order of their nodes. `first` is the number of the first one.
 export function arrowsOf(rows: TypedRows, first: uint32): Arrows {
     let found = new Arrows(first);
-    gather(rows, found);
+    gather(rows, new Range(rows, 0, rows.expressions.count()), found);
     return move(found);
 }
 
@@ -243,8 +274,10 @@ class Group {
     }
 
     // False if the work is refused.
-    inside(this: mut<Group>, rows: TypedRows, targets: Targets, constants: mut<Arena<Constant>>, reports: mut<Reports>): boolean {
-        for (let i: uint32 = 0; i < rows.expressions.count(); i += 1) {
+    inside(this: mut<Group>, rows: TypedRows, range: Range, targets: Targets, constants: mut<Arena<Constant>>,
+        reports: mut<Reports>): boolean {
+        for (let i = range.first; i < range.end; i += 1) {
+            if (rows.hasRequests) i = range.next(i);
             const form = rows.expressions.at(new Id<TypedExpression>(i)).meaning;
             if (!is<ArrowValue>(form)) continue;
             const typed: borrow<TypedBody> = rowAt(rows.arrows, form.body);
@@ -252,7 +285,8 @@ class Group {
             if (body === null) return false;
             const position = this.numbers.at(form.arrow).position - this.first;
             this.put(position + 1, move(body));
-            if (!this.inside(typed.rows, targets, constants, reports)) return false;
+            const inner = new Range(typed.rows, 0, typed.rows.expressions.count());
+            if (!this.inside(typed.rows, inner, targets, constants, reports)) return false;
         }
         return true;
     }
@@ -273,7 +307,8 @@ export function lower(body: TypedBody, arrows: Arrows, targets: Targets, constan
     reports: mut<Reports>): List<Body> | null {
     let group = new Group(arrows);
     const outer = lowerBody(body, new Surroundings(group.numbers, createList<Enclosed>()), targets, constants, reports);
-    if (outer === null || !group.inside(body.rows, targets, constants, reports)) return null;
+    const range = new Range(body.rows, 0, body.rows.expressions.count());
+    if (outer === null || !group.inside(body.rows, range, targets, constants, reports)) return null;
     group.put(0, move(outer));
     return group.finish();
 }

@@ -19,7 +19,8 @@ import { emptied, startReader } from "./callables.js";
 import { BodyResult, type TypedRows } from "./body.js";
 import { type Bodies, Context, Unit } from "./context.js";
 import { openArrow } from "./enclosing.js";
-import { ArrowValue, CapturedPlace, Element, type ExpressionId, Projection, Read, Transfer, type TypedExpression, View } from "./expressions.js";
+import { ArrowValue, CapturedPlace, Element, type ExpressionId, Payload, Projection, Read, Transfer,
+    type TypedExpression, View } from "./expressions.js";
 import type { Local } from "./locals.js";
 import { faulty, type Request } from "./operands.js";
 import { rights } from "./places.js";
@@ -77,7 +78,7 @@ class Uses {
         this.found = createList<Use>();
     }
 
-    // The path ends before an index that is not known and before an arm of a union.
+    // The path ends before an index that is not known, an arm of a union and the payload of a resource.
     private use(this: mut<Uses>, rows: TypedRows, id: ExpressionId): void {
         let place = id;
         let current = id;
@@ -92,6 +93,9 @@ class Uses {
             } else if (is<Element>(part)) {
                 current = part.base;
                 if (part.known === null || part.bound !== null) place = current;
+            } else if (is<Payload>(part)) {
+                current = part.base;
+                place = current;
             } else if (is<Projection>(part)) current = part.base;
             else {
                 if (!is<Read>(part) || rows.locals.outside(part.local) === null) return;
@@ -122,6 +126,7 @@ class Uses {
             if (is<Projection>(form)) this.bases.insert(form.base.position, 0, 0);
             else if (is<Element>(form)) this.bases.insert(form.base.position, 0, 0);
             else if (is<View>(form)) this.bases.insert(form.base.position, 0, 0);
+            else if (is<Payload>(form)) this.bases.insert(form.base.position, 0, 0);
             else if (is<Transfer>(form) && form.moving) this.taken.insert(form.operand.position, 0, 0);
         }
         for (let i: uint32 = 0; i < rows.expressions.count(); i += 1) {
@@ -188,7 +193,7 @@ function rebuilt(outer: mut<TypedRows>, inner: TypedRows, place: ExpressionId): 
         }
         if (!is<Element>(part)) throw new Error("Expected a step of a capture");
         const index = inner.expressions.at(part.index);
-        const value = inner.known.value(inner.expressions, part.index);
+        const value = inner.known.constant(inner.expressions, part.index);
         if (!is<Scalar>(value)) throw new Error("Expected a known index");
         const position = outer.expression(index.node, index.type, value);
         result = outer.expression(row.node, row.type, new Element(result, position, part.known, part.bound, part.rights));

@@ -2,7 +2,7 @@ import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Region, type RegionId, Regions } from "../flow/regions.js";
 import { is, type mut, type uint32 } from "../platform/core.js";
-import { Building, Element, type ExpressionId, type Meaning, Projection, Read, View } from "./expressions.js";
+import { Building, Element, type ExpressionId, type Meaning, Payload, Projection, Read, View } from "./expressions.js";
 import type { LocalId } from "./locals.js";
 
 // Expression ids describe individual evaluations. A region can be shared by later evaluations.
@@ -54,6 +54,9 @@ export class Places {
         } else if (is<Projection>(meaning)) {
             const parent = this.at(meaning.base);
             if (parent !== null) region = this.regions.field(parent, meaning.position);
+        } else if (is<Payload>(meaning)) {
+            const parent = this.at(meaning.base);
+            if (parent !== null) region = this.regions.field(parent, 0);
         }
         if (region !== null) this.names.insert(id.position, 0, region.position);
     }

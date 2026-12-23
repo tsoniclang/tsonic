@@ -9,7 +9,7 @@ import { kindCallable } from "../types/domains.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
-import { ArrowValue, Choice, DirectCall, Element, type ExpressionId, Projection, Read, Transfer, ValueCall } from "./expressions.js";
+import { ArrowValue, Choice, DirectCall, Element, type ExpressionId, Payload, Projection, Read, Transfer, ValueCall } from "./expressions.js";
 import { Destination } from "./findings.js";
 import type { LocalId } from "./locals.js";
 import { rights } from "./places.js";
@@ -110,6 +110,8 @@ export function stored(context: Context, rows: TypedRows, target: ExpressionId, 
 // Null means that the place has every arm of its type, or a function that can change a capture.
 export function factAfter(context: Context, rows: TypedRows, target: ExpressionId, value: ExpressionId): TypeId | null {
     const row = rows.expressions.at(target);
+    // What a guard protects can be another arm for whoever holds the lock next.
+    if (is<Payload>(row.meaning)) return null;
     const type = rows.expressions.at(value).type;
     if (!type.same(row.type)) return type;
     const place = row.meaning;

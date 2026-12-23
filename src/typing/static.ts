@@ -21,7 +21,7 @@ export function remember(context: mut<Context>, rows: mut<TypedRows>, local: Loc
     if (!context.bindings.inputLocal(node)) return;
     const kind = context.headers.types().kind(rows.locals.at(local).type);
     if (!kind.numeric() && !kind.same(kindBoolean)) return;
-    const known = rows.known.value(rows.expressions, id);
+    const known = rows.known.constant(rows.expressions, id);
     const meaning = rows.expressions.at(id).meaning;
     const term = is<StaticRead>(meaning) ? meaning.term : is<Scalar>(known) ? context.headers.editTypes().constant(known) : null;
     if (term === null) return;

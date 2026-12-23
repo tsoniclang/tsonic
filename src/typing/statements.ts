@@ -104,6 +104,16 @@ export class Throw implements ImplicitlyCopyable {
     constructor(value: ExpressionId) { this.value = value; }
 }
 
+export class Yielding implements ImplicitlyCopyable {
+    readonly value: ExpressionId;
+    readonly element: TypeId;
+
+    constructor(value: ExpressionId, element: TypeId) {
+        this.value = value;
+        this.element = element;
+    }
+}
+
 export class Handler implements ImplicitlyCopyable {
     // Null for `catch { … }`.
     readonly error: LocalId | null;
@@ -130,7 +140,7 @@ export class Protect implements ImplicitlyCopyable {
 }
 
 export type Action = Sequence | Declaration | Store | Update | Evaluation | Branch | Loop | Return | Break | Continue
-    | Throw | Protect;
+    | Throw | Yielding | Protect;
 
 export class TypedStatement implements ImplicitlyCopyable {
     readonly node: NodeId;

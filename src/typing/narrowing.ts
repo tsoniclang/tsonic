@@ -122,6 +122,12 @@ export class Narrowing {
         this.remove(rows, id, is<View>(view) && view.payload, site, reports);
     }
 
+    // Something below the place has changed, but not which arm it holds.
+    contents(this: mut<Narrowing>, rows: mut<TypedRows>, id: ExpressionId, site: Span, reports: mut<Reports>): void {
+        rows.write(id);
+        this.remove(rows, id, true, site, reports);
+    }
+
     // The place has just got a value. The fact is what this value says about it.
     assign(this: mut<Narrowing>, rows: mut<TypedRows>, id: ExpressionId, fact: TypeId | null, site: Span, reports: mut<Reports>): void {
         this.invalidate(rows, id, site, reports);

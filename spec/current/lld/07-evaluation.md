@@ -249,6 +249,10 @@ The compiler owns the order of requests. A declaration may be needed before the 
 | program/evaluation | Read the verified rows on behalf of the machine |
 | program/outcomes | Translate the value, budget refusal or failure and its origins into the caller's vocabulary |
 
+### Scalar facts
+
+`typing/known.Known.constant` supplies a static input, shift count or index only when all constituents are closed and the selected path produced a scalar. A literal, static parameter, module constant or explicit answer is closed. Check both arms and every operand of built-in operations for eligibility. Follow only immutable scalar owners through their initializers, including in an enclosing body. For example, `true || input` proves a branch even through a local, but a runtime input anywhere in it prevents static use. A fault on a disabled edge leaves a closed result intact. A reached fault supplies no scalar.
+
 ### Prerequisites
 
 Each task has a cursor in signatures. Follow the pending edge with an explicit stack, charging before following an edge. A binder domain may precede the declaration that uses it. A dependency on a header gets the finished task id. A dependency on a constant gets a term of the exact declared or inferred type. The driver keys the answer by the original declaration through imports and re-exports. Only signatures can advance or finish a cursor. A failed prerequisite supplies the same failure to its dependants. Continue with independent requests until a limit stops the run.
@@ -267,3 +271,75 @@ Read all storage through the same `Source` interface. Share one evaluation accou
 One project owns one set of private rows and one account. Adding a request reserves only the new body and the callees whose keys are missing. A second call of the same closed application reads the same verified code. A declaration owns one typed source and one set of findings, even if it occurs in a request and in the program. A failed check is terminal for that source. Independent sources still run.
 
 The entry graph fixes public ids in first-use order. Private ids can differ because an initializer may have reached a helper earlier. The same verified body can be taken over directly only if every referenced instance, closure, constant and layout has the same id. Otherwise publish the reachable rows with their references relocated through the instance remapping walk. Keep the existing proof and its findings. Never publish a private request, expose an unused helper, or select a call again.
+
+### Module declarations
+
+| Owner | Responsibility |
+| --- | --- |
+| program/initializers | Number constants in declaration order, walk missing types and collect checked requests |
+| program/constants | Keep active machines and follow the module reads they reach |
+| program/values | Write materialized values and publish the result rows without private operands |
+
+Give every declaration its key before typing a request. A module read has the declared type, read access and the name of the declaration. An inferred type depends on the types missing at the reads in its expression. A declared type ends an inference path. Record every edge of a cycle in order. A completed header input supplies its stored term without executing again.
+
+Reserve all checked expressions of the ordinary module group before translating the first one. Called helpers then follow the requests in the same queue. One instance can serve any number of initializers. The program and the private group share the sources and generic templates. Their instance numbers remain separate. Write each result in dependency order. Use the operation at which the machine waited as the related site. An aborted request releases its active frames, leaving cumulative work and allocation charged. Publish the final values in declaration order. A scalar known during subsequent checking also keeps its module identity for access and lowering.
+
+A named static argument in the initializer, like one in a signature, needs the value before selection. A required expression within an initializer is checked in the same compile-time context. Runtime reads still wait for the operation. In a call to a reading parameter, widening a literal to a union first yields a new owned slot. Apply the selected grant to that slot. This keeps the callee's place valid for both a direct call and a call through a function value.
+
+For a direct call with one declaration, names already knows which binder each explicit argument occupies. Retain that association when collecting a static dependency, even if a type of the same name is in scope. An overload retains the choice until the candidate is tried. A cycle requested through a helper is diagnosed on the requesting declaration, with every call and read on the cycle in execution order.
+
+A header input can be the first use of a generic function. Build a proof group starting with that declaration, following newly selected generic declarations through their ordinary helpers as well. Reserve a representative for each declaration, including a recursive call whose arguments differ from the first use. The group's application ids, closure ids and constants travel with its proof. Keep a project index from declarations to these groups. A later request uses the existing proof with its own closed arguments. Once headers are published, seed the remaining group with all as yet unchecked generic definitions. Every group uses the same cache of typed sources.
+
+### Explicit operands inside a module
+
+| Owner | Responsibility |
+| --- | --- |
+| program/requests | Keep the selected operands in order, assign positions following the module declarations and associate each position with a private root |
+
+A checked operand retains its core binding, expression id, first row and written call. Its enclosing expression reads the answer. Number the selected requests after all module declarations. Reserve their zero-input roots before the first callee. The instance table assigns a private id without interning the declaration as a function. Only the declaration prefix can be published.
+
+A read suspends the containing machine and starts the operand through the same driver as a module read. Resume with the completed constant. After processing the declarations, drain any unvisited requests in selection order. Keep a reached fault on the original request with the ordinary operation trail. Omit the synthetic read from that trail. An independently forced operand owns its own site. The same rule applies to a module serving a header input.
+
+### Ordinary functions
+
+| Owner | Responsibility |
+| --- | --- |
+| program/sources | Keep the selected source of a helper and find the ordinary declarations with explicit requests |
+
+Names records a declaration when a value use resolves to the core operation. A shadowing declaration does not register. Check the marked functions once, after signature completion. Retain only their selected rows. An ordinary function supplies the empty substitution. Reserve its requests in the same private group as the initializers. In a function, a free local can supply an immutable closed scalar. Record the origin of an ineligible initializer for CONST03. A request cannot borrow an ordinary call's inputs or storage.
+
+Reserve each operand's callees only in the private graph. When collecting a runtime body, skip the entire selected range below each outer request. Runtime lowering consumes the completed answer at the written site. A request in an unused function must complete but contributes no public rows. When a module calls the function, the private code reads the request through its private position. Use the same result in the published body.
+
+| Owner | Responsibility |
+| --- | --- |
+| program/answers | Associate a selected operation with its private read or its completed value |
+| typing/requests | Walk the typed range of a request, excluding nested operands, and check the free locals |
+
+### Bounds after evaluation
+
+| Owner | Responsibility |
+| --- | --- |
+| program/bounds | Supply only completed answers to pending static scalar checks for a selected body |
+| typing/bounds | Apply one shift and fixed-index rule during selection and after a pending operand becomes known |
+
+Walk selected operations once in their original order when a count or index may depend on an answer. Read the machine's completed scalars by module position or the request's source site. Use the recorded eligibility, lexical initializer identity and scalar operations. Do not select another expression, replay a call or assume a value for a missing answer. Check even a disabled occurrence. A bad count or index is a source finding, including when the machine first encounters it as a fault. A later explicit request can read a previously requested scalar through an immutable alias using its existing private slot.
+
+### Independent failures
+
+A failed source blocks the declarations waiting on its type. Mark those declarations once, discard their unfinished cursors and continue in declaration order. A declared type can still be read without demanding its failed value. A machine that reaches the failed value stops without another finding.
+
+When typing has already refused the project, keep the complete diagnostics and all charges. Use the existing view of a completed prerequisite to check the other private roots. Record the count of findings at the start of private verification. Only a group with no additional finding can run. The failed project cannot publish its headers, constants or bodies. Stop immediately on a limit.
+
+### Free places in a required operand
+
+A private root can have capture slots and no environment. A selected operand may refer to parameters, mutable places or enclosing locals whose initializers do not establish a closed scalar. For these, allocate one capture per original region. Keep the declaration, region, type and mode solely for verification. No runtime storage or input is supplied. A closed scalar or a completed request instead supplies its own constant. The ordinary grant and ownership checks include every branch of the operand. A private root has no call target. Its capture demands have no caller that could transfer them to an enclosing function.
+
+Only a reached operation needs a value. For a place rooted at a capture slot, check for an environment before touching the slot, including a copy, move, write, borrow or projection. A closure has its own environment. Reading a missing capture, including while building an inner closure, produces the request's ordinary CONST03 trail. A disabled use needs no storage. The frame already retains its environment. Ordinary operations need no test of the frame's code identity.
+
+| Owner | Responsibility |
+| --- | --- |
+| lowering/required | Determine the original regions of the private operand's free places and supply the verification captures |
+
+A nested arrow belongs to the private operand that creates it. Restrict both arrow numbering and body collection to the same selected expression range used for its calls. An inner arrow captures a free place through the normal transfer operations of the containing private root. These transfers themselves require storage if reached.
+
+Record the instance identity of each explicit request when reserving its answer. Only this single-use body has no caller and no second invocation. Its verification explores both edges of a constant test so a skipped operation must still respect the rules for grants. The machine chooses the edge when it executes the test. A failed private verification ends compilation. Only a successful pass may reuse the body queue.

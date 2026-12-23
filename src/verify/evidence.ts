@@ -72,7 +72,9 @@ export interface Evidence {
     method(origin: Origin): Span | null;
     // The whole declaration of the slot with this name.
     declaration(name: Origin): Span;
-    // The value of a constant that is a test, or that is an index. Null if only an instance knows it.
+    // Only the private root of an explicit request has no possible second invocation.
+    singleUseRoot(): boolean;
+    // Null leaves both edges open for verification, including within a required operand.
     truth(constant: ConstantId): boolean | null;
     index(constant: ConstantId): uint32 | null;
     // Whether this is the body of a `@finish` method, or of a `@drop` method.
@@ -94,7 +96,7 @@ export interface Evidence {
     // The function that a constant is. Null for any other constant.
     supplied(constant: ConstantId): InstanceId | ExternalId | null;
     duty(type: TypeId): Duty;
-    // The class in the type that somebody has to finish. Null if the type is open.
+    // The name of the class in the type that somebody has to finish. Null if the type is open.
     obliged(type: TypeId): Span | null;
     // Whether the release of a value can fail, because it owns a task, a sequence, a function, an interface value or a value
     // of an open type.
@@ -119,7 +121,7 @@ export interface Evidence {
     // The inputs of a function type, and the parameter of a body.
     inputCount(type: TypeId): uint32;
     input(type: TypeId, position: uint32): Input;
-    parameter(body: BodyId, position: uint32): Span;
+    parameter(body: BodyId | ExternalId, position: uint32): Span;
     // Whether a call that does not name its body can come back. `callee` is the type of a function value or of an interface.
     returns(target: Target, callee: TypeId | null): boolean;
     // The origins that the target of a call declares, or only the type of a function value.

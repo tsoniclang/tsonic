@@ -1,10 +1,11 @@
 import { IdList } from "../base/id-list.js";
-import { issueCALL02, issueINDEX01, issueINDEX02, issueSIG01, issueSIG03 } from "../diagnostics/codes.js";
+import { indexLimit } from "./bounds.js";
+import { issueCALL02, issueINDEX02, issueSIG01, issueSIG03 } from "../diagnostics/codes.js";
 import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { domainUInt32 } from "../names/standard.js";
-import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import { kindAbsence, kindBoolean, kindFin, kindFixedArray, kindNever, kindUInt32, kindVoid } from "../types/domains.js";
 import { modeExact, NumericConversion } from "../types/operators.js";
@@ -147,11 +148,12 @@ export class Subscript implements ImplicitlyCopyable {
             reports.report(Finding.difference(issueINDEX02, syntax.span(right.node), site, "UInt32", typeName(domain)));
             return null;
         }
-        const fact = rows.known.value(rows.expressions, index);
+        const fact = rows.known.constant(rows.expressions, index);
         const known = is<Scalar>(fact) && domain.same(kindUInt32) ? fact.bits.low : null;
         const size = types.size(extent);
-        if (known !== null && size !== null && known >= size) {
-            reports.report(Finding.difference(issueINDEX01, syntax.span(right.node), site, size, known));
+        const finding = indexLimit(syntax, left.node, right.node, size, known);
+        if (finding !== null) {
+            reports.report(move(finding));
             return null;
         }
         const writable = rights(context, rows, left).writable;

@@ -1,7 +1,8 @@
+import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { Call, ValueTarget } from "../core/call.js";
 import { Origin, roleWritten } from "../core/origin.js";
-import type { BodyId } from "../core/key.js";
+import { type BodyId, InstanceKey } from "../core/key.js";
 import type { Taken } from "../core/place.js";
 import type { Run } from "../core/run.js";
 import type { SlotId } from "../core/slot.js";
@@ -34,14 +35,17 @@ export function invoke(frame: mut<Frame>, row: TypedExpression, call: DirectCall
     const mode = frame.targets.resultAccess(call.target);
     const scope = frame.scope();
     const result = mode.owned() ? resultOfExpression(frame, row.type) : frame.builder.loan(row.type, mode, scope);
-    const target = frame.targets.instance(call.target);
+    const target = frame.targets.target(call.target);
     frame.emit(new Origin(row.node, roleWritten), new Call(result, target, run));
     return result;
 }
 
 function bodyOf(frame: Frame, known: KnownBody | null): BodyId | null {
     if (known === null) return null;
-    return is<Selected>(known) ? frame.targets.instance(known) : frame.closure(known);
+    if (!is<Selected>(known)) return frame.closure(known);
+    // An external operation has no body.
+    const target = frame.targets.target(known);
+    return is<Id<InstanceKey>>(target) ? target : null;
 }
 
 // The function lies below the arguments.

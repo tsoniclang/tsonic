@@ -1,4 +1,5 @@
-import { type TypeId, type ParameterList } from "./type-rows.js";
+import { Id } from "../base/id.js";
+import { type TypeId, type TypeRow, type ParameterList } from "./type-rows.js";
 import { type DeclarationList, type DeclarationId, type Declaration } from "../names/declaration.js";
 import { IdList } from "../base/id-list.js";
 import { chargeSubstitution } from "../diagnostics/dimensions.js";
@@ -14,12 +15,18 @@ import { LoanPath, Provider, type OriginLayouts, commonOrigin, valueMode, Result
     type OriginExtent } from "./origins.js";
 
 // A missing projection is not evidence of an empty path.
-function project(types: Types, root: TypeId, binding: ResultBinding, row: uint32): TypeId | null {
+function project(types: Types, root: TypeId, fields: DeclarationList): TypeId | null {
     let type = root;
     let prefix: uint32 = 0;
-    for (let depth: uint32 = 0; depth < binding.at(row).fieldCount(); depth += 1) {
+    for (let depth: uint32 = 0; depth < fields.count(); depth += 1) {
         if (!types.kind(type).same(kindNominal)) return null;
-        const next = types.layouts.prefix(prefix, binding.field(row, depth));
+        const field = fields.at(depth);
+        const component = prefix === 0 ? types.layouts.components.lookup(type.position, field.position) : null;
+        if (component !== null) {
+            type = new Id<TypeRow>(component);
+            continue;
+        }
+        const next = types.layouts.prefix(prefix, field);
         if (next === null) return null;
         prefix = next;
         const slot = types.layouts.target(types.nominalOwner(type), prefix);
@@ -31,11 +38,16 @@ function project(types: Types, root: TypeId, binding: ResultBinding, row: uint32
     return prefix === 0 ? type : null;
 }
 
+function suffix(types: Types, type: TypeId, path: LoanPath): TypeId | null {
+    if (path.slot !== null) return types.argument(type, path.slot);
+    const actual = project(types, type, path.fields);
+    return actual !== null && actual.same(type) ? null : actual;
+}
+
 // Expand one closed substitution in field order. Across an array or a
 // union the path is opaque, just as in the syntax walk. A missing class
 // layout or an unresolved family leaves the original term intact.
 export function expandOrigins(layouts: OriginLayouts, types: Types, root: TypeId, reports: mut<Reports>, site: Span): List<LoanPath> | null {
-    // During the template proof only explicit paths contribute. Substitution waits for a closed root.
     let result = createList<LoanPath>();
     let pending = createList<Projection>();
     appendRow(pending, new Projection(root, null, 0, false));
@@ -50,14 +62,15 @@ export function expandOrigins(layouts: OriginLayouts, types: Types, root: TypeId
         let leaf = false;
         if (row !== null) {
             const path = layouts.path(types.nominalOwner(type), row);
+            if (!reports.admitWork(chargeSubstitution, path.fields.count(), site)) return null;
             if (!step.opaque) {
-                if (!reports.admitWork(chargeSubstitution, path.fields.count(), site)) return null;
                 for (let i: uint32 = 0; i < path.fields.count(); i += 1) fields.append(path.fields.at(i));
             }
-            const slot = path.slot;
-            if (slot !== null) type = types.argument(type, slot);
-            else {
-                if (path.shape.subtree()) return null;
+            if (path.shape.subtree()) {
+                const actual = suffix(types, type, path);
+                if (actual === null) return null;
+                type = actual;
+            } else {
                 access = path.access;
                 if (!step.opaque) shape = path.shape;
                 leaf = true;
@@ -68,8 +81,6 @@ export function expandOrigins(layouts: OriginLayouts, types: Types, root: TypeId
             if (kind.same(kindVariable) || kind.same(kindApplication)) continue;
             if (kind.numeric() || kind.same(kindAbsence) || kind.same(kindBoolean) || kind.same(kindString)
                 || kind.same(kindVoid) || kind.same(kindNever)) continue;
-            // The written walk follows FixedArray elements. Fin and
-            // resource handles carry no paths from their type arguments.
             if (kind.library() && !kind.same(kindFixedArray)) continue;
             if (kind.same(kindFixedArray)) {
                 if (!reports.admitWork(chargeSubstitution, 1, site)) return null;
@@ -162,7 +173,7 @@ function specialize(types: Types, parameters: ParameterList, output: ResultProje
         if (!reports.admitWork(chargeSubstitution, width, site)) return null;
         fields.clear();
         for (let i: uint32 = 0; i < width; i += 1) fields.append(binding.field(start, i));
-        const actual = origin.access.value() && origin.shape.subtree() ? project(types, result, binding, start) : null;
+        const actual = origin.access.value() && origin.shape.subtree() ? project(types, result, fields) : null;
         const paths = actual === null || types.open(actual) ? null : expandOrigins(types.layouts, types, actual, reports, site);
         if (reports.stopped()) return null;
         if (paths !== null) changed = true;
@@ -210,7 +221,7 @@ export class ResultProjection implements ImplicitlyCopyable {
 export function projectedBinding(types: mut<Types>, output: ResultProjection, parameters: ParameterList,
     reports: mut<Reports>, site: Span): ResultBindingId | null {
     const id = types.resultBindingId(output.signature);
-    if (id.same(types.ownedBinding()) || types.resultType(output.signature).same(output.result) || !types.binding(id).access.value()) return id;
+    if (!types.binding(id).needsProjection()) return id;
     const projected = specialize(types, parameters, output, reports, site);
     if (reports.stopped()) return null;
     return projected === null ? id : types.internBinding(move(projected));

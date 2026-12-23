@@ -1,4 +1,9 @@
-import type { Source } from "./translation.js";
+import type { DeclarationId } from "../names/declaration.js";
+import type { Bounds } from "../typing/bounds.js";
+import type { Requests } from "./requests.js";
+import type { Body } from "../core/body.js";
+import { type List } from "../platform/list.js";
+import { type Source, symbolic, written } from "./translation.js";
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import type { Constant } from "../core/constant.js";
@@ -8,7 +13,7 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { GroupCode } from "../instances/template.js";
 import type { Bindings } from "../names/scopes.js";
-import { Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/completed.js";
 import { Routine } from "../syntax/declaration.js";
 import type { Selected } from "../typing/targets.js";
@@ -16,6 +21,7 @@ import type { Effects } from "../verify/effects.js";
 import { Demands } from "../verify/demands.js";
 import { Threads } from "../verify/threads.js";
 import { publish, publishClosure } from "./declarations.js";
+import { Bonds } from "./bonds.js";
 import { Demand } from "./demand.js";
 import { Groups } from "./groups.js";
 import { ProgramRows } from "./program.js";
@@ -38,17 +44,27 @@ export class Bodies {
     // The constants of bodies that are only checked.
     private hidden: Arena<Constant>;
     private templates: Templates;
+    private bonds: Bonds;
 
     constructor() {
         this.pending = new Pending();
         this.hidden = new Arena<Constant>();
         this.templates = new Templates();
+        this.bonds = new Bonds();
     }
 
     private drain(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, constants: mut<Arena<Constant>>,
         reports: mut<Reports>): boolean {
         while (this.pending.count() < demand.count()) {
             const first = demand.arrows.count();
+            const key = demand.key(this.pending.count());
+            if (symbolic(demand.bindings, headers, key)) {
+                // Only the thread rule asks for the definition of something generic. Its template has the answer.
+                if (!this.templates.require(demand.bindings, headers, key.declaration, reports)
+                    || !this.bonds.define(headers, demand, this.templates.at(key.declaration), this.pending.count(), reports)) return false;
+                this.pending.add(first, null);
+                continue;
+            }
             const bodies = this.templates.body(headers, demand, this.pending.count(), constants, reports);
             if (reports.stopped()) return false;
             this.pending.add(first, move(bodies));
@@ -56,13 +72,45 @@ export class Bodies {
         return true;
     }
 
-    // The root is a checked expression. Each subsequent request is a declaration selected by its body.
+    prove(this: mut<Bodies>, bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
+        return this.templates.prove(bindings, headers, reports);
+    }
+
+    // All request ids precede the first callee. Neither arrows nor calls can change their order.
     fragment(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, source: Source,
         rows: mut<ProgramRows>, reports: mut<Reports>): boolean {
-        const first = source.translate(headers, demand, rows.constants, reports);
-        if (first === null) return false;
-        this.pending.add(0, move(first));
-        return this.publish(headers, demand, rows, reports);
+        const arrows = demand.arrows.count();
+        const body = source.translate(headers, demand, rows.constants, reports);
+        if (body === null) return false;
+        this.pending.add(arrows, move(body));
+        return true;
+    }
+
+    requests(headers: mut<Headers>, group: mut<Demand>, inputs: mut<Requests>, reports: mut<Reports>): boolean {
+        return this.templates.sources.collect(headers, group, inputs, reports);
+    }
+
+    bounds(check: Bounds, reports: mut<Reports>): boolean { return this.templates.sources.bounds(check, reports); }
+
+    source(id: DeclarationId): borrow<Source, this> { return this.templates.sources.at(id); }
+
+    operand(this: mut<Bodies>, first: uint32, group: owned<List<Body>>): void {
+        this.pending.add(first, move(group));
+    }
+
+    // Failure aborts compilation. Only a successful group may pass this queue to another request.
+    verifyRequests(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, rows: mut<ProgramRows>,
+        reports: mut<Reports>): boolean {
+        const before = reports.findingCount();
+        this.templates.retain(true);
+        if (!this.publish(headers, demand, rows, reports)) return false;
+        if (!this.complete(headers, demand, false, reports) || !demand.contracts(headers, reports)) return false;
+        this.templates.retain(false);
+        if (reports.findingCount() !== before) return false;
+        this.finish(before, headers, demand, rows, reports);
+        this.pending = new Pending();
+        this.bonds = new Bonds();
+        return !reports.stopped() && reports.findingCount() === before;
     }
 
     private publish(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, rows: mut<ProgramRows>,
@@ -75,25 +123,31 @@ export class Bodies {
 
     collect(this: mut<Bodies>, bindings: Bindings, headers: mut<Headers>, demand: mut<Demand>,
         rows: mut<ProgramRows>, reports: mut<Reports>): boolean {
-        if (!this.templates.prove(bindings, headers, reports)) return false;
         if (!this.publish(headers, demand, rows, reports)) return false;
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);
-            if (headers.bodyResult(id) === null || this.templates.has(id)) continue;
+            if (!written(bindings, headers, id) || this.templates.has(id)) continue;
             if (demand.reserveDefinition(headers, id, reports) === null) return false;
         }
+        return this.complete(headers, demand, true, reports);
+    }
+
+    // A method can bring new types, and those have methods too. Their rows stay outside the published prefix.
+    // The claims of all sources are answered once, with the program.
+    private complete(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, last: boolean, reports: mut<Reports>): boolean {
         let constants = new Arena<Constant>();
-        // A method can bring new types, and those have methods too.
         while (true) {
             if (!this.drain(headers, demand, constants, reports) || !demand.rely(headers, reports)) return false;
+            if (last && !this.bonds.collect(headers, demand, this.templates, reports)) return false;
             if (this.pending.count() === demand.count()) break;
         }
         this.hidden = move(constants);
         return true;
     }
 
-    finish(this: owned<Bodies>, bindings: Bindings, headers: Headers, demand: Demand,
+    finish(this: mut<Bodies>, before: uint32, headers: Headers, demand: Demand,
         rows: mut<ProgramRows>, reports: mut<Reports>): void {
+        const bindings: borrow<Bindings> = demand.bindings;
         const facts = new Facts(headers, demand);
         const effects = this.pending.effects(facts, rows.constants, this.hidden, reports);
         if (effects === null) return;
@@ -106,11 +160,12 @@ export class Bodies {
             const published = i < this.pending.published;
             const code = groups.check(move(open), published ? rows.constants : this.hidden, demands, threads, reports);
             if (reports.stopped()) return;
-            if (code === null || !published || reports.hasErrors()) continue;
+            if (code === null || !published || reports.findingCount() !== before) continue;
             const target = demand.selected(i);
             deliver(bindings, facts, target, move(code), rows);
         }
         groups.convert(rows.constants, demands);
+        this.bonds.apply(threads);
         if (this.hooks(bindings, demand, effects, reports) && demands.solve(reports)) threads.solve(reports);
     }
 

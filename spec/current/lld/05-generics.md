@@ -44,6 +44,8 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 
 A direct literal in a call has no default type. Decode it under the selected static binder's domain with the same rules as a signature. Diagnose an invalid literal at its own span and relate the binder. A value read of a static binder has the domain as its expression type. Keep the term in a `StaticRead` and lower it into the same `StaticConstant` used for a symbolic length. Each closed instance supplies a scalar.
 
+An origin subtree may come from a field of type `F<T>`. Its field type is the result of applying the supplied constructor. No single binder slot supplies that result. The origin layout owns the table of projected field types keyed by receiver and field. Walk this table for a subtree both when projecting an output binding and when enumerating its loan positions. During formation a direct binder slot can also give a projection. Complete all newly reachable field layouts before expanding their loan paths. A missing projection stays unresolved. Only an actual type with no loan leaves gives an empty path set. Finish the binding of a closed result whenever it contains a subtree. Even an ordinary function that names the final type in source can acquire concrete field types after its signature forms.
+
 ## 3. Select a call
 
 `select(invocation, family, context, rows, reports)` gives one checked application or a finding. Use the same path for a single declaration, an overload, a constructor and a declared operator. A built-in with its own grammar still uses the same operand checks. The expression spine schedules nested trials.
@@ -86,6 +88,10 @@ Only a verified body can supply an instance. Use the body and discard the open p
 3. Normalize unions with the type interner. Compare projected arms before removing duplicates, including when an argument itself becomes a union. Repartition tests and presence, remove redundant arm steps and identity conversions, and keep the original order, storage access and origins. For `T | U` with both arguments `A`, a test for `T` succeeds for the whole value. A test that becomes constant still evaluates the operand.
 4. Revisit extents including zero, construction, fixed indices and shift counts using actual static inputs. Project storage, layouts, loan positions, declared origins, replacement contracts, hooks and child duties on the actual owner. Feed closed targets to the existing effect solver. When a previously unknown operand becomes constant, recompute a possible numeric fault with `types/faults`. An operation already proved safe stays safe. Verify the normalized body in full even when all union arms stay distinct. Report a finding with the same code, primary site and related sites once across instances of a declaration. A template error prevents instantiation.
 5. Drain requests in stable source and input order. Only executable roots and their dependencies reach the program. Publish each verified closed body with its signature, origins and effects. A library export of an open definition alone produces no executable specialization. Keep private checks and their constants separate.
+
+### Explicit evaluation
+
+A selected `comptime` operand belongs to its checked body. The template keeps each request with its original source site and operand. Instances answers each request once in the applied environment, using the private verified evaluation in part 7. A closed body follows the same path with an empty substitution. Typing checks the operand and its expected type once. No candidate trial or scalar query runs the operand. Resolve nested requests before the containing request, even when ordinary evaluation would skip them.
 
 ### Open ownership
 

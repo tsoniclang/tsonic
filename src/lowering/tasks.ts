@@ -8,7 +8,7 @@ import { Error, is, type ImplicitlyCopyable, type mut } from "../platform/core.j
 import { appendRow, type List, rowAt, rowCount } from "../platform/list.js";
 import { type PassingMode, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "../typing/body.js";
-import { Element, Present, Projection, Transfer, Choice, type ExpressionId, type TypedExpression, View } from "../typing/expressions.js";
+import { Element, Payload, Present, Projection, Transfer, Choice, type ExpressionId, type TypedExpression, View } from "../typing/expressions.js";
 import { Snapshot } from "./arrays.js";
 import { takePresent } from "./coalesce.js";
 import { ArrayPin, arrayPath } from "./pins.js";
@@ -105,7 +105,10 @@ export class ConvertInput implements ImplicitlyCopyable {
     readonly input: ExpressionId;
     readonly to: TypeId;
 
-    constructor(input: ExpressionId, to: TypeId) {
+    readonly mode: PassingMode;
+
+    constructor(input: ExpressionId, to: TypeId, mode: PassingMode) {
+        this.mode = mode;
         this.input = input;
         this.to = to;
     }
@@ -147,6 +150,7 @@ export function scheduleIndices(frame: Frame, rows: TypedRows, segments: mut<Are
             const op = row.meaning;
             if (is<Projection>(op)) current = op.base;
             else if (is<View>(op)) current = op.base;
+            else if (is<Payload>(op)) current = op.base;
             else if (is<Element>(op)) {
                 const prefix = arrayPath(rows, segments, leaves, op.base, op.index);
                 const site = leaves.count() === 0 ? row.node : rows.expressions.at(leaves.at(0)).node;

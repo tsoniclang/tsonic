@@ -12,7 +12,7 @@ import type { NodeId } from "../syntax/node.js";
 import { readPassing } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
 import type { TypedRows } from "../typing/body.js";
-import { Building, type ExpressionId, Projection, Read, type TypedExpression, View } from "../typing/expressions.js";
+import { Building, type ExpressionId, Payload, Projection, Read, type TypedExpression, View } from "../typing/expressions.js";
 import type { Frame } from "./frame.js";
 import { Segment } from "./places.js";
 
@@ -23,6 +23,7 @@ function needsPin(rows: TypedRows, input: ExpressionId): boolean {
         const form = rows.expressions.at(current).meaning;
         if (is<Projection>(form)) current = form.base;
         else if (is<View>(form)) current = form.base;
+        else if (is<Payload>(form)) current = form.base;
         else return !is<Scalar | string | Building | Read>(form);
     }
 }

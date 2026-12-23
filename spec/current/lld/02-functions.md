@@ -19,6 +19,7 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | typing/context | Expected result, input declarations, the callable being checked and the temporary construction boundary | Candidate selection |
 | typing/locals | Binding identity, declared type and mutability | Definite installation |
 | typing/literals | Signed literals, peer and destination evidence | Bit encoding |
+| typing/peers | Numeric contexts supplied to literal-only arithmetic | Operation evaluation |
 | typing/operators | Arithmetic, comparison, negation and policy selection | Machine arithmetic |
 | typing/conversions | Scalar constructor and explicit conversion rules | Implicit widening |
 | typing/calls | Selection of a declared function and input expectations | Runtime dispatch |
@@ -78,6 +79,8 @@ Identifiers are typed by the row they address. Children of a typed node are ids.
 5. Finish program rows, transfer the type table from the consumed header owner, and construct `Program` exactly once. Every definition and every operation origin resolves through `site`. No syntax or header reader passes to the emitter.
 
 ## 4. Order and flow
+
+A numeric peer can give its domain to a tree built only from numeric spellings and built-in operations. Cache that property by syntax node for one expression walk in typing/peers. It carries the default floating or integer domain of unresolved inputs. It does not calculate a value. A shift's count has its own domain. A call, name, comparison or choice ends the proof. A peer can be inspected first for its type because the deferred literal-only operand has no effect on bindings. Lower both operands in source order.
 
 The declaration is already part of the checking context. After checking, tools may collect the local and expression rows in `SourceFacts<K>`. The three queries take a source node. `typeAt` returns a type id, `definitionAt` returns the declaring node of a named use, and `selectedAt` returns the published instance id. Each can be absent. The type parameter lets the typing stage record an identity supplied by the caller without importing core.
 

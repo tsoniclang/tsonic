@@ -1,3 +1,5 @@
+import { Id } from "../base/id.js";
+import type { PairIndex } from "../base/pair-index.js";
 import type { ChangedElement, Constant, ConstantId } from "../core/constant.js";
 import type { Delivery } from "../core/delivery.js";
 import type { Closure, Instance } from "../core/function.js";
@@ -17,7 +19,10 @@ export class Evaluation implements Source {
     private readonly table: borrow<Types, types>;
     private readonly root: InstanceId;
 
-    constructor(rows: ProgramRows, types: Types, root: InstanceId) {
+    private readonly answers: borrow<PairIndex, ready>;
+
+    constructor(rows: ProgramRows, types: Types, root: InstanceId, ready: PairIndex) {
+        this.answers = ready;
         this.rows = rows;
         this.table = types;
         this.root = root;
@@ -29,7 +34,8 @@ export class Evaluation implements Source {
     closure(id: ClosureId): borrow<Closure, this> { return this.rows.closures.at(id); }
 
     constant(id: ModuleConstantId): ConstantId | null {
-        return id.position < this.rows.moduleConstants.count() ? this.rows.moduleConstants.at(id).value : null;
+        const position = this.answers.lookup(id.position, 0);
+        return position === null ? null : new Id<Constant>(position);
     }
 
     value(id: ConstantId): Constant { return this.rows.constants.at(id); }

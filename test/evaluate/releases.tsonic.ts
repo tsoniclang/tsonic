@@ -3,7 +3,7 @@ import { Finalizer, Handler, Leave, Protect, Scope, ThrowExit } from "../../src/
 import { Edge, type EdgeWay, wayClosed, wayCompleted, wayFailed, wayLeft, wayNo, wayReleased, wayYes } from "../../src/core/edge.js";
 import { ScopeMark } from "../../src/core/marks.js";
 import { OperationRow } from "../../src/core/operation.js";
-import { SlotUse } from "../../src/core/slot.js";
+import { localSlot } from "../../src/core/slot.js";
 import { always, ByArm, ByFlag, Either, Flag, FlagChange, Release, ReleaseList, type ReleaseListId, type ReleaseStep, ScopeExit } from "../../src/core/release.js";
 import type { mut, uint32 } from "../../src/platform/core.js";
 import { placeAt, slotAt, typeAt } from "./builder.tsonic.js";
@@ -31,7 +31,7 @@ export function protects(draft: mut<Draft>, error: uint32, pending: uint32): voi
     add(draft, new Protect(body, handler, finalizer));
 }
 export function raises(draft: mut<Draft>, error: uint32): void { add(draft, new Leave(new ThrowExit(slotAt(error)))); }
-export function errorSlot(draft: mut<Draft>, type: uint32): uint32 { return addSlot(draft, new SlotUse("error"), type, 2).position; }
+export function errorSlot(draft: mut<Draft>, type: uint32): uint32 { return addSlot(draft, localSlot, type, 2).position; }
 export function operationCount(draft: Draft): uint32 { return draft.code.operations.count(); }
 export function lastOperation(draft: Draft): uint32 { return draft.code.operations.count() - 1; }
 

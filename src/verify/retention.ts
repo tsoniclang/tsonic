@@ -3,7 +3,7 @@ import { PairIndex } from "../base/pair-index.js";
 import type { Body } from "../core/body.js";
 import type { ClosureBuild } from "../core/build.js";
 import { BuiltInTarget, type Call, SlotTarget, type Target, ValueTarget } from "../core/call.js";
-import { type BodyId, ExternalKey, InstanceKey } from "../core/key.js";
+import { type BodyId, type ExternalId, ExternalKey, InstanceKey } from "../core/key.js";
 import type { OperationId } from "../core/operation.js";
 import type { Taken } from "../core/place.js";
 import { CaptureSlot, InputSlot, Slot, type SlotId } from "../core/slot.js";
@@ -201,13 +201,16 @@ export function passed(handover: mut<Handover>, ledger: mut<Ledger>, held: Lendi
 }
 
 // A caller of the value cannot know that the function keeps something.
-export function convert(demands: mut<Demands>, evidence: Evidence, body: BodyId, type: TypeId, site: Span): void {
+export function convert(demands: mut<Demands>, evidence: Evidence, body: BodyId | ExternalId, type: TypeId, site: Span): void {
     for (let position: uint32 = 0; position < evidence.inputCount(type); position += 1) {
         const input = evidence.input(type, position);
         if (evidence.loanCount(input.type) === 0) continue;
         if (input.access.owned() && !covered(evidence, null, type, position, input.type)) continue;
-        const node = demands.node(ownerOf(body), position, partKept);
-        demands.refuse(node, new Misuse(issueORIGIN02, site, evidence.parameter(body, position)));
+        const misuse = new Misuse(issueORIGIN02, site, evidence.parameter(body, position));
+        if (!is<Id<ExternalKey>>(body)) {
+            const node = demands.node(ownerOf(body), position, partKept);
+            demands.refuse(node, misuse);
+        } else if (evidence.keeps(body, position)) demands.refuse(null, misuse);
     }
 }
 

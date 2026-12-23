@@ -6,7 +6,7 @@ import { builtAtomic, BuiltInTarget, builtLock, builtMutex, builtShared, type Ta
 import { CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant } from "../core/constant.js";
 import { type BodyId, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
 import type { Field } from "../core/layout.js";
-import { type Origin, roleReceiver, roleTransfer } from "../core/origin.js";
+import { type Origin, roleReceiver, roleSuspension, roleTransfer } from "../core/origin.js";
 import { chargePublication } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
@@ -20,7 +20,7 @@ import type { ExternalRules } from "../source/external.js";
 import type { ModuleKey } from "../source/project.js";
 import { Span } from "../source/span.js";
 import { Routine } from "../syntax/declaration.js";
-import { Binary, Call, Construct, Index, Member } from "../syntax/expression.js";
+import { Arrow, Binary, Call, Construct, Index, Member } from "../syntax/expression.js";
 import { Assignment, Evaluation, Local, Uninitialized } from "../syntax/statement.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -31,6 +31,7 @@ import { type Duty, type Evidence, LoanPosition, OriginPromise } from "../verify
 import { Contents } from "./contents.js";
 import { reliedMethods } from "./reliances.js";
 import type { Demand } from "./demand.js";
+import type { Externals } from "./externals.js";
 import { Module, Site } from "./boundary.js";
 
 export function sites(syntax: Syntax, modules: mut<Table<ModuleKey, Module>>, reports: mut<Reports>): Table<Node, Site> | null {
@@ -53,9 +54,42 @@ export function sites(syntax: Syntax, modules: mut<Table<ModuleKey, Module>>, re
 
 // Recover written spans only when a delayed check produces a finding.
 export class DimensionSites implements Sites {
-    private readonly syntax: borrow<Syntax, syntax>;
+    private readonly bindings: borrow<Bindings, bindings>;
+    private readonly syntax: borrow<Syntax, bindings>;
+    // The external operations of the template.
+    private readonly externals: borrow<Externals, externals>;
 
-    constructor(syntax: Syntax) { this.syntax = syntax; }
+    constructor(bindings: Bindings, externals: Externals) {
+        this.bindings = bindings;
+        this.syntax = bindings.syntax();
+        this.externals = externals;
+    }
+
+    excludes(target: ExternalId, input: uint32): boolean {
+        return this.syntax.external(this.externals.slot(target)).parameter(input).excludesMinimum();
+    }
+
+    // The acknowledged call is inside of the expression that has the result.
+    input(origin: Origin, target: ExternalId, position: uint32): Locations {
+        let node = origin.node;
+        while (true) {
+            const data = this.syntax.production(node);
+            if (is<Arrow>(data)) node = data.body.of(node);
+            else if (!is<Call>(data)) node = ungroup(this.syntax, node);
+            else {
+                const argument = ungroup(this.syntax, this.syntax.child(node, data.inputs.first));
+                if (!is<Arrow>(this.syntax.production(argument))) {
+                    node = this.syntax.child(node, data.inputs.first + position);
+                    break;
+                }
+                node = argument;
+            }
+        }
+        const definition = this.bindings.definition(this.externals.at(target));
+        const list = parameters(this.syntax, definition);
+        if (list === null) throw new Error("Missing parameters of an external operation");
+        return new Locations(this.syntax.span(node), this.syntax.span(this.syntax.child(definition, list.first + position)));
+    }
 
     index(origin: Origin): Locations {
         const node = origin.node;
@@ -89,12 +123,13 @@ export class BodyEvidence implements Evidence {
     private readonly constants: borrow<Arena<Constant>, constants>;
     private readonly headers: borrow<Headers, headers>;
     private readonly demand: borrow<Demand, demand>;
-    private readonly self: BodyId;
+    // None for a declared function that is used as a value. Only the questions about types are asked for it.
+    private readonly self: BodyId | null;
     private readonly finishing: boolean;
     private readonly releasing: boolean;
-    private readonly definition: Span;
+    private readonly definition: Span | null;
 
-    constructor(constants: Arena<Constant>, demand: Demand, headers: Headers, self: BodyId) {
+    constructor(constants: Arena<Constant>, demand: Demand, headers: Headers, self: BodyId | null) {
         this.headers = headers;
         this.demand = demand;
         this.self = self;
@@ -107,7 +142,7 @@ export class BodyEvidence implements Evidence {
         } else {
             this.finishing = false;
             this.releasing = false;
-            this.definition = demand.span(demand.arrows.node(self));
+            this.definition = self === null ? null : demand.span(demand.arrows.node(self));
         }
     }
 
@@ -127,6 +162,11 @@ export class BodyEvidence implements Evidence {
     }
 
     span(origin: Origin): Span {
+        if (origin.role.same(roleSuspension)) {
+            const data = this.syntax().production(origin.node);
+            if (!is<Routine>(data) || data.modifiers.suspension === null) throw new Error("Expected the mark of a generator");
+            return data.modifiers.suspension.span;
+        }
         const span = this.syntax().span(this.operand(origin));
         return new Span(span.key(), origin.start(span.start(), span.end()), span.end());
     }
@@ -174,7 +214,13 @@ export class BodyEvidence implements Evidence {
         return this.span(name);
     }
 
+    singleUseRoot(): boolean {
+        const self = this.self;
+        return is<Id<InstanceKey>>(self) && this.demand.answers.singleUseRoot(self);
+    }
+
     truth(constant: ConstantId): boolean | null {
+        if (this.singleUseRoot()) return null;
         const row = this.constants.at(constant);
         if (is<StaticConstant>(row)) return null;
         if (!is<ScalarConstant>(row)) throw new Error("Non-scalar constant test");
@@ -213,9 +259,10 @@ export class BodyEvidence implements Evidence {
     input(type: TypeId, position: uint32): Input { return this.headers.types().input(type, position); }
 
     // A function that is a value has no receiver.
-    parameter(body: BodyId, position: uint32): Span {
+    parameter(body: BodyId | ExternalId, position: uint32): Span {
         const bindings: borrow<Bindings> = this.demand.bindings;
-        const node = is<Id<InstanceKey>>(body) ? bindings.definition(this.demand.at(body.position)) : this.demand.arrows.node(body);
+        const node = is<Id<InstanceKey>>(body) ? bindings.definition(this.demand.at(body.position))
+            : is<Id<ExternalKey>>(body) ? bindings.definition(this.demand.externals.at(body)) : this.demand.arrows.node(body);
         const list = parameters(bindings.syntax(), node);
         if (list === null) throw new Error("Missing parameters of a function");
         return this.demand.span(bindings.syntax().child(node, list.first + position));
@@ -238,6 +285,7 @@ export class BodyEvidence implements Evidence {
 
     private promises(target: Target | null, callee: TypeId | null): borrow<List<OriginPromise>, this> {
         if (is<Id<InstanceKey>>(target)) return this.demand.promises.of(target);
+        if (is<Id<ExternalKey>>(target)) return this.demand.promises.ofExternal(target);
         if (target !== null && !is<ValueTarget>(target)) throw new Error("Unresolved call in a direct body");
         return this.demand.promises.ofType(this.calleeType(target, callee));
     }
@@ -254,6 +302,7 @@ export class BodyEvidence implements Evidence {
 
     private own(): borrow<List<OriginPromise>, this> {
         const self = this.self;
+        if (self === null) throw new Error("No body has these origins");
         if (is<Id<InstanceKey>>(self)) return this.demand.promises.of(self);
         return this.demand.promises.ofType(this.demand.arrows.type(self));
     }
@@ -263,7 +312,11 @@ export class BodyEvidence implements Evidence {
 
     terminal(): boolean { return this.finishing; }
     hook(): boolean { return this.releasing; }
-    routine(): Span { return this.definition; }
+    routine(): Span {
+        const definition = this.definition;
+        if (definition === null) throw new Error("There is no body");
+        return definition;
+    }
 
     // An arrow is always ordinary.
     suspends(): boolean {
@@ -309,16 +362,16 @@ export class BodyEvidence implements Evidence {
         return is<CallableConstant>(row) ? row.target : null;
     }
 
-    private contents(type: TypeId, weak: boolean): Contents { return new Contents(this.headers, this.demand.layouts, type, weak); }
+    private contents(type: TypeId): Contents { return new Contents(this.headers, this.demand.layouts, type); }
 
     obliged(type: TypeId): Span | null {
         const types = this.headers.types();
-        const inside = this.contents(type, false);
+        const inside = this.contents(type);
         for (let position: uint32 = 0; position < inside.count(); position += 1) {
             const part = inside.at(position);
             if (!types.kind(part).same(kindNominal)) continue;
             const owner = types.nominalOwner(part);
-            if (this.headers.requiresFinish(owner)) return this.demand.layouts.definition(owner);
+            if (this.headers.requiresFinish(owner)) return this.demand.span(this.demand.bindings.nameNode(owner));
         }
         return null;
     }
@@ -329,7 +382,7 @@ export class BodyEvidence implements Evidence {
     hooks(type: TypeId): IdList<InstanceKey> {
         let methods = new IdList<InstanceKey>();
         if (!this.demand.layouts.releasesValue(type)) return move(methods);
-        const inside = this.contents(type, false);
+        const inside = this.contents(type);
         for (let position: uint32 = 0; position < inside.count(); position += 1) {
             const part = inside.at(position);
             const hook = this.demand.layouts.hook(this.headers, part);
@@ -342,7 +395,7 @@ export class BodyEvidence implements Evidence {
     sendable(type: TypeId): boolean { return this.demand.reliances.sendable(type); }
 
     reliances(type: TypeId): IdList<InstanceKey> {
-        const keys = reliedMethods(this.demand.bindings, this.headers, this.demand.layouts, type);
+        const keys = reliedMethods(this.demand.bindings, this.headers, this.demand.layouts, type, true);
         let methods = new IdList<InstanceKey>();
         for (let position: uint32 = 0; position < rowCount(keys); position += 1) {
             methods.append(this.demand.required(rowAt(keys, position)));

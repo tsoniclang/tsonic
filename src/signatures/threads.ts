@@ -1,4 +1,4 @@
-import { type borrow, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { routineMethod } from "../syntax/declaration-roles.js";
 import { Routine, Field } from "../syntax/declaration.js";
 import { chargeRelation } from "../diagnostics/dimensions.js";
@@ -6,9 +6,10 @@ import { kindApplication, kindCallable, kindFixedArray, kindGuard, kindInterface
     kindSelf, kindSequence, kindShared, kindStaticValue, kindTask, kindTypeConstructor, kindUnion,
     kindVariable, kindVoid, kindWeak, kindWildcard } from "../types/domains.js";
 import { sendable, shareable, type ThreadCapability } from "../names/standard.js";
-import { type DeclarationId } from "../names/declaration.js";
+import type { Declaration, DeclarationId } from "../names/declaration.js";
 import { type TypeId } from "../types/type-rows.js";
-import { type NodeId } from "../syntax/node.js";
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -18,13 +19,16 @@ import type { Types } from "../types/formation.js";
 import type { Annotations } from "./type-syntax.js";
 import { conventionRoot } from "./origins.js";
 
-export class ThreadUse implements ImplicitlyCopyable {
+// An accepted type argument that must be able to go to other threads. What its methods do is not known yet.
+export class ThreadClaim implements ImplicitlyCopyable {
     readonly site: Span;
-    readonly definition: NodeId;
+    readonly type: TypeId;
+    readonly capability: ThreadCapability;
 
-    constructor(site: Span, definition: NodeId) {
+    constructor(site: Span, type: TypeId, capability: ThreadCapability) {
         this.site = site;
-        this.definition = definition;
+        this.type = type;
+        this.capability = capability;
     }
 }
 
@@ -86,11 +90,22 @@ export class ThreadBounds {
         this.annotations = annotations;
     }
 
-    supports(type: TypeId, requirement: ThreadCapability, uses: mut<List<ThreadUse>>,
-        reports: mut<Reports>, site: Span): boolean {
+    supports(claim: ThreadClaim, reports: mut<Reports>): boolean {
+        let methods = new IdList<Declaration>();
+        return this.derive(claim, methods, reports);
+    }
+
+    // The definitions of the methods that an accepted claim relies on. An open type has no closed ones.
+    methods(claim: ThreadClaim, reports: mut<Reports>): IdList<Declaration> {
+        let methods = new IdList<Declaration>();
+        this.derive(claim, methods, reports);
+        return move(methods);
+    }
+
+    private derive(claim: ThreadClaim, methods: mut<IdList<Declaration>>, reports: mut<Reports>): boolean {
         let derivation = new Derivation();
-        const root = new Demand(new ReceiverId(0), type, requirement);
-        return derivation.derive(this, root, uses, reports, site);
+        const root = new Demand(new ReceiverId(0), claim.type, claim.capability);
+        return derivation.derive(this, root, methods, reports, claim.site);
     }
 }
 
@@ -117,7 +132,7 @@ class Derivation {
     }
 
     private project(this: mut<Derivation>, bounds: ThreadBounds, demand: Demand,
-        uses: mut<List<ThreadUse>>, reports: mut<Reports>, site: Span): boolean {
+        methods: mut<IdList<Declaration>>, reports: mut<Reports>, site: Span): boolean {
         const types: borrow<Types> = bounds.types;
         const syntax: borrow<Syntax> = bounds.syntax;
         const annotations: borrow<Annotations> = bounds.annotations;
@@ -134,7 +149,7 @@ class Derivation {
                 const data = syntax.production(field);
                 if (is<Routine>(data) && data.modifiers.role.same(routineMethod) && (demand.capability.send
                     || annotations.receiverAccess(syntax, field).read())) {
-                    appendRow(uses, new ThreadUse(site, field));
+                    methods.append(new Id<Declaration>(member));
                 }
                 if (!is<Field>(data)) continue;
                 const type = annotations.get(field);
@@ -172,8 +187,8 @@ class Derivation {
         return true;
     }
 
-    derive(this: mut<Derivation>, bounds: ThreadBounds, root: Demand, uses: mut<List<ThreadUse>>,
-        reports: mut<Reports>, site: Span): boolean {
+    derive(this: mut<Derivation>, bounds: ThreadBounds, root: Demand, methods: mut<IdList<Declaration>>, reports: mut<Reports>,
+        site: Span): boolean {
         const types: borrow<Types> = bounds.types;
         appendRow(this.classes, new Requirements(null));
         this.demand(root.receiver, root.type, root.capability);
@@ -185,7 +200,7 @@ class Derivation {
             const capability = demand.capability;
             const kind = types.kind(type);
             if (kind.same(kindNominal)) {
-                if (!this.project(bounds, demand, uses, reports, site)) return false;
+                if (!this.project(bounds, demand, methods, reports, site)) return false;
             } else if (kind.same(kindVariable)) {
                 if (!this.need(types, demand, reports, site)) return false;
             } else if (kind.same(kindUnion)) {

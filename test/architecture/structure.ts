@@ -17,8 +17,9 @@ const signatureOrder = [
     ["named-types", "requests"],
     ["ranges"],
     ["annotations"],
-    ["contracts", "completed"],
+    ["contracts"],
     ["applications"],
+    ["completed"],
 ].flatMap((group, level) => group.map(name => ["signatures/" + name + ".ts", level] as const));
 const signatureLevel = new Map(signatureOrder);
 
@@ -107,6 +108,7 @@ const choices = new Map([
     ["BodyForm", "core/function.ts"],
     ["StepForm", "flow/regions.ts"],
     ["Route", "flow/routes.ts"],
+    ["ResourceOperation", "typing/expressions.ts"],
 ]);
 
 function checkChoice(tree: ts.SourceFile, node: ts.NewExpression, labels: Set<string>): void {

@@ -19,6 +19,15 @@ function minusOne(bits: NumericBits, domain: NumericDomain): boolean {
     return bits.low === all && (width === 32 || bits.high === all);
 }
 
+// The least number of a signed domain has no positive counterpart.
+export function isMinimum(domain: NumericDomain, bits: NumericBits): boolean {
+    if (!signedInteger(domain)) return false;
+    const width = widthOf(domain);
+    const sign: uint32 = 0x8000_0000;
+    if (width > 32) return bits.low === 0 && bits.high === sign;
+    return bits.low === (sign >> (32 - width));
+}
+
 function calculationFails(operation: NumericOperation, left: NumericBits, right: NumericBits | null): boolean {
     let calculation = new Calculation();
     return calculation.calculate(operation.operator, operation.domain, operation.policy, left, right) === null;

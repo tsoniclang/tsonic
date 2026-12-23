@@ -17,7 +17,7 @@ import { Origin, roleClosing, roleReceiver, roleWritten } from "../../src/core/o
 import { ElementStep, FieldStep, type Operand, Place, type PlaceId, type Step, type Taken, TargetStep } from "../../src/core/place.js";
 import { ByFlag, type Continuation, Either, type Flag, type FlagChange, type LivePlace, Release, type ReleaseListId, type ReleaseStep, type ScopeExit } from "../../src/core/release.js";
 import { Run } from "../../src/core/run.js";
-import { errorSlot, Slot, type SlotId, SlotName } from "../../src/core/slot.js";
+import { localSlot, Slot, type SlotId, SlotName } from "../../src/core/slot.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../src/core/transfer.js";
 import type { Facts, OperationFacts, Verified } from "../../src/core/verified.js";
 import { Counter } from "../../src/diagnostics/counter.js";
@@ -266,7 +266,7 @@ class Answers implements Evidence, SourceIndex {
     reference(type: TypeId): boolean { return false; }
     inputCount(type: TypeId): uint32 { return 0; }
     input(type: TypeId, position: uint32): Input { throw new Error("The type is not a function"); }
-    parameter(body: BodyId, position: uint32): Span { return this.span(at(names + position)); }
+    parameter(body: BodyId | ExternalId, position: uint32): Span { return this.span(at(names + position)); }
     returns(target: Target, callee: TypeId | null): boolean { return true; }
     index(constant: ConstantId): uint32 | null { return constant.position; }
 
@@ -275,6 +275,8 @@ class Answers implements Evidence, SourceIndex {
         const member = rowAt(this.shape(type).fields, position);
         return new Field(origin, "f", member.type, member.content);
     }
+    singleUseRoot(): boolean { return false; }
+
     truth(constant: ConstantId): boolean | null { return constant.position === yes; }
     location(span: Span): Location { return new Location(span, this.unit, new Position(1, 1)); }
 }
@@ -348,7 +350,7 @@ export function loan(draft: mut<Draft>, type: uint32, scope: uint32, content: st
 export function error(draft: mut<Draft>, type: uint32, scope: uint32, named: boolean): void {
     let name: SlotName | null = null;
     if (named) name = draft.name();
-    draft.builder.rows.slots.add(new Slot(errorSlot, typeAt(type), ownedPassing, name, new Id<ScopeMark>(scope)));
+    draft.builder.rows.slots.add(new Slot(localSlot, typeAt(type), ownedPassing, name, new Id<ScopeMark>(scope)));
 }
 
 export function scope(draft: mut<Draft>): uint32 { return draft.builder.scope().position; }

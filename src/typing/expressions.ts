@@ -1,3 +1,4 @@
+import type { CoreDeclaration } from "../names/core.js";
 import type { Id } from "../base/id.js";
 import type { RegionId } from "../flow/regions.js";
 import type { DeclarationId } from "../names/declaration.js";
@@ -10,6 +11,32 @@ import type { LocalId } from "./locals.js";
 import type { Selected } from "./targets.js";
 
 export type ExpressionId = Id<TypedExpression>;
+
+// Read access lasts for the program. A known scalar also supplies a fact to subsequent checking.
+export class ModuleRead implements ImplicitlyCopyable {
+    readonly position: uint32;
+    readonly site: NodeId;
+    readonly value: Scalar | null;
+
+    constructor(position: uint32, site: NodeId, value: Scalar | null) {
+        this.position = position;
+        this.site = site;
+        this.value = value;
+    }
+}
+
+// The operand is checked in place and runs only as a private request.
+export class Required implements ImplicitlyCopyable {
+    readonly operation: CoreDeclaration;
+    readonly first: uint32;
+    readonly operand: ExpressionId;
+
+    constructor(operation: CoreDeclaration, first: uint32, operand: ExpressionId) {
+        this.operation = operation;
+        this.first = first;
+        this.operand = operand;
+    }
+}
 
 export class StaticRead implements ImplicitlyCopyable {
     readonly term: TypeId;
@@ -313,6 +340,58 @@ export class Choice implements ImplicitlyCopyable {
     }
 }
 
+class ResourceOperation implements ImplicitlyCopyable {
+    readonly label: string;
+
+    constructor(label: string) { this.label = label; }
+    same(other: ResourceOperation): boolean { return this.label === other.label; }
+}
+
+export type { ResourceOperation };
+
+export const createShared = new ResourceOperation("create Shared");
+export const createAtomic = new ResourceOperation("create Atomic");
+export const createMutex = new ResourceOperation("create Mutex");
+export const weakenShared = new ResourceOperation("weaken");
+export const upgradeWeak = new ResourceOperation("upgrade");
+export const loadAtomic = new ResourceOperation("load");
+export const storeAtomic = new ResourceOperation("store");
+export const lockMutex = new ResourceOperation("lock");
+
+// `type` is the resource, for example `Shared<Item>`. A receiver is the first input. `input` is the type of a given value.
+export class ResourceCall implements ImplicitlyCopyable {
+    readonly operation: ResourceOperation;
+    readonly type: TypeId;
+    readonly first: uint32;
+    readonly count: uint32;
+    readonly input: TypeId | null;
+
+    constructor(operation: ResourceOperation, type: TypeId, first: uint32, count: uint32, input: TypeId | null) {
+        this.operation = operation;
+        this.type = type;
+        this.first = first;
+        this.count = count;
+        this.input = input;
+    }
+}
+
+// The value inside of a `Shared` or of what a guard protects.
+export class Payload implements ImplicitlyCopyable {
+    readonly base: ExpressionId;
+    readonly rights: Rights;
+
+    constructor(base: ExpressionId, rights: Rights) {
+        this.base = base;
+        this.rights = rights;
+    }
+}
+
+export class Awaiting implements ImplicitlyCopyable {
+    readonly task: ExpressionId;
+
+    constructor(task: ExpressionId) { this.task = task; }
+}
+
 export class ErrorValue implements ImplicitlyCopyable {
     readonly text: ExpressionId;
 
@@ -323,9 +402,9 @@ export class Faulty implements ImplicitlyCopyable {
     constructor() {}
 }
 
-export type Meaning = Scalar | string | StaticRead | Read | Building | Projection | DefaultObject | Transfer
+export type Meaning = Scalar | string | StaticRead | Required | ModuleRead | Read | Building | Projection | DefaultObject | Transfer
     | Element | ArrayValue | FinFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Conversion | UnaryCalculation | Calculation
-    | Comparison | Negation | ShortCircuit | Choice | Tested | Present | View | ErrorValue | Faulty;
+    | Comparison | Negation | ShortCircuit | Choice | Tested | Present | View | Payload | ResourceCall | Awaiting | ErrorValue | Faulty;
 
 export class TypedExpression implements ImplicitlyCopyable {
     readonly node: NodeId;

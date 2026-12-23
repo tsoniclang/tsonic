@@ -29,7 +29,9 @@ export function checkPrerequisites(client, check, accepted) {
             export function run(row: Row): int32 { return row[3]; }
         ` }));
         assert.equal(client().instanceCount(program), 1);
-        assert.equal(client().constantCount(program), 1);
+        // The published module value and the index operand. No private body operands.
+        assert.equal(client().moduleConstantCount(program), 1);
+        assert.equal(client().constantCount(program), 2);
     });
 
     test("wrong domains and failed initializers are reported at the dependency that failed", () => {

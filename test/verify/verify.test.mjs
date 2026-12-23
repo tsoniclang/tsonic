@@ -393,7 +393,7 @@ test("a result that a finalizer replaces or abandons is released once", () => {
     assert.deepEqual(both.finds, []);
     const lists = plain(both.answer, both.body), [, write, end] = second.row.finalizer[0].body;
     assert.deepEqual(lists.previous(write.id), []);
-    assert.deepEqual(lists.exit(second.mark, end.id, "left"), [{ flag: null, plain: false, place: [0] }]);
+    assert.deepEqual(lists.exit(second.mark, end.id, "left"), [{ flag: 0, plain: false, place: [0] }]);
     compare(both.body, {}, "replaced");
 });
 
