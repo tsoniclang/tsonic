@@ -10,17 +10,18 @@ State: proposed, with the review of Codex (A-386, A-387). Nothing in this file i
 
 | Source | Item | The source during the loop |
 | --- | --- | --- |
-| a class that implements `Indexed<T>`, and `FixedArray<T, N>` | a loan of the element, for reading | lent for reading. It cannot be changed, moved or lent for change. |
+| an array `T[N]`, a list `T[]`, a `Slice<T>`, and a class that implements `Indexed<T>` | a loan of the element, for reading | lent for reading. It cannot be changed, moved or lent for change. |
 | `Sequence<T>` | an owned value | belongs to the loop |
+| `Map`, `Set`, `string` | [part 18](18-text-and-maps.md) | lent for reading |
 
     interface Indexed<T> {
         count(): uint32;
         at(position: uint32): borrow<T, this>;
     }
 
-- `Indexed` is in `tsonic/collections`. A class takes part by `implements`, never by having the methods. `FixedArray` implements it. An interface value and a bound `T extends Indexed<U>` work as well.
+- A class takes part by `implements`, never by having the methods. Arrays, lists and slices implement it. An interface value and a bound `T extends Indexed<U>` work as well.
 - The source is evaluated once, and `count()` is called once before the first item. The result is the loop with an index that one would write by hand: no copy, no iterator, no closure.
-- `at` stays an ordinary call that can fail. The number from `count()` says how often the loop asks, and not that every place exists: a list of a library can become shorter during the loop, because others hold it too. Then `at` fails, and nothing invalid is read. Only `FixedArray` needs no check.
+- `at` stays an ordinary call that can fail. The number from `count()` says how often the loop asks, and not that every place exists: a list of a library can become shorter during the loop, because others hold it too. Then `at` fails, and nothing invalid is read. Arrays, lists and slices of the language need no check, because they cannot change during the loop.
 - After type arguments are put in, a type must have exactly one `Indexed<T>`. Two are an error at the source.
 - The loan of the source lasts until the loop is left on every way, also if `item` is not used. If the source is a temporary, it lives as long, and no item can leave the loop.
 - A sequence that has a name is moved: `of move(numbers)`. The result of a call needs nothing. There is no new rule of ownership.
@@ -48,7 +49,7 @@ State: proposed, with the review of Codex (A-386, A-387). Nothing in this file i
 
     for await (const row of rows(3)) print(row);
 
-- `AsyncSequence<T>` is in `tsonic/resources`. It has one owner, can be closed and cannot be copied.
+- `AsyncSequence<T>` has one owner, can be closed and cannot be copied.
 - Nothing runs before the first item is asked for. Inputs are owned.
 - `for await` takes only an `AsyncSequence`, and only in an async function. For a `Sequence` the message names the plain loop.
 - One item is asked for at a time. The next one is not prepared early.
@@ -91,22 +92,22 @@ And: 100,000 items that are ready at once need no growing stack and no growing m
 
 ## 6. Unknown values
 
-`Unknown` in `tsonic/core` stands for a value of a library whose type the library does not say: `any` and `unknown` in npm, `object` in .NET.
+`Unknown` stands for a value of a library whose type the library does not say: `any` and `unknown` in npm, `object` in .NET.
 
     const value = settings.get("title");        // Unknown
-    const title = asString(value);              // string | null
+    const title = value.asString();             // string | null
 
-| Function | Result |
+| Method | Result |
 | --- | --- |
-| `asString(v)`, `asBoolean(v)` | the value, or `null` if it is something else |
-| `asNumber<N>(v)` | the value as the number type `N` if it fits exactly, or `null` |
-| `isAbsent(v)` | whether it is no value |
-| `unknown(x)` | an `Unknown` from a text, a truth value, a number, `null` or a handle |
+| `v.asString()`, `v.asBoolean()` | the value, or `null` if it is something else |
+| `v.asNumber<N>()` | the value as the number type `N` if it fits exactly, or `null` |
+| `v.isAbsent()` | whether it is no value |
+| `Unknown.from(x)` | an `Unknown` from a text, a truth value, a number, `null` or a handle |
 
-- It can be held, copied and passed to a library. It has no fields, no methods and no operators. `===`, `is` and a type argument do not show what is inside. Only the functions of the table do.
+- It can be held, copied and passed to a library. It has no fields and no operators. `===`, `is` and a type argument do not show what is inside. Only the methods of the table do.
 - It is a type of its own: an `Unknown` that contains no value is present, and `Unknown | null` has two different empty states. In `Unknown | string` a text inside of the `Unknown` is not the `string`. A backend keeps them apart.
 - `asNumber` does not convert. A text `"3"` is no number. `-0`, infinity and NaN fit only `float32` and `float64`, and a number that would lose digits gives `null`.
-- Nothing becomes `Unknown` without `unknown(x)`. An object of a class of the program cannot, because the library could keep and change it.
+- Nothing becomes `Unknown` without `Unknown.from(x)`. An object of a class of the program cannot, because the library could keep and change it.
 - It contains no loan and no duty. It is never `Sendable` or `Shareable`, also inside other types. A handle can become an `Unknown` only if its class allows any thread; otherwise the library could take it to another one. It cannot be a constant.
 - The checks ask only for the kinds of the table. There is no question for a class or for a field.
 - A program that uses no such library contains nothing of this.

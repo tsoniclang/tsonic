@@ -20,7 +20,7 @@ How an import finds its module, and how one program has different files for diff
 
 ## 2. Principles
 
-1. **The compiler gives no meaning to a library name.** It does not split it, compare its beginning or know one of them. Only the modules of the language itself (`names/standard`) are known by name.
+1. **The compiler gives no meaning to a library name.** It does not split it, compare its beginning or know one of them. The language itself has no module.
 2. **The checker knows one kind of input:** Tsonic source with rules for its external declarations. It cannot see whether a module is a file or was described.
 3. **A library adapts to Tsonic.** What has no form in Tsonic is left out of a description, with a reason. The language gets no feature for a library.
 4. **A target finds and describes. It does not check, and it does not change a rule.**
@@ -70,7 +70,7 @@ All languages share one folder. The files of a target stand beside the files tha
 | `files` | `{path}.{target}` | where the file of a target for a module is. Another choice is `{target}/{path}`: `src/cil/text/markdown.ts`. |
 | `native` | `{path}` | where a native file is. Another choice is `{target}/{path}`. |
 | `output` | `out/{target}` | where a build writes |
-| `prelude` | `true` | whether the names of the language can be used without an import (section 6) |
+| `ambient` | none | library modules whose names need no import ([part 16](16-our-libraries.md), section 3) |
 
     {
         "main": "src/main.ts",
@@ -131,7 +131,7 @@ There is no fifth case, and no list of replacements in a configuration file.
 | --- | --- |
 | N1 | A path starts with `./` or `../`. `./a/b.ts`, `./a/b.js` and `./a/b` mean the same module, the file `b.ts` in `a`. An ending `.ts` or `.js` is taken off, and anything else belongs to the name. A path to a folder is LINK01; no `index.ts` is looked for. The output always has the form that its platform needs. `.ts` is the form in our own code. |
 | N2 | A path stays inside its package. |
-| N3 | A module of the language is found by `names/standard` and is never asked for. |
+| N3 | The language has no module and is never imported. Its names are always there (section 6). |
 | N4 | Every other text is a library name, also `a/b` without `./`. It can have any form on every target, for example `x/y`, `@x/y` or `x:y`, because an installed library can have a name of any form (section 6). What no library has is passed on unchanged. A target accepts every form that is natural on its platform and decides alone what it means: `"fs"` and `"@scope/name/part"` on JavaScript, `"System.IO"` on .NET, `"std.os.path"` on Mojo, `"std::fs"` on Rust. No form is prescribed or forbidden by the compiler. |
 | N5 | `import { a }`, `import { a as b }`, `import type`, `export { a } from` and `import * as n` work for paths and for library names. |
 | N6 | `import * as n` makes `n` a name for a module, not a value. It can stand only before a point: `n.read()`, `n.File`. It has no type and cannot be passed on (BODY05). It costs nothing when the program runs. |
@@ -143,7 +143,7 @@ The answer depends on (package that asks, name, target). It is asked for once an
 
 | Step | The import | Goes to | Same for all targets |
 | --- | --- | --- | --- |
-| 1 | starts with `./` or `../`, or is a module of the language | the package itself, or the language | yes |
+| 1 | starts with `./` or `../` | the package itself | yes |
 | 2 | is covered by the name of an installed Tsonic package | that package | yes |
 | 3 | anything else | the target | no |
 
@@ -159,22 +159,32 @@ This is the common mechanism, and it is in the compiler. No target has to know a
 
 - A name that ends with `:` covers everything that begins with it. Another name covers itself and what begins with it and `/`. This is the only thing that the compiler reads in a name, and it is the same for every library. An ending such as `.ts` is not taken off.
 - `node:` alone, an empty part, `.` and `..` in a name are LINK07.
-- A name that begins like a path is refused, and so is `tsonic` with everything below it: it belongs to the language. An unknown name below `tsonic/` is LINK07 and is not passed on.
+- A name that begins like a path is refused. `tsonic`, and everything that begins with `tsonic/` or `tsonic:`, cannot be the name of a library, so none can look like a part of the language. An import of it is LINK07 and is not passed on.
 - **Two owners.** For each package its own direct libraries count. If two of them cover the same name, that is LINK02 before the check, for example `acme` and `acme/db`, or `node:` and `node:fs`. There is no choice of the longer one. Two packages of one program can use different libraries or versions for the same name.
 - **After the owner is found, it stays.** If it does not have the module, is not made for the target or lacks the export, that is the error. The target is not asked then.
 - The rule is the same for all targets. The answer can differ, because the installed libraries differ. A library with the name `node:` is also taken on JavaScript, if somebody installs one there.
 
-**What `tsonic/` contains.** A thing is in it only if the compiler has a rule for it, so that it cannot be written as a library. It is part of the compiler and is never installed.
+**The language.** These names can be used in every file of every package on every target, without an import:
 
-| Module | Contents today | New |
+| Group | Names | New |
 | --- | --- | --- |
-| `tsonic/core` | the numbers; `mut`, `borrow`, `owned`, `origins`, `typefn`; `move`, `copy`, `is`, `checked`, `comptime`, `operators`, `unsafe`; `@reference`, `@drop`, `@finish`; `Movable`, `Copyable`, `ImplicitlyCopyable`, `Sendable`, `Shareable` | `Unknown` and its checks |
-| `tsonic/collections` | `FixedArray`, `Fin` | `Indexed`, for `for…of` |
-| `tsonic/resources` | `Error`, `Shared`, `Weak`, `Atomic`, `Mutex`, `Task`, `Sequence` | `AsyncSequence` |
+| numbers | `int8` to `int64`, `uint8` to `uint64`, `float32`, `float64` | |
+| ownership | `mut`, `borrow`, `owned`, `origins`, `move`, `copy` | |
+| other words | `is`, `checked`, `comptime`, `operators`, `unsafe`, `typefn` | |
+| for classes | `@reference`, `@drop`, `@finish` | |
+| abilities | `Movable`, `Copyable`, `ImplicitlyCopyable`, `Sendable`, `Shareable` | |
+| errors, async | `Error`, `Task`, `Sequence` | `AsyncSequence` |
+| sharing, threads | `Shared`, `Weak`, `Atomic`, `Mutex` | |
+| arrays | `Index<N>`, until now `Fin<N>` | `Slice`, `Indexed` |
+| text | | `Position` |
+| maps | | `Map`, `Set` |
+| libraries | | `Unknown` |
 
-Whatever a feature of the language needs is in `tsonic/`. Everything else is a library, also lists, maps and functions for text.
-
-**Without an import.** All names of the three modules can be used in every file without an import, not only those of `tsonic/core` as today. They have the lowest rank: a name that the file declares or imports itself comes first, so a class of the program can be called `Task`. `"prelude": false` in `tsonic.json` turns this off for the package, and then the names are imported from the three modules. Both ways lead to the same declarations. The syntax itself, such as `for…of`, `async` and `throw`, never needs an import, also when this is off. Names of an installed library are never there without an import. The switch belongs to the package: a program can have it on while a library that it uses has it off, and the other way round. Today there is one switch for the whole project. The cases that expect `FixedArray` and `Fin` to be unknown without an import stay for the switch turned off, and new ones show that they are known with it on.
+- **What belongs here:** what a feature of the language needs, and the basic types that must have the full speed of the platform. Nothing else. `Map` and `Set` are here for the second reason.
+- **There is no module for them.** `tsonic/core`, `tsonic/collections` and `tsonic/resources` are removed, and so is the option `prelude`. **Reason:** nobody should have to import a part of the language, and a second way to the same names has no use.
+- They have a low rank: a name that the file declares or imports comes first, so a class of a program can be called `Task`. A file that needs both gives the one of the language another name with `type` in a second file.
+- Syntax such as `for…of`, `async` and `int32[3]` leads to the declarations of the language directly, also in a file that has its own `Task`.
+- `FixedArray` is removed ([part 17](17-arrays.md)).
 
 An import without an owner is LINK07 with the reason, for example "no installed library has `node:fs`, and .NET does not know it".
 
@@ -182,7 +192,7 @@ An import without an owner is LINK07 with the reason, for example "no installed 
 
 **Where Tsonic packages come from.** From the package manager of the platform that is built for: npm for JavaScript, NuGet for .NET, the channel of pixi for Mojo, a crate for Rust. A package that is written in Tsonic alone contains the same sources everywhere. One for a single target is only in the package manager of that platform. The target gives the resolved dependencies of a package: for each one the place, the version, the content and, if there is one, its `tsonic.json`. Only these files are read, and no folder is searched. The name for an import is the `name` in `tsonic.json` and not the name of the installed package or its folder. Its version stands in the file of the platform, like that of every other library. There is no registry of our own.
 
-**No library is special.** Those that we write follow the same rules, have no other rights and are not part of a compiler or a target ([part 16](16-standard-library.md)). Nothing is installed without a line in the project file of the platform.
+**No library is special.** Those that we write follow the same rules and have no other rights. A target can have modules of its own, as `js:globals` on JavaScript, and an installed library with that name comes first ([part 16](16-our-libraries.md)). Nothing is installed without a line in the project file of the platform.
 
 ## 7. Collecting
 
@@ -263,7 +273,7 @@ For .NET the `.csproj` in the root is a library with the C# files and the packag
 
 `ExternalSite` and every key of an external declaration contain the package. Today they contain only the module, and two packages with a module of the same name get each other's functions.
 
-**tsonic/command**, new. The command line of every backend, written in Tsonic. It reads files through the libraries of part 16 and nothing else, so it can be compiled for every platform. Nothing in `src` imports it.
+**tsonic/command**, new. The command line of every backend, written in Tsonic. It uses `node:fs`, `node:path` and `node:process` and nothing else, so it can be compiled for every platform. Nothing in `src` imports it.
 
 | File | Owns |
 | --- | --- |
@@ -297,17 +307,17 @@ What stays in a backend: its options, reading its libraries, the runtime, what i
 
 **Decided on 2026-12-23:** no target needs Node or npm except JavaScript, and the compiler exists as a native program on the other platforms; each version of the compiler builds only for its own target and is called `tsonic-<target>`; `tsonic` on npm only passes a command on; files of a target beside each other is the default and can be changed; a build has two compiles, and Tsonic does only the first.
 
-Also decided on 2026-12-23: the settings are in `tsonic.json`; Tsonic packages come from the package manager of each platform; an npm package can be imported directly, and what it does while it is loaded is outside the promises of the language ([part 14](14-descriptions.md), section 12); our own library is named `std`, and `tsonic/…` is only for the language, whose names need no import unless a package turns that off; a closed type for unknown values ([part 15](15-iteration-and-async.md), section 6).
+Also decided on 2026-12-23: the settings are in `tsonic.json`; Tsonic packages come from the package manager of each platform; an npm package can be imported directly, and what it does while it is loaded is outside the promises of the language ([part 14](14-descriptions.md), section 12); the names of the language are always there and have no module; there is no standard library, only `node:` and `js:` as ordinary libraries; a project can make any module ambient; a closed type for unknown values ([part 15](15-iteration-and-async.md), section 6).
 
 A target accepts every form of name that is natural on its platform (N4), so `"fs"` on JavaScript is Node's own module.
 
 Also decided on 2026-12-23: the three steps of section 6 are the common mechanism, and every target accepts names such as `x:y` beside its own forms; no library mixes languages of several platforms; our libraries are ordinary ones that anybody can replace; `./a/b` without an ending.
 
-**To decide:** whether applications keep files for one target (P6, as proposed), and the repositories for our libraries ([part 16](16-standard-library.md), section 6).
+Applications can have files for one target, libraries cannot (P6).
 
 ## 11. Changes to the specification
 
-- LANGUAGE, prelude: all three modules of the language, not only `tsonic/core`.
+- LANGUAGE, prelude and compiler vocabulary: always there, no module, no option; ambient modules; the new names.
 - LANGUAGE, project and names, 2 and 3: both endings, library names, `import * as`, the collecting stage. The sentence "no host-loader fallback or filesystem search" stays.
 - Handbook: modules, external functions, targets, restrictions.
 
@@ -317,9 +327,10 @@ Each step ends with its tests and stays inside the one PR of each repository.
 
 1. The platform modules of the frontend in one list. The first generation of the compiler keeps its input.
 2. Imports, `tsonic.json`, files of a target, ids, collecting, the one contract. All on invented libraries and an invented target.
-3. The text of an error, the corrections for generic code, handles, copies, closed type arguments, `Unknown`, and the reader for npm with real calls of Node.
-4. `for…of` and the step of a sequence, the first part of our libraries, and with them the command line in Tsonic.
-5. Functions as inputs of a library, async methods and arrows, async generators, asynchronous functions of a library.
-6. The rest of our libraries, Tsumo, the compiler built by itself, documentation, website, preparation of the release.
+3. The names of the language without modules, `int32[3]` instead of `FixedArray`, `Index`, `error.message`, the corrections for generic code.
+4. Lists, `for…of` and the step of a sequence, slices for reading, text, maps and sets.
+5. Handles, copies, closed type arguments, `Unknown`, the reader for npm with real calls of Node, `js:globals`, ambient modules, and with these the command line in Tsonic.
+6. Slices that can change, `split`, functions as inputs of a library, async methods and arrows, async generators, asynchronous functions of a library.
+7. Tsumo, the compiler built by itself, documentation, website, preparation of the release.
 
-**First build.** There is no circle: the compiler that is released builds the frontend and the backend without the command line. These build our libraries and the command line. The result builds everything again, and the last two results must be equal.
+**First build.** There is no circle: the compiler that is released builds the frontend and the backend without the command line. These build the command line. The result builds everything again, and the last two results must be equal.

@@ -24,11 +24,12 @@ State: the three forms were agreed on 2026-12-23. The rest is proposed, with the
 - `new uint8[4096]()` needs an element that has a start: numbers, `boolean`, a type with `null`, and arrays of these. Other elements are given one by one. The name before the bracket is a type.
 - `N` in `int32[N]` can be a static parameter.
 - `const` covers the contents, so a list that changes is a `let`.
-- `FixedArray` is removed. There is no second way to write it.
+- `FixedArray` is removed. There is no second way to write it. **Reason:** the size in brackets is short, known from C, and TypeScript's parser accepts it.
+- `Fin<N>` is now called `Index<N>`, because that says what it is.
 
 ## 2. Rules
 
-**Index.** Every index is checked, at compile time where it is known. A `Fin<N>` needs no check for `T[N]` with the same `N`. For a list or a slice it says nothing. The elements of `for…of` need no check, because the source cannot change during the loop.
+**Index.** Every index is checked, at compile time where it is known. An `Index<N>` needs no check for `T[N]` with the same `N`. For a list or a slice it says nothing. The elements of `for…of` need no check, because the source cannot change during the loop.
 
 **`Slice<T>` stands for the elements themselves**, not for an object that points to them. So the access of the language works without a new rule:
 
