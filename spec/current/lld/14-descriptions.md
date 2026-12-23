@@ -269,7 +269,28 @@ These are general features. None of them mentions a platform.
 4. `starts` and `closes` are fixed together with the design of async methods and async generators.
 5. Mojo gives bounds and conditions as text. The reader has to parse this text completely and leaves out what it does not know.
 
-**To measure before this is agreed:** the time to describe and check a program that uses `System.IO`, `System.Net.Http` and `System.Text.Json`; and how much of ten common npm packages can be described.
+**Measured** (2026-12-23, prototypes outside the repository):
+
+Size of an answer for .NET, for a program that uses files, `HttpClient` and `System.Text.Json`, with 53 spelled names:
+
+| Description | Types | Members | Text |
+| --- | --- | --- | --- |
+| everything that can be reached | 299 | 5146 | 336 KB |
+| only members that are spelled | 61 | 224 | 18 KB |
+
+Finding them took less than 0.1 s. The time of the check itself is not measured, because `declare class` does not exist yet.
+
+Functions and methods in the types of ten npm packages whose inputs and result have a form:
+
+| Package | Share | Package | Share |
+| --- | --- | --- | --- |
+| semver | 100% | uuid | 62% |
+| date-fns | 98% | pino | 50% |
+| markdown-it | 89% | yaml | 33% |
+| commander | 86% | zod | 28% |
+| chokidar | 72% | express | 13% |
+
+Together 5794 of 9835. This is an upper bound: the survey looks at the types of inputs and results, but not into the fields of an object that is passed. The reasons for the others are, in this order: `any` or `unknown`, function types with overloads, intersections, computed types, objects with any keys. Libraries whose interface is made of computed types, such as zod, cannot be used directly. A native file with a small interface can use them.
 
 ## 12. Changes to the specification
 
