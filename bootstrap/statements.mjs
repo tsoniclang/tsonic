@@ -96,21 +96,23 @@ function declarationAt(text, start) {
         const [, name, type] = /^(\w+)\s*:\s*([^]*)$/.exec(input);
         return { name, type };
     });
-    return { name: declaration[1], inputs, result: declaration[0].slice(end + 1).replace(/^\s*:\s*/, "").slice(0, -1) };
+    const parameters = split((generic[1] ?? "<>").slice(1, -1)).map(written => /^\w+/.exec(written)[0]);
+    return { name: declaration[1], parameters, inputs, result: declaration[0].slice(end + 1).replace(/^\s*:\s*/, "").slice(0, -1) };
 }
 
 // The loan of an input is a part of the result if the result names it, or if it names no origin and this is the only input.
-function escapes(result, name, alone) {
+// A function and a value of a type parameter can hold a loan, too.
+function escapes({ result, parameters }, name, alone) {
     const loan = /\b(?:borrow|mut|origins)<[^]*>/.exec(result);
-    if (loan === null) return "no";
+    if (loan === null) return alone && (result.includes("=>") || parameters.some(type => new RegExp("\\b" + type + "\\b").test(result))) ? "result" : "no";
     const [, ...origins] = split(loan[0].slice(loan[0].indexOf("<") + 1, -1));
     return origins.includes(name) || (origins.length === 0 && alone) ? "result" : "no";
 }
 
-function inputFacts({ name, type }, row, { mayFail, result, alone }) {
+function inputFacts({ name, type }, row, { mayFail, declared, alone }) {
     const { normal = "None", failure = "None", retained = false, callback = "Never", condition: required = "None", obligation = null } = row;
     const words = { None: "none", Contents: "contents", Replace: "replace" };
-    const facts = { escapes: escapes(result, name, alone) };
+    const facts = { escapes: escapes(declared, name, alone) };
     if (type.startsWith("mut<") || normal !== "None" || failure !== "None") facts.writes = [words[normal], words[failure]];
     if (type.startsWith("owned<") || retained) facts.keeps = retained;
     if (type.includes("=>") || callback !== "Never") {
@@ -123,16 +125,17 @@ function inputFacts({ name, type }, row, { mayFail, result, alone }) {
 
 // What the seed compiler knows by the place of a declaration, as named functions with facts. The ids begin with `prefix`.
 export function namedOf(prefix, text, operations) {
-    const found = operations.map(row => ({ row, ...declarationAt(text, row.start) }));
-    return found.map(({ row, name, inputs, result }) => {
-        const several = found.filter(other => other.name === name).length > 1;
+    const found = operations.map(row => ({ row, declared: declarationAt(text, row.start) }));
+    return found.map(({ row, declared }) => {
+        const { name, inputs } = declared;
+        const several = found.filter(other => other.declared.name === name).length > 1;
         const written = several ? name + "(" + inputs.map(({ type }) => type).join(",") + ")" : name;
         const { mayFail = false, independent = false, reentrant = false, obligation = null, parameters } = row;
         return {
             id: prefix + written, name: written,
             facts: {
                 fails: mayFail, reenters: reentrant, thread: independent ? "any" : "program", requires: obligation === null ? "nothing" : { text: obligation },
-                inputs: inputs.map((input, i) => inputFacts(input, parameters[i] ?? {}, { mayFail, result, alone: inputs.length === 1 })),
+                inputs: inputs.map((input, i) => inputFacts(input, parameters[i] ?? {}, { mayFail, declared, alone: inputs.length === 1 })),
             },
         };
     });

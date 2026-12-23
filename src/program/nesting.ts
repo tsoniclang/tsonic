@@ -4,95 +4,20 @@ import type { Block } from "../core/block.js";
 import type { BodyRows } from "../core/body.js";
 import { Call } from "../core/call.js";
 import { Await, Choose, Loop, Protect, Scope, Yield } from "../core/control.js";
-import type { ScopeId } from "../core/marks.js";
-import type { Operation, OperationId, OperationRow } from "../core/operation.js";
-import { ElementStep, type PlaceId } from "../core/place.js";
-import { type Continuation, type LivePlace, Release, type ReleaseList, type ReleaseStep } from "../core/release.js";
-import { type Slot, type SlotId, SlotUse, temporarySlot } from "../core/slot.js";
-import { Borrow, Pin, Unpin, Write } from "../core/transfer.js";
-import type { Facts, Verified } from "../core/verified.js";
-import { type borrow, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
-import { appendRow, createList, popRow, rowCount, type List } from "../platform/list.js";
-import { mutablePassing } from "../types/type-rows.js";
 import { Inputs, resultOf } from "../core/inputs.js";
-
-// One number for each slot of a body.
-class SlotNumbers {
-    private values: Uint32Vector;
-
-    constructor(count: uint32) {
-        this.values = new Uint32Vector(count);
-        for (let position: uint32 = 0; position < count; position += 1) this.values.append(0);
-    }
-
-    at(slot: SlotId): uint32 { return this.values.at(slot.position); }
-    set(this: mut<SlotNumbers>, slot: SlotId, value: uint32): void { this.values.replace(slot.position, value); }
-    add(this: mut<SlotNumbers>, slot: SlotId): void {
-        const value = this.at(slot) + 1;
-        this.set(slot, value);
-    }
-}
-
-// How often each slot is written and read, and which slots something outside the operations refers to.
-class SlotAccess {
-    writes: SlotNumbers;
-    reads: SlotNumbers;
-    // A release, a suspension or a finalizer needs the slot.
-    kept: SlotNumbers;
-    // Someone else can hold a loan that changes it.
-    lent: SlotNumbers;
-
-    constructor(count: uint32) {
-        this.writes = new SlotNumbers(count);
-        this.reads = new SlotNumbers(count);
-        this.kept = new SlotNumbers(count);
-        this.lent = new SlotNumbers(count);
-    }
-
-    private keep(this: mut<SlotAccess>, body: BodyRows, place: PlaceId): void {
-        const row = body.places.at(place);
-        const root = row.root;
-        if (is<Id<Slot>>(root)) this.kept.set(root, 1);
-        for (let position: uint32 = 0; position < row.steps.count; position += 1) {
-            const step = body.steps.at(body.pool.at(row.steps, position));
-            if (!is<ElementStep>(step)) continue;
-            const index = step.index;
-            if (is<Id<Slot>>(index)) this.kept.set(index, 1);
-        }
-    }
-
-    operations(this: mut<SlotAccess>, body: BodyRows): void {
-        let inputs = new Inputs();
-        for (let row: uint32 = 0; row < body.operations.count(); row += 1) {
-            const operation = body.operations.at(new Id<OperationRow>(row)).operation;
-            inputs.read(body, operation);
-            for (let position: uint32 = 0; position < inputs.count(); position += 1) this.reads.add(inputs.at(position).slot);
-            const result = resultOf(operation);
-            if (result !== null) this.writes.add(result);
-            if (is<Write>(operation)) {
-                const place = body.places.at(operation.place);
-                const root = place.root;
-                if (is<Id<Slot>>(root) && place.steps.count === 0) this.writes.add(root);
-            } else if (is<Borrow>(operation) && operation.access.same(mutablePassing)) {
-                const root = body.places.at(operation.place).root;
-                if (is<Id<Slot>>(root)) this.lent.set(root, 1);
-            }
-        }
-    }
-
-    facts(this: mut<SlotAccess>, body: BodyRows, facts: Facts): void {
-        for (let row: uint32 = 0; row < facts.releases.count(); row += 1) {
-            const step = facts.releases.at(new Id<ReleaseStep>(row));
-            if (!is<Release>(step) || step.plain) continue;
-            this.keep(body, step.place);
-        }
-        for (let row: uint32 = 0; row < facts.live.count(); row += 1) this.keep(body, facts.live.at(new Id<LivePlace>(row)).place);
-        for (let row: uint32 = 0; row < facts.continuations.count(); row += 1) {
-            const value = facts.continuations.at(new Id<Continuation>(row)).value;
-            if (value !== null) this.kept.set(value, 1);
-        }
-    }
-}
+import type { ScopeId } from "../core/marks.js";
+import type { Operation, OperationId } from "../core/operation.js";
+import { Release, type ReleaseList } from "../core/release.js";
+import { type Slot, type SlotId, SlotUse, temporarySlot } from "../core/slot.js";
+import { Pin, Unpin, Write } from "../core/transfer.js";
+import type { Facts, Verified } from "../core/verified.js";
+import { type borrow, is, move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { appendRow, createList, popRow, rowCount, type List } from "../platform/list.js";
+import { LateReads } from "./late-reads.js";
+import type { Program } from "./program.js";
+import { Moment, type ReadRule } from "./read-rule.js";
+import { lentSlots, SlotAccess, SlotNumbers } from "./slot-access.js";
+import type { TypeContents } from "./type-contents.js";
 
 class Cursor implements ImplicitlyCopyable {
     readonly block: Block;
@@ -172,6 +97,8 @@ function quiet(facts: Facts, working: Uint32Vector, scope: ScopeId): boolean {
 // Counts operations in execution order. An operation with blocks counts once before them and once after them.
 class NestingWalk {
     private access: SlotAccess;
+    private readonly lent: Uint32Vector;
+    private rule: mut<ReadRule, rule>;
     private readonly working: Uint32Vector;
     private inputs: Inputs;
     private time: uint32;
@@ -185,10 +112,12 @@ class NestingWalk {
     private last: SlotId | null;
     private nested: mut<SlotNumbers, output>;
 
-    constructor(code: Verified, output: mut<SlotNumbers>) {
+    constructor(code: Verified, rule: mut<ReadRule>, output: mut<SlotNumbers>) {
         this.working = working(code.facts);
         const count = code.body.rows.slots.count();
         this.access = new SlotAccess(count);
+        this.lent = lentSlots(code.body.rows);
+        this.rule = rule;
         this.access.operations(code.body.rows);
         this.access.facts(code.body.rows, code.facts);
         this.inputs = new Inputs();
@@ -203,7 +132,7 @@ class NestingWalk {
 
     private lastChange(slot: SlotId): uint32 {
         const written = this.changed.at(slot);
-        return this.access.lent.at(slot) !== 0 && this.outside > written ? this.outside : written;
+        return this.lent.at(slot.position) !== 0 && this.outside > written ? this.outside : written;
     }
 
     private candidate(body: BodyRows, slot: SlotId): boolean {
@@ -212,7 +141,7 @@ class NestingWalk {
     }
 
     // Nests as many of the last inputs as possible. The result is the time at which the expression of the operation starts.
-    private nest(this: mut<NestingWalk>, body: BodyRows, begin: uint32): uint32 {
+    private nest(this: mut<NestingWalk>, body: BodyRows, begin: uint32, use: Moment): uint32 {
         const count = this.inputs.count();
         // The last change of an input that the operation reads by itself, for the inputs before each position.
         let limits = new Uint32Vector(count);
@@ -229,7 +158,9 @@ class NestingWalk {
             const slot = this.inputs.at(position - 1).slot;
             if (!this.candidate(body, slot)) continue;
             if (this.ends.at(slot) !== start || this.starts.at(slot) <= limits.at(position - 1)) return start;
+            if (!this.rule.settled(body, slot, use)) return start;
             this.nested.set(slot, 1);
+            this.rule.nest(slot);
             start = this.starts.at(slot);
         }
         return start;
@@ -260,13 +191,14 @@ class NestingWalk {
     }
 
     // The temporary that a branch ends with goes on, and so does the one of the last operation.
-    private close(this: mut<NestingWalk>, facts: Facts, visit: EndScope, value: SlotId | null): SlotId | null {
+    private close(this: mut<NestingWalk>, code: Verified, visit: EndScope, value: SlotId | null): SlotId | null {
         const slot = this.last;
         const end = this.time;
         this.time += 1;
-        if (!quiet(facts, this.working, visit.scope)) return null;
+        if (!quiet(code.facts, this.working, visit.scope)) return null;
         if (slot !== null && this.ends.at(slot) === end) {
             const start = this.starts.at(slot);
+            this.rule.leave(code.body.rows, slot, visit.scope);
             this.write(slot, start === visit.start + 1 ? visit.start : start);
         }
         return visit.whole ? value : null;
@@ -309,13 +241,16 @@ class NestingWalk {
         if (next < cursor.block.count) appendRow<Visit>(stack, new Cursor(cursor.block, next, cursor.begin));
         if (is<Pin>(operation) || is<Unpin>(operation)) return null;
         this.inputs.read(rows, operation);
-        const start = this.nest(rows, cursor.begin);
+        const moment = new Moment(operation, this.time, code.facts.operations.at(id).previous !== null);
+        const start = this.nest(rows, cursor.begin, moment);
         this.effect(code, id, operation);
+        this.rule.run(rows, moment);
         this.time += 1;
         const whole = start === cursor.begin;
         this.schedule(stack, operation, start, whole && next === cursor.block.count);
         const filled = this.result(rows, operation);
         const result = filled !== null && code.facts.operations.at(id).previous === null ? filled : resultOf(operation);
+        if (result !== null) this.rule.fill(rows, result, moment);
         if (result !== null && this.access.writes.at(result) === 1) this.write(result, start);
         return whole ? filled : null;
     }
@@ -336,7 +271,7 @@ class NestingWalk {
                 appendRow<Visit>(stack, new Join(visit.start, value));
                 appendRow<Visit>(stack, visit.block);
             } else if (is<EndScope>(visit)) {
-                value = this.close(code.facts, visit, value);
+                value = this.close(code, visit, value);
                 continue;
             } else if (is<Join>(visit)) this.join(visit, value);
             else this.time += 1;
@@ -345,16 +280,43 @@ class NestingWalk {
     }
 }
 
+// A target that reads each input before it evaluates the next one. What the operations between them can change is known then.
+class EarlyReads implements ReadRule {
+    constructor() {}
+    settled(_body: BodyRows, _slot: SlotId, _use: Moment): boolean { return true; }
+    fill(this: mut<EarlyReads>, _body: BodyRows, _slot: SlotId, _by: Moment): void {}
+    nest(this: mut<EarlyReads>, _slot: SlotId): void {}
+    run(this: mut<EarlyReads>, _body: BodyRows, _by: Moment): void {}
+    leave(this: mut<EarlyReads>, _body: BodyRows, _slot: SlotId, _scope: ScopeId): void {}
+}
+
+function decide(code: Verified, rule: mut<ReadRule>): SlotNumbers {
+    let decisions = new SlotNumbers(code.body.rows.slots.count());
+    let walk = new NestingWalk(code, rule, decisions);
+    walk.run(code);
+    return move(decisions);
+}
+
 export class Nesting {
     private readonly decisions: SlotNumbers;
 
-    constructor(code: Verified) {
-        let decisions = new SlotNumbers(code.body.rows.slots.count());
-        let walk = new NestingWalk(code, decisions);
-        walk.run(code);
-        this.decisions = move(decisions);
-    }
+    constructor(decisions: owned<SlotNumbers>) { this.decisions = move(decisions); }
 
     // Can the operation that writes this temporary be written at the use of it?
     nests(slot: SlotId): boolean { return this.decisions.at(slot) !== 0; }
+}
+
+// For a target that evaluates and reads the inputs of an operation from left to right.
+export function nesting(code: Verified): Nesting {
+    let rule: ReadRule = new EarlyReads();
+    const decisions = decide(code, rule);
+    return new Nesting(move(decisions));
+}
+
+// For a target that passes places and reads them when the operation runs. The answer is right in both orders, so it also
+// holds for a target that does so for some types only.
+export function lateNesting(program: Program, contents: TypeContents, code: Verified): Nesting {
+    let rule: ReadRule = new LateReads(program, contents, code.body.rows);
+    const decisions = decide(code, rule);
+    return new Nesting(move(decisions));
 }

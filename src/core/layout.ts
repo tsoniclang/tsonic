@@ -3,7 +3,7 @@ import type { InstanceId } from "./key.js";
 import type { Category } from "../source/facts.js";
 import type { Origin } from "./origin.js";
 import type { Run } from "./run.js";
-import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
+import { type ImplicitlyCopyable, is, type uint32 } from "../platform/core.js";
 
 export class Field implements ImplicitlyCopyable {
     readonly origin: Origin;
@@ -29,11 +29,14 @@ export class ClassForm implements ImplicitlyCopyable {
     readonly category: Category | null;
     // Two values can be compared as objects.
     readonly compares: boolean;
+    // The id that a target gave to the type of a library, or null.
+    readonly external: string | null;
 
-    constructor(reference: boolean, category: Category | null, compares: boolean) {
+    constructor(reference: boolean, category: Category | null, compares: boolean, external: string | null) {
         this.reference = reference;
         this.category = category;
         this.compares = compares;
+        this.external = external;
     }
 }
 
@@ -51,6 +54,21 @@ export class ClassLayout implements ImplicitlyCopyable {
         this.name = name;
         this.form = form;
         this.fields = fields;
+    }
+}
+
+// A closed interface.
+export class InterfaceLayout implements ImplicitlyCopyable {
+    readonly origin: Origin;
+    readonly type: TypeId;
+    readonly name: string;
+    readonly external: string | null;
+
+    constructor(origin: Origin, type: TypeId, name: string, external: string | null) {
+        this.origin = origin;
+        this.type = type;
+        this.name = name;
+        this.external = external;
     }
 }
 
@@ -86,6 +104,12 @@ export class PayloadPart implements ImplicitlyCopyable {
 }
 
 export type CleanupPart = FieldPart | ArmPart | ElementsPart | PayloadPart;
+
+export function partType(part: CleanupPart): TypeId {
+    if (is<FieldPart>(part)) return part.type;
+    if (is<ArmPart>(part)) return part.type;
+    return is<ElementsPart>(part) ? part.type : part.type;
+}
 
 // How a value of this type is released: first the hook on the whole value, then the parts in this order.
 // A type whose release is plain has no row. A resource without parts still has one.

@@ -1,7 +1,6 @@
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { SourceText } from "../platform/text.js";
-import { Uint32Vector } from "../base/uint32-vector.js";
-import { BeyondScan, Position, type LineLookup } from "./position.js";
+import { BeyondScan, Lines, type LineLookup } from "./position.js";
 
 export class CursorMark implements ImplicitlyCopyable {
     readonly units: uint32;
@@ -25,25 +24,24 @@ function byteWidth(scalar: uint32): uint32 {
 export class SourceCursor {
     private units: uint32;
     private bytes: uint32;
-    private starts: Uint32Vector;
+    private lines: Lines;
     private readonly source: SourceText;
 
     constructor(source: SourceText) {
         this.source = source;
         this.units = 0;
         this.bytes = 0;
-        this.starts = new Uint32Vector(0xffff_ffff);
-        this.starts.append(0);
+        this.lines = new Lines();
     }
 
     position(): uint32 { return this.units; }
 
     mark(): CursorMark {
-        return new CursorMark(this.units, this.bytes, this.starts.count());
+        return new CursorMark(this.units, this.bytes, this.lines.count());
     }
 
     restore(this: mut<SourceCursor>, mark: CursorMark): void {
-        this.starts.truncate(mark.lines);
+        this.lines.truncate(mark.lines);
         this.units = mark.units;
         this.bytes = mark.bytes;
     }
@@ -57,21 +55,15 @@ export class SourceCursor {
         // Record CRLF once, after the LF. Diagnostic offsets count UTF-16 units.
         if (scalar === 10 || scalar === 0x2028 || scalar === 0x2029
             || (scalar === 13 && !this.source.hasScalar(this.units, 10))) {
-            this.starts.append(this.units);
+            this.lines.begin(this.units);
         }
         return scalar;
     }
 
     lineAt(offset: uint32): LineLookup {
         if (offset > this.units) return new BeyondScan(this.units);
-        let first: uint32 = 0;
-        let end = this.starts.count();
-        while (end - first > 1) {
-            const width = end - first;
-            const middle = first + (width - width % 2) / 2;
-            if (this.starts.at(middle) <= offset) first = middle;
-            else end = middle;
-        }
-        return new Position(first, offset - this.starts.at(first));
+        return this.lines.at(offset);
     }
+
+    copiedLines(): Lines { return this.lines.copied(); }
 }

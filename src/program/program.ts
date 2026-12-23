@@ -6,13 +6,15 @@ import { Table } from "../base/table.js";
 import type { ChangedElement, Constant } from "../core/constant.js";
 import type { Delivery } from "../core/delivery.js";
 import type { Closure, Instance } from "../core/function.js";
-import type { ClassLayout, Cleanup, CleanupPart, Field } from "../core/layout.js";
+import type { ClassLayout, Cleanup, CleanupPart, Field, InterfaceLayout } from "../core/layout.js";
 import type { Input } from "../core/signature.js";
 import type { ClosureKey, DeliveryKey, ExternalKey, InstanceId, InstanceKey, ModuleConstantKey } from "../core/key.js";
 import { Pool } from "../core/pool.js";
 import type { Origin } from "../core/origin.js";
-import { move, type mut, type owned } from "../platform/core.js";
-import type { ModuleKey } from "../source/project.js";
+import { move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { type List, rowAt } from "../platform/list.js";
+import type { Lines, Position } from "../source/position.js";
+import type { ModuleId, ModuleKey } from "../source/project.js";
 import type { Node } from "../syntax/node.js";
 import type { Types } from "../types/formation.js";
 import { type Entry, type External, type Module, type ModuleConstant, Site } from "./boundary.js";
@@ -28,6 +30,7 @@ export class ProgramRows {
     constants: Arena<Constant>;
     changes: Arena<ChangedElement>;
     classes: Arena<ClassLayout>;
+    interfaces: Arena<InterfaceLayout>;
     cleanups: Arena<Cleanup>;
     fields: Arena<Field>;
     parts: Arena<CleanupPart>;
@@ -35,6 +38,7 @@ export class ProgramRows {
     entries: Arena<Entry>;
     pool: Pool;
     private classOf: PairIndex;
+    private interfaceOf: PairIndex;
     private cleanupOf: PairIndex;
 
     constructor() {
@@ -47,6 +51,7 @@ export class ProgramRows {
         this.constants = new Arena<Constant>();
         this.changes = new Arena<ChangedElement>();
         this.classes = new Arena<ClassLayout>();
+        this.interfaces = new Arena<InterfaceLayout>();
         this.cleanups = new Arena<Cleanup>();
         this.fields = new Arena<Field>();
         this.parts = new Arena<CleanupPart>();
@@ -54,11 +59,16 @@ export class ProgramRows {
         this.entries = new Arena<Entry>();
         this.pool = new Pool();
         this.classOf = new PairIndex();
+        this.interfaceOf = new PairIndex();
         this.cleanupOf = new PairIndex();
     }
 
     addClass(this: mut<ProgramRows>, layout: ClassLayout): void {
         this.classOf.insert(layout.type.position, 0, this.classes.add(layout).position);
+    }
+
+    addInterface(this: mut<ProgramRows>, layout: InterfaceLayout): void {
+        this.interfaceOf.insert(layout.type.position, 0, this.interfaces.add(layout).position);
     }
 
     addCleanup(this: mut<ProgramRows>, cleanup: Cleanup): void {
@@ -68,6 +78,11 @@ export class ProgramRows {
     classLayout(type: TypeId): ClassLayout | null {
         const position = this.classOf.lookup(type.position, 0);
         return position === null ? null : this.classes.at(new Id<ClassLayout>(position));
+    }
+
+    interfaceLayout(type: TypeId): InterfaceLayout | null {
+        const position = this.interfaceOf.lookup(type.position, 0);
+        return position === null ? null : this.interfaces.at(new Id<InterfaceLayout>(position));
     }
 
     cleanup(type: TypeId): Cleanup | null {
@@ -81,13 +96,17 @@ export class Program {
     readonly types: Types;
     readonly rows: ProgramRows;
     private readonly sites: Table<Node, Site>;
+    // By module.
+    private readonly lines: List<Lines>;
     // The function that runs, or null for a library.
     readonly main: InstanceId | null;
 
-    constructor(types: owned<Types>, rows: owned<ProgramRows>, sites: owned<Table<Node, Site>>, main: InstanceId | null) {
+    constructor(types: owned<Types>, rows: owned<ProgramRows>, sites: owned<Table<Node, Site>>, lines: owned<List<Lines>>,
+        main: InstanceId | null) {
         this.types = move(types);
         this.rows = move(rows);
         this.sites = move(sites);
+        this.lines = move(lines);
         this.main = main;
     }
 
@@ -95,4 +114,7 @@ export class Program {
         const site = this.sites.at(origin.node);
         return new Site(site.module, origin.start(site.start, site.end), site.end);
     }
+
+    // The line and the column of an offset in a module, both from 0. A column counts units of UTF-16, as an offset does.
+    position(module: ModuleId, offset: uint32): Position { return rowAt(this.lines, module.position).at(offset); }
 }
