@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Iteration](15-iteration-and-async.md) · [Descriptions](14-descriptions.md) · [Ownership](../OWNERSHIP.md)
 
-State: agreed with Codex and approved by Jeswin on 2026-12-23. Built: `T[N]` with its literal, `Index`, lists and slices. `split` is not built yet. A name or an operation that the text calls proposed can still change, in the design first.
+State: agreed with Codex and approved by Jeswin on 2026-12-23. Built.
 
 ## 1. Three forms
 
@@ -24,8 +24,7 @@ State: agreed with Codex and approved by Jeswin on 2026-12-23. Built: `T[N]` wit
 - `new uint8[4096]()` needs an element that has a start: numbers, `boolean`, a type with `null`, and arrays of these. Other elements are given one by one. The name before the bracket is a type. With 0 elements every type is allowed.
 - `N` in `int32[N]` can be a static parameter.
 - `const` covers the contents, so a list that changes is a `let`.
-- `FixedArray` is removed. There is no second way to write it. **Reason:** the size in brackets is short, known from C, and TypeScript's parser accepts it.
-- `Fin<N>` is now called `Index<N>`, because that says what it is.
+- There is no second way to write a fixed array. **Reason:** the size in brackets is short, known from C, and TypeScript's parser accepts it.
 
 **The elements of a literal.** If the place asks for an array, its element type is the type of every element, and the number has to be the same. A place that asks for a union asks for the array in it, if there is exactly one. If the place asks for nothing, the first element that is more than a bare number gives the type of all. `[1, 2]` is `int32[2]` and `[1, 2.5]` is `float64[2]`. The compiler does not look for a type that all elements would fit: `[1, null]` needs a type. The elements are evaluated from left to right. Each one gives its value away as in an assignment, so an owner needs `move`.
 

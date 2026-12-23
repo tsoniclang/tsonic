@@ -107,7 +107,7 @@ The compiler does not use this type for its own source positions. They stay in U
 | .NET, Rust | a block of entries and a table, because the map of the platform has no order. It is measured against that one. |
 | Mojo | `Dict` if it keeps the order after removals, else the same |
 
-**A lent value that may be missing**, such as a loan or `null` as the result of `get`, does not exist in the language. It would be large work in types, places, origins and cleanup, and `has` with `m[k]` does the same at the same cost.
+**A lent value that may be missing**, such as a loan or `null` as the result of `get`, does not exist in the language. It would be large work in types, places, origins and cleanup, and `has` with `m[k]` does the same with a second search.
 
 ## 5. How the frontend does it
 
@@ -176,9 +176,9 @@ In typing `m[k]` is the same `Element` as `a[i]`: an element with an unknown ind
 
 **Evaluation.** The compiler does all operations of maps and sets. The result of a constant cannot be a map or a set: no backend has a form for one, so it is CONST03.
 
-**After the merge of the first PR:** one search for `m.has(k)` and `m[k]`. The present two searches are correct. The two searches have the same map and key, and a backend can see that nothing lies between them. The question for all backends, "which earlier `Find` has this result", is not built.
+**`m.has(k)` and then `m[k]`** are two searches. `m.get(k)` is one, for a value that is copied by itself.
 
-**Open:** the fact that a position belongs to a text, so that a backend can leave the check out ("Without the check" in section 2). Every operation with a text and a position can fail until then.
+**Open:** one search for `m.has(k)` and `m[k]`, if nothing between them changes the map or the key; it would only make a program faster. And the fact that a position belongs to a text, so that a backend can leave the check out ("Without the check" in section 2). Every operation with a text and a position can fail until then.
 
 | Mistake | Report |
 | --- | --- |

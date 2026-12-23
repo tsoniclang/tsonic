@@ -134,7 +134,7 @@ Whole programs with their outcome are [cases](12-cases.md).
 
 ## With parts 13 and 14
 
-Not built yet: `stateCondition`, `stateRelease`, `stateUses`, `stateSupplies` and `stateNote`.
+Not built: `stateCondition`, `stateRelease`, `stateUses`, `stateSupplies` and `stateNote`. No library for JavaScript needs them. The first target that does adds them ([part 14, section 11](14-descriptions.md#11-what-the-compiler-needs-and-the-order)).
 
 The functions with which a caller answers the collecting stage and describes a library. There is no second way to give a contract: a function of the platform list, one in a native file and one of a library all state facts about an id.
 
@@ -234,7 +234,7 @@ A description brings no source, so it opens no row. A name of a described module
 In the compiler each of them is one class of the union `Fact`. A name that is not known, a fact that does not fit its subject, a double row and an impossible combination are IN10, reported by `checkSource`.
 
 - A fact that the checker does not use yet leaves the declaration out with "not supported yet". It is never dropped.
-- **`protocol` has no function yet**, because its values are fixed with the async methods in part 9. Until then a target omits every asynchronous function with this reason. The function is added there and changes none of these rows.
+- **`protocol` has no function yet.** On JavaScript every result arrives on the thread of the program, so an asynchronous function needs no statement about it. The function is added with the first target whose libraries settle on other threads, and changes none of these rows.
 
 **Links stay with the caller.** The compiler has no use for them. `Program` names by id: the external operation of each call and each function value, with its closed receiver, type and static arguments; the supplier of each requirement of an interface; the operation that releases a value; each conversion that can fail or copies; and the modules that are loaded because a value is imported from them, also if no call of them is left.
 
