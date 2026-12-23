@@ -5,6 +5,7 @@
 //   ```js file NAME             written to a folder of the chapter
 //   ```sh run                   run in that folder, in the order of the chapter
 //   ```ts sketch                shown only
+// test/handbook/CHAPTER has packages that stand in for those of npm. No downloaded code runs.
 // Lines above "// ---" belong to the sample. The website does not show them.
 //
 //   TSONIC_JS=PROGRAM node scripts/handbook.mjs [--write] [FOLDER]
@@ -13,7 +14,7 @@
 // --write puts the errors of the compiler into the text. FOLDER is docs/handbook
 // unless another one is given.
 import { execFile } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -94,6 +95,8 @@ let commands = 0;
 for (const { name, parts } of chapters) {
     const project = join(work, name.slice(0, -3));
     mkdirSync(project);
+    const packages = join(root, "test/handbook", name.slice(0, -3));
+    if (existsSync(packages)) cpSync(packages, join(project, "node_modules"), { recursive: true });
     for (const part of parts) {
         const { info, code } = part;
         if (info === undefined || info === "ts sketch") continue;
