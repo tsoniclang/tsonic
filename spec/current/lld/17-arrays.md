@@ -175,6 +175,7 @@ Not decided and not built. Section 2 says what `split` means, but not how a prog
 - A type after the pattern is the type of each half. Without it both read, as with `slice`. **Reason:** the place says today whether a part can change, and a pattern has no other place for it. A `let` that means "can be changed" would be a second rule.
 - `split(at)` stands only there. Anywhere else, also as an argument, it is an error that proposes the pattern.
 - It takes an array, a list or a slice. `at` is checked once and may be the count, so a half can be empty. It fails like `a[i]` if `at` is greater. The source is lent before `at` is read, as for `slice`.
+- Both halves are loans with the origin of `data`, also if `data` is itself a slice that a call returned. They end before what `data` refers to ends. While a half that can be changed lives, `data` cannot be used at all, not even to read `data.count`. While a half that reads lives, `data` can be read and not changed.
 - The text method `split` stays. It gives a `string[]`.
 
 **How the stages do it.**
