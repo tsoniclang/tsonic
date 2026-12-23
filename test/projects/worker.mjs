@@ -19,11 +19,7 @@ function timed(times, phase, run) {
     return value;
 }
 
-// The product stops with this error where a part of it is missing. Any other error is a defect.
-function failure(error) {
-    const text = error instanceof Error ? error.stack.split("\n").slice(0, 3).join(" ") : String(error);
-    return /Unimplemented/.test(text) ? { unwritten: error.message } : { failed: text };
-}
+const failure = error => ({ failed: error instanceof Error ? error.stack.split("\n").slice(0, 3).join(" ") : String(error) });
 
 async function compile(project, times) {
     const input = compiler.prepare(project);

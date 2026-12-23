@@ -18,30 +18,27 @@ File names are relative to `src` and omit `.ts`.
 
 `index.ts` holds all functions that JavaScript can call. Their inputs and results are numbers, texts, truth values, bytes, and objects of the functions before.
 
-These files of [part 1](01-source-to-signatures.md) change; their rows are there:
+These files of [part 1](01-source-to-signatures.md) belong to the interface:
 - `project/input-data` holds `SourceProject`, `SourceInput`, `ModuleContract` and `ContractOperation`: what the caller wrote, not checked.
 - `project/input` and `project/contracts` admit it.
 - `source/project`, `source/limits`, `source/parameter`, `source/external`, `source/provider-effects`, `diagnostics/diagnostics`, `diagnostics/input`, `diagnostics/location` and `diagnostics/refusal` hold records with readonly fields.
-- `diagnostics/related` and `diagnostics/site` are removed: a list of `Location` and the `Charge` itself take their place.
 
-`public` comes after `project` in the order of folders. Only `index.ts` imports it. `platform/private` has no user afterwards.
+`public` comes after `project` in the order of folders. Only `index.ts` imports it.
 
 ## 2. No protected records
 
-Before, each object of the interface kept its data in a protected record, and each access checked that the object was real. It cost one accessor for each field and one more class for each record, and the language cannot express it for another target.
-
-Now an object is an ordinary class with readonly fields. A caller in JavaScript gets objects only from functions of `index.ts`. What such a caller can do wrong is reported as before:
+An object of the interface is an ordinary class with readonly fields. No object checks that it is real, because the language cannot express this for another target. A caller in JavaScript gets objects only from functions of `index.ts`. What such a caller can do wrong is reported:
 
 | Wrong | Reported |
 | --- | --- |
 | no project: `null` | IN01 `project` |
 | no limits, or one group missing | IN01 `limits` or `evaluation`. A project starts without limits. |
 | no root, or more than one for an application | IN01 `root` |
-| a flag that is not a truth value, a number that is not a `uint32`, a text that is empty, a list that is not bytes | the code and the field of today |
+| a flag that is not a truth value, a number that is not a `uint32`, a text that is empty, a list that is not bytes | the code and the field of the wrong input |
 | a contract for another module, another text, offsets out of order, an unknown name of an effect | IN09 with the key of the module |
 
 **Differences from 0.2.0.** The cases stay in the inventory of the comparison and are marked as intended:
-1. An object that no function of `index.ts` returned is outside the contract. A copy with the same fields, such as `{ ...project }`, is the same data and gives the same result. Before, it was IN01. Absence is `null`. A missing argument, `undefined`, or an object without these fields is an error in the calling program, and JavaScript throws a `TypeError`. `host.d.ts` does not accept it. Before, it was IN01 as well.
+1. An object that no function of `index.ts` returned is outside the contract. A copy with the same fields, such as `{ ...project }`, is the same data and gives the same result. 0.2.0 reports IN01. Absence is `null`. A missing argument, `undefined`, or an object without these fields is an error in the calling program, and JavaScript throws a `TypeError`. `host.d.ts` does not accept it. 0.2.0 reports IN01 here as well.
 2. A row that is not a row (IN03 `row`), and an object of another kind as key or mapping, cannot be written, because the functions take texts.
 
 ## 3. Input
@@ -132,8 +129,4 @@ The entries of a library are the exported functions of its roots that have a bod
 - `test/public/guide`: every `js` block of `docs/guide/frontend.md` runs, and prints the `text` block that follows it. The example in `docs/examples` prints what its README shows.
 - `test/public/isolated`: a project is checked in a context that has only the language and `TextDecoder`. `isolated.mjs` is the client, and it runs in its own process.
 
-Old tests that build a project in Tsonic use the constructors of section 3. `test/project/input` and `test/public/check` keep every case that section 2 lists. The programs of the tests before the redesign are [cases](12-cases.md).
-
-## 6. Open questions
-
-None.
+Whole programs with their outcome are [cases](12-cases.md).

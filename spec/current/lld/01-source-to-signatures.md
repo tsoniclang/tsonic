@@ -308,39 +308,29 @@ These are the read interfaces. Grouped names share the stated input or result. A
 | | `domain(declaration)` | Input domain of a callable, if applicable |
 | | `component(type, field)` | Declared field type or its closed projection, if available |
 
-## 9. Rule references and acceptance
+## 9. Rules and tests
 
-The R numbers locate the baseline comparisons for this part. The descriptions and diagnostic codes identify the rules independently of those numbers.
+| Decision | Tested with |
+| --- | --- |
+| Stable order, pair identity and source position | Collisions, replacement, tied keys, supplementary characters, CRLF and restoration |
+| Ordering, trials, work, nesting, capacity and evaluation trail | Exact fit, one past, first refusal and inducing site for each dimension |
+| Tokens and recovery, SYN01–03 and SYN05–11 | Escaped names, invalid literals, mixed line endings and the next declaration after an error |
+| Declarations, SYN03–06 and BIND01 | Type-only aliases, computed keys, duplicate decorators, starred forms and missing bodies |
+| Expressions and statements, SYN03, SYN06 and SYN12 | Ambiguous arrows, discarded type arguments, line breaks after return, throw and yield, all eight optional for-header combinations, deep and flat inputs |
+| Reachability, components and forwarding, LINK01–06 | Package escape, conflicting routes, cycles, concealed exports and type-only value use |
+| Names, BIND01–05 | Shadowing, receiver and arrow captures, overload heads, alias cycles, unresolved sites and core identity |
+| Type equality, substitution and partitions, SIG01, SIG02, SIG05 and SIG10 | Ordered modes, context-renamed binders, union normalization, absence, wildcard and storage restrictions |
+| Numeric semantics | Signed minima, exact rounding, checked and wrapping arithmetic, conversion and comparison |
+| Binder sorts, arity and storage, KIND01–03, SIG03–04, SIG06–10, RESOURCE01 and BIND01 | Wrong atomic domain, forbidden wrappers, invalid self, recursive fields and equal overload domains |
+| Origins, claims and operators, ORIGIN01, CAP01–03, BOUND01, BIND01, IMPL01–02 and OP01–03 | Nested origins, exclusive views, forwarded constraints, member matching and operand ownership |
+| Hooks, suspension, providers and storage, DROP01, FINISH01, SUSPEND01, EXTERNAL01–02 and SIG06 | Invalid hook shapes, generator inputs, provider modes, zero extents and substituted conventions |
+| Project boundary, IN01–09 | Existing admission checks, especially contract identity, ordered offsets, conditions and parameter records |
 
-| Rules | Decision | Evidence at the part boundary |
-| --- | --- | --- |
-| R001–006 | Stable order, pair identity and source position | Collisions, replacement, tied keys, supplementary characters, CRLF and restoration |
-| R007–017 | Ordering, trials, work, nesting, capacity and evaluation trail | Exact fit, one past, first refusal and inducing site for each dimension |
-| R018–037 | Tokens and recovery, SYN01–03 and SYN05–11 | Escaped names, invalid literals, mixed line endings and the next declaration after an error |
-| R038–055 | Declarations, SYN03–06 and BIND01 | Type-only aliases, computed keys, duplicate decorators, starred forms and missing bodies |
-| R056–079 | Expressions and statements, SYN03, SYN06 and SYN12 | Ambiguous arrows, discarded type arguments, line breaks after return, throw and yield, all eight optional for-header combinations, deep and flat inputs |
-| R080–088 | Reachability, components and forwarding, LINK01–06 | Package escape, conflicting routes, cycles, concealed exports and type-only value use |
-| R089–104 | Names, BIND01–05 | Shadowing, receiver and arrow captures, overload heads, alias cycles, unresolved sites and core identity |
-| R105–124 | Type equality, substitution and partitions, SIG01, SIG02, SIG05 and SIG10 | Ordered modes, context-renamed binders, union normalization, absence, wildcard and storage restrictions |
-| R125–130 | Numeric semantics | Signed minima, exact rounding, checked and wrapping arithmetic, conversion and comparison |
-| R131–148 | Binder sorts, arity and storage, KIND01–03, SIG03–04, SIG06–10, RESOURCE01 and BIND01 | Wrong atomic domain, forbidden wrappers, invalid self, recursive fields and equal overload domains |
-| R149–168 | Origins, claims and operators, ORIGIN01, CAP01–03, BOUND01, BIND01, IMPL01–02 and OP01–03 | Nested origins, exclusive views, forwarded constraints, member matching and operand ownership |
-| R169–180 | Hooks, suspension, providers and storage, DROP01, FINISH01, SUSPEND01, EXTERNAL01–02 and SIG06 | Invalid hook shapes, generator inputs, provider modes, zero extents and substituted conventions |
-| R444–457 | Project boundary, IN01–09 | Existing admission checks, especially contract identity, ordered offsets, conditions and parameter records |
+## 10. Limits of depth
 
-Establish the missing controls on the reference first. These are R042, R071, R141, R169–170 and R454–456. Compare acceptance, codes, spans, related sites and ordered observations. Compile the entire production inventory with 0.2.0 in standalone mode, then run the architecture tests and focused stage clients. Whole programs and handbook examples remain outstanding until the new pipeline can run them. Report test totals and exceptions by repository. Keep the nullable generic requirement comparison for part 5 and the releasable union move for part 4.
+The written nesting ceiling is 128. A smaller project depth wins. On default Node and with a 1 MiB process stack and a 512 KiB V8 stack, type applications, grouped types, function types, both arrow bodies, controls, groups, blocks, indices and mixed paths accepted 128 and refused 129 at the inducing token. The refusal reports depth, used 128 and ceiling 128 even when the project requests a larger budget. Flat lists and long left spines do not consume a level per item. Repeat this measurement with each new target.
 
-## 10. Migration and open questions
-
-- `src/index.ts` publishes the input and diagnostic contracts available in this part. The program driver owns the future compiler entry. No entry dispatches to the reference compiler or fabricates an outcome.
-- Signatures use `Syntax.production` and the named edges of each case. A shared query can answer a semantic question, such as the declared result or the list of parameters. No projection reconstructs a token or form table. Each declaration, scope and type id names its actual row.
-- Test clients import the stage under examination through `compileClient`. Replace obsolete owner probes and assertions about action slots with direct checks of the stage result. Keep whole-program cases, including those in files that also held internal probes. Record their status separately.
-
-- The input boundary retains guarded reads of host records. Replace trivial internal accessors with fields. Keep computations and checks, including validation of a supplied limit.
-- The written nesting ceiling is 128. A smaller project depth wins. On default Node and with a 1 MiB process stack and a 512 KiB V8 stack, type applications, grouped types, function types, both arrow bodies, controls, groups, blocks, indices and mixed paths accepted 128 and refused 129 at the inducing token. The refusal reports depth, used 128 and ceiling 128 even when the project requests a larger budget. Flat lists and long left spines do not consume a level per item. Repeat this measurement with each new target.
-- How much do completion storage and union dispatch cost on the compiler itself? Compare elapsed time and peak memory with the reference before choosing any representation changes.
-
-### Origins and restrictions after substitution
+## 11. Origins and restrictions after substitution
 
 A shared origin of a union or fixed array can come from an open type. Project it when the result closes. For example, the result of `next(): T | null` keeps no provider for `int32 | null`. It still carries a shared origin if the non-null arm contains a loan. Compare the applied signature with the signature of the implementation after projecting both the result and its origins.
 

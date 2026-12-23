@@ -193,11 +193,11 @@ An error in a release does not end the list. The rest runs, and then the departu
 
 The amount is taken before the action. Copying a number, a text or a loan costs nothing beyond the operation. A round is counted because a loop without operations would never end otherwise. The trail of an outcome is free: the evaluation is over. A frame is given back when its body ends, and all frames of a machine when it has an outcome that is not `NeededInstance` or `NeededConstant`. Steps and bytes are not given back. A machine with such an outcome does not run again. All requests of a project share one account, and the frames of machines that wait count.
 
-These numbers differ from version 0.2.0, which charged for syntax nodes. Tests that pin a number are changed; the limits, their names and the trail stay.
+These numbers differ from version 0.2.0, which charged for syntax nodes. The limits and their names are the same.
 
 ## 9. Requirements for other files
 
-1. `program/layout`, `program/function`, `program/signature` and the class `Delivery` describe closed bodies and are read here, but `program` comes after `evaluate`. They are in `core` for this reason.
+1. Layouts, signatures, function rows and deliveries describe closed bodies and are read here. They are in `core`, because `program` comes after `evaluate`.
 2. `FilledConstant` in `core/constant`. Without it a large zero array would need a constant for each element, in the compiler and in the output.
 3. The driver makes the diagnostics and the limits from `Outcome`. `diagnostics` knows nothing about an evaluation but its limits.
 
@@ -233,11 +233,7 @@ The tests:
 - Releases: order, hooks, replaced values, finalizers that leave, errors in a release.
 - **Two implementations.** The random bodies of the JavaScript backend are written so that they put their events into an array. Each body runs here and as emitted JavaScript, and results, events and faults are compared.
 
-## 12. Open questions
-
-The interpreter has no open decisions. Section 13 specifies the driver.
-
-## 13. Driver
+## 12. Driver
 
 The compiler owns the order of requests. A declaration may be needed before the signatures that use its value can be checked. The call to `finishDomains` comes after the last answer and validation. The assertion against pending tasks stays in signatures.
 
@@ -406,7 +402,7 @@ const y: uint32 = false ? 3 : out;     // with width<y>() CONST02
 
 **Giving up.** A step is *useful* if its result only improves the check: the values for tests, and the initializers that a request may read. When a step needs a source that is being checked, the innermost useful step above that source is given up, with everything that was begun for it. If every step in between is necessary, this is a cycle: CONST01 if each asks for a type, otherwise CONST02. Findings of a question that is only useful are dropped, and the ordinary request reports them.
 
-**Answers that are not scalar.** An object, an array, a text or an absent value of a `comptime` operand in a function becomes a constant of the program, like the value of a module constant. The operand then reads this constant. The type of the operand has to be implicitly copyable, so each evaluation gives its own value. A scalar answer is written into the code.
+**Answers that are not scalar.** An object, an array, a text or an absent value of a `comptime` operand in a function becomes a constant of the program, like the value of a module constant. The operand then reads this constant. If a path begins at the operand, as in `comptime(new P(3)).n`, a temporary holds a loan of the constant, and the path begins there. The type of the operand has to be implicitly copyable, so each evaluation gives its own value. A scalar answer is written into the code.
 
 **Bounds in functions that run.** Before the machine runs a function that is not generic, the shift widths and indexes in it are checked with the answers at hand. A finding there, for example NUM04, ends the evaluation without a finding for the constant.
 

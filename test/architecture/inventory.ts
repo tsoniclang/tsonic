@@ -1,4 +1,4 @@
-// Independent inventory of the three roles in SELF-HOSTING.md.
+// The source files by role. The build reads its own list in bootstrap/sources.mjs, and a test compares the two.
 export const host = [
     "platform/choice.ts", "platform/core.ts", "platform/defaults.ts", "platform/ieee.ts",
     "platform/identity.ts", "platform/input.ts", "platform/list.ts", "platform/names.ts", "platform/private.ts",

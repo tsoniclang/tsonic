@@ -211,13 +211,7 @@ The return ends the scopes around it before the finalizer runs. That does not br
 | DROP03 | a hook lets no error out | program/compile, after `solve` |
 | LOAN02 | a waiting result is still valid at the end | verify/loans |
 
-## 8. Changes of other parts
-
-- [Core](00-core-and-program.md): `fails` on the three operations of section 2, the shape of section 4, and the sentence about flags.
-- `verify/outcome` takes no policy of an operator into account any more.
-- The interpreter and the JavaScript backend clear a flag as in section 6.
-
-## 9. Tests
+## 8. Tests
 
 - `types/faults`: each operator, policy and width with every known and unknown operand near its limits, compared with the interpreter. If it says that an operation cannot fail, no operand makes it fail.
 - A finalizer in a finalizer where the inner one is left by a return that replaces the result, and one where the evaluation of the new result fails. Unequal groups in both, while the outer walk records no facts.

@@ -9,14 +9,14 @@ The [high-level design](../HLD.md) says what the compiler consists of. These fil
 | 2 | functions, numbers, strings, locals, branches, loops | [02-functions.md](02-functions.md) | agreed |
 | 3 | classes, moves, copies, borrows, origins, releases | [03-ownership.md](03-ownership.md) | agreed |
 | 4 | unions, narrowing, coalescing, fixed arrays | [04-unions.md](04-unions.md) | agreed |
-| 5 | generics, interfaces, instances, overloads, operators | [05-generics.md](05-generics.md) | identity and specialization agreed, selection and delivery in review |
+| 5 | generics, interfaces, instances, overloads, operators | [05-generics.md](05-generics.md) | agreed |
 | 6 | closures, retention | [06-closures.md](06-closures.md) | agreed |
-| 7 | constants and compile-time evaluation | [07-evaluation.md](07-evaluation.md) | interpreter agreed, driver not written yet |
-| 8 | failure, protected regions, finish | [08-failure.md](08-failure.md) | in review |
-| 9 | tasks, sequences, locks, `using`, thread transfer, external modules | [09-concurrency.md](09-concurrency.md) | in review |
-| 10 | the compiler compiles itself | [10-self-build.md](10-self-build.md) | in review |
-| 2 | what a caller of the compiler uses: project, result | [11-interface.md](11-interface.md) | in review |
-| | programs with their expected outcome, for every compiler | [12-cases.md](12-cases.md) | in review |
+| 7 | constants and compile-time evaluation | [07-evaluation.md](07-evaluation.md) | agreed |
+| 8 | failure, protected regions, finish | [08-failure.md](08-failure.md) | agreed |
+| 9 | tasks, sequences, locks, `using`, thread transfer, external modules | [09-concurrency.md](09-concurrency.md) | agreed |
+| 10 | the compiler compiles itself | [10-self-build.md](10-self-build.md) | agreed |
+| 2 | what a caller of the compiler uses: project, result | [11-interface.md](11-interface.md) | agreed |
+| | programs with their expected outcome, for every compiler | [12-cases.md](12-cases.md) | agreed |
 | | JavaScript tree, printer, runtime, project | `docs/design/output.md` in tsonic-javascript | |
 
 ## Contents of a file
@@ -26,7 +26,7 @@ The [high-level design](../HLD.md) says what the compiler consists of. These fil
 3. Main functions with inputs and outputs.
 4. The language rules that the part decides, with their codes.
 5. Tests.
-6. Open questions.
+6. Differences from version 0.2.0, if there are any.
 
 A file does not repeat the high-level design. It stays short enough to be read before a review.
 

@@ -28,10 +28,9 @@ function difference(one, other) {
     return null;
 }
 
-// `result` is "agree", "intended", "differ", "not written yet" or "not comparable". `reason` is null without an entry.
+// `result` is "agree", "intended", "differ" or "not comparable". `reason` is null without an entry.
 export function judge(released, current, reason) {
     if (released.failed !== undefined) return { result: "not comparable", text: released.failed };
-    if (current.unwritten !== undefined) return { result: "not written yet", text: current.unwritten };
     const text = current.failed ?? difference(facts(released), facts(current));
     if (text === null) return { result: "agree", text: reason === null ? null : "agrees and is still listed as intended" };
     if (current.failed === undefined && reason !== null) return { result: "intended", text: reason };

@@ -41,7 +41,7 @@ Imports go only to folders further up in this list. No cycles between files eith
 | evaluate | interpreter for verified closed core bodies | operation group |
 | program | the driver, the closed program, queries for tools | - |
 | project | input inventory, limits, external contracts | - |
-| public (not written yet) | rows of the result for a caller in JavaScript | kind of result |
+| public | rows of the result for a caller in JavaScript | kind of result |
 
 `flow` is the one implementation of facts over control: `Facts<K, V>` with fork, join, loop round, collected exits and undo. Narrowing in typing and every rule in verify use it with their own `V`. Nobody writes a second join.
 
@@ -214,7 +214,7 @@ Example of the intended style (lowering/coalesce.ts):
         return result;
     }
 
-## 11. Differences from the compiler before the redesign
+## 11. Differences from the released compiler 0.2.0
 
 - Generated JavaScript text changes. Behaviour does not. Size and speed of the output must not be worse on the cost tests and Tsumo.
 - A function with a type error no longer reports ownership errors at the same time.
@@ -279,33 +279,14 @@ Example of the intended style (lowering/coalesce.ts):
 - The operands of `&`, `|`, `^` and shifts receive the expected type also if it is a union and both are literals: `const x: uint32 | null = 1 | 2`. The previous compiler gave them the default type. ([Values](VALUES.md))
 - Any other difference in acceptance, code or position is a defect until it is listed here.
 
-## 12. Order of work
+## 12. Proof
 
-The reference is the published compiler `@tsonic/javascript@0.2.0` and the source at `ccc5edb04` in tsonic and `c16e033` in tsonic-javascript. Use the reference outside the new compiler.
+The reference is the released compiler `@tsonic/javascript` 0.2.0. Nothing in `src` or in a backend knows it.
 
-Part 1 removes the previous checker, checked reader, evaluator and all adapters for their representations. This includes the syntax projections, old identity domains, interpreter values in the type store, exports that depend on the removed code and probes of those internals. There is a single implementation of each stage. Signatures read typed syntax and resolved names directly.
-
-Before part 2 runs, verify production sources with 0.2.0 and run the stage and architecture tests. Preserve every whole-program acceptance and rejection case, expected code and position. Count them as outstanding until the new pipeline runs them. From part 2 each part goes through all stages to running JavaScript.
-
-1. base, source, diagnostics, syntax, names, types, signatures: complete
-2. functions, numbers, strings, locals, branches, loops: public library and application running
-3. classes, fields, constructors, moves, copies, borrows, origins, releases: running through JavaScript
-4. unions, narrowing, coalescing, fixed arrays
-5. generics, interfaces, instances, overloads, operators
-6. closures, retention
-7. constants and compile-time evaluation
-8. try, throw, finally, finish
-9. tasks, generators, locks, using, thread transfer, external modules
-10. the compiler compiles itself; Tsumo; speed; specification; tests of internals rewritten
-
-The JavaScript tree, printer, runtime and project are built at the same time as parts 1 and 2. A part is tested as a whole when it is complete.
-
-## 13. Proof
-
-1. All whole-program tests of both repositories pass, with the same codes and positions, except the differences in section 11.
-2. Old and new compiler side by side: all test programs, examples, Tsumo, the compiler itself, and generated variants of each (removed statement, swapped arguments, changed type, inserted await).
-3. Every rule of the previous compiler has an owner and a test. A rule without a test gets one first, against the previous compiler.
-4. Three self-built generations are identical.
-5. Full build of the compiler not slower than the previous compiler (4.9 s) and not more memory.
-6. Architecture test: folder order, no cycles, function size and inputs, no string or numbered kinds.
-7. specification, guides, READMEs and examples describe the new structure. Implementation notes P01-P08 are replaced; the language rules in them move to the language chapters.
+1. All whole-program cases of both repositories have the outcome that the language requires. The compiler and 0.2.0 differ only as section 11 says.
+2. The comparison of whole projects agrees: cases, recorded programs, handbook, Tsumo, and the compiler itself.
+3. Every rule of the language has an owner and a case.
+4. The generations of the self build are identical ([self build](lld/10-self-build.md)).
+5. Time and memory of a build are measured and acceptable. Work that nobody needs is removed. The design is not changed for speed: no second path, no special case, and no copy of data without a clear owner.
+6. The architecture test passes: order of the folders, no cycles, size and inputs of functions, no strings or numbers as kinds, no unused imports.
+7. Specification, guides, READMEs and examples describe this structure.

@@ -36,8 +36,4 @@ Equal generations do not prove that the output is right. A fault that both the c
 
 `test/projects/run.mjs time` measures check and emission of `compilers/backend` with the released and the current compiler, each in a process of its own, and `scale` measures how the time grows with the size. Peak memory is the largest resident size of the process. Numbers belong into the report of a run with its commit and machine. The design has no numbers.
 
-The current compiler may not need more time or memory than the released one for the same project. A difference has a named stage and a reason before a release.
-
-## 5. Order
-
-The self build starts when `compilers/backend` is accepted. Until then the comparison lists the findings. A check that stops early hides later causes, because `verify` runs only for a program without findings of typing. A stand-in for the missing part, outside the product folders, can show the later causes earlier. Its result is evidence about the later stages, and not a self build.
+A stage that needs much more time or memory than in the released compiler has a named reason. If the reason is work that nobody needs, the work is removed. The design is not changed for speed ([high-level design](../HLD.md), section 12).
