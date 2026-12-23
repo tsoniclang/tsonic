@@ -13,6 +13,7 @@ import { FieldHeader } from "../signatures/publication.js";
 import { Constructor, Field, Routine } from "../syntax/declaration.js";
 import type { NodeId } from "../syntax/node.js";
 import { kindInterface, kindNominal, kindRecord, kindString, kindUInt32, kindVariable } from "../types/domains.js";
+import type { Types } from "../types/formation.js";
 import { ownedPassing, PassingMode, type TypeId } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
 import type { TypedRows } from "./body.js";
@@ -89,6 +90,11 @@ export function instanceMember(context: Context, type: TypeId, name: NodeId, rep
     const kind = types.kind(type);
     const owner = kind.same(kindNominal) || kind.same(kindInterface) ? types.nominalOwner(type) : null;
     return member(context, owner, name, false, reports);
+}
+
+// Whether the value is a record with this field.
+export function inRecord(types: Types, type: TypeId, name: string): boolean {
+    return types.kind(type).same(kindRecord) && types.fieldPosition(type, name) !== null;
 }
 
 // The key or the value of an entry of a map.

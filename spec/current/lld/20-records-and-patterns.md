@@ -36,6 +36,7 @@ Every form is valid syntax of TypeScript. A **shape** `{ name: string }` has two
 - A record has one owner and is moved or lent like a class. Its fields are read, lent, moved out and restored as public fields of a class are: after `move(row.file)` the hole has to be filled on every path (MOVE02). They change only through `let` or `mut`.
 - It is `Copyable` if all fields are, and is copied implicitly if all fields are. Whether it can go to another thread, and whether it has to be finished, follows from the fields too. Nothing is declared.
 - A complete record releases its fields in the reverse order of their positions. **Reason:** the order in which they are written is not part of the type. While the values of a literal are evaluated, there is no record yet: they are temporaries, and are released in the reverse order of the evaluation if one of them fails.
+- A function in a field is called through the record: `holder.callback()`. The field is selected as in a read, and the record is evaluated once.
 - A record is no class, has no hook and implements no interface. `===` does not compare two records. There is no `a["name"]`.
 
 ## 4. `is` and `has`
@@ -208,7 +209,7 @@ A `FieldStep` has one position in one class. For `x: Cat | Person` and for `T ex
 - **Operand.** It has to be a place that keeps its facts: a variable, a field, or an element with a known index. Otherwise SWITCH04. Each case reads it with the facts that the cases before it have left.
 - **Cases.** `is<T>` and `null` give the same `Tested` as `is<T>(x)` and `x === null`. Several cases with one body are joined as with `||`. The facts of the ways into a body are united, and what is left goes to the next case.
 - **Dead cases.** A test that is known to fail, a case after which nothing is left before it, and such a `default` are SWITCH02. The finding names the first case before it that took a part of the same type. If the operand never had the member, it names none.
-- **The end.** If something is left, there is one SWITCH01 for each member. If nothing is left after a case, this case gets no test at all: its body is the last branch. A `switch` with one body is a read of the operand and the body.
+- **The end.** If something is left, there is one SWITCH01 for each member, with the text of its type: `{ x: int32 }`, `Cat`, `Box<T>`. If nothing is left after a case, this case gets no test at all: its body is the last branch. A `switch` with one body is a read of the operand and the body.
 - **`break`.** The checker knows whether it is directly in a case. A loop ends that, and so does the body of an arrow.
 - **Nesting.** The whole `switch` counts one level, whatever the number of its cases. A union can have hundreds of members, and the author has written one level.
 - **No stage goes deeper with each case.** In core the next test stands in the block `no` of the one before it. A walk that called itself for each of them would need a stack as deep as the union is wide. So every walk over branches follows this chain in a loop, or keeps its own stack: `lowering/lower`, `typing/endings`, `typing/installation`, and all walks over core. The same holds for a backend: the last `Choose` in a block `no` is the next one of the chain, as in `else if`.

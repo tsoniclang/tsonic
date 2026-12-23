@@ -53,7 +53,7 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | program/loan-flow | `LoanFlow`: where each loan of a program comes from and goes to, and what is done through it | whether a target needs an address |
 | program/loan-sources | `LoanSources`: what the loans of one body refer to, and the last use of each slot | the order of the operations |
 | program/type-contents | `TypeContents`: what a value of a closed type contains, and the groups of types that contain each other | |
-| program/type-text | the text of a type and of an instance for people | identity |
+| program/type-text | the text of a type and of an instance of a program for people | how a type is written: `types/type-text` |
 | program/program | `ProgramRows`, which are filled once, and `Program`, which supplies closed layout facts to the type store and takes ownership of the rows | |
 
 ## 2. Slots and places

@@ -2,16 +2,15 @@ import { IdList } from "../base/id-list.js";
 import { issueSWITCH01, issueSWITCH02, issueSWITCH04 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { spelling } from "../names/declaration.js";
 import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
+import { declaredText } from "../signatures/declared-text.js";
 import type { Span } from "../source/span.js";
 import { CaseLabel, caseOther } from "../syntax/leaves.js";
 import type { NodeId } from "../syntax/node.js";
 import { CaseTest, type Clause, type Switch } from "../syntax/statement.js";
-import { kindAbsence, kindBoolean, kindNever, kindNominal, kindUnion } from "../types/domains.js";
+import { kindAbsence, kindBoolean, kindNever, kindUnion } from "../types/domains.js";
 import { partition } from "../types/patterns.js";
-import { typeName } from "../types/type-names.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
@@ -183,9 +182,7 @@ export class Cases {
         const count: uint32 = union ? types.alternativeCount(type) : 1;
         for (let position: uint32 = 0; position < count; position += 1) {
             const member = union ? types.alternative(type, position) : type;
-            const kind = types.kind(member);
-            const name = kind.same(kindNominal)
-                ? spelling(context.bindings.syntax(), context.bindings.nameNode(types.nominalOwner(member))) : typeName(kind);
+            const name = declaredText(context.bindings, context.headers, member);
             if (!reports.report(Finding.named(issueSWITCH01, this.site, name, null))) return;
         }
     }
