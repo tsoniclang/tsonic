@@ -1,7 +1,7 @@
 import { Id } from "../base/id.js";
 import { bodyOfTarget, BuiltInTarget, Call, EvaluationTarget, externalOfTarget } from "../core/call.js";
 import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Unary } from "../core/compute.js";
-import { Advance, Await, Start, Yield } from "../core/control.js";
+import { Advance, Await, Start, Stop, Yield } from "../core/control.js";
 import type { Operation } from "../core/operation.js";
 import type { Slot } from "../core/slot.js";
 import { is, type ImplicitlyCopyable } from "../platform/core.js";
@@ -63,5 +63,6 @@ export function outcomeOf(course: Course, operation: Operation): Outcome {
         return new Outcome(true, settles, true);
     }
     if (is<Advance>(operation)) return new Outcome(true, true, operation.waits);
+    if (is<Stop>(operation)) return nowhere;
     return new Outcome(false, true, suspends(operation));
 }

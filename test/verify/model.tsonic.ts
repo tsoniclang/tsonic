@@ -247,7 +247,7 @@ export class Answers implements Evidence, SourceIndex {
 
     ownPromiseCount(): uint32 { return this.rows(own); }
     ownPromise(position: uint32): OriginPromise { return rowAt(rowAt(this.types.promises, own), position); }
-    reference(type: TypeId): boolean { return false; }
+    reference(type: TypeId): boolean { return this.shape(type).trait === "reference"; }
     inputCount(type: TypeId): uint32 { return 0; }
     input(type: TypeId, position: uint32): Input { throw new Error("The type is not a function"); }
     parameter(body: BodyId | ExternalId, position: uint32): Span { return this.span(at(names + position)); }

@@ -3,19 +3,27 @@ import { IdList } from "../base/id-list.js";
 import type { BodyRows } from "../core/body.js";
 import { InterfaceBuild, Widen } from "../core/build.js";
 import { Test } from "../core/compute.js";
-import { ArmStep, Place, type Step, stepType } from "../core/place.js";
-import type { Pool } from "../core/pool.js";
+import { ArmStep, Place, SharedStep, type Step, stepType } from "../core/place.js";
 import { Run } from "../core/run.js";
 import type { Slot } from "../core/slot.js";
 import { Write } from "../core/transfer.js";
-import { Error, is, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, Error, is, type mut, type uint32 } from "../platform/core.js";
 import { kindNever, kindUnion } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import type { TypeRow } from "../types/type-rows.js";
 import type { Relocation } from "./relocate.js";
+import type { SharedFields } from "./shared-fields.js";
 
 // A type parameter can become a union, or coincide with another arm.
-export function test(types: Types, map: Relocation, row: Test, pool: mut<Pool>): Test {
+// With a shape the closed members are asked again.
+export function test(fields: SharedFields, map: Relocation, row: Test, rows: mut<BodyRows>): Test {
+    const types: borrow<Types> = fields.types;
+    const shape = row.shape;
+    if (shape !== null) {
+        const fitting = fields.arms(rows.places.at(row.place).type, map.type(shape));
+        return new Test(row.result, row.place, rows.pool.run(fitting), null);
+    }
+
     const result = map.matches.lookup(row.result.position, 0);
     if (result === null) throw new Error("Missing closed test");
     const matched = new Id<TypeRow>(result);
@@ -23,21 +31,31 @@ export function test(types: Types, map: Relocation, row: Test, pool: mut<Pool>):
     if (types.kind(matched).same(kindUnion)) {
         for (let i: uint32 = 0; i < types.alternativeCount(matched); i += 1) arms.append(types.alternative(matched, i));
     } else if (!types.kind(matched).same(kindNever)) arms.append(matched);
-    return new Test(row.result, row.place, pool.run(arms));
+    return new Test(row.result, row.place, rows.pool.run(arms), null);
 }
 
-// When the source and projected arm have become the same storage, there is no payload step.
-export function place(map: Relocation, row: Place, rows: mut<BodyRows>): Place {
+// When the source and projected arm have become the same storage, there is no payload step. If no member has a shared field,
+// the place ends before it and is `lost`: control cannot get to an operation that names it.
+export function place(map: Relocation, fields: SharedFields, row: Place, rows: mut<BodyRows>, lost: mut<IdList<Place>>): Place {
     const root = row.root;
     let parent = is<Id<Slot>>(root) ? rows.slots.at(root).type : null;
     let steps = new IdList<Step>();
+    let changed = false;
     for (let i: uint32 = 0; i < row.steps.count; i += 1) {
         const id = rows.pool.at(row.steps, i);
-        const step = rows.steps.at(id);
-        if (!is<ArmStep>(step) || parent === null || !parent.same(step.type)) steps.append(id);
+        const step: Step = rows.steps.at(id);
+        if (is<SharedStep>(step)) {
+            const found = fields.step(step, parent, rows);
+            if (found === null) {
+                lost.append(new Id<Place>(rows.places.count()));
+                return new Place(root, rows.pool.run(steps), parent ?? map.type(row.type));
+            }
+            steps.append(rows.steps.add(found));
+            changed = true;
+        } else if (!is<ArmStep>(step) || parent === null || !parent.same(step.type)) steps.append(id);
         parent = stepType(step);
     }
-    const path = steps.count() === row.steps.count ? row.steps : rows.pool.run(steps);
+    const path = !changed && steps.count() === row.steps.count ? row.steps : rows.pool.run(steps);
     return new Place(root, path, map.type(row.type));
 }
 

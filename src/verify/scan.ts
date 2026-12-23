@@ -9,6 +9,7 @@ import { type Edge, wayClosed } from "../core/edge.js";
 import type { BodyId } from "../core/key.js";
 import { rootScope, type ScopeId } from "../core/marks.js";
 import type { OperationId } from "../core/operation.js";
+import type { Parts } from "../core/parts.js";
 import { Slot, type SlotId } from "../core/slot.js";
 import type { Transfer } from "../core/transfer.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -49,7 +50,7 @@ class Calls implements Rule<Slot, NoFact>, Merge<Slot, NoFact> {
 
     skips(operation: OperationId): boolean {
         const row = this.body.rows.operations.at(operation).operation;
-        return is<Transfer | Build>(row) || (is<Compute>(row) && !computeFails(row));
+        return is<Transfer | Build | Parts>(row) || (is<Compute>(row) && !computeFails(row));
     }
 
     take(this: mut<Calls>, facts: mut<Facts<Slot, NoFact>>, operation: OperationId, reports: mut<Reports>): boolean { return true; }

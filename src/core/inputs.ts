@@ -1,4 +1,5 @@
 import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
 import { ArrayBuild, ArrayFill, Begin, type Build, type Capture, ClosureBuild, Complete, InterfaceBuild, Join, Widen } from "./build.js";
 import type { BodyRows } from "./body.js";
 import { Call, ValueTarget } from "./call.js";
@@ -6,11 +7,12 @@ import { Arithmetic, Bound, Compare, type Compute, Convert, Not, Test, Unary, Fi
 import type { Constant } from "./constant.js";
 import { Advance, Await, Choose, type Control, Leave, ThrowExit, Yield } from "./control.js";
 import type { Operation } from "./operation.js";
+import { type Parts, partsOf, Unpack } from "./parts.js";
 import { type Operand, type Place, type PlaceId, selector, type Taken, TargetStep } from "./place.js";
 import type { Run } from "./run.js";
 import type { Slot, SlotId } from "./slot.js";
 import { Borrow, Copy, Move, Pin, type Transfer, Unpin } from "./transfer.js";
-import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
+import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 
 // A slot that an operation reads. `fixed` is true if only the loan in the slot matters and not what it refers to.
@@ -135,6 +137,7 @@ export class Inputs {
         if (is<Transfer>(operation)) this.transfer(body, operation);
         else if (is<Compute>(operation)) this.compute(body, operation);
         else if (is<Build>(operation)) this.build(body, operation);
+        else if (is<Parts>(operation)) this.taken(partsOf(operation));
         else if (is<Call>(operation)) this.call(body, operation);
         else this.control(body, operation);
     }
@@ -164,7 +167,7 @@ function computedSlot(operation: Compute): SlotId | null {
     return is<Test>(operation) ? operation.result : null;
 }
 
-// The slot that an operation fills with its result.
+// The slot that an operation fills with its result. `Unpack` and `UnpackList` fill several, see `partSlots`.
 export function resultOf(operation: Operation): SlotId | null {
     if (is<Copy>(operation)) return operation.result;
     if (is<Move>(operation)) return operation.result;
@@ -179,3 +182,22 @@ export function resultOf(operation: Operation): SlotId | null {
 
 // The slot that an operation takes and fills again when it completes.
 export function returnedTo(operation: Operation): SlotId | null { return is<Advance>(operation) ? operation.sequence : null; }
+
+// The slots that the operation fills. What is still in them is released from the last one to the first one.
+export function partSlots(rows: BodyRows, operation: Parts): IdList<Slot> {
+    let result = new IdList<Slot>();
+    if (is<Unpack>(operation)) {
+        for (let position: uint32 = 0; position < operation.parts.count; position += 1) result.append(rows.pool.at(operation.parts, position));
+        return move(result);
+    }
+    const count = operation.count;
+    if (count !== null) result.append(count);
+    for (let position: uint32 = 0; position < operation.named.count; position += 1) {
+        result.append(rows.elements.at(rows.pool.at(operation.named, position)).slot);
+    }
+    const skipped = operation.others.skipped;
+    if (skipped !== null) result.append(skipped);
+    const tail = operation.others.tail;
+    if (tail !== null) result.append(tail);
+    return move(result);
+}

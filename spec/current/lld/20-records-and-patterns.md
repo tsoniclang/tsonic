@@ -2,7 +2,7 @@
 
 [Index](README.md) · [High-level design](../HLD.md) · [Unions](04-unions.md) · [Generics](05-generics.md) · [Iteration and async](15-iteration-and-async.md)
 
-State: the features are approved by Jeswin on 2026-12-23 for the pull request of parts 13 to 19. This text is the corrected draft after the review by Codex (A-478, A-479). Not built. Three rules narrow what was approved and wait for Jeswin's word. They stand in paragraphs of their own, marked **Limit 1** to **Limit 3**, and can be taken out one by one ([section 15](#15-questions-for-jeswin)).
+State: the features are approved by Jeswin on 2026-12-23 for the pull request of parts 13 to 19. This text is the corrected draft after the review by Codex (A-478, A-479). The steps that are built are marked in section 11. Three rules narrow the first text and are approved too. They are marked **Limit 1** to **Limit 3** ([section 15](#15-decided-on-2026-12-23)).
 
 Every form is valid syntax of TypeScript. A **shape** `{ name: string }` has two meanings. As a type it is a record with exactly these fields. In `has` and in a bound it means: has at least these public fields, with exactly these types.
 
@@ -109,11 +109,12 @@ What counts is the value, not how it is written: a call can give a loan, and `fl
 - **Default:** for a field it means `part ?? default`, with the rules of `??`: it is used if the field is `null`, and the name has the type without `null`. So `const { file = open() } = row` is an error while `row` is only lent, because one name would hold a loan or an owner (BODY04 today). For an element it is used if the position does not exist, and an element that is `null` stays `null`. It is evaluated only if it is used. A default for a part that can never be missing is an error.
 - **The rest:** `...others` is a record of the public fields without a name, `...tail` a list, also from an array. Both own their contents, so they need a new value on the right. The rest stands at the end and is a single name. A record rest without any field is an error, because `{}` is no type. An empty `tail` is an empty list. What has to be finished has to be finished in the rest too.
 - **Order:** the right side is evaluated once, then the parts from left to right with their defaults. If a step fails, the names that have a value are released in reverse order and then what is left of the source.
-- **Places:** `const`, `let`, assignments, inputs of functions, methods and arrows, and loops. An input keeps its position, its written type and its access, and the parts are taken when the body begins. If a result depends on the input, the input needs a name for the origin.
+- **Constants of a module:** `const { width, height } = size;` and `export const [low, high] = limits;` make one constant for each name. The right side is evaluated once, and the value of each constant is its part of that value, with its default. Each name is exported if the declaration is. Two equal names, the order of evaluation and cycles have the rules of other constants: a cycle through one of the names is a cycle through the declaration.
+- **Places:** `const`, also of a module, `let`, assignments, inputs of functions, methods and arrows, and loops. An input keeps its position, its written type and its access, and the parts are taken when the body begins. If a result depends on the input, the input needs a name for the origin.
 - **Loops:** the item is a place for an array, a list, a slice and `Indexed`, and a new value for a `Sequence` or an `AsyncSequence`. The names end before the loop goes on.
 - **Maps:** an entry is no value (MAP02), so `{ key, value }` in the head of a loop over a map is a rule of its own: the two names of the entry, each once, one can be left out, with another name or a pattern below them. There is no default and no rest.
 - **Waiting:** a name that holds a loan cannot be used after an `await` or a `yield` (SUSPEND03). A copied part can.
-- **Refused:** a union with several members or a type with `null` (test it first), computed names, names in quotes, and patterns in `catch`, in `using` and for a constant of a module, which has one name.
+- **Refused:** a union with several members or a type with `null` (test it first), computed names, names in quotes, and patterns in `catch` and `using`.
 - **Limit 1.** A pattern has only declared names, or positions in arrays, lists and slices. It does not go through a `Sequence` or a class with `iterator()`. There is one rest, at the end, with one name, and it owns its parts. A default stands for an absent field or a missing position. JavaScript differs in three points: it takes any iterable, a rest can be a pattern, and `null` does not use the default.
 
 **Assignments.** All parts are taken first, with their defaults. If that fails, nothing was assigned. Then each destination is evaluated and written, from left to right, so `[i, a[i]] = [1, 9]` writes `a[1]`. If a destination fails, the earlier ones keep their new value. There is no way back. The same destination twice is an error if the compiler sees it. An assignment by pattern is a statement and has no value.
@@ -162,11 +163,13 @@ A record type is a row in `types` with its fields in the order of positions: nam
 
 A `FieldStep` has one position in one class. For `x: Cat | Person` and for `T extends { name: string }` the position depends on the member or on the instance. The place gets one step for this:
 
-`SharedStep { name, type, fields }`: the field with this name in the member that is active. `fields` has a row `MemberField { member, position }` for each member that is left at this place. The position is open for a member that depends on a type parameter, and only there.
+`SharedStep { name, type, members }`: the field with this name in the member that is active. `members` has a row `MemberField { member, position }` for each member that is left at this place. The position is open for a member that depends on a type parameter, and only there.
 
 - **Checked once.** The template is typed and verified with the step. For verify, two shared steps with different names are apart, and one with the same name is the same place. A shared step overlaps with a `FieldStep` below the same union if one of its rows has this position or an open one. The whole union overlaps with all of them. So a loan of `x.age` excludes a change of `x` and none of a neighbour.
-- **Instances.** `instances/shared-fields` asks `signatures/shapes` with the closed type. For a class or a record the step becomes a `FieldStep`. For a union it gets its positions. If two members have become one, they have one row. Nothing is selected again, and an instance cannot miss a field, because the bound was checked.
-- **`has` on a `T`.** `Test` gets the shape beside its arms: in a template `Test { result, place, arms, shape }`, in an instance only the arms, found again with the closed type. Where the test holds, typing keeps the fact "has this shape" for the place, and `x.age` is a shared step. In an instance where nothing fits, the test has no arm, and control cannot get to the access. The operation that would use the place becomes `Stop`, and the rest of its block is left out. After a `Stop` nothing goes on, so no way leads from it into a join. A closed body has no `SharedStep` without a row: verify, evaluation, the layouts and the backends never ask for a position that is not there. A backend writes code for `Stop` that ends the program, or nothing.
+- **Instances.** `instances/shared-fields` asks `signatures/shapes` with the closed type. For a class or a record the step becomes a `FieldStep`. For a union it gets its positions. If two members have become one, they have one row. Nothing is selected again, and an instance cannot miss a field, because the bound was checked. An instance can have a row for a member that the test before it has excluded, if this member has the field too. That changes nothing.
+- **`has` on a `T`.** `Test` gets the shape beside its arms: in a template `Test { result, place, arms, shape }`, in an instance only the arms, found again with the closed type. Where the test holds, typing keeps the fact "has this shape" for the place, and `x.age` is a shared step. In an instance where nothing fits, the test has no arm, and control cannot get to the access. The operation that would use the place becomes `Stop`, and the rest of its block is left out. After a `Stop` nothing goes on, so no way leads from it into a join. A closed body has no `SharedStep` without a row: verify, evaluation, the layouts and the backends never ask for a position that is not there. A backend writes code for `Stop` that ends the program, or nothing. In a template, verify concludes nothing about the arms from a `Test` with a shape: an owner that is there before the test is there in both blocks.
+- **Loans.** A shared step always leads to a value and never to a loan. A field that is a loan is not a part of a shape, so `has` does not see it.
+- **Constants.** The place of a constant of a module keeps its shared step, and the step is resolved as in a slot.
 - **Why one step and no `Choose` with a `FieldStep` in each arm.** Verify and the loans would see several sources for one read. Each read would be a branch in core, also on a target that needs none. The step is one place, and each target decides.
 
 | Target | Cost of a shared step |
@@ -182,10 +185,10 @@ Two operations take a value completely and give its parts to slots. They cannot 
 | Operation | Fields | Effect |
 | --- | --- | --- |
 | `Unpack` | value, parts | takes a record or an object of a class. `parts` has a slot for each field in the order of the layout. Every slot is an owner afterwards, because a class with a loan as a field is refused before. Loans inside of a part stay in it with their origins. |
-| `UnpackList` | value, count, named, skipped, tail | takes an array or a list and gives the elements that are there. `count` is the slot for the number of elements that a list had, null for an array. `named` has a position and a slot for each name. For a list the slot has the type `T \| null`, and `null` if the position is missing. `tail` is the slot of a list with the elements behind the last position. `skipped` is the slot of an array or a list with the elements in gaps and, without a rest, of those behind the last position. Null if there is no such element. |
+| `UnpackList` | value, count, width, named, skipped, tail | takes an array or a list and gives the elements that are there. `width` is the number of positions in the pattern, gaps included. `count` is the slot for the number of elements that a list had, null for an array. `named` has a position and a slot for each name. For a list the slot has the type `T \| null`, and `null` if the position is missing. `tail` is the slot of a list with the elements behind the last position. `skipped` is the slot of an array or a list with the elements in gaps and, without a rest, of those behind the last position, in their order. It is null if there can be no such element, or if the elements owe nothing. |
 
 - `value` is `Taken`, so a variable is emptied by the `Move` before it, as in a call. An ordinary `move(row.file)` stays what it is and leaves a hole.
-- Lowering opens a scope for the pattern, unpacks into temporaries in it, and then gives each name its value from left to right, with a default as in `??`. When the scope ends, it releases the parts that nobody took, in the reverse order of the fields. If a default fails, the ordinary lists of the edge release the names and the parts. There is no new rule for releases, and FINISH02 comes at the end of this scope.
+- Lowering opens a scope for the pattern, unpacks into temporaries in it, and then gives each name its value from left to right, with a default as in `??`. When the scope ends, it releases the parts that nobody took. The order is that of the slots from the last one to the first: for a record the reverse order of the fields, for a list `tail`, then `skipped`, then the names from the last to the first. If a default fails, the ordinary lists of the edge release the names and the parts. There is no new rule for releases, and FINISH02 comes at the end of this scope.
 - A nested pattern unpacks the temporary of its part when it is that part's turn.
 - Whether a position of a list exists is decided when its turn comes, by the count and never by `null`: with a default a `Compare` and a `Choose`, otherwise a `Bound`, which fails like `values[2]`. After that the element is moved out of its slot. So in `const [a = mark(), b] = move(xs)` with an empty list `mark` runs once before the error about `b`, and if it throws, that error wins. An element that is `null` stays `null`.
 - The work is one pass over what is moved. A list gives its storage to `tail` where the target can do that. Nothing is removed from the front one by one. The rows are as many as the names and gaps in the pattern, whatever the length of the array is.
@@ -255,7 +258,7 @@ It extends:
 
 - step 1: `syntax/types`, `syntax/expressions`, `syntax/statements`, `syntax/members`, `syntax/declarations`, `syntax/lookahead`, `syntax/scan`, `syntax/operands`, `names/core`, `names/locals`, `names/resolve-names`, `types/type-rows`, `types/domains`, `types/formation`, `types/substitution`, `types/origin-projection`, `types/relations`, `types/patterns`. `names/resolve-names` has 548 lines, so it only calls the new files.
 - step 2: `types/bounds`, `types/requirements`, `signatures/kinds`, `signatures/contracts`, `signatures/form` and `signatures/counterpart` for bounds by shape in the two forms of a module, `core/layout`, `program/layouts`, `program/contents` and `program/type-text` for records in `Program`.
-- step 3: `signatures/headers`, `program/prerequisites`, `program/dependencies`, `program/needs` and `program/sources`.
+- step 3: `syntax/declaration`, `syntax/statements`, `names/members`, `names/links` and `program/constants` for a pattern in a constant of a module, `signatures/headers`, `program/prerequisites`, `program/dependencies`, `program/needs` and `program/sources`.
 
 How the grammar tells the forms apart:
 
@@ -281,12 +284,12 @@ How the grammar tells the forms apart:
 | typing/pattern-assignments (not written yet) | parts first, then destinations, and the two sides of a list literal | |
 | typing/returned (not written yet) | the types of the returns that count, and the error for a mixed function | when it is asked |
 | typing/arrow-results (not written yet) | rounds of arrows and their equations | trials between candidates |
-| core/parts (not written yet) | `Unpack`, `UnpackList` | `Split`, which is in part 17 |
+| core/parts | `Unpack`, `UnpackList` | `Split`, which is in part 17 |
 | lowering/patterns (not written yet) | the scope of a pattern, defaults, release of what is left | |
 | lowering/switches (not written yet) | a `switch` as a chain of `Test` and `Choose` | |
-| instances/shared-fields (not written yet) | positions of shared steps, and the arms of a `has` in an instance | |
-| verify/parts (not written yet) | states, origins and duties before and after the two operations | the release lists |
-| evaluate/parts (not written yet) | running the two operations | |
+| instances/shared-fields | positions of shared steps, and the arms of a `has` in an instance | |
+| verify/parts | states, origins and duties before and after the two operations | the release lists |
+| evaluate/parts | running the two operations | |
 
 It extends `core/place`, `core/compute`, `core/operation`, `core/walk`, `core/inputs`, `flow/regions`, `typing/patterns`, `typing/narrowing`, `typing/endings`, `typing/arrows`, `typing/solutions`, `typing/trials`, `typing/check`, `lowering/construction`, `lowering/places`, `instances/substitute`, `instances/normalize`, `verify/access`, `verify/ownership`, `evaluate/build` and `evaluate/location`. `verify/access`, `verify/ownership` and `verify/loans` have more than 520 lines, so they only call the new files. `program/loan-place` and `program/loan-scan` are changed by this lane, because they read the new step and operations. No file gets more than 600 lines, 500 is preferred, tests included.
 
@@ -296,7 +299,7 @@ It extends `core/place`, `core/compute`, `core/operation`, `core/walk`, `core/in
 | ---: | --- | --- | --- | --- |
 | 1 | syntax and names of all forms; `types/records`, `signatures/shapes` | `core`: `SharedStep`, `shape` in `Test`, `core/parts`, with walk, evaluation and verify, tested with bodies written by hand | layouts and emission of the same rows | the rows of section 9 |
 | 2 | `RecordLayout`, bounds by shape, comparing forms | literals, common fields, `has`, `switch` | records in entries and declarations | 1 |
-| 3 | `signatures/results`, `program/results` | `typing/returned`, then patterns on places, inputs and loops | cost tests of records and common fields | 2. The driver needs only `typing/returned`. |
+| 3 | `signatures/results`, `program/results`, constants of a module by pattern | `typing/returned`, then patterns on places, inputs and loops | cost tests of records and common fields | 2. The driver needs only `typing/returned`. |
 | 4 | complete runs, limits, circles | taking apart, defaults, rest, assignments, arrows, `split` | `UnpackList` without a copy of the tail, `Split` | 3 |
 
 A step is merged when its cases pass. `types/records` comes first and alone, because all lanes need its row.
@@ -342,10 +345,12 @@ The list of 184 cases in the review of Codex is the checklist. Those that the dr
 
 When a part is built, its rules go to [LANGUAGE](../LANGUAGE.md), [GENERICS](../GENERICS.md), [OWNERSHIP](../OWNERSHIP.md) and [VALUES](../VALUES.md), and parts 0, 1, 3, 4, 5, 6 and 15 get their lines. Changed are: "no implicit record literals" and "no structurally inferred conformance", the rule that a common field needs a test, the ban on patterns in a loop, and in part 5 the last step of a call with arrows.
 
-## 15. Questions for Jeswin
+## 15. Decided on 2026-12-23
 
-1. **How far do patterns go?** (Limit 1, section 7.) Recommended: declared names, positions in arrays, lists and slices, one owned rest with a name, `null` uses the default. Everything in the examples of section 7 works. Not possible: `const [a, b] = numbers()` with a generator. Without the limit, patterns also need a rule for closing a sequence early.
-2. **Where is the result written?** (Limit 2, section 8.) Recommended: for exported functions, public methods, overloads, functions without a body, generators, results with a loan, and `main`. `function area(s: Shape) { … }` works, `export function area(s: Shape) { … }` asks for `: float64`. Without the limit, another module or a file for all targets would have to read bodies, and a change inside a body could break a caller.
-3. **What does a bound by shape permit?** (Limit 3, section 6.) Recommended: reading. `const { name } = value` works for `T extends { name: string }`. `const { name } = move(value)` does not: a `T` can have a `@drop` or a field that has to be finished. The approved text let a body move a field out. The alternative is to check it for each instance, so that the error comes for the caller's type inside a function that somebody else wrote.
-4. **A class that is `@reference` cannot be taken apart** (section 7). The approved text excluded only `@drop` and `@finish`. Recommended, because such an object is meant to be one thing with an identity. A method can still give its parts away.
-5. **`is` and `=== null` with a known answer stay accepted** (section 4). The approved text can be read as an error for every test. Recommended: an error only for `has`.
+Jeswin has approved all five points as recommended.
+
+1. **How far patterns go** (limit 1, section 7): declared names, positions in arrays, lists and slices, one owned rest with a name, `null` uses the default. Everything in the examples of section 7 works. Not possible: `const [a, b] = numbers()` with a generator. Without the limit, patterns also need a rule for closing a sequence early.
+2. **Where the result is written** (limit 2, section 8): for exported functions, public methods, overloads, functions without a body, generators, results with a loan, and `main`. `function area(s: Shape) { … }` works, `export function area(s: Shape) { … }` asks for `: float64`. Without the limit, another module or a file for all targets would have to read bodies, and a change inside a body could break a caller.
+3. **What a bound by shape permits** (limit 3, section 6): reading. `const { name } = value` works for `T extends { name: string }`. `const { name } = move(value)` does not: a `T` can have a `@drop` or a field that has to be finished. The first text let a body move a field out. A check for each instance would give the error for the caller's type inside a function that somebody else wrote.
+4. **A class that is `@reference` cannot be taken apart** (section 7). The first text excluded only `@drop` and `@finish`. Such an object is meant to be one thing with an identity. A method can still give its parts away.
+5. **`is` and `=== null` with a known answer stay accepted** (section 4). Only a `has` with a known answer is an error.

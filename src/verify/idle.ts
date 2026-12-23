@@ -102,6 +102,8 @@ export class Idleness {
         if (position === 0) return null;
         const test = body.rows.operations.at(new Id<OperationRow>(position - 1)).operation;
         if (!is<Test>(test)) return null;
+        // Only the instance knows which arms have a shape.
+        if (test.shape !== null) return null;
         const holds = taken !== (this.opposites.at(choice.position) !== 0);
         const type = body.rows.places.at(test.place).type;
         const count = evidence.armCount(type);

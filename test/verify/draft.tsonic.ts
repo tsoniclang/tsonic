@@ -10,12 +10,13 @@ import { builtLock, builtShared } from "../../src/types/operations.js";
 import { Arithmetic, Test } from "../../src/core/compute.js";
 import type { Constant, ConstantId } from "../../src/core/constant.js";
 import { Advance, Await, BreakExit, Choose, ContinueExit, Finalizer, Handler, Leave, Loop, Protect, ReturnExit, Scope, Start,
-    ThrowExit, Yield } from "../../src/core/control.js";
+    Stop, ThrowExit, Yield } from "../../src/core/control.js";
 import { ClosureKey, ExternalKey, InstanceKey } from "../../src/core/key.js";
 import type { LoopMark, ScopeMark } from "../../src/core/marks.js";
 import { type Operation, OperationRow } from "../../src/core/operation.js";
 import { Origin, roleReceiver } from "../../src/core/origin.js";
-import { ElementStep, FieldStep, type Operand, Place, type PlaceId, type Step, type Taken,
+import { NamedElement, OtherElements, Unpack, UnpackList } from "../../src/core/parts.js";
+import { ArmStep, ElementStep, FieldStep, MemberField, type Operand, Place, type PlaceId, SharedStep, type Step, type Taken,
     TargetStep } from "../../src/core/place.js";
 import { Run } from "../../src/core/run.js";
 import { localSlot, Slot, type SlotId, SlotName } from "../../src/core/slot.js";
@@ -40,6 +41,9 @@ export class Draft {
     // The place that the next operation uses.
     root: SlotId;
     steps: IdList<Step>;
+    members: IdList<MemberField>;
+    parts: IdList<Slot>;
+    named: IdList<NamedElement>;
     type: TypeId;
 
     constructor() {
@@ -51,6 +55,9 @@ export class Draft {
         this.result = null;
         this.root = slotAt(0);
         this.steps = new IdList<Step>();
+        this.members = new IdList<MemberField>();
+        this.parts = new IdList<Slot>();
+        this.named = new IdList<NamedElement>();
         this.type = typeAt(0);
     }
 
@@ -138,6 +145,24 @@ export function stepTarget(draft: mut<Draft>): void {
     draft.steps.append(draft.builder.rows.steps.add(new TargetStep(draft.type)));
 }
 
+// The payload of an arm. The place is a union.
+export function stepArm(draft: mut<Draft>, type: uint32): void {
+    draft.steps.append(draft.builder.rows.steps.add(new ArmStep(typeAt(type))));
+    draft.type = typeAt(type);
+}
+
+// A field that several members have. The members come first, with one more than the position, or zero.
+export function member(draft: mut<Draft>, type: uint32, position: uint32): void {
+    draft.members.append(draft.builder.rows.members.add(new MemberField(typeAt(type), position === 0 ? null : position - 1)));
+}
+
+export function stepShared(draft: mut<Draft>, name: string, type: uint32): void {
+    const members = draft.builder.rows.pool.run(draft.members);
+    draft.members.clear();
+    draft.steps.append(draft.builder.rows.steps.add(new SharedStep(name, typeAt(type), members)));
+    draft.type = typeAt(type);
+}
+
 function current(draft: mut<Draft>): PlaceId {
     const steps = draft.builder.rows.pool.run(draft.steps);
     draft.steps.clear();
@@ -199,7 +224,7 @@ export function sum(draft: mut<Draft>, result: uint32, left: uint32, right: uint
 
 export function tests(draft: mut<Draft>, result: uint32): void {
     const from = current(draft);
-    draft.add(new Test(slotAt(result), from, new Run<TypeRow>(0, 0)));
+    draft.add(new Test(slotAt(result), from, new Run<TypeRow>(0, 0), null));
 }
 
 export function pass(draft: mut<Draft>, slot: uint32): void {
@@ -213,6 +238,24 @@ export function buildArray(draft: mut<Draft>, result: uint32): void {
     const type = draft.builder.rows.slots.at(slotAt(result)).type;
     draft.add(new ArrayBuild(slotAt(result), type, inputs));
 }
+
+export function part(draft: mut<Draft>, slot: uint32): void { draft.parts.append(slotAt(slot)); }
+export function unpack(draft: mut<Draft>, value: uint32): void {
+    const parts = draft.builder.rows.pool.run(draft.parts);
+    draft.parts.clear();
+    draft.add(new Unpack(slotAt(value), parts));
+}
+
+export function named(draft: mut<Draft>, position: uint32, slot: uint32): void {
+    draft.named.append(draft.builder.rows.elements.add(new NamedElement(position, slotAt(slot))));
+}
+export function unpackList(draft: mut<Draft>, value: uint32, count: uint32 | null, width: uint32, skipped: uint32 | null, tail: uint32 | null): void {
+    const parts = draft.builder.rows.pool.run(draft.named);
+    draft.named.clear();
+    const others = new OtherElements(skipped === null ? null : slotAt(skipped), tail === null ? null : slotAt(tail));
+    draft.add(new UnpackList(slotAt(value), count === null ? null : slotAt(count), width, parts, others));
+}
+export function stop(draft: mut<Draft>): void { draft.add(new Stop()); }
 
 function call(draft: mut<Draft>, result: SlotId | null, target: Target): void {
     const inputs = draft.builder.rows.pool.run(draft.taken);
