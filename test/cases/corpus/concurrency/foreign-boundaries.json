@@ -104,6 +104,37 @@
       ]
     },
     {
+      "rule": "a binding cannot borrow authority from a known minimum in an instance",
+      "cases": [
+        {
+          "name": "binding-cannot-borrow-authority-from-a-type-argument",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts",
+              "text": ["export declare function abs(x:int32):int32;", "function f<N extends comptime<int32>>(v:int32):int32 { return unsafe(() => abs(N)); }", "export function main(): void { f<-2147483648>(1); }"],
+              "named": [
+                { "id": "abs", "name": "abs", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no", "requires": "minimum"}] } }
+              ] }
+          ],
+          "refused": [
+            { "code": "UNSAFE03", "at": "N", "start": 123, "end": 124, "related": [{ "at": "x:int32", "start": 28, "end": 35 }, { "at": "f<-2147483648>(1)", "start": 161, "end": 178 }] }
+          ]
+        },
+        {
+          "name": "binding-cannot-borrow-authority-behind-a-function",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts",
+              "text": ["export declare function abs(g:(v:int32)=>int32,x:int32):int32;", "function f<N extends comptime<int32>>(v:int32):int32 { return unsafe(() => abs((v) => v, N)); }", "export function main(): void { f<-2147483648>(1); }"],
+              "named": [
+                { "id": "abs", "name": "abs", "facts": { "fails": true, "reenters": true, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no", "calls": ["during", "repeated"], "accepts": "passes" }, { "escapes": "no", "requires": "minimum" }] } }
+              ] }
+          ],
+          "refused": [
+            { "code": "UNSAFE03", "at": "N", "start": 152, "end": 153, "related": [{ "at": "x:int32", "start": 47, "end": 54 }, { "at": "f<-2147483648>(1)", "start": 190, "end": 207 }] }
+          ]
+        }
+      ]
+    },
+    {
       "rule": "a binding cannot borrow authority from escaping the precondition",
       "cases": [
         {

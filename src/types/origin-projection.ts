@@ -92,17 +92,17 @@ export function expandOrigins(types: Types, root: TypeId, open: boolean, reports
         let access = valueMode;
         let shape = commonOrigin;
         let leaf = false;
+        let opaque = step.opaque;
         parts += 1;
         if (row !== null) {
             const path = types.layouts.path(types.nominalOwner(type), row);
             if (!reports.admitWork(chargeSubstitution, path.fields.count(), site)) return null;
-            if (step.opaque === 0) {
-                for (let i: uint32 = 0; i < path.fields.count(); i += 1) fields.append(path.fields.at(i));
-            }
+            for (let i: uint32 = 0; step.opaque === 0 && i < path.fields.count(); i += 1) fields.append(path.fields.at(i));
             if (path.shape.subtree()) {
                 const actual = suffix(types, type, path);
                 if (actual === null) return null;
                 type = actual;
+                if (path.opaque && opaque === 0) opaque = parts;
             } else {
                 access = path.access;
                 if (step.opaque === 0) shape = path.shape;
@@ -110,11 +110,11 @@ export function expandOrigins(types: Types, root: TypeId, open: boolean, reports
             }
         }
         if (!leaf) {
-            if (step.opaque !== 0 && seen.insert(step.opaque, type.position, 0) !== null) continue;
+            if (opaque !== 0 && seen.insert(opaque, type.position, 0) !== null) continue;
             const kind = types.kind(type);
             if (bare(kind, open)) continue;
             const at = insideAt(kind);
-            const part = step.opaque === 0 ? parts : step.opaque;
+            const part = opaque === 0 ? parts : opaque;
             if (at !== null) {
                 appendRow(pending, new Projection(types.argument(type, at), null, fields.count(), part, null));
                 if (!reports.admitWork(chargeSubstitution, 1, site)) return null;
@@ -123,16 +123,15 @@ export function expandOrigins(types: Types, root: TypeId, open: boolean, reports
             if (kind.same(kindNominal) || kind.same(kindUnion) || kind.same(kindRecord)) {
                 const count = widthOf(types, type, open, reports, site);
                 if (count === null || !reports.admitWork(chargeSubstitution, count, site)) return null;
-                new Projection(type, null, fields.count(), kind.same(kindUnion) ? part : step.opaque, null).schedule(types, count, pending);
+                new Projection(type, null, fields.count(), kind.same(kindUnion) ? part : opaque, null).schedule(types, count, pending);
                 continue;
             }
-            if (kind.same(kindVariable) || kind.same(kindApplication)) {
-                if (step.opaque === 0) shape = subtreeOrigin;
-            } else if (!kind.same(kindCallable) && !kind.same(kindInterface)) return null;
+            if (kind.same(kindVariable) || kind.same(kindApplication)) shape = subtreeOrigin;
+            else if (!kind.same(kindCallable) && !kind.same(kindInterface)) return null;
         }
         if (!reports.admitWork(chargeSubstitution, fields.count(), site)) return null;
-        if (step.opaque !== 0 && rowCount(result) !== 0 && editLast(result).merge(fields, access)) continue;
-        appendRow(result, new LoanPath(copied(fields), access, shape, null));
+        if (opaque !== 0 && rowCount(result) !== 0 && editLast(result).merge(fields, access, shape)) continue;
+        appendRow(result, new LoanPath(copied(fields), access, shape, null, false));
     }
     return move(result);
 }

@@ -18,6 +18,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { Locations, type Sites } from "../instances/checks.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
+import { CoreDeclaration } from "../names/core.js";
 import { spelling } from "../names/declaration.js";
 import { parameters } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
@@ -105,12 +106,12 @@ export class DimensionSites implements Sites {
             if (is<Arrow>(data)) node = data.body.of(node);
             else if (!is<Call>(data)) node = ungroup(this.syntax, node);
             else {
-                const argument = ungroup(this.syntax, this.syntax.child(node, data.inputs.first));
-                if (!is<Arrow>(this.syntax.production(argument))) {
+                const called = this.bindings.callTarget(node);
+                if (!is<CoreDeclaration>(called) || !called.isUnsafeOperation()) {
                     node = this.syntax.child(node, data.inputs.first + position);
                     break;
                 }
-                node = argument;
+                node = this.syntax.child(node, data.inputs.first);
             }
         }
         const definition = this.bindings.definition(this.externals.at(target).declaration);
@@ -201,9 +202,10 @@ export class BodyEvidence implements Evidence {
             const written = statement.expression.of(origin.node);
             return is<Assignment>(this.syntax().production(written)) ? written : origin.node;
         }
+        // A pattern gives its parts to the names without a call of `move`. A part can be any expression, also another call.
         const call = this.syntax().production(origin.node);
-        // A pattern gives its parts to the names without a call of `move`.
-        if (!is<Call>(call)) return origin.node;
+        const target = is<Call>(call) ? this.demand.bindings.callTarget(origin.node) : null;
+        if (!is<Call>(call) || !is<CoreDeclaration>(target) || !(target.isMoveOperation() || target.isCopyOperation())) return origin.node;
         return ungroup(this.syntax(), this.syntax().child(origin.node, call.inputs.first));
     }
 
