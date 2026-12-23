@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { compileClient } from "../../bootstrap/client.mjs";
-import { build } from "./bodies.mjs";
+import { build, compileChecker } from "./bodies.mjs";
 import { describeLoans } from "./loan-bodies.mjs";
 
 // Checks a body with loans with the compiled client.
@@ -9,7 +8,7 @@ export const text = " ".repeat(20000);
 export let client, types, effects;
 // Each test file calls this before its tests.
 export async function start() {
-    client = await compileClient("test/verify/client.tsonic.ts");
+    client = await compileChecker();
     types = describeLoans(client);
     const summaries = client.createSummaries(30);
     for (let i = 0; i < 40; i += 1) client.declare(summaries, true, false);

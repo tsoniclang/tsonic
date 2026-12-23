@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
-import { compileClient } from "../../bootstrap/client.mjs";
-import { build } from "./bodies.mjs";
+import { build, compileChecker } from "./bodies.mjs";
 
 const most = 0xffff_ffff, text = " ".repeat(20000);
 const int = 0, task = 1, handle = 2, resource = 3, ticket = 4, mutex = 5, guard = 6, callable = 7, view = 8, holder = 9, borrower = 10, kept = 11;
@@ -9,7 +8,7 @@ const kinds = [["nothing"], ["release", "unreliable"], ["nothing", "tied"], ["re
     ["release", "conceals"], ["plain", "tied", [int, "read"]], ["plain", "", [resource, "owned"], [resource, "owned"]], ["release", "conceals", [int, "read"]], ["release", "kept"]];
 let client, types, effects;
 before(async () => {
-    client = await compileClient("test/verify/client.tsonic.ts");
+    client = await compileChecker();
     types = client.createTypes();
     for (const [duty, trait = "", ...fields] of kinds) {
         client.addType(types, duty, false, trait);
