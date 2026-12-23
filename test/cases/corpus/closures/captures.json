@@ -60,6 +60,35 @@
           "refused": [
             {"code":"LOAN02","at":"k","start":290,"end":291,"related":[{"at":"const k = (): int32 => { if (v === null)…","start":206,"end":275}]}
           ]
+        },
+        {
+          "name": "capture-after-write",
+          "source": [
+            "export function f(seed: int32): int32 {",
+            "    let state = seed;",
+            "    state += 1;",
+            "    const read = (): int32 => state;",
+            "    return read();",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [-1], "gives": 0}, {"call": "f", "with": [5], "gives": 6}]
+        },
+        {
+          "name": "write-invalidates-capture",
+          "source": [
+            "export function f(seed: int32): int32 {",
+            "    let state = seed;",
+            "    const read = (): int32 => state;",
+            "    state += 1;",
+            "    return read();",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            {"code": "LOAN02", "at": "read", "start": 126, "end": 130, "related": [{"at": "const read = (): int32 => state;", "start": 66, "end": 98}]}
+          ]
         }
       ]
     },
