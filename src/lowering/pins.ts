@@ -41,8 +41,7 @@ export function unpin(frame: mut<Frame>, node: NodeId, slot: SlotId | null): voi
 }
 
 // Use the prepared path, including the snapshots of any earlier indices.
-export function pinParent(frame: mut<Frame>, rows: TypedRows, target: ExpressionId,
-    destination: PlaceId, value: ExpressionId): SlotId | null {
+export function pinParent(frame: mut<Frame>, rows: TypedRows, node: NodeId, destination: PlaceId, value: ExpressionId): SlotId | null {
     const data: borrow<BodyRows> = frame.builder.rows;
     const place = data.places.at(destination);
     const path = place.steps;
@@ -54,7 +53,7 @@ export function pinParent(frame: mut<Frame>, rows: TypedRows, target: Expression
     const type = count === 0 ? data.slots.at(root).type : stepType(data.steps.at(data.pool.at(path, count - 1)));
     const parent = new Place(root, new Run<Step>(path.first, count), type);
     const id = frame.builder.rows.places.add(parent);
-    return hold(frame, rows.expressions.at(target).node, id);
+    return hold(frame, node, id);
 }
 
 // Keep the selected parts before the index. Later indices do not yet have snapshots.

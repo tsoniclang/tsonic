@@ -37,7 +37,7 @@ function store(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Store
     if (place === null) return;
     const mode = cell && is<Projection>(target) ? target.rights.content : ownedPassing;
     const source = rows.expressions.at(action.value);
-    const hold = pinParent(frame, rows, action.target, place, action.value);
+    const hold = pinParent(frame, rows, origin.node, place, action.value);
     const input = granted(frame, rows, action.value, mode);
     const value = widen(frame, source, source.type, destinationRow.type, input);
     unpin(frame, destinationRow.node, hold);

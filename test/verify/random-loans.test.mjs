@@ -13,9 +13,11 @@ function compare(guarded, splitting = false, most = splitting ? 200 : 4000) {
     for (let seed = 1; seed <= (splitting ? 2500 : 6000); seed += 1) {
         const body = generateLoans(random(seed), guarded, splitting);
         const found = findings(answered(body));
-        let real;
+        let real, ruled;
         try {
             real = lendings(body, most);
+            // The rule for a pin refuses more than the runs alone.
+            ruled = lendings(body, most, true);
         } catch (error) {
             if (!(error instanceof TooManyPaths)) throw new Error("seed " + seed, { cause: error });
             counts.skipped += 1;
@@ -33,7 +35,7 @@ function compare(guarded, splitting = false, most = splitting ? 200 : 4000) {
         if (missed.some(causes => !late(causes))) wrong.push({ seed, missed: missed.find(causes => !late(causes)), found });
         if (other.length !== 0 || real.ambiguous) continue;
         counts.exact += 1;
-        if (found.length !== 0 && real.finds.length === 0) wrong.push({ seed, extra: found });
+        if (found.length !== 0 && ruled.finds.length === 0) wrong.push({ seed, extra: found });
     }
     assert.deepEqual(wrong.slice(0, 6), [], wrong.length + " bodies differ");
 }

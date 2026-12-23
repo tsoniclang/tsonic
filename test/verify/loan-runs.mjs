@@ -25,12 +25,16 @@ function plain(...both) {
 }
 const sister = step => step.slice(0, -1) + (step.at(-1) === "0" ? "1" : "0");
 const apart = (one, other) => one.some(step => isHalf(step) && other.includes(sister(step)));
+// The place is the other one or something in it.
+const within = (long, short) => !apart(long, short) && part(long, short);
 const overlap = (one, other) => !apart(one, other) && (part(one, other) || part(other, one));
 
 // Runs every path. A loan is an object that knows what it depends on, through which loans it was made, and where these were.
 // An access kills the loans that do not allow it, and the first use of a dead loan ends the path. The answer has the code and
 // the place of these first findings, and whether some write came to different places on different paths.
-export function lendings(body, most = 4000) {
+// A call can change everything that it gets a loan for change of, and nobody sees it: that must not be a held place. `ruled` asks
+// for more: a pin reads its place, and that ends such loans at once, also if no call uses them inside.
+export function lendings(body, most = 4000, ruled = false) {
     const { slots } = body, finds = new Set(), targets = new Map();
     const scopeOf = slot => slots[slot].scope ?? 0, isNamed = slot => !["temporary", "loan", "result", "pending"].includes(slots[slot].kind);
     const given = slot => slots[slot].kind === "input";
@@ -78,9 +82,28 @@ export function lendings(body, most = 4000) {
         for (const { loan } of loans(state)) {
             if (used.includes(loan) || state.dead.has(loan)) continue;
             // A held place breaks if it is changed as a whole or with something around it.
-            const hit = loan.entries.some(entry => entry.pin ? changes && whole && (part(entry.place, place) || entry.through.some(link => overlap(link.cell, place))) : (changes || entry.changes) && (overlap(entry.place, place)
+            const hit = loan.entries.some(entry => entry.pin ? changes && whole && (within(entry.place, place) || entry.through.some(link => overlap(link.cell, place))) : (changes || entry.changes) && (overlap(entry.place, place)
                 || (whole && entry.through.some(link => overlap(link.cell, place)))));
             if (hit) state.dead.set(loan, id);
+        }
+    }
+    // A pin looks for its place: a loan for change of it, of what is around it or of a loan on the way does not allow that.
+    function look(state, place, used, id) {
+        for (const { loan } of loans(state)) {
+            if (used.includes(loan) || state.dead.has(loan)) continue;
+            if (loan.entries.some(entry => entry.changes && within(place, entry.place))) state.dead.set(loan, id);
+        }
+    }
+    // The call has the loan, so it can change what it refers to, and what the loans for change in there refer to.
+    function hidden(state, loan, id, seen = new Set()) {
+        if (loan === null || seen.has(loan)) return;
+        seen.add(loan);
+        for (const { place, changes } of loan.entries) {
+            if (!changes) continue;
+            for (const { loan: pin } of loans(state)) for (const entry of pin.entries) {
+                if (entry.pin && (within(entry.place, place) || entry.through.some(link => within(link.cell, place)))) throw new Bad([{ kills: pin.made, use: String(id) }]);
+            }
+            for (const { loan } of cellsIn(state, place)) hidden(state, loan, id, seen);
         }
     }
     // Everything that has to live for a use of the loan.
@@ -105,7 +128,7 @@ export function lendings(body, most = 4000) {
     const filler = (state, slot) => state.fills.findLast(([other]) => other === slot)?.[1] ?? -1;
 
     // The places that a path of steps comes to, each with the loans on the way.
-    function reach(state, place, id, uses = true) {
+    function reach(state, place, id) {
         let ends = [{ place: [place[0]], used: [], links: [] }];
         const crossed = [];
         for (const step of place.slice(1)) {
@@ -114,7 +137,7 @@ export function lendings(body, most = 4000) {
                 const loan = state.at(end.place);
                 if (loan === null) return [];
                 crossed.push({ place: end.place, used: [...end.used, loan] });
-                if (uses) use(state, loan, end.place[0], id);
+                use(state, loan, end.place[0], id);
                 return loan.entries.map(entry => ({ place: entry.place, used: [...end.used, loan, ...entry.through.map(link => link.loan)],
                     links: [...end.links, { cell: end.place, loan }, ...entry.through] }));
             });
@@ -156,7 +179,7 @@ export function lendings(body, most = 4000) {
         const copy = loan => {
             if (loan === null) return null;
             if (made.has(loan)) return made.get(loan);
-            const other = { entries: [], root: loan.root };
+            const other = { entries: [], root: loan.root, made: loan.made };
             made.set(loan, other);
             other.entries = loan.entries.map(entry => ({ ...entry, through: entry.through.map(link => ({ cell: link.cell, loan: copy(link.loan) })) }));
             return other;
@@ -204,7 +227,11 @@ export function lendings(body, most = 4000) {
             const changes = row.access === "mut", ends = visit(state, list(row.from), changes, row.id);
             return [{ entries: ends.map(({ place, links }) => ({ place, changes, through: links })), root: row.to }];
         },
-        pin: (state, row) => [{ entries: reach(state, list(row.from), row.id, false).ends.map(({ place, links }) => ({ place, changes: false, pin: true, through: links })), root: row.to }],
+        pin: (state, row) => {
+            const { ends, crossed } = reach(state, list(row.from), row.id);
+            if (ruled) for (const { place, used } of [...crossed, ...ends]) look(state, place, used, row.id);
+            return [{ entries: ends.map(({ place, links }) => ({ place, changes: false, pin: true, through: links })), root: row.to, made: row.id }];
+        },
         unpin: (state, row) => {
             const loan = state.at([row.from]), kills = loan && state.dead.get(loan);
             drop(state, row.from);
@@ -231,6 +258,7 @@ export function lendings(body, most = 4000) {
         },
         call: (state, row) => {
             const all = row.inputs.map(slot => taken(state, slot, row.id));
+            for (const loan of all.flat()) hidden(state, loan, row.id);
             const result = row.to == null ? [] : inside(row.to).map(() => []);
             for (const [to, input, source, access] of row.to == null ? [] : promises[row.instance] ?? []) {
                 const slot = row.inputs[input], loan = (slots[slot].content ?? "owned") === "owned";

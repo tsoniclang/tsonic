@@ -171,9 +171,40 @@ export function generateLoans(random, guarded = false, splitting = false) {
             }
         }
     }
+    // An array is held, and gets an element afterwards. Loans that were made before are used while it is held, or later: of the
+    // array, of an object on the way to it or of something else, each by itself or in an object.
+    function held(into, view) {
+        const all = places(view).filter(row => row.is[1] === "owned" && row.changes), targets = all.filter(row => row.is[0] === numbers);
+        if (targets.length === 0) return;
+        const { place } = pick(targets), older = [];
+        const near = all.filter(row => [numbers, keeper].includes(row.is[0]) && row.place.every((step, i) => step === place[i]));
+        for (let count = below(3); count > 0; count -= 1) {
+            const from = pick(chance(70) ? near : all), access = chance(80) ? "mut" : "read";
+            let slot = add("temporary", from.is[0], access, view.scope);
+            into.push({ kind: "lend", to: slot, from: from.place, access });
+            if (from.is[0] === numbers && access === "mut" && chance(50)) {
+                const object = add("temporary", keeper, "owned", view.scope);
+                into.push({ kind: "call", to: object, instance: 10, inputs: [slot] });
+                slot = object;
+            }
+            older.push(slot);
+        }
+        const pin = add("temporary", numbers, "read", view.scope), at = add("temporary", int, "owned", view.scope), index = chance(50) ? "@" + at : "#" + below(2);
+        const use = () => into.push({ kind: "call", instance: 0, inputs: [older.pop()] });
+        into.push({ kind: "pin", to: pin, from: place });
+        while (older.length !== 0 && chance(70)) use();
+        into.push({ kind: "set", to: at }, { kind: "unpin", from: pin });
+        if (older.length !== 0 && chance(30)) use();
+        into.push({ kind: "set", to: [...place, index] });
+        while (older.length !== 0) use();
+    }
     function statement(into, view) {
         if (splitting && chance(35)) {
             split(into, view);
+            return;
+        }
+        if (splitting && chance(20)) {
+            held(into, view);
             return;
         }
         const choice = splitting && view.depth !== 0 && chance(25) ? 13 : view.depth === 0 ? below(guarded ? 12 : 10) : below(guarded ? 21 : 14);

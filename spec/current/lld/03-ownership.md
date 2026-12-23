@@ -25,6 +25,8 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | verify/entries | One thing that a loan depends on: a region, the access and the way to it | How they are stored |
 | verify/supports | Cells, entries and supports, each stored once | What an operation does |
 | verify/access | The regions that a place reaches, and the loans that an access breaks | Findings |
+| verify/pins | What a pin ends, and how it holds its place | Accesses, findings |
+| verify/makers | Which operation has made a loan, if several could, and which of them is broken | Findings |
 | verify/uses | Whether a loan can be used, and which loan is the cause | Findings |
 | verify/blame | The findings for a loan that cannot be used, also at the end of a scope: ACCESS03 and LOAN02 | Accesses |
 | verify/supply | The loans that a call, an array, a closure or an interface value takes over from its inputs | Accesses |
