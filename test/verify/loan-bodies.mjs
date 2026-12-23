@@ -434,7 +434,8 @@ export function lendings(body, most = 4000) {
                 }
             }
             drop(state, slot);
-            touch(state, [slot], true, [], id);
+            // What was made through the loan in a temporary does not need the temporary.
+            touch(state, [slot], true, [], id, isNamed(slot) || (slots[slot].content ?? "owned") === "owned");
         }
     }
 

@@ -127,7 +127,7 @@ test("a name is set after a choice only if both arms that go on have set it", ()
     assert.deepEqual(check(body([{ kind: "return" }])).finds, []);
 });
 
-test("a method that reads can be called when the last field of a new object is written", () => {
+test("a method can be called when the last field of a new object is written", () => {
     // Type 3 has two fields. constructor() { this.a = …; this.b = …; this.read(); }
     const body = (fields, access, kind = "receive") => ({
         slots: [{ kind: "result", type: 3 }, { kind: "temporary", type: 3 }, { kind: "loan", type: 3, content: access }],
@@ -139,9 +139,11 @@ test("a method that reads can be called when the last field of a new object is w
         return Array.from({ length: client.findings(answer) }, (_, i) => [client.codeAt(answer, i), label(client.foundAt(answer, i)), client.declaredLength(answer, i)].join(" "));
     };
     assert.deepEqual(finds([0, 1], "read"), []);
-    assert.deepEqual(finds([0, 1], "mut"), ["FIELD03 3 4"]);
+    assert.deepEqual(finds([0, 1], "mut"), []);
     assert.deepEqual(finds([0], "read"), ["FIELD03 2 4"]);
+    assert.deepEqual(finds([0], "mut"), ["FIELD03 2 4"]);
     assert.deepEqual(finds([0, 1], "read", "lend"), ["FIELD03 3 0"]);
+    assert.deepEqual(finds([0, 1], "mut", "lend"), ["FIELD03 3 0"]);
 });
 
 test("a constant test makes one arm unreachable", () => {

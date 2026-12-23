@@ -22,7 +22,7 @@ export class ParsedFile {
 
     pathSpan(position: uint32): Span {
         const index = this.rows.paths.at(position);
-        return this.rows.at(index).span;
+        return this.rows.span(index);
     }
 
     pathText(position: uint32): string {
@@ -30,7 +30,7 @@ export class ParsedFile {
     }
 
     unit(): borrow<UnitSource> { return this.rows.source; }
-    count(): uint32 { return this.rows.nodes.count(); }
+    count(): uint32 { return this.rows.count(); }
     complete(): boolean { return this.rows.complete; }
     location(span: Span): Location {
         return new Location(span, this.unit(), this.cursor.lineAt(span.start()));

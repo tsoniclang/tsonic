@@ -118,6 +118,8 @@ Rows are made once, after the check. A check with 10000 diagnostics makes 10000 
 | `programModules(program)` | `ModuleRow { instance, module, path }` in the order of `Program`. The position is what a backend takes as root. |
 | `programEntries(program)` | `EntryRow { root, name }`, with the position of the root |
 
+The entries of a library are the exported functions of its roots that have a body and no type parameters, each with every declaration of its family. A generic function has no instance of its own. An external operation has no body: it is what the library asks for and not what it offers. A module that exports it gives it to other modules, and a backend finds it in `externals()` where a body uses it.
+
 ## 5. Tests
 
 - `test/project/input`: every case of section 2 and of IN01 to IN09, their order, budgets, and byte views. They run on `admit`, without the driver.

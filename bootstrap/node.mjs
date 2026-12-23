@@ -55,9 +55,11 @@ export function decodeSource(bytes, limit) {
 // that buffer with its checked index in the last argument.
 export function createList() { return []; }
 export function rowCount(rows) { return rows.length; }
+// No row is undefined, because `appendRow` and `exchangeRow` refuse that. So every index outside of the list gives undefined.
 export function rowAt(rows, index) {
-    if (!isUint32(index) || index >= rows.length) invalidRange("Invalid list position");
-    return rows[index];
+    const row = rows[index];
+    if (row === undefined) invalidRange("Invalid list position");
+    return row;
 }
 export function editRow(base, key, index, selector) {
     const rows = base[key];

@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { portable } from "./inventory.ts";
-import { checkStructure, inspect } from "./structure.ts";
+import * as rules from "./rules.ts";
+import { frontend } from "./structure.ts";
+
+const inspect = (file: string, source: string): string[] => rules.inspect(frontend, file, source);
+const checkStructure = (files: ReadonlyMap<string, string>): void => rules.checkStructure(frontend, files);
 
 test("front end layers own their data and depend only on earlier stages", () => {
     const files = new Map<string, string>();
@@ -70,6 +74,9 @@ test("standard spellings and their public domain labels are unique", () => {
     const module = 'const core = new StandardModule("tsonic/core");';
     assert.throws(() => inspect(source, module + module), /Duplicate/);
     assert.throws(() => inspect("names/core.ts", module), /belongs to/);
+    assert.throws(() => inspect("names/core.ts", 'import { StandardModule } from "./standard.js";' + module), /belongs to/);
+    inspect("names/core.ts", 'import { StandardModule } from "../source/project.js";' + module);
+    inspect("names/core.ts", "class StandardModule { constructor(readonly name: string) {} }" + module);
 });
 
 test("signature dependencies run from validation through collection to formation", () => {

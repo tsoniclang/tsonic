@@ -1,20 +1,24 @@
-import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import { Table } from "../base/table.js";
 import { TextIndex } from "../base/text-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
-import { is, move, Error, type mut, type owned, type uint32 } from "../platform/core.js";
+import { is, invalidRange, isUint32, move, Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { UnitSource } from "../source/project.js";
 import { Span } from "../source/span.js";
 import { Siblings } from "./children.js";
-import { Node } from "./node.js";
+import type { Node } from "./node.js";
 import { Module, ModulePath, TextLiteral, type Production } from "./production.js";
 
 // All positions here are local to this file. Only the project assigns global node ids.
 export class FileTree {
     readonly source: UnitSource;
     readonly complete: boolean;
-    nodes: Arena<Node>;
+    // One row for each node: its text, the size of its subtree, and its children in `offsets`.
+    private starts: Uint32Vector;
+    private ends: Uint32Vector;
+    private widths: Uint32Vector;
+    private firsts: Uint32Vector;
+    private childCounts: Uint32Vector;
     private productions: Table<Node, Production>;
     offsets: Uint32Vector;
     paths: Uint32Vector;
@@ -24,22 +28,41 @@ export class FileTree {
         const extent = new Span(source.key(), 0, source.text().length);
         this.source = move(source);
         this.complete = complete;
-        this.nodes = new Arena<Node>();
+        this.starts = new Uint32Vector(0xffff_ffff);
+        this.ends = new Uint32Vector(0xffff_ffff);
+        this.widths = new Uint32Vector(width);
+        this.firsts = new Uint32Vector(width);
+        this.childCounts = new Uint32Vector(width);
         this.productions = new Table<Node, Production>();
         this.offsets = new Uint32Vector(width);
         this.paths = new Uint32Vector(width);
         this.words = new TextIndex(extent.end() + 1);
-        this.nodes.add(new Node(extent, width, 0, items));
-        this.productions.append(new Module(new Siblings(0, items)));
+        this.append(extent, width, 0, new Module(new Siblings(0, items)));
+        this.childCounts.replace(0, items);
     }
 
-    append(this: mut<FileTree>, node: Node, production: Production): void {
-        const id = this.nodes.add(node);
-        if (is<ModulePath>(production)) this.paths.append(id.position);
+    // The children are the offsets from `first` to the end of the list.
+    append(this: mut<FileTree>, span: Span, width: uint32, first: uint32, production: Production): void {
+        const index = this.count();
+        if (is<ModulePath>(production)) this.paths.append(index);
+        this.starts.append(span.start());
+        this.ends.append(span.end());
+        this.widths.append(width);
+        this.firsts.append(first);
+        this.childCounts.append(this.offsets.count() - first);
         this.productions.append(production);
     }
 
-    at(index: uint32): Node { return this.nodes.at(new Id<Node>(index)); }
+    count(): uint32 { return this.widths.count(); }
+    width(index: uint32): uint32 { return this.widths.at(index); }
+    childCount(index: uint32): uint32 { return this.childCounts.at(index); }
+    span(index: uint32): Span { return new Span(this.source.key(), this.starts.at(index), this.ends.at(index)); }
+
+    // The position of a child in this file.
+    child(index: uint32, slot: uint32): uint32 {
+        if (!isUint32(slot) || slot >= this.childCount(index)) invalidRange("Invalid child position");
+        return index + this.offsets.at(this.firsts.at(index) + slot);
+    }
 
     production(index: uint32): Production {
         return this.productions.at(new Id<Node>(index));

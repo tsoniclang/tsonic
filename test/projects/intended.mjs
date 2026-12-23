@@ -10,6 +10,8 @@ const projects = new Map([
     ["recorded/examples/driver-points-to-unknown-escapes-and-the-first-2", "0.2.0 joins a return with the next line (" + section + ")."],
     ["recorded/examples/example-mix", "A changeable input is a `Location` in the list of exports (design of the output, section 5)."],
     ["recorded/examples/example-audio", "An object is passed itself if the function does not replace it (design of the output, section 5)."],
+    ["recorded/cost/private-constants-stay-inside-field-comparisons", "An object that no declaration lets anybody change is shared. The recorded client writes to a readonly field (design of the layout, section 2)."],
+    ["cases/interfaces/choices:choice-changeable-6", "An object is passed itself if the function does not replace it (design of the layout, section 3)."],
     ["recorded/borrows/example-selector-writes-through-a-callable", "An object is passed itself if the function does not replace it (design of the output, section 5)."],
     ["handbook/async/3", "A loan that a suspension has ended is reported with the whole place (" + section + ")."],
     ["handbook/classes/2", "A field without a value is reported at the closing brace (" + section + ")."],

@@ -7,7 +7,6 @@ import { appendRow, createList, rowAt, rowCount, type List } from "../platform/l
 import type { UnitSource } from "../source/project.js";
 import { Spelling, type Completion, type Completions } from "./events.js";
 import { FileTree } from "./file-tree.js";
-import { Node } from "./node.js";
 import { Id } from "../base/id.js";
 import { Routine, Contract, TypeAlias } from "./declaration.js";
 import { Identifier, type Production } from "./production.js";
@@ -62,10 +61,9 @@ function appendItem(tree: mut<FileTree>, item: Completions, pending: mut<Uint32V
         const event = item.at(position);
         const start = tree.offsets.count();
         schedule(item, position, pending, tree.offsets);
-        const node = new Node(event.span, event.width, start, tree.offsets.count() - start);
         const data = intern(tree, event);
         if (data === null) return reports.capacity(event.span);
-        tree.append(node, data);
+        tree.append(event.span, event.width, start, data);
     }
     return true;
 }

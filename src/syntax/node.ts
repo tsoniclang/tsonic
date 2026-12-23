@@ -1,22 +1,9 @@
 import type { Id } from "../base/id.js";
 import type { IdList } from "../base/id-list.js";
-import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
-import type { Span } from "../source/span.js";
+import type { ImplicitlyCopyable } from "../platform/core.js";
 
-// Nodes are in preorder. A complete subtree occupies width consecutive rows.
-export class Node implements ImplicitlyCopyable {
-    readonly span: Span;
-    readonly width: uint32;
-    readonly firstChild: uint32;
-    readonly childCount: uint32;
-
-    constructor(span: Span, width: uint32, firstChild: uint32, childCount: uint32) {
-        this.span = span;
-        this.width = width;
-        this.firstChild = firstChild;
-        this.childCount = childCount;
-    }
-}
+// The identity of a node. Nodes are in preorder, and a complete subtree has consecutive numbers. `FileTree` has the columns.
+export class Node implements ImplicitlyCopyable {}
 
 export type NodeId = Id<Node>;
 export type NodeList = IdList<Node>;
