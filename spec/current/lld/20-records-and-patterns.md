@@ -211,6 +211,17 @@ A `FieldStep` has one position in one class. For `x: Cat | Person` and for `T ex
 - **`break`.** The checker knows whether it is directly in a case. A loop ends that, and so does the body of an arrow.
 - **Nesting.** Each body stands one level deeper than the one before it, as after `else if`, and counts so for the limit of nesting. So a `switch` has at most about 120 bodies. **Reason:** core has only branches with two sides.
 
+### Bounds by shape
+
+- **One shape for each type parameter.** `types/bounds` keeps a record type for a parameter with a bound by shape. Its fields can have open types, as in `T extends { item: U }`. Several shapes in one bound are joined into one record. The same name with the same type is there once. With another type it is BIND01 at the second shape, related to the first one.
+- **What is a bound by shape.** A record type written in the bound, or the name of an alias for one, also with type arguments. Whether an alias stands for a record is known only when the types are formed. So `signatures/kinds` lets an alias pass, and `signatures/contracts` decides when it collects the claims of the parameter: a record is added to the shape, and anything else that is no interface and no capability is KIND01, as before.
+- **The check.** Three places put a type in for a parameter: a written application in a declaration, a call or a construction in a body, and an instance. The first two fill the arguments into the shape and ask `signatures/shapes`. Without the shape it is BOUND01 at the argument, related to the parameter. An instance asks nothing again, because its template was checked.
+- **What `signatures/shapes` answers.** A union has a shape if each member has it. Another type parameter has it if its own bound has these fields with these types, so `function g<U extends { name: string, age: int32 }>(u: U)` can call `label(u)`. The position of such a field is open, and that is the open position in a `MemberField`. An interface value, a function and an applied parameter `F<T>` have none.
+- **Methods of an interface.** A method that implements another one can ask for the same fields or fewer, and not for more (IMPL02), as with the other bounds.
+- **Two forms of a module.** Both files need the same shape for a parameter, compared through the counterparts of the types.
+- **No type comes from a field.** The search for type arguments does not read shapes. `U` in the example above needs another input that names it.
+- `typing/shared-fields` reads a field of a `T` as a `SharedStep` with one row whose position is open. The limits of what is permitted (limit 3) are checked there and in `typing/pattern-sources`.
+
 ### Taking a value apart
 
 Two operations take a value completely and give its parts to slots. They cannot fail. Nothing sees a state in between, and no hook runs.
