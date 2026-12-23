@@ -3,10 +3,9 @@ import { PairIndex } from "../base/pair-index.js";
 import type { Constant } from "../core/constant.js";
 import { Keys } from "../instances/keys.js";
 import { type InstanceKey, type InstanceId, type ModuleConstantId, ModuleConstantKey } from "../core/key.js";
-import { type mut, type uint32 } from "../platform/core.js";
+import { Error, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { NodeId } from "../syntax/node.js";
-import { unwritten } from "../typing/context.js";
 
 // A private body asks the machine for a value. Its executable counterpart gets the completed constant.
 export class Answers {
@@ -37,9 +36,9 @@ export class Answers {
 
     at(site: NodeId, key: InstanceKey | null): ModuleConstantId | Constant {
         const owner = key === null ? null : this.keys.lookup(key);
-        if (key !== null && owner === null) return unwritten(site);
+        if (key !== null && owner === null) throw new Error("Missing answers of an application");
         const position = this.sites.lookup(site.position, owner === null ? 0 : owner.position + 1);
-        if (position === null) return unwritten(site);
+        if (position === null) throw new Error("Missing answer of a request");
         return rowAt(this.values, position);
     }
 }

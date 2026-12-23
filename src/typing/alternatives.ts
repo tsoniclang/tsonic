@@ -11,10 +11,10 @@ import type { Context } from "./context.js";
 import { Choice, type ExpressionId, Shown, type TypedExpression, Undecided } from "./expressions.js";
 import { converts, shown } from "./interfaces.js";
 
-// The type of a choice when the destination takes both arms.
-export function common(types: Types, to: TypeId, first: TypeId, second: TypeId, reports: mut<Reports>, site: Span): TypeId {
+// The arm that takes the other one. Null if a choice of both has the type of its destination.
+export function common(types: Types, first: TypeId, second: TypeId, reports: mut<Reports>, site: Span): TypeId | null {
     if (accepts(types, first, second, reports, site)) return first;
-    return accepts(types, second, first, reports, site) ? second : to;
+    return accepts(types, second, first, reports, site) ? second : null;
 }
 
 // The first arm that the parameter does not take, or the value itself if it is no choice. Null if the parameter takes all.
@@ -74,7 +74,7 @@ export function installed(context: mut<Context>, rows: mut<TypedRows>, to: TypeI
             const yes = done.pop();
             const first = rows.expressions.at(yes).type;
             const second = rows.expressions.at(no).type;
-            const type = common(context.headers.types(), to, first, second, reports, site);
+            const type = common(context.headers.types(), first, second, reports, site) ?? to;
             const test = is<Choice>(form) ? form.test : form.test;
             const result = rows.expression(value.node, type, new Choice(test, yes, no));
             if (rows.changes(at)) rows.change(result);

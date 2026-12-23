@@ -1,49 +1,67 @@
-import { Execution } from "./constants.js";
-import { Initializers } from "./initializers.js";
-import type { Source } from "./translation.js";
+import { IdList } from "../base/id-list.js";
 import type { Reports } from "../diagnostics/reports.js";
-import type { DeclarationId } from "../names/declaration.js";
+import type { Declaration, DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
-import { type borrow, move, type mut, type owned } from "../platform/core.js";
+import { type borrow, Error, move, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
+import type { Span } from "../source/span.js";
 import type { TypeId } from "../types/type-rows.js";
-import { unwritten } from "../typing/context.js";
 import type { Bodies } from "./bodies.js";
+import { Execution } from "./constants.js";
 import { Demand } from "./demand.js";
+import type { Initializers } from "./initializers.js";
 import type { Evaluations } from "./outcomes.js";
+import { type Asked, PrivateGroup, type Reached } from "./private.js";
 import { ProgramRows } from "./program.js";
 
-export class Answer {
-    readonly type: TypeId;
-    readonly term: TypeId;
-
-    constructor(type: TypeId, term: TypeId) {
-        this.type = type;
-        this.term = term;
-    }
-}
-
+// One request before the group of the project, with everything that it can reach.
 export class Early {
     private readonly bindings: borrow<Bindings, bindings>;
-    private readonly id: DeclarationId;
+    private readonly reached: borrow<Reached, reached>;
+    // Null for the value of a constant.
+    private readonly asked: borrow<Asked | null, asked>;
+    private readonly constant: DeclarationId | null;
+    // False after a finding in the code of the group. The project would find it again.
+    sound: boolean;
+    // The constant that the machine reached although its initializer is not checked, and the calls that led there.
+    missing: DeclarationId | null;
+    sites: List<Span>;
+    // The constants without a value after a failure.
+    failed: IdList<Declaration>;
 
-    constructor(bindings: Bindings, id: DeclarationId) {
+    constructor(bindings: Bindings, reached: Reached, asked: Asked | null, constant: DeclarationId | null) {
         this.bindings = bindings;
-        this.id = id;
+        this.reached = reached;
+        this.asked = asked;
+        this.constant = constant;
+        this.sound = true;
+        this.missing = null;
+        this.sites = createList<Span>();
+        this.failed = new IdList<Declaration>();
     }
 
-    evaluate(headers: mut<Headers>, bodies: mut<Bodies>, source: owned<Source>, evaluations: mut<Evaluations>,
-        reports: mut<Reports>): Answer | null {
-        const result = source.result();
-        let rows = new ProgramRows();
+    // Null if there is no scalar.
+    value(this: mut<Early>, headers: mut<Headers>, bodies: mut<Bodies>, inputs: Initializers, evaluations: mut<Evaluations>,
+        reports: mut<Reports>): TypeId | null {
         let demand = new Demand(this.bindings, false);
-        let inputs = new Initializers();
-        inputs.early(this.id, move(source));
-        if (!inputs.verify(headers, bodies, demand, rows, reports)) return null;
-        let execution = new Execution(this.bindings, inputs, move(rows));
-        if (!execution.evaluate(headers, evaluations, reports)) return null;
-        const term = execution.early;
-        if (term === null) return unwritten(this.bindings.nameNode(this.id));
-        return new Answer(result, term);
+        let code = new ProgramRows();
+        let group = new PrivateGroup(inputs, this.reached, this.asked);
+        if (!group.verify(headers, bodies, demand, code, reports)) {
+            this.sound = false;
+            return null;
+        }
+        const position = this.constant === null ? group.end() : headers.module(this.constant);
+        if (position === null) throw new Error("Constant without a number");
+        let execution = new Execution(this.bindings, group, bodies, move(code));
+        const term = execution.ask(headers, evaluations, position, reports);
+        this.missing = execution.missing;
+        for (let i: uint32 = 0; i < rowCount(execution.sites); i += 1) appendRow(this.sites, rowAt(execution.sites, i));
+        for (let i: uint32 = 0; i < this.reached.constants.count(); i += 1) {
+            const id = this.reached.constants.at(i);
+            const number = headers.module(id);
+            if (number !== null && execution.refused(number)) this.failed.append(id);
+        }
+        return term;
     }
 }

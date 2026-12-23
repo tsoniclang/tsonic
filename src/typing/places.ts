@@ -6,7 +6,7 @@ import { kindUnion } from "../types/domains.js";
 import { ownedPassing, readPassing, PassingMode, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
-import { type ExpressionId, Building, DirectCall, Element, ModuleRead, Payload, Present, Projection, View, Rights, Read, type TypedExpression, ValueCall } from "./expressions.js";
+import { type ExpressionId, Building, DirectCall, Element, ModuleRead, Payload, Present, Projection, View, Rights, Read, StaticRead, type TypedExpression, ValueCall } from "./expressions.js";
 
 export function refine(context: Context, rows: mut<TypedRows>, id: ExpressionId): ExpressionId {
     const type = context.flow.current(rows, id);
@@ -51,6 +51,10 @@ export function writable(context: Context, rows: TypedRows, left: TypedExpressio
     const site = syntax.span(left.node);
     if (is<ModuleRead>(place)) {
         reports.report(Finding.plain(issueLOCAL02, site, syntax.span(place.site)));
+        return false;
+    }
+    if (is<StaticRead>(place)) {
+        reports.report(Finding.plain(issueLOCAL02, site, syntax.span(syntax.child(place.site, 0))));
         return false;
     }
     if (is<Read>(place)) {

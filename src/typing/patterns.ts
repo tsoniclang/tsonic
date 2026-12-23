@@ -1,14 +1,14 @@
 import { issueCALL03, issueSIG03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import { kindAbsence, kindBoolean, kindNever, kindVoid } from "../types/domains.js";
 import { partition, partitionAbsence } from "../types/patterns.js";
 import type { Partition, TypeId } from "../types/type-rows.js";
 import { resolve } from "./static.js";
 import type { TypedRows } from "./body.js";
-import { type Context, unwritten } from "./context.js";
+import type { Context } from "./context.js";
 import { type ExpressionId, Faulty, Tested } from "./expressions.js";
 
 export class Pattern implements ImplicitlyCopyable {
@@ -33,7 +33,7 @@ export class Pattern implements ImplicitlyCopyable {
         const annotation = syntax.child(list, 0);
         if (!resolve(context, annotation, reports)) return null;
         const type = context.headers.typeAt(annotation);
-        if (type === null) return unwritten(node);
+        if (type === null) throw new Error("Missing type of a pattern");
         const pattern = context.bindings.syntax().span(annotation);
         if (!context.headers.requirePattern(type, pattern, reports)) return null;
         return new Pattern(callee, annotation, type);

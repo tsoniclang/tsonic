@@ -1,0 +1,174 @@
+{
+  "rules": [
+    {
+      "rule": "a value that has to be finished has a finding on each way out",
+      "cases": [
+        {
+          "name": "each-way-out-1",
+          "source": [
+            "import { Error } from \"tsonic/resources\";",
+            "class K { n: int32; constructor() { this.n = 1; } @finish done(this: owned<K>): void {} area(): int32 { throw new Error(\"x\"); } }",
+            "export function f(t: owned<K>): int32 { return t.area(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "return t.area();", "start": 212, "end": 228, "related": [{ "at": "t: owned<K>", "start": 190, "end": 201 }] },
+            { "code": "FINISH02", "at": "t.area()", "start": 219, "end": 227, "related": [{ "at": "t: owned<K>", "start": 190, "end": 201 }] }
+          ]
+        },
+        {
+          "name": "each-way-out-2",
+          "source": [
+            "import { Error } from \"tsonic/resources\";",
+            "class K { n: int32; constructor() { this.n = 1; } @finish done(this: owned<K>): void {} area(): int32 { throw new Error(\"x\"); } }",
+            "export function f(t: owned<K>): int32 { const n = t.area(); move(t).done(); return n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "t.area()", "start": 222, "end": 230, "related": [{ "at": "t: owned<K>", "start": 190, "end": 201 }] }
+          ]
+        },
+        {
+          "name": "each-way-out-3",
+          "source": [
+            "class K { n: int32; constructor() { this.n = 1; } @finish done(this: owned<K>): void {} }",
+            "export function f(b: boolean): int32 { const k = new K(); if (b) return 1; return 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "return 1;", "start": 155, "end": 164, "related": [{ "at": "const k = new K();", "start": 129, "end": 147 }] },
+            { "code": "FINISH02", "at": "return 2;", "start": 165, "end": 174, "related": [{ "at": "const k = new K();", "start": 129, "end": 147 }] }
+          ]
+        },
+        {
+          "name": "each-way-out-4",
+          "source": [
+            "import { Error } from \"tsonic/resources\";",
+            "class K { n: int32; constructor() { this.n = 1; } @finish done(this: owned<K>): void {} }",
+            "export function f(b: boolean): int32 { const k = new K(); if (b) throw new Error(\"a\"); return 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "throw new Error(\"a\");", "start": 197, "end": 218, "related": [{ "at": "const k = new K();", "start": 171, "end": 189 }] },
+            { "code": "FINISH02", "at": "return 2;", "start": 219, "end": 228, "related": [{ "at": "const k = new K();", "start": 171, "end": 189 }] }
+          ]
+        },
+        {
+          "name": "each-way-out-5",
+          "source": [
+            "import { Error } from \"tsonic/resources\";",
+            "class K { n: int32; constructor() { this.n = 1; } @finish done(this: owned<K>): void {} }",
+            "function g(): int32 { throw new Error(\"a\"); }",
+            "export function f(b: boolean): int32 { const k = new K(); const x = g(); const y = g(); return 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "g()", "start": 246, "end": 249, "related": [{ "at": "const k = new K();", "start": 217, "end": 235 }] },
+            { "code": "FINISH02", "at": "g()", "start": 261, "end": 264, "related": [{ "at": "const k = new K();", "start": 217, "end": 235 }] },
+            { "code": "FINISH02", "at": "return 2;", "start": 266, "end": 275, "related": [{ "at": "const k = new K();", "start": 217, "end": 235 }] }
+          ]
+        },
+        {
+          "name": "each-way-out-6",
+          "source": [
+            "import { Error } from \"tsonic/resources\";",
+            "class K { n: int32; constructor() { this.n = 1; } @finish done(this: owned<K>): void {} }",
+            "function g(): int32 { throw new Error(\"a\"); }",
+            "export function f(b: boolean): int32 { const k = new K(); const x = g(); const y = g(); move(k).done(); return 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "g()", "start": 246, "end": 249, "related": [{ "at": "const k = new K();", "start": 217, "end": 235 }] },
+            { "code": "FINISH02", "at": "g()", "start": 261, "end": 264, "related": [{ "at": "const k = new K();", "start": 217, "end": 235 }] }
+          ]
+        },
+        {
+          "name": "each-way-out-7",
+          "source": [
+            "import { Error } from \"tsonic/resources\";",
+            "class K { n: int32; constructor() { this.n = 1; } @finish done(this: owned<K>): void {} }",
+            "function g(): int32 { throw new Error(\"a\"); }",
+            "export function f(b: boolean): int32 { const k = new K(); if (b) { const x = g(); move(k).done(); return 1; } return 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "g()", "start": 255, "end": 258, "related": [{ "at": "const k = new K();", "start": 217, "end": 235 }] },
+            { "code": "FINISH02", "at": "return 2;", "start": 288, "end": 297, "related": [{ "at": "const k = new K();", "start": 217, "end": 235 }] }
+          ]
+        },
+        {
+          "name": "each-way-out-8",
+          "source": [
+            "import { Error } from \"tsonic/resources\";",
+            "class K { n: int32; constructor() { this.n = 1; } @finish done(this: owned<K>): void {} }",
+            "function g(): int32 { throw new Error(\"a\"); }",
+            "export function f(b: boolean): int32 { const k = new K(); return g(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "return g();", "start": 236, "end": 247, "related": [{ "at": "const k = new K();", "start": 217, "end": 235 }] },
+            { "code": "FINISH02", "at": "g()", "start": 243, "end": 246, "related": [{ "at": "const k = new K();", "start": 217, "end": 235 }] }
+          ]
+        },
+        {
+          "name": "each-way-out-9",
+          "source": [
+            "import { Error } from \"tsonic/resources\";",
+            "class K { n: int32; constructor() { this.n = 1; } @finish done(this: owned<K>): void {} }",
+            "function g(): void { throw new Error(\"a\"); }",
+            "export function f(b: boolean): void { const k = new K(); g(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "g()", "start": 234, "end": 237, "related": [{ "at": "const k = new K();", "start": 215, "end": 233 }] },
+            { "code": "FINISH02", "at": "}", "start": 239, "end": 240, "related": [{ "at": "const k = new K();", "start": 215, "end": 233 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "generic definitions are proved before the program",
+      "cases": [
+        {
+          "name": "generic-first-1",
+          "source": [
+            "class K { n: int32; constructor() { this.n = 1; } @finish done(this: owned<K>): void {} }",
+            "function g<T>(v: owned<T>): void { const k = new K(); return; }",
+            "export function f(): void { const k = new K(); return; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "return;", "start": 144, "end": 151, "related": [{ "at": "v: owned<T>", "start": 104, "end": 115 }] },
+            { "code": "FINISH02", "at": "return;", "start": 144, "end": 151, "related": [{ "at": "const k = new K();", "start": 125, "end": 143 }] }
+          ]
+        },
+        {
+          "name": "generic-first-2",
+          "source": [
+            "class K { n: int32; constructor() { this.n = 1; } @finish done(this: owned<K>): void {} }",
+            "function g<T>(v: owned<T>): void { const k = new K(); return; }",
+            "export function f(): void { const k = new K(); g(3); return; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "return;", "start": 144, "end": 151, "related": [{ "at": "v: owned<T>", "start": 104, "end": 115 }] },
+            { "code": "FINISH02", "at": "return;", "start": 144, "end": 151, "related": [{ "at": "const k = new K();", "start": 125, "end": 143 }] }
+          ]
+        },
+        {
+          "name": "generic-first-3",
+          "source": [
+            "class K { n: int32; constructor() { this.n = 1; } @finish done(this: owned<K>): void {} }",
+            "function h(): void { const k = new K(); return; }",
+            "export function f(): void { const k = new K(); h(); return; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "return;", "start": 130, "end": 137, "related": [{ "at": "const k = new K();", "start": 111, "end": 129 }] },
+            { "code": "FINISH02", "at": "return;", "start": 192, "end": 199, "related": [{ "at": "const k = new K();", "start": 168, "end": 186 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -6,13 +6,13 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
-import { kindAbsence, kindApplication, kindVariable } from "../types/domains.js";
+import { kindAbsence, kindApplication, kindNever, kindVariable } from "../types/domains.js";
 import { explicitCopy, implicitCopy, supportsCopy } from "../types/relations.js";
 import { typeName } from "../types/type-names.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
-import { ArrowValue, Building, Choice, DirectCall, Element, type ExpressionId, Faulty, Payload, Present, Projection, Read, ModuleRead, Shown, Transfer, ValueCall, View, type TypedExpression } from "./expressions.js";
+import { ArrowValue, Building, Choice, DirectCall, Element, type ExpressionId, Faulty, Payload, Present, Projection, Read, type Meaning, ModuleRead, Shown, Transfer, ValueCall, View, type TypedExpression } from "./expressions.js";
 import { calledSignature, rights } from "./places.js";
 
 export class Explicit implements ImplicitlyCopyable {
@@ -32,6 +32,8 @@ export class Explicit implements ImplicitlyCopyable {
         const value: TypedExpression = rows.expressions.at(operand);
         const form = value.meaning;
         if (is<Faulty>(form)) return null;
+        // The check of the fields says that an object under construction stays where it is.
+        if (is<Building>(form)) return operand;
         const syntax = context.bindings.syntax();
         const site = syntax.span(this.source);
         if (this.moving) {
@@ -59,10 +61,12 @@ export class Explicit implements ImplicitlyCopyable {
 
 function ownedValue(context: Context, rows: TypedRows, value: TypedExpression, reports: mut<Reports>): boolean {
     const form = value.meaning;
+    // See the check of the fields.
+    if (is<Building>(form)) return true;
     const access = rights(context, rows, value);
     if (is<Present>(form)) {
         if (form.temporary) return true;
-    } else if (access.content.owned() && !is<Read | Building | Element | Projection | View | Payload>(form)) return true;
+    } else if (access.content.owned() && !is<Read | Element | Projection | View | Payload>(form)) return true;
     const types = context.headers.types();
     const syntax = context.bindings.syntax();
     const site = syntax.span(value.node);
@@ -79,6 +83,16 @@ function ownedValue(context: Context, rows: TypedRows, value: TypedExpression, r
     return false;
 }
 
+// The part whose storage this value has.
+function within(form: Meaning): ExpressionId | null {
+    if (is<Present>(form)) return form.source;
+    if (is<Shown>(form)) return form.source;
+    if (is<Element>(form)) return form.base;
+    if (is<Projection>(form)) return form.base;
+    if (is<View>(form)) return form.base;
+    return is<Payload>(form) ? form.base : null;
+}
+
 // Only a direct origin needs the input's own storage. A carried origin refers to a loan inside it.
 export function lasting(context: Context, rows: TypedRows, source: ExpressionId, reports: mut<Reports>): boolean {
     let pending = new IdList<TypedExpression>();
@@ -92,28 +106,9 @@ export function lasting(context: Context, rows: TypedRows, source: ExpressionId,
         if (!reports.admitWork(chargeAccess, 1, site)) return false;
         const form = value.meaning;
         if (is<Read | ModuleRead | Building>(form)) continue;
-        if (is<Present>(form)) {
-            pending.append(form.source);
-            continue;
-        }
-        if (is<Shown>(form)) {
-            pending.append(form.source);
-            continue;
-        }
-        if (is<Element>(form)) {
-            pending.append(form.base);
-            continue;
-        }
-        if (is<Projection>(form)) {
-            pending.append(form.base);
-            continue;
-        }
-        if (is<View>(form)) {
-            pending.append(form.base);
-            continue;
-        }
-        if (is<Payload>(form)) {
-            pending.append(form.base);
+        const base = within(form);
+        if (base !== null) {
+            pending.append(base);
             continue;
         }
         if (is<Choice>(form)) {
@@ -206,6 +201,8 @@ export class Grant implements ImplicitlyCopyable {
 
     direct(context: Context, rows: TypedRows, value: TypedExpression, written: NodeId, reports: mut<Reports>): boolean {
         if (is<Faulty>(value.meaning)) return false;
+        // Nothing arrives.
+        if (context.headers.types().kind(value.type).same(kindNever)) return true;
         if (this.mode.owned()) return ownedValue(context, rows, value, reports);
         const syntax = context.bindings.syntax();
         const site = syntax.span(written);

@@ -33,7 +33,7 @@ function enclose(outer: TypedRows, rows: mut<TypedRows>, value: LocalValue | Par
     const local = outer.locals.at(source);
     const id = rows.locals.enclose(value, local, new Outside(source, outer.locals.isParameter(source)));
     if (!local.mutable) rows.known.enclose(id, outer.known.local(outer.expressions, source),
-        outer.known.localBody(outer.expressions, source), outer.known.localClosed(outer.locals, source));
+        outer.known.localBody(outer.expressions, source), outer.known.standing(outer.locals, source));
     return id;
 }
 

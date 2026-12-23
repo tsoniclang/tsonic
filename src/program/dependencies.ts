@@ -1,21 +1,45 @@
-import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
-import { issueCONST02 } from "../diagnostics/codes.js";
-import { chargeDependency } from "../diagnostics/dimensions.js";
-import { Finding } from "../diagnostics/finding.js";
-import type { Reports } from "../diagnostics/reports.js";
 import type { DeclarationId } from "../names/declaration.js";
-import type { Bindings } from "../names/scopes.js";
-import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
-import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
-import type { NeedHeader, Prerequisite } from "../signatures/inputs.js";
-import type { Span } from "../source/span.js";
-import type { Node, NodeId } from "../syntax/node.js";
-import type { Syntax } from "../syntax/tree.js";
-import type { TypedRows } from "../typing/body.js";
-import { DirectCall, FunctionReference } from "../typing/expressions.js";
+import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
+import { NeedConstant, type NeedHeader, type Prerequisite } from "../signatures/inputs.js";
+import type { NodeId } from "../syntax/node.js";
 
+// The checked body of a function, and everything that it calls.
 export class Helper implements ImplicitlyCopyable {
+    readonly site: NodeId | null;
+    readonly id: DeclarationId;
+
+    constructor(site: NodeId | null, id: DeclarationId) {
+        this.site = site;
+        this.id = id;
+    }
+}
+
+// The checked initializer of a module constant, and everything that it can reach.
+export class Reach implements ImplicitlyCopyable {
+    readonly site: NodeId | null;
+    readonly id: DeclarationId;
+
+    constructor(site: NodeId | null, id: DeclarationId) {
+        this.site = site;
+        this.id = id;
+    }
+}
+
+// The checked initializer alone. It gives the type of a constant without an annotation.
+export class NeedType implements ImplicitlyCopyable {
+    readonly site: NodeId | null;
+    readonly id: DeclarationId;
+
+    constructor(site: NodeId | null, id: DeclarationId) {
+        this.site = site;
+        this.id = id;
+    }
+}
+
+// The value of a module constant in a test.
+export class Useful implements ImplicitlyCopyable {
     readonly site: NodeId;
     readonly id: DeclarationId;
 
@@ -25,62 +49,130 @@ export class Helper implements ImplicitlyCopyable {
     }
 }
 
-export type Step = Prerequisite | Helper;
+// The value of an immutable local or of a request, inside a function. A static argument needs it, a test can do without.
+export class Question implements ImplicitlyCopyable {
+    readonly node: NodeId;
+    readonly owner: DeclarationId;
+    readonly needed: boolean;
 
-export function siteOf(step: Step): NodeId {
-    if (is<Helper>(step)) return step.site;
-    if (is<NeedHeader>(step)) return step.site;
-    return step.site;
+    constructor(node: NodeId, owner: DeclarationId, needed: boolean) {
+        this.node = node;
+        this.owner = owner;
+        this.needed = needed;
+    }
 }
 
-// The work list can also have siblings that have not been entered.
+export type Step = Prerequisite | Helper | Reach | NeedType | Useful | Question;
+
+// A question has no use of its own to show.
+export function siteOf(step: Step): NodeId | null {
+    if (is<NeedConstant>(step)) return step.site;
+    if (is<NeedHeader>(step)) return step.site;
+    if (is<Helper>(step)) return step.site;
+    if (is<Reach>(step)) return step.site;
+    if (is<NeedType>(step)) return step.site;
+    if (is<Useful>(step)) return step.site;
+    return null;
+}
+
+// Without this step the check still gives an answer. A step without a site is the request itself.
+export function optional(step: Step): boolean {
+    if (is<Question>(step)) return !step.needed;
+    return is<Useful>(step) || (is<Reach>(step) && step.site !== null);
+}
+
+function constantOf(step: Step): DeclarationId | null {
+    if (is<NeedConstant>(step)) return step.constant;
+    if (is<Reach>(step)) return step.id;
+    if (is<NeedType>(step)) return step.id;
+    if (is<Useful>(step)) return step.id;
+    return null;
+}
+
+// How much a walk had found.
+export class Found implements ImplicitlyCopyable {
+    readonly constants: uint32;
+    readonly helpers: uint32;
+
+    constructor(constants: uint32, helpers: uint32) {
+        this.constants = constants;
+        this.helpers = helpers;
+    }
+}
+
+// How much of everything there was when a step began.
+export class Marks implements ImplicitlyCopyable {
+    readonly active: uint32;
+    readonly followed: uint32;
+    readonly found: Found;
+    readonly walks: uint32;
+    readonly sources: uint32;
+
+    constructor(active: uint32, followed: uint32, found: Found, walks: uint32, sources: uint32) {
+        this.active = active;
+        this.followed = followed;
+        this.found = found;
+        this.walks = walks;
+        this.sources = sources;
+    }
+}
+
+// A step that has begun. `depth` is its position in the work list.
+export class Entry implements ImplicitlyCopyable {
+    readonly depth: uint32;
+    readonly step: Step;
+    readonly marks: Marks;
+
+    constructor(depth: uint32, step: Step, marks: Marks) {
+        this.depth = depth;
+        this.step = step;
+        this.marks = marks;
+    }
+}
+
+// The work list can also have siblings that have not begun.
 export class Path {
     private depths: PairIndex;
-    private sites: IdList<Node>;
+    private entries: List<Entry>;
 
     constructor() {
         this.depths = new PairIndex();
-        this.sites = new IdList<Node>();
+        this.entries = createList<Entry>();
     }
 
-    count(): uint32 { return this.sites.count(); }
+    count(): uint32 { return rowCount(this.entries); }
+    at(position: uint32): Entry { return rowAt(this.entries, position); }
 
-    enter(this: mut<Path>, depth: uint32, site: NodeId): boolean {
-        if (this.depths.insert(depth, 0, this.sites.count()) !== null) return false;
-        this.sites.append(site);
+    top(): Entry {
+        if (this.count() === 0) throw new Error("No active step");
+        return this.at(this.count() - 1);
+    }
+
+    enter(this: mut<Path>, entry: Entry): boolean {
+        if (this.depths.insert(entry.depth, 0, 0) !== null) return false;
+        appendRow(this.entries, entry);
         return true;
     }
 
     leave(this: mut<Path>): void {
         this.depths.pop();
-        this.sites.pop();
+        popRow(this.entries);
     }
 
-    cycle(bindings: Bindings, constant: DeclarationId, first: uint32, reports: mut<Reports>): boolean {
-        const syntax = bindings.syntax();
-        const site = syntax.span(bindings.nameNode(constant));
-        if (!reports.admitWork(chargeDependency, this.count() - first, site)) return false;
-        let rest = createList<Span>();
-        for (let index = first + 1; index < this.count(); index += 1) appendRow(rest, syntax.span(this.sites.at(index)));
-        reports.report(Finding.traced(issueCONST02, site, syntax.span(this.sites.at(first)), move(rest)));
-        return false;
+    // The position after the innermost step that asks for this constant.
+    after(id: DeclarationId): uint32 | null {
+        for (let i = this.count(); i > 0; i -= 1) {
+            const other = constantOf(this.at(i - 1).step);
+            if (other !== null && other.same(id)) return i;
+        }
+        return null;
     }
-}
 
-// Follow only the declarations chosen by committed calls. A requirement has no body of its own.
-export function follow(rows: TypedRows, work: mut<List<Step>>, syntax: Syntax, reports: mut<Reports>): boolean {
-    for (let i = rowCount(rows.arrows); i > 0; i -= 1) {
-        const arrow = rowAt(rows.arrows, i - 1);
-        if (!follow(arrow.rows, work, syntax, reports)) return false;
+    // A cycle of types alone, or one that needs a value.
+    inferred(first: uint32): boolean {
+        for (let i = first; i < this.count(); i += 1) if (!is<NeedType>(this.at(i).step)) return false;
+        return true;
     }
-    for (let i = rows.expressions.count(); i > 0; i -= 1) {
-        const row = rows.expressions.at(rows.expressionAt(i - 1));
-        const value = row.meaning;
-        if (!is<DirectCall | FunctionReference>(value)) continue;
-        const target = is<DirectCall>(value) ? value.target : value.target;
-        if (target.bound !== null || target.header.external !== null) continue;
-        if (!reports.admitWork(chargeDependency, 1, syntax.span(row.node))) return false;
-        appendRow<Step>(work, new Helper(row.node, target.declaration));
-    }
-    return true;
+
+    constant(position: uint32): DeclarationId | null { return constantOf(this.at(position).step); }
 }

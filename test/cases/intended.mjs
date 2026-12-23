@@ -4,6 +4,7 @@ const escapes = "0.2.0 accepts an unknown escape in a text. The language refuses
 
 const brace = "0.2.0 reports FIELD01 and FINISH02 for the whole block. The place is the closing brace (high-level design, section 11).";
 const refused = "A refused readonly store leaves a field uninitialized on some paths. FIELD01 points at the closing brace, as in section 11 of the high-level design.";
+const first = "0.2.0 reports generic and ordinary functions together. Generic definitions are proved first (high-level design, section 11).";
 const types = "0.2.0 also reports ownership in a function with a type error (high-level design, section 11).";
 const depth = "0.2.0 has no ceiling for written nesting. The ceiling is 128 (high-level design, section 11).";
 const header = "0.2.0 also reports the hole at the break. The owner ends once, after the loop (high-level design, section 11).";
@@ -171,6 +172,18 @@ export const intended = new Map([
     ...[1, 2, 3].map(number => ["syntax/recovery:refused-write-" + number, value]),
     ...[3, 6].map(number => ["functions/trial-effects:ability-mutate-does-not-break-" + number, parameter]),
     ...[3, 4, 6].map(number => [contextual + "arrow-waits-" + number, applied]),
+    ...["constants/order:local-argument-5", "constants/results:aggregate-3", "constants/results:literal-operand-16", "syntax/names:call-of-name-4",
+        "classes/under-construction:object-as-value-2"].map(name => [name, once]),
+    ["syntax/names:call-of-name-3", "0.2.0 reports the type arguments. The place is the name that is no function (high-level design, section 11)."],
+    ["syntax/names:name-as-value-7", value],
+    ...["classes/under-construction:through-constructor-3", "unions/open-parts:changeable-part-8"].map(name => [name, overwritten]),
+    ...[1, 3, 4].map(number => ["interfaces/choices:behind-interface-" + number, edges]),
+    ...[1, 4, 5, 7, 8, 9].map(number => ["ownership/finish-edges:each-way-out-" + number, edges]),
+    ...[1, 2].map(number => ["ownership/finish-edges:generic-first-" + number, first]),
+    ["unions/open-parts:open-arm-6", first],
+    ...["open-arm-2", "changeable-part-1", "changeable-part-3"].map(name => ["unions/open-parts:" + name, types]),
+    ...[9, 11, 12].map(number => ["unions/open-parts:changeable-part-" + number,
+        "0.2.0 reports LOAN01. A changeable loan of only a part of a union is ACCESS02 (high-level design, section 11)."]),
     [contextual + "arrow-waits-7", "0.2.0 names the later argument. Typed arguments come first, so the place is the arrow (low-level design 05, section 3)."],
     [contextual + "arrow-waits-10", "0.2.0 relates only the application. The input that the value depends on is related too (high-level design, section 11)."],
     [contextual + "arrow-waits-8", "0.2.0 reports CALL03. An arrow with a wrong number of parameters is ARROW01 in every call (high-level design, section 11)."],

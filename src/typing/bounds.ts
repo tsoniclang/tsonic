@@ -5,6 +5,7 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type borrow, is, move, type mut, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
+import { Evaluation } from "../syntax/statement.js";
 import type { Syntax } from "../syntax/tree.js";
 import { shiftWidth } from "../types/faults.js";
 import type { Types } from "../types/formation.js";
@@ -77,7 +78,9 @@ export class Bounds {
             const action = row.action;
             if (!is<Update>(action)) continue;
             const value = known.constant(rows.expressions, action.value);
-            const finding = shiftLimit(this.syntax, row.node, action.operation, value);
+            const data = this.syntax.production(row.node);
+            const site = is<Evaluation>(data) ? data.expression.of(row.node) : row.node;
+            const finding = shiftLimit(this.syntax, site, action.operation, value);
             if (finding === null) continue;
             reports.report(move(finding));
             return false;

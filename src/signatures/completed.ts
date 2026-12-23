@@ -22,14 +22,17 @@ import { type Contract, Contracts, ClaimSearch } from "./contracts.js";
 import { Conformance } from "./interfaces.js";
 import type { SignatureFormation } from "./annotations.js";
 import { CallableOrigins, resultBinding } from "./origins.js";
+import { Storage } from "./storage.js";
 import { permitsThreads, type ThreadInput } from "./applications.js";
 import { ThreadBounds, ThreadClaim } from "./threads.js";
 
 export class Members {
     contracts: Contracts;
     conformance: Conformance;
+    storage: Storage;
 
     constructor() {
+        this.storage = new Storage();
         this.contracts = new Contracts();
         this.conformance = new Conformance();
     }
@@ -39,11 +42,11 @@ export class Headers {
     private table: mut<Types, types>;
     private formation: mut<SignatureFormation, formation>;
     private declarations: mut<Declarations, rows>;
-    private readonly members: borrow<Members, members>;
+    private members: mut<Members, members>;
     // Of the type arguments in signatures, in annotations and, as they are checked, in bodies.
     claims: mut<List<ThreadClaim>, claims>;
 
-    constructor(types: mut<Types>, rows: mut<Declarations>, formation: mut<SignatureFormation>, members: Members,
+    constructor(types: mut<Types>, rows: mut<Declarations>, formation: mut<SignatureFormation>, members: mut<Members>,
         claims: mut<List<ThreadClaim>>) {
         this.claims = claims;
         this.formation = formation;
@@ -61,6 +64,8 @@ export class Headers {
     answer(this: mut<Headers>, id: DeclarationId, term: TypeId): void { this.declarations.answer(id, term); }
 
     term(id: DeclarationId): TypeId | null { return this.declarations.term(id); }
+    learn(this: mut<Headers>, node: NodeId, term: TypeId): void { this.declarations.learn(node, term); }
+    learned(node: NodeId): TypeId | null { return this.declarations.learned(node); }
 
     annotationMark(): uint32 { return this.formation.mark(); }
     rewindAnnotations(this: mut<Headers>, mark: uint32): void { this.formation.rewind(mark); }
@@ -103,6 +108,13 @@ export class Headers {
     types(): borrow<Types> { return this.table; }
     editTypes(this: mut<Headers>): mut<Types> { return this.table; }
     at(id: DeclarationId): Header | null { return this.declarations.at(id); }
+    // A body can name a class whose storage would contain itself.
+    contained(this: mut<Headers>, bindings: Bindings, reports: mut<Reports>): boolean {
+        const before = reports.findingCount();
+        return !this.members.storage.complete || (this.members.storage.close(bindings.syntax(), bindings, this.table, this.formation.annotations, reports)
+            && reports.findingCount() === before);
+    }
+
     typeAt(node: NodeId): TypeId | null { return this.formation.annotations.get(node); }
     loanAccess(node: NodeId): ResultMode { return this.formation.annotations.loans.access(node); }
     parameterAccess(syntax: Syntax, parameter: NodeId): PassingMode { return this.formation.annotations.access(syntax, parameter); }
