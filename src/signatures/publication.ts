@@ -3,6 +3,7 @@ import { PairIndex } from "../base/pair-index.js";
 import { Table } from "../base/table.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
 import { type borrow, Error, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { ExternalRules, RulesId } from "../source/external.js";
 import type { NodeId } from "../syntax/node.js";
 import type { ResultMode } from "../types/origins.js";
@@ -64,6 +65,25 @@ export class FieldHeader implements ImplicitlyCopyable {
     }
 }
 
+// One part of the result of an external operation, as the declaration writes it.
+export class Place implements ImplicitlyCopyable {
+    // The number of an input of a function that the operation gives. Null for a part that the text does not open: a type
+    // parameter, a class or an interface.
+    readonly number: uint32 | null;
+    readonly type: TypeId;
+    // How the function gets the input.
+    readonly access: ResultMode;
+    // The program can put something into this part.
+    readonly given: boolean;
+
+    constructor(number: uint32 | null, type: TypeId, access: ResultMode, given: boolean) {
+        this.number = number;
+        this.type = type;
+        this.access = access;
+        this.given = given;
+    }
+}
+
 export class AliasHeader implements ImplicitlyCopyable {
     readonly target: TypeId;
 
@@ -83,6 +103,9 @@ export class Declarations {
     private contracts: Table<ExternalRules, ExternalRules>;
     // The contracts of applications: by the contract and the arguments of the class, and then by those of the operation.
     private families: PairIndex;
+    // The parts of the result, by the contract of the declaration.
+    private results: PairIndex;
+    private places: List<List<Place>>;
     private applied: PairIndex;
     private terms: PairIndex;
     private modules: PairIndex;
@@ -94,6 +117,8 @@ export class Declarations {
         this.headers = new Table<Declaration, Header | null>();
         this.contracts = new Table<ExternalRules, ExternalRules>();
         this.families = new PairIndex();
+        this.results = new PairIndex();
+        this.places = createList<List<Place>>();
         this.applied = new PairIndex();
         this.terms = new PairIndex();
         this.modules = new PairIndex();
@@ -112,6 +137,30 @@ export class Declarations {
     }
 
     rules(id: owned<RulesId>): borrow<ExternalRules> { return this.contracts.at(id); }
+
+    // No program can use the operation, for this reason.
+    refuse(this: mut<Declarations>, id: RulesId, reason: string): void {
+        const rules = this.contracts.at(id);
+        const refused = rules.applied(rules.effects.refused(reason));
+        this.contracts.exchange(id, move(refused));
+    }
+
+    split(this: mut<Declarations>, id: RulesId, places: owned<List<Place>>): void {
+        const position = rowCount(this.places);
+        if (this.results.insert(id.position, 0, position) !== null) throw new Error("Repeated result");
+        appendRow(this.places, move(places));
+    }
+
+    placeCount(id: RulesId): uint32 {
+        const position = this.results.lookup(id.position, 0);
+        return position === null ? 0 : rowCount(rowAt(this.places, position));
+    }
+
+    place(id: RulesId, index: uint32): Place {
+        const position = this.results.lookup(id.position, 0);
+        if (position === null) throw new Error("Missing result");
+        return rowAt(rowAt(this.places, position), index);
+    }
 
     application(rules: RulesId, owner: uint32, actuals: uint32): RulesId | null {
         const family = this.families.lookup(rules.position, owner);

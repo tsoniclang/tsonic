@@ -5,7 +5,7 @@ import type { Span } from "../source/span.js";
 import type { Environment } from "../types/environments.js";
 import { noArguments, type TypeId, type TypeList, type TypeRange } from "../types/type-rows.js";
 import type { Bindings } from "../names/scopes.js";
-import { AppliedOperation, appliedRules } from "./applied.js";
+import { Actuals, AppliedOperation, appliedRules } from "./applied.js";
 import type { Headers } from "./completed.js";
 import { CallableHeader } from "./publication.js";
 
@@ -25,12 +25,7 @@ export class Specialization implements ImplicitlyCopyable {
     }
 
     project(headers: mut<Headers>, template: TypeId, site: Span, reports: mut<Reports>): TypeId | null {
-        if (!headers.types().open(template)) return template;
-        const enclosing = this.enclosing;
-        const outer = enclosing === null ? template : headers.project(enclosing, template, reports, site);
-        const callable = this.callable;
-        if (outer === null || callable === null || !headers.types().open(outer)) return outer;
-        return headers.project(callable, outer, reports, site);
+        return new Actuals(this.enclosing, this.callable).project(headers, template, site, reports);
     }
 
     signature(bindings: Bindings, headers: mut<Headers>, template: CallableHeader, site: Span, reports: mut<Reports>): CallableHeader | null {
@@ -40,7 +35,7 @@ export class Specialization implements ImplicitlyCopyable {
         if (result === null) return null;
         const rules = template.external;
         if (rules === null) return new CallableHeader(signature, template.receiver, result, null);
-        const operation = new AppliedOperation(rules, template.receiver, signature, this.enclosing, this.callable);
+        const operation = new AppliedOperation(rules, template.receiver, signature, new Actuals(this.enclosing, this.callable));
         const closed = appliedRules(bindings, headers, operation, site, reports);
         return closed === null ? null : new CallableHeader(signature, template.receiver, result, closed);
     }

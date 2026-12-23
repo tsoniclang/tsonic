@@ -238,6 +238,7 @@ Whether a type can be copied, holds a loan or can go to another thread is asked 
 | signatures/origin-paths | Discover loan leaves in ordered stored paths and actuals | deciding a flow origin |
 | signatures/origins | Eligible source positions, complete maps and result bindings | inferring an ambiguous source |
 | signatures/storage | Inline field dependency graph under actuals and positive extents | rejecting indirection as inline recursion |
+| signatures/growth | Classes and interfaces that need themselves with a larger type argument each time | functions, whose instances have a limit of their own |
 | signatures/capabilities | Declared capabilities, copy, drop and finish eligibility | computing cleanup |
 | signatures/contracts | Claims, groups and bound entailment | implicit structural opt-in |
 | signatures/provided | The claims of arrays, lists and slices for `Indexed` | the search for a claim |
@@ -245,7 +246,7 @@ Whether a type can be copied, holds a loan or can go to another thread is asked 
 | signatures/interfaces | Required and supplied member pairs, receiver convention, inputs and result after substitution | overload selection at a call |
 | signatures/overloads | Rename binder domains, detect duplicates and validate operator slots | ranking candidates |
 | signatures/threads | Collect declaration requirements and propagate demands through fields | a second closed-type transfer algorithm |
-| signatures/external | Match operation offsets and validate modes, writes, callbacks, retention and conditions | loading providers |
+| signatures/external | Match operation offsets and validate modes, writes, retention and conditions | loading providers |
 
 ### Construction and queries
 
@@ -343,7 +344,7 @@ These are the read interfaces. Grouped names share the stated input or result. A
 | Expressions and statements, SYN03, SYN06 and SYN12 | Ambiguous arrows, discarded type arguments, line breaks after return, throw and yield, all eight optional for-header combinations, deep and flat inputs |
 | Reachability, components and forwarding, LINK01–06 | Package escape, conflicting routes, cycles, concealed exports and type-only value use |
 | Names, BIND01–05 | Shadowing, receiver and arrow captures, overload heads, alias cycles, unresolved sites and core identity |
-| Type equality, substitution and partitions, SIG01, SIG02, SIG05, SIG10 and SIG11 | Ordered modes, context-renamed binders, union normalization, absence, wildcard and storage restrictions |
+| Type equality, substitution and partitions, SIG01, SIG02, SIG05, SIG10, SIG11 and SIG12 | Ordered modes, context-renamed binders, union normalization, absence, wildcard and storage restrictions |
 | Numeric semantics | Signed minima, exact rounding, checked and wrapping arithmetic, conversion and comparison |
 | Binder sorts, arity and storage, KIND01–03, SIG03–04, SIG06–10, RESOURCE01 and BIND01 | Wrong atomic domain, forbidden wrappers, invalid self, recursive fields and equal overload domains |
 | Origins, claims and operators, ORIGIN01, CAP01–03, BOUND01, BIND01, IMPL01–02 and OP01–03 | Nested origins, exclusive views, forwarded constraints, member matching and operand ownership |
@@ -353,6 +354,13 @@ These are the read interfaces. Grouped names share the stated input or result. A
 ## 10. Limits of depth
 
 The written nesting ceiling is 128. A smaller project depth wins. On default Node and with a 1 MiB process stack and a 512 KiB V8 stack, type applications, grouped types, function types, both arrow bodies, controls, groups, blocks, indices and mixed paths accepted 128 and refused 129 at the inducing token. The refusal reports depth, used 128 and ceiling 128 even when the project requests a larger budget. Flat lists and long left spines do not consume a level per item. Repeat this measurement with each new target.
+
+**Types without an end.** `class Node<T> { next: Shared<Node<T[]>> | null }` needs `Node<T[]>`, then `Node<T[][]>`, and so on. A closed `Node<int32>` never has all its types. Every step costs work and some memory, so the limit `work` came after many gigabytes. `signatures/growth` refuses the declaration with SIG12 at the member, before a type is closed, also if nobody uses it.
+
+- A closed class needs the types of its fields, also those behind a `Shared`, in a list or in a function type. A closed interface needs the signatures of its methods. A method of a class is needed only where it is called, so `parts(): Seq<T[]>` in `class Seq<T>` is allowed.
+- Each type parameter of a class or an interface is a node. If one of these types is `G<A>`, every type parameter in `A` has an edge to the parameter of `G` for which `A` stands. The edge grows if `A` is larger than the type parameter alone. A circle with a growing edge has no end. Without one, only finitely many types can arise.
+- A type made by applying a type parameter, such as `F<T>`, gives edges for its parts only. What a chosen `F` adds is not seen, and `work` ends it.
+- A generic function that calls itself with a larger type argument is no type. The limit `instances` ends it, at the call. One instance of a small function costs about 14 KB.
 
 ## 11. Origins and restrictions after substitution
 

@@ -21,7 +21,7 @@ The meaning of a program does not depend on the platform. The compiler checks th
 
 A module of an application can have a file for one target beside the file for all targets: `sort.cil.ts` beside `sort.ts`. A build for .NET uses the first one, and every other build uses `sort.ts`. An import always names `./sort.ts`.
 
-```ts
+```ts sketch
 // sort.ts
 export function sort(values: mut<int32[]>): void { /* for all targets */ }
 

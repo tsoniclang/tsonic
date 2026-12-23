@@ -40,12 +40,15 @@ export class Subject implements ImplicitlyCopyable {
 export const subjectWhole = new Subject("whole");
 export const subjectReceiver = new Subject("receiver");
 export const subjectInput = new Subject("input");
+// An input of a function that the operation gives.
+export const subjectResult = new Subject("result");
 
 // Null for a subject about which nothing can be stated yet.
 export function subjectNamed(name: string): Subject | null {
     if (subjectWhole.called(name)) return subjectWhole;
     if (subjectReceiver.called(name)) return subjectReceiver;
-    return subjectInput.called(name) ? subjectInput : null;
+    if (subjectInput.called(name)) return subjectInput;
+    return subjectResult.called(name) ? subjectResult : null;
 }
 
 export class Fails implements ImplicitlyCopyable {
@@ -220,7 +223,7 @@ export function ofClass(fact: Fact): boolean {
     return is<Category | Identity | Crossing | ContainsNothing | ContainsParameter | ContainsLoan>(fact);
 }
 
-// `position` counts the inputs and is 0 for the whole and the receiver.
+// `position` counts the inputs, or the places of the result, and is 0 for the whole and the receiver.
 export class Statement implements ImplicitlyCopyable {
     readonly subject: Subject;
     readonly position: uint32;
@@ -240,6 +243,8 @@ function truthNamed(value: string): boolean | null {
 
 // Whether this can be stated about the subject.
 export function fits(subject: Subject, fact: Fact): boolean {
+    if (is<Accepts | Calls>(fact)) return subject.same(subjectInput) || subject.same(subjectResult);
+    if (subject.same(subjectResult)) return false;
     if (is<Requires>(fact)) return true;
     if (ofClass(fact)) return subject.same(subjectWhole);
     if (is<Escapes | Writes>(fact)) return !subject.same(subjectWhole);

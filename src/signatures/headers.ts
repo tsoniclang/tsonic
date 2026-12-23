@@ -12,8 +12,10 @@ import { chargeDependency, chargeHeaders } from "../diagnostics/dimensions.js";
 import { issueKIND03 } from "../diagnostics/codes.js";
 import { kindVoid } from "../types/domains.js";
 import { type ThreadClaim } from "./threads.js";
+import { checkCallbacks } from "./callbacks.js";
 import { checkClass, checkValues, ruleOf } from "./categories.js";
 import { contractOf, ExternalHead } from "./external.js";
+import { endingTypes } from "./growth.js";
 import { declareLayouts } from "./origin-paths.js";
 import { typeOrder } from "../names/type-order.js";
 import type { Bindings } from "../names/scopes.js";
@@ -275,13 +277,19 @@ export class HeaderTasks {
         this.inputs.assertComplete();
         const verified = checkOverloads(bindings, this.table, this.signatures, reports)
             && this.membersReady(bindings, reports)
-            && checkValues(bindings, this.table, this.signatures.annotations, reports);
+            && checkValues(bindings, this.table, this.signatures.annotations, reports)
+            && this.callbacks(bindings, reports);
         if (this.claims === null || this.members.storage.complete) throw new Error("Invalid header completion");
         const valid = verified && this.members.storage.declare(bindings, this.table, this.signatures.annotations, reports)
             && checkCapabilities(bindings, this.table, this.signatures.annotations, this.claims, reports)
             && this.signatures.substitutions.requirements().finishRequirements(this.table, reports);
         this.claims = null;
         return valid;
+    }
+
+    private callbacks(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
+        let headers = this.view();
+        return checkCallbacks(bindings, headers, reports);
     }
 
     finishDomains(this: mut<HeaderTasks>, syntax: Syntax, reports: mut<Reports>): boolean {
@@ -298,6 +306,13 @@ export class HeaderTasks {
 
     finishStorage(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
         if (this.members.storage.complete) throw new Error("Storage already closed");
+        const ends = endingTypes(bindings, this.view(), reports);
+        if (ends === null) return false;
+        // Nothing can be closed. The finding ends the check before anybody asks for storage.
+        if (!ends) {
+            this.members.storage.complete = true;
+            return true;
+        }
         if (!reports.hasErrors() && !this.members.storage.components(bindings, this.table,
             this.signatures.annotations, reports)) return false;
         const valid = this.members.storage.close(bindings, this.table, this.signatures.annotations, reports);

@@ -47,6 +47,8 @@ export class Headers {
     domain(id: DeclarationId): uint32 | null;
     receiverAccess(id: DeclarationId): PassingMode | null;
     dropHook(id: DeclarationId): DeclarationId | null;
+    // Why the program cannot use an operation of a library, or null.
+    refusal(id: DeclarationId): string | null;
     sendable(syntax: Syntax, type: TypeId, reports: mut<Reports>, site: Span): boolean;
     requiresFinish(id: DeclarationId): boolean;
     implementation(head: NodeId, required: DeclarationId): DeclarationId | null;
