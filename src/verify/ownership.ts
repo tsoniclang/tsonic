@@ -209,7 +209,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         if (early && start.same(target.subject)) {
             if (!target.whole) return target;
             const method = this.records.evidence.method(this.body.rows.operations.at(operation).origin);
-            if (method !== null && this.reads(held, start, operation)) return target;
+            if (method !== null && this.lends(held, start, operation)) return target;
             this.refused = true;
             const site = this.records.span(operation);
             this.records.blame(new Misuse(issueFIELD03, site, method));
@@ -224,10 +224,10 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         return target;
     }
 
-    // Whether the operation is a loan for reading of an object with all its fields.
-    private reads(held: Holdings, object: SubjectId, operation: OperationId): boolean {
+    // Whether the operation is a loan of an object with all its fields.
+    private lends(held: Holdings, object: SubjectId, operation: OperationId): boolean {
         const row = this.body.rows.operations.at(operation).operation;
-        return is<Borrow>(row) && !row.access.mutable() && hole(this.records.subjects, held, object) === null;
+        return is<Borrow>(row) && hole(this.records.subjects, held, object) === null;
     }
 
     // The outermost field on the way that can be missing, or else the first missing part inside. A field that is

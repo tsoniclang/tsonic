@@ -10,6 +10,7 @@ import type { ClosureKey } from "../core/key.js";
 import { Origin, roleClosing, roleCondition, roleResult, roleWritten } from "../core/origin.js";
 import type { Operand } from "../core/place.js";
 import type { SlotId } from "../core/slot.js";
+import { kindVoid } from "../types/domains.js";
 import { ownedPassing, type TypeId } from "../types/type-rows.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
@@ -146,15 +147,22 @@ function guarded(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Prote
 
 function returned(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Return): void {
     const origin = new Origin(node, roleResult);
-    const result = frame.returning();
+    let result: SlotId | null = null;
     frame.beginExpression();
-    if (action.value !== null) {
+    if (action.value === null) result = frame.returning();
+    else {
         const mode = frame.output.access;
         const source = rows.expressions.at(action.value);
         const input = granted(frame, rows, action.value, mode);
         const type = frame.output.type;
         const value = widen(frame, source, source.type, type, input);
         if (frame.stopped()) return;
+        // Without a value the path has ended in it, and nothing is left to return.
+        if (value === null && !frame.targets.kind(source.type).same(kindVoid)) {
+            frame.endExpression(origin);
+            return;
+        }
+        result = frame.returning();
         install(frame, origin, result, value);
     }
     frame.emit(origin, new Leave(new ReturnExit(result)));
