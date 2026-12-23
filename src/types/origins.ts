@@ -1,11 +1,12 @@
 import type { OriginShape, ResultAccess } from "../platform/vocabulary.js";
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
-import { type DeclarationList, type DeclarationId, type Declaration } from "../names/declaration.js";
+import type { DeclarationId } from "../names/declaration.js";
 import { IdList } from "../base/id-list.js";
 import { move, Error, invalidRange, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";
+import { type LoanStep, RecordSites, type StepId, type StepList } from "./steps.js";
 
 class OriginExtent implements ImplicitlyCopyable {
     readonly label: OriginShape;
@@ -88,7 +89,7 @@ export class ResultBinding {
     readonly access: ResultMode;
     private origins: List<Origin>;
     private projectable: boolean;
-    private fields: DeclarationList | null;
+    private fields: StepList | null;
 
     constructor(access: ResultMode) {
         this.access = access;
@@ -99,14 +100,14 @@ export class ResultBinding {
 
     needsProjection(): boolean { return this.projectable && this.access.value(); }
 
-    append(this: mut<ResultBinding>, first: uint32, path: DeclarationList, source: Provider,
+    append(this: mut<ResultBinding>, first: uint32, path: StepList, source: Provider,
         access: ResultMode, shape: OriginExtent): void {
         if (shape.subtree() || shape.common()) this.projectable = true;
         const width = path.count();
         let offset: uint32 = 0;
         if (width !== 0) {
             if (first === this.count()) {
-                if (this.fields === null) this.fields = new IdList<Declaration>();
+                if (this.fields === null) this.fields = new IdList<LoanStep>();
                 offset = this.fields.count();
                 for (let step: uint32 = 0; step < width; step += 1) this.fields.append(path.at(step));
             } else offset = this.at(first).offset;
@@ -114,7 +115,7 @@ export class ResultBinding {
         appendRow(this.origins, new Origin(offset, width, source, access, shape));
     }
 
-    field(position: uint32, depth: uint32): DeclarationId {
+    field(position: uint32, depth: uint32): StepId {
         const origin = this.at(position);
         if (this.fields === null || depth >= origin.fieldCount()) invalidRange("Invalid origin field");
         return this.fields.at(origin.offset + depth);
@@ -174,22 +175,22 @@ export class ResultBindings {
     }
 }
 
-// The signature pass records declaration paths, never trial-local type IDs.
+// The signature pass records steps, never trial-local type IDs.
 // A slot is a class parameter whose eventual type supplies the suffix.
 export class LoanPath {
-    readonly fields: DeclarationList;
+    readonly fields: StepList;
     access: ResultMode;
     shape: OriginExtent;
     readonly slot: uint32 | null;
 
-    constructor(fields: owned<DeclarationList>, access: ResultMode, shape: OriginExtent, slot: uint32 | null) {
+    constructor(fields: owned<StepList>, access: ResultMode, shape: OriginExtent, slot: uint32 | null) {
         this.fields = move(fields);
         this.slot = slot;
         this.shape = shape;
         this.access = access;
     }
 
-    merge(this: mut<LoanPath>, fields: DeclarationList, access: ResultMode): boolean {
+    merge(this: mut<LoanPath>, fields: StepList, access: ResultMode): boolean {
         if (this.fields.count() !== fields.count()) return false;
         for (let i: uint32 = 0; i < fields.count(); i += 1) {
             if (this.fields.at(i).position !== fields.at(i).position) return false;
@@ -205,6 +206,7 @@ export class LoanPath {
 export class OriginLayouts {
     // Applied receiver and field declaration -> actual field type.
     components: PairIndex;
+    sites: RecordSites;
     private emptyClasses: PairIndex;
     private parents: PairIndex;
     private classes: PairIndex;
@@ -214,6 +216,7 @@ export class OriginLayouts {
 
     constructor() {
         this.components = new PairIndex();
+        this.sites = new RecordSites();
         this.emptyClasses = new PairIndex();
         this.parents = new PairIndex();
         this.classes = new PairIndex();
@@ -253,7 +256,7 @@ export class OriginLayouts {
         appendRow(this.paths, move(paths));
     }
 
-    prefix(prefix: uint32, field: DeclarationId): uint32 | null {
+    prefix(prefix: uint32, field: StepId): uint32 | null {
         return this.prefixes.lookup(prefix, field.position);
     }
 

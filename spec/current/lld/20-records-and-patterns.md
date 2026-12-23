@@ -157,7 +157,14 @@ A record type is a row in `types` with its fields in the order of positions: nam
 
 `signatures/shapes` is the only place that answers "does this type have a public field with this name and this type, and at which position". It reads headers of classes and rows of records. `has`, bounds, common fields and the instances use it.
 
-**The loans of a record have one origin together,** like those of an array or of a union: a loan that is read from one field can come from everything that gave the record a loan. A path of loans is a list of fields that are declared, and a field of a record has no declaration. A class keeps its fields apart. This refuses some programs that would be right, such as a change of the source of `row.a` while only `row.b` is used, and never accepts a wrong one.
+**The loans of the fields of a record are kept apart,** as those of the fields of a class. `{ a: x, b: y }` is as exact as a class with the same two fields: the source of `row.a` can change while only `row.b` is used.
+
+- A path of loans is a list of steps. A step is a declared field of a class, or a name in a set of names: the row of that name among all sets that `types/records` has. Both are one number (`types/steps`), so every table of paths has one form, and every reader compares steps and never asks what they are.
+- The step does not hold the type of the record. The paths of a class are found before type parameters are filled in, and `{ a: View, b: T }` becomes another type with `T` = `int32`, with the same names. The type of a field is read from the actual record.
+- The set of names of each record type in the source is known before the first path (`RecordSites`). The fields of a record are visited in the order of their positions, so two spellings of one record give the same contract of origins.
+- Below an array or a union a record has no steps, as a class has none there: everything below shares one origin.
+- **What an input contributes.** A result `{ a: R, b: int32 }` with `R = { a: View, b: View }` and an input `r: R` has the path `a.b`, and its loan is that of `r.b`, not of `r.a`. The rest of the path that belongs to the input begins where the type of the result at that place is the type of the input. Names do not decide this, because the outer and the inner record have the same names. The same holds for a class that contains itself through a type argument, such as `Pair<Pair<View>>`. If the type at the place is not known and more than one place could be the input, every loan of the input counts.
+- A map of origins names the fields of a record as it names those of a class: `origins<{ a: View, b: View }, { a: x; b: y }>`.
 
 ### A field that several members have
 
@@ -249,6 +256,7 @@ Three lanes work at the same time. A file has one owner. A lane that needs a cha
 | names/destructuring | the names that a declaration or a pattern makes | from where each can be used |
 | names/fields | a field stands once in a record type, a literal and a pattern | types |
 | names/unbuilt | the forms that have syntax and are not built yet, and the finding for each | |
+| types/steps | one step of a path of loans, and the record types of the source with their sets of names | the type of a field |
 | types/records | the sets of names of record types, the order of the names, and the position of a name | the types of the fields, classes |
 | signatures/shapes (not written yet) | the public field of a type by name, whether a type has a shape, and the members of a union that have it | narrowing |
 | signatures/results (not written yet) | open results, the reasons for a written one, completing a header once | checking a body |
@@ -256,7 +264,7 @@ Three lanes work at the same time. A file has one owner. A lane that needs a cha
 
 It extends:
 
-- step 1: `syntax/types`, `syntax/expressions`, `syntax/statements`, `syntax/members`, `syntax/declarations`, `syntax/lookahead`, `syntax/scan`, `syntax/operands`, `names/core`, `names/locals`, `names/resolve-names`, `types/type-rows`, `types/domains`, `types/formation`, `types/substitution`, `types/origin-projection`, `types/relations`, `types/patterns`. `names/resolve-names` has 548 lines, so it only calls the new files.
+- step 1: `syntax/types`, `syntax/expressions`, `syntax/statements`, `syntax/members`, `syntax/declarations`, `syntax/lookahead`, `syntax/scan`, `syntax/operands`, `names/core`, `names/locals`, `names/resolve-names`, `types/type-rows`, `types/domains`, `types/formation`, `types/substitution`, `types/origin-projection`, `types/origins`, `types/relations`, `signatures/origin-paths`, `signatures/origins`, `signatures/counterpart`, `program/loans`, `types/patterns`. `names/resolve-names` has 548 lines, so it only calls the new files.
 - step 2: `types/bounds`, `types/requirements`, `signatures/kinds`, `signatures/contracts`, `signatures/form` and `signatures/counterpart` for bounds by shape in the two forms of a module, `core/layout`, `program/layouts`, `program/contents` and `program/type-text` for records in `Program`.
 - step 3: `syntax/declaration`, `syntax/statements`, `names/members`, `names/links` and `program/constants` for a pattern in a constant of a module, `signatures/headers`, `program/prerequisites`, `program/dependencies`, `program/needs` and `program/sources`.
 

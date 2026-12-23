@@ -9,16 +9,18 @@ import type { Library, TransferCapability } from "../names/standard.js";
 import { move, Error, is, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Span } from "../source/span.js";
+import type { NodeId } from "../syntax/node.js";
 import { TypeBounds } from "./bounds.js";
 import { kindAbsence, kindBoolean, kindIndex, kindArray, kindInterface, kindNever, kindNominal, kindStaticValue, kindString,
     kindUInt32, kindVoid, kindWildcard, type Kind, libraryArity, numeric, kindEntry } from "./domains.js";
 import { Environments, type Environment } from "./environments.js";
 import { OriginLayouts, ResultBindings, type ResultBinding, type ResultBindingId } from "./origins.js";
-import { type RecordFields, Records } from "./records.js";
+import { type FieldNames, type RecordFields, Records } from "./records.js";
 import { Sequences } from "./sequences.js";
+import { nameRow, type RecordNames, recordPosition, type StepId } from "./steps.js";
 import { Application, ClassType, ConstructorType, InterfaceType, LibraryType, Primitive, RecordType, SelfType, Signature,
     StaticValue, TypeRow, UnionType, Variable, Wildcard, sameTypeId, type Input, type ParameterList,
-    type PassingMode, type RecordNames, type TypeId, type TypeList, type TypeRange } from "./type-rows.js";
+    type PassingMode, type TypeId, type TypeList, type TypeRange } from "./type-rows.js";
 import { admitOrdering, normalized } from "./unions.js";
 import { Scalar } from "./value.js";
 
@@ -399,12 +401,37 @@ export class Types {
     record(this: mut<Types>, fields: RecordFields, reports: mut<Reports>, span: Span): TypeId | null {
         const count = fields.count();
         if (!admitOrdering(count, reports, span)) return null;
-        const order = new OrderedPositions(count, (left, right) => fields.compare(left, right));
+        const order = new OrderedPositions(count, (left, right) => fields.names.compare(left, right));
         let types = new IdList<TypeRow>();
         for (let position: uint32 = 0; position < count; position += 1) types.append(fields.type(order.at(position)));
-        const names = this.records.names(fields, order);
+        const names = this.records.names(fields.names, order);
         return this.recordOf(names, types);
     }
+
+    // The names of a record type in the source, before any type is formed.
+    declareRecord(this: mut<Types>, site: NodeId, fields: FieldNames, reports: mut<Reports>, span: Span): boolean {
+        const count = fields.count();
+        if (!admitOrdering(count, reports, span)) return false;
+        const order = new OrderedPositions(count, (left, right) => fields.compare(left, right));
+        const names = this.records.names(fields, order);
+        this.layouts.sites.add(site, names, order);
+        return true;
+    }
+
+    // The set of names that a step of a path belongs to.
+    stepNames(step: StepId): RecordNames | null {
+        const row = nameRow(step);
+        return row === null ? null : this.records.owner(row);
+    }
+
+    // The name of a step in a record. Null for a field of a class.
+    stepName(step: StepId): string | null {
+        const names = this.stepNames(step);
+        const position = names === null ? null : recordPosition(step, names);
+        return names === null || position === null ? null : this.records.name(names, position);
+    }
+
+    setPosition(names: RecordNames, name: string): uint32 | null { return this.records.position(names, name); }
 
     // The record with these names and other types.
     recordOf(this: mut<Types>, names: RecordNames, types: TypeList): TypeId {

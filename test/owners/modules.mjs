@@ -81,6 +81,7 @@ export const modules = {
     "types/environments.ts": "Environment",
     "types/substitution.ts": "Substitutions",
     "types/records.ts": "RecordFields",
+    "types/steps.ts": "StepId",
     "types/relations.ts": "CopyRequirement explicitCopy implicitCopy supportsCopy",
     "types/requirements.ts": "ValueRequirements",
     "types/type-rows.ts": "TypeRow TypeId ParameterList PassingMode TypeList mutablePassing readPassing",
