@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Modules and targets](13-modules.md) · [External declarations](../BOUNDARIES.md) · [Ownership](../OWNERSHIP.md)
 
-State: proposed, second version after the review of Codex (A-380 to A-382). Nothing in this file is built. Section 11 says what is built first, and section 12 what is open.
+State: proposed, third version after the reviews of Codex (A-380 to A-383). Nothing in this file is built. Section 11 says what is built first, and section 12 what is open.
 
 A program uses a library of a platform that has no Tsonic source. The target reads the library and tells the checker everything that the checker needs. This part says what that is, for .NET, Rust, Mojo and npm, in one form.
 
@@ -32,6 +32,7 @@ A program uses a library of a platform that has no Tsonic source. The target rea
             links          list of (id, link)
             omitted        list of (id or name, reason)
 
+- Members have ids of their own, inside the entry of their class. If one native function becomes several forms, for example `f()` and `f(x)` for an optional input, each form has its own id that names the form.
 - An **id** is made by the target from the native identity: library, module, owner, name and native signature. It does not depend on what else is described. The compiler compares ids and does not read them.
 - A **subject** is the part of a declaration that a fact is about: the whole, the receiver, an input, a type parameter, the result. Two `mut` inputs have two rows.
 - The text of a module is the list of its declarations. The compiler puts it together and so knows the place of each id. It needs no second parser.
@@ -87,19 +88,18 @@ A test compares the selected with the full description: the same program has the
 
 ## 4. Facts
 
-**With a careful value.** If a target says nothing, this holds. It only forbids more.
+**With a careful value.** If a target says nothing, this holds. It only forbids more. A value is an upper bound: `fails yes` means that it may fail, `calls later` that it may be called later or never. It never allows something: that a library may release a value is no proof that a duty was done.
 
 | Fact | Values | Careful value |
 | --- | --- | --- |
 | `fails` | `no`, `yes` | yes |
-| `ends` | `yes`, `no`: it never ends normally | yes |
+| `ends` | `yes`: it may end normally, `no` | yes |
 | `writes` | after success, after an error: `none`, `contents`, `replace` | replace on each end that exists. If it cannot fail, there is no end with an error. |
 | `keeps` | `no`, `yes`, for an input that is owned or copied | yes |
 | `calls` | during the call; later; how often; same or any thread; overlapping, also with itself | all of them: at once and later, often, on any thread, overlapping |
-| `accepts` | an error of the function: `no`, `passes` | no: the function must not fail |
+| `accepts` | an error of the function that is passed: `no`; `native`: the platform handles it in some way, and it can be lost; `passes`: it comes out of this operation | no: the function must not fail |
 | `reenters` | `no`, `yes` | yes |
 | `sendable`, `shareable` | `no`, `yes`, `if` with type parameters | no |
-| `thread` | `any`, `owner`: the thread of the named input, `main` | owner of the receiver; `main` without a receiver |
 | `uses` of a type parameter | can release, can keep, can call its operations | all |
 | `provided` | a requirement has a default, with its link | no |
 | `open` | a class of the program can implement the interface | no |
@@ -113,9 +113,12 @@ A test compares the selected with the full description: the same program has the
 | `escapes` | every input that is a loan or contains one | `no`, or `result` with the origin in the text. Any other way out leaves the declaration out. |
 | `release` | every `owner` | the platform does it; can it fail; can it reach a loan; must it be asked for |
 | `requires` | every operation | `nothing`, a condition that the compiler knows, or a text |
+| `thread` | every operation; the profile of the output can state it once for all | `any`; the thread of a named input; the thread on which the program runs |
 | `protocol` | every asynchronous result | section 7 |
 
-**What the platform guarantees in general is a statement.** Safe Rust guarantees that a loan goes only where its lifetime allows. .NET guarantees that a call with wrong arguments fails and does not damage memory, unless it is marked as unsafe. Section 6 lists these guarantees. They are the only general statements that a target makes.
+**Impossible combinations are IN10:** a function that is called later but not kept; a loan that is kept; `accepts passes` together with `fails no`. A function that changes what it has captured is refused where calls can overlap, also if it owns what it changes.
+
+**What the platform guarantees in general is a statement.** Safe Rust guarantees that a loan goes only where its lifetime allows. Section 6 lists these guarantees. They are the only general statements that a target makes.
 
 Who can state facts: the target from the platform's data, and the author of a native file in `<name>.rules.json` beside the declaration, for this file only. There, a function is named by its name, or by `name(types)` if it has overloads.
 
@@ -132,9 +135,9 @@ Who can state facts: the target from the platform's data, and the author of a na
 
 **Handles.** `let b = a` gives two names for one object, and the library can have more. So:
 - a handle has no visible fields, and nothing gives out a loan of the inside of its object. A method that returns a reference to the inside is left out.
-- a changing method takes the handle by read. The compiler knows nothing about the inside, so nothing that it knows can become wrong.
+- a changing method takes the handle by read. Read protects the name and not the object. So no stage may take a call on a handle as free of effects, keep its result as a fact, or join two calls.
 - `mut<Handle>` can only put another object into the place.
-- it is sendable or shareable only if this is safe while other names exist
+- it is sendable or shareable only if this is safe while other names exist, for every method that takes it by read, also the changing ones
 - it cannot be marked with `@drop` or `@finish`. If an object has to be closed, `Dispose` or `close` is an ordinary method. Whoever wants the duty checked puts the handle into a class of the program with `@finish`.
 - it is copied without a duty, and `===` compares the objects
 
@@ -163,16 +166,17 @@ Checked with a small library in each language and the platform's own tool: `Syst
 
 | Platform | Guarantee |
 | --- | --- |
-| .NET | Without `unsafe` and pointers, `requires` is `nothing`. Objects are handles. An error of a passed function goes through the library as an exception: `accepts` is `passes`. `out` is set if the call ends normally. |
+| .NET | Objects are handles. `requires` is `nothing` if all inputs and the result are numbers, texts, truth values, handles, functions or plain values. If a `ref`, a `Span` or a pointer takes part, the signature proves nothing, as `MemoryMarshal.CreateSpan` shows, and the function is left out. `out` is set if the call ends normally. `accepts` is `native`: a library can catch an exception. |
 | Rust | Safe functions need nothing. A loan escapes only if its lifetime also stands in the result, in another input, in the receiver or is `'static`. In the first case the origin is in the text. In the others the function is left out. |
 | Mojo | The same with origins. A type that cannot be moved is left out. |
-| JavaScript | As .NET. There is one thread, so a function is called on the same thread, but it can overlap with itself. |
+| JavaScript | Objects are handles, `requires` is `nothing`, `accepts` is `native`. The profile states one thread for the program, which can be a worker. A function is called on it, but can overlap with itself. |
 
 **Differences that a target has to keep:**
 
 | Case | Rule |
 | --- | --- |
-| Rust `panic` | It is not an error that a program can handle. The output is built so that a panic ends the program. `fails` comes from `Result` alone. |
+| Rust `panic` | It is not an error that a program can handle. Every form of the output is built so that a panic ends the program at once, without `finally` and cleanup. `fails` comes from `Result`, and from a conversion that can fail. |
+| an error of a passed function that is called later | It has no caller that could receive it. The function must not fail, unless the library has a stated way to deliver the error. |
 | `usize`, `nint`, `Int` | the width of the selected platform |
 | `null` and `undefined` as different inputs | Leaving out an input is an overload. If a library treats `null` and `undefined` differently for the same input, only the call without it and the call with a value are described. |
 | a result that may be `null`, or has no annotation | `T \| null` |
@@ -180,7 +184,7 @@ Checked with a small library in each language and the platform's own tool: `Syst
 | Mojo `ref` with open mutability, `out`, `deinit` | two overloads, the result, `owned`. If this does not fit exactly, it is left out. |
 | a bound that Tsonic does not have, such as `new()` | left out |
 
-**Reading.** `find` and `describe` do not run the library. One exception is not in our hands: for Rust, the tool that reads a crate also builds it and can run its build script, as every `cargo build` does. Its JSON format is not stable, so a target supports certain versions of Rust. Mojo and .NET read compiled packages.
+**Reading.** `find` and `describe` do not start the library. For Rust, the tool that reads a crate also compiles it, and that can run build scripts and procedural macros of the crate and its dependencies, as every `cargo build` does. Its JSON format is not stable, so a target supports certain versions of Rust. Mojo and .NET read compiled packages.
 
 ## 7. One form for each kind of thing
 
@@ -188,7 +192,7 @@ Checked with a small library in each language and the platform's own tool: `Syst
 | --- | --- |
 | function, static method, extension method | function, static method, function with the receiver as first input |
 | `&T`, `&mut T`, `T`; `imm`, `mut`, `var` | read input, `mut<T>`, `owned<T>` |
-| reference as a result | `borrow<T, a \| b>`, `mut<T, a \| b>`. A number or a text is copied instead. |
+| reference as a result | `borrow<T, a \| b>`, `mut<T, a \| b>`. A number or a text that can only be read is copied instead. `mut<uint8>` stays a loan. |
 | reference that may be missing | left out, unless it can be copied |
 | constructor | constructor. If none can be described, `new` is refused with the reason. |
 | property, indexer | a method that reads and an overload that writes; `get(index)`, `set(index, value)` |
@@ -219,6 +223,8 @@ Checked with a small library in each language and the platform's own tool: `Syst
 **Names.** The spelling of the library stays. If Tsonic cannot have it, one rule makes the name on every platform: a nested type is `Outer_Inner`; if one name stands for several types with a different number of type parameters, those with parameters get the number, as in `Comparer_1`. If that name exists too, the type is left out. A message shows the native name as well.
 
 ## 8. Examples
+
+The facts are shortened to what is special.
 
 **.NET.** The program uses `Write` and `Flush`:
 
@@ -262,7 +268,7 @@ Checked with a small library in each language and the platform's own tool: `Syst
 1. `project/descriptions` checks the form of an answer and its limits, puts the text together and keeps the place of each id. It does not interpret a fact.
 2. The text goes through the same parser, names and signatures as a file. A finding in it is IN10 with the native name and the rule.
 3. `signatures/external` matches facts with declarations, adds the careful values, refuses a contradiction or a missing statement, and makes one contract for each operation.
-4. The use of something left out is LINK10 at the use, with the reason. If all overloads that would fit a call are left out, the reason of these is in the message. Overloads that are left out are never chosen silently in favour of another one.
+4. The use of something left out is LINK10 at the use, with the reason. An overload that is left out keeps the number of its inputs and what is known of their types. If it could fit a call, the call is refused. So no other overload is chosen silently in its place.
 5. `Program` has for each use: id, link, contract, and the closed receiver, type and static arguments. The backend calls exactly the linked function. If the platform compiler selects overloads again, as for Mojo and Rust, the output has to be written so that only the linked one fits. Otherwise the target refuses.
 
 **Loading.** The rule that a described library does nothing that can be noticed when it is loaded is in BOUNDARIES. A `.d.ts` file does not say this. See section 12.
@@ -298,10 +304,11 @@ The size is the estimate of Codex.
 | ids, content of a library, and the package in every key | medium | JavaScript |
 | one contract from text and facts, statements that are missing | medium | JavaScript |
 | `declare class`, handles, constructors, real copies of values that cross | large | JavaScript |
-| closed type and static arguments of external functions | large | JavaScript |
+| closed type arguments of external functions, with the check of section 5 for `T` | large | JavaScript. Static arguments with .NET or Mojo. |
 | functions as inputs: `calls`, `accepts`, `reenters` | large | JavaScript |
-| `protocol` | large | JavaScript, with async methods |
-| conformance through external suppliers, `provided` | large | JavaScript for `for…of`, else .NET |
+| `protocol` | large | JavaScript, for asynchronous functions of libraries. Async methods of the language do not depend on it. |
+| the supplier for iteration with `for…of` | part of the next row | JavaScript |
+| conformance through external suppliers, `provided` | large | .NET |
 | threads with aliases | large | .NET |
 | `uses` of a type parameter, owners in libraries | large | Rust, Mojo |
 | owners and views of a library | large | Rust, Mojo |
@@ -316,7 +323,7 @@ First steps:
 
 ## 12. Open
 
-1. **Loading an npm package.** Most packages do nothing that can be noticed, and none of them says so. Proposal: libraries are loaded before `main`, in a fixed order, and what a library does then is outside the promises of the language. For native files and shared libraries the strict rule stays. This changes BOUNDARIES.
+1. **Loading an npm package.** Most packages do nothing that can be noticed, and none of them says so. Proposal: what a library of the platform does while it is loaded is outside the promises of the language. In return: it is loaded before `main`, in the order of the platform; it cannot reach the program at that time, because the program has given it nothing; an error while loading ends the program before `main`; an import of types alone, and a description, load nothing; which libraries are loaded follows from the imports and not from what the output leaves out. For native files and shared libraries the strict rule stays, also for what they import. This changes LANGUAGE and BOUNDARIES.
 2. **A closed type for unknown values**, for `any` and `object`: it can be held and passed on, and only a check gives a number, a text or a handle. Without it, such functions are left out.
 3. An error of a library becomes an `Error` with a text. A program cannot ask which kind it was.
 4. Whether type parameters for associated types can be inferred.
