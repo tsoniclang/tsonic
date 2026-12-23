@@ -50,11 +50,14 @@ export class Collecting {
         this.findings.at(this.libraries.packages[0].settings.file, "SET03", at, sentence);
     }
 
+    // The number of modules with a source.
+    modules(): uint32 { return this.added.count; }
+
     // Answers until nothing is open.
     run<T extends Target>(this: mut<Collecting>, target: mut<T>): void {
         while (this.findings.none()) {
             const wanted = wantedModules(this.project);
-            if (wanted.state !== "open") return;
+            if (wanted.state === "stopped") return;
             let left: uint32[] = [];
             for (let position: uint32 = 0; position < rowCount(wanted.rows); position += 1) {
                 // Every row is answered before the next question.
@@ -138,7 +141,7 @@ export class Collecting {
         if (file !== null) stateRules(this.project, ruled, file, this.findings);
     }
 
-    // Asks the target for all names that are left.
+    // Asks the target for all names that are left. It is asked once also if there are none, because it can have to read something for `emit`.
     private describe<T extends Target>(this: mut<Collecting>, rows: List<WantedRow>, target: mut<T>): void {
         let uses: Use[] = [];
         for (let position: uint32 = 0; position < rowCount(rows); position += 1) {

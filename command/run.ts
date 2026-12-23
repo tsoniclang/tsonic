@@ -7,11 +7,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cwd, stderr, stdout } from "node:process";
 import { Request, requestOf, usage } from "./arguments";
+import { obstacle } from "./output/destination";
 import { Created, newPackage, newTarget, plainName } from "./output/create";
 import { FileText, Findings } from "./output/finding";
 import { Output } from "./output/output";
 import { checkLines, findingLines } from "./output/report";
-import { replaceable, writeOutput } from "./output/write";
+import { writeOutput } from "./output/write";
 import { Package, modulesOf } from "./package/files";
 import { Libraries } from "./package/libraries";
 import { Sources, isFile, shown } from "./package/sources";
@@ -126,7 +127,7 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
     }
     const application = settings.main !== null;
     let collecting = new Collecting(application, new Libraries(new Package("project", folder, false, move(settings))), request.findings);
-    const count = addRoots(collecting, plan, target);
+    addRoots(collecting, plan, target);
     if (collecting.findings.none()) collecting.run(target);
     if (!collecting.findings.none()) return report(collecting.findings);
     const check = checkSource(collecting.project);
@@ -140,30 +141,34 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
         const layout = row.settings.layout;
         plan.natively(row.instance, nativePattern(row.folder, layout.source, layout.patterns.native, target.name(), target.ending()));
     }
-    if (!writes) {
-        say(`Checked ${count} modules`);
-        return done;
-    }
-    return finish(target, check.program, plan, build);
+    if (writes) return finish(target, check.program, plan, collecting, build);
+    say(`Checked ${collecting.modules()} modules`);
+    return done;
 }
 
-function finish<T extends Target>(target: mut<T>, program: Program, plan: Plan, build: boolean): int32 {
+function finish<T extends Target>(target: mut<T>, program: Program, plan: Plan, collecting: Collecting, build: boolean): int32 {
     let output = new Output();
     target.emit(program, plan, output);
     if (output.refusals.count > 0) return report(refused(program, output));
-    if (!build) {
-        say(`Checked ${rowCount(programModules(program))} modules`);
-        return done;
-    }
-    if (!replaceable(plan.output)) {
+    let folders: string[] = [];
+    for (const row of collecting.libraries.packages) folders.add(row.folder);
+    const place = shown(plan.output);
+    const wrong = obstacle(plan, output, target.name(), folders);
+    if (wrong !== null) {
         let findings = new Findings();
-        findings.add(shown(plan.output), "FILE04", "This folder is not the output of a build, so it is not replaced.");
+        findings.add(place, "FILE04", wrong);
         return report(findings);
     }
-    writeOutput(plan.output, output, target.program());
-    say(`Wrote ${shown(plan.output)}`);
+    if (!build) {
+        say(`Checked ${collecting.modules()} modules`);
+        return done;
+    }
+    const left = writeOutput(plan, output, target.name(), target.program());
+    say(`Wrote ${place}`);
     for (const line of output.lines) say(line);
-    return done;
+    if (left === null) return done;
+    complain(left);
+    return failed;
 }
 
 // The findings of a target with the paths and places of the sources.
@@ -197,8 +202,8 @@ function moduleIn(source: string, path: string): string | null {
     return staysInside(path) && clean !== source && holds(source, clean) && clean.endsWith(".ts") ? within(source, clean) : null;
 }
 
-// Adds the modules that everything else follows from, and gives their number.
-function addRoots<T extends Target>(collecting: mut<Collecting>, plan: Plan, target: T): uint32 {
+// Adds the modules that everything else follows from.
+function addRoots<T extends Target>(collecting: mut<Collecting>, plan: Plan, target: T): void {
     let modules: string[] = [];
     let places: Span[] = [];
     const settings: borrow<Settings> = collecting.libraries.packages[0].settings;
@@ -223,5 +228,4 @@ function addRoots<T extends Target>(collecting: mut<Collecting>, plan: Plan, tar
         if (collecting.root(modules[position], target)) continue;
         collecting.refuse(places[position], `There is no file for the module ${modules[position]}.`);
     }
-    return modules.count;
 }

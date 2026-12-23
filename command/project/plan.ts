@@ -1,5 +1,5 @@
 // What is built, and where its parts are.
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { replaced } from "../settings/paths";
 import { Span, TextValue } from "../settings/value";
 
@@ -34,6 +34,13 @@ export class Plan {
 
     // `pattern` has `{path}` for the path of a module without its ending.
     natively(this: mut<Plan>, instance: string, pattern: string): void { this.natives.set(instance, pattern); }
+
+    // The folder that contains all native files of a package.
+    nativeFolder(instance: string): string {
+        if (!this.natives.has(instance)) throw new Error(`The package ${instance} has no native files`);
+        const before = this.natives[instance].split("{path}")[0];
+        return dirname(`${before}x`);
+    }
 
     // The native file of a module, or `null` for a package without Tsonic sources.
     native(instance: string, module: string): string | null {

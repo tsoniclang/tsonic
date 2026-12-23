@@ -21,6 +21,7 @@ export class Fields {
     }
 
     // The place of the name of a field, or of the whole object without such a field.
+    has(name: string): boolean { return this.whole.names.has(name); }
     place(name: string): Span { return this.whole.names.has(name) ? this.whole.names[name] : this.whole.at; }
 
     take(this: mut<Fields>, name: string): Value | null { return this.whole.fields.remove(name); }

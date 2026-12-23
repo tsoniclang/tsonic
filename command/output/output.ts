@@ -1,12 +1,18 @@
 // The files that a target makes. Nothing is written here.
-import { cleaned, staysInside } from "../settings/paths";
+import { cleaned, joined, staysInside } from "../settings/paths";
 
 export class CopiedFile {
     readonly from: string;
     constructor(from: string) { this.from = from; }
 }
 
-export type Contents = string | uint8[] | CopiedFile;
+// A link to the folder with the native files of a package.
+export class LinkedFolder {
+    readonly instance: string;
+    constructor(instance: string) { this.instance = instance; }
+}
+
+export type Contents = string | uint8[] | CopiedFile | LinkedFolder;
 
 // Something that a target cannot build. Without a module it is about the whole package.
 export class Refusal {
@@ -27,12 +33,15 @@ export class Refusal {
 
 export class Output {
     files: Map<string, Contents>;
+    // The folders of the files.
+    private folders: Set<string>;
     refusals: Refusal[];
     // What to do after the build.
     lines: string[];
 
     constructor() {
         this.files = new Map<string, Contents>();
+        this.folders = new Set<string>();
         this.refusals = [];
         this.lines = [];
     }
@@ -41,6 +50,8 @@ export class Output {
     bytes(this: mut<Output>, path: string, content: owned<uint8[]>): void { this.add(path, move(content)); }
     // A file that belongs to the backend.
     copy(this: mut<Output>, path: string, from: string): void { this.add(path, new CopiedFile(from)); }
+    // The native files of a package stay where they are, and the output refers to their folder. Nothing can be written below the link.
+    link(this: mut<Output>, path: string, instance: string): void { this.add(path, new LinkedFolder(instance)); }
     refuse(this: mut<Output>, code: string, sentence: string): void { this.refusals.add(new Refusal("", null, 0, code, sentence)); }
 
     // `start` is an offset in the source of the module.
@@ -52,8 +63,22 @@ export class Output {
 
     private add(this: mut<Output>, path: string, content: owned<Contents>): void {
         const right = staysInside(path) && cleaned(path) === path && !path.isEmpty && path !== marker;
-        if (!right || this.files.has(path)) throw new Error(`The target gave a wrong or double path for a file: ${path}`);
+        if (!right || !this.enter(path)) throw new Error(`The target gave a wrong or double path for a file: ${path}`);
         this.files.set(path, move(content));
+    }
+
+    // Whether nothing else has this path, and no folder of it is a file or a link.
+    private enter(this: mut<Output>, path: string): boolean {
+        if (this.files.has(path) || this.folders.has(path)) return false;
+        let parts = path.split("/");
+        parts.pop();
+        let folder = "";
+        for (const part of parts) {
+            folder = joined(folder, part);
+            if (this.files.has(folder)) return false;
+            this.folders.add(folder);
+        }
+        return true;
     }
 }
 

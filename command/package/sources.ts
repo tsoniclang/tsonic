@@ -1,6 +1,6 @@
 // Reads files. All of them together have a limit.
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { relative } from "node:path";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { basename, dirname, join, relative } from "node:path";
 import { cwd } from "node:process";
 import { FileText, Findings } from "../output/finding";
 import { forward } from "../settings/paths";
@@ -13,7 +13,17 @@ export function isFile(path: string): boolean { return existsSync(path) && statS
 export function isFolder(path: string): boolean { return existsSync(path) && statSync(path).isDirectory(); }
 
 // The path of a file in messages, from the folder of the command.
-export function shown(path: string): string { return forward(relative(cwd(), path)); }
+export function shown(path: string): string {
+    const short = relative(cwd(), path);
+    return short.isEmpty ? "." : forward(short);
+}
+
+// The real path of a folder that need not exist yet.
+export function realFolder(path: string): string {
+    if (existsSync(path)) return realpathSync(path);
+    const above = dirname(path);
+    return above === path ? path : join(realFolder(above), basename(path));
+}
 
 export class Sources {
     private left: int64;

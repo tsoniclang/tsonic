@@ -156,9 +156,10 @@ function layoutOf(fields: mut<Fields>, own: mut<Fields>, target: string): Layout
     const files = pattern(fields, "files", "{path}.{target}", true, true);
     const native = pattern(fields, "native", "{path}", true, false);
     const common = pattern(fields, "output", "out/{target}", false, false);
-    const at = own.place("output");
+    const at = own.has("output") ? own.place("output") : fields.place("output");
     const output = replaced(pattern(own, "output", common, false, false), "{target}", target);
-    if (holds(output, source)) own.refuse(at, "The field output is a folder that contains neither the package nor its sources.");
+    const inside = !source.isEmpty && holds(source, output);
+    if (output.isEmpty || inside || holds(output, source)) own.refuse(at, "The field output is a folder that is apart from the package itself and its sources.");
     return new Layout(source, output, new Patterns(files, native));
 }
 
