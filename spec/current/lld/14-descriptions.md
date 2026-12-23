@@ -139,7 +139,7 @@ Who can state facts: the target from the platform's data, and the author of a na
 - `mut<Handle>` can only put another object into the place.
 - it is sendable or shareable only if this is safe while other names exist, for every method that takes it by read, also the changing ones
 - it cannot be marked with `@drop` or `@finish`. If an object has to be closed, `Dispose` or `close` is an ordinary method. Whoever wants the duty checked puts the handle into a class of the program with `@finish`.
-- it is copied without a duty, and `===` compares the objects
+- it is copied without a duty, and `===` compares the objects. This does not hold for `Unknown`.
 
 **Values that cross.** On a platform that shares and copies freely, only these can be passed and returned: numbers, truth values, texts, handles, functions, and values made of these. A value of a class is copied field by field on the way in and on the way out, so a change afterwards on one side is not seen on the other. This copy is an operation in the core program and not hidden in the backend.
 
