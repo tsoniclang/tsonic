@@ -4,7 +4,6 @@ import { issueCALL04 } from "../diagnostics/codes.js";
 import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import type { DeclarationId } from "../names/declaration.js";
 import { move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { numeric } from "../types/domains.js";
@@ -15,18 +14,20 @@ import type { TypedRows } from "./body.js";
 import type { DeclaredCall } from "./calls.js";
 import type { PartialCall } from "./callee.js";
 import type { Context } from "./context.js";
-import type { Overloads } from "./overloads.js";
+import type { Candidate, Overloads } from "./overloads.js";
 import type { Solution } from "./solutions.js";
 
 // Lower is better at one position. A win at one position cannot make up for a loss at another.
 class Grades {
+    readonly choice: Candidate;
     readonly call: DeclaredCall;
     private readonly offered: TypeList;
     private values: Uint32Vector;
     // False if the body of an arrow does not fit.
     possible: boolean;
 
-    constructor(call: DeclaredCall, offered: owned<TypeList>) {
+    constructor(choice: Candidate, call: DeclaredCall, offered: owned<TypeList>) {
+        this.choice = choice;
         this.call = call;
         this.offered = move(offered);
         this.values = new Uint32Vector(0xffff_ffff);
@@ -65,36 +66,36 @@ class Grades {
 
 class Candidates {
     private applicable: List<Grades>;
-    private reason: DeclarationId;
+    private reason: Candidate;
     private progress: uint32;
 
-    constructor(first: DeclarationId) {
+    constructor(first: Candidate) {
         this.applicable = createList<Grades>();
         this.reason = first;
         this.progress = 0;
     }
 
-    private reached(this: mut<Candidates>, declaration: DeclarationId, stage: uint32): void {
+    private reached(this: mut<Candidates>, candidate: Candidate, stage: uint32): void {
         if (this.progress >= stage) return;
         this.progress = stage;
-        this.reason = declaration;
+        this.reason = candidate;
     }
 
-    consider(this: mut<Candidates>, context: mut<Context>, rows: mut<TypedRows>, inputs: Solution, declaration: DeclarationId,
+    consider(this: mut<Candidates>, context: mut<Context>, rows: mut<TypedRows>, inputs: Solution, candidate: Candidate,
         reports: mut<Reports>): void {
         const invocation = inputs.invocation;
         const site = context.bindings.syntax().span(invocation.call);
         if (!reports.admitWork(chargeCandidate, invocation.count() + 1, site)) return;
         const trial = new Attempt(context, rows, reports);
-        const call = invocation.declared(context, declaration, null, null, reports);
+        const call = invocation.declared(context, candidate.declaration, candidate.receiver, null, reports);
         let grades: Grades | null = null;
         if (call !== null) {
-            this.reached(declaration, 1);
+            this.reached(candidate, 1);
             let offered = new IdList<TypeRow>();
             const solved = inputs.offer(context, rows, call, offered, reports);
             if (solved !== null) {
-                this.reached(declaration, 2);
-                let row = new Grades(solved, move(offered));
+                this.reached(candidate, 2);
+                let row = new Grades(candidate, solved, move(offered));
                 if (row.record(context, inputs, reports)) grades = move(row);
             }
         }
@@ -147,37 +148,37 @@ class Candidates {
     }
 
     // If a winner exists it defeats every earlier candidate, then remains unbeaten.
-    winner(context: Context, inputs: Solution, reports: mut<Reports>): DeclarationId | null {
+    winner(context: Context, inputs: Solution, reports: mut<Reports>): Candidate | null {
         const start = this.next(0);
         if (start === null) return this.reason;
         let best = start;
         for (let i = this.next(start + 1); i !== null; i = this.next(i + 1)) {
             if (rowAt(this.applicable, i).beats(rowAt(this.applicable, best))) best = i;
         }
-        const choice = rowAt(this.applicable, best);
+        const winner = rowAt(this.applicable, best);
         for (let i = this.next(0); i !== null; i = this.next(i + 1)) {
             const other = rowAt(this.applicable, i);
-            if (i === best || choice.beats(other)) continue;
+            if (i === best || winner.choice.equivalent(other.choice) || winner.beats(other)) continue;
             const syntax = context.bindings.syntax();
             const name = context.bindings.nameNode(other.call.target.declaration);
             reports.report(Finding.plain(issueCALL04, syntax.span(inputs.invocation.call), syntax.span(name)));
             return null;
         }
-        return choice.call.target.declaration;
+        return winner.choice;
     }
 }
 
 export function choose(context: mut<Context>, rows: mut<TypedRows>, inputs: Solution, overloads: Overloads,
     reports: mut<Reports>): DeclaredCall | PartialCall | null {
-    const first = overloads.at(context.bindings, 0);
-    if (overloads.count() === 1) return inputs.invocation.declared(context, first, null, null, reports);
+    const first = overloads.choice(context.bindings, rows, 0);
+    if (overloads.count() === 1) return inputs.invocation.declared(context, first.declaration, first.receiver, null, reports);
     let choices = new Candidates(first);
     for (let i: uint32 = 0; i < overloads.count(); i += 1) {
-        const declaration = overloads.at(context.bindings, i);
-        choices.consider(context, rows, inputs, declaration, reports);
+        const candidate = overloads.choice(context.bindings, rows, i);
+        choices.consider(context, rows, inputs, candidate, reports);
         if (reports.stopped()) return null;
     }
     if (!choices.bodies(context, rows, inputs, reports)) return null;
-    const id = choices.winner(context, inputs, reports);
-    return id === null ? null : inputs.invocation.declared(context, id, null, null, reports);
+    const choice = choices.winner(context, inputs, reports);
+    return choice === null ? null : inputs.invocation.declared(context, choice.declaration, choice.receiver, null, reports);
 }

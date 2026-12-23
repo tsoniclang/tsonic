@@ -31,23 +31,10 @@ import { Overloads } from "./overloads.js";
 import { accessible } from "./members.js";
 import { Pattern } from "./patterns.js";
 import { creates, type ResourceMember, ResourceUse } from "./resources.js";
-import { type Requirement, requiredHeader } from "./interfaces.js";
+import { type Receiver, requiredHeader } from "./interfaces.js";
 import { Callee, constructed, PartialCall } from "./callee.js";
 import { declaredOwner, type Selected } from "./targets.js";
 import { Grant, Explicit } from "./transfers.js";
-
-export class Receiver implements ImplicitlyCopyable {
-    readonly id: ExpressionId;
-    readonly type: TypeId;
-
-    readonly requirement: Requirement | null;
-
-    constructor(id: ExpressionId, type: TypeId, requirement: Requirement | null) {
-        this.requirement = requirement;
-        this.id = id;
-        this.type = type;
-    }
-}
 
 export class DeclaredCall implements ImplicitlyCopyable {
     readonly target: Selected;

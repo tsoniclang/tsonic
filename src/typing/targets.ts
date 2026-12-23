@@ -8,6 +8,18 @@ import { Routine } from "../syntax/declaration.js";
 import { routineStaticMethod } from "../syntax/declaration-roles.js";
 import type { TypeId, TypeRange } from "../types/type-rows.js";
 
+export class Requirement implements ImplicitlyCopyable {
+    readonly head: NodeId;
+    readonly member: DeclarationId;
+    readonly signature: TypeId;
+
+    constructor(head: NodeId, member: DeclarationId, signature: TypeId) {
+        this.head = head;
+        this.member = member;
+        this.signature = signature;
+    }
+}
+
 // The application and signature chosen here stay together through lowering.
 export class Selected implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;

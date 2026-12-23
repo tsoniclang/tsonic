@@ -4,11 +4,11 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { DeclarationId } from "../names/declaration.js";
 import { typeParameterCount, typeParameters } from "../names/inputs.js";
-import { move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { Error, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { permitsTransfer, ThreadInput } from "../signatures/applications.js";
 import type { CallableHeader } from "../signatures/publication.js";
 import { Application, type Specialization } from "../signatures/specialize.js";
-import type { NodeId } from "../syntax/node.js";
+import type { Node, NodeId } from "../syntax/node.js";
 import { kindVoid } from "../types/domains.js";
 import { noArguments, sameTypeId, type TypeId, type TypeList, type TypeRow, Variable } from "../types/type-rows.js";
 import type { ExpressionId } from "./expressions.js";
@@ -144,23 +144,25 @@ export class Callee implements ImplicitlyCopyable {
         if (actuals === null) return null;
         const written = actuals.count();
         for (let slot = written; slot < count; slot += 1) actuals.append(context.headers.editTypes().parameter(id, slot));
-        const projected = this.project(context, node, actuals, written === count, reports);
+        const projected = this.apply(context, node, actuals, null, reports);
         if (projected === null || written === count) return projected;
         return new PartialCall(this, projected, written, receiver);
     }
 
-    apply(context: mut<Context>, node: NodeId, actuals: TypeList, reports: mut<Reports>): Selected | null {
-        return this.project(context, node, actuals, true, reports);
-    }
-
-    private bounds(context: mut<Context>, projection: Specialization, node: NodeId, reports: mut<Reports>): boolean {
+    private bounds(context: mut<Context>, projection: Specialization, inferred: IdList<Node> | null,
+        reports: mut<Reports>): boolean {
         const scope = projection.callable;
         if (scope === null) return true;
         const syntax = context.bindings.syntax();
         const supplied = this.supplied;
+        const written: uint32 = supplied === null ? 0 : syntax.childCount(supplied);
+        if (inferred === null && written < scope.count) return true;
         const enclosing = this.bound === null ? projection.enclosing : context.headers.bound(this.bound).environment;
         for (let i: uint32 = 0; i < scope.count; i += 1) {
-            const site = syntax.span(supplied !== null && i < syntax.childCount(supplied) ? syntax.child(supplied, i) : node);
+            const node = inferred !== null && i >= written ? inferred.at(i - written)
+                : supplied === null ? null : syntax.child(supplied, i);
+            if (node === null) throw new Error("Missing origin of a type argument");
+            const site = syntax.span(node);
             const missing = context.headers.missing(scope, enclosing, i, site, reports);
             if (reports.stopped()) return false;
             if (missing !== null) {
@@ -171,12 +173,12 @@ export class Callee implements ImplicitlyCopyable {
         return true;
     }
 
-    private project(context: mut<Context>, node: NodeId, actuals: TypeList, complete: boolean,
+    apply(context: mut<Context>, node: NodeId, actuals: TypeList, inferred: IdList<Node> | null,
         reports: mut<Reports>): Selected | null {
         const site = context.bindings.syntax().span(node);
         const application = new Application(this.declaration, this.bound === null ? this.owner : null);
         const projection = application.bind(context.headers, actuals, site, reports);
-        if (projection === null || (complete && !this.bounds(context, projection, node, reports))) return null;
+        if (projection === null || !this.bounds(context, projection, inferred, reports)) return null;
         const signature = projection.signature(context.headers, this.header, site, reports);
         if (signature === null) return null;
         return new Selected(this.declaration, this.owner, projection.actuals(), signature, this.bound);
