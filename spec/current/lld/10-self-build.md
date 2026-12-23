@@ -22,7 +22,7 @@ No stage of the compiler knows about the self build. There is no option and no b
 | `bootstrap/client.mjs` | compiles a program that uses files of the frontend, for the tests | |
 | `bootstrap/node.mjs` | the functions of the platform for Node | |
 | `bootstrap/host.d.ts` | the interface of the package for TypeScript | |
-| `bootstrap/archive.mjs`, `bootstrap/tar.mjs`, `bootstrap/lock.json` | the released compiler: its archive, reading it, its digests | download without a digest |
+| `bootstrap/archive.mjs`, `bootstrap/tar.mjs`, `bootstrap/lock.json` | the released compiler: its archive, reading it, its digests. A download is checked and then kept in `.temp/bootstrap`, because each build and each process of the tests needs it. | use an archive with another digest |
 | `bootstrap/runtime.mjs`, `bootstrap/runtime.json` | the platform files of the released compiler and their digests | |
 | `bootstrap/integrity.mjs`, `scripts/check-dist.mjs` | that `dist` was built from these sources | |
 | `scripts/bootstrap.mjs` | unpacks the released compiler and checks it | build |

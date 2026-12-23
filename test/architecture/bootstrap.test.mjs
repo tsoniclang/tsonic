@@ -6,12 +6,12 @@ import { cp, mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promis
 import { join } from "node:path";
 import test from "node:test";
 import { gzipSync } from "node:zlib";
-import { pin, unpack } from "../../bootstrap/archive.mjs";
+import { kept, pin, unpack } from "../../bootstrap/archive.mjs";
 
 test("a bootstrap failure never extracts files or changes the acquisition source", async t => {
     await mkdir(".temp", {recursive:true});
     const parent = await mkdtemp(".temp/bootstrap-refusal-");
-    const output = join(parent, "output");
+    const output = join(parent, "output"), copy = join(parent, "copy/compiler.tgz");
     const previous = process.env.TSONIC_BOOTSTRAP;
     delete process.env.TSONIC_BOOTSTRAP;
     t.after(() => {
@@ -30,13 +30,33 @@ test("a bootstrap failure never extracts files or changes the acquisition source
         return responses.shift();
     });
     for (const reason of [/HTTP 503/, /Incomplete bootstrap/, /Oversized bootstrap/, /Unrecognized bootstrap/]) {
-        await assert.rejects(unpack(output), reason);
-        assert.equal(existsSync(output), false);
+        await assert.rejects(unpack(output, undefined, copy), reason);
+        assert.equal(existsSync(output) || existsSync(copy), false);
     }
     process.env.TSONIC_BOOTSTRAP = join(parent, "absent");
     await assert.rejects(unpack(output), {code: "ENOENT"});
     assert.deepEqual(requested, Array(4).fill(pin.url));
     assert.equal(existsSync(output), false);
+});
+
+test("the compiler is downloaded once, and a damaged copy is refused", async t => {
+    await mkdir(".temp", {recursive:true});
+    const parent = await mkdtemp(".temp/bootstrap-copy-"), output = join(parent, "output"), copy = join(parent, "copy/compiler.tgz");
+    const bytes = await readFile(process.env.TSONIC_BOOTSTRAP ?? kept);
+    const previous = process.env.TSONIC_BOOTSTRAP;
+    delete process.env.TSONIC_BOOTSTRAP;
+    t.after(() => { if (previous !== undefined) process.env.TSONIC_BOOTSTRAP = previous; });
+    const answers = [() => { throw new TypeError("no network"); }, () => new Response(bytes)];
+    const fetched = t.mock.method(globalThis, "fetch", async () => answers.shift()());
+    await assert.rejects(unpack(output, undefined, copy), /TSONIC_BOOTSTRAP can name a copy/);
+    await unpack(output, undefined, copy);
+    await unpack(output, undefined, copy);
+    assert.equal(fetched.mock.callCount(), 2);
+    assert.deepEqual(await readdir(join(parent, "copy")), ["compiler.tgz"]);
+    assert.deepEqual(await readFile(copy), bytes);
+    await writeFile(copy, Buffer.alloc(pin.archiveBytes));
+    await assert.rejects(unpack(output, undefined, copy), /Unrecognized bootstrap tarball/);
+    assert.equal(fetched.mock.callCount(), 2);
 });
 
 test("local npm failures preserve the previous distribution before any extraction", async () => {

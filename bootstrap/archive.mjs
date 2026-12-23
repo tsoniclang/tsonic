@@ -1,14 +1,20 @@
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, rename, rmdir, stat, writeFile } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { packageFiles } from "./tar.mjs";
 
 export const pin = JSON.parse(await readFile(new URL("lock.json", import.meta.url), "utf8"));
 export const digest = bytes => createHash("sha256").update(bytes).digest("hex");
+// Where the download of npm is kept. Each build and each process of the tests needs it.
+export const kept = fileURLToPath(new URL("../.temp/bootstrap/" + basename(pin.url), import.meta.url));
 
 async function download() {
-    const result = await fetch(pin.url, {signal: AbortSignal.timeout(60000)});
+    const result = await fetch(pin.url, {signal: AbortSignal.timeout(60000)}).catch(error => {
+        throw Error(`The download of ${pin.url} failed. TSONIC_BOOTSTRAP can name a copy of this file.`, {cause: error});
+    });
     if (!result.ok || !result.body) throw Error("Bootstrap download failed with HTTP " + result.status);
     const bytes = Buffer.alloc(pin.archiveBytes);
     let offset = 0;
@@ -47,12 +53,23 @@ function compilerFiles(bytes) {
         .map(([name, data]) => [name.slice(prefix.length), data]);
 }
 
-export async function unpack(parent, path = process.env.TSONIC_BOOTSTRAP) {
+// Gives a file its name when it is complete, because several processes can do this at once.
+async function keep(file, bytes) {
+    await mkdir(dirname(file), {recursive:true});
+    const folder = await mkdtemp(join(dirname(file), "new-")), complete = join(folder, basename(file));
+    await writeFile(complete, bytes);
+    await rename(complete, file);
+    await rmdir(folder);
+}
+
+export async function unpack(parent, path = process.env.TSONIC_BOOTSTRAP, copy = kept) {
     for (const field of ["version", "arch", "platform"]) {
         if (process[field] !== pin[field === "version" ? "node" : field]) throw Error("Unsupported bootstrap host " + field);
     }
-    const bytes = path === undefined ? await download() : await local(path);
+    const fresh = path === undefined && !existsSync(copy);
+    const bytes = fresh ? await download() : await local(path ?? copy);
     const files = compilerFiles(bytes);
+    if (fresh) await keep(copy, bytes);
     await mkdir(parent, {recursive:true});
     const root = await mkdtemp(join(parent, "compiler-"));
     await mkdir(join(root, "platform"));

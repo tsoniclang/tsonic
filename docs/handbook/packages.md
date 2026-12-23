@@ -105,6 +105,10 @@ export async function tidy(source: owned<string>): Task<string> {
 }
 ```
 
+### Classes with type parameters
+
+The name of such a class means the class with its default types, and `Unknown` where a parameter has no default: `new EventEmitter()` with `eventemitter3`. If the package itself writes the class with other types, that choice is a class of its own, named after them: `Box<string>` is `Box_string`, and a program can import this name.
+
 ### Results that come later
 
 A function whose result is a value or a promise for it gives a `Task`: `const html = await parse(text);` with `parse` from `marked`.
@@ -129,12 +133,12 @@ These things cannot be used directly:
 
 | In the package | For example in |
 | --- | --- |
-| Classes and interfaces with type parameters | express, axios, rxjs |
+| Classes and functions whose types the program would have to choose. `new Box<string>()` is `SIG03`. | fastify, koa, axios, rxjs |
 | Objects that can be called and also have members | chalk, yargs |
 | Options with a list, a function or other options in a field | react, esbuild |
 | A text with a pattern, such as `` `${number} days` `` | ms |
 
-The use of such a name is `LINK10` with the reason:
+In most cases the finding is `LINK10` with the reason:
 
 ```ts sketch
 import { e } from "express";
