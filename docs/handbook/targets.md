@@ -39,6 +39,6 @@ A target has limits of its own, and reports them with a code that starts with `J
 | --- | --- |
 | `JS_ROOT`, `JS_NAME` | The names in `exports` in `tsonic.json` |
 | `JS_PROVIDER` | The [native file](external.md) of an external function: it is missing, or it does not export the function |
-| `JS_LOCATION` | A place that JavaScript cannot refer to |
-| `JS_OPERATION` | An operation or type that this output does not support |
+| `JS_ENTRY` | A type of an exported function: JavaScript cannot tell the members of a union apart |
 | `JS_LIMIT` | Nesting that is too deep |
+| `JS_INTERNAL` | A defect of the compiler. Please report it with the program. |

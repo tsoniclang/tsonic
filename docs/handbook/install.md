@@ -20,7 +20,7 @@ The command is `tsonic-js`. It works on the package in the current folder.
 
 A program has one exported function called `main`, without parameters and without a result. A program that waits for something has [`async function main(): Task<void>`](async.md#a-program-that-waits).
 
-`tsonic-js new` makes `src/main.ts` and `tsonic.json`:
+`tsonic-js new` makes `src/main.ts` and `tsonic.json`, and also `package.json` for Node and `tsconfig.json` for the editor if they are not there.
 
 ```ts file hello/src/main.ts
 export function main(): void {
@@ -88,6 +88,10 @@ All settings are in `tsonic.json`. The same package gives the same output for ev
 | `targets` | The targets that the package is made for: a list, or an object with the settings of each target |
 | `source` | The folder with the sources. The default is `src`. |
 | `output` | The folder for the output. The default is `out/{target}`. |
+| `name` | The name under which other packages import a library. A library that is installed needs it. |
+| `ambient` | Modules of libraries whose names need no import |
+| `files` | Where the [file for one target](targets.md#a-file-for-one-target) is. The default is `{path}.{target}`, and `{target}/{path}` puts these files into a folder of their own. |
+| `native` | Where [native files](external.md) are. The default is `{path}`, beside the module. |
 
 | Setting of `js` | Meaning |
 | --- | --- |
