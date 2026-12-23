@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Arrays](17-arrays.md) · [Libraries](16-our-libraries.md) · [Values](../VALUES.md)
 
-State: that text, `Map` and `Set` belong to the language was agreed with Jeswin on 2026-12-23. The operations are proposed, with the review of Codex (A-398). Nothing in this file is built.
+State: agreed with Codex and approved by Jeswin on 2026-12-23. Not built yet. A name or an operation that the text calls proposed can still change, in the design first.
 
 **Goal.** The full speed of the platform and the same result on every platform. If the two are in conflict, the result comes first, and the cost is written here.
 
@@ -87,8 +87,8 @@ The compiler does not use this type for its own source positions. They stay in U
 | `m[k]` | the place of the value, for reading, changing and lending. It fails if there is none. |
 | `m.remove(k)` | the value or `null` |
 | `m.count`, `m.clear()`, `m.reserve(n)` | |
-| `for (const entry of m)` | `entry.key` and `entry.value`, lent |
-| `Set<K>` | `add` (whether it is new), `has`, `remove`, `count`, `clear`, `reserve`, `for…of` |
+| `for (const entry of m)` | `entry.key` and `entry.value`, both lent from the map itself. There is no object for the pair. |
+| `Set<K>` | `add` (whether it is new), `has`, `remove`, `count`, `clear`, `reserve`. `for (const key of s)` lends each key. |
 
 - **Keys** are texts, whole numbers and `boolean`. A type of the program as a key needs an interface for equality and a hash. That is a later design. `float32` and `float64` are no keys.
 - **Order.** `for…of` gives the entries in the order in which their keys were added. Replacing keeps the place. A key that is removed and added again comes last. **Reason:** with an order that is not defined, the same program would write different files on different platforms, and some platforms change the order with every run. The order costs little: the entries stand in one block in this order, and a table of numbers finds them. Python, the dictionary of Mojo and JavaScript do the same.

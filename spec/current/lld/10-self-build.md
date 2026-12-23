@@ -9,8 +9,8 @@ No stage of the compiler knows about the self build. There is no option and no b
 | File | Owns | Does not |
 | --- | --- | --- |
 | `scripts/frontend-project.mjs` | writes the project of the frontend: sources, contracts of the platform modules | compile |
-| `scripts/verify-platform.mjs` in `tsonic-javascript` | compares the platform files with their reviewed digests and exported names | build a project |
-| `scripts/build-frontend.mjs`, `scripts/check-frontend.mjs` in `tsonic-javascript` | one step: a given compiler checks a project and writes it | compare generations |
+| `scripts/verify-platform.mjs` in `tsonic-js` | compares the platform files with their reviewed digests and exported names | build a project |
+| `scripts/build-frontend.mjs`, `scripts/check-frontend.mjs` in `tsonic-js` | one step: a given compiler checks a project and writes it | compare generations |
 | `test/projects/catalog.mjs` | the two projects `compilers/frontend` and `compilers/backend` of the comparison ([cases](12-cases.md), section 6) | have a list of files of its own |
 
 ## 2. Generations

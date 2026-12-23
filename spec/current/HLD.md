@@ -4,6 +4,8 @@ This is the design that the compiler is built to. Code that differs from it is a
 
 The language is described in the other chapters of this folder. The design does not change it.
 
+Parts 13 to 18 of the low-level design are agreed and not built yet. This chapter describes the compiler with them. A sentence that is not true of the code yet is marked with *(not built)*.
+
 ## 1. Stages
 
     source text
@@ -14,6 +16,19 @@ The language is described in the other chapters of this folder. The design does 
       -> core bodies        what happens, in order, with every ownership event
       -> verified bodies    rules proved, every release decided
       -> program            closed instances and constants, read by backends
+
+Before the first stage, the sources are collected *(not built)*:
+
+    tsonic.json, main module
+      -> wanted             which modules are missing, and which of their names are used
+      -> sources            supplied by the command line: files, installed packages, and sources that
+                            the target finds. What they import is wanted in turn.
+      -> descriptions       supplied by the target in one answer, for all names that are left
+      -> parsed modules     one closed set. The stages below use these trees; nothing is parsed twice.
+
+The modules that a package makes ambient are wanted like imports.
+
+The compiler says what it needs, and the caller supplies it. The compiler reads no file, starts no program and calls nobody back. When the check begins, the set of modules is complete. ([Modules](lld/13-modules.md))
 
 Each stage has one input type and one output type. An output never changes after its stage has ended. Later stages do not look back at the syntax, except for the position of a diagnostic.
 
@@ -43,6 +58,13 @@ Imports go only to folders further up in this list. No cycles between files eith
 | program | the driver, the closed program, queries for tools | - |
 | project | input inventory, limits, external contracts | - |
 | public | rows of the result for a caller in JavaScript | kind of result |
+
+Beside `src`, in the same repository *(not built)*:
+
+| Folder | Owns | Must not |
+| --- | --- | --- |
+| command | the command line of every backend, written in Tsonic: `tsonic.json`, files of a target, installed packages, the loop of collecting | use anything but `node:fs`, `node:path` and `node:process`; be imported by `src` |
+| launcher | the npm package `tsonic`, which passes `tsonic js build` on to `tsonic-js build` | contain a compiler or read settings |
 
 `flow` is the one implementation of facts over control: `Facts<K, V>` with fork, join, loop round, collected exits and undo. Narrowing in typing and every rule in verify use it with their own `V`. Nobody writes a second join.
 
@@ -77,6 +99,10 @@ Sets without data (punctuation, operators, numeric domains) are not unions of em
 **Questions about a closed type** have one place in `types`: does it contain a borrow, can it be copied bit by bit, can it move to another thread. A copy hook does not make a type copyable bit by bit.
 
 **Phases as types.** Lowering makes a `Body`. Verify makes a `Verified`, which owns a `Body` and the facts about it. Only a `Verified` can be evaluated, instantiated or published. Only verify can create one.
+
+**A library of a platform** *(not built)* is a module like every other one after collecting: text, one contract for each external operation, and a link for the backend. No stage asks where a module came from. A question that a stage has about a declaration has a place in the description, and a missing answer is either a careful value that only forbids more, or the declaration is left out with a reason. ([Descriptions](lld/14-descriptions.md))
+
+**Names of the language** *(not built)* are in no module. A name is looked up in the file, then in the language, then in the ambient modules of the package. Syntax leads to a role of the language directly and not through a name.
 
 ## 4. Typing
 
@@ -131,6 +157,33 @@ Which operations can fail is a property of the operation, defined once in core. 
 
 Structured regions, not a graph of blocks: JavaScript and Mojo have no goto, and rules join only at Choose, Loop, Protect and Leave. One walker (`core/walk`) defines execution order. Nothing else does.
 
+**Values of many elements** *(not built)*. `T[N]` is a value with its elements in place. `T[]` is one owner of one block. `Slice<T>` is no value but a place of many elements, lent from one of the two. `Map` and `Set` own their entries. ([Arrays](lld/17-arrays.md), [text and maps](lld/18-text-and-maps.md))
+
+A loan says two things that can differ: what it may **reach**, and what it **excludes** while it lives.
+
+| Loan of | Reaches | Excludes in the source |
+| --- | --- | --- |
+| a field, an element with a known index | this place | this place |
+| an element with an index that is not known | this element | all elements |
+| a part of an array or a list | the elements of the part, never the part as a whole | all elements, and every change of the count |
+| one half of a checked split | the elements of the half | the same, except for the other half of the same split |
+| the value of an entry in a map | this value | the whole map |
+| the source of a loop, for reading | - | every change of the source, on every way until the loop is left, also if the item is not used |
+
+So with `let v: mut<int32> = m["a"]`, the statement `m["b"] = 2` is refused while `v` is in use, and `v = 3` is allowed. A loan that is made from another loan keeps what that one excludes, as long as it lives itself. If `p` is lent from the field `v.count`, and `v` from the entry `m["a"]`, the whole map stays excluded while `p` is in use. The exception for the two halves of a split is kept in the same way.
+
+New steps of a place say this in core: a part, a half with its split, an entry. Each states what it reaches and what it excludes, and each operation states which places it can move or invalidate. Verify compares these facts and never the name of a type. Only a split that succeeded gives the proof for two halves. `Pin` allows changes inside its place, so it is not enough for the source of a loop.
+
+**Ways to go through values** *(not built)*. There is one `Loop` and one walker. What differs is how the loop goes on, and that is written in core. A backend never derives it from a type. ([Iteration](lld/15-iteration-and-async.md))
+
+| Source | Goes on by | Item |
+| --- | --- | --- |
+| array, list, slice, `Indexed` | a number. The count is read once. Only for the first three are the places proved; `at` of a class stays a call that can fail. | a loan of the element |
+| `string`, `Map`, `Set` | a cursor: one built-in call that gives the next place or the end. A cursor in a text moves by whole characters. One in a map skips the gaps of removed entries, so a loop costs as much as there are entries and gaps. | a character as a `uint32`, or loans of the key and the value in the source itself |
+| `Sequence`, `AsyncSequence` | the step of a sequence, a new operation with three results: an item, the end, an error. After an item the sequence is open: `continue` ends the item and asks for the next one, and leaving the loop early ends the item and closes the sequence once. After the end or an error there is nothing to close. For an `AsyncSequence` the step is a suspension, and verify sees it as one. | an owned value. It can be `null`, and that is not the end. |
+
+The loan of an item ends before the loop goes on. The cursor belongs to the loop.
+
 Core has no sugar: `for`, `while`, `??`, `&&`, compound assignment, `using`, constructors and field initialization are finished in lowering. A new language feature normally adds syntax, one typing file and one lowering file.
 
 ## 6. Verification
@@ -177,7 +230,7 @@ An interpreter over verified closed core bodies, with its own frame stack, not t
 
 The checks REF01 to REF04 for references from another program are removed together with `Read<T>`: the only readers are our backends and tools, and ids are typed. Tests for them are removed. A test that used the reader to observe a language rule is a case now.
 
-## 9. JavaScript backend (tsonic-javascript/src)
+## 9. JavaScript backend (tsonic-js/src)
 
 | Folder | Owns |
 | --- | --- |
@@ -189,11 +242,15 @@ The checks REF01 to REF04 for references from another program are removed togeth
 | runtime | helpers that do not depend on a type, as real .mjs files. A program gets only the files it uses. |
 | project | the order of the steps, output files, manifest, launcher |
 
-The folders have the order tree, runtime, printer, layout, selection, emit, project. A folder imports only from earlier ones. `test/structure.test.mjs` checks this with the rules that also check the frontend, `test/architecture/rules.ts` in tsonic. The details are in the design of the JavaScript output, `docs/design/output.md` in tsonic-javascript.
+The folders have the order tree, runtime, printer, layout, selection, emit, project. A folder imports only from earlier ones. `test/structure.test.mjs` checks this with the rules that also check the frontend, `test/architecture/rules.ts` in tsonic. The details are in the design of the JavaScript output, `docs/design/output.md` in tsonic-js.
 
 It makes no ownership decision. Release, copy, move and borrow come from the program; layout decides only how they look.
 
-**Every backend has this shape.** A backend for another target is a repository of its own with the same seven folders. Its design contains the complete list of files, as section "Directory structure" of `docs/design/output.md` does for JavaScript. It reads `Program` and nothing else of the frontend, except the general data structures in `base`. `layout` answers how a type is represented, `emit` turns operations into the tree of the target, `printer` writes it. Nothing under tsonic/src names a target. What a second backend would have to write again in the same way belongs in the frontend.
+**Libraries** *(first part built)*. Beside `src`, a backend has the folder `libraries`. It finds an installed library of its platform and describes it for the checker. It imports nothing from `src`, and `src` nothing from it. For JavaScript it reads the types of npm packages with the compiler of TypeScript, and does not run the package. A target can also have Tsonic sources of its own, as `js:globals` for JavaScript. They are checked like the sources of every package. The design is in `docs/design/libraries.md` in tsonic-js.
+
+**What only a target knows:** which forms a name can have on its platform, where a library is, what a library says about itself, how a value looks and how a call is written. **What no target decides:** whether a program is correct, what a relative import means, which installed package a name belongs to.
+
+**Every backend has this shape.** A backend for another target is a repository of its own with the same seven folders and `libraries`, and is a program of its own, `tsonic-<target>`, with the same frontend and the same command line. Its design contains the complete list of files, as section "Directory structure" of `docs/design/output.md` does for JavaScript. It reads `Program` and nothing else of the frontend, except the general data structures in `base`. `layout` answers how a type is represented, `emit` turns operations into the tree of the target, `printer` writes it. Nothing under tsonic/src or tsonic/command names a target. What a second backend would have to write again in the same way belongs in the frontend.
 
 ## 10. Rules for the code
 
@@ -217,6 +274,10 @@ Example of the intended style (lowering/coalesce.ts):
     }
 
 ## 11. Differences from the released compiler 0.2.0
+
+Parts 13 to 18 also change the language *(not built)*. Programs for 0.2.0 have to be changed: the modules `tsonic/core`, `tsonic/collections`, `tsonic/resources` and the option `prelude` are gone, `FixedArray<T, N>` is `T[N]`, and `Fin<N>` is `Index<N>`. There is no second way to write them. The released compiler builds the first generation, so the source of the compiler itself takes these names from `platform/core` until the next release ([modules](lld/13-modules.md), section 12).
+
+The other differences:
 
 - Generated JavaScript text changes. Behaviour does not. Size and speed of the output must not be worse on the cost tests and Tsumo.
 - A function with a type error no longer reports ownership errors at the same time.
@@ -289,10 +350,12 @@ Example of the intended style (lowering/coalesce.ts):
 
 The reference is the released compiler `@tsonic/javascript` 0.2.0. Nothing in `src` or in a backend knows it.
 
-1. All whole-program cases of both repositories have the outcome that the language requires. The compiler and 0.2.0 differ only as section 11 says.
+1. All whole-program cases of both repositories have the outcome that the language requires. Programs that both compilers can read, after the names are changed, differ from 0.2.0 only as section 11 says. Programs with what parts 13 to 18 add have no reference. Their expected outcome is written by hand.
 2. The comparison of whole projects agrees: cases, recorded programs, handbook, Tsumo, and the compiler itself.
 3. Every rule of the language has an owner and a case.
-4. The generations of the self build are identical ([self build](lld/10-self-build.md)).
+4. Generations 1, 2 and 3 of the self build are identical. Generation 0, which the released compiler makes, can differ ([self build](lld/10-self-build.md)).
 5. Time and memory of a build are measured and acceptable. Work that nobody needs is removed. The design is not changed for speed: no second path, no special case, and no copy of data without a clear owner.
 6. The architecture test passes: order of the folders, no cycles, size and inputs of functions, no strings or numbers as kinds, no import, local or private member without a use.
 7. Specification, guides, READMEs and examples describe this structure.
+8. Everything about libraries and targets is tested with an invented target and invented libraries, without a backend. So a rule for one library or one target cannot hide in the frontend. One of these cases has a target that supplies sources which import another library *(not built)*.
+9. The forms of arrays, lists, slices, text and maps are measured against a program written by hand for the platform. This includes a loop over a map from which most entries were removed *(not built)*.

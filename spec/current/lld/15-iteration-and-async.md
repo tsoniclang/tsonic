@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Tasks and sequences](09-concurrency.md) · [Resources](../RESOURCES.md) · [Ownership](../OWNERSHIP.md)
 
-State: proposed, with the review of Codex (A-386, A-387). Nothing in this file is built. Sections 1 to 4 follow the design that was agreed with Codex on 2026-12-22 (A-64, B-51, B-52, B-54). Sections 5 to 7 are new.
+State: agreed with Codex and approved by Jeswin on 2026-12-23. Not built yet. A name or an operation that the text calls proposed can still change, in the design first.
 
 ## 1. `for…of`
 
@@ -28,7 +28,7 @@ State: proposed, with the review of Codex (A-386, A-387). Nothing in this file i
 - `item` is a new `const` for each round. Its value ends before the next one is asked for.
 - `break`, `return` and `throw` end the current item first and then close the sequence, once. `continue` ends the item and asks for the next one. A sequence that has ended or failed by itself is not closed again.
 - One step of a sequence has three results: an item, the end, an error. An item can be `null`, and that is not the end.
-- `await` and `yield` inside a loop over an `Indexed` are SUSPEND03, because the loan would cross them. The message names the loop with an index.
+- `await` and `yield` inside a loop over any source that is lent (`Indexed`, `Map`, `Set`, `string`) are SUSPEND03, because the loan would cross them. The message names a way without the loan: a loop with an index, or with positions for a text.
 - `yield* other()` in a generator passes on all items of a sequence with the same item type.
 - Not possible: `for…in`, a pattern in the head, a source of any other type.
 
@@ -124,7 +124,7 @@ Not part of this PR: moving a field out of an owned object without putting somet
 | Area | Change |
 | --- | --- |
 | syntax | `of`, `for await`, `async` and `*` for methods and arrows, `yield*` |
-| core | the loop stays the one loop. A loop over an `Indexed` is lowered to an index. New is one operation, the step of a sequence, with an item, the end or an error. `for…of`, `for await` and `yield*` use it. |
+| core | the loop stays the one loop. A loop over an `Indexed` is lowered to an index. Three ways to go on are in the [high-level design](../HLD.md), section 5: a number, a cursor, and the step of a sequence, which is the one new operation. `for await` and `yield*` use the step too. |
 | typing | one file for the sources of a loop; one answer to what kind of function a body is |
 | verify | the rules stay. The step is added to what they look at: inputs, results, failure, close, threads. For threads also the task that is waiting, the inner sequence and an item that is not taken yet. |
 | program | `AsyncSequence` beside `Task` and `Sequence` |
