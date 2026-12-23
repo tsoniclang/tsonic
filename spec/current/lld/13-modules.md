@@ -181,7 +181,7 @@ This is the common mechanism, and it is in the compiler. No target has to know a
 | libraries | | `Unknown` |
 
 - **What belongs here:** what a feature of the language needs, and the basic types that must have the full speed of the platform. Nothing else. `Map` and `Set` are here for the second reason.
-- **There is no module for them.** `tsonic/core`, `tsonic/collections` and `tsonic/resources` are removed, and so is the option `prelude`. **Reason:** nobody should have to import a part of the language, and a second way to the same names has no use.
+- **There is no module for them.** `tsonic/core`, `tsonic/collections` and `tsonic/resources` are removed, and so is the option `prelude`. **Reason:** nobody should have to import a part of the language, and a second way to the same names has no use. The inner source for `Indexed` ([part 15](15-iteration-and-async.md)) is no prelude: no program, target or library can name, import, choose or replace it, and it adds no name that the list above does not have.
 - They have a low rank: a name that the file declares or imports comes first, so a class of a program can be called `Task`. A module can pass a name of the language on, also with another name: `export { Task as LanguageTask, move }`. It stays the same declaration, for types and for values. A file that needs both names imports it from there.
 - Syntax leads to the roles of the language directly, and a written name goes the ordinary way. In a file with a class `int32`, the brackets in `int32[3]` still make an array, and its elements are the class of the file. A message says "built-in `Task`" where a file has its own.
 - `FixedArray` is removed ([part 17](17-arrays.md)).
