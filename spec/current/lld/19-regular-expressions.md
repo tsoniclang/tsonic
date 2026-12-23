@@ -1,0 +1,70 @@
+# 19. Regular expressions
+
+[Design index](README.md) · [Text and maps](18-text-and-maps.md) · [Libraries of ours](16-our-libraries.md)
+
+State: decided by Jeswin on 2026-12-23. The design is with Codex for review. Not built yet. This part has the syntax, the types and the JavaScript target. The engine for other platforms gets its design with the first native target that needs it.
+
+## 1. What a program writes
+
+    const date = /(?<year>\d{4})-(\d{2})/;
+
+    const found = date.find(text);
+    if (found !== null) print(found.group("year") ?? "");
+    for (const word of /\w+/.findAll(text)) print(word.text);
+    const clean = text.replaceAll(/\s+/, " ");
+
+| Written | Meaning |
+| --- | --- |
+| `/pattern/flags` | a value of type `RegExp`. A wrong pattern is an error of the compiler. |
+| `new RegExp(pattern, flags)` | the same from two texts. A wrong pattern is an `Error` when the program runs. |
+| `r.test(text)` | whether there is a match |
+| `r.find(text)`, `r.find(text, from)` | the first match from the beginning or from a position, a `Match`, or `null` |
+| `r.findAll(text)` | the matches one after the other, for `for…of` |
+| `text.replace(r, by)`, `text.replaceAll(r, by)` | the text with the first match, or with all of them, replaced. `by` is a text, in which `$` has no meaning, or a function from a `Match` to a text. |
+| `text.split(r)` | the parts between the matches, a `string[]`. Groups are not among them. |
+| `m.text`, `m.start`, `m.end` | what a `Match` covers, and its two positions |
+| `m.group(1)`, `m.group("year")` | the text of a group, or `null` if it took no part. 0 is the whole match. A number or a name that the pattern does not have is an `Error`. |
+| `m.groupStart(1)`, `m.groupEnd(1)` | its positions, or `null` |
+
+## 2. Rules
+
+- **What matches is what ECMAScript says**, on every platform: the order of alternatives, repetition, what a group holds after a repetition, references back, looking ahead and behind, `\d`, `\w`, `\s`, `\b`, `.`, `^`, `$` and `\p{…}`. The pattern is read with the rules of ECMAScript for the flag `u`.
+- **Whole characters.** A pattern always behaves as with the flag `u`, so half of a pair is never matched. **Reason:** a text of Tsonic has whole characters only.
+- **Flags** are `i`, `m` and `s`. `u` and `v` are refused, because the first is always on and the second changes the meaning of sets. `g` and `y` are refused with a reason that names `findAll`, `replaceAll` and `find(text, from)`. `d` is refused, because positions are always there. A flag that stands twice is refused.
+- **Nothing is remembered.** A `RegExp` never changes. There is no `lastIndex`, and two calls with the same inputs give the same result.
+- **After an empty match** `findAll`, `replaceAll` and `split` go on one character further.
+- **The type.** `RegExp` and `Match` belong to the language, without an import. A `RegExp` can be copied by itself, stored, given to another thread and lent to several at once. It has no `===` and is no key of a map. A `Match` owns what it needs, holds no loan of the text, and can be stored.
+- **Time.** As in JavaScript, some patterns need very long for some texts. A program that takes patterns or texts from others has to know this. The handbook says it.
+- **`\p{…}` and `i`** use the Unicode version of the platform. The documents name it for each target.
+- **The patterns of a platform**, such as those of .NET, are used by importing its class. The syntax `/…/` never means them.
+
+## 3. The frontend
+
+- **Scanner and parser.** A `/` begins a pattern only where the parser expects an expression. There the parser asks the scanner to read the token again as a pattern: up to the next `/` that has no backslash in front of it and does not stand in `[…]`, on the same line, and then the letters behind it. Everywhere else `/` and `/=` stay operators. `//` is a comment, so an empty pattern is written `/(?:)/`.
+- **The pattern is checked** by a reader in Tsonic for the grammar of ECMAScript with `u`. It gives the place of the mistake in the source, and the number and names of the groups. The nesting and the length are limited like other source.
+- **Typing.** `RegExp` and `Match` are types of the language like `Position`, and their members stand in the one list of offers (part 18, section 5). If the pattern is a literal at the place of the call, or a `const` of the body with one, a number or name in `group` that it does not have is an error of the compiler. The result of `find` has to be known for this, so it is a later step, and not part of the first form.
+- **Core.** A pattern is a constant with its text and flags, one row for each different pair. The operations are constants of `types/operations`. A pattern can be the value of a constant of a module.
+- **Evaluation while building** does not run patterns. A constant that needs a match is CONST03.
+
+| Mistake | Report |
+| --- | --- |
+| the pattern has no end on its line | SYN with the place of the first `/` |
+| a mistake in the pattern | REG01 at the place in the pattern, with the reason |
+| a flag | REG02 at the letter, with the reason |
+
+## 4. JavaScript
+
+- Each different pattern is one object of the engine, made when the module is loaded, with the flags of the program and `u`, and with `g` or `y` as the operation needs. The runtime sets `lastIndex` before each use and reads nothing that a use before has left. A callback of `replaceAll` can use the same pattern, so the position is kept outside of the object.
+- `d` is only used if the program asks for positions of groups, because it costs time.
+- Positions of the engine are those of `Position` on this platform, so nothing is converted.
+
+## 5. Other platforms
+
+One engine, written in Tsonic, for .NET, Mojo and Rust. It has the same reader for the grammar. Its tests run each pattern of a common list, and random ones, on JavaScript and on the platform, and compare matches, groups and positions. A program without patterns does not contain it. Until it exists, a target reports the first pattern of a program as not supported, with its place.
+
+## 6. Proof
+
+1. `a / b / c`, `a /= b`, `x = /=/`, `(a) / b`, `a++ / b`, `return /a/.test(t)`, `/[/]/`, `/\//`, a comment behind a pattern.
+2. The syntax cases of test262 for the flag `u`, as accepted or refused patterns.
+3. Matches: `^(a?){2}b$`, `(a(b)?)+` on `aba` with `null` for group 2, `^(?:|a)*$`, looking behind, a reference to a group that took no part, empty matches around `😀`, `i` with letters outside of ASCII.
+4. `find` twice with one pattern, and a pattern used in its own callback.
