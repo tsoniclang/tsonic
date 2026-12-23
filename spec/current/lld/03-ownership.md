@@ -284,6 +284,22 @@ A `Pin` makes an entry that is neither read nor changed but **held**. Its region
     s.p = f(s.p);        // accepted, `s` is held
     s.p = f(s);          // ACCESS03 at the last `s`
 
+Such a change needs a loan that was made after the pin. A loan for change that is older was made when nothing held the place, and a call that gets it, or a value that contains it, does not say what it changes. So a `Pin` **ends** each loan that
+
+- is for change,
+- is not one of the loans on the way to the held place, and
+- refers to the held place, to something around it, or to something that contains a loan on the way to it.
+
+A loan for reading stays, and so does a loan for change of something inside of the held place, because neither can replace the place. The next use of an ended loan is the finding, by the table under [Uses](#uses): LOAN02 for a loan with a name, with its declaration, and ACCESS03 at the pin for a temporary. It does not matter whether the loan is used by itself, or in an arrow, an object or an interface value, and also not what an arrow does with it: the arrow has lent the whole place.
+
+    let more = () => { xs = [8, 9]; return 1; };
+    xs[more()]           // LOAN02 at `more`. The same if `more` calls `xs.add(3)` or changes only `xs[0]`.
+    s.p.n = old()        // LOAN02 at `old`, if it replaces `s.p` or `s`
+    h.list[more()]       // LOAN02 at `more`, if it replaces `h`
+    s.p.n = next()       // accepted, if `next` has lent only `s.p.m`
+
+An ended loan stays ended, as after every access. This matters only if the operand throws: a handler cannot use the loan either. In every other case the operation behind the `Unpin` reads or changes the place and would have ended the loan itself. An assignment to a name has no pin, so `x = more()` is accepted if `more` changes `x`.
+
 An access of a region breaks a loan if one of its entries `e` fits and the loan is not one of those that were used on the way:
 
 - the regions overlap, and the access or `e` is more than reading; or
@@ -294,6 +310,7 @@ An access of a region breaks a loan if one of its entries `e` fits and the loan 
 | `Copy`, `Test`, an operand | reads. A `Test` and an operand use all loans of the value, like a copy. In `n === change(n)` with objects, the comparison uses the loan of the left `n` (ACCESS03). |
 | `Borrow` | reads or changes, as the loan that it makes |
 | `Move`, `Write` | changes |
+| `Pin` | none. It ends the older loans for change that can replace the held place (see above). |
 | the end of the scope of a slot | changes the slot, without a use. A temporary that is a loan itself is an exception: its end changes nothing. |
 
 The exception is for a loan that lowering makes or that a call returns, and that the source does not name. In `const p: borrow<int32> = k ?? other;` a temporary holds the loan of `k`, and `p` is made through it. In `const p: borrow<P> = id(r).parsed` the temporary holds the loan of `r`. Nothing can refer to the temporary, and what `p` refers to goes on after it has ended. Two ends do break what was made through them, as in 0.2.0:
