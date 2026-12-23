@@ -17,7 +17,7 @@ import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "
 import type { NodeId } from "../syntax/node.js";
 import { BodyResult, type TypedBody, type TypedRows } from "../typing/body.js";
 import { ArrowValue, type ExpressionId, type TypedExpression } from "../typing/expressions.js";
-import { Branch, Break, Continue, Declaration, Evaluation, type Handler, Loop, Protect, Return, Sequence, type StatementId,
+import { Branch, Break, Combine, Continue, Declaration, Evaluation, type Handler, Loop, Protect, Return, Sequence, type StatementId,
     Store, Throw, Update, Yielding } from "../typing/statements.js";
 import { Arrows, enclosed } from "./closures.js";
 import { begin } from "./construction.js";
@@ -171,7 +171,7 @@ function statement(frame: mut<Frame>, rows: TypedRows, id: StatementId): void {
         if (frame.stopped()) return;
         const block = frame.end();
         frame.emit(new Origin(row.node, roleWritten), new Scope(scope, block));
-    } else if (is<Declaration | Store | Update>(action)) assign(frame, rows, row.node, action);
+    } else if (is<Declaration | Store | Update | Combine>(action)) assign(frame, rows, row.node, action);
     else if (is<Evaluation>(action)) {
         frame.beginExpression();
         discard(frame, rows, action.expression);

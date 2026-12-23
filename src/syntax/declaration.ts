@@ -108,8 +108,10 @@ export class Constructor implements ImplicitlyCopyable {
     readonly name: Child;
     readonly parameters: Siblings;
     readonly body: Child;
+    readonly restricted: boolean;
 
-    constructor(name: Child, parameters: Siblings, body: Child) {
+    constructor(name: Child, parameters: Siblings, body: Child, restricted: boolean) {
+        this.restricted = restricted;
         this.name = name;
         this.parameters = parameters;
         this.body = body;

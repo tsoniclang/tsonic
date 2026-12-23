@@ -5,7 +5,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import { routeClosed } from "../flow/routes.js";
 import { CoreDeclaration } from "../names/core.js";
 import { spelling } from "../names/declaration.js";
-import { ClassValue, Family, LocalValue, ParameterValue } from "../names/symbol.js";
+import { ClassValue, LocalValue, ParameterValue } from "../names/symbol.js";
 import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
 import { Arrow, Binary, Call, Conditional, Construct, Index, Member, Unary } from "../syntax/expression.js";
@@ -21,7 +21,7 @@ import { Collection, Subscript } from "./arrays.js";
 import { FunctionValue, noteFunction } from "./callables.js";
 import { ArrowSite } from "./captures.js";
 import { coalesce } from "./coalesce.js";
-import { CheckedCall, DeclaredCall, Invocation, LiteralInput, Receiver, type Selection, ungroup } from "./calls.js";
+import { CheckedCall, DeclaredCall, Invocation, LiteralInput, operatorSite, OperatorUse, Receiver, type Selection, ungroup } from "./calls.js";
 import { PartialCall } from "./callee.js";
 import { type Context, type Expectation } from "./context.js";
 import { ScalarCall } from "./conversions.js";
@@ -33,6 +33,7 @@ import { Awaiting, Calculation, Conversion, DefaultObject, DirectCall, type Expr
     UnaryCalculation } from "./expressions.js";
 import { refine } from "./places.js";
 import { Explicit } from "./transfers.js";
+import { fixedInput, operatorOverloads, Overloads } from "./overloads.js";
 import { Pattern } from "./patterns.js";
 import { Apply } from "./application.js";
 import { Alternatives, Arms, Joined, Method, Otherwise, Pair, Prefix, Require, type Task, Then, Through } from "./tasks.js";
@@ -127,11 +128,26 @@ class Spine {
         const other = task.rightFirst ? task.data.left.of(request.node) : task.data.right.of(request.node);
         const type = rows.expressions.at(first).type;
         const operator = binaryOperator(task.data.operator);
+        const declared = operatorOverloads(context, operator, type, null);
+        if (declared !== null && writtenNumber(context.bindings.syntax(), other) !== null) {
+            const site = operatorSite(request.node, request.checked);
+            this.declared(new OperatorUse(site, declared, task.rightFirst ? null : first, task.rightFirst ? first : null));
+            return;
+        }
         let expected = task.second;
-        if ((operator === null || !shift(operator)) && context.headers.types().kind(type).numeric()
+        if (declared !== null) expected = this.peers.at(other) === null ? null : fixedInput(context, declared, task.rightFirst ? 0 : 1);
+        else if ((operator === null || !shift(operator)) && context.headers.types().kind(type).numeric()
             && this.peers.at(other) !== null) expected = type;
         this.push(new Joined(task, first));
         this.push(request.child(other, expected));
+    }
+
+    // The operands lie on the stack in source order. A written number is not there yet.
+    private declared(this: mut<Spine>, use: OperatorUse): void {
+        if (use.left !== null) this.results.append(use.left);
+        if (use.right !== null) this.results.append(use.right);
+        const prior = this.checks;
+        this.push(new Apply(use.invocation, use.overloads, prior));
     }
 
     private call(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, request: Request,
@@ -263,7 +279,7 @@ class Spine {
 
     private arguments(this: mut<Spine>, context: Context, rows: mut<TypedRows>, invocation: Invocation,
         target: Selection | null, reports: mut<Reports>): void {
-        const wrong = target !== null && invocation.acknowledged() && !is<PartialCall | Family | DeclaredCall>(target);
+        const wrong = target !== null && invocation.acknowledged() && !is<PartialCall | Overloads | DeclaredCall>(target);
         if (wrong) {
             const syntax = context.bindings.syntax();
             reports.report(refused(syntax, invocation.call, syntax.span(invocation.node)));
@@ -277,7 +293,7 @@ class Spine {
         for (let remaining = invocation.count(); remaining > 0; remaining -= 1) {
             const node = invocation.argument(context.bindings.syntax(), remaining - 1);
             const position = remaining - 1;
-            if (is<PartialCall | Family>(target)) {
+            if (is<PartialCall | Overloads>(target)) {
                 if (writtenNumber(context.bindings.syntax(), node) !== null) continue;
                 const pattern = is<PartialCall>(target) ? target.input(context, position) : null;
                 const known = pattern === null || context.headers.types().open(pattern) ? null : pattern;
@@ -367,6 +383,16 @@ class Spine {
         if (is<Joined>(task)) {
             const pair = task.pair;
             const inputs = pair.rightFirst ? new Operands(value, task.first) : new Operands(task.first, value);
+            const left = rows.expressions.at(inputs.left);
+            const right = rows.expressions.at(inputs.right);
+            const sound = !is<Faulty>(left.meaning) && !is<Faulty>(right.meaning);
+            const overloads = sound ? operatorOverloads(context, binaryOperator(pair.data.operator), left.type, right.type) : null;
+            if (overloads !== null) {
+                this.results.append(inputs.left);
+                this.results.append(inputs.right);
+                const apply = new Apply(operatorSite(pair.request.node, pair.request.checked), overloads, this.checks);
+                return apply.finish(context, rows, this.results, this.checks, reports);
+            }
             const result = inputs.binary(context, rows, pair.request, pair.data, reports);
             const role = pair.data.operator;
             if (role.same(binaryLogicalAnd) || role.same(binaryLogicalOr)) {
@@ -408,9 +434,10 @@ class Spine {
         context.exits.active = false;
     }
 
-    run(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, request: Request,
+    run(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, start: Request | OperatorUse,
         reports: mut<Reports>): ExpressionId | null {
-        this.push(request);
+        if (is<Request>(start)) this.push(start);
+        else this.declared(start);
         while (rowCount(this.pending) !== 0) {
             const task = popRow(this.pending);
             if (is<Request>(task)) this.visit(context, rows, task, reports);
@@ -464,4 +491,10 @@ export function checkExpression(context: mut<Context>, rows: mut<TypedRows>, req
 export function checkLock(context: mut<Context>, rows: mut<TypedRows>, source: NodeId, reports: mut<Reports>): ExpressionId | null {
     let spine = new Spine(ungroup(context.bindings.syntax(), source));
     return spine.run(context, rows, new Request(source, null, false), reports);
+}
+
+// The operands were checked before, except for a written number.
+export function checkOperator(context: mut<Context>, rows: mut<TypedRows>, use: OperatorUse, reports: mut<Reports>): ExpressionId | null {
+    let spine = new Spine(null);
+    return spine.run(context, rows, use, reports);
 }

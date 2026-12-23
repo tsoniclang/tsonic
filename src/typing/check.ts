@@ -31,7 +31,7 @@ import { exits } from "./narrowing.js";
 import { Request } from "./operands.js";
 import { checkExpression } from "./spine.js";
 import { elementType, suspension, YieldSite } from "./suspension.js";
-import { type Action, Branch, Evaluation, Handler, Loop, Protect, Return, type StatementId, type Store,
+import { type Combine, type Action, Branch, Evaluation, Handler, Loop, Protect, Return, type StatementId, type Store,
     type Throw, type TypedStatement, type Update, type Yielding } from "./statements.js";
 
 class Checker {
@@ -203,7 +203,7 @@ class Checker {
     }
 
     private evaluate(this: mut<Checker>, context: mut<Context>, node: NodeId, data: Evaluate,
-        reports: mut<Reports>): Evaluation | Store | Update | Throw | Yielding | null {
+        reports: mut<Reports>): Evaluation | Store | Update | Combine | Throw | Yielding | null {
         if (data.role.same(evaluateThrow)) {
             const site = context.bindings.syntax().span(node);
             const result = thrown(context, this.rows, node, data, reports);
