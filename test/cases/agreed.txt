@@ -1064,6 +1064,7 @@ concurrency/waiting:owners-live-across-suspension-7
 concurrency/waiting:owners-live-across-suspension-8
 concurrency/waiting:owners-live-across-suspension-9
 concurrency/waiting:stores-around-suspension-1
+concurrency/waiting:stores-around-suspension-10
 concurrency/waiting:stores-around-suspension-11
 concurrency/waiting:stores-around-suspension-12
 concurrency/waiting:stores-around-suspension-13
@@ -2029,6 +2030,7 @@ generics/transfer-bounds:check-all-applications-including-explicit-7
 generics/transfer-bounds:check-all-applications-including-explicit-8
 generics/transfer-bounds:check-all-applications-including-explicit-9
 generics/transfer-bounds:explicit-copy-in-a-generic-function
+generics/transfer-bounds:generic-requirements-cannot-gain-new-1
 generics/transfer-bounds:generic-requirements-cannot-gain-new-2
 generics/transfer-bounds:generic-requirements-cannot-gain-new-3
 generics/transfer-bounds:generic-requirements-cannot-gain-new-4

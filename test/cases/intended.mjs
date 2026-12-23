@@ -70,8 +70,8 @@ export const intended = new Map([
     ["closures/captures:closure-sees-variable-not-copy-3", lent],
     ["ownership/field-loops:outer-for-initializer-field-owners-5", header],
     ...numbered("ownership/open-ownership:value-open-type-may-need", 3, brace),
-    ["arrays/build:only-length-decided-at-specialization-7",
-        "An unfinished temporary points to the operation that filled it. 0.2.0 includes the statement terminator (high-level design, section 11)."],
+    ...["arrays/build:only-length-decided-at-specialization-7", "generics/transfer-bounds:generic-requirements-cannot-gain-new-1"].map(name => [name,
+        "An unfinished temporary points to the operation that filled it. 0.2.0 includes the statement terminator (high-level design, section 11)."]),
     ["arrays/build:choice-indexing-protects-possible-bases-4", second],
     ...["hook-reads-an-owner-that-ends-first", "replaced-loan-ends-first", "later-operand-meets-the-loan-of-a-temporary"]
         .map(name => ["ownership/scope-ends:" + name, hooks]),
