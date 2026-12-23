@@ -33,6 +33,12 @@ function edge(rules: Rules, source: string, path: string): string | null {
     return target;
 }
 
+// A file has one subject. One that is longer has a second one.
+export function checkLength(file: string, source: string): void {
+    const lines = source.split("\n").length - (source.endsWith("\n") ? 1 : 0);
+    assert.ok(lines <= 600, file + " has " + lines + " lines");
+}
+
 function checkFunction(tree: ts.SourceFile, node: ts.SignatureDeclaration): void {
     const line = tree.getLineAndCharacterOfPosition(node.getStart(tree)).line;
     const last = tree.getLineAndCharacterOfPosition(node.getEnd()).line;

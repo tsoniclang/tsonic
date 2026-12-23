@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
-import { compileClient } from "../../bootstrap/client.mjs";
-import { build, describe, generate, repair, types } from "../verify/bodies.mjs";
+import { build, compileChecker, describe, generate, repair, types } from "../verify/bodies.mjs";
 import { load } from "./build.mjs";
 import { Model, Tape, TooLong } from "./owners.mjs";
 
@@ -9,7 +8,7 @@ const seeds = { first: Number(process.env.EVALUATE_SEED ?? 1), count: Number(pro
 let client, known;
 before(async () => {
     await load();
-    client = await compileClient("test/verify/client.tsonic.ts");
+    client = await compileChecker();
     known = describe(client);
 });
 

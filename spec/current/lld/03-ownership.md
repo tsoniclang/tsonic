@@ -29,6 +29,7 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | verify/blame | The findings for a loan that cannot be used, also at the end of a scope: ACCESS03 and LOAN02 | Accesses |
 | verify/supply | The loans that a call, an array, a closure or an interface value takes over from its inputs | Accesses |
 | verify/origins | What a written value may depend on: ORIGIN02 | Inference of origins in a signature |
+| verify/closing | What the end of a scope, and a return that waits, do to the loans | Operations |
 | verify/loans | The rule: what each operation does to the loans | The state of owners |
 | verify/arms | Which temporaries hold no loan in one arm of a choice, and whether two views have an arm in common | The state of owners |
 | verify/idle | Which owner is `Idle` in one arm of a choice | How long that lasts |

@@ -141,6 +141,11 @@ export class Ledger {
         return row === null ? this.usual(cell) : row;
     }
 
+    // The cells hold no loan any more.
+    clear(this: mut<Ledger>, held: mut<Lending>, cells: IdList<Region>): void {
+        for (let position: uint32 = 0; position < cells.count(); position += 1) this.store(held, cells.at(position), noSupport());
+    }
+
     store(this: mut<Ledger>, held: mut<Lending>, cell: RegionId, support: SupportId): void {
         const normal = this.usual(cell);
         held.set(cell, support.same(normal) ? null : support);

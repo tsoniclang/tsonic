@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { portable } from "./inventory.ts";
 import * as rules from "./rules.ts";
@@ -26,6 +26,16 @@ test("the limits count explicit inputs and the complete function", () => {
     inspect("base/a.ts", "class A { f(this:mut<A>,a,b,c,d,e){} }");
     assert.throws(() => inspect("base/a.ts", "function f(a,b,c,d,e,f){}"), /6 inputs/);
     assert.throws(() => inspect("base/a.ts", "function f() {" + "\n".repeat(60) + "}"), /61 lines/);
+});
+
+test("no source, test or script has more than 600 lines", () => {
+    const files = ["src", "test", "scripts", "bootstrap"].flatMap(folder =>
+        readdirSync(folder, { recursive: true, encoding: "utf8" }).map(name => folder + "/" + name));
+    const code = files.filter(file => /\.(?:ts|mjs|js)$/.test(file));
+    assert.ok(code.includes("src/index.ts") && code.includes("test/architecture/rules.ts"));
+    for (const file of code) rules.checkLength(file, readFileSync(file, "utf8"));
+    rules.checkLength("a.ts", "\n".repeat(600));
+    assert.throws(() => rules.checkLength("a.ts", "\n".repeat(601)), /601 lines/);
 });
 
 test("reject raw discriminants while allowing a typed payload", () => {

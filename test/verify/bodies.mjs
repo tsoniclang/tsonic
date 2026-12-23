@@ -1,3 +1,9 @@
+import { compileClient } from "../../bootstrap/client.mjs";
+
+// The client of these tests: it checks a body, with what the test says about its types and the operations that it writes.
+export const compileChecker = () => compileClient("test/verify/client.tsonic.ts",
+    { roots: ["test/verify/model.tsonic.ts", "test/verify/draft.tsonic.ts"] });
+
 // The types of all test bodies. A type is what its owner has to do, and the types of its fields. The last one is that of errors.
 export const types = [
     ["nothing"], ["release"], ["plain", 0], ["release", 1, 0], ["release", 1, 1, 1], ["release", 1], ["release", 5, 1],
