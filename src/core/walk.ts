@@ -1,4 +1,5 @@
-import { type borrow, is, type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
+import { type borrow, is, type ImplicitlyCopyable, move, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List } from "../platform/list.js";
 import type { Block } from "./block.js";
 import type { Body } from "./body.js";
 import type { Build } from "./build.js";
@@ -56,6 +57,27 @@ export function control(operation: Operation): Scope | Choose | Loop | Protect |
     if (is<Leave>(operation)) return operation;
     if (is<Advance>(operation)) return operation;
     return ordinary(operation);
+}
+
+// The blocks of an operation as they are written.
+export function blocksOf(operation: Operation): List<Block> {
+    let result = createList<Block>();
+    if (is<Scope>(operation)) appendRow(result, operation.body);
+    else if (is<Choose>(operation)) {
+        appendRow(result, operation.yes);
+        appendRow(result, operation.no);
+    } else if (is<Advance>(operation)) appendRow(result, operation.end);
+    else if (is<Loop>(operation)) {
+        appendRow(result, operation.body);
+        appendRow(result, operation.step);
+    } else if (is<Protect>(operation)) {
+        appendRow(result, operation.body);
+        const handler = operation.handler;
+        if (handler !== null) appendRow(result, handler.body);
+        const finalizer = operation.finalizer;
+        if (finalizer !== null) appendRow(result, finalizer.body);
+    }
+    return move(result);
 }
 
 class LoopPart implements ImplicitlyCopyable {

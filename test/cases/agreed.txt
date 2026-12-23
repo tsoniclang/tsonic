@@ -5375,6 +5375,7 @@ records/shapes:a-test-that-the-bound-answers
 records/shapes:after-a-wait
 records/shapes:an-open-member-has-no-such-field
 records/shapes:another-type-in-one-member
+records/shapes:blocks-and-an-arrow-behind-the-field
 records/shapes:each-instance-has-its-answer
 records/shapes:every-member-has-it
 records/shapes:inside-of-an-arrow
@@ -5383,6 +5384,8 @@ records/shapes:no-member-has-it
 records/shapes:no-method-through-a-union
 records/shapes:no-record-type
 records/shapes:one-of-two-tests
+records/shapes:one-side-of-a-value
+records/shapes:only-a-type-without-the-field
 records/shapes:only-the-fields-of-the-shape
 records/shapes:open-and-closed-members
 records/shapes:such-a-field-is-not-changed
@@ -5390,6 +5393,7 @@ records/shapes:the-fact-ends-with-the-branch
 records/shapes:the-operand-is-a-call
 records/shapes:the-parameter-becomes-a-union
 records/shapes:the-place-is-a-field
+records/shapes:the-side-that-returns
 records/shapes:two-shapes-with-one-field-after-a-join
 records/shapes:two-tests-in-one-condition
 records/shapes:two-types-of-a-field-after-a-join
