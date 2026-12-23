@@ -18,9 +18,8 @@ import { shape, shapeNames, shapeSize } from "./shapes.mjs";
 const made = { outcome: { accepted: true }, output: { files: 1, bytes: 9 }, exports: [], runs: [{ status: 0, output: "1\n", error: null }] };
 const finding = (code, start) => ({ code, module: ["app", "a"], start, end: start + 1, related: [], expected: null });
 
-test("a result is one of five, and the first difference is named", () => {
+test("a result is one of four, and the first difference is named", () => {
     assert.equal(judge(made, made, null).result, "agree");
-    assert.equal(judge(made, { unwritten: "Unimplemented body form" }, null).result, "not written yet");
     assert.equal(judge({ failed: "Error" }, made, null).result, "not comparable");
     assert.deepEqual(judge(made, { failed: "Error: x" }, "known"), { result: "differ", text: "Error: x" });
     const other = { ...made, runs: [{ status: 0, output: "2\n", error: null }] };
@@ -53,17 +52,11 @@ test("every case and every sample of the handbook is a project, and names choose
     }
 });
 
-// A shape with a mistake would measure the refusal. Some need parts of the compiler that are not written yet.
+// A shape with a mistake would measure the refusal.
 test("every shape is a correct program, except the one with findings", () => {
     for (const name of shapeNames) {
         assert.ok(shapeSize(name) > 0);
-        let result;
-        try {
-            result = host.checkSource(build(host, shape(name, 10)));
-        } catch (error) {
-            assert.match(error.message, /Unimplemented/, name);
-            continue;
-        }
+        const result = host.checkSource(build(host, shape(name, 10)));
         assert.deepEqual([result.issue, result.limit], [null, null], name);
         assert.deepEqual(result.diagnostics.map(row => row.code), name === "findings" ? Array(10).fill("BODY02") : [], name);
     }
@@ -84,7 +77,7 @@ test("growth is judged on the last doubling, and only where it can be measured",
     const text = growthTable([{ name: "square 5", results: [2, 8, 32, 128].map(row) }, { name: "small 5", results: [1, 1, 1, 4].map(row) }]);
     assert.match(text, /square 5 .* 1\.72 !\s+verify 2\.0 \(128\)/);
     assert.match(text, /small 5 .*-/);
-    assert.match(counts([{ name: "a/b", result: "agree" }]), /a\s+1\s+0\s+0\s+0\s+0/);
+    assert.match(counts([{ name: "a/b", result: "agree" }]), /a\s+1\s+0\s+0\s+0/);
 });
 
 test("an output runs with the files beside it, and the name of the first module is filled in", async () => {

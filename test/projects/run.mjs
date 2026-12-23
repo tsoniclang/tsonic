@@ -78,7 +78,7 @@ async function time([folder, ...names]) {
     for (const [i, name] of selected.entries()) {
         const found = await results({ kind: "current", folder: resolve(folder), options, repeat: 5, stages: true, runs: false, work: join(work, "time" + i) }, [name]);
         const row = found.get(name);
-        if (row.stages === undefined) console.log(name + ": " + (row.unwritten ?? row.failed));
+        if (row.stages === undefined) console.log(name + ": " + row.failed);
         else rows.push(row);
     }
     if (rows.length > 0) console.log(stageTable(rows));

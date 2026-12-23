@@ -13,8 +13,8 @@
 | [Example](examples/README.md) | A small program that calls the API |
 | [Rebuilding](guide/rebuild.md) | Building the compiler with itself, and recovering the starting compiler |
 | [Tsonic in the compiler](guide/compiler-source.md) | How the source uses the language |
-| [Source organization](architecture/source-review.md) | The modules and their responsibilities |
-| [Verification](guide/verification.md) | The cases that were run for the JavaScript target |
+| [Design of the compiler](../spec/current/HLD.md) | The stages, their folders and what each may use |
+| [Checking](guide/verification.md) | The checks of the compiler and what each can show |
 | [Policy](architecture/workspace-agent-policy.md) | The rules for work in these repositories |
 
 The site [tsonic.org](https://tsonic.org) shows the handbook. Its samples are checked with `node scripts/handbook.mjs`.

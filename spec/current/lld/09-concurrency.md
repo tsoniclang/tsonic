@@ -142,7 +142,7 @@ A guard holds a loan of its mutex and has a release, so it needs no rule of its 
 
 An owner that has lost a part cannot reach a suspension: the `closed` edge would release it, and that is MOVE02. So in a body that the first walk has accepted only whole slots live across one.
 
-This replaces the backward pass that part 3 announced. The backward pass would need a second walk against control, with finalizers and loops, for the same pairs. Here the slot that is used is known at the use, and that is where the finding is.
+A backward pass would need a second walk against control, with finalizers and loops, for the same pairs. Here the slot that is used is known at the use, and that is where the finding is.
 
 **Closing twice** (CLOSE01, same walk). When a finalizer runs for a `closed` edge, the body has the fact `Closing`. A join keeps it if one path has it. A suspension that is reached with it is CLOSE01, with the whole `try`. This includes one after the finalizer:
 
@@ -245,24 +245,25 @@ UNSAFE03 uses the values that typing knows. If the value is only known in an ins
 
 ## 10. Rules
 
-| Rules | Decided in |
-| --- | --- |
-| R141, R165, R171–177 | signatures, exist |
-| R114, R269 | types, typing/resources |
-| R272, R273 | typing/suspension |
-| R274–277 | typing/externals, instances/checks |
-| R330 for guards, R372 | typing/guards, verify/loans |
-| R373 | verify/loans |
-| R374–376 | verify/loans, verify/suspension |
-| R377 | verify/suspension |
-| R378 | verify/ownership, from the `closed` edge |
-| R379, R380 | verify/suspension, verify/suppliers, verify/threads |
-| CONST03 for tasks, locks and external operations | evaluate, exists |
+| Code | Rule | Where |
+| --- | --- | --- |
+| SUSPEND01 | the result type and the inputs of an `async` function or a generator | signatures/type-syntax |
+| SUSPEND02 | `await` and `yield` only in the function they belong to | typing/suspension |
+| SUSPEND03 | no loan and no guard across a suspension | verify/suspension, reported by verify/blame |
+| CLOSE01 | no suspension while a sequence or a task is closed | verify/suspension |
+| LOCK01 | a lock is taken in a `using` | typing/guards |
+| LOCK02 | no second lock of the same mutex | verify/loans |
+| SEND01 | what goes to another thread can go there | verify/threads, verify/suspension |
+| RESOURCE01 | the types that `Atomic`, `Shared` and `Mutex` accept | signatures/named-types, typing/resources |
+| EXTERNAL01, EXTERNAL02 | a contract fits the declaration | signatures/external |
+| UNSAFE01 to UNSAFE03 | an acknowledgement stands at the call that needs it, and no condition is known to be false | typing/externals, instances/checks |
+| FINISH02 | a value that has to be finished survives no closing | verify/ownership |
+| CONST03 | tasks, locks and external operations do not run in an evaluation | evaluate |
 
 Differences from 0.2.0:
 - The two programs above with `break` in a finalizer and with a yielded view are refused.
 - A value that has to be finished must not be lost if a release fails (section 4).
-- A local whose two function values are both known, and which is stored only once after its declaration, is still not known. This is the same as before. A `let` that is stored once is known, which 0.2.0 refuses.
+- A local whose two function values are both known, and which is stored only once after its declaration, is still not known. 0.2.0 does the same. A `let` that is stored once is known, which 0.2.0 refuses.
 - SEND01 is reported once the loans of the body are in order.
 - An operation that ties a body to its thread is the one with the fewest calls between, not the last one found.
 - LOCK02 also holds for a lock through a local loan of the same mutex.
@@ -277,6 +278,4 @@ Differences from 0.2.0:
 - The interpreter does not run tasks. The backend runs the emitted programs: completion, error, closing before the first advance, closing at each suspension, an error while closing, and a lock that is taken twice.
 - 1,000 suspensions with 1,000 locals, of which few are used later, with the work that is charged.
 
-## 12. Open
-
-None. Async methods, async arrows, async generators and `for … of` are not part of the language yet.
+Async methods, async arrows, async generators and `for … of` are not part of the language.

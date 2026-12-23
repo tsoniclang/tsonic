@@ -1,21 +1,11 @@
-# Tsonic • current design
+# Tsonic: current design
 
-**A new strict language in TypeScript syntax.** One handwritten TypeScript
-frontend owns language meaning. Its product is checked source, not JavaScript,
-a universal instruction language or a target representation. The first
-independent backend must emit and execute JavaScript. Other targets inform
-design; they are not being implemented in this phase.
+Tsonic is a strict language in the syntax of TypeScript. One frontend decides what a program means. Its result is a checked program: closed functions with typed operations, in which every selection, conversion, copy, move and release is explicit. A backend turns this program into code for one target and decides nothing about the language. The JavaScript backend is in the repository `tsonic-javascript`.
 
-This is the design for implementation review, not a report that the
-compiler works. The 56 language decisions and ten interaction decisions
-below are agreed directions. Further design choices and the limits of
-the evidence are called out in
-the [design review](REVIEW.md). There is one specification. Older documents
-are not fallback behavior.
+These pages are the only specification. The [handbook](../../docs/handbook/README.md) explains the language to its users.
 
-## Reading order
+## Language
 
-**Language**
 - [Syntax, projects and execution](LANGUAGE.md)
 - [Values, arithmetic and unions](VALUES.md)
 - [Generic checking, operators, static execution and bounded shapes](GENERICS.md)
@@ -23,28 +13,20 @@ are not fallback behavior.
 - [Release, errors, concurrency and suspension](RESOURCES.md)
 - [External contracts and local unsafe operations](BOUNDARIES.md)
 
-**Compiler and delivery**
-- [High-level architecture](HLD.md)
-- [Low-level design, by part](lld/README.md)
-- [Low-level design before the redesign](LLD.md)
-- [Checker decomposition and module contracts](MODULES.md)
-- [Portable compiler implementation and self-hosting](SELF-HOSTING.md)
-- [Checking, flow analysis and termination](CHECKER.md)
-- [JavaScript project and execution contract](JAVASCRIPT.md)
-- [Acceptance tests and expected observations](TESTING.md)
-- [Ordered implementation plan](PLAN.md)
-- [P01 implementation contracts, work order and exact acceptance cases](implementation/P01/README.md)
-- [P02 syntax, source closure and signature implementation order](implementation/P02/README.md)
+## Compiler
 
-**Evidence and review**
-- [Design study, primary references and target counterexamples](STUDY.md)
-- [Decisions refined, interactions reviewed and remaining evidence](REVIEW.md)
+- [High-level design](HLD.md)
+- [Low-level design, by part](lld/README.md)
+
+## Evidence
+
+- [Required observations](TESTING.md) for the decisions below
+- [Design study](STUDY.md): experiments of December 2026 with Rust, .NET, Mojo and Node, before the first implementation
 - [Workspace policy](../../docs/architecture/workspace-agent-policy.md)
 
 ## Decision index
 
-Each owner is the page of that name. Case IDs name required observations
-in Testing, not completed tests. One example may distinguish several rules.
+Each owner is the page of that name. The case IDs name rows of [Required observations](TESTING.md).
 
 | # | Decision | Owner | Cases |
 | ---: | --- | --- | --- |
@@ -111,20 +93,15 @@ in Testing, not completed tests. One example may distinguish several rules.
 | --- | --- | --- | --- |
 | 1 | Invariant writable storage; borrow a proven active payload as a protected projection | Ownership | D01, D06, F04 |
 | 2 | No direct or indirect whole-receiver destruction or replacement during drop | Resources | E03 |
-| 3 | Rank on independently proved types; reject self-dependent selection | Generics, Checker | B07 |
-| 4 | Invoke a callable value using its checked signature and environment | LLD | D09, F01, F04 |
+| 3 | Rank on independently proved types; reject self-dependent selection | Generics | B07 |
+| 4 | Invoke a callable value using its checked signature and environment | Ownership | D09, F01, F04 |
 | 5 | Match normalized root alternatives, not distributed generic arguments | Values | B05, C02 |
 | 6 | Fix ordinary selections at definition; fulfill dependent requirements at specialization | Generics | B06, B07, C02 |
 | 7 | Closed constant forms; explicit requests for arbitrary compile-time computation | Generics | B03, C04, C06, D04 |
 | 8 | No escaping error or suspension in drop; no general termination proof | Resources | E03, C07 |
-| 9 | Portable implementation from the first module, then retire the seed after reproducible self-build | Self-hosting | G02, G04, G05 |
+| 9 | The compiler is written in its own language and compiles itself reproducibly | [Self build](lld/10-self-build.md) | |
 | 10 | Portable module resolution; no observable startup through foreign dependencies | Language, Boundaries | A03, A05, F03, F05 |
 
-Cross-cutting commitments: canonical prelude binding and case rules (A02,
-A06), original syntax with contextual facts (A01, C02, F01), pure core
-(A05), effect order (B09, D10), template consumers (C08), real source-only
-acceptance before independent execution (F02–F05), modularity and efficient
-self-hosting from the first implementation change (G01–G06).
 Use the rule pages for meaning, not this index or an example's incidental
 spelling. A discrepancy is a design defect to resolve before implementation,
 not permission for two interpretations.

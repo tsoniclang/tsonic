@@ -193,11 +193,11 @@ An error in a release does not end the list. The rest runs, and then the departu
 
 The amount is taken before the action. Copying a number, a text or a loan costs nothing beyond the operation. A round is counted because a loop without operations would never end otherwise. The trail of an outcome is free: the evaluation is over. A frame is given back when its body ends, and all frames of a machine when it has an outcome that is not `NeededInstance` or `NeededConstant`. Steps and bytes are not given back. A machine with such an outcome does not run again. All requests of a project share one account, and the frames of machines that wait count.
 
-These numbers differ from version 0.2.0, which charged for syntax nodes. Tests that pin a number are changed; the limits, their names and the trail stay.
+These numbers differ from version 0.2.0, which charged for syntax nodes. The limits and their names are the same.
 
 ## 9. Requirements for other files
 
-1. `program/layout`, `program/function`, `program/signature` and the class `Delivery` describe closed bodies and are read here, but `program` comes after `evaluate`. They are in `core` for this reason.
+1. Layouts, signatures, function rows and deliveries describe closed bodies and are read here. They are in `core`, because `program` comes after `evaluate`.
 2. `FilledConstant` in `core/constant`. Without it a large zero array would need a constant for each element, in the compiler and in the output.
 3. The driver makes the diagnostics and the limits from `Outcome`. `diagnostics` knows nothing about an evaluation but its limits.
 
@@ -233,11 +233,7 @@ The tests:
 - Releases: order, hooks, replaced values, finalizers that leave, errors in a release.
 - **Two implementations.** The random bodies of the JavaScript backend are written so that they put their events into an array. Each body runs here and as emitted JavaScript, and results, events and faults are compared.
 
-## 12. Open questions
-
-The interpreter has no open decisions. Section 13 specifies the driver.
-
-## 13. Driver
+## 12. Driver
 
 The compiler owns the order of requests. A declaration may be needed before the signatures that use its value can be checked. The call to `finishDomains` comes after the last answer and validation. The assertion against pending tasks stays in signatures.
 

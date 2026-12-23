@@ -37,8 +37,8 @@ export const shapes = new Map(Object.entries({
     methods: [500, n => "class Big {\nn: int32;\nconstructor() { this.n = 0; }\n" + rows(n, i => `m${i}(this: mut<Big>, a: int32): int32 { this.n += a; return ${i === 0 ? "a" : `this.m${i - 1}(a)`}; }`)
         + `\n}\nexport function f(a: int32): int32 { let b = new Big(); return b.m${n - 1}(a); }`],
     handlers: [500, n => body("a: int32", "let s = a;\n" + rows(n, i => `try { s = ${i} / s; } catch { s = ${i}; } finally { s += 1; }`))],
-    constants: [500, n => "function twice(n: int32): int32 { return n * 2; }\n" + rows(n, i => `const c${i}: int32 = comptime(() => twice(${i}));`) + "\nexport function f(): int32 { return c0" + rows(n - 1, i => ` + c${i + 1}`) + "; }"],
-    evaluation: [2000, n => `function count(n: int32): int32 { let s = 0; for (let i = 0; i < n; i += 1) s += i % 7; return s; }\nconst c: int32 = comptime(() => count(${n}));\nexport function f(): int32 { return c; }`],
+    constants: [500, n => "function twice(n: int32): int32 { return n * 2; }\n" + rows(n, i => `const c${i}: int32 = comptime(twice(${i}));`) + "\nexport function f(): int32 { return c0" + rows(n - 1, i => ` + c${i + 1}`) + "; }"],
+    evaluation: [2000, n => `function count(n: int32): int32 { let s = 0; for (let i = 0; i < n; i += 1) s += i % 7; return s; }\nconst c: int32 = comptime(count(${n}));\nexport function f(): int32 { return c; }`],
     elements: [4000, n => `import { FixedArray } from "tsonic/collections";\nexport function f(i: uint32): int32 { const a = new FixedArray<int32, ${n}>(` + Array.from({ length: n }, (_, i) => i).join(", ") + "); return a[i]; }"],
     text: [500000, n => 'export function f(): string { return "' + "text \\n".repeat(n / 5) + '"; }'],
     findings: [1000, n => rows(n, i => `export function f${i}(a: int32): int32 { return a > ${i}; }`)],

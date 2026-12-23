@@ -21,7 +21,7 @@ design precedents, not a version guarantee for the checkout.
 
 The observations are small handwritten experiments. None is a Tsonic build,
 a cross-platform benchmark or proof of complete backend behavior. The
-[verification cases](TESTING.md) specify independent tests to repeat using
+[required observations](TESTING.md) specify independent tests to repeat using
 the actual product. Evidence and decision are different columns of the
 argument: a compiler accepting an unsafe program is often the reason
 Tsonic must check it.

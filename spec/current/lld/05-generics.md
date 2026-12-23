@@ -208,20 +208,16 @@ Store the requirement row with the other call targets. Member lookup takes the r
 
 Collect the origin promises of the projected signature with its receiver at input zero. Lower the selected method to a requirement target, without reserving a function for a declaration that has no body. In an instance, project the receiver and bound arguments through the enclosing and callable environments. Match the exact applied claim and ask the recorded evidence for its implementation. Reserve that method with the applied receiver and the projected method arguments. Retain the result slot and all supplied inputs. The closed effect solver sees an ordinary direct call.
 
-## 7. Checks
+## 7. Tests
 
-| Rules | Proof |
-| --- | --- |
-| R159–168, R215–219, R233–244 | Wrong kind, shape, count, visibility, constructor and bound. Check KIND02–03, SIG03, BOUND01, FIELD02, BODY05 and CALL01–05 with primary and related sites. |
-| R245–258, R278–285 | Exact, inclusion, tie, tradeoff, mixed kinds, static domain, moved constant, nested trials and delayed callable equations. Reverse declarations. Check CALL03, CALL04, CALL06, LOCAL01 and ARROW01. |
-| R206–208 | Independent writes, refreshed facts, exiting paths, two dependent calls and a nonreturning choice. Assert all LOOP02 sites in order. |
-| R233–234, R281–282, R294 | Operator on either side, repeated dimensions, a shared candidate and a compound place evaluated once. Check BODY02 on the result. |
-| R388–403 | Repeated and recursive instances, distinct owners, an unused invalid template, an expanding family at the limit, collapsed arms, newly known INDEX01 and NUM04, CALL02 for a wrong length, ORIGIN02 and FINISH02. |
-| Executable proof | Inspect closed program rows. Run emitted JavaScript for distinct specializations, a constrained call, an interface loan and an owned receiver. Compare results, effects, hooks and order. |
+- Wrong kind, shape, count, visibility, constructor and bound. Check KIND02–03, SIG03, BOUND01, FIELD02, BODY05 and CALL01–05 with primary and related sites.
+- Exact, inclusion, tie, tradeoff, mixed kinds, static domain, moved constant, nested trials and delayed callable equations. Reverse declarations. Check CALL03, CALL04, CALL06, LOCAL01 and ARROW01.
+- Operator on either side, repeated dimensions, a shared candidate and a compound place evaluated once. Check BODY02 on the result.
+- Independent writes, refreshed facts, exiting paths, two dependent calls and a nonreturning choice. Assert all LOOP02 sites in order.
+- Repeated and recursive instances, distinct owners, an unused invalid template, an expanding family at the limit, collapsed arms, newly known INDEX01 and NUM04, CALL02 for a wrong length, ORIGIN02 and FINISH02.
+- The closed program, and emitted JavaScript for distinct specializations, a constrained call, an interface loan and an owned receiver: results, effects, hooks and order.
 
-## 8. Review points
-
-The first implementation covers application identity, explicit arguments and template substitution. The second adds inference, overloads and loop dependencies. The third closes interface deliveries and declared operators. Contextual bodies and capture storage use part 6. Evaluation requests use part 7. Identity, remapping and full closed verification are agreed. Selection, loop dependencies and delivery are approved for implementation.
+## 8. Requests and claims
 
 ### Finding closed evaluation requests
 

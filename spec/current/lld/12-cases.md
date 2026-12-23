@@ -4,8 +4,6 @@
 
 A case is a program and what the language says about it: accepted, refused with these diagnostics, stopped by this limit, or not a valid project. A case is data. It does not use any object of a compiler, so the same case runs with the released compiler 0.2.0 and with the compiler of this repository.
 
-The cases come from the tests of the frontend before the redesign. Those tests called functions that no longer exist.
-
 ## 1. Files
 
 | File | Owns | Excludes |
@@ -16,7 +14,7 @@ The cases come from the tests of the frontend before the redesign. Those tests c
 | `test/cases/compare.mjs` | differences between an expectation and an outcome, as texts | |
 | `test/cases/values.mjs` | arguments and results of calls, as a case writes them and as a JavaScript module has them | |
 | `test/cases/limits.mjs` | the check that every lower limit refuses | |
-| `test/cases/judge.mjs` | one case with one compiler: agrees, differs, not written yet | |
+| `test/cases/judge.mjs` | one case with one compiler: agrees, differs | |
 | `test/cases/emitted.mjs` | the folder for the output of a case, and running calls with the functions of an output | who made the output |
 | `test/cases/released.mjs` | the functions of 0.2.0: project, outcome, output of a module | |
 | `test/cases/current.mjs` | the functions of `index.ts` of this repository: project, outcome. A backend is an input. | a backend |
@@ -126,17 +124,7 @@ The calls need a backend. The frontend alone has none, so its cases with calls a
 
 ## 3. Where the expectations come from
 
-The old tests ran completely with the compiler that they were written for. While they ran, each project and each value that a test read was recorded. All assertions held, so the recorded values are what the tests demanded. A test that only asked for "refused" now has code and position from the same run.
-
-The calls are new. The old tests asserted rows of the checked program, for example that an operator is `Subtract` or that a call selected the second declaration. A call with a result shows the same choice from outside.
-
-0.2.0 gives the expected result for each of these calls.
-
-A case for which 0.2.0 differs is a finding. The expectation is not changed for it.
-
-Where section 11 of the high-level design decides another outcome, the case expects the decided one, and `intended.mjs` names it for 0.2.0. A difference of the current compiler that section 11 does not decide keeps the expectation of the old test.
-
-The four files `application`, `bodies`, `branches` and `expressions` of `test/check` were removed in an earlier step together with the stage they tested. Their programs are cases of `modules/entries` and `functions/branches`.
+The expected outcome is what the language requires. Most cases were recorded from version 0.2.0 while its own tests ran, so its behaviour is the expectation unless section 11 of the high-level design decides something else. `intended.mjs` names these cases for 0.2.0, each with the reason. An expectation is not changed to fit a compiler: a difference that section 11 does not decide is a defect.
 
 ## 4. The command
 
@@ -146,33 +134,16 @@ node test/cases/run.mjs released PACKAGE [NAME ...]
 node test/cases/run.mjs agree
 ```
 
-A name selects a case, a file or a group. The first two print each difference and a table by group: agree, differ, not written yet. `Unimplemented` of the current compiler is "not written yet". The command ends with status 1 if a case differs that `intended.mjs` does not list, or if a listed case agrees with 0.2.0. `agree` adds the names of all cases that agree now to `agreed.txt`. It never removes a name: if one of them no longer agrees, it prints it and changes nothing.
+A name selects a case, a file or a group. The first two print each difference and a table by group: agree, differ. The command ends with status 1 if a case differs that `intended.mjs` does not list, or if a listed case agrees with 0.2.0. `agree` adds the names of all cases that agree now to `agreed.txt`. It never removes a name: if one of them no longer agrees, it prints it and changes nothing.
 
-`npm test` runs `cases.test.mjs`. Whoever finishes a part of the compiler runs `agree` and commits the longer list.
+`npm test` runs `cases.test.mjs`. Whoever adds cases runs `agree` and commits the longer list.
 
-## 5. Tests that are no cases
+## 5. What is no case
 
-Each program that an old test checked is a case, with the exceptions below. The rest of the table lists what an old test asserted about objects that no longer exist.
-
-| Old test | Reason |
-| --- | --- |
-| all: rows of the checked program, for example the kind, type or operator of a use, the slot of a local, the exits of a scope | The checked program has no public rows (HLD section 6). What the program does is covered by calls. The rows of `Program` are tested in `test/program` and `test/verify`. |
-| all: exact numbers of nodes and steps, and the operation and position in a limit | Each compiler counts its own steps. `cuts` says that every lower limit refuses. |
-| `test/e2e/reader`: a reference from another program, of another kind or out of range (REF01 to REF04) | The codes are removed (HLD section 6). |
-| `test/e2e/reader`: two orders of asking give the same rows | There are no rows to ask for. |
-| `test/e2e/interface-values`: "interface delivery has one verified slot for each live supplier and no foreign claim" | The program is the one of the rule before it. The slots are internal. |
-| `test/e2e/matrix-selection`: "the matched wrapper reaches two concrete instances" | The program is the one of the rule before it. The result of the product is a call. |
-| `test/checked/closure`: "published checked bodies survive changes to the original source buffer" | A test of JavaScript memory. `test/project/input.test.ts` shows that a buffer is not needed after its text is decoded. |
-| `test/contracts/traversal`: "each public outcome grants exactly its own payload", and the complete dump of the graph | The outcome is one object with fields, and the graph is internal. The project of the dump is a case. |
-| `test/contracts/javascript`: 105 projects with an object that no function returned, a copy, a wrong number of arguments or a detached buffer, and 11 such mappings | The functions take texts and numbers ([interface](11-interface.md), section 2). `test/project/input.test.ts` has the wrong values that a caller can still pass. |
-| `test/contracts/external-contracts`: 5 contracts with a word or an offset of the wrong JavaScript type | The same: `test/project/input.test.ts` has them for the new functions. |
-| `test/contracts/javascript`: "copied and wrong-domain references …", "prelude choice is Boolean and clients cannot forge …" | References are gone. The flag is tested in `test/project/input.test.ts`. |
-| `test/contracts/direct`: the functions of the interface of 0.2.0 | `test/public/check.test.mjs` tests the new ones. A private module of another package is refused in `modules/modules`. |
-| `test/contracts/isolated`: the check without globals of Node | It is no case. It is `test/public/isolated.test.mjs` now. |
-| `test/contracts/isolated`: the first unpaid request of all ten limits, in two processes | `limits/budgets:accepted-program` and `refused-program` cut all ten limits. The request is not compared. |
-| `test/contracts/declarations`: 27 uses of the types of the old reader | The types are gone. The other 5 are in `test/public/declarations.test.mjs`. |
-| `test/project/node`: "reads files in supplied order …", "returns the first missing file as a read failure" | The compiler reads no files. The command does it, in `tsonic-javascript`. |
-| `test/reader`, `test/contracts/record-projects.mjs`, `test/fixtures/consumer.ts`, `files.ts` and `marked.ts` | Helpers of the removed tests. |
+- Rows of the `Program`: `test/program` and `test/verify`.
+- Exact numbers of steps: each compiler counts its own. `cuts` says that every lower limit refuses.
+- What only a caller in JavaScript can do wrong: `test/project` and `test/public` ([interface](11-interface.md)).
+- Reading files: the command of a backend does it.
 
 ## 6. Whole projects
 
@@ -193,7 +164,7 @@ The cases compare what the language says about small programs. A second command 
 | `workers.mjs` | starting it, and going on after a project that ended the process | |
 | `output.mjs` | the folder of a project, and the runs in it | |
 | `profile.mjs` | time by stage from the samples of the profiler | |
-| `judge.mjs` | two results: agree, intended, differ, not written yet, not comparable | |
+| `judge.mjs` | two results: agree, intended, differ, not comparable | |
 | `intended.mjs` | names of projects with an intended difference and the reason. Names of `test/cases/intended.mjs` count as well. | |
 | `report.mjs` | tables | |
 | `projects.test.mjs` | the test of the parts that need no compiler, and of a small project with the frontend | the comparison itself, which takes minutes and needs 0.2.0 |
@@ -241,10 +212,9 @@ node test/projects/run.mjs scale CURRENT [SHAPE ...]
 | agree | no difference |
 | intended | a difference that is listed |
 | differ | any other difference, also if a compiler fails with an internal error |
-| not written yet | the frontend stopped with `Unimplemented`. This is no difference. |
 | not comparable | 0.2.0 failed, so there is nothing to compare with |
 
-The command prints each difference, then a table by group with the five numbers. A second table has for the projects that both compiled: time of the check, time of the emission, bytes of the output, each for 0.2.0, for the new compiler, and their quotient. `--list` prints this for each project. The output is all modules and the runtime files beside them, without the files of providers. The status is 1 if a project differs.
+The command prints each difference, then a table by group with the four numbers. A second table has for the projects that both compiled: time of the check, time of the emission, bytes of the output, each for 0.2.0, for the new compiler, and their quotient. `--list` prints this for each project. The output is all modules and the runtime files beside them, without the files of providers. The status is 1 if a project differs.
 
 A project with more than 100000 bytes of source is compiled three times in a process of its own, and the smallest times count. The others share a process and are compiled once, so their times are only useful as a sum.
 

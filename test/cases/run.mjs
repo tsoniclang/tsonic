@@ -11,7 +11,7 @@ if (!["current", "released", "agree"].includes(mode) || mode === "released" && w
 }
 
 const compiler = mode === "released" ? await (await import("./released.mjs")).released(words.shift()) : (await import("./current.mjs")).current;
-const results = ["agrees", "differs", "not written yet"];
+const results = ["agrees", "differs"];
 
 async function judged(choices) {
     const rows = [];
