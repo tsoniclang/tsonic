@@ -12,7 +12,7 @@ import type { Span } from "../source/span.js";
 import type { NodeId } from "../syntax/node.js";
 import { TypeBounds } from "./bounds.js";
 import { kindAbsence, kindBoolean, kindIndex, kindArray, kindInterface, kindNever, kindNominal, kindStaticValue, kindString,
-    kindUInt32, kindVoid, kindWildcard, type Kind, libraryArity, numeric, kindEntry } from "./domains.js";
+    kindUInt32, kindVoid, kindWildcard, type Kind, libraryArity, numeric, kindEntry, kindUnion } from "./domains.js";
 import { Environments, type Environment } from "./environments.js";
 import { OriginLayouts, ResultBindings, type ResultBinding, type ResultBindingId } from "./origins.js";
 import { type FieldNames, type RecordFields, Records } from "./records.js";
@@ -486,6 +486,10 @@ export class Types {
     alternative(id: TypeId, position: uint32): TypeId {
         return this.sequences.argument(this.alternatives(id), position);
     }
+
+    // The members of a union, or the type itself.
+    memberCount(id: TypeId): uint32 { return this.kind(id).same(kindUnion) ? this.alternativeCount(id) : 1; }
+    member(id: TypeId, position: uint32): TypeId { return this.kind(id).same(kindUnion) ? this.alternative(id, position) : id; }
 
     // What a value of the type is made of directly: one member of a union, or all fields of a record. Zero for other types.
     partCount(id: TypeId): uint32 {

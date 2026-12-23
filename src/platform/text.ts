@@ -1,6 +1,11 @@
 import type { ImplicitlyCopyable, uint32 } from "./core.js";
 import { scalarAt, sliceUnits, startsAt, unitLength } from "./strings.js";
 
+export function hasScalar(text: string, offset: uint32, expected: uint32): boolean {
+    const value = scalarAt(text, offset);
+    return value !== null && value === expected;
+}
+
 export class SourceText implements ImplicitlyCopyable {
     private readonly text: string;
     readonly byteLength: uint32;
@@ -17,8 +22,7 @@ export class SourceText implements ImplicitlyCopyable {
     }
 
     hasScalar(offset: uint32, expected: uint32): boolean {
-        const value = scalarAt(this.text, offset);
-        return value !== null && value === expected;
+        return hasScalar(this.text, offset, expected);
     }
 
     slice(start: uint32, end: uint32): string | null {

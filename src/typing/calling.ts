@@ -1,4 +1,5 @@
 import { IdList } from "../base/id-list.js";
+import { ungroup } from "../names/resolution.js";
 import { issueCALL06, issueSIG01 } from "../diagnostics/codes.js";
 import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -18,7 +19,7 @@ import { Collection, measured, placed, wanted, lentElement } from "./arrays.js";
 import { type Brackets, brackets } from "./brackets.js";
 import { FunctionValue, noteFunction } from "./callables.js";
 import { ArrowSite } from "./captures.js";
-import { CheckedCall, DeclaredCall, Invocation, LiteralInput, OpenCall, type Selection, ungroup } from "./calls.js";
+import { CheckedCall, DeclaredCall, Invocation, LiteralInput, OpenCall, type Selection } from "./calls.js";
 import { PartialCall } from "./callee.js";
 import type { Context } from "./context.js";
 import { ScalarCall } from "./conversions.js";

@@ -13,7 +13,7 @@ import type { Account } from "./account.js";
 import { Discarding, Draining, Installing, Shrinking } from "./activity.js";
 import { copyOf, isUnion, zeroOf } from "./constants.js";
 import { location, objectAt } from "./lists.js";
-import { give, lentConstant, present, Spot, take } from "./location.js";
+import { give, lentConstant, present, Spot, take, inputOf, resultOf } from "./location.js";
 import type { Machine } from "./machine.js";
 import type { Source } from "./source.js";
 import { Cell, CellPlace, emptyCell, EntryValue, type ObjectId, plainCell, placeOf, type Value } from "./value.js";
@@ -43,21 +43,15 @@ class MapCall {
 
     // Null if the account does not have enough.
     private input(machine: mut<Machine>, source: Source, account: mut<Account>, position: uint32): Cell | null {
-        const taken = this.code.body.rows.taken.at(this.code.body.rows.pool.at(this.call.inputs, position));
+        const taken = inputOf(this.code, this.call, position);
         return take(machine, source, account, this.code, taken);
     }
 
-    private result(machine: mut<Machine>, value: Value): void { this.answer(machine, plainCell(value)); }
-
-    private answer(machine: mut<Machine>, cell: Cell): void {
-        const slot = this.call.result;
-        if (slot === null) throw new Error("The operation has no result");
-        give(machine, slot, cell);
-    }
+    private result(machine: mut<Machine>, value: Value): void { give(machine, resultOf(this.call), plainCell(value)); }
 
     // The key of the second input, which can be a loan.
     private key(machine: mut<Machine>, source: Source, account: mut<Account>): Value | null {
-        const taken = this.code.body.rows.taken.at(this.code.body.rows.pool.at(this.call.inputs, 1));
+        const taken = inputOf(this.code, this.call, 1);
         const mode = passing(source.types(), this.operation, this.type, 1);
         const given = lentConstant(taken, mode) ?? take(machine, source, account, this.code, taken);
         if (given === null) return null;
@@ -69,8 +63,7 @@ class MapCall {
 
     // The value inside, or `null`, as the result has it.
     private optional(machine: mut<Machine>, source: Source, cell: Cell | null): void {
-        const slot = this.call.result;
-        if (slot === null) throw new Error("The operation has no result");
+        const slot = resultOf(this.call);
         const inside = source.types().argument(this.type, 1);
         if (cell !== null) {
             give(machine, slot, isUnion(source.types(), inside) ? cell : new Cell(cell.value, inside));

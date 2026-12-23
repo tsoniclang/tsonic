@@ -14,11 +14,6 @@ import type { Context } from "./context.js";
 import { type ExpressionId, FieldAt, Lesson, Projection, ShapeTest, SharedMember, type TypedExpression } from "./expressions.js";
 import { rights } from "./places.js";
 
-function memberCount(types: Types, type: TypeId): uint32 { return types.kind(type).same(kindUnion) ? types.alternativeCount(type) : 1; }
-function memberAt(types: Types, type: TypeId, position: uint32): TypeId {
-    return types.kind(type).same(kindUnion) ? types.alternative(type, position) : type;
-}
-
 // The shape of a test, and where it is written.
 export class Asked implements ImplicitlyCopyable {
     readonly annotation: NodeId;
@@ -67,11 +62,11 @@ export function shapeTest(context: mut<Context>, rows: mut<TypedRows>, subject: 
     if (!prepareShape(context.bindings, context.headers, source, site, reports)) return null;
     let matched = new IdList<TypeRow>();
     let remaining = new IdList<TypeRow>();
-    const count = memberCount(context.headers.types(), source);
+    const count = context.headers.types().memberCount(source);
     let open = false;
     for (let position: uint32 = 0; position < count; position += 1) {
         const types = context.headers.types();
-        const member = memberAt(types, source, position);
+        const member = types.member(source, position);
         const fits = hasShape(context.bindings, context.headers, member, shape);
         const unknown = !fits && (types.open(member) || types.open(shape));
         if (unknown) open = true;
@@ -88,9 +83,9 @@ export function shapeTest(context: mut<Context>, rows: mut<TypedRows>, subject: 
 // Whether a member of the type has this shape.
 export function hasMember(context: mut<Context>, type: TypeId, shape: TypeId, site: Span, reports: mut<Reports>): boolean {
     if (!prepareShape(context.bindings, context.headers, type, site, reports)) return false;
-    const count = memberCount(context.headers.types(), type);
+    const count = context.headers.types().memberCount(type);
     for (let position: uint32 = 0; position < count; position += 1) {
-        const member = memberAt(context.headers.types(), type, position);
+        const member = context.headers.types().member(type, position);
         if (hasShape(context.bindings, context.headers, member, shape)) return true;
     }
     return false;
@@ -111,9 +106,9 @@ export class WrittenField implements ImplicitlyCopyable {
 function fieldOf(types: Types, shapes: TypeId | null, name: string): TypeId | null {
     if (shapes === null) return null;
     let type: TypeId | null = null;
-    const count = memberCount(types, shapes);
+    const count = types.memberCount(shapes);
     for (let index: uint32 = 0; index < count; index += 1) {
-        const shape = memberAt(types, shapes, index);
+        const shape = types.member(shapes, index);
         const position = types.fieldPosition(shape, name);
         const own = position === null ? null : types.argument(shape, position);
         if (own === null || (type !== null && !type.same(own))) return null;
@@ -137,9 +132,9 @@ export function sharedField(context: mut<Context>, rows: mut<TypedRows>, written
     let type: TypeId | null = null;
     const types = context.headers.types();
     const learned = fact === null ? null : fieldOf(types, context.flow.facts.get(fact), text);
-    const count = memberCount(types, value.type);
+    const count = types.memberCount(value.type);
     for (let position: uint32 = 0; position < count; position += 1) {
-        const member = memberAt(types, value.type, position);
+        const member = types.member(value.type, position);
         const field = shapeField(context.bindings, context.headers, member, text);
         const own = field !== null ? field.type : types.open(member) ? learned : null;
         if (own === null || (type !== null && !type.same(own))) return null;

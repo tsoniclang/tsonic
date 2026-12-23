@@ -12,7 +12,7 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | --- | --- | --- |
 | signatures/specialize | Apply owner and callable arguments to a published header and check its restrictions | Choosing the actuals |
 | typing/targets | Selected declaration, requirement, interface slot or callable value, with its instantiated signature | Instance numbers |
-| typing/callee | Bind the written arguments of a known declaration to its receiver and signature | Storing a body |
+| typing/callee | Bind the written arguments of a known declaration to its receiver and signature, and the one argument of an operation that has exactly one | Storing a body |
 | typing/overloads | The candidate declarations of a call. For an operator these are the families of the classes of both operands, with a shared family once | Comparing candidates |
 | typing/candidates | Compare the applicable candidates and explain a failure | Checking a body |
 | typing/waiting | Which argument waits for its siblings: a written number, an array literal, or an arrow with a part that is not written | Its type |

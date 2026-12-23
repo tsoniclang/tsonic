@@ -2,7 +2,7 @@ import { type TypeId, type TypeRow, Partition, type TypeList } from "./type-rows
 import { IdList } from "../base/id-list.js";
 import { chargeRelation } from "../diagnostics/dimensions.js";
 import { issueSIG10 } from "../diagnostics/codes.js";
-import { kindAbsence, kindApplication, kindInterface, kindNever, kindNominal, kindRecord, kindUnion, kindVariable, kindWildcard } from "./domains.js";
+import { kindAbsence, kindApplication, kindInterface, kindNever, kindNominal, kindRecord, kindVariable, kindWildcard } from "./domains.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
@@ -11,22 +11,14 @@ import { appendRow, createList, popRow, rowCount } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { Types } from "./formation.js";
 
-function arm(types: Types, root: TypeId, index: uint32): TypeId {
-    return types.kind(root).same(kindUnion) ? types.alternative(root, index) : root;
-}
-
-function width(types: Types, root: TypeId): uint32 {
-    return types.kind(root).same(kindUnion) ? types.alternativeCount(root) : 1;
-}
-
 // Whether every member of the second type is one of the first. Both have their members in the order of the rows.
 export function includes(types: Types, whole: TypeId, part: TypeId): boolean {
-    const count = width(types, whole);
+    const count = types.memberCount(whole);
     let next: uint32 = 0;
-    for (let slot: uint32 = 0; slot < width(types, part); slot += 1) {
-        const member = arm(types, part, slot);
-        while (next < count && arm(types, whole, next).position < member.position) next += 1;
-        if (next === count || !arm(types, whole, next).same(member)) return false;
+    for (let slot: uint32 = 0; slot < types.memberCount(part); slot += 1) {
+        const member = types.member(part, slot);
+        while (next < count && types.member(whole, next).position < member.position) next += 1;
+        if (next === count || !types.member(whole, next).same(member)) return false;
     }
     return true;
 }
@@ -120,12 +112,12 @@ export function matchPattern(types: Types, subject: TypeId, pattern: TypeId, rep
 }
 
 function absence(types: mut<Types>, source: TypeId, empty: TypeId, reports: mut<Reports>, site: Span): Partition | null {
-    const count = width(types, source);
+    const count = types.memberCount(source);
     if (count > 1 && !reports.admitWork(chargeRelation, count, site)) return null;
     let kept = new IdList<TypeRow>();
     let possible = false;
     for (let slot: uint32 = 0; slot < count; slot += 1) {
-        const type = arm(types, source, slot);
+        const type = types.member(source, slot);
         const kind = types.kind(type);
         if (kind.same(kindAbsence) || kind.same(kindVariable) || kind.same(kindApplication)) possible = true;
         if (!kind.same(kindAbsence)) kept.append(type);
@@ -144,15 +136,15 @@ export function partition(types: mut<Types>, source: TypeId, pattern: TypeId, re
     if (source.position === pattern.position) return new Partition(source, empty);
     if (types.kind(pattern).same(kindNever)) return new Partition(empty, source);
     if (types.kind(pattern).same(kindAbsence)) return absence(types, source, empty, reports, site);
-    const inputs = width(types, source);
-    const count = width(types, pattern);
+    const inputs = types.memberCount(source);
+    const count = types.memberCount(pattern);
     if (!reports.admitWork(chargeRelation, inputs, site) || !reports.admitWork(chargeRelation, count, site)) return null;
     let partials = types.patterned(pattern) ? new IdList<TypeRow>() : null;
     let openPattern = types.open(pattern);
     if (partials !== null) {
         openPattern = false;
         for (let slot: uint32 = 0; slot < count; slot += 1) {
-            const target = arm(types, pattern, slot);
+            const target = types.member(pattern, slot);
             if (types.patterned(target)) partials.append(target);
             else if (types.open(target)) openPattern = true;
         }
@@ -165,9 +157,9 @@ export function partition(types: mut<Types>, source: TypeId, pattern: TypeId, re
     let exact: uint32 = 0;
     let openInput = false;
     for (let slot: uint32 = 0; slot < inputs; slot += 1) {
-        const input = arm(types, source, slot);
-        while (next < count && arm(types, pattern, next).position < input.position) next += 1;
-        if (next < count && arm(types, pattern, next).position === input.position) {
+        const input = types.member(source, slot);
+        while (next < count && types.member(pattern, next).position < input.position) next += 1;
+        if (next < count && types.member(pattern, next).position === input.position) {
             matched.append(input);
             exact += 1;
             continue;

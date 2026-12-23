@@ -1,4 +1,5 @@
 import { Id } from "../base/id.js";
+import type { Call } from "../core/call.js";
 import type { Verified } from "../core/verified.js";
 import { AggregateConstant, type ConstantId, FilledConstant, type Constant } from "../core/constant.js";
 import { ArmStep, ElementStep, EntryStep, FieldStep, type Operand, type Place, type PlaceId, SharedStep, type Step, type Taken,
@@ -44,6 +45,17 @@ export function slotCell(machine: Machine, code: Verified, slot: SlotId): Cell {
 export function give(machine: mut<Machine>, slot: SlotId, cell: Cell): void {
     const slots = machine.frame().slots;
     machine.memory.write(slots, slot.position, cell);
+}
+
+// The slot of a call whose operation gives a value.
+export function resultOf(call: Call): SlotId {
+    const slot = call.result;
+    if (slot === null) throw new Error("The operation has no result");
+    return slot;
+}
+
+export function inputOf(code: Verified, call: Call, position: uint32): Taken {
+    return code.body.rows.taken.at(code.body.rows.pool.at(call.inputs, position));
 }
 
 function scalar(value: Value | null): Scalar {

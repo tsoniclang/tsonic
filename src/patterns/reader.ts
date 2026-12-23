@@ -1,4 +1,5 @@
 import { TextIndex } from "../base/text-index.js";
+import { hasScalar } from "../platform/text.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import { digit } from "../base/digits.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
@@ -80,11 +81,6 @@ class PatternReader {
 
     private peek(): uint32 | null { return scalarAt(this.text, this.at); }
 
-    private stands(at: uint32, expected: uint32): boolean {
-        const scalar = scalarAt(this.text, at);
-        return scalar !== null && scalar === expected;
-    }
-
     private next(this: mut<PatternReader>): uint32 | null {
         const scalar = scalarAt(this.text, this.at);
         const width: uint32 = scalar !== null && scalar >= 0x10000 ? 2 : 1;
@@ -93,7 +89,7 @@ class PatternReader {
     }
 
     private take(this: mut<PatternReader>, scalar: uint32): boolean {
-        if (!this.stands(this.at, scalar)) return false;
+        if (!hasScalar(this.text, this.at, scalar)) return false;
         this.at += 1;
         return true;
     }
@@ -169,7 +165,7 @@ class PatternReader {
     // Behind the zeros in front.
     private significant(start: uint32, end: uint32): uint32 {
         let first = start;
-        while (first < end && this.stands(first, 0x30)) first += 1;
+        while (first < end && hasScalar(this.text, first, 0x30)) first += 1;
         return first;
     }
 
@@ -208,9 +204,9 @@ class PatternReader {
 
     // Whether the group only looks ahead or behind.
     private looks(start: uint32): boolean {
-        if (!this.stands(start + 1, 0x3f)) return false;
-        const mark = this.stands(start + 2, 0x3c) ? start + 3 : start + 2;
-        return this.stands(mark, 0x3d) || this.stands(mark, 0x21);
+        if (!hasScalar(this.text, start + 1, 0x3f)) return false;
+        const mark = hasScalar(this.text, start + 2, 0x3c) ? start + 3 : start + 2;
+        return hasScalar(this.text, mark, 0x3d) || hasScalar(this.text, mark, 0x21);
     }
 
     // The name up to the `>`, without escapes. The `<` has been read.
@@ -289,7 +285,7 @@ class PatternReader {
         const start = this.at;
         while (true) {
             const next = this.peek();
-            if (!letter(next) && !decimal(next) && !this.stands(this.at, 0x5f)) break;
+            if (!letter(next) && !decimal(next) && !hasScalar(this.text, this.at, 0x5f)) break;
             this.at += 1;
         }
         return sliceUnits(this.text, start, this.at) ?? "";
@@ -350,7 +346,7 @@ class PatternReader {
 
     // Reads on only if the other half follows.
     private lowHalf(this: mut<PatternReader>): uint32 | null {
-        if (!this.stands(this.at, 0x5c) || !this.stands(this.at + 1, 0x75)) return null;
+        if (!hasScalar(this.text, this.at, 0x5c) || !hasScalar(this.text, this.at + 1, 0x75)) return null;
         let value: uint32 = 0;
         for (let index: uint32 = 2; index < 6; index += 1) {
             const part = digit(scalarAt(this.text, this.at + index));
@@ -378,7 +374,7 @@ class PatternReader {
             const low = this.member(first, scalar);
             if (this.mistake !== null) return false;
             // A `-` at the end is a character.
-            if (!this.stands(this.at, 0x2d) || this.stands(this.at + 1, 0x5d)) continue;
+            if (!hasScalar(this.text, this.at, 0x2d) || hasScalar(this.text, this.at + 1, 0x5d)) continue;
             this.at += 1;
             const second = this.at;
             const last = this.next();

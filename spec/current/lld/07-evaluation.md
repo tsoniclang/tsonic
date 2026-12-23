@@ -19,7 +19,7 @@ This file describes the interpreter: it runs one closed, verified body and gives
 | evaluate/flags | for each body, which flags an edge changes and which flags belong to a scope. The flags of the running bodies. | |
 | evaluate/activity | the unions `Activity` and `Goal`, `Departure` | |
 | evaluate/machine | `Machine`: what an evaluation keeps while it waits | running it |
-| evaluate/location | the step from a place to its location, and reading and writing there | |
+| evaluate/location | the step from a place to its location, and reading and writing there; the inputs and the result of a call | |
 | evaluate/transfer | `Move`, `Copy`, `Borrow`, `Write` | releases |
 | evaluate/compute | `Arithmetic` to `Test` | arithmetic itself, which is in `types` |
 | evaluate/build | `Begin` to `Widen` | |

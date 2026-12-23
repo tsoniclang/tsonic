@@ -1,4 +1,5 @@
 import type { IdList } from "../base/id-list.js";
+import { ungroup } from "../names/resolution.js";
 import { issueEXTERNAL03, issueLINK10, issueUNSAFE01, issueUNSAFE02, issueUNSAFE03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -17,7 +18,7 @@ import { numeric } from "../types/domains.js";
 import { isMinimum } from "../types/faults.js";
 import { Scalar } from "../types/value.js";
 import type { TypedRows } from "./body.js";
-import { Invocation, ungroup } from "./calls.js";
+import { Invocation } from "./calls.js";
 import type { Context } from "./context.js";
 import { fail } from "./exits.js";
 import type { DirectCall, ExpressionId, TypedExpression } from "./expressions.js";

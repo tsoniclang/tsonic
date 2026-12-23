@@ -1,7 +1,8 @@
-import { opAdd, opDivide, opMultiply, opNegate, opRemainder, opShiftLeft, opSubtract, type NumericOperator } from "../syntax/operators.js";
+import { opAdd, opDivide, opGreater, opGreaterEqual, opLess, opLessEqual,
+    opMultiply, opNegate, opRemainder, opShiftLeft, opSubtract, type NumericOperator } from "../syntax/operators.js";
 import { type NumericDomain } from "../names/standard.js";
 import { floating } from "./domains.js";
-import { is, type ImplicitlyCopyable } from "../platform/core.js";
+import { Error, is, type ImplicitlyCopyable } from "../platform/core.js";
 
 import type { EvaluationFault, ArithmeticPolicy as ArithmeticName } from "../platform/vocabulary.js";
 
@@ -114,4 +115,13 @@ export type CompareSubject = NumericDomain | PlainSubject;
 
 export function positions(subject: CompareSubject): boolean {
     return is<PlainSubject>(subject) && subject.same(comparePosition);
+}
+
+// The operator of an order. Equality has none.
+export function orderOf(relation: Relation): NumericOperator {
+    if (relation.same(relationLess)) return opLess;
+    if (relation.same(relationLessEqual)) return opLessEqual;
+    if (relation.same(relationGreater)) return opGreater;
+    if (relation.same(relationGreaterEqual)) return opGreaterEqual;
+    throw new Error("Expected an order");
 }

@@ -23,7 +23,7 @@ import { Scalar, truth } from "../types/value.js";
 import type { Account } from "./account.js";
 import { isUnion, valueOf, zeroOf } from "./constants.js";
 import { numberIn, numberText } from "./digits.js";
-import { give, present, Spot, take, elementAt, lentConstant } from "./location.js";
+import { give, present, Spot, take, elementAt, lentConstant, inputOf, resultOf } from "./location.js";
 import { countAt, location } from "./lists.js";
 import type { Machine } from "./machine.js";
 import type { Source } from "./source.js";
@@ -138,7 +138,7 @@ class TextCall {
 
     // The value of an input, or what it refers to. Null if the account does not have enough.
     private value(machine: mut<Machine>, source: Source, account: mut<Account>, position: uint32): Value | null {
-        const taken = this.code.body.rows.taken.at(this.code.body.rows.pool.at(this.call.inputs, position));
+        const taken = inputOf(this.code, this.call, position);
         const cell = take(machine, source, account, this.code, taken);
         if (cell === null) return null;
         const value = placeOf(cell.value);
@@ -173,8 +173,7 @@ class TextCall {
 
     // Null stands for the `null` of the result.
     private give(machine: mut<Machine>, source: Source, value: Value | null): null {
-        const slot = this.call.result;
-        if (slot === null) throw new Error("The operation has no result");
+        const slot = resultOf(this.call);
         const type = this.code.body.rows.slots.at(slot).type;
         let cell = value === null ? zeroOf(source.types(), type) : plainCell(value);
         if (cell === null) throw new Error("Expected a type with null");
@@ -214,7 +213,7 @@ class TextCall {
 
     // The list or the slice that is the first input.
     private elements(machine: mut<Machine>, source: Source, account: mut<Account>): Location | null {
-        const taken = this.code.body.rows.taken.at(this.code.body.rows.pool.at(this.call.inputs, 0));
+        const taken = inputOf(this.code, this.call, 0);
         const cell = lentConstant(taken, readPassing) ?? take(machine, source, account, this.code, taken);
         if (cell === null) return null;
         const place = location(cell);
