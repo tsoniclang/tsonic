@@ -27,6 +27,7 @@ import { type Context, type Expectation } from "./context.js";
 import { ScalarCall } from "./conversions.js";
 import { canFail, NewError } from "./errors.js";
 import { fail, go } from "./exits.js";
+import { bound } from "./effects.js";
 import { acknowledged, performed, refused } from "./externals.js";
 import { guardName, misplacedLock } from "./guards.js";
 import { Awaiting, Calculation, Conversion, DefaultObject, DirectCall, type ExpressionId, Faulty, lockMutex, Required, type TypedExpression,
@@ -422,7 +423,10 @@ class Spine {
             if (is<Awaiting>(meaning)) suspends = true;
             if (!is<DirectCall>(meaning)) continue;
             const site = context.bindings.syntax().span(value.node);
+            const mark = context.flow.facts.mark();
             if (performed(context, rows, meaning, site, reports)) this.failing = true;
+            const node = rows.expressions.at(new Id<TypedExpression>(i)).node;
+            if (meaning.target.header.external !== null) bound(context, rows, node, meaning, mark, reports);
         }
         if (fails && context.exits.active) {
             const site = context.bindings.syntax().span(value.node);
@@ -430,8 +434,10 @@ class Spine {
             fail(context, site, reports);
             if (suspends) go(context, routeClosed, site, reports);
         }
-        if (is<Faulty>(value.meaning) || !context.headers.types().kind(value.type).same(kindNever)) return;
-        context.exits.active = false;
+        if (is<Faulty>(value.meaning)) return;
+        const choice = context.choices.find(value.node);
+        const ends = choice === null ? context.headers.types().kind(value.type).same(kindNever) : context.choices.ends(choice);
+        if (ends) context.exits.active = false;
     }
 
     run(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, start: Request | OperatorUse,

@@ -13,8 +13,9 @@ import { CheckedCall, type DeclaredCall, Invocation, type Selection } from "./ca
 import { type Context } from "./context.js";
 import { ScalarCall } from "./conversions.js";
 import { NewError } from "./errors.js";
+import { bound } from "./effects.js";
 import { ExternalUse } from "./externals.js";
-import { type ExpressionId, Faulty, type TypedExpression } from "./expressions.js";
+import { DirectCall, type ExpressionId, Faulty, type TypedExpression } from "./expressions.js";
 import { Overloads } from "./overloads.js";
 import { Pattern } from "./patterns.js";
 import { ResourceUse } from "./resources.js";
@@ -94,7 +95,11 @@ export class Apply implements ImplicitlyCopyable {
             if (candidate === null) return faulty(context, rows, node);
             const resolved = pending.solve(context, rows, candidate, given, reports);
             if (resolved === null) return faulty(context, rows, node);
-            return this.direct(context, rows, resolved, given, reports);
+            const mark = context.flow.facts.mark();
+            const result = this.direct(context, rows, resolved, given, reports);
+            const call = rows.expressions.at(result).meaning;
+            if (is<DirectCall>(call) && call.target.header.external === null) bound(context, rows, node, call, mark, reports);
+            return result;
         }
         for (let i: uint32 = 0; i < this.invocation.count(); i += 1) given.append(results.pop());
         if (is<Collection>(target)) {

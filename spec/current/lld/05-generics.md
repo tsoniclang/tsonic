@@ -22,7 +22,8 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | typing/inference | Equations, solutions and pending equations with the source of each | Checking a contextual body |
 | typing/static | Read an ordinary, constructor or static argument in the current context | Evaluating a fragment |
 | typing/solutions | Assemble a call from its written prefix, structural evidence and numeric defaults | Enumerating candidates |
-| typing/dependencies (not written yet) | Provisional facts and their dependencies on selections at a loop header | Joining flow states |
+| typing/dependencies | The open and settled choices of an outermost loop, and which run comes next | What a candidate does |
+| typing/effects | What the candidates of a choice do to its receiver and arguments, and the effect of a run | Selecting a candidate |
 | typing/interfaces (not written yet) | Select a required member or an interface conversion and its access | Building a delivery table |
 | lowering/interfaces (not written yet) | Install the chosen conversion and receiver in core | Conformance |
 | instances/keys | Intern a declaration, owner and ordered arguments by value | Reachability |
@@ -92,9 +93,28 @@ An immutable scalar initializer supplies its known value on paths where the loca
 
 ## 4. Loops
 
-Give each provisional header fact a source place. Record a dependence from a selection to each provisional fact it used. Record the reverse dependence when a selection determines a write, exclusive use or whether a back edge exists. A write common to every viable choice weakens the fact independently. A test inside the loop can establish a fresh fact. Only paths that could reach the header contribute, including a path cut off by the selected nonreturning overload itself.
+A loop is checked in rounds until the facts at its header stay the same. A header fact only gets weaker, so the rounds end. For most loops that is all.
 
-At the back edge use strongly connected components. Report each cyclic selection with the intervening choice and original fact sites in source order. Outside cycles, replay with the weaker facts using the existing loop rounds. Discard provisional diagnostics and rows, keeping the work charge. Declaration order cannot decide the result.
+A choice between overloads can need such a fact and also decide whether the fact holds. In
+
+```ts
+for (let i: uint32 = 0; i < n; i += 1) { step(a.value, b); step(b.value, a); }
+```
+
+with `step(value: int32, dst: mut<Cell>)` and `step(value: int32 | null, dst: Cell)`, the first choice changes `b` only if `a.value` is present, and the second changes `a` only if `b.value` is present. Two answers fit, and the order of the source must not decide between them. That is LOOP02.
+
+A choice **varies** if its applicable candidates differ in what they do to the receiver or an argument, or if some of them never return. If the rounds of an outermost loop have met no such choice, nothing follows. Otherwise the same loop is checked again under two bounds. Every choice is open at first.
+
+1. **High**: an open choice does only what all its applicable candidates do. If one of them never returns, the path ends. This gives the strongest facts that can hold.
+2. **Low**: an open choice does everything that one of its candidates does, in this run or under the high bound, and the path goes on if one of them returns. This gives the weakest facts.
+3. A choice that selects the same declaration in both runs is settled. From then on it does what this declaration does. If a run has settled something and open choices are left, start again at 1.
+4. If all are settled, check the loop once more in the ordinary way and publish that round. If nothing was settled, the open choices depend on each other.
+
+For the finding, take the first open choice and run again with the low bound for the open choices in source order, one more each time and the high bound for the others. The choice at which the selection changes is its cause. Go on from the cause until a choice comes back. Each choice of that cycle is LOOP02, related to its cause and to the test that gave the fact before the loop. The fact is that of the first argument whose type has changed, followed through `const` locals to their initializer.
+
+Example: `while (flag) { gate(value); value = null; }` with `gate(item: int32): never` and `gate(item: int32 | null): boolean`. High ends the path at the call and `value` stays present. Low goes on, and `value` can be null at the header. The selection differs, and the choice is its own cause. With `if (flag) gate(value); value = null;` the write reaches the header in both runs, so the second overload is selected in both.
+
+All these runs use the rows, marks and work account of ordinary rounds, and their findings are discarded. Loops inside the outermost one take part in its runs. The body of an arrow has facts of its own and is not affected.
 
 ## 5. From a template to an instance
 

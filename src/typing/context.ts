@@ -10,6 +10,7 @@ import { kindAbsence, kindBoolean, kindFloat32, kindFloat64, kindInt8, kindInt16
     kindString, kindUInt8, kindUInt16, kindUInt32, kindUInt64, kindVoid } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import type { BodyResult, TypedBody, TypedRows } from "./body.js";
+import { Choices } from "./dependencies.js";
 import { Narrowing } from "./narrowing.js";
 import type { Trials } from "./trials.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
@@ -58,6 +59,7 @@ export class Context {
     headers: mut<Headers, headers>;
     flow: Narrowing;
     exits: Routes<Region, TypeRow>;
+    choices: Choices;
     readonly bodies: borrow<Bodies, bodies>;
     trials: mut<Trials, trials>;
     readonly declaration: DeclarationId;
@@ -70,6 +72,7 @@ export class Context {
         this.headers = headers;
         this.flow = new Narrowing();
         this.exits = new Routes<Region, TypeRow>();
+        this.choices = new Choices();
         this.bodies = bodies;
         this.declaration = unit.declaration;
         this.arrow = unit.arrow;

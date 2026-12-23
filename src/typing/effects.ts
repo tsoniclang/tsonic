@@ -1,0 +1,112 @@
+import type { Reports } from "../diagnostics/reports.js";
+import type { RegionId } from "../flow/regions.js";
+import type { DeclarationId } from "../names/declaration.js";
+import { is, move, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
+import type { Span } from "../source/span.js";
+import type { NodeId } from "../syntax/node.js";
+import { kindNever } from "../types/domains.js";
+import type { TypedRows } from "./body.js";
+import type { DeclaredCall } from "./calls.js";
+import type { Context } from "./context.js";
+import { type Change, changeInside, changeNone, changeWhole, Outcome, Reach } from "./dependencies.js";
+import { type DirectCall, type ExpressionId, Read, View } from "./expressions.js";
+import type { Solution } from "./solutions.js";
+
+function storage(rows: TypedRows, id: ExpressionId): ExpressionId {
+    const form = rows.expressions.at(id).meaning;
+    return is<View>(form) ? form.base : id;
+}
+
+// The place whose fact gives a value its type. A `const` has the type of its initializer.
+function origin(rows: TypedRows, id: ExpressionId): RegionId | null {
+    let at = storage(rows, id);
+    while (true) {
+        const form = rows.expressions.at(at).meaning;
+        const initializer = is<Read>(form) ? rows.known.initializer(form.local) : null;
+        if (initializer === null) return rows.places.stable(at);
+        at = storage(rows, initializer);
+    }
+}
+
+function never(context: Context, call: DeclaredCall): boolean {
+    const types = context.headers.types();
+    return types.kind(types.resultType(call.target.header.signature)).same(kindNever);
+}
+
+// What a candidate does to an argument. A parameter for one arm cannot store another arm.
+function effect(context: Context, rows: TypedRows, call: DeclaredCall, position: uint32, id: ExpressionId): Change {
+    const header = call.target.header;
+    const input = context.headers.types().input(header.signature, position);
+    if (!input.access.mutable()) return changeNone;
+    const external = header.external;
+    if (external !== null) {
+        const write = context.bindings.syntax().external(external).parameter(position).normal;
+        return write.whole() ? changeWhole : write.changes() ? changeInside : changeNone;
+    }
+    return input.type.same(rows.expressions.at(storage(rows, id)).type) ? changeWhole : changeInside;
+}
+
+// One input over all candidates that return. Null for an input without a value of its own.
+function reach(context: Context, rows: TypedRows, calls: List<DeclaredCall>, position: uint32, id: ExpressionId | null): Reach {
+    let least: Change | null = null;
+    let most = changeNone;
+    for (let i: uint32 = 0; i < rowCount(calls); i += 1) {
+        const call = rowAt(calls, i);
+        if (never(context, call)) continue;
+        const change = id === null ? changeNone : effect(context, rows, call, position, id);
+        if (least === null || least.exceeds(change)) least = change;
+        if (change.exceeds(most)) most = change;
+    }
+    if (id === null) return new Reach(null, null, changeNone, changeNone);
+    return new Reach(rows.expressions.at(id).type, origin(rows, id), least ?? changeNone, most);
+}
+
+function receiverReach(context: Context, rows: TypedRows, calls: List<DeclaredCall>, id: ExpressionId): Reach {
+    let every = true;
+    let some = false;
+    for (let i: uint32 = 0; i < rowCount(calls); i += 1) {
+        const call = rowAt(calls, i);
+        if (never(context, call)) continue;
+        const access = call.target.header.receiver;
+        if (access !== null && access.mutable()) some = true;
+        else every = false;
+    }
+    const most = some ? changeWhole : changeNone;
+    return new Reach(rows.expressions.at(id).type, origin(rows, id), every ? most : changeNone, most);
+}
+
+// The effects of all candidates of a call in a loop. The receiver comes first.
+export function note(context: mut<Context>, rows: TypedRows, inputs: Solution, calls: List<DeclaredCall>,
+    selected: DeclarationId): void {
+    let returns = false;
+    for (let i: uint32 = 0; i < rowCount(calls); i += 1) if (!never(context, rowAt(calls, i))) returns = true;
+    let stops = false;
+    for (let i: uint32 = 0; i < rowCount(calls); i += 1) if (never(context, rowAt(calls, i))) stops = true;
+    let list = createList<Reach>();
+    const receiver = rowAt(calls, 0).receiver;
+    if (receiver !== null) appendRow(list, receiverReach(context, rows, calls, receiver));
+    for (let i: uint32 = 0; i < inputs.invocation.count(); i += 1) appendRow(list, reach(context, rows, calls, i, inputs.value(i)));
+    const site = context.bindings.syntax().span(inputs.invocation.call);
+    context.choices.note(inputs.invocation.node, site, new Outcome(selected, move(list), returns, stops));
+}
+
+function apply(context: mut<Context>, rows: mut<TypedRows>, id: ExpressionId, change: Change, site: Span, reports: mut<Reports>): void {
+    const place = storage(rows, id);
+    if (change.same(changeWhole)) context.flow.exclusive(rows, place, site, reports);
+    else if (change.same(changeInside)) context.flow.contents(rows, place, site, reports);
+}
+
+// Replaces what the call has done to the facts since the mark by what this run asks for.
+export function bound(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, call: DirectCall, mark: uint32,
+    reports: mut<Reports>): void {
+    const choice = context.choices.find(node);
+    if (choice === null) return;
+    const site = context.bindings.syntax().span(node);
+    context.flow.facts.undo(mark);
+    for (let i: uint32 = 0; i < call.count; i += 1) {
+        const id = rows.argument(call.first, i);
+        const change = context.choices.change(choice, i);
+        apply(context, rows, id, change, site, reports);
+    }
+}

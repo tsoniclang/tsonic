@@ -108,6 +108,8 @@ const choices = new Map([
     ["BodyForm", "core/function.ts"],
     ["StepForm", "flow/regions.ts"],
     ["Route", "flow/routes.ts"],
+    ["Change", "typing/dependencies.ts"],
+    ["Stage", "typing/dependencies.ts"],
     ["ResourceOperation", "typing/expressions.ts"],
 ]);
 
