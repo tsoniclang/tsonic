@@ -133,7 +133,7 @@ Not in core: a load of a constant, because a constant is an operand; `while`, `f
 | --- | --- |
 | `InstanceId` | a selected function, method, constructor or operator in the target table of the body |
 | `SlotTarget` | position in the interface of the first input |
-| `ValueTarget` | a function value, as `Taken`, and `known`: the instance or the closure that it is, or null. Lowering reads the place before it evaluates the inputs, because they could change it. |
+| `ValueTarget` | a function value, as `Taken`, and `known`: the instance, the closure or the external operation that it is, or null. Lowering reads the place before it evaluates the inputs, because they could change it. |
 | `ExternalTarget` | the external operation |
 | `BuiltInTarget` | one of the constants below, with the type it works on |
 | `RequirementTarget` | Head of the selected bound, receiver type, requirement declaration, method arguments and projected signature. This target exists only inside a proof. |

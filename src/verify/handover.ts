@@ -1,8 +1,8 @@
 import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { Capture, ClosureBuild } from "../core/build.js";
-import { BuiltInTarget, type Call, ValueTarget } from "../core/call.js";
-import type { BodyId, ExternalKey, InstanceKey } from "../core/key.js";
+import { bodyOfTarget, BuiltInTarget, type Call } from "../core/call.js";
+import type { ExternalKey } from "../core/key.js";
 import type { OperationId } from "../core/operation.js";
 import type { Taken } from "../core/place.js";
 import { CaptureSlot, InputSlot, Slot, type SlotId } from "../core/slot.js";
@@ -174,9 +174,7 @@ export class Handover {
 
     called(this: mut<Handover>, ledger: mut<Ledger>, held: Lending, row: Call): void {
         const target = row.target;
-        let body: BodyId | null = null;
-        if (is<Id<InstanceKey>>(target)) body = target;
-        else if (is<ValueTarget>(target)) body = target.known;
+        const body = bodyOfTarget(target);
         const owner = body === null ? null : ownerOf(body);
         const asked = is<Id<ExternalKey> | BuiltInTarget>(target);
         for (let position: uint32 = 0; position < row.inputs.count; position += 1) {

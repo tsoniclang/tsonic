@@ -96,9 +96,9 @@ export class Relocation {
         return new Id<Constant>(this.first + (id.position - source.first));
     }
 
-    private body(id: BodyId): BodyId {
-        if (is<Id<InstanceKey>>(id)) return this.instance(id);
-        return this.closure(id);
+    private known(id: BodyId | ExternalId): BodyId | ExternalId {
+        if (is<Id<ClosureKey>>(id)) return this.closure(id);
+        return this.declared(id);
     }
 
     // The closures of a group stay together.
@@ -112,7 +112,7 @@ export class Relocation {
         if (is<BuiltInTarget>(target)) return new BuiltInTarget(target.operation, this.type(target.type));
         if (is<ValueTarget>(target)) {
             const known = target.known;
-            return new ValueTarget(this.taken(target.callee), known === null ? null : this.body(known));
+            return new ValueTarget(this.taken(target.callee), known === null ? null : this.known(known));
         }
         if (is<RequirementTarget>(target)) return this.witnesses.at(target);
         if (is<EvaluationTarget>(target)) throw new Error("Unresolved open call");

@@ -1041,6 +1041,8 @@ concurrency/threads:function-across-await-3
 concurrency/threads:function-across-await-4
 concurrency/threads:function-across-await-5
 concurrency/threads:function-across-await-6
+concurrency/threads:known-external-1
+concurrency/threads:known-external-2
 concurrency/threads:loan-inside-input-1
 concurrency/threads:loan-inside-input-2
 concurrency/threads:methods-call-through-bound-1

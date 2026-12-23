@@ -837,6 +837,22 @@
           ]
         },
         {
+          "name": "known-external-1",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["export declare function local(): int32;", "import { Task } from \"tsonic/resources\";", "async function w(): Task<int32> { return 1; }", "export async function f(): Task<int32> { const h: () => int32 = local; const g = move((): int32 => h()); const a = await w(); return a + g(); }"], "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "reentrant": true, "independent": true, "parameters": [] }] } }
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "known-external-2",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["export declare function local(): int32;", "function send<T extends Sendable>(t: T): void {}", "class A { constructor() {} m(): void { const h: () => int32 = local; const n = h(); } }", "export function f(own: A): void { send(own); }"], "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "reentrant": true, "independent": true, "parameters": [] }] } }
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
           "name": "function-across-await-6",
           "source": [
             "import { Task } from \"tsonic/resources\";",

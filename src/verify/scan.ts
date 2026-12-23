@@ -2,11 +2,11 @@ import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { Body } from "../core/body.js";
 import type { Build } from "../core/build.js";
-import { Call, ValueTarget } from "../core/call.js";
+import { bodyOfTarget, Call } from "../core/call.js";
 import type { Compute } from "../core/compute.js";
 import { Leave, ThrowExit } from "../core/control.js";
 import { type Edge, wayClosed } from "../core/edge.js";
-import type { BodyId, InstanceKey } from "../core/key.js";
+import type { BodyId } from "../core/key.js";
 import { rootScope, type ScopeId } from "../core/marks.js";
 import type { OperationId } from "../core/operation.js";
 import { Slot, type SlotId } from "../core/slot.js";
@@ -65,8 +65,7 @@ class Calls implements Rule<Slot, NoFact>, Merge<Slot, NoFact> {
         }
         // Nobody inside of the program gets the error of an edge that closes the body.
         if (edge.way.same(wayClosed)) return true;
-        const target = is<Call>(row) ? row.target : null;
-        const known = is<ValueTarget>(target) ? target.known : is<Id<InstanceKey>>(target) ? target : null;
+        const known = is<Call>(row) ? bodyOfTarget(row.target) : null;
         if (known === null) this.fails = true;
         else appendRow(this.callees, known);
         return true;

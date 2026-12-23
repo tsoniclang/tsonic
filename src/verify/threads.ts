@@ -4,7 +4,7 @@ import { PairIndex } from "../base/pair-index.js";
 import type { BodyRows } from "../core/body.js";
 import { ClosureBuild } from "../core/build.js";
 import { BuiltInTarget, Call, EvaluationTarget, ValueTarget } from "../core/call.js";
-import { type BodyId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
+import { type BodyId, type ExternalId, ExternalKey, InstanceKey } from "../core/key.js";
 import { OperationRow } from "../core/operation.js";
 import type { Taken } from "../core/place.js";
 import { Slot, type SlotId } from "../core/slot.js";
@@ -204,8 +204,8 @@ class Reader {
         this.released = new PairIndex();
     }
 
-    private runs(this: mut<Reader>, target: InstanceId | Id<ExternalKey>, site: Span): void {
-        if (is<Id<InstanceKey>>(target)) this.threads.call(this.owner, target);
+    private runs(this: mut<Reader>, target: BodyId | ExternalId, site: Span): void {
+        if (!is<Id<ExternalKey>>(target)) this.threads.call(this.owner, target);
         else if (!this.course.evidence.independent(target)) this.threads.tie(this.owner, site);
     }
 
@@ -227,7 +227,7 @@ class Reader {
         if (is<Id<InstanceKey> | Id<ExternalKey>>(target)) this.runs(target, site);
         else if (is<ValueTarget>(target)) {
             if (target.known === null) this.value(target.callee, site);
-            else this.threads.call(this.owner, target.known);
+            else this.runs(target.known, site);
         } else this.threads.tie(this.owner, site);
     }
 

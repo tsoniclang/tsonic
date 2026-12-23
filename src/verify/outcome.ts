@@ -1,8 +1,7 @@
 import { Id } from "../base/id.js";
-import { BuiltInTarget, builtLock, Call, EvaluationTarget, ValueTarget } from "../core/call.js";
+import { bodyOfTarget, BuiltInTarget, builtLock, Call, EvaluationTarget, externalOfTarget } from "../core/call.js";
 import { Arithmetic, Bound, type Compute, Convert, Unary } from "../core/compute.js";
 import { Await, Start, Yield } from "../core/control.js";
-import type { ExternalKey, InstanceKey } from "../core/key.js";
 import type { Operation } from "../core/operation.js";
 import type { Slot } from "../core/slot.js";
 import { is, type ImplicitlyCopyable } from "../platform/core.js";
@@ -36,11 +35,12 @@ export function computeFails(operation: Compute): boolean {
 
 function callOutcome(course: Course, row: Call): Outcome {
     const target = row.target;
-    const known = is<ValueTarget>(target) ? target.known : is<Id<InstanceKey>>(target) ? target : null;
-    if (known !== null) return new Outcome(course.effects.fails(known), course.effects.completes(known), false);
+    const body = bodyOfTarget(target);
+    if (body !== null) return new Outcome(course.effects.fails(body), course.effects.completes(body), false);
     if (is<EvaluationTarget>(target)) return new Outcome(false, true, false);
     if (is<BuiltInTarget>(target)) return new Outcome(target.operation.same(builtLock), true, false);
-    const fails = !is<Id<ExternalKey>>(target) || course.evidence.mayFail(target);
+    const external = externalOfTarget(target);
+    const fails = external === null || course.evidence.mayFail(external);
     // Only the type says something about another function value, an interface or an open target.
     return new Outcome(fails, course.evidence.returns(target, calleeOf(course.body, row)), false);
 }

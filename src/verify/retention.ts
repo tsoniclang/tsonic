@@ -2,7 +2,7 @@ import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { Body } from "../core/body.js";
 import type { ClosureBuild } from "../core/build.js";
-import { BuiltInTarget, type Call, SlotTarget, type Target, ValueTarget } from "../core/call.js";
+import { bodyOfTarget, BuiltInTarget, type Call, SlotTarget, type Target, ValueTarget } from "../core/call.js";
 import { type BodyId, type ExternalId, ExternalKey, InstanceKey } from "../core/key.js";
 import type { OperationId } from "../core/operation.js";
 import type { Taken } from "../core/place.js";
@@ -176,13 +176,9 @@ export function started(handover: mut<Handover>, ledger: mut<Ledger>, operation:
 export function passed(handover: mut<Handover>, ledger: mut<Ledger>, held: Lending, row: Call): void {
     if (!handover.active) return;
     const target = row.target;
-    let body: BodyId | null = null;
-    if (is<Id<InstanceKey>>(target)) body = target;
-    else if (is<ValueTarget>(target)) body = target.known;
-    else if (!is<SlotTarget>(target)) {
-        if (is<Id<ExternalKey> | BuiltInTarget>(target)) asked(handover, ledger, held, row);
-        return;
-    }
+    if (is<Id<ExternalKey> | BuiltInTarget>(target)) asked(handover, ledger, held, row);
+    if (!is<Id<InstanceKey> | ValueTarget | SlotTarget>(target)) return;
+    const body = bodyOfTarget(target);
     const callee = calleeOf(ledger.body, row);
     for (let position: uint32 = 0; position < row.inputs.count; position += 1) {
         const value = inputOf(ledger.body, row, position);
