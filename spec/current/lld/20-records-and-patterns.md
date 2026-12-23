@@ -2,7 +2,7 @@
 
 [Index](README.md) · [High-level design](../HLD.md) · [Unions](04-unions.md) · [Generics](05-generics.md) · [Iteration and async](15-iteration-and-async.md)
 
-State: the features are approved by Jeswin on 2026-12-23 for the pull request of parts 13 to 19. This text is the corrected draft after the review by Codex (A-478, A-479). The steps that are built are marked in section 11. Three rules narrow the first text and are approved too. They are marked **Limit 1** to **Limit 3** ([section 15](#15-decided-on-2026-12-23)).
+State: the features are approved by Jeswin on 2026-12-23 for the pull request of parts 13 to 19. Codex has reviewed the text (A-478, A-479). The steps that are built are marked in section 11. Three rules narrow the first text and are approved too. They are marked **Limit 1** to **Limit 3** ([section 15](#15-decided-on-2026-12-23)).
 
 Every form is valid syntax of TypeScript. A **shape** `{ name: string }` has two meanings. As a type it is a record with exactly these fields. In `has` and in a bound it means: has at least these public fields, with exactly these types.
 

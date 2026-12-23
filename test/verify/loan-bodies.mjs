@@ -171,31 +171,50 @@ export function generateLoans(random, guarded = false, splitting = false) {
             }
         }
     }
-    // An array is held, and gets an element afterwards. Loans that were made before are used while it is held, or later: of the
-    // array, of an object on the way to it or of something else, each by itself or in an object.
+    // A number of its own, an object with a loan of it, and an object around that one. The number lies less deep than the object
+    // with its loan. The result is the place of the number, from the outer object.
+    function chest(into, view) {
+        const number = add("local", int, "owned", view.scope), slots = [add("temporary", int, "mut", view.scope), ...[editor, outer].map(type => add("temporary", type, "owned", view.scope))];
+        const name = add("local", outer, "owned", view.scope);
+        into.push({ kind: "set", to: number }, { kind: "lend", to: slots[0], from: [number], access: "mut" }, { kind: "call", to: slots[1], instance: 1, inputs: [slots[0]] },
+            { kind: "call", to: slots[2], instance: 8, inputs: [slots[1]] }, { kind: "write", to: name, value: slots[2] });
+        for (const slot of [number, name]) {
+            view.names.push(slot);
+            view.own.push(slot);
+        }
+        return [name, 0, 0, "*"];
+    }
+    // An array or a number is held, and the array gets an element afterwards, or the number is replaced. Loans that were made before are used while it is held, or later, and new
+    // ones are made meanwhile: of the array, of an object on the way to it or of something else, each by itself or in an object.
     function held(into, view) {
-        const all = places(view).filter(row => row.is[1] === "owned" && row.changes), targets = all.filter(row => row.is[0] === numbers);
+        const made = chance(30) ? chest(into, view) : null;
+        const all = places(view).filter(row => row.is[1] === "owned" && row.changes), targets = all.filter(row => row.is[0] === numbers || (row.is[0] === int && row.place.length > 1));
         if (targets.length === 0) return;
-        const { place } = pick(targets), older = [];
-        const near = all.filter(row => [numbers, keeper].includes(row.is[0]) && row.place.every((step, i) => step === place[i]));
-        for (let count = below(3); count > 0; count -= 1) {
+        const { place, is: [held] } = made === null ? pick(targets) : targets.find(row => key(row.place) === key(made)), older = [];
+        const near = all.filter(row => row.place.every((step, i) => step === place[i]));
+        const lend = () => {
             const from = pick(chance(70) ? near : all), access = chance(80) ? "mut" : "read";
             let slot = add("temporary", from.is[0], access, view.scope);
             into.push({ kind: "lend", to: slot, from: from.place, access });
-            if (from.is[0] === numbers && access === "mut" && chance(50)) {
-                const object = add("temporary", keeper, "owned", view.scope);
-                into.push({ kind: "call", to: object, instance: 10, inputs: [slot] });
+            if ([int, numbers].includes(from.is[0]) && access === "mut" && chance(50)) {
+                const array = from.is[0] === numbers, object = add("temporary", array ? keeper : editor, "owned", view.scope);
+                into.push({ kind: "call", to: object, instance: array ? 10 : 1, inputs: [slot] });
                 slot = object;
             }
             older.push(slot);
-        }
-        const pin = add("temporary", numbers, "read", view.scope), at = add("temporary", int, "owned", view.scope), index = chance(50) ? "@" + at : "#" + below(2);
+        };
+        for (let count = below(3); count > 0; count -= 1) lend();
+        const pin = add("temporary", held, "read", view.scope), at = add("temporary", int, "owned", view.scope), index = chance(50) ? "@" + at : "#" + below(2);
         const use = () => into.push({ kind: "call", instance: 0, inputs: [older.pop()] });
         into.push({ kind: "pin", to: pin, from: place });
         while (older.length !== 0 && chance(70)) use();
+        if (chance(40)) {
+            lend();
+            use();
+        }
         into.push({ kind: "set", to: at }, { kind: "unpin", from: pin });
         if (older.length !== 0 && chance(30)) use();
-        into.push({ kind: "set", to: [...place, index] });
+        into.push({ kind: "set", to: held === numbers ? [...place, index] : place });
         while (older.length !== 0) use();
     }
     function statement(into, view) {
@@ -203,7 +222,7 @@ export function generateLoans(random, guarded = false, splitting = false) {
             split(into, view);
             return;
         }
-        if (splitting && chance(20)) {
+        if (chance(splitting ? 20 : 10)) {
             held(into, view);
             return;
         }

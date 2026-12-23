@@ -19,6 +19,7 @@ A case is a program and what the language says about it: accepted, refused with 
 | `test/cases/released.mjs` | the functions of 0.2.0: project, outcome, output of a module | |
 | `test/cases/current.mjs` | the functions of `index.ts` of this repository: project, outcome. A backend is an input. | a backend |
 | `test/cases/intended.mjs` | names of the cases for which 0.2.0 gives another outcome on purpose, with the reason | differences that nobody decided |
+| `test/cases/forms.mjs` | the forms that 0.2.0 does not have, each with the sentence that brings it, and whether a finding of 0.2.0 stands at one | whether the outcome of today is right |
 | `test/cases/run.mjs` | the command | |
 | `test/projects` | the comparison of whole projects ([section 6](#6-whole-projects)) | |
 | `test/cases/evaluated.test.mjs` | the test: the interpreter gives the results of the calls of all cases, and the digits of JavaScript for numbers | a backend |
@@ -127,7 +128,7 @@ The calls need a backend. The frontend alone has none, so its cases with calls a
 
 ## 3. Where the expectations come from
 
-The expected outcome is what the language requires. Most cases were recorded from version 0.2.0 while its own tests ran, so its behaviour is the expectation unless section 11 of the high-level design decides something else. `intended.mjs` names these cases for 0.2.0, each with the reason. 0.2.0 knows some names of the language only by import. For it `released.mjs` puts an import of these names in front of the first line of a module and takes its length off each position again. It adds no name that the module declares. The faults of 0.2.0 have names as messages, which `released.mjs` replaces by the texts of the language. A case with an array, `Index` or another form that 0.2.0 does not have has no reference: `released` does not judge it and prints how many there are. An expectation is not changed to fit a compiler: a difference that section 11 does not decide is a defect.
+The expected outcome is what the language requires. Most cases were recorded from version 0.2.0 while its own tests ran, so its behaviour is the expectation unless section 11 of the high-level design decides something else. `intended.mjs` names these cases for 0.2.0, each with the reason. A program with a record, a `switch` or another form of [part 20](20-records-and-patterns.md) needs no entry: `forms.mjs` looks at the first finding that 0.2.0 alone has. If it stands at such a form and has the code that 0.2.0 gives there, the form is the reason. Any other place or code is a difference. 0.2.0 knows some names of the language only by import. For it `released.mjs` puts an import of these names in front of the first line of a module and takes its length off each position again. It adds no name that the module declares. The faults of 0.2.0 have names as messages, which `released.mjs` replaces by the texts of the language. A case with an array, `Index` or another form that 0.2.0 does not have has no reference: `released` does not judge it and prints how many there are. An expectation is not changed to fit a compiler: a difference that section 11 does not decide is a defect.
 
 ## 4. The command
 
@@ -136,7 +137,7 @@ node test/cases/run.mjs current [NAME ...]
 node test/cases/run.mjs released PACKAGE [NAME ...]
 ```
 
-A name selects a case, a file or a group. Both print each difference and a table by group: agree, differ. The command ends with status 1 if a case differs that `intended.mjs` does not list, or if a listed case agrees with 0.2.0.
+A name selects a case, a file or a group. Both print each difference and a table by group: agree, differ. The command ends with status 1 if a case differs that neither `intended.mjs` nor `forms.mjs` explains, or if a listed case agrees with 0.2.0.
 
 `npm test` runs `cases.test.mjs`. A case that does not agree with the compiler yet is committed together with the change that makes it agree.
 
@@ -243,7 +244,7 @@ node test/projects/run.mjs scale CURRENT [SHAPE ...]
 | Result | Meaning |
 | --- | --- |
 | agree | no difference |
-| intended | a difference that is listed |
+| intended | a difference that is listed, or a form that 0.2.0 does not have |
 | differ | any other difference, also if a compiler fails with an internal error |
 | not comparable | 0.2.0 failed, so there is nothing to compare with |
 | no reference | the project has a form that 0.2.0 does not have, as in section 3 |

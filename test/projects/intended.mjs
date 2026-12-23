@@ -20,18 +20,22 @@ const projects = new Map([
     ["handbook/slices/3", "0.2.0 has no `Slice` (low-level design 17, section 2)."],
     ["handbook/text/7", "0.2.0 accepts an unknown escape (" + section + ")."],
     ["cases/modules/language-names:numbers-access-and-errors", "A changeable input is a `Location` in the list of exports (design of the output, section 5)."],
-    ["handbook/classes/2", "A field without a value is reported at the closing brace (" + section + ")."],
-    ["handbook/classes/3", "A constructor that calls a method too early is reported at the method (" + section + ")."],
+    ["handbook/classes/3", "A field without a value is reported at the closing brace (" + section + ")."],
+    ["handbook/classes/4", "A constructor that calls a method too early is reported at the method (" + section + ")."],
     ["handbook/closures/7", "A closure that gives away what it holds is reported at the closure (low-level design, part 6, section 6)."],
     ["handbook/finish/2", "A value that is not finished is reported at the closing brace (" + section + ")."],
-    ["handbook/functions/7", "0.2.0 joins a return with the next line (" + section + ")."],
-    ["handbook/generics/5", "A value that is overwritten relates to the declaration of the field (" + section + ")."],
+    ["handbook/functions/10", "0.2.0 joins a return with the next line (" + section + ")."],
+    ["handbook/generics/6", "A value that is overwritten relates to the declaration of the field (" + section + ")."],
+    ["handbook/unions/6", "0.2.0 refuses a field that all members of a union have (low-level design 20, section 4)."],
     ["handbook/text/3", "0.2.0 has no operations of a text (low-level design 18, section 1)."],
     ["recorded/language/a-type-error-together-with-an-ownership-error", "0.2.0 also reports ownership in a function with a type error (" + section + ")."],
     ["recorded/limits/evaluation-bytes", "Only what an evaluation allocates counts as bytes, so this loop ends at its steps (low-level design, part 7, section 3)."],
     ["recorded/language/a-generic-requirement-that-becomes-nullable", "0.2.0 refuses the implementation (" + section + ")."],
     ["recorded/language/a-releasable-arm-moved-out-of-a-union", "0.2.0 loses the value of the arm (" + section + ")."],
 ]);
+
+// The entries for cases are checked by the command for cases, which compares more of a finding than this one.
+export function listedHere(name) { return projects.has(name); }
 
 export function reasonFor(name) {
     const original = name.replace(/^variants\//, "cases/");

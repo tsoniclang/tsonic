@@ -437,6 +437,138 @@
           "calls": [{ "call": "run", "with": [], "gives": 51 }]
         }
       ]
+    },
+    {
+      "rule": "A loan on the way to a held place",
+      "cases": [
+        {
+          "name": "an-object-in-an-object",
+          "source": [
+            "class Holder { list: mut<int32[]>; constructor(list: mut<int32[]>) { this.list = list; } }",
+            "class Outer { inner: Holder; n: int32; constructor(xs: mut<int32[]>) { this.inner = new Holder(xs); this.n = 0; } }",
+            "function grow(h: mut<Holder>): uint32 { h.list.clear(); return 1; }",
+            "export function run(): int32 { let xs: int32[] = [1, 2]; let o = new Outer(xs); return o.inner.list[grow(o.inner)]; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS03", "at": "o.inner", "start": 380, "end": 387, "related": [{ "at": "o.inner.list[grow(o.inner)]", "start": 362, "end": 389 }] }
+          ]
+        },
+        {
+          "name": "the-object-of-the-list",
+          "source": [
+            "class Holder { list: mut<int32[]>; constructor(list: mut<int32[]>) { this.list = list; } }",
+            "function grow(h: mut<Holder>): uint32 { h.list.clear(); return 1; }",
+            "export function run(): int32 { let xs: int32[] = [1, 2]; let o = new Holder(xs); return o.list[grow(o)]; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS03", "at": "o", "start": 259, "end": 260, "related": [{ "at": "o.list[grow(o)]", "start": 247, "end": 262 }] }
+          ]
+        },
+        {
+          "name": "an-object-in-an-object-in-a-destination",
+          "source": [
+            "class Holder { list: mut<int32[]>; constructor(list: mut<int32[]>) { this.list = list; } }",
+            "class Outer { inner: Holder; n: int32; constructor(xs: mut<int32[]>) { this.inner = new Holder(xs); this.n = 0; } }",
+            "function grow(h: mut<Holder>): uint32 { h.list.clear(); return 1; }",
+            "export function run(): int32 { let xs: int32[] = [1, 2]; let o = new Outer(xs); o.inner.list[grow(o.inner)] = 7; return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS03", "at": "o.inner", "start": 373, "end": 380, "related": [{ "at": "o.inner.list[grow(o.inner)]", "start": 355, "end": 382 }] }
+          ]
+        },
+        {
+          "name": "an-object-in-an-object-and-the-value",
+          "source": [
+            "class Holder { list: mut<int32[]>; constructor(list: mut<int32[]>) { this.list = list; } }",
+            "class Outer { inner: Holder; n: int32; constructor(xs: mut<int32[]>) { this.inner = new Holder(xs); this.n = 0; } }",
+            "function grow(h: mut<Holder>): int32 { h.list.clear(); return 1; }",
+            "export function run(): int32 { let xs: int32[] = [1, 2]; let o = new Outer(xs); o.inner.list[1] = grow(o.inner); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS03", "at": "o.inner", "start": 377, "end": 384, "related": [{ "at": "o.inner.list[1]", "start": 354, "end": 369 }] }
+          ]
+        },
+        {
+          "name": "three-objects-deep",
+          "source": [
+            "class Holder { list: mut<int32[]>; constructor(list: mut<int32[]>) { this.list = list; } }",
+            "class Outer { inner: Holder; n: int32; constructor(xs: mut<int32[]>) { this.inner = new Holder(xs); this.n = 0; } }",
+            "class Third { outer: Outer; constructor(xs: mut<int32[]>) { this.outer = new Outer(xs); } }",
+            "function grow(h: mut<Holder>): uint32 { h.list.clear(); return 1; }",
+            "export function run(): int32 { let xs: int32[] = [1, 2]; let t = new Third(xs); return t.outer.inner.list[grow(t.outer.inner)]; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS03", "at": "t.outer.inner", "start": 478, "end": 491, "related": [{ "at": "t.outer.inner.list[grow(t.outer.inner)]", "start": 454, "end": 493 }] }
+          ]
+        },
+        {
+          "name": "the-middle-one-of-three",
+          "source": [
+            "class Holder { list: mut<int32[]>; constructor(list: mut<int32[]>) { this.list = list; } }",
+            "class Outer { inner: Holder; n: int32; constructor(xs: mut<int32[]>) { this.inner = new Holder(xs); this.n = 0; } }",
+            "class Third { outer: Outer; constructor(xs: mut<int32[]>) { this.outer = new Outer(xs); } }",
+            "function grow(o: mut<Outer>): uint32 { o.inner.list.clear(); return 1; }",
+            "export function run(): int32 { let xs: int32[] = [1, 2]; let t = new Third(xs); return t.outer.inner.list[grow(t.outer)]; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS03", "at": "t.outer", "start": 483, "end": 490, "related": [{ "at": "t.outer.inner.list[grow(t.outer)]", "start": 459, "end": 492 }] }
+          ]
+        },
+        {
+          "name": "in-an-element",
+          "source": [
+            "class Holder { list: mut<int32[]>; constructor(list: mut<int32[]>) { this.list = list; } }",
+            "function grow(h: mut<Holder>): uint32 { h.list.clear(); return 1; }",
+            "export function run(): int32 { let xs: int32[] = [1, 2]; let hs: Holder[1] = [new Holder(xs)]; return hs[0].list[grow(hs[0])]; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS03", "at": "hs[0]", "start": 277, "end": 282, "related": [{ "at": "hs[0].list[grow(hs[0])]", "start": 261, "end": 284 }] }
+          ]
+        },
+        {
+          "name": "a-field-beside-it",
+          "source": [
+            "class Holder { list: mut<int32[]>; constructor(list: mut<int32[]>) { this.list = list; } }",
+            "class Outer { inner: Holder; n: int32; constructor(xs: mut<int32[]>) { this.inner = new Holder(xs); this.n = 0; } }",
+            "function step(n: mut<int32>): uint32 { n += 1; return 1; }",
+            "export function run(): int32 { let xs: int32[] = [1, 2]; let o = new Outer(xs); return o.inner.list[step(o.n)] * 10 + o.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 21 }]
+        },
+        {
+          "name": "a-holder-that-is-read",
+          "source": [
+            "class Holder { list: mut<int32[]>; constructor(list: mut<int32[]>) { this.list = list; } }",
+            "class Outer { inner: Holder; n: int32; constructor(xs: mut<int32[]>) { this.inner = new Holder(xs); this.n = 0; } }",
+            "function last(h: Holder): uint32 { return h.list.count - 1; }",
+            "export function run(): int32 { let xs: int32[] = [1, 2]; let o = new Outer(xs); return o.inner.list[last(o.inner)]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 2 }]
+        },
+        {
+          "name": "an-element-of-the-held-list",
+          "source": [
+            "class Holder { list: mut<int32[]>; constructor(list: mut<int32[]>) { this.list = list; } }",
+            "class Outer { inner: Holder; n: int32; constructor(xs: mut<int32[]>) { this.inner = new Holder(xs); this.n = 0; } }",
+            "function step(n: mut<int32>): uint32 { n += 4; return 1; }",
+            "export function run(): int32 { let xs: int32[] = [1, 2]; let o = new Outer(xs); return o.inner.list[step(o.inner.list[1])]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 6 }]
+        }
+      ]
     }
   ]
 }

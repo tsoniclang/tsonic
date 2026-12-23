@@ -283,13 +283,14 @@ An operation reads or changes the place that it names. To **reach** a place is t
 A `Pin` is a **shallow read** of the place, and then holds it.
 
 - **The read.** The loans on the way are used, so they must be valid here, as for every access: a target may look for the place now. Then the pin ends each loan for change that refers to the place or to something around it, or to a cell on the way or something around that. The loans on the way are the exception, as for every access. The read is shallow: a loan for change of something deeper stays, and so does every loan for reading.
-- **The hold.** The pin makes an entry that is neither read nor changed but **held**. Its region is the place, and its set is as for a borrow. Only a change of a region that is the place or contains it breaks it, or a change of a loan on the way. The `Unpin` reports each operation that has broken the pin itself, with the operation that made the pin as the related site: ACCESS03 at `s` for `s.red = reset(s)`. If the same operation has broken a loan on the way, the access of the place reports that one.
+- **The hold.** The pin makes an entry that is neither read nor changed but **held**. Its region is the place, and its set is as for a borrow. A change breaks it if it is of the place or of something around it, or of a loan on the way or something around that, however deep this loan lies. A change inside of the place does not. These are two questions: the depth of two places is compared only if they lie in the same storage. The `Unpin` reports each operation that has broken the pin itself, with the operation that made the pin as the related site: ACCESS03 at `s` for `s.red = reset(s)`. If the same operation has broken a loan on the way, the access of the place reports that one.
 
 Ownership ignores both operations.
 
     s.p.n = f(s.p.m);    // accepted, the change is inside
     s.p = f(s.p);        // accepted, `s` is held
     s.p = f(s);          // ACCESS03 at the last `s`
+    o.inner.list[grow(o.inner)]    // ACCESS03 at the last `o.inner`: it has the loan `list`
 
 The hold finds the loans that are made after the pin. The read ends the older ones. A call that gets such a loan, or a value that contains it, does not say what it changes, so the hold alone cannot find it. It does not matter whether the loan is in an arrow, an object or an interface value. The next use of an ended loan is the finding, by the table under [Uses](#uses).
 

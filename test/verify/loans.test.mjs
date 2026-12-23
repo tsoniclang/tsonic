@@ -3,7 +3,7 @@ import { before, test } from "node:test";
 import { build } from "./bodies.mjs";
 import { check, client, effects, findings, start, text, types } from "./check-loans.mjs";
 
-const int = 0, pair = 1, editor = 2, view = 3, guard = 4, plain = 6, loans = 7, numbers = 8;
+const int = 0, pair = 1, editor = 2, view = 3, guard = 4, outer = 5, plain = 6, loans = 7, numbers = 8;
 before(start);
 
 const local = (type, content = "owned", scope = 0) => ({ kind: "local", type, content, scope });
@@ -36,6 +36,16 @@ test("a held place breaks if it is replaced, moved or ended as a whole", () => {
     const named = { slots: [input(pair, "mut"), loan(pair, "mut"), local(pair, "mut"), loan(pair, "read"), loan(pair, "mut"), temporary(int)],
         operations: [lend(1, [0, "*"], "mut"), write(2, 1), { kind: "pin", to: 3, from: [2, "*"] }, lend(4, [0, "*"], "mut"), call(0, [4], 5), { kind: "unpin", from: 3 }, write([2, "*", 0], 5)] };
     assert.deepEqual(check(named), ["LOAN02 6 s2"]);
+});
+
+test("a held place breaks if an object on the way to it is changed, however deep it is", () => {
+    // o.0 is an object with a loan of a number, and o.1 a number beside it: o.0.0 = f(X);
+    const body = (from, type, access = "mut") => ({ slots: [local(int), loan(int, "mut"), temporary(editor), local(outer), loan(int, "read"), loan(type, access)],
+        operations: [set(0), lend(1, 0, "mut"), call(1, [1], 2), call(8, [2], 3), { kind: "pin", to: 4, from: [3, 0, 0, "*"] }, lend(5, from, access), call(0, [5]), { kind: "unpin", from: 4 }] });
+    assert.deepEqual(check(body([3, 0], editor)), ["ACCESS03 5 4"]);
+    assert.deepEqual(check(body([3], outer)), ["ACCESS03 5 4"]);
+    assert.deepEqual(check(body([3, 0], editor, "read")), []);
+    assert.deepEqual(check(body([3, 1], int)), []);
 });
 
 test("a pin reads the way to its place, also if nothing comes to the place later", () => {

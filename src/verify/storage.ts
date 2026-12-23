@@ -37,7 +37,6 @@ export class Storage {
     private slots: Uint32Vector;
     // The names of shared fields.
     private names: TextIndex;
-    // By the number of a split and a position.
 
     constructor(body: Body, evidence: Evidence) {
         this.body = body;

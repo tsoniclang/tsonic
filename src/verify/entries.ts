@@ -30,13 +30,6 @@ export class Touch implements ImplicitlyCopyable {
         this.whole = whole;
         this.shallow = shallow;
     }
-
-    // Whether the loan does not allow it. A change inside of a place does not touch who holds it or only looks for it.
-    ends(loan: Access, deeper: boolean, inside: boolean): boolean {
-        if (loan.pins) return this.changes && this.whole && !inside;
-        if (this.shallow) return loan.changes && !deeper;
-        return this.changes || loan.changes;
-    }
 }
 
 // How a place was reached.

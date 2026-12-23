@@ -10,7 +10,7 @@ import type { OperationId, OperationRow } from "../core/operation.js";
 import { ArmStep, ElementStep, EntryStep, FieldStep, PayloadStep, type Place, type PlaceId, SharedStep, type Step, stepType, TargetStep } from "../core/place.js";
 import { InputSlot, isLoop, Slot, type SlotId } from "../core/slot.js";
 import type { Facts } from "../flow/facts.js";
-import type { Region, RegionId } from "../flow/regions.js";
+import type { Region, RegionId, Regions } from "../flow/regions.js";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
 import { ownedPassing, type PassingMode, type TypeId } from "../types/type-rows.js";
@@ -397,10 +397,7 @@ export class Ledger {
         this.work += count;
         for (let position: uint32 = 0; position < count; position += 1) {
             const entry = this.supports.entryAt(support, position);
-            const own = this.storage.regions.at(entry.region).depth;
-            const other = this.storage.regions.at(at.region).depth;
-            if (!touch.ends(entry.access, own > other, other > own)) continue;
-            if (!this.storage.regions.overlaps(entry.region, at.region) && !(touch.whole && this.passes(entry, at.region))) continue;
+            if (!this.ends(entry, at.region, touch)) continue;
             // The finding about the loop says it.
             if (this.follows(support)) return;
             const root = this.rootOf(cell);
@@ -413,6 +410,16 @@ export class Ledger {
             this.list(cell);
             return;
         }
+    }
+
+    // Whether the loan does not allow this. A change inside of a place does not touch who holds it or only looks for it, but
+    // a change of a loan on the way to it does.
+    private ends(entry: Entry, region: RegionId, touch: Touch): boolean {
+        const regions: borrow<Regions> = this.storage.regions;
+        if (entry.access.pins) return touch.changes && touch.whole && (regions.reaches(entry.region, region) || this.passes(entry, region));
+        if (touch.shallow) return entry.access.changes && regions.reaches(region, entry.region);
+        if (!touch.changes && !entry.access.changes) return false;
+        return regions.overlaps(entry.region, region) || (touch.whole && this.passes(entry, region));
     }
 
     // Whether the loan came from the source of a loop that the current operation does not allow.

@@ -289,6 +289,10 @@ Parts 13 to 18 also change the language. Programs for 0.2.0 have to be changed: 
 
 The other differences:
 
+- Record types and object literals, `has`, `switch` over a union, names for the parts of a value, bounds with fields, and functions and arrows without a written result are new. The previous compiler refuses each of them where it stands. A field that all members of a union have can be read without a test, FIELD04 before. ([Records and patterns](lld/20-records-and-patterns.md))
+- An import that no module of the program and no library answers is LINK07 at the name. The previous compiler reported LINK01. ([Modules](lld/13-modules.md))
+- `...` is one token, so a finding at it covers all three points. The previous compiler reported the first one.
+- After an error in the head of a declaration and the braces that follow it, the frontend goes on at the next word. The previous compiler also reported the `(` in `function main\u{}() {}`, which only follows from the broken name.
 - Generated JavaScript text changes. Behaviour does not. Size and speed of the output must not be worse on the cost tests and Tsumo.
 - A function with a type error no longer reports ownership errors at the same time.
 - Work limits count language events (nodes, selections, facts, operations, instances), not internal rows. Each limit keeps its meaning, dimension, place and trail and has an exact boundary test, with new numbers.
