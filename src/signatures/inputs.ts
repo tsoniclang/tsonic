@@ -1,11 +1,12 @@
 import { TypeParameter } from "../syntax/type-syntax.js";
 import { typeHeadName, typeNameRole } from "../syntax/leaves.js";
+import { Call } from "../syntax/expression.js";
 import { Identifier } from "../syntax/production.js";
 import { TypeAlias, ModuleConstant } from "../syntax/declaration.js";
 import { bodyOf } from "../names/locals.js";
-import { typeParameters } from "../names/inputs.js";
+import { parameters, typeParameters } from "../names/inputs.js";
 import { is, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
-import { type ConstantValue, type TypeBinder, typeSource } from "../names/symbol.js";
+import { type ConstantValue, type Family, type TypeBinder, typeSource } from "../names/symbol.js";
 import { Id } from "../base/id.js";
 import { chargeDependency } from "../diagnostics/dimensions.js";
 import type { Bindings } from "../names/scopes.js";
@@ -142,12 +143,16 @@ export class HeaderTask {
 export class HeaderInputs {
     private tasks: List<HeaderTask>;
     private arguments: List<NeedConstant>;
+    private sites: PairIndex;
+    private consumers: PairIndex;
     private declarations: PairIndex;
     private binders: PairIndex;
 
     constructor() {
         this.tasks = createList<HeaderTask>();
         this.arguments = createList<NeedConstant>();
+        this.sites = new PairIndex();
+        this.consumers = new PairIndex();
         this.declarations = new PairIndex();
         this.binders = new PairIndex();
     }
@@ -155,6 +160,19 @@ export class HeaderInputs {
     count(): uint32 { return rowCount(this.tasks); }
     argumentCount(): uint32 { return rowCount(this.arguments); }
     argument(position: uint32): NeedConstant { return rowAt(this.arguments, position); }
+
+    input(site: NodeId): NeedConstant | null {
+        const index = this.sites.lookup(site.position, 0);
+        return index === null ? null : this.argument(index);
+    }
+
+    consumer(site: NodeId): uint32 | null { return this.consumers.lookup(site.position, 0); }
+
+    private request(this: mut<HeaderInputs>, need: NeedConstant, owner: DeclarationId | null): void {
+        if (owner !== null) this.consumers.insert(need.site.position, 0, owner.position);
+        const index = this.argumentCount();
+        if (this.sites.insert(need.site.position, 0, index) === null) appendRow(this.arguments, need);
+    }
 
     state(id: HeaderId): HeaderState { return rowAt(this.tasks, id.position).state; }
     subject(id: HeaderId): Subject { return rowAt(this.tasks, id.position).subject; }
@@ -219,6 +237,34 @@ export class HeaderInputs {
         appendRow(editRow(this.tasks, prior ?? next).inputs, input);
     }
 
+    // An overload may use the type at this same site. Queue the value without choosing a binder.
+    private choices(this: mut<HeaderInputs>, bindings: Bindings, site: NodeId, call: Call,
+        owner: DeclarationId | null, reports: mut<Reports>): boolean {
+        if (call.typeArguments === null) return true;
+        const family = bindings.callTarget(site);
+        if (!is<Family>(family) || family.count() < 2) return true;
+        const syntax = bindings.syntax();
+        const list = call.typeArguments.of(site);
+        const count = syntax.childCount(list);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const argument = syntax.child(list, i);
+            const source = bindings.inputSource(argument);
+            if (!is<ConstantValue>(source)) continue;
+            for (let j: uint32 = 0; j < family.count(); j += 1) {
+                if (!reports.admitWork(chargeDependency, 1, syntax.span(argument))) return false;
+                const definition = bindings.definition(bindings.overload(family, j));
+                const inputs = parameters(syntax, definition);
+                if (inputs === null || inputs.count !== call.inputs.count) continue;
+                const binders = typeParameters(syntax, definition);
+                if (binders === null || syntax.childCount(binders) < count) continue;
+                if (bindings.staticBound(syntax.child(binders, i)) === null) continue;
+                this.request(new NeedConstant(argument, source.owner), owner);
+                break;
+            }
+        }
+        return true;
+    }
+
     private collect(this: mut<HeaderInputs>, bindings: Bindings, subject: Subject, first: uint32,
         end: uint32, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
@@ -226,6 +272,7 @@ export class HeaderInputs {
         if (!reports.admitWork(chargeDependency, end - first, syntax.span(bindings.nameNode(id)))) return false;
         const definition = bindings.definition(id);
         const kind = syntax.production(definition);
+        const consumer = is<ModuleConstant>(kind) ? id : null;
         const expression = is<ModuleConstant>(kind) ? kind.value.of(definition) : bodyOf(syntax, definition);
         const body = expression === null ? end : expression.position;
         for (let position = first; position < end; position += 1) {
@@ -235,13 +282,14 @@ export class HeaderInputs {
                 position = syntax.subtreeEnd(site) - 1;
                 continue;
             }
+            if (position >= body && is<Call>(form) && !this.choices(bindings, site, form, consumer, reports)) return false;
             if (!is<Identifier>(form) || (!form.role.same(typeNameRole) && !form.role.same(typeHeadName))) continue;
             if (bindings.staticInput(site) !== null) {
                 const source = bindings.inputSource(site);
                 if (is<ConstantValue>(source)) {
                     const need = new NeedConstant(site, source.owner);
                     if (position < body) this.add(subject, need);
-                    else appendRow(this.arguments, need);
+                    else this.request(need, consumer);
                 }
                 continue;
             }
