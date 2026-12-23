@@ -2,7 +2,7 @@
 
 [Index](README.md) · [High-level design](../HLD.md) · [Unions](04-unions.md) · [Generics](05-generics.md) · [Iteration and async](15-iteration-and-async.md)
 
-State: the features are approved by Jeswin on 2026-12-23 for the pull request of parts 13 to 19. This text is the corrected draft after the review by Codex (A-478, A-479). Not built. Three rules narrow what was approved and wait for Jeswin's word. They stand in paragraphs of their own, marked **Limit 1** to **Limit 3**, and can be taken out one by one ([section 15](#15-questions-for-jeswin)).
+State: the features are approved by Jeswin on 2026-12-23 for the pull request of parts 13 to 19. This text is the corrected draft after the review by Codex (A-478, A-479). The steps that are built are marked in section 11. Three rules narrow the first text and are approved too. They are marked **Limit 1** to **Limit 3** ([section 15](#15-decided-on-2026-12-23)).
 
 Every form is valid syntax of TypeScript. A **shape** `{ name: string }` has two meanings. As a type it is a record with exactly these fields. In `has` and in a bound it means: has at least these public fields, with exactly these types.
 
@@ -333,10 +333,12 @@ The list of 184 cases in the review of Codex is the checklist. Those that the dr
 
 When a part is built, its rules go to [LANGUAGE](../LANGUAGE.md), [GENERICS](../GENERICS.md), [OWNERSHIP](../OWNERSHIP.md) and [VALUES](../VALUES.md), and parts 0, 1, 3, 4, 5, 6 and 15 get their lines. Changed are: "no implicit record literals" and "no structurally inferred conformance", the rule that a common field needs a test, the ban on patterns in a loop, and in part 5 the last step of a call with arrows.
 
-## 15. Questions for Jeswin
+## 15. Decided on 2026-12-23
 
-1. **How far do patterns go?** (Limit 1, section 7.) Recommended: declared names, positions in arrays, lists and slices, one owned rest with a name, `null` uses the default. Everything in the examples of section 7 works. Not possible: `const [a, b] = numbers()` with a generator. Without the limit, patterns also need a rule for closing a sequence early.
-2. **Where is the result written?** (Limit 2, section 8.) Recommended: for exported functions, public methods, overloads, functions without a body, generators, results with a loan, and `main`. `function area(s: Shape) { … }` works, `export function area(s: Shape) { … }` asks for `: float64`. Without the limit, another module or a file for all targets would have to read bodies, and a change inside a body could break a caller.
-3. **What does a bound by shape permit?** (Limit 3, section 6.) Recommended: reading. `const { name } = value` works for `T extends { name: string }`. `const { name } = move(value)` does not: a `T` can have a `@drop` or a field that has to be finished. The approved text let a body move a field out. The alternative is to check it for each instance, so that the error comes for the caller's type inside a function that somebody else wrote.
-4. **A class that is `@reference` cannot be taken apart** (section 7). The approved text excluded only `@drop` and `@finish`. Recommended, because such an object is meant to be one thing with an identity. A method can still give its parts away.
-5. **`is` and `=== null` with a known answer stay accepted** (section 4). The approved text can be read as an error for every test. Recommended: an error only for `has`.
+Jeswin has approved all five points as recommended.
+
+1. **How far patterns go** (limit 1, section 7): declared names, positions in arrays, lists and slices, one owned rest with a name, `null` uses the default. Everything in the examples of section 7 works. Not possible: `const [a, b] = numbers()` with a generator. Without the limit, patterns also need a rule for closing a sequence early.
+2. **Where the result is written** (limit 2, section 8): for exported functions, public methods, overloads, functions without a body, generators, results with a loan, and `main`. `function area(s: Shape) { … }` works, `export function area(s: Shape) { … }` asks for `: float64`. Without the limit, another module or a file for all targets would have to read bodies, and a change inside a body could break a caller.
+3. **What a bound by shape permits** (limit 3, section 6): reading. `const { name } = value` works for `T extends { name: string }`. `const { name } = move(value)` does not: a `T` can have a `@drop` or a field that has to be finished. The first text let a body move a field out. A check for each instance would give the error for the caller's type inside a function that somebody else wrote.
+4. **A class that is `@reference` cannot be taken apart** (section 7). The first text excluded only `@drop` and `@finish`. Such an object is meant to be one thing with an identity. A method can still give its parts away.
+5. **`is` and `=== null` with a known answer stay accepted** (section 4). Only a `has` with a known answer is an error.

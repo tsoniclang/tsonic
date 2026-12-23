@@ -181,6 +181,79 @@ A handler does not help, because the operation has run. A release runs the hooks
     function send<T extends Sendable>(x: T): void {}
     send<Handle>(h);       // SEND01 at Handle, with the call of the external operation in its hook
 
+### A task stays on its thread
+
+*(Proposed on 2026-12-23, not agreed and not built yet. It replaces the paragraph "Values at a suspension" above, the paragraph "What waits outside of a slot" of [part 15](15-iteration-and-async.md) and rule 2 of "Transfer, sharing and suspension" in [RESOURCES](../RESOURCES.md).)*
+
+**The rule.** A task runs on the thread that started it, from its first statement to its release. The same holds for the body of a `Sequence` and of an `AsyncSequence`: every step runs on the thread that made it. Whoever awaits, asks for an item or closes is on this thread too, because these three types are never `Sendable`.
+
+```ts
+export async function size(path: string): Task<uint64> {
+    const stats = await stat(path);            // Stats is a native handle and not Sendable
+    await log(path);
+    return stats.size();                       // accepted: still the same thread
+}
+```
+
+Today this is SEND01, because a task may go on in another thread. Every native handle that a library gives by way of a task has this problem, and `Unknown` and values of an interface too.
+
+**What the language no longer asks.** What lives across an `await`, a `yield` or a step of `for await` need not be `Sendable`, and neither does the result of a task, an item, or an error or a result that waits for a finalizer. A body with a task may use operations that are tied to the thread of the program before and after an `await`.
+
+**What stays.**
+
+- No loan and no guard crosses a suspension (section 5). That is a rule about the frame of the caller and does not follow from threads. While a task waits, other code on the same thread runs and could change or end what the loan refers to.
+- A function value or a value of an interface can hide a loan. Today the answer "not `Sendable`" also refused these. Now an async body that has such an input across a suspension **keeps** the input (section 9). `verify/retention` finds this from the slots that live across, and the caller gets ORIGIN02 if the value that it passes has a loan. A value that `verify/suppliers` knows is checked by its own captures, as today. For a call whose body is not known, such as one through an interface, every owned input of these types counts as kept. This permits `serve(async (request: Request): Task<void> => …)` with a handler that lives as long as the server.
+- `Sendable` and `Shareable` with their derivation, `Shared`, `Mutex`, `Atomic`, and the analysis of bodies that are tied to their thread.
+
+**Where something goes to another thread.** Core has no operation that starts a thread. So SEND01 stays at exactly these places:
+
+| Place | Checked |
+| --- | --- |
+| a type argument for a bound `Sendable` or `Shareable`, also of a library that starts threads: `run<T extends Sendable>(input: owned<T>, …)` | the type and the methods that it relies on |
+| a claim or a type that asks for it, such as `Mutex<T>` in something that is shared | as today |
+| an input that a library calls on another thread (`calls` in [part 14](14-descriptions.md)) | not supported yet: LINK10 stays |
+
+`Task<T>`, `Sequence<T>` and `AsyncSequence<T>` lose the capability `Sendable`, which they have today if `T` has it. To do work on another thread, a program sends the inputs and starts the task there. The result comes back by the library that started the thread.
+
+**What a target guarantees.** A thread on which tasks are started has a **loop**: a queue of what is ready to go on. If something that a task waits for ends on another thread, that thread puts one entry into the queue and wakes the loop if it sleeps. The entry has the native result or error as the library gives it. The value of the language is made from it on the thread of the task, so also `Stats`, whose native handle must be one that can be given to a thread before anybody has used it. The contract of the operation says that in its `protocol`. Entries go on in the order in which they arrive. A task that ends resumes the one that awaits it on the same thread and needs no entry from outside.
+
+**Closing.** Closing runs on the thread of the task. An operation outside that has not ended yet has a record of its own with two owners, the task and the library. If the task is closed first, the late entry finds the record closed, and the loop releases the result on the thread of the task. For the end of the program the rules of [part 15](15-iteration-and-async.md#a-main-that-waits) stay: nobody waits for such an entry. A result that is still on its way then is released by the library as its `protocol` says.
+
+**Without a loop.**
+
+- `main(): Task<void>`: the start file has the loop of the first thread and runs it until the task has ended.
+- `main(): void`: every task that it starts is awaited by another one or closed before `main` ends. The loop runs only if a library has registered something, as on Node.
+- A function of the program that a library calls on a thread without a loop: such calls are LINK10 today. When they are supported, the library has to give the thread a loop, or its contract has to say that the function must not start a task.
+- An exported async function that code of the platform calls: the task needs a loop there. If the calling thread has one, such as the context of a window on .NET, that one is used. Otherwise the call ends with an error that says so, before anything of the body runs. It never goes on on a thread of a pool. A library for .NET that wants to be called from everywhere starts a loop of its own and exports a function whose inputs and result are `Sendable`.
+
+**Cost.** The numbers of a native target have to be measured with a prototype before its async part is built. What the rule asks for is:
+
+| Target | Cost |
+| --- | --- |
+| JavaScript | none. There is one thread. |
+| .NET | An `await` of something that has already ended costs nothing. One that ends outside costs one entry in a queue between threads, and a wake-up if the loop sleeps, instead of going on directly on a thread of the pool. The entry can be a field of the operation's record, so it needs no allocation; the ordinary `SynchronizationContext.Post` would need one. |
+| Mojo, later Rust | the same queue. In return the frame needs no atomic counters for what only one thread sees, and a later Rust target needs no `Send` on its futures. |
+
+The larger cost is not in the single `await`: a program with one loop uses one core for its own code. Today's rule would let a pool run independent tasks at the same time without a word in the source. With this rule a server uses several cores by several threads, each with a loop and with its own connections, and gives work over explicitly. If connections are uneven, one core can be idle while another one is busy.
+
+**Alternatives.**
+
+1. *The rule of today.* Tasks can move, and everything across an `await` is `Sendable`. No queue, and all cores without a word. But `Stats`, `Unknown`, interface values and most handles of native libraries cannot be used around an `await`, and each program has to know why.
+2. *Decided for each task*: a task whose frame is `Sendable` can move, another one stays. The cost is then lowest, but whether two tasks run at the same time depends on a type somewhere in a body. A small change in a library would change the order of effects in a program.
+3. *The place that starts decides*: a later function of a library, such as `spawn<T extends Sendable>(input: owned<T>, call: …)`, starts work on another thread or on a pool. It fits on top of the rule at any time and needs nothing new in the language except functions that are sent.
+
+**Recommendation:** the rule, and later number 3 for work that needs several cores. It is the same on all targets, it makes native handles usable, and it costs nothing on the first target. If the prototype for .NET shows that an `await` through the queue costs much more than one on the pool, the entry without an allocation is the first thing to try, and the rule is looked at again before .NET is built.
+
+**What changes in the files:**
+
+- `signatures/threads`: `Task`, `Sequence` and `AsyncSequence` have no capability
+- `verify/suspension`, `verify/transport`: no question about `Sendable`. The facts about what lives across a suspension stay, because targets need them.
+- `verify/retention`: an async body keeps the function and interface values that live across a suspension
+- `program/reliances`: asked only for type arguments and claims
+- `verify/threads`: the demands from type arguments and bounds stay, those from a suspension go
+
+**Cases:** a class with an operation tied to its thread, an `Unknown`, an interface value and an unknown function across `await`, `yield`, `for await`, `yield*` and in a finalizer; the same with a loan inside, refused at the caller; a guard and a loan of a parameter, still refused; `Task`, `Sequence` and `AsyncSequence` for a bound `Sendable`, in a `Mutex` and in a `Shared` that is sent, refused. For a native target: something that ends on another thread before, during and after the `await`; closing against ending; a late result; the end of `main`.
+
 ## 7. Shared ownership and locks
 
 | Written | Core | Can fail |

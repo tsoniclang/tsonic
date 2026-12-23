@@ -96,6 +96,61 @@ A local with a known immutable scalar has a flow fact on the root of its storage
 
 An immutable scalar initializer supplies its known value on paths where the local is live. Its value ends at a move. Join by agreement on every incoming path. A moved static argument rules out that interpretation alone. Body annotations, constructor heads and patterns consult the same environment. A module constant or an open evaluation request uses the contract of [part 7](07-evaluation.md).
 
+### Arrows that leave out inputs
+
+*(Proposed on 2026-12-23, not agreed and not built yet.)* An arrow in the place of a function type may write fewer inputs than the type has. The inputs that it leaves out are the last ones.
+
+```ts
+// map<U>(call: (item: T, index: uint32, list: T[]) => U): U[]
+list.map(x => x * 2);
+list.map((x, i) => x + int32(i));
+const f: (a: int32, b: int32) => int32 = a => a;
+```
+
+**The type.** The value has the expected type with all its inputs. An input that is left out is an input without a name: `list.map(x => x * 2)` means `list.map((x, _1, _2) => x * 2)` with two names that nobody can write. So the core gets one `ClosureBuild` whose body has all input slots, the last ones with a null name. No second function and no wrapper is made, and there is no allocation that the longer form would not have. Verify, instances and evaluation see an ordinary body.
+
+**What happens to such an input:**
+
+| Input | Rule |
+| --- | --- |
+| lent for reading or for change | nothing uses the loan |
+| owned | the call owns it and releases it at its end, in the same order as an input with a name that is not used: the inputs from the last one to the first, after the locals |
+| owned, and it must be finished | FINISH02 at the list of the inputs of the arrow, related to the input in the expected type. Its text says that the arrow has to name it. For an open type the instance decides, as for a named input. |
+| in an async arrow | the same. It lives in the frame until the body ends, as a named one does. |
+
+A release at the start of the call would be earlier, but then giving the input a name would change when a hook runs. So the end is recommended.
+
+**Only an arrow that stands there.** That is an arrow at the place of the expected type, also in parentheses, in `move(…)` and in the branches of a conditional. A name of a function, a method or a value of a function type needs a type with the same inputs, as today. A function pointer with fewer inputs has another call on .NET and Mojo, so a value would need a wrapper that owns the first one, and nobody would see that. It would also make `texts.map(parse)` change its meaning when `parse` gets a second input. `texts.map(x => parse(x))` says it.
+
+An arrow without an expected type has the inputs that it writes. An arrow with more inputs than the type is an error, as today. Only the last inputs can be left out; for one in the middle a name is written.
+
+**Selection.**
+
+- The equations of an arrow come from the inputs that it writes and from its result. An input that is left out gives none, and its type has to be found elsewhere, else CALL06.
+- In a union with several function types, an arm with exactly the inputs of the arrow comes first. Only if there is none, the arms with more inputs are asked. If more than one of them fits, the site stays undecided as today.
+- **Overloads.** Every candidate that can take the arrow takes part. The grade of an argument gets a third step: exact, inclusion, then inputs left out. Between two that leave out inputs, the one that leaves out fewer is better. One candidate wins if it is no worse everywhere and better somewhere, as today. So `on(call: () => void)` wins against `on(call: (event: Event) => void)` for `on(() => { })`. For `on(x => { })` with `(a: int32) => void` and `(a: int32, b: int32) => void` the first one wins. If two candidates differ only in the types of inputs that are left out, they are ambiguous (the finding of today), and the arrow has to name the input.
+- A candidate with all inputs that does not fit by its body loses to one that does, because the trial of the body comes before the grades, as today.
+- **Rounds** (part 20, step 4 of a call): an arrow is ready if the types of the inputs that it writes are found. The types of the others can come from a later round.
+- The answer of a trial is kept by the types of the inputs that are written. Two candidates that differ only behind them need one check of the body.
+
+**Targets.** The body has all inputs, so each target can write them all.
+
+| Target | What it emits |
+| --- | --- |
+| JavaScript | the parameters up to the last one that the body reads or releases. The caller gives all of them, and the engine ignores the rest. |
+| .NET | a method with all parameters. The ones without a name get a generated name. No cost beyond passing them, which the caller does anyway. |
+| Mojo, later Rust | a function with all parameters, the same |
+
+**What changes in the files:**
+
+- `typing/arrows`: forms the signature from the written inputs and the rest of the expected type
+- `typing/inference`, `typing/arrow-results`: equations of a prefix, arms with more inputs
+- `typing/overloads`: the third grade
+- `typing/trials`: the key of a kept answer
+- lowering of closures: input slots without a name. Their origin is the arrow with the new role `roleOmitted` and the position, so that FINISH02 can point to the list of inputs.
+
+**Cases:** each row of the first table, in a function, in a generic function and in an async arrow; the order of releases, equal to the arrow with the name; a name, a method value and a local with a function type refused; both overload examples, the ambiguity, a candidate that only the body removes; a union of two function types; a type parameter that only an input left out could give (CALL06); an arrow inside an arrow, with the number of checks counted.
+
 ## 4. Loops
 
 A loop is checked in rounds until the facts at its header stay the same. A header fact only gets weaker, so the rounds end. For most loops that is all.
