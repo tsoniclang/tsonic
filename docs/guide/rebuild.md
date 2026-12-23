@@ -14,8 +14,9 @@ requires no rebuild.
 In the frontend checkout, run `node scripts/build.mjs`. With
 `TSONIC_BOOTSTRAP` unset the builder downloads the
 [0.2.0 tarball](https://registry.npmjs.org/@tsonic/javascript/-/javascript-0.2.0.tgz)
-directly from npm. The frontend build needs no npm install or target
-checkout. The [lock](../../bootstrap/lock.json) pins its 437,603 bytes,
+directly from npm. It keeps the file in `.temp/bootstrap` and checks it each
+time, so a second build and the tests do not download it again. The
+frontend build needs no npm install or target checkout. The [lock](../../bootstrap/lock.json) pins its 437,603 bytes,
 SHA-512 integrity, source revisions and host. To build offline, save the
 same tarball outside `dist` and select it explicitly.
 
