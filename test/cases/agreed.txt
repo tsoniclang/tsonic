@@ -1850,6 +1850,7 @@ functions/return-expressions:never-call-in-finalizer
 functions/return-expressions:never-call-in-never-function
 functions/return-expressions:never-call-inside-void-call
 functions/return-expressions:never-call-that-takes-an-owner
+functions/return-expressions:never-call-with-loan-result
 functions/return-expressions:never-call-with-nullable-result
 functions/return-expressions:only-return-is-ended
 functions/return-expressions:precedence-left-associativity-short-circuit
