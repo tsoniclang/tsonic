@@ -25,7 +25,8 @@ The compiler is the npm package [`@tsonic/javascript`](https://www.npmjs.com/pac
 
 ```sh
 npm install --save-dev @tsonic/javascript
-npx tsonic-js --out out/lib --library lib.ts --export example
+npx tsonic-js new
+npx tsonic-js build
 ```
 
 The chapter [Installing and running](docs/handbook/install.md) continues from here.
@@ -36,9 +37,9 @@ This is the frontend: it reads a program, checks it and gives the result to a ta
 
 | Target | Repository | State |
 | --- | --- | --- |
-| JavaScript for Node | [`tsonic-javascript`](https://github.com/tsoniclang/tsonic-javascript) | works |
-| .NET | | coming later |
-| Mojo | | coming later |
+| JavaScript for Node | [`tsonic-js`](https://github.com/tsoniclang/tsonic-js) | works |
+| .NET | [`tsonic-cil`](https://github.com/tsoniclang/tsonic-cil) | being written |
+| Mojo | [`tsonic-mojo`](https://github.com/tsoniclang/tsonic-mojo) | being written |
 
 | Folder | Contents |
 | --- | --- |
