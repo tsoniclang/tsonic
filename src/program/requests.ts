@@ -23,11 +23,20 @@ import type { Demand } from "./demand.js";
 
 export class Applied implements ImplicitlyCopyable {
     readonly key: InstanceKey;
+    readonly first: uint32;
     readonly site: Span;
 
-    constructor(key: InstanceKey, site: Span) {
+    constructor(key: InstanceKey, site: Span, first: uint32) {
+        this.first = first;
         this.key = key;
         this.site = site;
+    }
+
+    attach(before: uint32, reports: mut<Reports>): boolean {
+        if (reports.stopped()) return false;
+        let sites = createList<Span>();
+        appendRow(sites, this.site);
+        return reports.attachRequests(before, move(sites));
     }
 }
 

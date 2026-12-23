@@ -183,3 +183,7 @@ Use hand-built bodies to check control, fork and undo, normal and failing edges,
 ## 7. Open questions
 
 None. Generic choices, ownership and narrowing extend these same stages in the following parts.
+
+### Writable arguments
+
+At an exclusive argument, first check whether the value fits the written parameter type. CALL03 explains a mismatch and gives the expected and actual types. When a value fits, check that the selected storage is writable and has exactly the parameter type. A narrowed set of arms and the absence arm have no replaceable payload. The caller can still offer the entire wrapper to a parameter of its original type. Report the grant on the whole argument, including its grouping.

@@ -220,6 +220,17 @@ export function checkConstants(client, check, accepted) {
         assert.deepEqual(thread("k();").diagnostics.map(d => d.code), ["SEND01"]);
     });
 
+    test("only the application that supplied an invalid shift is related to its diagnostic", () => {
+        const text = `
+            function shift<T>(n: int32): int32 { return n << comptime(is<T>(true) ? 32 : 0); }
+            export function run(n: int32): int32 { return shift<string>(n) + shift<boolean>(n); }
+        `;
+        const result = check({ "entry.ts": text });
+        const where = s => text.slice(s.start, s.end);
+        assert.deepEqual(result.diagnostics.map(d => [d.code, where(d.site), d.related.map(where)]),
+            [["NUM04", "comptime(is<T>(true) ? 32 : 0)", ["n", "shift<boolean>(n)"]]]);
+    });
+
     function free(operand) {
         return check({ "entry.ts": `
             function read(n: int32): int32 { return n; }

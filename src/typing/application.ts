@@ -162,9 +162,11 @@ export class Apply implements ImplicitlyCopyable {
         const value = rows.expressions.at(id);
         const syntax = context.bindings.syntax();
         const source = this.invocation.argument(syntax, position);
-        const valid = grant.accepts(context, rows, value, reports)
-            && given.input.fits(context, source, value.type, reports)
-            && (grant.mode.mutable() || settled(context, rows, id, reports));
+        const valid = grant.mode.mutable()
+            ? !is<Faulty>(value.meaning) && given.input.fits(context, source, value.type, reports)
+                && grant.direct(context, rows, value, source, reports)
+            : grant.accepts(context, rows, value, reports) && given.input.fits(context, source, value.type, reports)
+                && settled(context, rows, id, reports);
         const site = syntax.span(this.invocation.call);
         if (grant.mode.mutable()) {
             if (given.exclusive) context.flow.exclusive(rows, id, site, reports);

@@ -93,7 +93,8 @@ export class Execution {
     }
 
     // Gather the suspended calls only on failure. The machine stores a trail from the innermost operation out.
-    private trace(this: mut<Execution>, headers: Headers, from: uint32, trail: mut<Trail>, reports: mut<Reports>): boolean {
+    private trace(this: mut<Execution>, headers: Headers, from: uint32, child: uint32, trail: mut<Trail>, reports: mut<Reports>): boolean {
+        let waiting = child;
         for (let i = rowCount(this.work); i > from; i -= 1) {
             let parent = editRow(this.work, i - 1);
             const site = this.bindings.syntax().span(this.requests.site(this.bindings, parent.position));
@@ -103,9 +104,10 @@ export class Execution {
             const path = parent.machine.trail(id);
             for (let j: uint32 = 0; j < path.count(); j += 1) {
                 const origin = path.at(j);
-                if (j === 0 && this.requests.position(origin.node) !== null) continue;
+                if (j === 0 && waiting >= this.requests.count()) continue;
                 trail.add(origin);
             }
+            waiting = parent.position;
         }
         return true;
     }
@@ -116,10 +118,13 @@ export class Execution {
         const prior = this.active.insert(position, 0, rowCount(this.work));
         if (prior !== null) {
             const origin = this.requests.at(rowAt(this.work, 0).position);
-            const primary = this.bindings.syntax().span(this.bindings.nameNode(origin));
+            const application = this.requests.application(position);
+            const primary = application === null ? this.bindings.syntax().span(this.bindings.nameNode(origin)) : this.name(position);
             let trail = new Trail();
-            if (!this.trace(headers, prior, trail, reports)) return false;
+            if (!this.trace(headers, prior, position, trail, reports)) return false;
+            const before = reports.findingCount();
             reports.report(failure(this.bindings.syntax(), primary, trail, null));
+            if (application !== null) application.attach(before, reports);
             return false;
         }
         appendRow(this.work, new Running(position));
@@ -136,14 +141,35 @@ export class Execution {
     }
 
     private checked(headers: Headers, position: uint32, reports: mut<Reports>): boolean {
-        const results = new Results(this.requests, this.rows, this.results);
+        const results = new Results(this.requests, this.rows, this.results, 0);
         const bounds = new Bounds(this.bindings.syntax(), headers.types(), results);
         return this.requests.checked(position, bounds, reports);
     }
 
     bounds(headers: Headers, bodies: Bodies, reports: mut<Reports>): boolean {
-        const results = new Results(this.requests, this.rows, this.results);
-        return bodies.bounds(new Bounds(this.bindings.syntax(), headers.types(), results), reports);
+        const results = new Results(this.requests, this.rows, this.results, 0);
+        const syntax = this.bindings.syntax();
+        if (!bodies.bounds(new Bounds(syntax, headers.types(), results), reports)) return false;
+        for (let i = this.requests.count(); i < this.requests.end(); i += 1) {
+            const owner = this.requests.application(i);
+            if (owner === null || owner.first !== i) continue;
+            const applied = new Results(this.requests, this.rows, this.results, i + 1);
+            const bounds = new Bounds(syntax, headers.types(), applied);
+            const before = reports.findingCount();
+            if (bounds.check(bodies.source(owner.key.declaration).rows(), reports)) continue;
+            owner.attach(before, reports);
+            return false;
+        }
+        return true;
+    }
+
+    // A module that supplies a required generic operand is responsible for its own faults.
+    private boundary(position: uint32): uint32 {
+        if (this.requests.application(position) !== null) return rowCount(this.work);
+        for (let i = rowCount(this.work); i > 0; i -= 1) {
+            if (this.requests.application(rowAt(this.work, i - 1).position) !== null) return i;
+        }
+        return 0;
     }
 
     private stopped(this: mut<Execution>, headers: Headers, evaluations: Evaluations, done: Running,
@@ -151,20 +177,26 @@ export class Execution {
         const position = done.position;
         this.failed.insert(position, 0, 0);
         if (is<Escaped>(result) && !this.checked(headers, position, reports)) return false;
-        if (is<Escaped>(result) && rowCount(this.work) !== 0) {
-            const primary = this.name(rowAt(this.work, 0).position);
+        const application = this.requests.application(position);
+        const before = reports.findingCount();
+        const first = this.boundary(position);
+        if (is<Escaped>(result) && first < rowCount(this.work)) {
+            const primary = this.name(rowAt(this.work, first).position);
             let trail = new Trail();
             const here = done.machine.trail(result.trail);
             for (let i: uint32 = 0; i < here.count(); i += 1) trail.add(here.at(i));
-            if (!this.trace(headers, 0, trail, reports)) return false;
+            if (!this.trace(headers, first, position, trail, reports)) return false;
             reports.report(failure(this.bindings.syntax(), primary, trail, result));
         } else {
             const syntax = this.bindings.syntax();
-            const site = this.name(position);
+            const owner = this.requests.at(position);
+            const demanded = rowCount(this.work) !== 0 && headers.module(owner) !== null;
+            const site = demanded ? syntax.span(this.bindings.nameNode(owner)) : this.name(position);
             const blocked = is<Prohibited>(result) ? argumentFailure(this.requests, syntax, site, done.machine, result) : null;
             if (blocked === null) evaluations.failed(syntax, site, done.machine, result, reports);
             else reports.report(move(blocked));
         }
+        if (application !== null) application.attach(before, reports);
         return false;
     }
 
