@@ -271,6 +271,7 @@ Example of the intended style (lowering/coalesce.ts):
 - A refused expression gives one finding. The previous compiler could add another one for its type arguments, for example KIND03 at the `4` in `FixedArray<boolean, 4>` if `FixedArray` is not imported, or for the arguments of a call whose function is unknown.
 - After `x += f(x)` the place `x` has the type of the result, also if the assignment itself is refused. The previous compiler took it as unknown.
 - In the choice between candidates, a missing return in the body of an arrow does not count if the body asks for a `comptime` answer that is not known yet. Two candidates that both stay are CALL04. The previous compiler reported CALL03 for some of these.
+- Copying a number in an evaluation charges no bytes, because it allocates nothing. A loop that only computes numbers, such as `while (true) { n = 1 - n; }`, ends with the limit `evaluationSteps`. The previous compiler charged bytes for each value and could end it with `evaluationBytes`. ([Evaluation](lld/07-evaluation.md))
 - Any other difference in acceptance, code or position is a defect until it is listed here.
 
 ## 12. Order of work
