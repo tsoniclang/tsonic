@@ -2332,11 +2332,15 @@ loans/access:argument-conventions-survive-nested-generic-1
 loans/access:argument-conventions-survive-nested-generic-2
 loans/access:argument-conventions-survive-nested-generic-3
 loans/access:argument-conventions-survive-nested-generic-4
+loans/access:compound-element-write
+loans/access:compound-write-through-broken-loan
+loans/access:compound-write-with-call
 loans/access:destination-stability-protects-only-invalidating-1
 loans/access:destination-stability-protects-only-invalidating-2
 loans/access:destination-stability-protects-only-invalidating-3
 loans/access:destination-stability-protects-only-invalidating-4
 loans/access:destination-stability-protects-only-invalidating-5
+loans/access:element-written-through-broken-loan
 loans/access:lifetime-runs-through-all-arguments-1
 loans/access:lifetime-runs-through-all-arguments-10
 loans/access:lifetime-runs-through-all-arguments-11
@@ -2348,6 +2352,8 @@ loans/access:lifetime-runs-through-all-arguments-6
 loans/access:lifetime-runs-through-all-arguments-7
 loans/access:lifetime-runs-through-all-arguments-8
 loans/access:lifetime-runs-through-all-arguments-9
+loans/access:loan-broken-by-assigned-value
+loans/access:loan-broken-by-compound-value
 loans/access:only-resolved-outer-parameter-convention-1
 loans/access:only-resolved-outer-parameter-convention-2
 loans/access:only-resolved-outer-parameter-convention-3
@@ -2357,6 +2363,8 @@ loans/access:only-resolved-outer-parameter-convention-6
 loans/access:only-resolved-outer-parameter-convention-7
 loans/access:only-resolved-outer-parameter-convention-8
 loans/access:only-resolved-outer-parameter-convention-9
+loans/access:owned-field-replaced-through-broken-loan
+loans/access:read-in-value-through-broken-loan
 loans/access:receiver-access-precedes-positional-access-1
 loans/access:receiver-access-precedes-positional-access-2
 loans/access:receiver-access-precedes-positional-access-3
@@ -2364,6 +2372,7 @@ loans/access:receiver-access-precedes-positional-access-4
 loans/access:receiver-access-precedes-positional-access-5
 loans/access:receiver-and-argument-change
 loans/access:replacement-of-the-argument
+loans/access:replacement-through-broken-loan
 loans/access:update-through-a-constructor
 loans/access:writable-grant-never-widens-storage-1
 loans/access:writable-grant-never-widens-storage-10
@@ -2377,6 +2386,12 @@ loans/access:writable-grant-never-widens-storage-6
 loans/access:writable-grant-never-widens-storage-7
 loans/access:writable-grant-never-widens-storage-8
 loans/access:writable-grant-never-widens-storage-9
+loans/access:write-after-owner-ended
+loans/access:write-in-branch-through-broken-loan
+loans/access:write-through-broken-loan
+loans/access:write-through-broken-view
+loans/access:write-through-returned-loan
+loans/access:write-through-two-fields
 loans/exclusive-access:field-loan-overlaps-moving-whole-1
 loans/exclusive-access:field-loan-overlaps-moving-whole-2
 loans/exclusive-access:read-grants-reject-moved-owner-1

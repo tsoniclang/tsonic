@@ -703,6 +703,25 @@
           "calls": [{ "call": "f", "gives": 2 }]
         }
       ]
+    },
+    {
+      "rule": "a return whose value never exists needs no loan",
+      "cases": [
+        {
+          "name": "never-call-with-loan-result",
+          "source": [
+            "import { type int32, type borrow } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class A { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): never { throw new Error(\"no\"); }",
+            "function g(a: A): borrow<A, a> { if (a.n === 1) return no(a.n); return a; }",
+            "export function f(): int32 { return g(new A(4)).n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 4 }]
+        }
+      ]
     }
   ]
 }
