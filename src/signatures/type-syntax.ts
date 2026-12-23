@@ -9,11 +9,13 @@ import { sameTypeId, type TypeId, type TypeRow, mutablePassing, ownedPassing, re
     ParameterList, type TypeList } from "../types/type-rows.js";
 import { Id } from "../base/id.js";
 import { issueSUSPEND01 } from "../diagnostics/codes.js";
-import { kindAbsence, kindArray, kindBoolean, kindList, kindNever, kindSequence, kindString, kindTask, kindUInt32, kindVoid } from "../types/domains.js";
+import { kindAbsence, kindArray, kindAsyncSequence, kindBoolean, kindList, kindNever, kindSequence, kindString, kindTask, kindUInt32, kindVoid } from "../types/domains.js";
 import { conventionRoot, LoanPositions, CallableOrigins, resultBinding } from "./origins.js";
 import type { Bindings } from "../names/scopes.js";
 import type { StaticInput } from "../names/symbol.js";
 import { type DeclarationId } from "../names/declaration.js";
+import type { FunctionModifier } from "../syntax/modifier.js";
+import { suspensionOf } from "../syntax/production.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
@@ -145,24 +147,41 @@ export function callable(bindings: Bindings, site: CallableSite, types: mut<Type
     const binding = resultBinding(bindings, types, annotations.loans, origins, reports);
     if (binding === null) return null;
     if (output !== null && types.binding(binding).access.value() && !sized(types, result, reports, syntax.span(output))) return null;
-    const modifier = is<Routine>(data) ? data.modifiers.suspension : null;
-    if (modifier !== null && output !== null) {
-        const expected = !modifier.generator ? kindTask : kindSequence;
-        if (!types.kind(result).same(expected) || !binding.same(types.ownedBinding())) {
-            reports.report(Finding.plain(issueSUSPEND01, syntax.span(output), modifier.span));
-            return null;
-        }
-        if (modifier.generator) {
-            for (let slot: uint32 = 0; slot < inputs.count; slot += 1) {
-                const input = syntax.child(node, inputs.first + slot);
-                if (!annotations.access(syntax, input).owned()) {
-                    reports.report(Finding.plain(issueSUSPEND01, syntax.span(input), modifier.span));
-                    return null;
-                }
-            }
-        }
+    const type = types.callable(items, result, binding);
+    const modifier = suspensionOf(data);
+    if (modifier === null || output === null) return type;
+    if (!gives(types, type, modifier)) return refused(syntax, output, modifier, reports);
+    if (modifier.yields() && is<Routine>(data)) {
+        const wrong = lentInput(syntax, node, data, annotations);
+        if (wrong !== null) return refused(syntax, wrong, modifier, reports);
     }
-    return types.callable(items, result, binding);
+    return type;
+}
+
+// Whether the function gives what the marks before it ask for.
+export function gives(types: Types, type: TypeId, modifier: FunctionModifier): boolean {
+    const kind = types.kind(types.resultType(type));
+    const expected = !modifier.yields() ? kindTask : modifier.waits() ? kindAsyncSequence : kindSequence;
+    return kind.same(expected) && types.resultBindingId(type).same(types.ownedBinding());
+}
+
+function refused(syntax: Syntax, site: NodeId, modifier: FunctionModifier, reports: mut<Reports>): null {
+    reports.report(Finding.plain(issueSUSPEND01, syntax.span(site), modifier.star ?? modifier.word));
+    return null;
+}
+
+// The body of a generator runs after the call. So nothing that it uses can be lent.
+function lentInput(syntax: Syntax, node: NodeId, data: Routine, annotations: Annotations): NodeId | null {
+    const receiver = data.parameters.receiver;
+    if (data.modifiers.role.same(routineMethod) && !annotations.receiverAccess(syntax, node).owned()) {
+        return receiver === null ? data.name.of(node) : receiver.of(node);
+    }
+    const inputs = data.parameters.inputs;
+    for (let slot: uint32 = 0; slot < inputs.count; slot += 1) {
+        const input = syntax.child(node, inputs.first + slot);
+        if (!annotations.access(syntax, input).owned()) return input;
+    }
+    return null;
 }
 
 export class TypeReader {

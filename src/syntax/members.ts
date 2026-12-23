@@ -5,11 +5,11 @@ import { operatorBaseName, receiverNameRole, decoratorNameRole, modifierStatic, 
 import { RoutineRole, routineFunction, routineMethod, routineStaticMethod, routineRequirement,
     ordinaryParameter, receiverParameterRole } from "./declaration-roles.js";
 import { Prefix, plain, parameters, parameter, operatorKey, field, constructorMember, decorator } from "./declaration-data.js";
-import { type FunctionModifier } from "./modifier.js";
+import { FunctionModifier } from "./modifier.js";
 import { issueBIND01, issueSYN04 } from "../diagnostics/codes.js";
 import { chargeClass, chargeDecorator, chargeInterface, chargeParameter } from "../diagnostics/dimensions.js";
 import { tokenAt, tokenColon, tokenComma, tokenDot, tokenEnd, tokenLBrace, tokenLBracket, tokenLParen,
-    tokenLess, tokenOther, tokenRBrace, tokenRBracket, tokenRParen, tokenSemicolon } from "./terminals.js";
+    tokenLess, tokenOther, tokenRBrace, tokenRBracket, tokenRParen, tokenSemicolon, tokenStar, type Terminal } from "./terminals.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
@@ -17,17 +17,27 @@ import { type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core
 import { Children, type Completions } from "./events.js";
 import { binding, failure, unsupported, keyword, memberBinding, reserved, word } from "./grammar.js";
 import { readResult, readType, typeParameters } from "./types.js";
+import type { Production } from "../platform/vocabulary.js";
 import type { Scanner } from "./scan.js";
 import { readBlock } from "./statements.js";
 
+// Whether a member goes on with this after a modifier.
+function goesOn(terminal: Terminal): boolean {
+    return word(terminal) || terminal.same(tokenLBracket) || terminal.same(tokenStar);
+}
+
 function sameLineMember(scanner: mut<Scanner>): boolean {
     const next = scanner.followingWord();
-    return next !== null && !next.lineBefore && (word(next.terminal) || next.terminal.same(tokenLBracket));
+    return next !== null && !next.lineBefore && goesOn(next.terminal);
 }
 
 function staticMember(scanner: mut<Scanner>): boolean {
     const next = scanner.followingWord();
-    return next !== null && (word(next.terminal) || next.terminal.same(tokenLBracket));
+    return next !== null && goesOn(next.terminal);
+}
+
+function asyncMember(scanner: mut<Scanner>): boolean {
+    return keyword(scanner, "async") && sameLineMember(scanner);
 }
 
 export class Opening implements ImplicitlyCopyable {
@@ -214,20 +224,40 @@ export class Members {
         return this.next(reports);
     }
 
+    // Null if one of the marks cannot stand here.
+    private suspension(this: mut<Members>, fixed: Production | null, reports: mut<Reports>): FunctionModifier | null {
+        const other = fixed ?? (this.external ? "Class" : null);
+        if (other !== null) {
+            unsupported(this.scanner, reports, other);
+            return null;
+        }
+        const waits = asyncMember(this.scanner);
+        const mark = waits ? this.scanner.span() : null;
+        if (waits && !this.scanner.scan(reports)) return null;
+        const star = this.scanner.kind().same(tokenStar) ? this.scanner.span() : null;
+        if (star !== null && !this.scanner.scan(reports)) return null;
+        if (this.scanner.kind().same(tokenLBracket) || (word(this.scanner.kind()) && this.scanner.wordIs("constructor"))) {
+            unsupported(this.scanner, reports, "Class");
+            return null;
+        }
+        return new FunctionModifier(mark, star);
+    }
+
+    private decorated(this: mut<Members>, events: mut<Completions>, reports: mut<Reports>): boolean {
+        if (this.external) return unsupported(this.scanner, reports, "Class");
+        const name = this.decorator(events, reports);
+        if (name === null) return false;
+        if (!this.scanner.kind().same(tokenAt)) return true;
+        reports.report(Finding.plain(issueBIND01, this.scanner.span(), name));
+        return false;
+    }
+
     member(this: mut<Members>, events: mut<Completions>, reports: mut<Reports>): boolean {
         const start = this.scanner.start();
         const first = events.count();
         const roots = events.rootCount();
         const decorated = this.scanner.kind().same(tokenAt);
-        if (decorated && this.external) return unsupported(this.scanner, reports, "Class");
-        if (decorated) {
-            const name = this.decorator(events, reports);
-            if (name === null) return false;
-            if (this.scanner.kind().same(tokenAt)) {
-                reports.report(Finding.plain(issueBIND01, this.scanner.span(), name));
-                return false;
-            }
-        }
+        if (decorated && !this.decorated(events, reports)) return false;
         const restricted = keyword(this.scanner, "private") && sameLineMember(this.scanner);
         if (restricted || (keyword(this.scanner, "public") && sameLineMember(this.scanner))) {
             if (!reports.admitNodes(chargeClass, 1, this.scanner.span())) return false;
@@ -245,7 +275,17 @@ export class Members {
             if (!this.scanner.scan(reports)) return false;
         }
         const prefix = new Prefix(events.rootCount() - roots, decorated ? new Child(1) : null, restricted, frozen);
-        const mark = new Opening(start, first, prefix, false, null);
+        const marked = this.scanner.kind().same(tokenStar) || asyncMember(this.scanner);
+        const modifier = marked ? this.suspension(decorated ? "Decorator" : frozen ? "Class" : null, reports) : null;
+        if (marked && modifier === null) return false;
+        const mark = new Opening(start, first, prefix, false, modifier);
+        return this.named(mark, shared, events, reports);
+    }
+
+    // What stands behind the modifiers.
+    private named(this: mut<Members>, mark: Opening, shared: boolean, events: mut<Completions>, reports: mut<Reports>): boolean {
+        const frozen = mark.prefix.frozen;
+        const decorated = mark.prefix.decorator !== null;
         if (shared && this.scanner.kind().same(tokenLBracket)) {
             return this.operator(mark, events, reports);
         }
@@ -264,10 +304,11 @@ export class Members {
         }
         if (!frozen && (shared || this.scanner.kind().same(tokenLParen) || this.scanner.kind().same(tokenLess))) {
             if (!reports.admitNodes(chargeClass, 1, name)) return false;
-            if (this.external && restricted) return unsupported(this.scanner, reports, "Class");
+            if (this.external && mark.prefix.restricted) return unsupported(this.scanner, reports, "Class");
             if (!this.callable(shared ? routineStaticMethod : routineMethod, mark, name, events, reports)) return false;
             return this.next(reports);
         }
+        if (mark.suspension !== null) return failure(this.scanner, reports, "LParen", "Parameters");
         return this.field(mark, events, reports);
     }
 

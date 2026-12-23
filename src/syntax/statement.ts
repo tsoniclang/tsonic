@@ -51,11 +51,14 @@ export class ForEach implements ImplicitlyCopyable {
     readonly item: Child;
     readonly source: Child;
     readonly body: Child;
+    // Whether `await` stands after `for`.
+    readonly waits: boolean;
 
-    constructor(item: Child, source: Child, body: Child) {
+    constructor(item: Child, source: Child, body: Child, waits: boolean) {
         this.item = item;
         this.source = source;
         this.body = body;
+        this.waits = waits;
     }
 }
 

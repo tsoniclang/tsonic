@@ -19,7 +19,7 @@ The [high-level design](../HLD.md) says what the compiler consists of. These fil
 | | programs with their expected outcome, for every compiler | [12-cases.md](12-cases.md) | agreed |
 | | modules, files of a target, libraries, building | [13-modules.md](13-modules.md) | agreed; imports, collecting and the names of the language are built |
 | | what a target tells the checker about a library | [14-descriptions.md](14-descriptions.md) | agreed; functions and constants are built |
-| | loops over values, async methods and generators, the text of an error, unknown values | [15-iteration-and-async.md](15-iteration-and-async.md) | agreed; loops, `yield*`, the text of an error and generic code are built |
+| | loops over values, async methods and generators, the text of an error, unknown values | [15-iteration-and-async.md](15-iteration-and-async.md) | agreed; built, without `Indexed` and unknown values |
 | | our libraries, ambient modules | [16-our-libraries.md](16-our-libraries.md) | agreed, not built |
 | | arrays, lists and slices | [17-arrays.md](17-arrays.md) | agreed; built, without `split` |
 | | text, maps and sets | [18-text-and-maps.md](18-text-and-maps.md) | agreed; built |

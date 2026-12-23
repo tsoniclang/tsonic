@@ -29,6 +29,14 @@ export function stored(records: mut<Records>, body: Body, row: Call, operation: 
     if (definition !== null) records.blame(new Misuse(issueFINISH02, site, definition));
 }
 
+// Nobody can finish an item that is left behind when an asynchronous sequence is closed.
+export function delivered(records: mut<Records>, body: Body, item: SlotId, operation: OperationId): void {
+    const row = body.rows.slots.at(item);
+    const definition = row.content.owned() ? records.evidence.obliged(row.type) : null;
+    const site = records.span(operation);
+    if (definition !== null) records.blame(new Misuse(issueFINISH02, site, definition));
+}
+
 // Nobody can finish an element of a list. `type` is the type of the array or of the list that gets something.
 export function listed(records: mut<Records>, type: TypeId, operation: OperationId): void {
     if (records.evidence.element(type) === null) return;

@@ -3,6 +3,7 @@ import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
+import { ordinaryForm } from "../core/function.js";
 import type { Constant } from "../core/constant.js";
 import { ClosureKey, type InstanceId, InstanceKey } from "../core/key.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -12,6 +13,7 @@ import type { Headers } from "../signatures/completed.js";
 import { kindNever } from "../types/domains.js";
 import { type Effects, solve, Summaries } from "../verify/effects.js";
 import { scan } from "../verify/scan.js";
+import { formOf } from "./declarations.js";
 import type { Demand } from "./demand.js";
 import { BodyEvidence } from "./sites.js";
 
@@ -100,12 +102,14 @@ export class Pending {
         const demand: borrow<Demand> = facts.demand;
         let summaries = new Summaries(demand.count());
         for (let i: uint32 = 0; i < demand.count(); i += 1) {
-            const own = new BodyEvidence(constants, demand, facts.headers, new Id<InstanceKey>(i));
-            summaries.declare(!types.kind(demand.selected(i).header.bodyResult).same(kindNever), own.suspends());
+            const form = formOf(demand.bindings, demand.bindings.definition(demand.at(i)));
+            summaries.declare(!types.kind(demand.selected(i).header.bodyResult).same(kindNever), !form.same(ordinaryForm));
         }
         for (let i: uint32 = 0; i < demand.arrows.count(); i += 1) {
-            const type = demand.arrows.type(new Id<ClosureKey>(i));
-            summaries.declare(!types.kind(types.resultType(type)).same(kindNever), false);
+            const id = new Id<ClosureKey>(i);
+            const given = types.resultType(demand.arrows.type(id));
+            const waits = formOf(demand.bindings, demand.arrows.node(id)).waits;
+            summaries.declare(!types.kind(waits ? types.argument(given, 0) : given).same(kindNever), waits);
         }
         for (let i: uint32 = 0; i < demand.count(); i += 1) {
             const own: borrow<Arena<Constant>> = i < this.published ? constants : hidden;

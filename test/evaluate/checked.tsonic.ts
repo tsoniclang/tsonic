@@ -3,6 +3,7 @@ import { IdList } from "../../src/base/id-list.js";
 import type { Body } from "../../src/core/body.js";
 import type { Target } from "../../src/core/call.js";
 import { type Constant, type ConstantId, ScalarConstant } from "../../src/core/constant.js";
+import { type BodyForm, ordinaryForm } from "../../src/core/function.js";
 import type { BodyId, ExternalId, InstanceId, InstanceKey } from "../../src/core/key.js";
 import type { Field } from "../../src/core/layout.js";
 import type { OperationRow } from "../../src/core/operation.js";
@@ -54,7 +55,7 @@ class Answers implements Evidence {
     replaces(target: Target, input: uint32): boolean { return false; }
     // Nothing here waits, and no release can fail as far as these bodies are checked.
     keeps(target: Target, input: uint32): boolean { return false; }
-    suspends(): boolean { return false; }
+    form(): BodyForm { return ordinaryForm; }
     settles(type: TypeId): boolean { return true; }
     mayFail(external: ExternalId): boolean { return true; }
     independent(external: ExternalId): boolean { return true; }

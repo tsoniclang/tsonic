@@ -169,6 +169,40 @@ export function value(): int32 { const use: (n: int32) => int32 = named; return 
     assert.equal(api.consistent(program), true);
 });
 
+test("a body says whether it waits and whether it gives a sequence", () => {
+    const program = compile({ "entry.ts": `
+class Bag {
+    constructor() {}
+    async wait(): Task<int32> { return 1; }
+    *plain(this: owned<Bag>): Sequence<int32> { yield 1; }
+    async *both(this: owned<Bag>): AsyncSequence<int32> { yield 1; }
+}
+export async function run(): Task<int32> {
+    let sum = await new Bag().wait();
+    for (const n of new Bag().plain()) sum += n;
+    for await (const n of new Bag().both()) sum += n;
+    const next = (n: int32): int32 => n + 1;
+    const later = async (n: int32): Task<int32> => n;
+    return await later(next(sum));
+}
+` });
+    const count = api.instanceCount(program), forms = position => [api.waits(program, position), api.yields(program, position)];
+    const methods = Object.fromEntries(range(count).map(i => [api.instanceText(program, i), forms(i)]));
+    assert.deepEqual(methods, { run: [true, false], "Bag.constructor": [false, false], "Bag.wait": [true, false], "Bag.plain": [false, true], "Bag.both": [true, true] });
+    assert.deepEqual(range(api.bodyCount(program) - count).map(i => forms(count + i)), [[false, false], [true, false]]);
+});
+
+test("an asynchronous sequence releases an item that nobody took", () => {
+    const program = compile({ "entry.ts": `
+class Item { constructor() {} @drop close(this: mut<Item>): void {} }
+export async function* asynchronous(): AsyncSequence<Item> { yield new Item(); }
+export function* plain(): Sequence<Item> { yield new Item(); }
+` });
+    const texts = range(api.instanceCount(program)).map(i => api.instanceText(program, i)), close = texts.indexOf("Item.close");
+    const entries = [...api.programEntries(program)].map(row => row.name);
+    assert.deepEqual(["asynchronous", "plain"].map(name => api.reaches(api.reachOf(program, entries.indexOf(name)), close)), [true, false]);
+});
+
 test("the release of a value of an open type can fail only in the instances where it does", () => {
     // Whether a call in the function can fail.
     const functions = [["one", "items: mut<int32[]>", "clear", false], ["two", "items: mut<Task<void>[]>", "clear", true],

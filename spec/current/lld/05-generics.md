@@ -229,7 +229,7 @@ Collect the origin promises of the projected signature with its receiver at inpu
 - Exact, inclusion, tie, tradeoff, mixed kinds, static domain, moved constant, nested trials and delayed callable equations. Reverse declarations. Check CALL03, CALL04, CALL06, LOCAL01 and ARROW01.
 - Operator on either side, repeated dimensions, a shared candidate and a compound place evaluated once. Check BODY02 on the result.
 - Independent writes, refreshed facts, exiting paths, two dependent calls and a nonreturning choice. Assert all LOOP02 sites in order.
-- Repeated and recursive instances, distinct owners, an unused invalid template, an expanding family at the limit, collapsed arms, newly known INDEX01 and NUM04, CALL02 for a wrong length, ORIGIN02 and FINISH02.
+- Repeated and recursive instances, distinct owners, an unused invalid template, an expanding family at the limit, collapsed arms, newly known INDEX01, NUM04 and FIELD04 (an operation that the closed type does not have), CALL02 for a wrong length, ORIGIN02 and FINISH02.
 - The closed program, and emitted JavaScript for distinct specializations, a constrained call, an interface loan and an owned receiver: results, effects, hooks and order.
 
 ## 8. Requests and claims

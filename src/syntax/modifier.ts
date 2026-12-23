@@ -1,20 +1,18 @@
 import type { ImplicitlyCopyable } from "../platform/core.js";
 import type { Span } from "../source/span.js";
 
+// The places of `async` and of `*`. At least one of them is there.
 export class FunctionModifier implements ImplicitlyCopyable {
-    readonly generator: boolean;
-    readonly span: Span;
+    readonly word: Span | null;
+    readonly star: Span | null;
 
-    private constructor(generator: boolean, span: Span) {
-        this.generator = generator;
-        this.span = span;
+    constructor(word: Span | null, star: Span | null) {
+        this.word = word;
+        this.star = star;
     }
 
-    static asynchronous(span: Span): FunctionModifier {
-        return new FunctionModifier(false, span);
-    }
-
-    static starred(span: Span): FunctionModifier {
-        return new FunctionModifier(true, span);
-    }
+    // Whether the body can wait for a task.
+    waits(): boolean { return this.word !== null; }
+    // Whether the body gives a sequence.
+    yields(): boolean { return this.star !== null; }
 }

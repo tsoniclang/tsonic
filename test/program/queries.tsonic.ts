@@ -64,6 +64,8 @@ export function failing(program: Program, instance: uint32): boolean {
     return false;
 }
 
+export function waits(program: Program, body: uint32): boolean { return new BodyList(program).form(program, body).waits; }
+export function yields(program: Program, body: uint32): boolean { return new BodyList(program).form(program, body).yields; }
 export function bodyCount(program: Program): uint32 { return new BodyList(program).count; }
 
 // Whether the order, the tree of blocks and the operations of each body agree.

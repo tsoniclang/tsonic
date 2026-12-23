@@ -126,7 +126,7 @@ export function wait(writer: mut<Writer>, result: uint32, task: uint32): uint32 
 
 // Its block has nothing to do.
 export function advance(writer: mut<Writer>, result: uint32, sequence: uint32): uint32 {
-    return add(writer, new Advance(slotAt(result), slotAt(sequence), new Block(0, 0)), false);
+    return add(writer, new Advance(slotAt(result), slotAt(sequence), new Block(0, 0), false), false);
 }
 
 export function pin(writer: mut<Writer>, result: uint32, held: uint32): uint32 {

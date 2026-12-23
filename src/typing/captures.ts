@@ -14,10 +14,10 @@ import type { Node, NodeId } from "../syntax/node.js";
 import type { Id } from "../base/id.js";
 import { mutablePassing, ownedPassing, PassingMode, readPassing, type TypeId } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
-import { signature } from "./arrows.js";
+import { signature, bodyResult } from "./arrows.js";
 import { Attempt } from "./attempt.js";
 import { emptied, startReader } from "./callables.js";
-import { BodyResult, type TypedBody, type TypedRows } from "./body.js";
+import { type TypedBody, type TypedRows } from "./body.js";
 import { type Bodies, Context, type Expectation, Unit } from "./context.js";
 import { openArrow } from "./enclosing.js";
 import { CapturedPlace, Element, type ExpressionId, Payload, Projection, Read, Transfer, type TypedExpression, View } from "./expressions.js";
@@ -257,17 +257,16 @@ export class ArrowSite implements ImplicitlyCopyable {
     }
 
     private body(context: mut<Context>, rows: TypedRows, type: TypeId, tried: boolean, reports: mut<Reports>): TypedBody | null {
-        const result = context.headers.types().resultType(type);
-        const access = new PassingMode(context.headers.types().resultBinding(type).access);
+        const output = bodyResult(context, this.arrow, type);
         let readers = new IdList<Local>();
         let inputs = openArrow(context, rows, this.arrow, type, readers);
         const bodies: borrow<Bodies> = context.bodies;
-        const unit = new Unit(context.declaration, this.arrow, result);
+        const unit = new Unit(context.declaration, this.arrow, output.type);
         let inner = new Context(context.bindings, context.headers, bodies, context.trials, unit);
         inner.tried = tried || context.tried;
         inner.asked = context.asked;
         for (let i: uint32 = 0; i < readers.count(); i += 1) startReader(inner, inputs, readers.at(i));
-        return bodies.arrow(inner, move(inputs), new BodyResult(result, access, false), reports);
+        return bodies.arrow(inner, move(inputs), output, reports);
     }
 
     // Whether the types in the body fit this signature. The outer body stays as it is.

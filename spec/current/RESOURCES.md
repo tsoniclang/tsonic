@@ -340,15 +340,27 @@ lock) cannot be relocated just because T is transferable. Keep stable native
 storage or reject that representation. No implicit spawn syntax, scheduler,
 thread service or device memory model follows from these capabilities.
 
-`async function` returns library `Task<T>`. A `function*` produces
-`Sequence<T>`. Only ordinary owned results/items; no yielded loans.
+A function, method or arrow with `async` returns library `Task<T>`. A function or
+method with `*` produces `Sequence<T>`, and one with both `AsyncSequence<T>`. An arrow
+cannot be a generator, and a constructor, a `@drop` and a `@finish` method cannot be
+asynchronous. Only ordinary owned results/items; no yielded loans.
+
+What an arrow has captured belongs to the arrow and not to the task. A capture and a
+borrowed receiver or input can be used up to the first suspension (`SUSPEND03`). Each call
+of the arrow leaves its captures whole, so several of its tasks can run at the same time.
+
+An `AsyncSequence` is asked for one item at a time and prepares none early. While it
+waits it holds a task, and after a `yield` it holds an item until somebody takes it.
+Closing ends the waiting, or releases the item, and then runs the cleanup of the body. A result
+that arrives later is ignored. Nobody could finish an item that is left behind, so an item
+that has to be finished is refused (`FINISH02`).
 Await a task for its completion result or error; yield transfers an item
 and resumes at the following continuation. Starting an async body executes
 to its first suspension or terminal exit; a generator body begins at first
 advance. Check deferred bodies even if not advanced. Distinguish entry
 preparation failure from failure delivered through a task or a later advance.
 A deferred invocation cannot borrow a caller stack frame up to first entry:
-generator inputs must be owned and independently storable. A task may use
+the inputs and the receiver of a generator must be owned and independently storable. A task may use
 synchronous borrowed inputs only in its nonsuspending prefix.
 
 ```ts

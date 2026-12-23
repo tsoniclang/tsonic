@@ -89,5 +89,6 @@ yield 2;
 
 - Nothing borrowed and no lock can be used after a `yield` if it was made before.
 - `yield` has no result. The reader cannot send values in.
-- Methods and arrow functions cannot be sequences.
+- A method can be a sequence if it owns its object: `*items(this: owned<Bag>): Sequence<int32>`. An arrow function cannot.
+- A function that waits between its values is an [async function](async.md#values-that-arrive-one-after-another).
 - A value that [must be finished](finish.md) cannot be alive at a `yield`.

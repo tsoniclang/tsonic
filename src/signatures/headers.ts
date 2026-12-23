@@ -18,6 +18,7 @@ import { declareLayouts } from "./origin-paths.js";
 import { typeOrder } from "../names/type-order.js";
 import type { Bindings } from "../names/scopes.js";
 import type { StaticInput } from "../names/symbol.js";
+import { suspensionOf } from "../syntax/production.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
@@ -361,10 +362,9 @@ export class HeaderTasks {
 
     private signatureResult(syntax: Syntax, id: DeclarationId, signature: TypeId): TypeId | null {
         const result = this.table.resultType(signature);
-        const data = syntax.production(syntax.definition(id.position));
-        const modifier = is<Routine>(data) ? data.modifiers.suspension : null;
+        const modifier = suspensionOf(syntax.production(syntax.definition(id.position)));
         if (modifier === null) return result;
-        return modifier.generator ? null : this.table.argument(result, 0);
+        return modifier.yields() ? null : this.table.argument(result, 0);
     }
 
     private bodyResult(this: mut<HeaderTasks>, syntax: Syntax, id: DeclarationId, signature: TypeId): TypeId {

@@ -96,9 +96,89 @@ await wait();
 
 Objects that the function owns stay alive while it waits. They are cleaned up when it ends, or when the task is dropped. A `@drop` method cannot use `await`. A value that [must be finished](finish.md) cannot be alive during an `await`, because the task could be dropped there.
 
+## Methods and arrow functions
+
+A method, a static function and an arrow function can be `async` too.
+
+```ts run finished(example) = 9
+async function wait(): Task<void> {}
+
+class Counter {
+    n: int32;
+    constructor() { this.n = 1; }
+
+    async next(this: mut<Counter>, step: int32): Task<int32> {
+        this.n += step;
+        const now = this.n;
+        await wait();
+        return now;
+    }
+}
+
+export async function example(): Task<int32> {
+    let counter = new Counter();
+    const first = await counter.next(2);
+    const double = async (n: int32): Task<int32> => {
+        const result = n * 2;
+        await wait();
+        return result;
+    };
+    const task = double(first);
+    return await move(task) + first;
+}
+```
+
+The object of a method is borrowed like any parameter, so `this` ends at the first `await`. A method with `this: owned<Counter>` keeps it.
+
+What an arrow function has captured belongs to the function and not to the task. It can be used only before the first `await`, also if the function owns it. Two tasks of one function can then run at the same time.
+
+```ts fails SUSPEND03
+async function wait(): Task<void> {}
+
+export async function example(): Task<int32> {
+    const n: int32 = 4;
+    const f = move(async (): Task<int32> => {
+        await wait();
+        return n;
+    });
+    return await f();
+}
+```
+
+```errors
+return n;
+       ^ SUSPEND03 A live loan or guard cannot cross this suspension point.
+```
+
+With `const own = n;` before the `await` and `return own;` it is correct.
+
+## Values that arrive one after another
+
+A function with `async` and `*` can wait between the values that it produces. Its result is an `AsyncSequence`, and `for await` reads it.
+
+```ts run finished(example) = 6
+async function load(n: int32): Task<int32> { return n; }
+
+async function* rows(count: owned<int32>): AsyncSequence<int32> {
+    for (let i: int32 = 1; i <= count; i += 1) yield await load(i);
+}
+
+export async function example(): Task<int32> {
+    let sum: int32 = 0;
+    for await (const row of rows(3)) sum += row;
+    return sum;
+}
+```
+
+- The function runs only while somebody waits for the next value. No value is prepared early.
+- Each round of the loop waits. So nothing borrowed can be used after it, as after an `await`.
+- After a `break`, a `return` or a `throw` in the loop, the sequence is closed and its cleanup runs.
+- `yield*` in such a function takes a `Sequence` or an `AsyncSequence`.
+- `for await` does not take a plain [sequence](sequences.md) or a list. `for` is enough for them.
+
 ## Restrictions
 
-- Only functions of a module can be `async`, not methods or arrow functions.
-- `await` works only in an `async` function.
-- There are no async generators and there is no `for await`.
+- `await` and `for await` work only in an `async` function.
+- Constructors and the methods with `@drop` and `@finish` cannot be `async`.
+- A value that must be finished cannot be yielded by an `async` function, because nobody may take it.
 - There is no built-in way to wait for several tasks at once, and no timer. These come from the [platform](external.md).
