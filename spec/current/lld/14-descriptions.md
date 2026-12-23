@@ -37,7 +37,7 @@ A program uses a library of a platform that has no Tsonic source. The target rea
 - A **subject** is the part of a declaration that a fact is about: the whole, the receiver, an input, a type parameter, the result. Two `mut` inputs have two rows.
 - The text of a module is the list of its declarations. The compiler puts it together and so knows the place of each id. It needs no second parser.
 - A row that is double, that names an unknown id, or that contradicts another row is IN10.
-- A **link** is for the backend: the exact native function, how it is called (function, method, constructor, reading, writing), the native type of each input and of the result, how each is converted, and how an error arrives. The compiler passes it on.
+- A **link** is for the backend: the exact native function, how it is called (function, method, constructor, reading, writing), the native type of each input and of the result, how each is converted, and how an error arrives. The compiler does not get it. `Program` has the id of the operation, and the backend finds the link by it ([interface](11-interface.md)).
 
 **Identity of a library** is the installed instance and not its name. If `a` uses `p` 1 and `b` uses `p` 2, these are two libraries with different types. The output has to load the right one for each. A target that cannot guarantee this for its output refuses the program.
 
@@ -279,7 +279,7 @@ The facts are shortened to what is special.
 2. The text goes through the same parser, names and signatures as a file. A finding in it is IN10 with the native name and the rule.
 3. `signatures/external` matches facts with declarations, adds the careful values, refuses a contradiction or a missing statement, and makes one contract for each operation.
 4. The use of something left out is LINK10 at the use, with the reason. An overload that is left out keeps the number of its inputs and what is known of their types. If it could fit a call, the call is refused. So no other overload is chosen silently in its place.
-5. `Program` has for each use: id, link, contract, and the closed receiver, type and static arguments. The backend calls exactly the linked function. If the platform compiler selects overloads again, as for Mojo and Rust, the output has to be written so that only the linked one fits. Otherwise the target refuses.
+5. `Program` has for each use: id, contract, and the closed receiver, type and static arguments. The backend calls exactly the linked function. If the platform compiler selects overloads again, as for Mojo and Rust, the output has to be written so that only the linked one fits. Otherwise the target refuses.
 
 **Loading.** The rule that a described library does nothing that can be noticed when it is loaded is in BOUNDARIES. A `.d.ts` file does not say this. See section 12.
 
