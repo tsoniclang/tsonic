@@ -37,7 +37,7 @@ import { Pattern } from "./patterns.js";
 import { shapeNumber } from "./offers.js";
 import { creates, namedOffer, type ResourceMember, ResourceUse } from "./resources.js";
 import { type Receiver, requiredHeader } from "./interfaces.js";
-import { Callee, constructed, PartialCall } from "./callee.js";
+import { Callee, constructed, PartialCall, WrittenArguments } from "./callee.js";
 import { declaredOwner, type Selected } from "./targets.js";
 import { Grant, Explicit } from "./transfers.js";
 import { numberNamed, Wrapping } from "./unknowns.js";
@@ -251,11 +251,12 @@ export class Invocation implements ImplicitlyCopyable {
         const inputs = parameters(syntax, definition);
         const count: uint32 = inputs === null ? 0 : inputs.count;
         if (!this.runtimeArity(syntax, context.bindings.nameNode(id), count, reports)) return null;
+        const supplied = this.supplied === null ? null : this.supplied.of(this.call);
+        if (supplied !== null && !new WrittenArguments(id, supplied, 0).admitted(context, reports)) return null;
         if (typeParameterCount(syntax, definition) !== 0) {
             context.trials.need(this.call, id, reports);
             return null;
         }
-        if (!this.noTypeArguments(syntax, context.bindings.nameNode(id), reports)) return null;
         const owner = receiver === null ? null : receiver.type;
         const site = syntax.span(this.call);
         const projection = new Application(id, owner).bind(context.headers, new IdList<TypeRow>(), site, reports);

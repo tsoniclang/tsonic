@@ -360,6 +360,12 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         return is<Id<Slot>>(root) && isResult(this.body.rows.slots.at(root));
     }
 
+    // Whether the value of the slot can be the result. One of another type waits for a finalizer that replaces it.
+    private leaves(slot: Slot): boolean {
+        const result = this.body.result;
+        return isResult(slot) && result !== null && result.type.same(slot.type);
+    }
+
     // A write into a filled loan goes through the loan, so this one installs the first loan.
     private fresh(this: mut<Loans>, held: Lending, reach: Reach): void {
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
@@ -384,7 +390,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             const end = rowAt(reach.ends, position);
             const root = this.ledger.rootOf(end.region);
-            const returned = reach.direct() && isResult(this.body.rows.slots.at(root));
+            const returned = reach.direct() && this.leaves(this.body.rows.slots.at(root));
             if (returned) this.origins.prepare(this.ledger, root);
             const cells = this.ledger.storage.all(end.region, reach.type, reach.content.owned());
             for (let next: uint32 = 0; next < rowCount(this.moved); next += 1) {

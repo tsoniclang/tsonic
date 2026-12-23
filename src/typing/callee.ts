@@ -64,7 +64,7 @@ export class Argument implements ImplicitlyCopyable {
 }
 
 // A class head starts with its name. A call's type argument list starts with the first argument.
-class WrittenArguments implements ImplicitlyCopyable {
+export class WrittenArguments implements ImplicitlyCopyable {
     private readonly declaration: DeclarationId;
     private readonly supplied: NodeId;
     private readonly first: uint32;
@@ -75,6 +75,17 @@ class WrittenArguments implements ImplicitlyCopyable {
         this.first = first;
     }
 
+    // Whether the declaration has a parameter for each argument. A call can leave out the last ones.
+    admitted(context: Context, reports: mut<Reports>): boolean {
+        const syntax = context.bindings.syntax();
+        const expected = typeParameterCount(syntax, context.bindings.definition(this.declaration));
+        const count = syntax.childCount(this.supplied) - this.first;
+        if (count === expected || (this.first === 0 && count < expected)) return true;
+        const declared = syntax.span(context.bindings.nameNode(this.declaration));
+        reports.report(Finding.difference(issueSIG03, syntax.span(this.supplied), declared, expected, count));
+        return false;
+    }
+
     private argument(context: mut<Context>, index: uint32, site: NodeId, binder: NodeId, reports: mut<Reports>): TypeId | null {
         const domain = context.headers.types().bounds.binderDomain(this.declaration, index);
         const actual = writtenType(context, site, binder, domain, reports);
@@ -83,15 +94,10 @@ class WrittenArguments implements ImplicitlyCopyable {
     }
 
     read(context: mut<Context>, reports: mut<Reports>): IdList<TypeRow> | null {
+        if (!this.admitted(context, reports)) return null;
         const syntax = context.bindings.syntax();
         const parameters = typeParameters(syntax, context.bindings.definition(this.declaration));
-        const expected: uint32 = parameters === null ? 0 : syntax.childCount(parameters);
         const count = syntax.childCount(this.supplied) - this.first;
-        if (count > expected || (this.first !== 0 && count !== expected)) {
-            const declared = syntax.span(context.bindings.nameNode(this.declaration));
-            reports.report(Finding.difference(issueSIG03, syntax.span(this.supplied), declared, expected, count));
-            return null;
-        }
         let actuals = new IdList<TypeRow>();
         if (parameters !== null) {
             for (let slot: uint32 = 0; slot < count; slot += 1) {

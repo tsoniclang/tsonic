@@ -18,8 +18,9 @@ import { appendRow, createList, exchangeRow, type List, popRow, rowAt, rowCount 
 import type { NodeId } from "../syntax/node.js";
 import { BodyResult, type TypedBody, type TypedRows } from "../typing/body.js";
 import { ArrowValue, type ExpressionId, type TypedExpression } from "../typing/expressions.js";
-import { Branch, Break, Combine, Continue, Declaration, Evaluation, type Handler, Iteration, Loop, Protect, Relaying, Return, Sequence,
-    type StatementId, Store, Throw, Extend, Update, Yielding } from "../typing/statements.js";
+import { Branch, Break, Combine, Continue, Declaration, Evaluation, Expecting, type Handler, Iteration, Loop, Protect, Relaying, Return, Sequence,
+    type StatementId, Store, Throw, Extend, Unpacking, UnpackingList, Update, Yielding } from "../typing/statements.js";
+import { expect, unpack } from "./patterns.js";
 import { Arrows, enclosed } from "./closures.js";
 import { begin } from "./construction.js";
 import { assign } from "./assignment.js";
@@ -234,7 +235,13 @@ function statement(frame: mut<Frame>, rows: TypedRows, id: StatementId): void {
     const row = rows.statements.at(id);
     if (!frame.admit(row.node)) return;
     const action = row.action;
-    if (is<Sequence>(action)) {
+    if (is<Sequence>(action) && action.open) {
+        frame.beginPattern();
+        sequence(frame, rows, action);
+        if (!frame.stopped()) frame.endPattern(new Origin(row.node, roleWritten));
+    } else if (is<Unpacking | UnpackingList>(action)) unpack(frame, rows, row.node, action);
+    else if (is<Expecting>(action)) expect(frame, row.node, action);
+    else if (is<Sequence>(action)) {
         const scope = frame.builder.scope();
         const loop = frame.loop();
         frame.begin(scope, loop);

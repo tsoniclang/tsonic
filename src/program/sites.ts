@@ -192,7 +192,8 @@ export class BodyEvidence implements Evidence {
             return is<Assignment>(this.syntax().production(written)) ? written : origin.node;
         }
         const call = this.syntax().production(origin.node);
-        if (!is<Call>(call)) throw new Error("Missing explicit transfer");
+        // A pattern gives its parts to the names without a call of `move`.
+        if (!is<Call>(call)) return origin.node;
         return ungroup(this.syntax(), this.syntax().child(origin.node, call.inputs.first));
     }
 

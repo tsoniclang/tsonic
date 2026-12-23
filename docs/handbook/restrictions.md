@@ -46,7 +46,7 @@ These depend on the object model of JavaScript, where anything can change while 
 | --- | --- |
 | `do` | `while` |
 | `switch` over numbers and texts | `if` |
-| Destructuring, spread and rest | Name the fields one by one |
+| Spread, and patterns in parameters, loops and assignments | Name the fields one by one, or use a pattern in a `const` |
 | `++` and `--` | `i += 1` |
 | Exponent `**`, unsigned shift `>>>`, `??=`, `&&=`, `\|\|=` | Write the operation in full |
 | Regular expressions | Functions of the platform |

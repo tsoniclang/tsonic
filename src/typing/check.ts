@@ -42,7 +42,7 @@ import { Cases } from "./switches.js";
 import { holds, leaves } from "./releases.js";
 import { elementType, refuse, suspension, YieldSite } from "./suspension.js";
 import { type Action, asks, type Combine, Branch, Evaluation, Handler, installed, Iteration, Loop, Protect, type Relaying, Return,
-    type Sequence, type StatementId, type Store, type Throw, type TypedStatement, type Extend, type Update, type Yielding } from "./statements.js";
+    Sequence, type StatementId, type Store, type Throw, type TypedStatement, type Extend, type Update, type Yielding } from "./statements.js";
 
 class Checker {
     rows: TypedRows;
@@ -403,6 +403,10 @@ class Checker {
         const row: TypedStatement = this.rows.statements.at(id);
         const action = row.action;
         const root = installed(action);
+        if (is<Sequence>(action) && holds(context, this.rows, action)) {
+            this.rows.hold(id);
+            context.exits.hold();
+        }
         if (root === null) return;
         const taken = is<Evaluation>(action) ? null : root;
         const temporary = leaves(context, this.rows, first, taken);
