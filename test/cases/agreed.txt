@@ -3077,6 +3077,7 @@ modules/applied-externals:a-result-that-can-come
 modules/applied-externals:a-result-that-never-comes
 modules/applied-externals:a-value-through-an-arrow
 modules/applied-externals:an-inferred-application
+modules/applied-externals:an-input-for-change-gives-a-loan-for-change
 modules/applied-externals:an-input-for-reading-gives-a-loan-for-reading
 modules/applied-externals:an-input-for-reading-gives-no-loan-for-change
 modules/applied-externals:an-owned-input-without-a-loan
@@ -3121,6 +3122,7 @@ modules/applied-externals:the-other-application-is-fine
 modules/applied-externals:the-other-part-has-none
 modules/applied-externals:the-result-keeps-the-loan
 modules/applied-externals:two-applications
+modules/applied-externals:written-out-a-loan-for-reading-becomes-none-for-change
 modules/block-scopes:branches-close-before-their-enclosing
 modules/block-scopes:later-enclosing-declaration-not-duplicate-1
 modules/block-scopes:later-enclosing-declaration-not-duplicate-2

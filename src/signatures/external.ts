@@ -261,7 +261,7 @@ function receiverRule(head: ExternalHead, types: Types, item: Item, fails: boole
 }
 
 // Null if the declaration has no statements, or if they do not fit. The finding says where.
-export function contractOf(bindings: Bindings, head: ExternalHead, types: Types, reports: mut<Reports>): ExternalRules | null {
+function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports: mut<Reports>): ExternalRules | null {
     const syntax = bindings.syntax();
     const node = head.node;
     const signature = head.signature;
@@ -316,13 +316,19 @@ export function contractOf(bindings: Bindings, head: ExternalHead, types: Types,
         appendRow(rules, rule(types, input, move(stated)));
     }
     if (!valid) return null;
-    const supplied = new Supply(signature, head.receiver, site).complete(types, reports);
-    if (supplied === null) return null;
-    if (!supplied) {
-        reports.report(Finding.plain(issueEXTERNAL02, site, null));
-        return null;
-    }
     const condition = requires.condition;
     const effects = new OperationRule(whole.fails, ends, independent, is<Residual>(condition) ? condition.text : null, unsupported);
     return new ExternalRules(item.id, item.place.start !== null, effects, move(receiver), move(rules));
+}
+
+// The contract of a declaration, or null with a finding.
+export function contractOf(bindings: Bindings, head: ExternalHead, types: Types, reports: mut<Reports>): ExternalRules | null {
+    const rules = statedOf(bindings, head, types, reports);
+    if (rules === null) return null;
+    const site = bindings.syntax().span(head.node);
+    const supplied = new Supply(head.signature, head.receiver, site).complete(types, reports);
+    if (supplied === null) return null;
+    if (supplied) return move(rules);
+    reports.report(Finding.plain(issueEXTERNAL02, site, null));
+    return null;
 }

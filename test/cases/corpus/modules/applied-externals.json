@@ -403,7 +403,7 @@
         {
           "name": "an-input-for-change-gives-a-loan-for-change",
           "modules": [
-            {"instance": "app", "module": "entry.ts", "text": ["import { hold } from \"./native.ts\";", "class Edit { v: mut<int32, v>; constructor(v: mut<int32>) { this.v = v; } }", "export function run(): int32 { let x: int32 = 1; { const e = hold<Edit>(x); e.v = 2; } return x; }"]},
+            {"instance": "app", "module": "entry.ts", "text": ["import { hold } from \"./native.ts\";", "class Edit { v: mut<int32, v>; constructor(v: mut<int32>) { this.v = v; } }", "export function run(): int32 { let x: int32 = 1; { let e = hold<Edit>(x); e.v = 2; } return x; }"]},
             {"instance": "app", "module": "native.ts", "text": "export declare function hold<T>(x: mut<int32>): T;", "named": [{"id": "hold", "name": "hold", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "result"}]}}]}
           ],
           "roots": [["app", "entry.ts"]],
@@ -476,6 +476,18 @@
           "library": true,
           "refused": [
             {"code": "LINK10", "at": "pair<int32, View>(1)", "start": 178, "end": 198}
+          ]
+        },
+        {
+          "name": "written-out-a-loan-for-reading-becomes-none-for-change",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { turn } from \"./native.ts\";", "export function run(): void { }"]},
+            {"instance": "app", "module": "native.ts", "text": "export class See { v: borrow<int32, v>; constructor(v: int32) { this.v = v; } }\nexport class Edit { v: mut<int32, v>; constructor(v: mut<int32>) { this.v = v; } }\nexport declare function turn(x: owned<See>): Edit;", "named": [{"id": "turn", "name": "turn", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"keeps": false, "escapes": "result"}]}}]}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [
+            {"code": "EXTERNAL02", "module": ["app", "native.ts"], "at": "export declare function turn(x: owned<Se…", "start": 163, "end": 213}
           ]
         }
       ]
