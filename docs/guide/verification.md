@@ -11,7 +11,7 @@ This page lists the checks and what each of them can show. The [design of the ca
 | Folder | What it checks |
 | --- | --- |
 | `test/architecture` | which folder may import which, the length and the inputs of functions, the forms of code that the design rules out, names that nothing uses, and that every file of the design exists |
-| `test/cases` | the case corpus: programs with the outcome that the language requires. A name in `agreed.txt` may not disagree again. |
+| `test/cases` | the case corpus: programs with the outcome that the language requires. Every case has to agree with the compiler. |
 | `test/binding`, `test/check`, `test/model`, `test/platform`, `test/signatures`, `test/syntax`, `test/types` | the stages up to the types of declarations, called directly |
 | `test/program` | lowering and the driver: the operations of a body in order, instances, constants, limits |
 | `test/verify` | the ownership rules on random bodies, compared with a small reference model in the test |
