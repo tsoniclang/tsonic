@@ -30,6 +30,7 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/inputs | the slots that an operation reads, in order, and the slots that `Unpack`, `UnpackList` and `Split` fill | what the blocks inside it read |
 | core/walk | execution order, the blocks of an operation, and whether a body can wait in it | |
 | core/edge | `Edge { operation, way }` | |
+| core/ways | `Ways`: how control can leave each operation of a template for some type | finding it |
 | core/release | `Release`, `ReleaseStep`, `ReleaseList`, `ScopeExit`, `Flag` | computing them |
 | core/verified | `Facts`, and `Verified`: a body with the facts of section 6 | computing them |
 | core/signature | `CallSignature`, `Input`, `Definition` | |
@@ -205,7 +206,7 @@ A full expression that owns temporaries has a `Scope` of its own.
 
 `ReleaseStep` is a `Release`, or `Either(flag, first, second)` if two paths acquired owners in a different order. The edges of the flag tell the two apart.
 
-`ScopeExit { scope, edge, releases, spills }`. There is one for each scope and each edge that goes out of it. An operation that can fail before `tx` is acquired and one that can fail after it have different exits. `releases` is a list of releases. `spills` is true if one of them can end with an error while none is on its way, and in a template also if only the closed types can say it. `OperationFacts` says the same of what an operation itself releases: the previous value of a `Write`, or elements of a list.
+`ScopeExit { scope, edge, releases }`. There is one for each scope and each edge that goes out of it. An operation that can fail before `tx` is acquired and one that can fail after it have different exits. `releases` is a list of releases.
 
 **Lists.** `ReleaseList { step, rest }` is a row of `Facts.lists`: the first release and the list after it. A list is the id of such a row, and null is the empty list. The order is the order in which the releases run. Equal lists have one id, so a target can compare them by identity and print one cleanup for many edges. Lists with the same end share it. The exits of a scope, both sides of an `Either` and the previous value of a `Write` are such lists.
 

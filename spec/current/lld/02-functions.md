@@ -47,9 +47,10 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | lowering/iteration | The source, the count, the index and the item of a [loop over values](15-iteration-and-async.md#how-the-frontend-does-it), and `yield*` | Whether the source can be used |
 | lowering/lower | Typed body traversal, scopes, returns and body construction | Syntax |
 | verify/evidence | `Evidence`: what verify asks about the source and about constants | Reports |
-| verify/effects | The summary for each instance, and how a failure gets from callee to caller | Target code |
+| verify/effects | The summary for each instance, and how a failure, or in a template the doubt about one, gets from callee to caller | Target code |
 | verify/outcome | Whether one operation can fail and whether it can complete, given the effects | Reachability |
-| verify/scan | Notes the own failures and the calls of one body | Propagation |
+| verify/scan | Notes the own failures and the calls of one body, and in a template what it can release | Propagation |
+| verify/ways | [How control can leave](05-generics.md#what-an-instance-takes-from-its-template) each operation of a template for some type | Which type an instance has |
 | verify/rule | What a rule does when an operation takes its inputs, gives its result, or control leaves a scope | Order of operations |
 | verify/forward | One walk along control: joins, rounds of loops, ends of scopes, and [protected regions](08-failure.md#6-the-walk-through-a-protected-region) | Decisions of a rule |
 | verify/verify | Run the walk, complete the facts and make the `Verified` | Publishing a program |
