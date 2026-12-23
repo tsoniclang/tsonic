@@ -32,7 +32,7 @@ function declared(types: mut<Types>, number: uint32): TypeId {
 function layout(rows: mut<ProgramRows>, type: TypeId, item: TypeId, mode: PassingMode): void {
     const origin = new Origin(new Id<Node>(0), roleWritten);
     let fields = new IdList<Field>();
-    fields.append(rows.fields.add(new Field(origin, "stored", item, mode)));
+    fields.append(rows.fields.add(new Field(origin, "stored", item, mode, false)));
     const selection = rows.pool.run(fields);
     rows.addClass(new ClassLayout(origin, type, "Sample", false, selection));
 }

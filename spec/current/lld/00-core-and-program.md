@@ -264,7 +264,7 @@ Read only. All lists have a stable order that depends only on the sources. The n
 | --- | --- |
 | `modules()` | key, path for display |
 | `types()` | The type store of part 1, including [closed value properties](01-source-to-signatures.md#6-types). Types of closed bodies contain no variables. |
-| `class(type)` | `ClassLayout { fields, reference, name }`; a field has name, type and content |
+| `class(type)` | `ClassLayout { fields, reference, name }`; a field has name, type and content, and `frozen` says whether it is declared `readonly`. A target needs that to know what code outside the program may change |
 | `cleanup(type)` | `Cleanup { hook or null, parts }` in release order, or null if a release is plain. A part is a step and its type; an array has one part for all elements, last first. A type that contains a function or an interface value has a row, even if no closure and no class behind the interface owns anything. A target may leave such a release out. |
 | `constants()`, `constant(id)` | module, name, type and value of a module constant |
 | `value(id)` | scalar with domain and bits, text, absence, aggregate with components, filled array, or `CallableValue` |

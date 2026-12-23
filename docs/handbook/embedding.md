@@ -68,6 +68,7 @@ A result with the convention `Location` works the same way. The function takes o
 JavaScript cannot see who owns a value, so the caller has to keep to the types.
 
 - After passing a value for an `owned` parameter, do not use it again.
+- Do not change an object after you passed it where the declared fields are `readonly`, also if your own type for it allows that. The program can keep the object itself instead of a copy. The same holds for an object that a function returned: change only fields that are not `readonly`.
 - A function that owns values with cleanup has a method `release`. Call it once, after the last call of the function.
 
 ## Tasks
