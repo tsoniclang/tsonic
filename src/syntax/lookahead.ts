@@ -1,9 +1,10 @@
 import type { mut, uint32 } from "../platform/core.js";
 import { word } from "./grammar.js";
 import type { Scanner } from "./scan.js";
+import { Skim } from "./skim.js";
 import { tokenArrow, tokenBooleanType, tokenColon, tokenComma, tokenEnd, tokenGreater, tokenLBrace,
     tokenLBracket, tokenLess, tokenLParen, tokenQuestion, tokenRBrace, tokenRBracket, tokenRParen,
-    tokenSemicolon, tokenWord, type Terminal } from "./terminals.js";
+    tokenSemicolon, tokenSlash, tokenSlashAssign, tokenTemplate, tokenWord, type Terminal } from "./terminals.js";
 
 // A colon after a single parenthesized name leaves the question open.
 // In a conditional the colon can introduce the alternative.
@@ -79,7 +80,8 @@ function sized(scanner: mut<Scanner>): boolean {
         let depth: uint32 = 0;
         while (true) {
             const kind = scanner.kind();
-            if (kind.same(tokenEnd) || kind.same(tokenSemicolon)) return false;
+            if (kind.same(tokenEnd) || kind.same(tokenSemicolon) || kind.same(tokenSlash) || kind.same(tokenSlashAssign)
+                || kind.same(tokenTemplate)) return false;
             if (kind.same(tokenLParen) || kind.same(tokenLess) || kind.same(tokenLBracket) || kind.same(tokenLBrace)) depth += 1;
             if (kind.same(tokenRParen) || kind.same(tokenGreater) || kind.same(tokenRBracket) || kind.same(tokenRBrace)) depth -= 1;
             if (!scanner.preview()) return false;
@@ -111,6 +113,7 @@ function tokenInHead(scanner: Scanner, head: Terminal | null): Terminal | null {
 // An arrow inside a result annotation can be part of a function type.
 // Only a body followed by the unmatched colon establishes the outer arrow.
 function returnBeforeAlternative(scanner: mut<Scanner>): boolean {
+    let skim = new Skim(true);
     let depth: uint32 = 0;
     let angles: uint32 = 0;
     let comma = false;
@@ -118,6 +121,7 @@ function returnBeforeAlternative(scanner: mut<Scanner>): boolean {
     let body = false;
     let head: Terminal | null = null;
     while (scanner.preview()) {
+        skim.pass(scanner);
         const kind = scanner.kind();
         if (kind.same(tokenEnd)) return false;
         if (depth === 1) head = tokenInHead(scanner, head);

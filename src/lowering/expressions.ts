@@ -1,6 +1,7 @@
+import { PatternText } from "../patterns/pattern.js";
 import { Arena } from "../base/arena.js";
 import { EvaluationTarget } from "../core/call.js";
-import { CallableConstant, type ConstantId, ScalarConstant, StaticConstant, TextConstant } from "../core/constant.js";
+import { CallableConstant, type ConstantId, ScalarConstant, StaticConstant, TextConstant, PatternConstant } from "../core/constant.js";
 import { Id } from "../base/id.js";
 import { ModuleConstantKey } from "../core/key.js";
 import { Origin, roleArgument } from "../core/origin.js";
@@ -68,7 +69,7 @@ class Expressions {
 
     private constant(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, row: TypedExpression, visit: Visit): boolean {
         const op = row.meaning;
-        if (is<Scalar>(op) || is<string>(op)) {
+        if (is<Scalar | string | PatternText>(op)) {
             this.put(constant(frame, row.type, op));
             return true;
         }
@@ -81,7 +82,7 @@ class Expressions {
             }
             if (!is<Id<ModuleConstantKey>>(key)) {
                 const value = frame.constants.add(key);
-                this.put(visit.mode === null && !is<ScalarConstant | TextConstant>(key) ? stored(frame, row, value) : value);
+                this.put(visit.mode === null && !is<ScalarConstant | TextConstant | PatternConstant>(key) ? stored(frame, row, value) : value);
                 return true;
             }
             const place = frame.builder.rows.places.add(new Place(key, new Run<Step>(0, 0), row.type));

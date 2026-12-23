@@ -68,6 +68,7 @@ export const tokenNotEqual = new Terminal("NotEqual");
 export const tokenArrow = new Terminal("Arrow");
 export const tokenString = new Terminal("String");
 export const tokenTemplate = new Terminal("Template");
+export const tokenPattern = new Terminal("Pattern");
 export const tokenEnd = new Terminal("End");
 export const tokenError = new Terminal("Error");
 export const tokenOther = new Terminal("Other");

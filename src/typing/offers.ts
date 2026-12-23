@@ -1,6 +1,6 @@
 import type { CoreDeclaration } from "../names/core.js";
 import { type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
-import { type Kind, kindAtomic, kindError, kindList, kindMutex, kindPosition, kindShared, kindString,
+import { type Kind, kindAtomic, kindError, kindList, kindMutex, kindPosition, kindRegExp, kindMatch, kindShared, kindString,
     kindWeak, lengthVaries, hasElements, hasEntries, kindMap } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { allowed } from "../types/keys.js";
@@ -9,7 +9,9 @@ import { type BuiltIn, builtAdd, builtAfter, builtAt16, builtByteCount, builtCha
     builtIsEmpty, builtJoin, builtLoad, builtLock, builtLower, builtNext, builtOffset16, builtParse, builtPop, builtPrevious,
     builtRemove, builtReserve, builtResize, builtSlice, builtSplit, builtStart, builtStartsWith, builtStore, builtToBytes,
     builtTrim, builtUpgrade, builtUpper, builtWeaken, builtPart, builtPut, builtGet, builtReplace, builtTake, builtHas,
-    builtInclude, builtExclude } from "../types/operations.js";
+    builtInclude, builtExclude, builtTest, builtMatch, builtMatches, builtSwap, builtSwapAll, builtRewrite, builtRewriteAll,
+    builtDivide, builtMatchText, builtMatchStart, builtMatchEnd, builtGroup, builtGroupStart, builtGroupEnd, builtNamed,
+    builtNamedStart, builtNamedEnd } from "../types/operations.js";
 import type { TypeId } from "../types/type-rows.js";
 
 // A type as a member of a library type sees it.
@@ -34,6 +36,11 @@ export const shapeOrder = new Shape("order");
 export const shapeTruth = new Shape("truth");
 export const shapeText = new Shape("text");
 export const shapePosition = new Shape("position");
+export const shapePattern = new Shape("pattern");
+export const shapeMatch = new Shape("match");
+export const shapeMatches = new Shape("matches");
+// A function from a match to a text.
+export const shapeRewriter = new Shape("rewriter");
 export const shapeTexts = new Shape("texts");
 export const shapeBytes = new Shape("bytes");
 export const shapeByteView = new Shape("byte view");
@@ -81,20 +88,17 @@ const number = new Takes(1, shapeCount, null);
 const key = new Takes(1, shapeKey, null);
 const entry = new Takes(2, shapeKey, shapeInside);
 const texts = new Takes(1, shapeText, null);
+const swapping = new Takes(2, shapePattern, shapeText);
+const rewriting = new Takes(2, shapePattern, shapeRewriter);
 
-// A member of a type of the language.
-export class Offer implements ImplicitlyCopyable {
+// An operation and what it is given.
+export class Form implements ImplicitlyCopyable {
     readonly operation: BuiltIn;
-    // A property is read without a call.
-    readonly property: boolean;
-    readonly result: Result;
     private readonly takes: Takes;
 
-    constructor(operation: BuiltIn, property: boolean, takes: Takes, result: Result) {
+    constructor(operation: BuiltIn, takes: Takes) {
         this.operation = operation;
-        this.property = property;
         this.takes = takes;
-        this.result = result;
     }
 
     // The number of inputs that a call with this many should have.
@@ -107,8 +111,28 @@ export class Offer implements ImplicitlyCopyable {
     input(position: uint32): Shape | null { return position === 0 ? this.takes.first : this.takes.second; }
 }
 
-function method(operation: BuiltIn, takes: Takes, result: Result): Offer { return new Offer(operation, false, takes, result); }
-function property(operation: BuiltIn, result: Result): Offer { return new Offer(operation, true, none, result); }
+// A member of a type of the language.
+export class Offer implements ImplicitlyCopyable {
+    readonly form: Form;
+    // The same member for another type of one input. Both have as many inputs, and the same result.
+    readonly other: Form | null;
+    // A property is read without a call.
+    readonly property: boolean;
+    readonly result: Result;
+
+    constructor(form: Form, other: Form | null, property: boolean, result: Result) {
+        this.form = form;
+        this.other = other;
+        this.property = property;
+        this.result = result;
+    }
+}
+
+function method(operation: BuiltIn, takes: Takes, result: Result): Offer { return new Offer(new Form(operation, takes), null, false, result); }
+function property(operation: BuiltIn, result: Result): Offer { return new Offer(new Form(operation, none), null, true, result); }
+
+// The type of what is written decides which one it is.
+function either(form: Form, other: Form, result: Result): Offer { return new Offer(form, other, false, result); }
 
 function ofList(name: string): Offer | null {
     if (name === "add") return method(builtAdd, element, nothing);
@@ -157,7 +181,11 @@ function ofText(name: string): Offer | null {
     if (name === "contains") return method(builtContains, texts, truth);
     if (name === "startsWith") return method(builtStartsWith, texts, truth);
     if (name === "endsWith") return method(builtEndsWith, texts, truth);
-    if (name === "split") return method(builtSplit, texts, new Result(shapeTexts, false));
+    if (name === "split") {
+        return either(new Form(builtSplit, texts), new Form(builtDivide, new Takes(1, shapePattern, null)), new Result(shapeTexts, false));
+    }
+    if (name === "replace") return either(new Form(builtSwap, swapping), new Form(builtRewrite, rewriting), text);
+    if (name === "replaceAll") return either(new Form(builtSwapAll, swapping), new Form(builtRewriteAll, rewriting), text);
     if (name === "trim") return method(builtTrim, none, text);
     if (name === "upper") return method(builtUpper, none, text);
     if (name === "lower") return method(builtLower, none, text);
@@ -176,6 +204,26 @@ function ofPosition(name: string): Offer | null {
     return name === "code" ? property(builtCode, new Result(shapeCount, true)) : null;
 }
 
+function ofPattern(name: string): Offer | null {
+    if (name === "test") return method(builtTest, texts, truth);
+    if (name === "find") return method(builtMatch, new Takes(1, shapeText, shapePosition), new Result(shapeMatch, true));
+    return name === "findAll" ? method(builtMatches, texts, new Result(shapeMatches, false)) : null;
+}
+
+// A group has a number, and some have a name.
+function ofGroup(byNumber: BuiltIn, byName: BuiltIn, result: Result): Offer {
+    return either(new Form(byNumber, number), new Form(byName, texts), result);
+}
+
+function ofMatch(name: string): Offer | null {
+    if (name === "text") return property(builtMatchText, text);
+    if (name === "start") return property(builtMatchStart, place);
+    if (name === "end") return property(builtMatchEnd, place);
+    if (name === "group") return ofGroup(builtGroup, builtNamed, maybeText);
+    if (name === "groupStart") return ofGroup(builtGroupStart, builtNamedStart, maybePlace);
+    return name === "groupEnd" ? ofGroup(builtGroupEnd, builtNamedEnd, maybePlace) : null;
+}
+
 function ofResource(kind: Kind, name: string): Offer | null {
     if (kind.same(kindShared)) return name === "weak" ? method(builtWeaken, none, new Result(shapeObserver, false)) : null;
     if (kind.same(kindWeak)) return name === "upgrade" ? method(builtUpgrade, none, new Result(shapeOwner, true)) : null;
@@ -190,6 +238,8 @@ function named(types: Types, type: TypeId, name: string): Offer | null {
     const kind = types.kind(type);
     if (kind.same(kindString)) return ofText(name);
     if (kind.same(kindPosition)) return ofPosition(name);
+    if (kind.same(kindRegExp)) return ofPattern(name);
+    if (kind.same(kindMatch)) return ofMatch(name);
     if (hasElements(kind)) return ofElements(types, type, name);
     if (hasEntries(kind)) return ofEntries(kind, name);
     return ofResource(kind, name);
@@ -198,7 +248,7 @@ function named(types: Types, type: TypeId, name: string): Offer | null {
 // The member of a value with this name.
 export function offered(types: Types, type: TypeId, name: string): Offer | null {
     const offer = named(types, type, name);
-    return offer !== null && allowed(types, offer.operation, type) ? offer : null;
+    return offer !== null && allowed(types, offer.form.operation, type) ? offer : null;
 }
 
 // The member behind the name of a type, such as `int32.parse`.

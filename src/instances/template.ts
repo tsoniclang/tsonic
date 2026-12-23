@@ -5,7 +5,7 @@ import type { Body, BodyRows } from "../core/body.js";
 import { ArrayBuild, ArrayFill, Begin, InterfaceBuild, Widen } from "../core/build.js";
 import { BuiltInTarget, Call, EvaluationTarget, RequirementTarget } from "../core/call.js";
 import { Test } from "../core/compute.js";
-import { AbsentConstant, CallableConstant, type Constant, ScalarConstant, StaticConstant, TextConstant } from "../core/constant.js";
+import { AbsentConstant, CallableConstant, type Constant, ScalarConstant, StaticConstant, TextConstant, PatternConstant } from "../core/constant.js";
 import { type DeliveryKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
 import type { Operation, OperationRow } from "../core/operation.js";
 import { type Place, type Step, stepType } from "../core/place.js";
@@ -74,6 +74,7 @@ export class References {
                 this.types.append(row.type);
                 this.types.append(row.term);
             } else if (is<ScalarConstant>(row)) this.types.append(row.type);
+            else if (is<PatternConstant>(row)) this.types.append(row.type);
             else if (is<AbsentConstant>(row)) this.types.append(row.type);
             else if (is<CallableConstant>(row)) {
                 this.types.append(row.type);

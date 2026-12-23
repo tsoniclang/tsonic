@@ -343,7 +343,7 @@ class Spine {
         const call = task.invocation.call;
         let selected = task.invocation.member(context, rows, task.callee, target, reports);
         const locking = this.locking;
-        if (selected !== null && target.offer.operation.same(builtLock) && (locking === null || !locking.same(call))) {
+        if (selected !== null && target.offer.form.operation.same(builtLock) && (locking === null || !locking.same(call))) {
             misplacedLock(context, call, reports);
             selected = null;
         }
@@ -427,7 +427,7 @@ class Spine {
                 this.push(new Request(node, known, invocation.checked,known === null));
             } else if (is<Collection>(target)) this.push(new Request(node, target.input.type, invocation.checked,false));
             else if (is<DeclaredCall | FunctionValue | NewError | ResourceUse>(target)) {
-                const input = is<NewError>(target) ? target.input : is<ResourceUse>(target) ? target.destination(position)
+                const input = is<NewError>(target) ? target.input : is<ResourceUse>(target) ? target.expected(context, node, position)
                     : is<DeclaredCall>(target) ? target.input(context, position) : target.input(context, position);
                 const literal = writtenNumber(context.bindings.syntax(), node);
                 if (literal === null) this.push(new Request(node, input.type, invocation.checked,false));

@@ -1,4 +1,5 @@
 import type { Id } from "../base/id.js";
+import type { PatternText } from "../patterns/pattern.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
 import type { Scalar } from "../types/value.js";
@@ -31,6 +32,16 @@ export class TextConstant implements ImplicitlyCopyable {
     readonly value: string;
 
     constructor(value: string) { this.value = value; }
+}
+
+export class PatternConstant implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly value: PatternText;
+
+    constructor(type: TypeId, value: PatternText) {
+        this.type = type;
+        this.value = value;
+    }
 }
 
 export class AbsentConstant implements ImplicitlyCopyable {
@@ -82,5 +93,5 @@ export class CallableConstant implements ImplicitlyCopyable {
     }
 }
 
-export type Constant = StaticConstant | ScalarConstant | TextConstant | AbsentConstant | AggregateConstant | FilledConstant | CallableConstant;
+export type Constant = StaticConstant | ScalarConstant | TextConstant | PatternConstant | AbsentConstant | AggregateConstant | FilledConstant | CallableConstant;
 export type ConstantId = Id<Constant>;
