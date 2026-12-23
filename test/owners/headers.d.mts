@@ -61,7 +61,6 @@ export class HeaderTasks {
     resultType(syntax: Syntax, id: DeclarationId): TypeId;
     count(): uint32;
     types(): borrow<Types>;
-    annotation(syntax: Syntax, id: DeclarationId): NodeId;
     implementation(head: NodeId, requirement: DeclarationId): DeclarationId | null;
     declaredType(syntax: Syntax, id: DeclarationId): TypeId;
     resolved(syntax: Syntax, id: DeclarationId): boolean;

@@ -18,6 +18,7 @@ import { kindNever } from "../../src/types/domains.js";
 import { typeName } from "../../src/types/type-names.js";
 import type { TypedBody, TypedRows } from "../../src/typing/body.js";
 import { ArrowBodies, checkBody } from "../../src/typing/check.js";
+import { Unresolved } from "../../src/typing/returned.js";
 import { Context, preparePrimitives, Unit } from "../../src/typing/context.js";
 import { Trials } from "../../src/typing/trials.js";
 import { DirectCall, Read } from "../../src/typing/expressions.js";
@@ -77,7 +78,7 @@ function check(bindings: Bindings, reports: mut<Reports>): string {
     let context = new Context(bindings, headers, arrows, trials, new Unit(declaration, null, result));
     const body = checkBody(context, reports);
     if (reports.hasErrors()) return reports.latestCode().name;
-    if (body === null) throw new Error("Stopped during typing");
+    if (body === null || is<Unresolved>(body)) throw new Error("Stopped during typing");
     let demand = new Demand(bindings, false);
     if (!verified(context, body, demand, reports)) {
         if (reports.findingCount() === 2) return "two findings";

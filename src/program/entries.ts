@@ -47,7 +47,8 @@ function signature(bindings: Bindings, headers: Headers, id: DeclarationId, repo
     const node = bindings.definition(id);
     const data = syntax.production(node);
     const header = headers.at(id);
-    if (!is<Routine>(data) || !is<CallableHeader>(header)) throw new Error("Missing main signature");
+    // An exported function has a written result.
+    if (!is<Routine>(data) || data.result === null || !is<CallableHeader>(header)) throw new Error("Missing main signature");
     if (externalOperation(data)) {
         reports.report(Finding.plain(issueENTRY01, syntax.span(bindings.nameNode(id)), null));
         return null;
@@ -66,7 +67,7 @@ function signature(bindings: Bindings, headers: Headers, id: DeclarationId, repo
     const result = types.resultType(header.signature);
     if (!ends(types, result)) {
         const actual = declaredText(bindings, headers, result);
-        const span = syntax.span(data.written().of(node));
+        const span = syntax.span(data.result.of(node));
         reports.report(Finding.difference(issueENTRY02, span, null, "void or Task<void>", actual));
         return null;
     }

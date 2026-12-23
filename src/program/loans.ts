@@ -256,7 +256,7 @@ export class Loans {
             return true;
         }
         const types = headers.types();
-        const paths = expandOrigins(types.layouts, types, type, reports, site);
+        const paths = expandOrigins(types, type, false, reports, site);
         if (paths === null) {
             if (reports.stopped()) return false;
             throw new Error("Missing loan paths for closed type");

@@ -117,9 +117,7 @@ export class Bodies {
 
     bounds(check: Bounds, reports: mut<Reports>): boolean { return this.templates.sources.bounds(check, reports); }
 
-    prepare(this: mut<Bodies>, bindings: Bindings, headers: mut<Headers>, id: DeclarationId, reports: mut<Reports>): boolean {
-        return this.templates.sources.ensure(bindings, headers, id, reports);
-    }
+    keep(this: mut<Bodies>, id: DeclarationId, source: owned<Source>): void { this.templates.sources.keep(id, move(source)); }
 
     has(id: DeclarationId): boolean { return this.templates.sources.has(id); }
     source(id: DeclarationId): borrow<Source, this> { return this.templates.sources.at(id); }

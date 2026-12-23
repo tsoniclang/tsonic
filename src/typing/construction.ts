@@ -11,7 +11,7 @@ import { contractExternalClass } from "../syntax/declaration-roles.js";
 import type { NodeId } from "../syntax/node.js";
 import { ownedPassing, PassingMode, type TypeId } from "../types/type-rows.js";
 import { BodyResult, type TypedRows } from "./body.js";
-import type { Context } from "./context.js";
+import type { Context, Output } from "./context.js";
 import { Building, type ExpressionId, Read } from "./expressions.js";
 import { Local } from "./locals.js";
 
@@ -40,12 +40,10 @@ export function enclosingType(context: Context): TypeId {
     return header.type;
 }
 
-export function bindInputs(context: Context, data: Routine | Constructor, rows: mut<TypedRows>): BodyResult {
+export function bindInputs(context: Context, data: Routine | Constructor, rows: mut<TypedRows>): Output {
     const syntax = context.bindings.syntax();
     const definition = context.bindings.definition(context.declaration);
-    const header = context.headers.at(context.declaration);
-    if (!is<CallableHeader>(header)) throw new Error("Missing callable signature");
-    const receiver = header.receiver;
+    const receiver = context.headers.receiverAccess(context.declaration);
     if (is<Routine>(data) && receiver !== null) {
         const written = data.parameters.receiver;
         const owner = context.bindings.parent(context.declaration);
@@ -59,13 +57,17 @@ export function bindInputs(context: Context, data: Routine | Constructor, rows: 
         const site = syntax.child(definition, inputs.first + i);
         const parameter = syntax.production(site);
         if (!is<Parameter>(parameter)) throw new Error("Missing parameter");
-        const input = types.input(header.signature, i);
+        const input = context.headers.parameter(context.declaration, i);
         const name = spelling(syntax, parameter.name.of(site));
         rows.locals.input(new Local(site, name, input.type, input.access, !input.access.read()));
     }
     if (is<Constructor>(data)) return new BodyResult(enclosingType(context), ownedPassing, true);
+    const result = context.result;
+    if (result === null) return ownedPassing;
+    const header = context.headers.at(context.declaration);
+    if (!is<CallableHeader>(header)) throw new Error("Missing callable signature");
     const mode = types.resultBinding(header.signature).access;
-    return new BodyResult(context.result, new PassingMode(mode), false);
+    return new BodyResult(result, new PassingMode(mode), false);
 }
 
 export function receiver(context: Context, rows: mut<TypedRows>, node: NodeId, reports: mut<Reports>): ExpressionId | null {
