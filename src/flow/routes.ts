@@ -231,12 +231,20 @@ export class Routes<K, V> {
         return is<ScopeRoutes>(frame) && frame.holds;
     }
 
+    // The number of open frames. The next one gets this position.
+    depth(): uint32 { return rowCount(this.frames); }
+
     openScope(this: mut<Routes<K, V>>): void { appendRow<Frame<K, V>>(this.frames, new ScopeRoutes()); }
 
     // The innermost scope owns something more. Its release can fail.
     hold(this: mut<Routes<K, V>>): void {
         const last = rowCount(this.frames) - 1;
-        let frame: mut<Frame<K, V>> = editRow(this.frames, last);
+        this.holdAt(last);
+    }
+
+    // The same for the scope at this position.
+    holdAt(this: mut<Routes<K, V>>, position: uint32): void {
+        let frame: mut<Frame<K, V>> = editRow(this.frames, position);
         if (!is<ScopeRoutes>(frame)) throw new Error("Expected an open scope");
         frame.holds = true;
     }

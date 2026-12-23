@@ -32,11 +32,14 @@ export class Effects {
     private readonly instances: uint32;
     // Before they are solved, a call can always fail.
     private open: boolean;
+    // One for each body that can fail for some type, although nothing fails for certain.
+    private doubts: Uint32Vector;
 
     constructor(instances: uint32) {
         this.rows = new Table<Effect, Effect>();
         this.instances = instances;
         this.open = true;
+        this.doubts = new Uint32Vector(0xffff_ffff);
     }
 
     close(this: mut<Effects>): void { this.open = false; }
@@ -47,6 +50,7 @@ export class Effects {
 
     declare(this: mut<Effects>, completes: boolean, contained: boolean): void {
         this.rows.append(new Effect(false, false, completes || contained, contained));
+        this.doubts.append(0);
     }
 
     fails(body: BodyId): boolean {
@@ -58,6 +62,13 @@ export class Effects {
     leaks(body: BodyId): boolean { return !this.open && this.known(this.row(body)); }
     known(row: EffectId): boolean { return this.rows.at(row).fails; }
     written(row: EffectId): boolean { return this.rows.at(row).written; }
+    // Whether a type of the caller can let an error out of this body, as far as that is known.
+    doubtful(body: BodyId): boolean {
+        const row = this.row(body);
+        return this.doubted(row);
+    }
+
+    doubted(row: EffectId): boolean { return this.doubts.at(row.position) !== 0; }
     completes(body: BodyId): boolean { return this.rows.at(this.row(body)).completes; }
 
     // False if this was known.
@@ -67,21 +78,34 @@ export class Effects {
         this.rows.exchange(row, new Effect(written, true, before.completes, false));
         return true;
     }
+
+    // False if this was known, or if the errors stay inside.
+    doubt(this: mut<Effects>, row: EffectId): boolean {
+        if (this.rows.at(row).contained || this.doubted(row)) return false;
+        this.doubts.replace(row.position, 1);
+        return true;
+    }
 }
+
+// How a failure of the callee concerns the caller.
+const calls: uint32 = 0;
+const releases: uint32 = 1;
+// Only what some type can do. It holds for each call and release that is written, whatever leads there.
+const doubts: uint32 = 2;
 
 // The effects while bodies are still being read: only a body that fails by itself is known to fail.
 export class Summaries {
     effects: Effects;
-    // One position in each for a call that is reached. The last one says that it is a release and not a call.
+    // One position in each for a call that is reached, a release, or a doubt. The last one says which it is.
     private callers: IdList<Effect>;
     callees: IdList<Effect>;
-    private releases: Uint32Vector;
+    private kinds: Uint32Vector;
 
     constructor(instances: uint32) {
         this.effects = new Effects(instances);
         this.callers = new IdList<Effect>();
         this.callees = new IdList<Effect>();
-        this.releases = new Uint32Vector(0xffff_ffff);
+        this.kinds = new Uint32Vector(0xffff_ffff);
     }
 
     // In the order of the instances, then of the closures. Only a declared `never` says that a call does not complete.
@@ -98,38 +122,60 @@ export class Summaries {
         this.effects.fail(row, false);
     }
 
-    private link(this: mut<Summaries>, caller: BodyId, callee: BodyId, releases: boolean): void {
+    private link(this: mut<Summaries>, caller: BodyId, callee: BodyId, kind: uint32): void {
         this.callers.append(this.effects.row(caller));
         this.callees.append(this.effects.row(callee));
-        this.releases.append(releases ? 1 : 0);
+        this.kinds.append(kind);
     }
 
-    call(this: mut<Summaries>, caller: BodyId, callee: BodyId): void { this.link(caller, callee, false); }
+    call(this: mut<Summaries>, caller: BodyId, callee: BodyId): void { this.link(caller, callee, calls); }
     // The body has a value with this cleanup method.
-    release(this: mut<Summaries>, caller: BodyId, hook: BodyId): void { this.link(caller, hook, true); }
+    release(this: mut<Summaries>, caller: BodyId, hook: BodyId): void { this.link(caller, hook, releases); }
+
+    // The body releases a value of an open type. Each instance knows whether that can fail.
+    doubt(this: mut<Summaries>, body: BodyId): void {
+        const row = this.effects.row(body);
+        this.effects.doubt(row);
+    }
+
+    // The body names the other one, in a call or by a value with this cleanup method.
+    relies(this: mut<Summaries>, caller: BodyId, callee: BodyId): void { this.link(caller, callee, doubts); }
 
     caller(call: uint32): EffectId { return this.callers.at(call); }
-    releasing(call: uint32): boolean { return this.releases.at(call) !== 0; }
+    kind(call: uint32): uint32 { return this.kinds.at(call); }
 }
 
-// A caller fails if something that it calls does.
+// The body has got a new effect. Gives it to its callers, and keeps those that did not have it.
+function pass(summaries: mut<Summaries>, uses: Callers<Effect>, callee: EffectId, doubted: boolean, pending: mut<IdList<Effect>>): void {
+    const written = summaries.effects.written(callee);
+    let link = uses.of(callee);
+    while (link !== 0) {
+        const caller = summaries.caller(link - 1);
+        const kind = summaries.kind(link - 1);
+        if (doubted) {
+            if (kind === doubts && summaries.effects.doubt(caller)) pending.append(caller);
+        } else if (kind !== doubts && summaries.effects.fail(caller, written && kind === calls)) pending.append(caller);
+        link = uses.after(link);
+    }
+}
+
+// A caller fails if something that it calls does, and it is in doubt if something that it names is.
 export function solve(summaries: owned<Summaries>): Effects {
     const uses = new Callers<Effect>(summaries.effects.count(), summaries.callees);
-    let pending = new IdList<Effect>();
+    let failing = new IdList<Effect>();
+    let doubted = new IdList<Effect>();
     for (let position: uint32 = 0; position < summaries.effects.count(); position += 1) {
         const row = new Id<Effect>(position);
-        if (summaries.effects.known(row)) pending.append(row);
+        if (summaries.effects.known(row)) failing.append(row);
+        if (summaries.effects.doubted(row)) doubted.append(row);
     }
-    while (pending.count() !== 0) {
-        const callee = pending.pop();
-        const written = summaries.effects.written(callee);
-        let link = uses.of(callee);
-        while (link !== 0) {
-            const caller = summaries.caller(link - 1);
-            const passed = written && !summaries.releasing(link - 1);
-            if (summaries.effects.fail(caller, passed)) pending.append(caller);
-            link = uses.after(link);
-        }
+    while (failing.count() !== 0) {
+        const callee = failing.pop();
+        pass(summaries, uses, callee, false, failing);
+    }
+    while (doubted.count() !== 0) {
+        const callee = doubted.pop();
+        pass(summaries, uses, callee, true, doubted);
     }
     const spent = new Effects(0);
     let effects = move(summaries.effects);

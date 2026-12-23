@@ -1,16 +1,14 @@
 import type { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Body, BodyRows } from "../core/body.js";
 import { Test } from "../core/compute.js";
 import { type Constant, StaticConstant } from "../core/constant.js";
 import { ClosureKey, type ExternalId, type InstanceId } from "../core/key.js";
-import { Leave, Scope } from "../core/control.js";
-import type { Operation, OperationRow } from "../core/operation.js";
+import type { OperationRow } from "../core/operation.js";
 import type { Run } from "../core/run.js";
-import type { Facts, OperationFacts, Verified } from "../core/verified.js";
-import { blocksOf, suspends } from "../core/walk.js";
+import type { Verified } from "../core/verified.js";
+import type { Ways } from "../core/ways.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
@@ -19,18 +17,24 @@ import { kindBoolean } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { Scalar } from "../types/value.js";
-import { canFail, neverCompletes } from "./active.js";
 import { type Codes, type Part, select } from "./part.js";
 import { Division, type Question, undecided } from "./question.js";
 
 // The verified bodies of a function and of its arrows. Verification takes them from the end, so the last one comes first.
 export class GroupCode {
     private codes: List<Verified>;
+    // One for each body of a template, else empty.
+    private readonly known: List<Ways>;
 
-    constructor(codes: owned<List<Verified>>) { this.codes = move(codes); }
+    constructor(codes: owned<List<Verified>>, known: owned<List<Ways>>) {
+        this.codes = move(codes);
+        this.known = move(known);
+    }
 
     count(): uint32 { return rowCount(this.codes); }
     at(position: uint32): borrow<Verified, this> { return rowAt(this.codes, this.count() - 1 - position); }
+
+    ways(position: uint32): borrow<Ways, this> { return rowAt(this.known, this.count() - 1 - position); }
 
     // The function first, then each arrow.
     take(this: mut<GroupCode>): Verified { return popRow(this.codes); }
@@ -79,55 +83,15 @@ class Unasked implements Question {
     admit(_work: uint32, _reports: mut<Reports>): boolean { return true; }
 }
 
-// Whether an error can leave the operation, also from a release that it or the end of its scope makes. A scope that control
-// never leaves in the template has no exits, and there is nothing to say about it.
-function fails(facts: Facts, operation: Operation, known: OperationFacts): boolean {
-    if (known.fails || known.spills) return true;
-    if (!is<Scope>(operation)) return false;
-    const exits = facts.scopes.at(operation.mark);
-    for (let i: uint32 = 0; i < exits.count; i += 1) if (facts.exits.at(facts.pool.at(exits, i)).spills) return true;
-    return exits.count === 0;
-}
-
-// Whether control never gets here in the template. Then only an instance knows an error that leads here.
-function unseen(operation: Operation, known: OperationFacts): boolean {
-    if (known.fails || known.completes || is<Leave>(operation) || suspends(operation)) return false;
-    return rowCount(blocksOf(operation)) === 0;
-}
-
-function courseOf(input: Verified): Uint32Vector {
-    const count = input.body.rows.operations.count();
-    let course = new Uint32Vector(count);
-    for (let i: uint32 = 0; i < count; i += 1) {
-        const id = new Id<OperationRow>(i);
-        const known = input.facts.operations.at(id);
-        const operation: Operation = input.body.rows.operations.at(id).operation;
-        const open = unseen(operation, known);
-        const failing: uint32 = open || fails(input.facts, operation, known) ? canFail : 0;
-        course.append(open || known.completes ? failing : failing + neverCompletes);
-    }
-    return move(course);
-}
-
 // What the source of a template gave.
 class Proved implements Codes {
     private readonly code: GroupCode;
-    private readonly known: List<Uint32Vector>;
 
-    constructor(code: owned<GroupCode>) {
-        let known = createList<Uint32Vector>();
-        for (let position: uint32 = 0; position < code.count(); position += 1) {
-            const input: borrow<Verified> = code.at(position);
-            const course = courseOf(input);
-            appendRow(known, move(course));
-        }
-        this.code = move(code);
-        this.known = move(known);
-    }
+    constructor(code: owned<GroupCode>) { this.code = move(code); }
 
     count(): uint32 { return this.code.count(); }
     body(position: uint32): borrow<Body, this> { return this.code.at(position).body; }
-    course(position: uint32): borrow<Uint32Vector, this> { return rowAt(this.known, position); }
+    ways(position: uint32): borrow<Ways, this> { return this.code.ways(position); }
 }
 
 // Whether closed types can answer this test.

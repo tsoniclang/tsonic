@@ -271,7 +271,11 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     // The old value ends before the new one is stored.
     private replace(this: mut<Ownership>, held: Holdings, row: Write, operation: OperationId): void {
         const target = this.examine(held, row.place, operation, true);
-        if (target === null || this.lacking || this.refused) return;
+        if (target === null) return;
+        if (this.lacking || this.refused) {
+            this.presume(row, operation);
+            return;
+        }
         if (!target.whole) {
             const releases = replacedPart(this.records, row.place, operation);
             this.supersede(operation, releases);
@@ -282,16 +286,22 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         if (missing !== null) {
             const site = this.records.evidence.place(this.body.rows.operations.at(operation).origin);
             this.refuse(issueMOVE02, site, missing);
+            this.presume(row, operation);
             return;
         }
         const releases = replaced(this.records, held, target.subject, operation);
         this.supersede(operation, releases);
     }
 
+    // The store is refused as it was reached here. It can be right for a type that does not take one of the ways.
+    private presume(this: mut<Ownership>, row: Write, operation: OperationId): void {
+        if (this.fallible.type(this.body.rows.places.at(row.place).type)) this.fallible.note(null, operation);
+    }
+
     private supersede(this: mut<Ownership>, operation: OperationId, releases: ListId): void {
         if (releases.same(noReleases())) return;
         this.records.note(new Replacement(operation, releases));
-        if (this.fallible.releases(this.records, releases, null, operation)) this.spillAt(operation);
+        if (this.fallible.list(this.records, releases)) this.spillAt(operation);
     }
 
     // Elements of a list are released when the operation is complete otherwise.
@@ -299,10 +309,11 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         const target = elementUse(row.target);
         if (target === null || !target.operation.effect.elements.releases) return;
         const type = this.records.evidence.element(target.type);
-        if (type !== null && this.fallible.elements(type, operation)) this.spillAt(operation);
+        if (type !== null && this.fallible.type(type)) this.spillAt(operation);
     }
 
     private spillAt(this: mut<Ownership>, operation: OperationId): void {
+        this.fallible.note(null, operation);
         this.records.spilled = this.records.span(operation);
         this.spilling = true;
     }
@@ -468,7 +479,8 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         const root = scope.same(rootScope());
         if (root && edge.way.same(wayReleased)) this.escapes = true;
         if (!edge.way.same(wayCompleted) && !edge.way.same(wayLeft)) return;
-        if (!this.fallible.releases(this.records, releases, scope, edge.operation)) return;
+        if (!this.fallible.any || !this.fallible.list(this.records, releases)) return;
+        this.fallible.note(scope, edge.operation);
         this.records.spilled = edge.way.same(wayCompleted)
             ? this.records.evidence.span(this.records.scopes.closing(this.body, scope)) : this.records.span(edge.operation);
         this.spilling = true;

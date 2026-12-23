@@ -14,7 +14,7 @@ export const portable = [
     "core/constant.ts", "core/control.ts", "core/delivery.ts", "core/edge.ts", "core/function.ts",
     "core/inputs.ts", "core/key.ts", "core/layout.ts", "core/marks.ts", "core/operation.ts", "core/origin.ts",
     "core/parts.ts", "core/place.ts", "core/pool.ts", "core/release.ts", "core/run.ts", "core/signature.ts", "core/slot.ts", "core/split.ts",
-    "core/transfer.ts", "core/verified.ts", "core/walk.ts",
+    "core/transfer.ts", "core/verified.ts", "core/walk.ts", "core/ways.ts",
     "diagnostics/admission.ts", "diagnostics/charge.ts", "diagnostics/codes.ts", "diagnostics/counter.ts",
     "diagnostics/detail.ts", "diagnostics/diagnostics.ts", "diagnostics/dimensions.ts", "diagnostics/finding.ts",
     "diagnostics/input.ts", "diagnostics/location.ts", "diagnostics/refusal.ts", "diagnostics/reports.ts",
@@ -104,7 +104,7 @@ export const portable = [
     "verify/retention.ts", "verify/returns.ts", "verify/rule.ts", "verify/scan.ts", "verify/scopes.ts",
     "verify/splits.ts", "verify/standing.ts", "verify/state.ts", "verify/storage.ts", "verify/subjects.ts", "verify/suppliers.ts",
     "verify/supply.ts", "verify/supports.ts", "verify/suspension.ts", "verify/threads.ts", "verify/unfinished.ts",
-    "verify/uses.ts", "verify/verify.ts", "verify/waiting.ts",
+    "verify/uses.ts", "verify/verify.ts", "verify/waiting.ts", "verify/ways.ts",
 ];
 
 const layers = new Map<string, string[]>([

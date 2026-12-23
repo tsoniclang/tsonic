@@ -1,23 +1,25 @@
 import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { Body } from "../core/body.js";
 import type { Build } from "../core/build.js";
-import { bodyOfTarget, Call } from "../core/call.js";
+import { bodyOfTarget, Call, elementUse } from "../core/call.js";
 import type { Compute } from "../core/compute.js";
 import { Leave, ThrowExit } from "../core/control.js";
 import { type Edge, wayClosed } from "../core/edge.js";
 import type { BodyId } from "../core/key.js";
 import { rootScope, type ScopeId } from "../core/marks.js";
-import type { OperationId } from "../core/operation.js";
+import type { OperationId, OperationRow } from "../core/operation.js";
 import type { Parts } from "../core/parts.js";
 import { Split } from "../core/split.js";
 import { Slot, type SlotId } from "../core/slot.js";
-import type { Transfer } from "../core/transfer.js";
+import { type Transfer, Write } from "../core/transfer.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Facts } from "../flow/facts.js";
 import type { Merge } from "../flow/paths.js";
 import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
+import type { TypeRow } from "../types/type-rows.js";
 import { Course } from "./course.js";
 import type { Summaries } from "./effects.js";
 import type { Evidence } from "./evidence.js";
@@ -142,8 +144,8 @@ export function scan(summaries: mut<Summaries>, id: BodyId, body: Body, evidence
     reports: mut<Reports>): boolean {
     let calls = new Calls(body);
     let walk = new Forward<Slot, NoFact>(body);
-    if (!walk.run(new Course(body, summaries.effects, evidence), calls, reports)) return false;
-    const leaking = leaks(new Course(body, summaries.effects, evidence), reports);
+    if (!walk.run(new Course(body, summaries.effects, evidence, false), calls, reports)) return false;
+    const leaking = leaks(new Course(body, summaries.effects, evidence, false), reports);
     if (leaking === null) return false;
     if (leaking) summaries.leak(id);
     hooks(summaries, id, body, evidence);
@@ -152,4 +154,32 @@ export function scan(summaries: mut<Summaries>, id: BodyId, body: Body, evidence
     }
     if (calls.fails) summaries.fail(id);
     return true;
+}
+
+// What a template can release, and what it calls. Which way leads there does not matter, because an instance can take ways that
+// the template does not know yet.
+export function doubts(summaries: mut<Summaries>, id: BodyId, body: Body, evidence: Evidence): void {
+    let types = new IdList<TypeRow>();
+    for (let position: uint32 = 0; position < body.rows.slots.count(); position += 1) {
+        const slot: Slot = body.rows.slots.at(new Id<Slot>(position));
+        if (slot.content.owned()) types.append(slot.type);
+    }
+    for (let position: uint32 = 0; position < body.rows.operations.count(); position += 1) {
+        const row = body.rows.operations.at(new Id<OperationRow>(position)).operation;
+        if (is<Write>(row)) types.append(body.rows.places.at(row.place).type);
+        if (!is<Call>(row)) continue;
+        const callee = bodyOfTarget(row.target);
+        if (callee !== null) summaries.relies(id, callee);
+        const target = elementUse(row.target);
+        const element = target === null || !target.operation.effect.elements.releases ? null : evidence.element(target.type);
+        if (element !== null) types.append(element);
+    }
+    let seen = new PairIndex();
+    for (let position: uint32 = 0; position < types.count(); position += 1) {
+        const type = types.at(position);
+        if (seen.insert(type.position, 0, 0) !== null) continue;
+        if (evidence.doubtful(type)) summaries.doubt(id);
+        const found = evidence.hooks(type);
+        for (let next: uint32 = 0; next < found.count(); next += 1) summaries.relies(id, found.at(next));
+    }
 }

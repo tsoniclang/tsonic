@@ -42,7 +42,7 @@ export function computeFails(operation: Compute): boolean {
 function callOutcome(course: Course, row: Call): Outcome {
     const target = row.target;
     const body = bodyOfTarget(target);
-    if (body !== null) return new Outcome(course.effects.fails(body), course.effects.completes(body), false);
+    if (body !== null) return new Outcome(course.fails(body), course.effects.completes(body), false);
     if (is<EvaluationTarget>(target)) return new Outcome(false, true, false);
     if (is<BuiltInTarget>(target)) return new Outcome(target.operation.fails(row.inputs.count), true, false);
     const external = externalOfTarget(target);

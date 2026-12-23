@@ -8,26 +8,11 @@ import { Pool } from "./pool.js";
 import type { Continuation, Flag, FlagChange, LivePlace, ReleaseList, ReleaseListId, ReleaseStep, ScopeExit } from "./release.js";
 import type { Run } from "./run.js";
 
-// How control can leave an operation.
-export class WaysOut implements ImplicitlyCopyable {
-    readonly fails: boolean;
-    readonly completes: boolean;
-    readonly spills: boolean;
-
-    constructor(fails: boolean, completes: boolean, spills: boolean) {
-        this.fails = fails;
-        this.completes = completes;
-        this.spills = spills;
-    }
-}
-
 export class OperationFacts implements ImplicitlyCopyable {
     // The effects of a called function are included.
     readonly fails: boolean;
     // Control can reach what follows the operation.
     readonly completes: boolean;
-    // Something that the operation releases by itself can end with an error, as far as the types say.
-    readonly spills: boolean;
     // What a `Write` releases before it stores.
     readonly previous: ReleaseListId | null;
     // What lives across an `Await` or a `Yield`.
@@ -35,10 +20,10 @@ export class OperationFacts implements ImplicitlyCopyable {
     // What waits for the finalizer of a `Protect`.
     readonly continuations: Run<Continuation>;
 
-    constructor(ends: WaysOut, previous: ReleaseListId | null, live: Run<LivePlace>, continuations: Run<Continuation>) {
-        this.fails = ends.fails;
-        this.completes = ends.completes;
-        this.spills = ends.spills;
+    constructor(fails: boolean, completes: boolean, previous: ReleaseListId | null, live: Run<LivePlace>,
+        continuations: Run<Continuation>) {
+        this.fails = fails;
+        this.completes = completes;
         this.previous = previous;
         this.live = live;
         this.continuations = continuations;

@@ -4,6 +4,7 @@ import { Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { Block } from "../core/block.js";
 import type { Body, BodyRows } from "../core/body.js";
 import { Widen } from "../core/build.js";
+import { Call } from "../core/call.js";
 import { Not, Test } from "../core/compute.js";
 import { type Constant, ScalarConstant, StaticConstant } from "../core/constant.js";
 import { BreakExit, Choose, ContinueExit, type Exit, type Handler, Leave, Loop, Protect, ReturnExit, Scope } from "../core/control.js";
@@ -15,6 +16,7 @@ import { type Operand, type PlaceId } from "../core/place.js";
 import { isTemporary, Slot, type SlotId } from "../core/slot.js";
 import { Borrow, Copy, Move, Write } from "../core/transfer.js";
 import { blocksOf, suspends } from "../core/walk.js";
+import type { Ways } from "../core/ways.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Fork, Paths } from "../flow/paths.js";
 import type { Region, RegionId } from "../flow/regions.js";
@@ -26,10 +28,6 @@ import { Answer, type Answers, Branch, type States } from "./answers.js";
 import { Kept } from "./kept.js";
 import { Members, Union } from "./members.js";
 import { type Question, surelyFalse, surelyTrue, truthOf, undecided, unwritten } from "./question.js";
-
-// What is known of an operation: one bit if control never goes on behind it, and one if an error can leave it.
-export const neverCompletes: uint32 = 1;
-export const canFail: uint32 = 2;
 
 class Round {
     readonly mark: LoopId;
@@ -58,6 +56,17 @@ class Level implements ImplicitlyCopyable {
     }
 }
 
+// An open scope, with its place among the routes and one more than the first operation at which leaving it can end with an error.
+class Holder implements ImplicitlyCopyable {
+    readonly frame: uint32;
+    readonly exit: uint32;
+
+    constructor(frame: uint32, exit: uint32) {
+        this.frame = frame;
+        this.exit = exit;
+    }
+}
+
 // The slot, if the place is all of it.
 function whole(rows: BodyRows, id: PlaceId): SlotId | null {
     const place = rows.places.at(id);
@@ -65,11 +74,11 @@ function whole(rows: BodyRows, id: PlaceId): SlotId | null {
     return is<Id<Slot>>(root) && place.steps.count === 0 ? root : null;
 }
 
-// Follows the blocks of a verified body in the order in which they run. `course` says of each operation whether it can fail
-// and whether it never completes.
+// Follows the blocks of a verified body in the order in which they run. `ways` says how control can leave
+// each operation for some type, and the walk decides which of these ways the closed types take.
 class Walk<Q extends Question> {
     private readonly rows: borrow<BodyRows, rows>;
-    private readonly course: borrow<Uint32Vector, course>;
+    private readonly ways: borrow<Ways, ways>;
     private readonly constants: borrow<Arena<Constant>, constants>;
     private question: mut<Q, question>;
     private reports: mut<Reports, reports>;
@@ -87,12 +96,13 @@ class Walk<Q extends Question> {
     // The members of the value that the current operation passes on.
     private carried: TypeId | null;
     private levels: List<Level>;
+    private holders: List<Holder>;
     // The operation behind which each level goes on.
     private positions: Uint32Vector;
 
-    constructor(rows: BodyRows, course: Uint32Vector, constants: Arena<Constant>, question: mut<Q>, reports: mut<Reports>) {
+    constructor(rows: BodyRows, ways: Ways, constants: Arena<Constant>, question: mut<Q>, reports: mut<Reports>) {
         this.rows = rows;
-        this.course = course;
+        this.ways = ways;
         this.constants = constants;
         this.asks = question.closed();
         this.question = question;
@@ -107,6 +117,7 @@ class Walk<Q extends Question> {
         this.marks = new Uint32Vector(0xffff_ffff);
         this.carried = null;
         this.levels = createList<Level>();
+        this.holders = createList<Holder>();
         this.positions = new Uint32Vector(0xffff_ffff);
     }
 
@@ -289,12 +300,21 @@ class Walk<Q extends Question> {
         for (let i: uint32 = 0; i < parts.count(); i += 1) this.members.refill(this.question, parts.at(i), this.reports);
     }
 
-    private leave(this: mut<Walk<Q>>, exit: Exit): void {
+    // From this operation on, leaving some of the open scopes can end with an error.
+    private holds(this: mut<Walk<Q>>, id: OperationId): void {
+        for (let i: uint32 = 0; i < rowCount(this.holders); i += 1) {
+            const holder: Holder = rowAt(this.holders, i);
+            if (holder.exit !== 0 && holder.exit <= id.position + 1) this.routes.holdAt(holder.frame);
+        }
+    }
+
+    private leave(this: mut<Walk<Q>>, id: OperationId, exit: Exit): void {
         const loop = is<BreakExit>(exit) ? exit.loop : is<ContinueExit>(exit) ? exit.loop : null;
         if (loop !== null) {
             const round: borrow<Round> = rowAt(this.rounds, rowCount(this.rounds) - 1);
             if (!round.mark.same(loop)) throw new Error("A loop is left from another one");
         }
+        this.holds(id);
         this.go(is<BreakExit>(exit) ? routeBreak : is<ContinueExit>(exit) ? routeContinue
             : is<ReturnExit>(exit) ? routeReturn : routeError);
         this.routes.active = false;
@@ -347,8 +367,8 @@ class Walk<Q extends Question> {
             return true;
         }
         if (is<Scope>(operation)) {
+            appendRow(this.holders, new Holder(this.routes.depth(), this.ways.exit(id)));
             this.routes.openScope();
-            if ((this.course.at(id.position) & canFail) !== 0) this.routes.hold();
         } else if (is<Protect>(operation)) this.routes.openGuard(mark, operation.handler !== null, operation.finalizer !== null);
         else this.marks.append(mark);
         this.enter(rowAt(blocks, 0), first, id, 0);
@@ -364,11 +384,16 @@ class Walk<Q extends Question> {
         this.kept.keep(id, level.list);
         this.takes(operation);
         if (is<Leave>(operation)) {
-            this.leave(operation.exit);
+            this.leave(id, operation.exit);
             return;
         }
         const nested = is<Scope | Loop | Protect>(operation);
-        if (!nested && (this.course.at(id.position) & canFail) !== 0) this.go(routeError);
+        const fails = this.ways.fails(id);
+        // Only a call can end the program, or go on forever.
+        if (!nested && !fails && !this.ways.completes(id) && !is<Call>(operation)) {
+            throw new Error("An instance gets to an operation that no type can reach");
+        }
+        if (!nested && fails && !is<Write>(operation)) this.go(routeError);
         if (suspends(operation)) this.go(routeClosed);
         if (this.opens(id, operation)) return;
         this.passed(id, operation);
@@ -377,7 +402,9 @@ class Walk<Q extends Question> {
     // Control goes on behind the operation.
     private passed(this: mut<Walk<Q>>, id: OperationId, operation: Operation): void {
         this.fills(operation);
-        if ((this.course.at(id.position) & neverCompletes) !== 0) this.routes.active = false;
+        // The release of the old value has failed. The new one is stored all the same.
+        if (is<Write>(operation) && this.ways.fails(id)) this.go(routeError);
+        if (!this.ways.completes(id)) this.routes.active = false;
     }
 
     // A side of an open choice has ended.
@@ -446,14 +473,16 @@ class Walk<Q extends Question> {
         const first = level.list - level.part;
         const last: uint32 = handler === null ? 1 : 2;
         if (handler !== null && level.part === 0 && this.handles(owner, handler, first + 1)) return;
-        let rule = new Union<Q>(this.question, this.reports);
         if (finalizer !== null && level.part !== last) {
+            let rule = new Union<Q>(this.question, this.reports);
             this.routes.finalizer(this.members.facts, rule);
             this.members.watch();
             this.enter(finalizer.body, first + last, owner, last);
             return;
         }
         const from: uint32 = finalizer === null ? 0 : this.members.unwatch();
+        this.holds(owner);
+        let rule = new Union<Q>(this.question, this.reports);
         this.routes.closeGuard(this.members.facts, rule, this.members.written, from);
         if (finalizer !== null || this.kept.handles(owner)) return;
         const around = rowAt(this.levels, rowCount(this.levels) - 1).list;
@@ -470,6 +499,8 @@ class Walk<Q extends Question> {
         else if (is<Loop>(operation)) this.repeats(level, owner, operation);
         else if (is<Protect>(operation)) this.protects(level, owner, operation);
         else if (is<Scope>(operation)) {
+            this.holds(owner);
+            popRow(this.holders);
             let rule = new Union<Q>(this.question, this.reports);
             this.routes.closeScope(this.members.facts, rule);
         } else {
@@ -534,9 +565,9 @@ class Walk<Q extends Question> {
 }
 
 // The operations that can run. Null if the work is refused.
-export function active<Q extends Question>(question: mut<Q>, body: Body, course: Uint32Vector, constants: Arena<Constant>,
+export function active<Q extends Question>(question: mut<Q>, body: Body, ways: Ways, constants: Arena<Constant>,
     reports: mut<Reports>): Kept | null {
-    let walk = new Walk<Q>(body.rows, course, constants, question, reports);
+    let walk = new Walk<Q>(body.rows, ways, constants, question, reports);
     if (!walk.run(body.root)) return null;
     return move(walk).finish();
 }

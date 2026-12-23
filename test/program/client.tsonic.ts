@@ -23,7 +23,7 @@ import { always, type Continuation, type LivePlace, Release, ReleaseList, type R
 import { Run } from "../../src/core/run.js";
 import { localSlot, Slot, temporarySlot } from "../../src/core/slot.js";
 import { Borrow, Copy, Pin, Unpin, Write } from "../../src/core/transfer.js";
-import { Facts, OperationFacts, Verified, WaysOut } from "../../src/core/verified.js";
+import { Facts, OperationFacts, Verified } from "../../src/core/verified.js";
 import { move, type mut, type owned, type uint32 } from "../../src/platform/core.js";
 import { lateNesting, nesting, Nesting } from "../../src/program/nesting.js";
 import { Program, ProgramRows } from "../../src/program/program.js";
@@ -63,7 +63,7 @@ function blockAt(writer: Writer, position: uint32): Block { return writer.blocks
 
 function add(writer: mut<Writer>, operation: Operation, hook: boolean): uint32 {
     const previous: ReleaseListId | null = hook ? new Id<ReleaseList>(0) : null;
-    writer.facts.operations.append(new OperationFacts(new WaysOut(true, true, false), previous, new Run<LivePlace>(0, 0), new Run<Continuation>(0, 0)));
+    writer.facts.operations.append(new OperationFacts(true, true, previous, new Run<LivePlace>(0, 0), new Run<Continuation>(0, 0)));
     return writer.rows.operations.add(new OperationRow(new Origin(new Id<Node>(0), roleWritten), operation)).position;
 }
 

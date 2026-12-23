@@ -4,18 +4,16 @@ import { PairIndex } from "../base/pair-index.js";
 import { type Uint32Vector, zeros } from "../base/uint32-vector.js";
 import { Advance, Leave, ReturnExit } from "../core/control.js";
 import { Edge, wayClosed, wayCompleted, wayEnded, wayFailed, wayLeft, wayReleased } from "../core/edge.js";
-import type { OperationRow } from "../core/operation.js";
 import { FieldStep, type Place, type PlaceId } from "../core/place.js";
 import { always, ByFlag, Continuation, Either, Flag, FlagChange, type FlagId, LivePlace, Release, ReleaseList, type ReleaseListId, type ReleaseStep,
     ScopeExit } from "../core/release.js";
 import { Run } from "../core/run.js";
 import { CaptureSlot, InputSlot, type Slot, type SlotId } from "../core/slot.js";
-import { type Facts, OperationFacts, WaysOut } from "../core/verified.js";
+import { type Facts, OperationFacts } from "../core/verified.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { TypeId } from "../types/type-rows.js";
 import { dutyNothing, dutyPlain } from "./evidence.js";
-import type { Fallible } from "./fallible.js";
 import { Departure, Drain, Fill, Pause, Replacement } from "./journal.js";
 import { type ForkStep, type ListId, type ListRow, type ListStep, OwnerStep, PartStep } from "./lists.js";
 import type { Outcome } from "./outcome.js";
@@ -64,7 +62,6 @@ function first(known: mut<PairIndex>, place: uint32, edge: Edge): boolean {
 class Publisher {
     private readonly records: borrow<Records, records>;
     private readonly outcomes: borrow<List<Outcome>, outcomes>;
-    private readonly fallible: borrow<Fallible, fallible>;
     private facts: mut<Facts, facts>;
     places: List<NewPlace>;
     // Fills and drains by subject, exits by scope, waiting edges by protected region.
@@ -81,11 +78,10 @@ class Publisher {
     private spilled: PairIndex;
     private waited: PairIndex;
 
-    constructor(records: Records, outcomes: List<Outcome>, fallible: Fallible, facts: mut<Facts>) {
+    constructor(records: Records, outcomes: List<Outcome>, facts: mut<Facts>) {
         const entries = records.journal.count();
         this.records = records;
         this.outcomes = outcomes;
-        this.fallible = fallible;
         this.facts = facts;
         this.places = createList<NewPlace>();
         this.holders = new Chains(records.subjects.count(), entries);
@@ -278,16 +274,9 @@ class Publisher {
             const old = previous.at(row);
             const waiting = this.continuations(row);
             const live = this.survivors(survivors, row);
-            const spills = this.fallible.possible(null, new Id<OperationRow>(row));
-            const ends = new WaysOut(outcome.fails, outcome.completes, spills);
-            this.facts.operations.append(new OperationFacts(ends, old === 0 ? null : new Id<ReleaseList>(old - 1), live, waiting));
+            this.facts.operations.append(new OperationFacts(outcome.fails, outcome.completes,
+                old === 0 ? null : new Id<ReleaseList>(old - 1), live, waiting));
         }
-    }
-
-    // Another error can only follow where none has brought control here.
-    private spills(row: Departure): boolean {
-        const way = row.edge.way;
-        return (way.same(wayCompleted) || way.same(wayLeft)) && this.fallible.possible(row.scope, row.edge.operation);
     }
 
     // The exits of each scope, in the order in which control left by them.
@@ -301,8 +290,7 @@ class Publisher {
                 const known = !row.edge.way.same(wayReleased) || this.jumps.lookup(scope, row.edge.operation.position) === null;
                 if (!known || (row.edge.way.same(wayReleased) && !first(this.spilled, scope, row.edge))) continue;
                 const releases = this.releases(row.releases);
-                const spills = this.spills(row);
-                exits.append(this.facts.exits.add(new ScopeExit(row.scope, row.edge, releases, spills)));
+                exits.append(this.facts.exits.add(new ScopeExit(row.scope, row.edge, releases)));
             }
             const run = this.facts.pool.run(exits);
             this.facts.scopes.append(run);
@@ -329,9 +317,8 @@ function path(records: Records, subject: SubjectId): List<FieldStep> {
 }
 
 // Fills the facts, and gives the places that the body still needs.
-export function publish(records: Records, outcomes: List<Outcome>, survivors: Survivors, fallible: Fallible,
-    facts: mut<Facts>): List<NewPlace> {
-    let publisher = new Publisher(records, outcomes, fallible, facts);
+export function publish(records: Records, outcomes: List<Outcome>, survivors: Survivors, facts: mut<Facts>): List<NewPlace> {
+    let publisher = new Publisher(records, outcomes, facts);
     publisher.operations(survivors);
     publisher.scopes();
     const none = createList<NewPlace>();

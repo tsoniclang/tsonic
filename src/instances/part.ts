@@ -13,6 +13,7 @@ import type { Operation, OperationRow } from "../core/operation.js";
 import { type MemberField, type Place, type Step, stepType } from "../core/place.js";
 import type { Run } from "../core/run.js";
 import type { Slot } from "../core/slot.js";
+import { Ways } from "../core/ways.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
@@ -115,20 +116,20 @@ export class References {
     }
 }
 
-// The bodies of a function and of its arrows, and for each body how control leaves its operations, as `active` wants it.
+// The bodies of a function and of its arrows, and for each body how control can leave its operations.
 export interface Codes {
     count(): uint32;
     body(position: uint32): borrow<Body, this>;
-    course(position: uint32): borrow<Uint32Vector, this>;
+    ways(position: uint32): borrow<Ways, this>;
 }
 
 export class Code {
     readonly body: Body;
-    readonly course: Uint32Vector;
+    readonly ways: Ways;
 
-    constructor(body: owned<Body>, course: owned<Uint32Vector>) {
+    constructor(body: owned<Body>, ways: owned<Ways>) {
         this.body = move(body);
-        this.course = move(course);
+        this.ways = move(ways);
     }
 }
 
@@ -147,7 +148,7 @@ export class Part implements Codes {
 
     count(): uint32 { return rowCount(this.codes); }
     body(position: uint32): borrow<Body, this> { return rowAt(this.codes, position).body; }
-    course(position: uint32): borrow<Uint32Vector, this> { return rowAt(this.codes, position).course; }
+    ways(position: uint32): borrow<Ways, this> { return rowAt(this.codes, position).ways; }
 }
 
 class Trimmed {
@@ -158,6 +159,22 @@ class Trimmed {
         this.kept = move(kept);
         this.uses = move(uses);
     }
+}
+
+// The ways of the operations that are left, with their new numbers.
+function remaining(ways: Ways, kept: Kept): Ways {
+    let result = new Ways();
+    // One more than the new number that each operation has, or that the next one has which is left.
+    let numbers = new Uint32Vector(ways.count());
+    for (let i: uint32 = 0; i < ways.count(); i += 1) {
+        const id = new Id<OperationRow>(i);
+        numbers.append(result.count() + 1);
+        if (!kept.has(id)) continue;
+        // The operations in a scope come before it.
+        const exit = ways.exit(id);
+        result.add(ways.fails(id), ways.completes(id), exit === 0 ? 0 : numbers.at(exit - 1));
+    }
+    return move(result);
 }
 
 // What is left of each body, or null for an arrow that nothing builds any more.
@@ -180,18 +197,14 @@ export class Selection {
         for (let i: uint32 = 0; i < codes.count(); i += 1) {
             const row: borrow<Trimmed | null> = rowAt(this.bodies, i);
             if (row === null) continue;
-            const known = codes.course(i);
             const body = tidy(codes.body(i), row.kept, row.uses);
             references.collect(body);
-            let course = new Uint32Vector(known.count());
-            for (let j: uint32 = 0; j < known.count(); j += 1) {
-                if (row.kept.has(new Id<OperationRow>(j))) course.append(known.at(j));
-            }
+            const ways = remaining(codes.ways(i), row.kept);
             for (let j: uint32 = 0; j < row.uses.constants.count(); j += 1) {
                 marks.replace(row.uses.constants.at(j).position - range.first, 1);
             }
             if (i !== 0) arrows.append(closures.at(i - 1));
-            appendRow(left, new Code(move(body), move(course)));
+            appendRow(left, new Code(move(body), move(ways)));
         }
         references.named(constants, range, marks);
         return new Part(move(left), move(arrows), move(references));
@@ -212,7 +225,7 @@ export function select<Q extends Question, C extends Codes>(question: mut<Q>, co
     for (let next: uint32 = 0; next < reached.count(); next += 1) {
         const position = reached.at(next);
         const body = codes.body(position);
-        const kept = active(question, body, codes.course(position), constants, reports);
+        const kept = active(question, body, codes.ways(position), constants, reports);
         if (kept === null) return null;
         if (kept.count !== body.rows.operations.count()) changed = true;
         const uses = new Uses(body, kept);

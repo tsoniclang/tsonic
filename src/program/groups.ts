@@ -7,6 +7,7 @@ import type { Constant } from "../core/constant.js";
 import { type BodyId, ClosureKey, DeliveryKey } from "../core/key.js";
 import type { OperationRow } from "../core/operation.js";
 import type { Verified } from "../core/verified.js";
+import type { Ways } from "../core/ways.js";
 import { issueFINISH02 } from "../diagnostics/codes.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
@@ -14,6 +15,7 @@ import { type Conversion, GroupCode } from "../instances/template.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import { kindNominal } from "../types/domains.js";
+import { Course } from "../verify/course.js";
 import { type Demands, ownerOf } from "../verify/demands.js";
 import type { Effects } from "../verify/effects.js";
 import { Handover } from "../verify/handover.js";
@@ -21,6 +23,7 @@ import { Misuse } from "../verify/journal.js";
 import { convert } from "../verify/retention.js";
 import type { Threads } from "../verify/threads.js";
 import { verify } from "../verify/verify.js";
+import { waysOf } from "../verify/ways.js";
 import type { Demand } from "./demand.js";
 import type { Facts, Group } from "./pending.js";
 import { generic } from "./translation.js";
@@ -84,6 +87,7 @@ export class Groups {
         const request = applied ? demand.requested(position) : null;
         const count = rowCount(group.bodies);
         let codes = createList<Verified>();
+        let ways = createList<Ways>();
         for (let i = count; i > 0; i -= 1) {
             const id: BodyId = i === 1 ? group.instance : new Id<ClosureKey>(group.first + i - 2);
             const evidence = new BodyEvidence(constants, this.facts.demand, this.facts.headers, id);
@@ -92,9 +96,15 @@ export class Groups {
             const before = reports.findingCount();
             const code = verify(popRow(group.bodies), this.effects, evidence, handover, reports);
             if (reports.stopped() || !traced(before, request, reports)) return null;
-            if (code !== null) appendRow(codes, move(code));
+            if (code === null) continue;
+            if (demand.symbolic) {
+                const possible = waysOf(new Course(code.body, this.effects, evidence, true), reports);
+                if (possible === null) return null;
+                appendRow(ways, move(possible));
+            }
+            appendRow(codes, move(code));
         }
-        return rowCount(codes) === count ? new GroupCode(move(codes)) : null;
+        return rowCount(codes) === count ? new GroupCode(move(codes), move(ways)) : null;
     }
 
     // Declared functions that are used as values. No body builds them.
