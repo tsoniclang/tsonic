@@ -421,7 +421,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         const form = this.body.rows.operations.at(operation).operation;
         const result = resultOf(form);
         if (is<Parts>(form)) {
-            if (is<Split>(form)) halves(this.ledger, held, form, operation.position, this.moved);
+            if (is<Split>(form)) halves(this.ledger, form, operation.position, this.moved);
             divide(this.ledger, held, form, this.moved);
         }
         else if (rowCount(this.targets) !== 0) {

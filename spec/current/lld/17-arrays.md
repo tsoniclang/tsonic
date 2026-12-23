@@ -194,7 +194,8 @@ Agreed with Codex on 2026-12-23. Section 2 says what `split` means. No type stan
 - An element of a half has an index that is not known in the source, as in every part that the body has made.
 - A second split of a half gives halves below that half. They are apart from each other and from the other half. Two splits of the same source are not apart, whatever their numbers are.
 - If the source can be one of several parts of one whole, for example after an `if` that has split it, the halves lie in the smallest part that holds all of these. So the number of places does not grow with the number of ways.
-- **Again.** The two halves that a split has just made are always apart. When the same split runs again, as in the next round of a loop, it first widens what still refers to one of its earlier halves: that counts as the whole of that half from then on. This is so for a name, for a loan inside of an object, for something below a half, and for the source itself. Halves of other splits on the way, the access, the origin, the loans on the way and what is known about broken loans stay. Then the split finds the part in which the new pair lies, and then it makes the pair. So an earlier half overlaps both new ones, no half lies in one of the same split, and the loop needs no rule of its own. If the split fails, nothing is widened, because no half was made.
+- **Again.** The two halves that a split has just made are always apart. When the same split runs again, as in the next round of a loop, the loop needs no rule of its own. The source is then an older half, and its sister lies beside the new pair, or it is a new loan of the whole, and this ordinary `Borrow` ends the older halves that overlap it.
+- The verifier does not tell the rounds apart. So a half for change that an object has kept from an earlier round is refused in a few places where it lies beside the new ones.
 - A name of a loan never stands for another place, so a loop splits a new part in each round:
 
       for (let start: uint32 = 0; start + 4 < data.count; start += 4) {
@@ -208,6 +209,6 @@ Agreed with Codex on 2026-12-23. Section 2 says what `split` means. No type stan
 | typing/splits | finding the split behind a pattern, its two names and their type | patterns that take values |
 | lowering/splits | the pin, the loan, the `Split` and the names | |
 | core/split | the operation `Split` | |
-| verify/splits | the loans of the two halves, and what counts as their whole | loans in general, and what overlaps, which is in `flow/regions` |
+| verify/splits | the loans of the two halves, and the part of the source in which they lie | loans in general, and what overlaps, which is in `flow/regions` |
 
 **Proof:** for an array, a list and a slice: both halves changed in turn while both live, the source refused meanwhile, 0 and the count as the position, one that is too large, and a half that is split again. Also a source without elements, an index that throws, one that reads the count and one that changes the source, a half left out, a change in each half that the source shows afterwards, two splits of one source, the last use of a half and the source after it, a loop, a half that is returned from a slice and one that would leave a local, `await` with a live half, and each refused form.

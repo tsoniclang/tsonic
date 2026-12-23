@@ -5,11 +5,24 @@ import { loanTypes, promises } from "./loan-bodies.mjs";
 export class TooManyPaths extends Error {}
 
 const key = place => place.join(".");
-const starts = (long, short) => short.length <= long.length && short.every((step, i) => step === long[i]);
+// `#1` is element 1, and `@4` the one at the index in slot 4, which can be every element.
+const isElement = step => typeof step === "string" && /^[#@]/.test(step);
+const meets = (one, other) => one === other || (isElement(one) && isElement(other) && (one[0] === "@" || other[0] === "@"));
+const starts = (long, short) => short.length <= long.length && short.every((step, i) => meets(step, long[i]));
 // Storage behind a loan of the caller is not a part of the place that holds the loan.
-const part = (long, short) => starts(whole(long), whole(short)) && !whole(long).slice(whole(short).length).includes("*");
+const part = (long, short) => {
+    const [all, first] = plain(long, short);
+    return starts(all, first) && !all.slice(first.length).includes("*");
+};
 // A half of a split is `/run:side`. It can be every part of the whole, except that of its sister from the same run.
-const isHalf = step => typeof step === "string" && step[0] === "/", whole = place => place.filter(step => !isHalf(step));
+const isHalf = step => typeof step === "string" && step[0] === "/";
+// Both places without the halves. Behind the last half that they share, an element of a half can be every element of the whole.
+function plain(...both) {
+    let shared = 0;
+    while (shared < Math.min(...both.map(place => place.length)) && both[0][shared] === both[1][shared]) shared += 1;
+    const steps = place => place.map((step, i) => isElement(step) && place.slice(shared, i).some(isHalf) ? "@" : step);
+    return both.map(place => steps(place).filter(step => !isHalf(step)));
+}
 const sister = step => step.slice(0, -1) + (step.at(-1) === "0" ? "1" : "0");
 const apart = (one, other) => one.some(step => isHalf(step) && other.includes(sister(step)));
 const overlap = (one, other) => !apart(one, other) && (part(one, other) || part(other, one));
@@ -17,8 +30,7 @@ const overlap = (one, other) => !apart(one, other) && (part(one, other) || part(
 // Runs every path. A loan is an object that knows what it depends on, through which loans it was made, and where these were.
 // An access kills the loans that do not allow it, and the first use of a dead loan ends the path. The answer has the code and
 // the place of these first findings, and whether some write came to different places on different paths.
-// With `widens` a split does what the rule says: what refers to an earlier half of it counts as the whole of that half.
-export function lendings(body, widens = false, most = 4000) {
+export function lendings(body, most = 4000) {
     const { slots } = body, finds = new Set(), targets = new Map();
     const scopeOf = slot => slots[slot].scope ?? 0, isNamed = slot => !["temporary", "loan", "result", "pending"].includes(slots[slot].kind);
     const given = slot => slots[slot].kind === "input";
@@ -50,7 +62,7 @@ export function lendings(body, widens = false, most = 4000) {
         for (const step of steps) {
             if (isHalf(step)) continue;
             if (step === "*") content = "owned";
-            else [type, content] = loanTypes[type].fields[step];
+            else [type, content] = loanTypes[type].fields[isElement(step) ? 0 : step];
         }
         return { type, content };
     }
@@ -60,7 +72,7 @@ export function lendings(body, widens = false, most = 4000) {
     }
 
     // All loans of the state with their cells.
-    const loans = state => [...state.cells].filter(([, loan]) => loan !== null).map(([name, loan]) => ({ cell: name.split(".").map(step => step === "*" || isHalf(step) ? step : Number(step)), loan }));
+    const loans = state => [...state.cells].filter(([, loan]) => loan !== null).map(([name, loan]) => ({ cell: name.split(".").map(step => step === "*" || isHalf(step) || isElement(step) ? step : Number(step)), loan }));
 
     function touch(state, place, changes, used, id, whole = true) {
         for (const { loan } of loans(state)) {
@@ -178,7 +190,10 @@ export function lendings(body, widens = false, most = 4000) {
     const list = place => typeof place === "number" ? [place] : place;
 
     const act = {
-        set: () => {},
+        set: (state, row) => {
+            if (Array.isArray(row.to)) visit(state, row.to, true, row.id);
+            return null;
+        },
         copy: (state, row) => { visit(state, list(row.from), false, row.id); return []; },
         move: (state, row) => {
             const ends = visit(state, list(row.from), true, row.id), result = read(state, ends, inside(row.to));
@@ -238,10 +253,6 @@ export function lendings(body, widens = false, most = 4000) {
     function split(state, row) {
         const [loan] = taken(state, row.from, row.id), run = row.id + "-" + runs++;
         drop(state, row.from);
-        const earlier = step => isHalf(step) && step.startsWith("/" + row.id + "-");
-        if (widens) for (const other of [loan, ...loans(state).map(({ loan }) => loan)]) if (other !== null) {
-            other.entries = other.entries.map(entry => ({ ...entry, place: entry.place.filter(step => !earlier(step)) }));
-        }
         [row.first, row.second].forEach((to, side) => {
             state.cells.set(key([to]), loan && { entries: loan.entries.map(entry => ({ ...entry, place: [...entry.place, "/" + run + ":" + side] })), root: to });
             state.fills.push([to, row.id]);
@@ -340,7 +351,7 @@ export function lendings(body, widens = false, most = 4000) {
             depart(state, scopes, row);
         } else {
             const loans = act[row.kind](state, row);
-            if (row.kind !== "write" && row.to != null) {
+            if (row.kind !== "write" && row.to != null && !Array.isArray(row.to)) {
                 inside(row.to).forEach((path, i) => {
                     const loan = loans?.[i] ?? null;
                     if (loan !== null) loan.root = row.to;

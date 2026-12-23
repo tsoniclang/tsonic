@@ -50,7 +50,7 @@ function proved(context: Context, rows: TypedRows, id: ExpressionId): boolean {
     return known && is<Scalar>(rows.known.constant(rows.expressions, rows.argument(call.first, 1)));
 }
 
-// `const [head, tail]: mut<Slice<T>> = list.split(at)`. A type is that of each half, and says whether it can be changed.
+// `const [head, tail] = list.split(at)`, or `let [head, tail]: mut<Slice<T>> = list.split(at)`. A type is that of each half, and says whether it can be changed.
 export class Halving implements ImplicitlyCopyable {
     private readonly pattern: NodeId;
     private readonly annotation: NodeId | null;
