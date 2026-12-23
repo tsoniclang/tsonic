@@ -426,6 +426,98 @@
           ]
         },
         {
+          "name": "library-in-a-variable",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { apply, tied } from \"native\";",
+                "function send<T extends Sendable>(t: T): void {}",
+                "class A { go(): void { const f = apply; f(() => { tied(); }); } }",
+                "export function run(): void { send(new A()); }"
+              ]
+            }
+          ],
+          "maps": [
+            [
+              "app",
+              "native",
+              [
+                "sys",
+                "native"
+              ]
+            ]
+          ],
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "native",
+              "native": "Native",
+              "content": "1",
+              "items": [
+                {"id":"tied","name":"tied","text":"export declare function tied(): void;","facts":{"fails":false,"thread":"program","requires":"nothing","inputs":[]}},
+                {"id":"apply","name":"apply","text":"export declare function apply(run: () => void): void;","facts":{"fails":false,"thread":"any","requires":"nothing","inputs":[{"escapes":"no","calls":["during"],"accepts":"native"}]}}
+              ]
+            }
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "SEND01",
+              "at": "new A()",
+              "start": 188,
+              "end": 195,
+              "related": [
+                {"at":"tied()","start":137,"end":143}
+              ]
+            }
+          ]
+        },
+        {
+          "name": "library-in-a-variable-free",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { apply, free } from \"native\";",
+                "function send<T extends Sendable>(t: T): void {}",
+                "class A { go(): void { const f = apply; f(() => { free(); }); } }",
+                "export function run(): void { send(new A()); }"
+              ]
+            }
+          ],
+          "maps": [
+            [
+              "app",
+              "native",
+              [
+                "sys",
+                "native"
+              ]
+            ]
+          ],
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "native",
+              "native": "Native",
+              "content": "1",
+              "items": [
+                {"id":"free","name":"free","text":"export declare function free(): void;","facts":{"fails":false,"thread":"any","requires":"nothing","inputs":[]}},
+                {"id":"apply","name":"apply","text":"export declare function apply(run: () => void): void;","facts":{"fails":false,"thread":"any","requires":"nothing","inputs":[{"escapes":"no","calls":["during"],"accepts":"native"}]}}
+              ]
+            }
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
           "name": "not-known",
           "modules": [
             {

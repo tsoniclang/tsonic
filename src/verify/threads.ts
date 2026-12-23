@@ -201,21 +201,27 @@ class Reader {
         this.released = new PairIndex();
     }
 
-    private runs(this: mut<Reader>, target: BodyId | ExternalId, site: Span): void {
-        if (!is<Id<ExternalKey>>(target)) this.threads.call(this.owner, target);
-        else if (!this.course.evidence.independent(target)) this.threads.tie(this.owner, site);
+    // Whether it is an external operation.
+    private runs(this: mut<Reader>, target: BodyId | ExternalId, site: Span): boolean {
+        if (!is<Id<ExternalKey>>(target)) {
+            this.threads.call(this.owner, target);
+            return false;
+        }
+        if (!this.course.evidence.independent(target)) this.threads.tie(this.owner, site);
+        return true;
     }
 
-    // A value that is called.
-    private value(this: mut<Reader>, callee: Taken, site: Span): void {
+    // A value that is called. Whether it is known to be an external operation.
+    private value(this: mut<Reader>, callee: Taken, site: Span): boolean {
         const source = is<Id<Slot>>(callee) ? this.suppliers.of(callee) : callee;
         if (is<ClosureBuild>(source)) {
             this.threads.call(this.owner, source.body);
-            return;
+            return false;
         }
         const body = source === null ? null : this.course.evidence.supplied(source);
-        if (body === null) this.threads.tie(this.owner, site);
-        else this.runs(body, site);
+        if (body !== null) return this.runs(body, site);
+        this.threads.tie(this.owner, site);
+        return false;
     }
 
     // The functions that an external operation gets. It calls them on this thread, and releases those that it owns.
@@ -247,12 +253,12 @@ class Reader {
             this.value(called, site);
             return;
         }
-        if (is<Id<ExternalKey>>(target)) this.deliver(records, row, site);
-        if (is<Id<InstanceKey> | Id<ExternalKey>>(target)) this.runs(target, site);
+        let external = false;
+        if (is<Id<InstanceKey> | Id<ExternalKey>>(target)) external = this.runs(target, site);
         else if (is<ValueTarget>(target)) {
-            if (target.known === null) this.value(target.callee, site);
-            else this.runs(target.known, site);
+            external = target.known === null ? this.value(target.callee, site) : this.runs(target.known, site);
         } else this.threads.tie(this.owner, site);
+        if (external) this.deliver(records, row, site);
     }
 
     // The hooks that the release of a value runs.

@@ -22,6 +22,8 @@ const bodies = [
     ["arrow for the library", "", "apply(() => { act(); });"],
     ["arrow in a variable for the library", "", "const f = () => { act(); }; apply(f);"],
     ["function for the library", "", "apply(act);"],
+    ["library in a variable", "", "const f = apply; f(() => { act(); });"],
+    ["library in a variable that is lent", "", "const f = apply; const g = () => { f(() => { act(); }); }; g();"],
     ["arrow that the library keeps", "", "keep(move(() => { act(); }));"],
     ["arrow for the library that owns a value", "", "const k = new K(); keep(move(() => { k.look(); }));"],
     ["replaced text with an arrow", "t: string", "t.replace(new RegExp(\"a\"), m => { act(); return \"b\"; });"],
@@ -61,6 +63,8 @@ const bodies = [
 const unknown = [
     ["function of the caller", "f: () => void", "f();", "", "free();"],
     ["function of the caller for the library", "f: () => void", "apply(f);", "", "apply(free);"],
+    ["function of the caller for the library in a variable", "f: () => void", "const g = apply; g(f);", "", "const g = apply; g(free);"],
+    ["function of the caller for a replaced text", "f: (m: Match) => string", "\"a\".replace(/a/, f);", "", "\"a\".replace(/a/, m => { free(); return \"b\"; });"],
     ["function of the caller that the library keeps", "f: owned<() => void>", "keep(move(f));", "", "keep(free);"],
     ["one of two functions", "c: boolean", "const f: () => void = c ? free : tied; f();", "c: boolean", "const f: () => void = free; f();"],
     ["function that changes", "", "let f: () => void = free; f = tied; f();", "", "let f: () => void = free; f();"],
