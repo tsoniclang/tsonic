@@ -1,14 +1,15 @@
 import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
+import type { Body } from "../core/body.js";
 import type { ClosureBuild } from "../core/build.js";
-import { type Call, SlotTarget, type Target, ValueTarget } from "../core/call.js";
-import { type BodyId, InstanceKey } from "../core/key.js";
+import { BuiltInTarget, type Call, SlotTarget, type Target, ValueTarget } from "../core/call.js";
+import { type BodyId, ExternalKey, InstanceKey } from "../core/key.js";
 import type { OperationId } from "../core/operation.js";
 import type { Taken } from "../core/place.js";
 import { CaptureSlot, InputSlot, Slot, type SlotId } from "../core/slot.js";
 import { issueORIGIN02 } from "../diagnostics/codes.js";
 import type { RegionId } from "../flow/regions.js";
-import { is, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";
 import type { TypeId } from "../types/type-rows.js";
@@ -141,6 +142,36 @@ function covered(evidence: Evidence, target: Target | null, callee: TypeId | nul
     return true;
 }
 
+// A contract says what is kept.
+function asked(handover: mut<Handover>, ledger: mut<Ledger>, held: Lending, row: Call): void {
+    for (let position: uint32 = 0; position < row.inputs.count; position += 1) {
+        const value = inputOf(ledger.body, row, position);
+        if (is<Id<Slot>>(value) && ledger.evidence.keeps(row.target, position)) given(handover, ledger, held, value, null);
+    }
+}
+
+// A sequence keeps everything that it was called with, from its start on.
+export function started(handover: mut<Handover>, ledger: mut<Ledger>, operation: OperationId): void {
+    if (!handover.active || !handover.first(operation)) return;
+    const body: borrow<Body> = ledger.body;
+    for (let position: uint32 = 0; position < body.inputs.count; position += 1) {
+        const id = body.rows.pool.at(body.inputs, position);
+        const slot: Slot = body.rows.slots.at(id);
+        if (!slot.content.owned()) continue;
+        for (let next: uint32 = 0; next < ledger.evidence.loanCount(slot.type); next += 1) {
+            // Only the caller knows what is inside of a function or of an interface value.
+            if (ledger.evidence.loan(slot.type, next).access.owned()) {
+                const own = handover.demands.node(handover.owner, position, partKept);
+                handover.demands.mark(own);
+                continue;
+            }
+            const site = declared(ledger, id, ledger.evidence.routine());
+            handover.refuse(null, operation, new Misuse(issueORIGIN02, site, spanOf(ledger, operation)));
+            return;
+        }
+    }
+}
+
 // What a call does with the loans in its inputs.
 export function passed(handover: mut<Handover>, ledger: mut<Ledger>, held: Lending, row: Call): void {
     if (!handover.active) return;
@@ -148,7 +179,10 @@ export function passed(handover: mut<Handover>, ledger: mut<Ledger>, held: Lendi
     let body: BodyId | null = null;
     if (is<Id<InstanceKey>>(target)) body = target;
     else if (is<ValueTarget>(target)) body = target.known;
-    else if (!is<SlotTarget>(target)) return;
+    else if (!is<SlotTarget>(target)) {
+        if (is<Id<ExternalKey> | BuiltInTarget>(target)) asked(handover, ledger, held, row);
+        return;
+    }
     const callee = calleeOf(ledger.body, row);
     for (let position: uint32 = 0; position < row.inputs.count; position += 1) {
         const value = inputOf(ledger.body, row, position);

@@ -153,7 +153,13 @@ export class GuardFrame<K, V> {
         this.joined = new Paths<K, V>(mark);
     }
 
-    // Whether an edge ends here instead of going further out.
+    // Whether whatever leaves the open walk through the finalizer leaves a body that is being closed.
+    closes(): boolean {
+        if (!this.part.same(guardFinalizer)) return false;
+        return this.together() ? this.waiting.closing : this.waiting.at(this.waiting.last(this.group)).departing.closing;
+    }
+
+    // Whether an edge ends here instead of going further out. `failing` is true if a handler can get its error.
     holds(failing: boolean): boolean {
         if (this.part.same(guardFinalizer)) return false;
         return this.protect.finalizer !== null || this.handles(failing);

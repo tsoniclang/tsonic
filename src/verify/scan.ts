@@ -1,12 +1,13 @@
 import { Id } from "../base/id.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Body } from "../core/body.js";
 import { Call, ValueTarget } from "../core/call.js";
 import { Leave, ThrowExit } from "../core/control.js";
-import type { Edge } from "../core/edge.js";
+import { type Edge, wayClosed } from "../core/edge.js";
 import type { BodyId, InstanceKey } from "../core/key.js";
 import { rootScope, type ScopeId } from "../core/marks.js";
 import type { OperationId } from "../core/operation.js";
-import type { Slot, SlotId } from "../core/slot.js";
+import { Slot, type SlotId } from "../core/slot.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Facts } from "../flow/facts.js";
 import type { Merge } from "../flow/paths.js";
@@ -15,9 +16,14 @@ import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../pl
 import { Course } from "./course.js";
 import type { Summaries } from "./effects.js";
 import type { Evidence } from "./evidence.js";
+import { Fallible } from "./fallible.js";
 import { Forward } from "./forward.js";
+import { Ownership } from "./ownership.js";
 import type { Recording } from "./recording.js";
 import type { Rule } from "./rule.js";
+import type { State } from "./state.js";
+import type { Subject } from "./subjects.js";
+import { Suppliers } from "./suppliers.js";
 import type { Departing } from "./waiting.js";
 
 class NoFact implements ImplicitlyCopyable {
@@ -48,12 +54,16 @@ class Calls implements Rule<Slot, NoFact>, Merge<Slot, NoFact> {
             if (is<ThrowExit>(row.exit)) this.fails = true;
             return true;
         }
+        // Nobody inside of the program gets the error of an edge that closes the body.
+        if (edge.way.same(wayClosed)) return true;
         const target = is<Call>(row) ? row.target : null;
         const known = is<ValueTarget>(target) ? target.known : is<Id<InstanceKey>>(target) ? target : null;
         if (known === null) this.fails = true;
         else appendRow(this.callees, known);
         return true;
     }
+
+    spills(scope: ScopeId | null, operation: OperationId): boolean { return false; }
 
     record(this: mut<Calls>, recording: Recording): void {}
 
@@ -85,12 +95,38 @@ class Calls implements Rule<Slot, NoFact>, Merge<Slot, NoFact> {
     }
 }
 
+// The cleanup methods of everything that the body can own.
+function hooks(summaries: mut<Summaries>, id: BodyId, body: Body, evidence: Evidence): void {
+    let seen = new PairIndex();
+    for (let position: uint32 = 0; position < body.rows.slots.count(); position += 1) {
+        const slot: Slot = body.rows.slots.at(new Id<Slot>(position));
+        if (!slot.content.owned() || seen.insert(slot.type.position, 0, 0) !== null) continue;
+        const found = evidence.hooks(slot.type);
+        for (let next: uint32 = 0; next < found.count(); next += 1) summaries.release(id, found.at(next));
+    }
+}
+
+// Whether a release lets an error out of the body. Null if the work is refused.
+function leaks(course: Course, reports: mut<Reports>): boolean | null {
+    const suppliers = new Suppliers(course.body);
+    const fallible = new Fallible(course, suppliers);
+    if (!fallible.any) return false;
+    let rule = new Ownership(course, suppliers);
+    let walk = new Forward<Subject, State>(course.body);
+    rule.begin(walk.facts);
+    return walk.run(course, rule, reports) ? rule.escapes : null;
+}
+
 // Notes what a body does by itself and what it calls. Everything with a body has been declared. False if the work is refused.
 export function scan(summaries: mut<Summaries>, id: BodyId, body: Body, evidence: Evidence,
     reports: mut<Reports>): boolean {
     let calls = new Calls(body);
     let walk = new Forward<Slot, NoFact>(body);
     if (!walk.run(new Course(body, summaries.effects, evidence), calls, reports)) return false;
+    const leaking = leaks(new Course(body, summaries.effects, evidence), reports);
+    if (leaking === null) return false;
+    if (leaking) summaries.leak(id);
+    hooks(summaries, id, body, evidence);
     for (let position: uint32 = 0; position < rowCount(calls.callees); position += 1) {
         summaries.call(id, rowAt(calls.callees, position));
     }

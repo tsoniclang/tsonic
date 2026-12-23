@@ -1,8 +1,9 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
+import type { Body } from "../core/body.js";
 import { Leave, ReturnExit } from "../core/control.js";
-import { type Edge, wayCompleted } from "../core/edge.js";
+import { type Edge, wayCompleted, wayLeft, wayReleased } from "../core/edge.js";
 import type { ScopeId } from "../core/marks.js";
 import type { OperationId } from "../core/operation.js";
 import type { PlaceId } from "../core/place.js";
@@ -210,15 +211,32 @@ function ending(records: mut<Records>, held: Holdings, object: SubjectId, before
 // The caller owns the result.
 export function given(records: Records, subject: SubjectId, edge: Edge): boolean {
     const result = records.body.result;
-    if (result === null || !records.subjects.root(subject).same(result)) return false;
-    const operation = records.body.rows.operations.at(edge.operation).operation;
+    if (result === null || !edge.way.same(wayLeft) || !records.subjects.root(subject).same(result)) return false;
+    return returning(records.body, edge.operation);
+}
+
+function returning(body: Body, id: OperationId): boolean {
+    const operation = body.rows.operations.at(id).operation;
     return is<Leave>(operation) && is<ReturnExit>(operation.exit);
+}
+
+// A release has failed after a return. The list of the return itself has everything except the result.
+function undelivered(records: Records, subject: SubjectId): boolean {
+    const result = records.body.result;
+    return result !== null && records.subjects.root(subject).same(result);
+}
+
+// Where an edge has gone out of the scope. A release that has failed gives its own position.
+function siteOf(records: Records, scope: ScopeId, edge: Edge): Span {
+    if (edge.way.same(wayCompleted)) return records.evidence.span(records.scopes.closing(records.body, scope));
+    const spilled = records.spilled;
+    return spilled !== null && edge.way.same(wayReleased) ? spilled : records.span(edge.operation);
 }
 
 // What this scope releases if control goes out of it by the edge. Null if the work is refused.
 export function departing(records: mut<Records>, held: Holdings, scope: ScopeId, edge: Edge, reports: mut<Reports>): ListId | null {
-    const normal = edge.way.same(wayCompleted);
-    const site = normal ? records.evidence.span(records.scopes.closing(records.body, scope)) : records.span(edge.operation);
+    const site = siteOf(records, scope, edge);
+    const late = edge.way.same(wayReleased) && returning(records.body, edge.operation);
     let call = new Request(site, edge, reports);
     const count = records.scopes.owning(scope).count();
     let list = noReleases();
@@ -227,7 +245,7 @@ export function departing(records: mut<Records>, held: Holdings, scope: ScopeId,
         const work = 1 + records.subjects.parts(records.subjects.root(subject));
         if (!call.reports.admitWork(chargeFlow, work, site)) return null;
         const state = stateOf(records.subjects, held, subject);
-        if (!present(state) || given(records, subject, edge)) continue;
+        if (!present(state) || given(records, subject, edge) || (late && !undelivered(records, subject))) continue;
         if (state.same(unfinished())) {
             const inside = unfinishedObject(records, held, subject, call);
             if (inside === null) return null;

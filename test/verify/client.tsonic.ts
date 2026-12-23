@@ -5,17 +5,17 @@ import type { Block } from "../../src/core/block.js";
 import type { Body } from "../../src/core/body.js";
 import { Builder } from "../../src/core/builder.js";
 import { ArrayBuild, Begin, Capture, ClosureBuild, Complete } from "../../src/core/build.js";
-import { Call, type Target, ValueTarget } from "../../src/core/call.js";
+import { BuiltInTarget, builtLock, builtShared, Call, type Target, ValueTarget } from "../../src/core/call.js";
 import { Arithmetic, Test } from "../../src/core/compute.js";
 import type { Constant, ConstantId } from "../../src/core/constant.js";
-import { BreakExit, Choose, ContinueExit, Finalizer, Handler, Leave, Loop, Protect, returnExit, Scope, ThrowExit } from "../../src/core/control.js";
-import { type BodyId, ClosureKey, type ClosureId, InstanceKey } from "../../src/core/key.js";
+import { Await, BreakExit, Choose, ContinueExit, Finalizer, Handler, Leave, Loop, Protect, returnExit, Scope, Start, ThrowExit, Yield } from "../../src/core/control.js";
+import { type BodyId, ClosureKey, type ClosureId, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../../src/core/key.js";
 import { Field } from "../../src/core/layout.js";
 import type { LoopMark, ScopeMark } from "../../src/core/marks.js";
 import { type Operation, OperationRow } from "../../src/core/operation.js";
 import { Origin, roleClosing, roleReceiver, roleWritten } from "../../src/core/origin.js";
 import { ElementStep, FieldStep, type Operand, Place, type PlaceId, type Step, type Taken, TargetStep } from "../../src/core/place.js";
-import { ByFlag, type Continuation, Either, type Flag, type FlagChange, Release, type ReleaseStep, type ScopeExit } from "../../src/core/release.js";
+import { ByFlag, type Continuation, Either, type Flag, type FlagChange, type LivePlace, Release, type ReleaseStep, type ScopeExit } from "../../src/core/release.js";
 import { Run } from "../../src/core/run.js";
 import { errorSlot, Slot, type SlotId, SlotName } from "../../src/core/slot.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../src/core/transfer.js";
@@ -44,6 +44,7 @@ import { type Duty, dutyFinish, dutyNothing, dutyPlain, dutyRelease, type Eviden
 import { Handover } from "../../src/verify/handover.js";
 import { Demands, instanceOwner, ownerOf } from "../../src/verify/demands.js";
 import { scan } from "../../src/verify/scan.js";
+import { Threads } from "../../src/verify/threads.js";
 import { verify } from "../../src/verify/verify.js";
 
 // Bodies from plain numbers. The operation in row n has node n. The closing brace of a scope is at closings + n, the name
@@ -69,10 +70,13 @@ class Member implements ImplicitlyCopyable {
 class Shape {
     readonly duty: Duty;
     readonly array: boolean;
+    // What else the type is, or no text.
+    readonly trait: string;
     fields: List<Member>;
 
-    constructor(duty: Duty, array: boolean) {
+    constructor(duty: Duty, array: boolean, trait: string) {
         this.duty = duty;
+        this.trait = trait;
         this.array = array;
         this.fields = createList<Member>();
     }
@@ -102,9 +106,9 @@ export function addPromise(types: mut<Types>, instance: uint32, result: uint32 |
     appendRow(rows, new OriginPromise(result, input, source, modeOf(access)));
 }
 
-export function addType(types: mut<Types>, duty: string, array: boolean): void {
+export function addType(types: mut<Types>, duty: string, array: boolean, trait: string): void {
     const known = duty === "nothing" ? dutyNothing : duty === "plain" ? dutyPlain : duty === "release" ? dutyRelease : dutyFinish;
-    appendRow(types.shapes, new Shape(known, array));
+    appendRow(types.shapes, new Shape(known, array, trait));
 }
 
 export function addField(types: mut<Types>, type: uint32, content: string): void {
@@ -130,6 +134,10 @@ class Way {
 function ways(types: Types, type: TypeId, steps: mut<IdList<Member>>, cleanup: boolean, found: mut<List<Way>>): void {
     const shape: borrow<Shape> = rowAt(types.shapes, type.position);
     const hook = cleanup || shape.duty.same(dutyRelease);
+    if (shape.trait === "guard") {
+        appendRow(found, new Way(readPassing, true, steps));
+        return;
+    }
     for (let position: uint32 = 0; position < rowCount(shape.fields); position += 1) {
         const member = rowAt(shape.fields, position);
         if (shape.array) {
@@ -163,12 +171,14 @@ class Answers implements Evidence, SourceIndex {
     private readonly types: borrow<Types, types>;
     private readonly ending: boolean;
     private readonly releasing: boolean;
+    private readonly waiting: boolean;
 
     // Positions are only numbers here, but a location has to be inside the text.
     constructor(text: string, types: Types, role: string) {
         this.types = types;
         this.ending = role === "finish";
         this.releasing = role === "drop";
+        this.waiting = role === "suspend";
         const paths = new SourcePaths("a.ts", "a.ts");
         this.unit = new UnitSource(new Id<ModuleKey>(0), new ModuleKey("app", "a"), paths, new SourceText(text, 2 * names), null);
     }
@@ -198,6 +208,20 @@ class Answers implements Evidence, SourceIndex {
     hook(): boolean { return this.releasing; }
     routine(): Span { return this.span(at(routines)); }
     replaces(target: Target, input: uint32): boolean { return true; }
+    keeps(target: Target, input: uint32): boolean { return false; }
+    suspends(): boolean { return this.waiting; }
+    settles(type: TypeId): boolean { return true; }
+    // Even external operations can fail, and those from ten on are tied to their thread.
+    mayFail(external: ExternalId): boolean { return external.position % 2 === 0; }
+    independent(external: ExternalId): boolean { return external.position < 10; }
+    supplied(constant: ConstantId): InstanceId | ExternalId | null { return null; }
+    obliged(type: TypeId): Span | null { return this.shape(type).duty.same(dutyFinish) ? this.span(at(routines)) : null; }
+    unreliable(type: TypeId): boolean { return this.shape(type).trait === "unreliable" || this.conceals(type); }
+    conceals(type: TypeId): boolean { return this.shape(type).trait === "conceals"; }
+    hooks(type: TypeId): IdList<InstanceKey> { return new IdList<InstanceKey>(); }
+    guard(type: TypeId): boolean { return this.shape(type).trait === "guard"; }
+    sendable(type: TypeId): boolean { return this.shape(type).trait !== "tied" && this.shape(type).trait !== "conceals"; }
+    reliances(type: TypeId): IdList<InstanceKey> { return new IdList<InstanceKey>(); }
     duty(type: TypeId): Duty { return this.shape(type).duty; }
 
     fieldCount(type: TypeId): uint32 {
@@ -227,10 +251,12 @@ class Answers implements Evidence, SourceIndex {
     }
 
     promiseCount(target: Target | null, callee: TypeId | null): uint32 {
+        if (is<BuiltInTarget>(target)) return target.operation.same(builtLock) ? 1 : 0;
         return is<Id<InstanceKey>>(target) ? this.rows(target.position) : 0;
     }
 
     promise(target: Target | null, callee: TypeId | null, position: uint32): OriginPromise {
+        if (is<BuiltInTarget>(target)) return new OriginPromise(0, 0, null, readPassing);
         if (!is<Id<InstanceKey>>(target)) throw new Error("No promises");
         return rowAt(rowAt(this.types.promises, target.position), position);
     }
@@ -439,6 +465,22 @@ export function callInstance(draft: mut<Draft>, result: uint32 | null, instance:
     call(draft, result === null ? null : slotAt(result), new Id<InstanceKey>(instance));
 }
 
+// An external operation, a lock on what a slot refers to, or new shared storage.
+export function callExternal(draft: mut<Draft>, result: uint32 | null, external: uint32): void {
+    call(draft, result === null ? null : slotAt(result), new Id<ExternalKey>(external));
+}
+
+export function callBuiltIn(draft: mut<Draft>, result: uint32, lock: boolean): void {
+    const type = draft.builder.rows.slots.at(slotAt(result)).type;
+    call(draft, slotAt(result), new BuiltInTarget(lock ? builtLock : builtShared, type));
+}
+
+export function starts(draft: mut<Draft>): void { draft.add(new Start()); }
+export function yields(draft: mut<Draft>, value: uint32): void { draft.add(new Yield(slotAt(value))); }
+export function awaits(draft: mut<Draft>, result: uint32 | null, task: uint32): void {
+    draft.add(new Await(result === null ? null : slotAt(result), slotAt(task)));
+}
+
 // `known` is the number of a closure that the value is known to be.
 export function callValue(draft: mut<Draft>, result: uint32 | null, callee: uint32, known: uint32 | null): void {
     const body = known === null ? null : new Id<ClosureKey>(known);
@@ -529,7 +571,7 @@ function createReports(work: uint32): Reports {
 
 // Effects.
 export function createSummaries(instances: uint32): Summaries { return new Summaries(instances); }
-export function declare(summaries: mut<Summaries>, completes: boolean): void { summaries.declare(completes); }
+export function declare(summaries: mut<Summaries>, completes: boolean, contained: boolean): void { summaries.declare(completes, contained); }
 
 export function scanBody(summaries: mut<Summaries>, instance: uint32, body: Body, types: Types): boolean {
     let reports = createReports(0xffff_ffff);
@@ -555,9 +597,10 @@ export class Answer {
 export function check(body: owned<Body>, effects: Effects, types: Types, role: string, work: uint32, text: string): Answer {
     let reports = createReports(work);
     let demands = new Demands();
-    let handover = new Handover(instanceOwner(new Id<InstanceKey>(0)), demands);
+    let threads = new Threads();
+    let handover = new Handover(instanceOwner(new Id<InstanceKey>(0)), demands, threads);
     const verified = verify(move(body), effects, new Answers(text, types, role), handover, reports);
-    const whole = demands.solve(reports);
+    const whole = demands.solve(reports) && threads.solve(reports);
     const stopped = reports.stopped();
     const findings = stopped || !reports.hasErrors() ? null : reports.rejection(new Answers(text, types, role));
     if (!whole) return new Answer(null, move(findings), stopped);
@@ -568,10 +611,12 @@ export function check(body: owned<Body>, effects: Effects, types: Types, role: s
 export class Group {
     reports: Reports;
     demands: Demands;
+    threads: Threads;
 
     constructor() {
         this.reports = createReports(0xffff_ffff);
         this.demands = new Demands();
+        this.threads = new Threads();
     }
 }
 
@@ -579,7 +624,7 @@ export function createGroup(): Group { return new Group(); }
 
 // The body of an instance, or of a closure.
 export function include(group: mut<Group>, body: owned<Body>, id: BodyId, effects: Effects, evidence: Answers): void {
-    let handover = new Handover(ownerOf(id), group.demands);
+    let handover = new Handover(ownerOf(id), group.demands, group.threads);
     const verified = verify(move(body), effects, evidence, handover, group.reports);
 }
 
@@ -589,7 +634,7 @@ export function closureAt(position: uint32): BodyId { return new Id<ClosureKey>(
 export function answersFor(text: string, types: Types, role: string): origins<Answers, types> { return new Answers(text, types, role); }
 
 export function close(group: owned<Group>, evidence: Answers): Answer {
-    group.demands.solve(group.reports);
+    if (group.demands.solve(group.reports)) group.threads.solve(group.reports);
     const findings = group.reports.hasErrors() ? group.reports.rejection(evidence) : null;
     return new Answer(null, move(findings), false);
 }
@@ -673,6 +718,18 @@ export function waitWay(answer: Answer, protect: uint32, position: uint32): stri
 export function waitSlot(answer: Answer, protect: uint32, position: uint32): uint32 {
     const slot = waitAt(answer, protect, position).value;
     return slot === null ? 0 : slot.position + 1;
+}
+// What lives across a suspension.
+export function liveCount(answer: Answer, operation: uint32): uint32 { return factsAt(answer, operation).live.count; }
+function liveAt(answer: Answer, operation: uint32, position: uint32): LivePlace {
+    return facts(answer).live.at(facts(answer).pool.at(factsAt(answer, operation).live, position));
+}
+export function liveOwner(answer: Answer, operation: uint32, position: uint32): boolean { return liveAt(answer, operation, position).owner; }
+export function liveSlot(answer: Answer, operation: uint32, position: uint32): uint32 {
+    if (answer.verified === null) throw new Error("Not verified");
+    const root = answer.verified.body.rows.places.at(liveAt(answer, operation, position).place).root;
+    if (!is<Id<Slot>>(root)) throw new Error("Not a slot");
+    return root.position;
 }
 export function stepCount(steps: Steps): uint32 { return steps.run.count; }
 export function stepRun(steps: Steps): uint32 { return steps.run.first; }

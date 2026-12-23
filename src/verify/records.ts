@@ -26,6 +26,8 @@ export class Records {
     // The last edge on which a hole was reported. One is enough for each edge.
     holed: Edge | null;
     recording: Recording;
+    // Where the last release was that can fail.
+    spilled: Span | null;
     // What stored the result that waits for the open finalizer.
     returned: OperationId | null;
 
@@ -39,6 +41,7 @@ export class Records {
         this.journal = new Journal();
         this.holed = null;
         this.recording = everything;
+        this.spilled = null;
         this.returned = null;
     }
 

@@ -226,9 +226,22 @@ function throughBody(machine: mut<Machine>, protect: Protect, departure: Departu
     run(machine, handler.body);
 }
 
+// A release has failed after the body had returned. Nobody gets the result, so it is released too. False if there is nothing
+// to do.
+function abandonResult(machine: mut<Machine>, source: Source, departure: Departure): boolean {
+    if (!is<Breaking>(departure.goal) || !departure.edge.way.same(wayLeft)) return false;
+    const edge = new Edge(departure.edge.operation, wayReleased);
+    const list = exitOf(codeOf(source, machine.frame().code), rootScope(), edge);
+    if (list === null || list.count === 0) return false;
+    machine.departure = null;
+    machine.push(new Draining(list, 0, new Departure(edge, departure.goal), null));
+    return true;
+}
+
 // An error leaves the body that runs, or the body returns.
 function outOfBody(machine: mut<Machine>, source: Source, account: mut<Account>, activity: Calling | Hooked | Requested,
     departure: Departure): Outcome | null {
+    if (abandonResult(machine, source, departure)) return null;
     const failure = error(departure);
     if (failure === null) {
         if (!is<ReturnExit>(departure.goal)) throw new Error("The loop is outside of the body");

@@ -192,3 +192,27 @@ test("a departure runs the releases, handlers and finalizers around it", () => {
     }
     assert.ok(count > 15_000, String(count));
 });
+
+test("a result that was stored is released if a release fails after the return", () => {
+    // The owner with a hook that fails is in the root scope, or in a scope inside of it.
+    for (const nested of [false, true]) {
+        const program = new Program(), log = new Log(program), broken = program.record("Broken", { number: program.int32, log: [log.type, "change"] });
+        program.cleanup(broken, [], log.closes(broken, code => { code.compute(code.temporary(program.int32), "Divide", 1, 0); }));
+        const code = program.code(), list = code.input(log.type, "change"), place = [list, target(log.type)], out = code.output(log.owner);
+        let end = 0, slot = 0;
+        const inside = () => {
+            slot = log.own(code, place, 1, broken);
+            end = code.leave(out, log.make(code, place, 2));
+        };
+        const mark = nested ? code.scope(inside) : (inside(), 0);
+        const exits = Array.from({ length: mark + 1 }, () => []);
+        exits[mark].push([end, "left", [{ place: [slot], type: broken }]]);
+        if (nested) exits[0].push([end, "left", []]);
+        exits[0].push([end, "released", [{ place: [out], type: log.owner }]]);
+        code.facts({ exits });
+        const inner = code.done("inner", out, log.owner);
+        assert.deepEqual(log.events((outer, at) => {
+            outer.protect(() => outer.call(inner, [outer.loan(at, log.type)], outer.temporary(log.owner)), () => log.note(outer, at, -1));
+        }), [1, 2, -1], nested ? "inside" : "root");
+    }
+});

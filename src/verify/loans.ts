@@ -6,15 +6,15 @@ import type { Body } from "../core/body.js";
 import { ClosureBuild } from "../core/build.js";
 import { Call } from "../core/call.js";
 import { Test } from "../core/compute.js";
-import { Leave, Protect, ReturnExit } from "../core/control.js";
-import type { Edge } from "../core/edge.js";
+import { Leave, Protect, ReturnExit, Start, Yield } from "../core/control.js";
+import { type Edge, wayLeft } from "../core/edge.js";
 import { Inputs, resultOf } from "../core/inputs.js";
 import { rootScope, type ScopeId } from "../core/marks.js";
 import type { OperationId, OperationRow } from "../core/operation.js";
 import type { PlaceId } from "../core/place.js";
 import { Slot, type SlotId } from "../core/slot.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../core/transfer.js";
-import { issueORIGIN02 } from "../diagnostics/codes.js";
+import { issueLOAN02, issueLOCK02, issueORIGIN02 } from "../diagnostics/codes.js";
 import { chargeFlow } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Merge } from "../flow/paths.js";
@@ -23,12 +23,16 @@ import { type borrow, Error, is, move, type mut, type origins, type uint32 } fro
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import { Ledger, type Lending, type Reach, Reached } from "./access.js";
 import { Blame, declared, filledAt, spanOf } from "./blame.js";
+import type { Course } from "./course.js";
 import type { Evidence } from "./evidence.js";
+import type { Fallible } from "./fallible.js";
 import type { Handover } from "./handover.js";
 import { Misuse } from "./journal.js";
 import { Installation, Origins, settled } from "./origins.js";
 import type { Recording } from "./recording.js";
-import { enclosed, passed, persist } from "./retention.js";
+import { suspends } from "./outcome.js";
+import { enclosed, passed, persist, started } from "./retention.js";
+import { wholeSlot } from "./suppliers.js";
 import type { Rule } from "./rule.js";
 import type { Scopes } from "./scopes.js";
 import { join, pooled, promised } from "./supply.js";
@@ -65,10 +69,13 @@ function guards(body: Body): boolean {
 
 // What each loan depends on, and whether it can still be used.
 export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
-    private readonly body: borrow<Body, body>;
-    private readonly evidence: borrow<Evidence, evidence>;
+    private readonly body: borrow<Body, course>;
+    private readonly evidence: borrow<Evidence, course>;
     private readonly scopes: borrow<Scopes, scopes>;
-    private ledger: origins<Ledger, body | evidence | scopes>;
+    private readonly fallible: borrow<Fallible, fallible>;
+    // The result of the body outlives what the caller has lent.
+    private readonly lasting: boolean;
+    private ledger: origins<Ledger, course | scopes>;
     blame: Blame;
     private origins: Origins;
     private handover: mut<Handover, handover>;
@@ -89,7 +96,11 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     private readonly guarded: boolean;
     private returned: OperationId | null;
 
-    constructor(body: Body, evidence: Evidence, scopes: Scopes, handover: mut<Handover>) {
+    constructor(course: Course, scopes: Scopes, handover: mut<Handover>, fallible: Fallible) {
+        const body: borrow<Body> = course.body;
+        const evidence: borrow<Evidence> = course.evidence;
+        this.fallible = fallible;
+        this.lasting = evidence.suspends();
         this.body = body;
         this.evidence = evidence;
         this.scopes = scopes;
@@ -142,6 +153,8 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         else if (is<Pin>(row)) this.pin(held, row);
         else if (is<Write>(row)) this.write(held, row, operation);
         else if (is<Call>(row)) this.call(held, row);
+        else if (is<Yield>(row)) this.hand(held, row, operation);
+        else if (is<Start>(row)) started(this.handover, this.ledger, operation);
         else {
             if (is<ClosureBuild>(row)) {
                 this.handover.captured(this.ledger, held, row);
@@ -150,7 +163,17 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
             pooled(this.ledger, held, this.inputs, row, this.moved);
         }
         this.drain(held);
+        if (suspends(row)) this.ledger.suspend(held);
         return this.charge(operation, reports);
+    }
+
+    // The value of a sequence outlives what the body has.
+    private hand(this: mut<Loans>, held: Lending, row: Yield, operation: OperationId): void {
+        const value = row.value;
+        if (!is<Id<Slot>>(value) || this.refused) return;
+        const cells = this.ledger.storage.ofSlot(value);
+        this.collect(held, cells);
+        if (!persist(this.handover, this.ledger, this.moved, value, operation)) this.refused = true;
     }
 
     private useInputs(this: mut<Loans>, held: mut<Lending>, operation: OperationId): void {
@@ -208,13 +231,18 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         this.useAll(held, found, operation);
     }
 
-    private strike(this: mut<Loans>, held: mut<Lending>, reach: Reach, changes: boolean): void {
+    private strike(this: mut<Loans>, held: mut<Lending>, reach: Reach, changes: boolean, operation: OperationId): void {
         if (this.refused) return;
         for (let position: uint32 = 0; position < rowCount(reach.crossed); position += 1) {
             this.ledger.strike(held, rowAt(reach.crossed, position), changes, false);
         }
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             this.ledger.strike(held, rowAt(reach.ends, position), changes, true);
+        }
+        // The release of a guard is certain, so the change itself is wrong.
+        for (let position: uint32 = 0; position < this.ledger.unlocked.count(); position += 1) {
+            const site = spanOf(this.ledger, operation);
+            this.blame.add(new Misuse(issueLOAN02, site, declared(this.ledger, this.ledger.unlocked.at(position), site)));
         }
     }
 
@@ -223,14 +251,14 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         const reach = this.go(held, place, operation);
         if (reach === null) return;
         this.examine(held, reach, operation);
-        this.strike(held, reach, false);
+        this.strike(held, reach, false, operation);
     }
 
     private read(this: mut<Loans>, held: mut<Lending>, place: PlaceId, moving: boolean, operation: OperationId): void {
         const reach = this.go(held, place, operation);
         if (reach === null) return;
         this.examine(held, reach, operation);
-        this.strike(held, reach, moving);
+        this.strike(held, reach, moving, operation);
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             const region = rowAt(reach.ends, position).region;
             const cells = this.ledger.storage.all(region, reach.type, reach.content.owned());
@@ -251,7 +279,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         const reach = this.go(held, row.place, operation);
         if (reach === null) return;
         this.examine(held, reach, operation);
-        this.strike(held, reach, changes);
+        this.strike(held, reach, changes, operation);
         let support = noSupport();
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             const end = rowAt(reach.ends, position);
@@ -281,9 +309,9 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         const reach = this.go(held, row.place, operation);
         if (reach === null) return;
         this.discard(held, reach, operation);
-        this.strike(held, reach, true);
+        this.strike(held, reach, true, operation);
         if (is<Id<Slot>>(value) && !this.refused) {
-            if (!reach.persists) this.admit(reach, value, operation);
+            if (!reach.persists && !(this.lasting && this.stored(row.place))) this.admit(reach, value, operation);
             else if (!persist(this.handover, this.ledger, this.moved, value, operation)) this.refused = true;
         }
         if (reach.content.owned() && !this.refused) this.handover.wrote(this.ledger, reach, operation);
@@ -347,13 +375,25 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
             const value = is<Write>(row) ? row.value : null;
             if (is<Id<Slot>>(value)) this.choice(reach, value);
             this.install(held, reach);
+            const guard = is<Write>(row) ? wholeSlot(this.body, row.place) : null;
+            if (guard !== null) this.lock(held, guard);
         }
         else if (result !== null) {
             const region = this.ledger.storage.slot(result);
             const cells = this.ledger.storage.ofSlot(result);
             this.put(held, cells, new Reached(region, noMembers<Region>()), true);
+            this.lock(held, result);
         }
         return this.charge(operation, reports);
+    }
+
+    // A thread that takes a lock twice waits for itself. The guard of `using` is the one that has a name.
+    private lock(this: mut<Loans>, held: Lending, slot: SlotId): void {
+        if (this.body.rows.slots.at(slot).name === null) return;
+        const other = this.ledger.locked(held, slot);
+        if (other === null) return;
+        const site = declared(this.ledger, slot, this.evidence.routine());
+        this.blame.add(new Misuse(issueLOCK02, site, declared(this.ledger, other, site)));
     }
 
     // The arms of a choice store different loans in one temporary.
@@ -399,7 +439,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     // The caller owns the result.
     private returns(slot: SlotId, edge: Edge): boolean {
         const result = this.body.result;
-        if (result === null || !slot.same(result)) return false;
+        if (result === null || !slot.same(result) || !edge.way.same(wayLeft)) return false;
         const operation = this.body.rows.operations.at(edge.operation).operation;
         return is<Leave>(operation) && is<ReturnExit>(operation.exit);
     }
@@ -433,6 +473,8 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         this.blame.endings.active = false;
         return this.charge(edge.operation, reports);
     }
+
+    spills(scope: ScopeId | null, operation: OperationId): boolean { return this.fallible.at(scope, operation); }
 
     record(this: mut<Loans>, recording: Recording): void {
         this.blame.recording = recording;
