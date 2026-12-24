@@ -155,7 +155,7 @@ Who can state facts: the target from the platform's data, and the author of a na
 | `escapes` of an input | `"no"`, `"result"` | `stateFact` |
 | `accepts` of an input | `"no"`, `"native"`, `"passes"` | `stateFact` |
 | `writes` of an input | two of `"none"`, `"contents"`, `"replace"`: after success, after an error | `stateWrites` |
-| `calls` of an input | a list with some of `"during"`, `"later"`, `"repeated"`, `"foreign"`, `"overlapping"` | `stateCalls` |
+| `calls` of an input | a list with some of `"during"`, `"later"`, `"repeated"`, `"foreign"`, `"overlapping"`. An empty list says that it is never called. | `stateCalls`, once for each word, or once with `"never"` |
 | `values` of an input | a list of texts, numbers or truth values | `stateText`, `stateNumber`, `stateTruth` |
 
 The command that reads the file refuses another field or another value. Everything else is a rule of the frontend: a name that fits no declaration or several is IN10, a fact that is missing or does not fit is EXTERNAL01 or EXTERNAL02, and a declaration without rules is EXTERNAL01.
@@ -414,7 +414,7 @@ The program gives `next` to the library when it calls the result, and at that ca
 | Form | |
 | --- | --- |
 | rules file | `result`: a list with one object for each place, like `inputs`. Each has `calls` and `accepts` or is empty. The entries at the end can be left out if they are empty. |
-| interface ([part 11](11-interface.md)) | `stateFact(project, id, "result", 2, "accepts", "native")`, and `stateCalls` has a subject before the position: `stateCalls(project, id, "result", 2, …)`. The form without a subject is removed. |
+| interface ([part 11](11-interface.md)) | `stateFact(project, id, "result", 2, "accepts", "native")`, and `stateCalls(project, id, "result", 2, "during")`, once for each word |
 
     "cors": { "fails": true, "thread": "program", "requires": "nothing", "inputs": [],
               "result": [{}, {}, { "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }] }

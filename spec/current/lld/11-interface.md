@@ -223,7 +223,7 @@ A description brings no source, so it opens no row. A name of a described module
 | `stateFact(project, id, subject, position, fact, value)` | those with one closed value: `fails`, `ends`, `keeps`, `accepts`, `reenters`, `category`, `identity`, `escapes`, and `sendable` and `shareable` with `no`, `yes` or `if` |
 | `stateCondition(project, id, fact, parameter)` | one type parameter on which `sendable` or `shareable` with `if` depends |
 | `stateWrites(project, id, subject, position, success, error)` | `writes` |
-| `stateCalls(project, id, subject, position, during, later, repeated, foreign, overlapping)` | `calls`, for an input or a place of the result |
+| `stateCalls(project, id, subject, position, how)` | `calls`, for an input or a place of the result: `"during"`, `"later"`, `"repeated"`, `"foreign"` or `"overlapping"`, one row for each word, or the one row `"never"` for a function that is never called. A place without a row states nothing. A word that is not known, the same word twice, and `"never"` beside another one are IN10. |
 | `stateRequires(project, id, subject, position, condition, text)` | `requires`: nothing, a condition that the compiler knows, or a text. The whole operation and each input can have one. |
 | `stateThread(project, id, place, position)` | `thread`: `"any"`, `"program"` for the thread on which the program runs, or `"input"` with its position |
 | `stateContains(project, id, kind, name, access)` | `contains`: `"nothing"`; `"parameter"` with its name; or `"loan"` with the name of its origin and `"read"` or `"mut"`. One row for each part. |
