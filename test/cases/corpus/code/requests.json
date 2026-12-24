@@ -16,15 +16,8 @@
             "}",
             "export function run(): int32 { return apply(5); }"
           ],
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "gives": 6
-            }
-          ]
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 6 }]
         },
         {
           "name": "a-record-in-an-arrow-of-a-generic-function",
@@ -39,15 +32,8 @@
             "}",
             "export function run(): int32 { return apply<int32>(5); }"
           ],
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "gives": 6
-            }
-          ]
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 6 }]
         },
         {
           "name": "a-record-that-is-used",
@@ -62,15 +48,8 @@
             "}",
             "export function run(): int32 { return apply<int32>(5); }"
           ],
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "gives": 6
-            }
-          ]
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 6 }]
         },
         {
           "name": "a-text-in-two-arrows",
@@ -83,15 +62,8 @@
             "}",
             "export function run(): string { return go<int32>(); }"
           ],
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "gives": "own"
-            }
-          ]
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "own" }]
         }
       ]
     },
@@ -111,15 +83,8 @@
             "}",
             "export function run(): int32 { const x = new Box(); return 3; }"
           ],
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "gives": 3
-            }
-          ]
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
         },
         {
           "name": "a-generic-class",
@@ -134,15 +99,8 @@
             "}",
             "export function run(): int32 { const x = new Box<int32>(); return 3; }"
           ],
-          "accepted": [
-            "run"
-          ],
-          "calls": [
-            {
-              "call": "run",
-              "gives": 3
-            }
-          ]
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
         }
       ]
     },
@@ -238,11 +196,19 @@
         {
           "name": "a-member-that-a-source-uses",
           "library": true,
-          "source": [
-            "import { S } from \"g\";",
-            "function get(s: S): int32 { return s.get(); }",
-            "export function run(s: S): int32 { return code<(s: S) => int32>({ text: \"s => s.get()\", types: [] })(s); }"
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "path": "src/entry.ts",
+              "text": [
+                "import { S } from \"g\";",
+                "function get(s: S): int32 { return s.get(); }",
+                "export function run(s: S): int32 { return code<(s: S) => int32>({ text: \"s => s.get()\", types: [] })(s); }"
+              ]
+            }
           ],
+          "roots": [["app", "entry"]],
           "maps": [["app", "g", ["lib", "g"]]],
           "libraries": [
             {
