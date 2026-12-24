@@ -70,6 +70,13 @@ test("an owner with a release lives across every suspension until it is moved", 
     assert.deepEqual(live(answer, 7), []);
 });
 
+test("the end of one value between two suspensions leaves the others alive", () => {
+    const body = { slots: [input(handle), temporary(handle), temporary(handle), temporary(task), temporary(task), temporary(task)],
+        operations: [copy(1, 0), copy(2, 0), call([], 3), wait(3), call([1]), call([], 4), wait(4), call([], 5), wait(5), call([2])] };
+    const answer = accepted(body);
+    assert.deepEqual([3, 6, 8].map(at => live(answer, at)), [["1", "2"], ["2"], ["2"]]);
+});
+
 test("an owner that has lost a part cannot reach a suspension", () => {
     const body = { slots: [input(holder), temporary(resource), temporary(task)], operations: [move(1, [0, 0]), call([1]), call([], 2), wait(2)] };
     assert.deepEqual(check(body), ["MOVE02 3 t180", "MOVE02 4 t180"]);
@@ -178,6 +185,22 @@ test("after a return only the result is left for a release that fails", () => {
     const body = { slots: [{ kind: "result", type: resource }, local(task), temporary(task), temporary(resource)],
         operations: [call([], 2), write(1, 2), call([], 3), write(0, 3), { kind: "return" }] };
     assert.deepEqual(exits(accepted(body, ""), 0), ["4 left 1", "4 released 1"]);
+});
+
+test("only the scope of the result releases it if a release fails after a return two scopes deeper", () => {
+    // { { const t = start(); return new Resource(); } }
+    const body = { slots: [{ kind: "result", type: resource }, local(task, 2), temporary(task, 2), temporary(resource, 2)], scopes: 3,
+        operations: [scope(1, scope(2, call([], 2), write(1, 2), call([], 3), write(0, 3), { kind: "return" }))] };
+    const answer = accepted(body, "");
+    assert.deepEqual([2, 1, 0].map(at => exits(answer, at)), [["4 left 1"], ["4 left 0"], ["4 left 0", "4 released 1"]]);
+});
+
+test("the error of a release waits for the finalizer around it", () => {
+    // try { const t = start(); } finally { }
+    const body = { slots: [local(task, 2), temporary(task, 2), pending(1)], scopes: 4,
+        operations: [scope(1, { kind: "protect", body: [scope(2, call([], 1), write(0, 1))], pending: 2, finalizer: [scope(3)] })] };
+    const answer = accepted(body, ""), at = body.operations[0].body[0].id;
+    assert.deepEqual(count(client.waitCount(answer, at), i => client.waitOperation(answer, at, i) + " " + client.waitWay(answer, at, i)), ["1 released"]);
 });
 
 test("shared storage cannot have a value that has to be finished", () => {

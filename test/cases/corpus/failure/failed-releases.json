@@ -248,6 +248,25 @@
           "calls": [{ "call": "run", "with": [], "gives": 1 }]
         }
       ]
+    },
+    {
+      "rule": "a result that waits is released once, in its own scope",
+      "cases": [
+        {
+          "name": "a-return-two-scopes-deeper",
+          "source": [
+            "async function none(): Task<void> { }",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "class K { log: Shared<Log>; d: int32; constructor(log: Shared<Log>, d: int32) { this.log = copy(log); this.d = d; } @drop end(this: mut<K>): void { this.log.value.n.store(this.log.value.n.load() * 10 + this.d); } }",
+            "function f(log: Shared<Log>, b: boolean): K { if (b) { { const a = start(); return new K(log, 1); } } return new K(log, 2); }",
+            "export function run(b: boolean): int32 { const log = new Shared<Log>(new Log()); try { const k = f(log, b); } catch { return log.value.n.load(); } return log.value.n.load() + 1000; }"
+          ],
+          "calls": [{ "call": "run", "with": [true], "gives": 1 }, { "call": "run", "with": [false], "gives": 1002 }],
+          "library": true,
+          "accepted": true
+        }
+      ]
     }
   ]
 }

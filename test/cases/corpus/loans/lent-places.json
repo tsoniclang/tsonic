@@ -45,7 +45,43 @@
             "function some(h: mut<L>): mut<Slice<() => int32>> { return h.f; }",
             "export function run(): L { let h = new L(); const n = new Shared<int32>(1); h.f.add(() => 1); some(h)[0] = () => n.value; return move(h); }"],
           "library": true,
-          "refused": [{ "code":"ORIGIN02","at":"move(h)","start":339,"end":346,"related":[{"at":"const n = new Shared<int32>(1);","start":254,"end":285}] }] }
+          "refused": [{ "code":"ORIGIN02","at":"move(h)","start":339,"end":346,"related":[{"at":"const n = new Shared<int32>(1);","start":254,"end":285}] }] },
+        {
+          "name": "one-of-two-inputs",
+          "source": [
+            "class In { f: () => int32; constructor() { this.f = () => 1; } }",
+            "function pick(b: boolean, x: mut<In>, y: mut<In>): mut<In, x | y> { return b ? x : y; }",
+            "export function run(b: boolean): In { let a = new In(); let c = new In(); const n = new Shared<int32>(1); pick(b, a, c).f = () => n.value; return move(c); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ORIGIN02", "at": "move(c)", "start": 299, "end": 306, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 227, "end": 258 }] }
+          ]
+        },
+        {
+          "name": "a-field-two-deep",
+          "source": [
+            "class A { f: () => int32; constructor() { this.f = () => 1; } }",
+            "class B { f: () => int32; constructor() { this.f = () => 1; } }",
+            "class P { a: A; b: B; constructor() { this.a = new A(); this.b = new B(); } }",
+            "class Q { p: P; constructor() { this.p = new P(); } }",
+            "function b(q: mut<Q>): mut<B> { return q.p.b; }",
+            "export function run(): int32 { let q = new Q(); { const n = new Shared<int32>(1); b(q).f = () => n.value; } return q.p.b.f(); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "LOAN02", "at": "q.p.b.f", "start": 423, "end": 430, "related": [{ "at": "let q = new Q();", "start": 339, "end": 355 }] }]
+        },
+        {
+          "name": "a-loan-out-of-the-replaced-value",
+          "source": [
+            "class V { r: borrow<int32>; constructor(r: int32) { this.r = r; } }",
+            "class M { v: mut<V>; constructor(v: mut<V>) { this.v = v; } }",
+            "export function run(x: int32): int32 { let a = new V(x); let m = new M(a); m.v = new V(m.v.r); return m.v.r; }"
+          ],
+          "calls": [{ "call": "run", "with": [5], "gives": 5 }],
+          "library": true,
+          "accepted": true
+        }
       ]
     },
     {

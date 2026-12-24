@@ -91,6 +91,17 @@
           "library": true,
           "accepted": ["run"],
           "calls": [{ "call": "run", "with": [1], "gives": 219 }, { "call": "run", "with": [4], "gives": 324 }]
+        },
+        {
+          "name": "return-in-an-inner-handler",
+          "source": [
+            "class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish commit(this: owned<Tx>): void {} }",
+            "function fails(): void { throw new Error(\"a\"); }",
+            "function note(): void {}",
+            "export function run(): void { const t = new Tx(1); try { try { fails(); } catch { return; } } finally { note(); } move(t).commit(); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "FINISH02", "at": "return;", "start": 258, "end": 265, "related": [{ "at": "const t = new Tx(1);", "start": 206, "end": 226 }] }]
         }
       ]
     },
