@@ -267,6 +267,13 @@ export class Contest implements ImplicitlyCopyable {
     }
 }
 
+// The sources of a record literal, which are typed for their names before a member of the union is chosen.
+export class Sources implements ImplicitlyCopyable {
+    readonly literal: Contest;
+
+    constructor(literal: Contest) { this.literal = literal; }
+}
+
 // The values of a record literal. Without a type they say which one it is.
 export class Gathered implements ImplicitlyCopyable {
     readonly node: NodeId;
@@ -280,4 +287,4 @@ export class Gathered implements ImplicitlyCopyable {
     }
 }
 
-export type Task = Ready | Contest | Gathered | Selector | FirstElement | Elements | Settle | Require | Subscript | Then | Otherwise | Replacing | Method | Through | Request | LiteralInput | SelectField | Prefix | Pair | Joined | Weave | Alternatives | Apply;
+export type Task = Ready | Contest | Sources | Gathered | Selector | FirstElement | Elements | Settle | Require | Subscript | Then | Otherwise | Replacing | Method | Through | Request | LiteralInput | SelectField | Prefix | Pair | Joined | Weave | Alternatives | Apply;

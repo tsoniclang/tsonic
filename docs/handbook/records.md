@@ -56,6 +56,45 @@ export function example(): int32 {
 
 A record has no methods, implements no [interface](interfaces.md) and cannot be compared with `===`. Use a class if values need any of these, or if two types with the same fields must not be mixed up.
 
+## The fields of another value
+
+`...` before a record or an object of a class puts its public fields into the literal. A field that is written after it replaces the one with the same name. The result is a new record.
+
+```ts run example() = "Mira is 56, Mira is 55"
+type Person = { name: string, age: int32 };
+
+function older(person: Person): Person {
+    return { ...person, age: person.age + 1 };
+}
+
+export function example(): string {
+    const mira = { name: "Mira", age: 55 };
+    const next = older(mira);
+    return `${next.name} is ${next.age}, ${mira.name} is ${mira.age}`;
+}
+```
+
+- The literal has exactly the fields that are expected, as every other literal. Without an expected type fields can be added: `{ ...person, floor: 5 }`.
+- The fields are copied if they are copied by themselves. Otherwise the value is given away as a whole, as in `{ ...move(person), age: 56 }`, or the field gets a value of its own after the `...`. A field that is replaced needs no copy.
+- Of a class only the public fields are taken. The result is a record and no object of the class.
+- A name stands once, except for the fields that replace others. A field before a `...` that has it too, and a name in two sources, are RECORD01.
+
+```ts fails RECORD01
+type Point = { x: int32, y: int32 };
+
+export function example(): Point {
+    const place = { x: 1, y: 2, name: "door" };
+    return { ...place, x: 5 };
+}
+```
+
+```errors
+return { ...place, x: 5 };
+            ^ RECORD01 "name" The fields of a literal are not those of the expected record. The finding names the field that is missing or too much.
+```
+
+To leave a field out, take it away with a pattern first: `const { name, ...point } = place;`.
+
 ## Names for the fields
 
 A pattern takes fields out of a record by their names. `...others` collects the rest in a new record.
@@ -131,5 +170,5 @@ The function can read these fields. It cannot change them or move them out.
 ## Restrictions
 
 - There is no empty record, and no optional or `readonly` field. A field that may have no value has a type with `null`.
-- `...other`, computed names and names in quotes are not possible in a literal.
+- Computed names and names in quotes are not possible in a literal.
 - A record type cannot contain itself, not even through a list. Use a class for that.

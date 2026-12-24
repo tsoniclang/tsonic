@@ -2,7 +2,7 @@
 
 [Index](README.md) · [High-level design](../HLD.md) · [Unions](04-unions.md) · [Generics](05-generics.md) · [Iteration and async](15-iteration-and-async.md)
 
-State: built for JavaScript. Not built: [fields of another value](#fields-of-another-value), and the form of a record on other targets ([section 10](#10-targets)). Three rules narrow what the forms can do. They are marked **Limit 1** to **Limit 3**, and [section 15](#15-reasons-for-the-limits) has their reasons.
+State: built for JavaScript. Not built: the form of a record on other targets ([section 10](#10-targets)). Three rules narrow what the forms can do. They are marked **Limit 1** to **Limit 3**, and [section 15](#15-reasons-for-the-limits) has their reasons.
 
 Every form is valid syntax of TypeScript. A **shape** `{ name: string }` has two meanings. As a type it is a record with exactly these fields. In `has` and in a bound it means: has at least these public fields, with exactly these types.
 
@@ -33,19 +33,19 @@ Every form is valid syntax of TypeScript. A **shape** `{ name: string }` has two
 
 ### Fields of another value
 
-State: not built.
-
     const older = { ...person, age: 56 };
     const named = { ...move(row), name: "x" };
     const both = { ...point, ...colour };
 
 - `...source` stands for the public fields of a record or of an object of a class. The names are known to the compiler, so the literal has a fixed type, and all rules above hold: a place that expects a record gets exactly its fields. A field too much is RECORD01 at the `...`, whose text proposes a pattern with `...others`.
-- **A field that is written after the `...` replaces the one of the source.** It can have another type. Nothing else can stand twice: a field that is written before a `...` which has it too, and a name in two sources, are RECORD01 at the second place. **Reason:** the value written first could never be seen. TypeScript refuses the first of the two cases as well.
-- **Ownership** is that of [destructuring](#7-destructuring). From a new value the fields move. It must be possible to take it apart: a class with `@drop`, `@finish`, `@reference` or a loan as a field is PATTERN03. From a place that exists each field is copied if its type is copied implicitly, and is otherwise BODY04, with the name of the field and the proposals `...move(person)` and `copy(person.photo)`. A field that is replaced is not read, so `{ ...person, photo: load() }` is right for a lent `person`.
+- **A field that is written after the `...` replaces the one of the source.** It can have another type. Nothing else can stand twice: a field that is written before a `...` which has it too, and a name in two sources, are RECORD01 at the second place. If a later written field replaces both, `{ ...a, ...b, id: 3 }` is right. **Reason:** the value written first could never be seen. TypeScript refuses the first of the two cases as well.
+- **Ownership** is that of [destructuring](#7-destructuring). From a new value the fields move. It must be possible to take it apart: a class with `@drop`, `@finish`, `@reference` or a loan as a field is PATTERN03. From a place that exists each field is copied if its type is copied implicitly, and is otherwise BODY04, with the name of the field and the proposals `...move(person)` and `copy(person.photo)`. A field that is replaced is not copied, so `{ ...person, photo: load() }` is right for a lent `person`. The place is lent for reading as a whole while its fields are copied, so none of its fields can be gone.
 - **Order.** The sources and values are evaluated from left to right. A copy of a field is made when its source has its turn. The replaced fields of a new value are temporaries of the statement: they are released once at its end, in the reverse order of their positions, also if a value after them throws.
 - A union, an interface value and a type parameter have no fixed fields and are PATTERN01.
 
-It is a pattern and a literal in one: typing makes the parts of the source as for `const { … } = source;`, in locals without a name, and then the ordinary record literal from them. Lowering and core have nothing new, and neither has a target.
+A field fits its place in the record as every other value does: an `int32` can stand where the record has `int32 | null`. The names of the literal say which member of a union is meant. With `...` they are known when the sources have types, so the sources are checked once before the members are tried.
+
+It is a pattern and a literal in one. The part of the literal is a `RecordSource`: the value, and for each field of its type the place that it gets in the record, or none. Lowering reads the fields of a loan with `Copy`, and takes a new value apart with `Unpack` into temporaries. The fields without a place stay temporaries of the statement. Then the ordinary record is built. Core has nothing new, and neither has a target.
 
 ## 3. Ownership
 
@@ -379,7 +379,7 @@ Each file has one subject. The files of the ordinary forms call them, and [part 
 | typing/records | record literals, and the choice of a member of an expected union | the identity of a record |
 | typing/shared-fields | `has`, the fact of a shape, and a field that all remaining members have | which fields a type has |
 | typing/value-cases | the value of a case, SWITCH05, values that stand twice, the local for the operand | members of a union |
-| typing/record-parts (not written yet) | the fields that `...` gives to a literal, and which of them are replaced | the literal itself |
+| typing/record-parts | the fields that `...` gives to a literal, and which of them are replaced | the literal itself |
 | typing/switches | the members left for each case, missing and dead cases, facts of each body | ways out of a body |
 | typing/pattern-sources | whether a pattern has a place or a new value, which types have such parts, and which can be taken apart | order |
 | typing/pattern-bindings | which part goes to which name or place, with defaults and rest | writing to a place |
@@ -397,6 +397,7 @@ Each file has one subject. The files of the ordinary forms call them, and [part 
 | File | Owns | Excludes |
 | --- | --- | --- |
 | core/parts | `Unpack`, `UnpackList` | `Split`, which is in part 17 |
+| lowering/records | building a record from its fields, and reading the fields of a source | which fields a source gives |
 | lowering/patterns | the scope of a pattern, defaults, release of what is left | |
 | instances/shared-fields | positions of shared steps, and the arms of a `has` in an instance | |
 | verify/parts | states, origins and duties before and after the two operations | the release lists |

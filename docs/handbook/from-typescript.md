@@ -288,7 +288,6 @@ These parts of TypeScript do not exist in Tsonic.
 | `var` | `let` and `const` |
 | `a?.b` | Compare `a` with `null` first |
 | `==`, `!=` | `===` and `!==` |
-| Spread in a record, as in `{ ...a }` | Name the fields one by one |
 | Class inheritance (`extends`) | Interfaces and fields |
 | Optional and default parameters | Overloads |
 | `{ [name: string]: T }` | `Map<string, T>` |

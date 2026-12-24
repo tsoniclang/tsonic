@@ -52,7 +52,6 @@ These depend on the object model of JavaScript, where anything can change while 
 
 | Feature | For now |
 | --- | --- |
-| Spread in a record, as in `{ ...a }` | Name the fields one by one. [Patterns](variables.md#several-names-from-one-value) have `...others`. |
 | `f(a, ...b)` where `b` is only a part of the remaining arguments | One list, as in `f(...[a, ...b])` |
 | Computed names and methods in an object literal | Written names, and fields that hold a function |
 | An assignment as a value, as in `x = n++`, the comma operator, `void` | Statements of their own |

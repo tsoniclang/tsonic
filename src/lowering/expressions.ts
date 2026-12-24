@@ -15,14 +15,15 @@ import { compareIdentity, PlainSubject } from "../types/operators.js";
 import { keyPassing } from "../types/keys.js";
 import { Scalar, truth } from "../types/value.js";
 import type { TypedRows } from "../typing/body.js";
-import { ArrayValue, ListSource, ListValue, RecordValue, ArrowValue, Awaiting, Building, Element, IndexFrom, Joining, Payload, Present, Projection, QuotedRead, ResourceCall, Tested, View, Transfer, Calculation,
+import { ArrayValue, ListSource, ListValue, RecordSource, RecordValue, ArrowValue, Awaiting, Building, Element, IndexFrom, Joining, Payload, Present, Projection, QuotedRead, ResourceCall, Tested, View, Transfer, Calculation,
     Choice, Comparison, Conversion, DefaultObject, DirectCall, ErrorValue, type ExpressionId, FunctionReference, ModuleRead, Required, Negation, OpenCalculation, Read, StaticRead,
     ShortCircuit, Shown, type TypedExpression, UnaryCalculation, ValueCall } from "../typing/expressions.js";
 import { beginList, buildArray, fillList, finite, leading, Snapshot } from "./arrays.js";
 import { close } from "./closures.js";
 import { presentArm, retained } from "./coalesce.js";
-import { buildRecord, emptyObject, quotedInput } from "./construction.js";
+import { emptyObject, quotedInput } from "./construction.js";
 import { indexed, named, projected, rootOf, Segment } from "./places.js";
+import { buildRecord, takeFields } from "./records.js";
 import { deliver, read } from "./transfers.js";
 import { invoke, invokeValue, required } from "./calls.js";
 import { createError } from "./errors.js";
@@ -122,7 +123,7 @@ class Expressions {
     private fields(this: mut<Expressions>, rows: TypedRows, literal: RecordValue): void {
         for (let i = literal.count; i > 0; i -= 1) {
             const part = rows.part(literal, i - 1);
-            this.push(new ConvertInput(part.value, part.type, ownedPassing));
+            if (part.place !== null) this.push(new ConvertInput(part.value, part.type, ownedPassing));
             this.push(new Visit(part.value, ownedPassing));
         }
     }
@@ -146,6 +147,12 @@ class Expressions {
             this.push(new Visit(part, ownedPassing));
         }
         if (start === 0) this.push(new Fill(id, null));
+    }
+
+    // The texts that are joined, the first one on top.
+    private texts(this: mut<Expressions>, rows: TypedRows, id: ExpressionId): void {
+        const parts = partsOf(rows, id);
+        for (let i = parts.count(); i > 0; i -= 1) this.push(new Visit(parts.at(i - 1), ownedPassing));
     }
 
     private visit(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, visit: Visit): void {
@@ -188,10 +195,9 @@ class Expressions {
         else if (is<ArrayValue>(op)) this.elements(rows, op);
         else if (is<ListValue>(op)) this.list(rows, visit.id, op);
         else if (is<RecordValue>(op)) this.fields(rows, op);
-        else if (is<Joining>(op)) {
-            const parts = partsOf(rows, visit.id);
-            for (let i = parts.count(); i > 0; i -= 1) this.push(new Visit(parts.at(i - 1), ownedPassing));
-        } else if (is<IndexFrom>(op)) this.push(new Visit(op.conversion.operand, ownedPassing));
+        else if (is<RecordSource>(op)) this.push(new Visit(op.value, op.lent ? readPassing : ownedPassing));
+        else if (is<Joining>(op)) this.texts(rows, visit.id);
+        else if (is<IndexFrom>(op)) this.push(new Visit(op.conversion.operand, ownedPassing));
         else if (is<Choice>(op)) this.choose(rows, op, visit.mode ?? ownedPassing);
         else if (is<ShortCircuit>(op)) this.push(new Visit(op.left, ownedPassing));
         else if (is<Calculation>(op)) this.pair(op.left, op.right, ownedPassing);
@@ -342,6 +348,9 @@ class Expressions {
             value = invokeValue(frame, row, rows.expressions.at(op.callee).type, op, this.values);
         } else if (is<ArrayValue>(op)) {
             value = buildArray(frame, row, op, this.values);
+        } else if (is<RecordSource>(op)) {
+            takeFields(frame, rows, row, op, this.values);
+            return;
         } else if (is<ListValue>(op)) {
             value = popRow(this.values);
         } else if (is<RecordValue>(op)) {

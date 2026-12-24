@@ -91,6 +91,8 @@ const left = [
         "lists/parts:the-release-of-what-is-left",
         "lists/release:each-operation-that-removes",
         "lists/release:the-last-one-comes-first",
+        "records/spread:a-later-value-throws",
+        "records/spread:the-replaced-fields-are-released-at-the-end-of-the-statement",
         "loops/do:releases",
         "loops/indexed:the-order-of-the-calls",
         "loops/labels:locals",

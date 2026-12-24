@@ -76,7 +76,7 @@ function listEnd(form: Operation): Terminal | null {
 
 // Whether this ends the value of a field or `...list`.
 function endsPart(top: Operation, token: Terminal): boolean {
-    if (matches(top, openSpread)) return token.same(tokenComma) || token.same(tokenRParen) || token.same(tokenRBracket);
+    if (matches(top, openSpread)) return token.same(tokenComma) || token.same(tokenRParen) || token.same(tokenRBracket) || token.same(tokenRBrace);
     return matches(top, openField) && (token.same(tokenComma) || token.same(tokenRBrace));
 }
 
@@ -234,10 +234,17 @@ class ExpressionParser {
         return this.next() && this.field();
     }
 
-    // The scanner stands at a field.
+    // The scanner stands at a field, or at `...` with a value whose fields go here.
     private field(this: mut<ExpressionParser>): boolean {
         const first = this.events.count();
         const start = this.scanner.start();
+        if (this.scanner.kind().same(tokenSpread)) {
+            const depth = this.depth();
+            if (!this.reports.enter(chargeExpression, depth, this.scanner.span())) return false;
+            appendRow<Pending>(this.frames.rows, new Operator(openSpread, first, start, false));
+            this.needOperand = true;
+            return this.next();
+        }
         const complete = fieldName(this.scanner, this.events, this.reports);
         if (complete === null) return false;
         if (!complete) appendRow<Pending>(this.frames.rows, new Operator(openField, first, start, false));

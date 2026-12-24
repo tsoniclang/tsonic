@@ -146,7 +146,7 @@ diff -qr .temp/second .temp/third
 ```
 
 `npm run build` in `tsonic-js` also builds the command: the frontend, [`command`](../../command) and the backend as one
-program in `dist/command`. The command can build itself from the same sources. The
+program in `dist/compiler`, which `dist/start.mjs` starts. The command can build itself from the same sources. The
 [guide of the backend](https://github.com/tsoniclang/tsonic-js/blob/main/docs/rebuild.md#the-command) has the commands.
 
 The [exporter](../../scripts/frontend-project.mjs) writes the sources of the frontend and the declarations of its external

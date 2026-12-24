@@ -11,7 +11,7 @@ import type { BuiltIn } from "../types/operations.js";
 import { Quotations, type Quotes } from "../types/quotations.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
 import { type Arrival, ArrayValue, ArrowValue, type CapturedPlace, DirectCall, type ExpressionId, type Meaning, Required, Joining,
-    type Lesson, ListValue, type RecordPart, RecordValue, ResourceCall, TypedExpression, ValueCall, View } from "./expressions.js";
+    type Lesson, ListValue, type RecordPart, type RecordSource, RecordValue, ResourceCall, type SourceField, TypedExpression, ValueCall, View } from "./expressions.js";
 import { type SharedMember, SharedName } from "./field-rows.js";
 import { Known } from "./known.js";
 import { Locals } from "./locals.js";
@@ -32,6 +32,7 @@ export class Boundary implements ImplicitlyCopyable {
     readonly captures: uint32;
     readonly requirements: uint32;
     readonly parts: uint32;
+    readonly fields: uint32;
     readonly members: uint32;
     readonly lessons: uint32;
     readonly ways: uint32;
@@ -50,6 +51,7 @@ export class Boundary implements ImplicitlyCopyable {
         this.captures = captures;
         this.requirements = rowCount(rows.requirements);
         this.parts = rowCount(rows.parts);
+        this.fields = rowCount(rows.fields);
         this.members = rowCount(rows.members);
         this.lessons = rowCount(rows.lessons);
         this.ways = rowCount(rows.ways);
@@ -98,6 +100,7 @@ export class TypedRows {
     private actions: IdList<TypedStatement>;
     // Of all record literals.
     parts: List<RecordPart>;
+    fields: List<SourceField>;
     // Of all shared fields.
     members: List<SharedMember>;
     // Of all tests for a shape.
@@ -134,6 +137,7 @@ export class TypedRows {
         this.arguments = new IdList<TypedExpression>();
         this.actions = new IdList<TypedStatement>();
         this.parts = createList<RecordPart>();
+        this.fields = createList<SourceField>();
         this.members = createList<SharedMember>();
         this.lessons = createList<Lesson>();
         this.ways = createList<Way>();
@@ -149,6 +153,7 @@ export class TypedRows {
         this.arguments.truncate(mark.arguments);
         this.actions.truncate(mark.actions);
         while (rowCount(this.parts) > mark.parts) popRow(this.parts);
+        while (rowCount(this.fields) > mark.fields) popRow(this.fields);
         while (rowCount(this.members) > mark.members) popRow(this.members);
         while (rowCount(this.lessons) > mark.lessons) popRow(this.lessons);
         while (rowCount(this.ways) > mark.ways) popRow(this.ways);
@@ -292,6 +297,15 @@ export class TypedRows {
         for (let position: uint32 = 0; position < rowCount(given); position += 1) appendRow(this.parts, rowAt(given, position));
         return new RecordValue(first, rowCount(given));
     }
+
+    // The position of the first row.
+    sourceFields(this: mut<TypedRows>, given: List<SourceField>): uint32 {
+        const first = rowCount(this.fields);
+        for (let position: uint32 = 0; position < rowCount(given); position += 1) appendRow(this.fields, rowAt(given, position));
+        return first;
+    }
+
+    sourceField(source: RecordSource, position: uint32): SourceField { return rowAt(this.fields, source.first + position); }
 
     part(record: RecordValue, position: uint32): RecordPart { return rowAt(this.parts, record.first + position); }
 

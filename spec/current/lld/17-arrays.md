@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Iteration](15-iteration-and-async.md) · [Descriptions](14-descriptions.md) · [Ownership](../OWNERSHIP.md)
 
-State: built for JavaScript, except [section 10](#10-an-input-for-the-remaining-arguments), which is not built.
+State: built for JavaScript.
 
 ## 1. Three forms
 

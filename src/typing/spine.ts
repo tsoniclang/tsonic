@@ -38,7 +38,7 @@ import { refine } from "./places.js";
 import { fixedInput, operatorOverloads } from "./overloads.js";
 import { Apply } from "./application.js";
 import { Alternatives, Arms, Contest, Elements, FirstElement, Gathered, Joined, Listed, Method, Otherwise, Pair, Prefix, Ready, Replacing, Require, Settle, Then, Through, Weave,
-    Selector } from "./tasks.js";
+    Selector, Sources } from "./tasks.js";
 import { SelectField, entryName, missingShared } from "./members.js";
 import { domainFloat64 } from "../names/standard.js";
 import { woven } from "./joining.js";
@@ -382,6 +382,7 @@ class Spine {
             else if (is<FirstElement>(task)) this.calls.alike(context, rows, task, reports);
             else if (is<Elements>(task)) this.calls.gather(context, rows, task, reports);
             else if (is<Apply>(task) && task.open()) this.calls.solve(context, rows, task, reports);
+            else if (is<Sources>(task)) this.records.learn(context, rows, this.calls.stack, task.literal, reports);
             else if (is<Contest>(task)) this.records.judge(context, rows, this.calls.stack, task, reports);
             else if (is<Selector>(task)) this.select(context, rows, task);
             else if (is<Method>(task)) this.calls.method(context, rows, task, reports);

@@ -141,13 +141,13 @@ export class ListSource implements ImplicitlyCopyable {
     constructor(list: ExpressionId) { this.list = list; }
 }
 
-// The value of one field of a record literal, and the position and the type of the field.
+// The value of one field of a record literal, and the position and the type of the field. A `RecordSource` has no position.
 export class RecordPart implements ImplicitlyCopyable {
     readonly value: ExpressionId;
-    readonly place: uint32;
+    readonly place: uint32 | null;
     readonly type: TypeId;
 
-    constructor(value: ExpressionId, place: uint32, type: TypeId) {
+    constructor(value: ExpressionId, place: uint32 | null, type: TypeId) {
         this.value = value;
         this.place = place;
         this.type = type;
@@ -162,6 +162,38 @@ export class RecordValue implements ImplicitlyCopyable {
     constructor(first: uint32, count: uint32) {
         this.first = first;
         this.count = count;
+    }
+}
+
+// `...person` in a record literal. The fields are those of its type, in their order.
+export class RecordSource implements ImplicitlyCopyable {
+    readonly value: ExpressionId;
+    // The fields of a place are copied, and a new value is taken apart.
+    readonly lent: boolean;
+    readonly first: uint32;
+    readonly count: uint32;
+    // Whether the release of a field that the literal does not take can fail.
+    readonly leaves: boolean;
+
+    constructor(value: ExpressionId, lent: boolean, first: uint32, count: uint32, leaves: boolean) {
+        this.value = value;
+        this.lent = lent;
+        this.first = first;
+        this.count = count;
+        this.leaves = leaves;
+    }
+}
+
+// A field of a source, and the field of the record that it becomes, if it is taken.
+export class SourceField implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly place: uint32 | null;
+    readonly to: TypeId;
+
+    constructor(type: TypeId, place: uint32 | null, to: TypeId) {
+        this.type = type;
+        this.place = place;
+        this.to = to;
     }
 }
 
@@ -542,7 +574,7 @@ export class Faulty implements ImplicitlyCopyable {
 }
 
 export type Meaning = Scalar | OpenNumber | string | PatternText | StaticRead | Required | ModuleRead | QuotedRead | Read | Building | Projection | DefaultObject | Transfer
-    | Element | ArrayValue | ListValue | ListSource | RecordValue | IndexFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Conversion | UnaryCalculation | Calculation | OpenCalculation
+    | Element | ArrayValue | ListValue | ListSource | RecordValue | RecordSource | IndexFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Conversion | UnaryCalculation | Calculation | OpenCalculation
     | Comparison | Joining | Negation | ShortCircuit | Choice | Tested | Present | View | Payload | ResourceCall | Awaiting | ErrorValue | Shown | Undecided | Faulty;
 
 export class TypedExpression implements ImplicitlyCopyable {

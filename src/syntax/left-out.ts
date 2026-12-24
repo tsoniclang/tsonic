@@ -78,7 +78,7 @@ function ofType(scanner: Scanner): string | null {
 function ofValue(scanner: Scanner): string | null {
     const kind = scanner.kind();
     if (kind.same(tokenDot)) return "There is no ?. here. Compare the value with null first.";
-    if (kind.same(tokenSpread)) return "... stands in a list, or before the last argument, as in [first, ...names] and longest(...names). An arrow function takes a Slice<T>.";
+    if (kind.same(tokenSpread)) return "... stands in a list, in a record, or before the last argument, as in [first, ...names], { ...person, age: 56 } and longest(...names). An arrow function takes a Slice<T>.";
     return assigns(kind) ? noValue : null;
 }
 

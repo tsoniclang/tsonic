@@ -10,7 +10,7 @@ import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
 import { fail } from "./exits.js";
 import type { Local } from "./locals.js";
-import { ArrayValue, ListSource, ListValue, RecordValue, ArrowValue, Awaiting, Choice, DefaultObject, DirectCall, type ExpressionId, FunctionReference, type Meaning,
+import { ArrayValue, ListSource, ListValue, RecordSource, RecordValue, ArrowValue, Awaiting, Choice, DefaultObject, DirectCall, type ExpressionId, FunctionReference, type Meaning,
     Present, Required, ResourceCall, Shown, Transfer, type TypedExpression, ValueCall, View } from "./expressions.js";
 import { calledSignature, rights } from "./places.js";
 import { Declaration, Evaluation, installed, Sequence, Unpacking, UnpackingList, type Action, type StatementId, type TypedStatement } from "./statements.js";
@@ -73,6 +73,8 @@ function consume(types: Types, rows: TypedRows, meaning: Meaning, taken: mut<Pai
             const part = rows.part(meaning, position);
             taken.insert(part.value.position, 0, 0);
         }
+    } else if (is<RecordSource>(meaning)) {
+        if (!meaning.lent) taken.insert(meaning.value.position, 0, 0);
     } else if (is<Awaiting>(meaning)) taken.insert(meaning.task.position, 0, 0);
 }
 
@@ -100,6 +102,7 @@ export function leaves(context: mut<Context>, rows: TypedRows, first: uint32, ro
             end = form.first;
             continue;
         }
+        if (is<RecordSource>(form) && form.leaves) return true;
         if (taken.lookup(end, 0) !== null) pass(form, taken);
         else if (makes(context, rows, value) && releases(context, rows, id)) return true;
         consume(context.headers.types(), rows, form, taken);
