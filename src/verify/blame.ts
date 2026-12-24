@@ -165,9 +165,11 @@ export class Blame {
         return false;
     }
 
-    // Two loans go into one operation. `first` has made the one that has just begun. The one in the cell was made after it.
+    // Two loans go into one operation. `first` has made the one that has just begun. The one in the cell was made after it, but
+    // it can depend on one that was there before.
     clash(this: mut<Blame>, ledger: mut<Ledger>, held: Lending, cell: RegionId, first: OperationId, now: OperationId): boolean {
-        const window = new Window(first, new Id<OperationRow>(now.position + 1));
+        const before = first.position === 0 ? null : new Id<OperationRow>(first.position - 1);
+        const window = new Window(before, new Id<OperationRow>(now.position + 1));
         const cause = this.search.cause(ledger, held, this.endings, cell, window);
         if (cause === null) return true;
         const root = ledger.rootOf(cause);

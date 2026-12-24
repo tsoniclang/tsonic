@@ -21,7 +21,7 @@
             "export function run<T>(t: mut<T>, g: owned<(t: mut<T>) => mut<V, t>>, f: owned<() => int32>): void { g(t).f = move(f); }"
           ],
           "library": true,
-          "accepted": ["run"]
+          "accepted": []
         },
         {
           "name": "a-value-without-a-loan",
