@@ -132,7 +132,7 @@ The list is closed, and holds for everything that a reference can lead to. `ast<
 
 ## 5. The order
 
-An order that a library sees is the same for every target, every order of files and every name of an alias.
+An order that a library sees is the same for every target, every order of files and every name of an alias. For a class with a file for a target, [part 13](13-modules.md#4-the-file-of-a-module) sees to it: the file declares the class itself, under its name, with the same order of the public fields and the same names of the inputs of a constructor. The one exception to "the same for every target" is `hidden`, because private fields can differ.
 
 - **Fields of a class:** as they are declared.
 - **Fields of a record:** by their names, in the order of the numbers of the characters. That is their order in the layout ([part 20](20-records-and-patterns.md)).
