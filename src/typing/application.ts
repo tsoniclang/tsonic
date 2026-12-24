@@ -142,8 +142,7 @@ export class Apply implements ImplicitlyCopyable {
         const target = this.target;
         if (!is<PartialCall | Overloads>(target)) throw new Error("Expected an open call");
         let pending = new Solution(this.invocation, target);
-        pending.collect(context, rows, results, reports);
-        if (reports.stopped()) return null;
+        if (!pending.collect(context, rows, results, reports)) return null;
         const missing = is<Overloads>(target) ? omitted(context, rows, pending, target.missing, reports) : null;
         if (missing !== null) {
             reports.report(move(missing));

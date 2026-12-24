@@ -1,0 +1,67 @@
+{
+  "rules": [
+    { "rule": "a call that no overload accepts has the same finding in a loop", "cases": [
+      { "name": "without-a-loop", "library": true, "source": [
+        "function pick(x: int32): void {}",
+        "function pick(x: string): void {}",
+        "export function run(): void { pick(true); }"
+      ], "refused": [{"code":"CALL03","at":"true","start":102,"end":106,"related":[{"at":"x: int32","start":14,"end":22}],"expected":"Int32","actual":"Boolean","expectedSource":"int32","actualSource":"boolean"}] },
+      { "name": "while", "library": true, "source": [
+        "function pick(x: int32): void {}",
+        "function pick(x: string): void {}",
+        "export function run(): void { while (true) { pick(true); } }"
+      ], "refused": [{"code":"CALL03","at":"true","start":117,"end":121,"related":[{"at":"x: int32","start":14,"end":22}],"expected":"Int32","actual":"Boolean","expectedSource":"int32","actualSource":"boolean"}] },
+      { "name": "for", "library": true, "source": [
+        "function pick(x: int32): void {}",
+        "function pick(x: string): void {}",
+        "export function run(): void { for (let i: uint32 = 0; i < 3; i += 1) { pick(true); } }"
+      ], "refused": [{"code":"CALL03","at":"true","start":143,"end":147,"related":[{"at":"x: int32","start":14,"end":22}],"expected":"Int32","actual":"Boolean","expectedSource":"int32","actualSource":"boolean"}] },
+      { "name": "for-of", "library": true, "source": [
+        "function pick(x: int32): void {}",
+        "function pick(x: string): void {}",
+        "export function run(): void { for (const x of [1, 2]) { pick(true); } }"
+      ], "refused": [{"code":"CALL03","at":"true","start":128,"end":132,"related":[{"at":"x: int32","start":14,"end":22}],"expected":"Int32","actual":"Boolean","expectedSource":"int32","actualSource":"boolean"}] },
+      { "name": "loop-in-a-loop", "library": true, "source": [
+        "function pick(x: int32): void {}",
+        "function pick(x: string): void {}",
+        "export function run(): void { while (true) { for (const x of [1, 2]) { pick(true); } } }"
+      ], "refused": [{"code":"CALL03","at":"true","start":143,"end":147,"related":[{"at":"x: int32","start":14,"end":22}],"expected":"Int32","actual":"Boolean","expectedSource":"int32","actualSource":"boolean"}] },
+      { "name": "two-calls", "library": true, "source": [
+        "function pick(x: int32): void {}",
+        "function pick(x: string): void {}",
+        "export function run(): void { while (true) { pick(true); pick(false); } }"
+      ], "refused": [{"code":"CALL03","at":"true","start":117,"end":121,"related":[{"at":"x: int32","start":14,"end":22}],"expected":"Int32","actual":"Boolean","expectedSource":"int32","actualSource":"boolean"},{"code":"CALL03","at":"false","start":129,"end":134,"related":[{"at":"x: int32","start":14,"end":22}],"expected":"Int32","actual":"Boolean","expectedSource":"int32","actualSource":"boolean"}] },
+      { "name": "in-an-arrow", "library": true, "source": [
+        "function pick(x: int32): void {}",
+        "function pick(x: string): void {}",
+        "export function run(): void { const f = (): void => { while (true) { pick(true); } }; }"
+      ], "refused": [{"code":"CALL03","at":"true","start":141,"end":145,"related":[{"at":"x: int32","start":14,"end":22}],"expected":"Int32","actual":"Boolean","expectedSource":"int32","actualSource":"boolean"}] },
+      { "name": "number-of-arguments", "library": true, "source": [
+        "function pick(x: int32): void {}",
+        "function pick(x: string): void {}",
+        "export function run(): void { while (true) { pick(); } }"
+      ], "refused": [{"code":"CALL02","at":"pick()","start":112,"end":118,"related":[{"at":"pick","start":9,"end":13}],"expected":1,"actual":0}] },
+      { "name": "body-of-an-arrow", "library": true, "source": [
+        "function pick(f: (x: int32) => int32): void {}",
+        "function pick(f: (x: string) => string): void {}",
+        "export function run(): void { while (true) { pick(x => true); } }"
+      ], "refused": [{"code":"CALL03","at":"x => true","start":146,"end":155,"related":[{"at":"f: (x: int32) => int32","start":14,"end":36}],"expected":"Callable","actual":"Callable","expectedSource":"(int32) => int32","actualSource":"(int32) => int32"}] },
+      { "name": "written-arrow", "library": true, "source": [
+        "function pick(f: (x: int32) => int32): void {}",
+        "function pick(f: (x: string) => string): void {}",
+        "export function run(): void { while (true) { pick((x: boolean): boolean => x); } }"
+      ], "refused": [{"code":"CALL03","at":"(x: boolean): boolean => x","start":146,"end":172,"related":[{"at":"f: (x: int32) => int32","start":14,"end":36}],"expected":"Callable","actual":"Callable","expectedSource":"(int32) => int32","actualSource":"(boolean) => boolean"}] },
+      { "name": "member-of-two-interfaces", "library": true, "source": [
+        "interface A { pick(x: int32): void; }",
+        "interface B { pick(x: string): void; }",
+        "export function run<T extends A & B>(t: T): void { while (true) { t.pick(true); } }"
+      ], "refused": [{"code":"CALL03","at":"true","start":150,"end":154,"related":[{"at":"x: int32","start":19,"end":27}],"expected":"Int32","actual":"Boolean","expectedSource":"int32","actualSource":"boolean"}] },
+      { "name": "accepted", "library": true, "source": [
+        "function each(f: () => void): void { f(); }",
+        "function pick(x: int32): int32 { return x; }",
+        "function pick(x: string): int32 { return 0; }",
+        "export function run(): int32 { let n: int32 = 0; for (let i: uint32 = 0; i < 3; i += 1) { n += pick(2); } return n; }"
+      ], "accepted": ["run"], "calls": [{ "call": "run", "gives": 6 }] }
+    ] }
+  ]
+}

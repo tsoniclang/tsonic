@@ -12,7 +12,7 @@ import type { NodeId } from "../syntax/node.js";
 import { Kind, kindNever } from "../types/domains.js";
 import type { TypeId, TypeList, TypeRow } from "../types/type-rows.js";
 import { ArrowResults } from "./arrow-results.js";
-import { parameterCount, written } from "./arrows.js";
+import { parameterCount, resolveWritten, written } from "./arrows.js";
 import type { TypedRows } from "./body.js";
 import { type Brackets, brackets } from "./brackets.js";
 import { ArrowSite } from "./captures.js";
@@ -54,20 +54,28 @@ export class Solution {
         this.elements = new PairIndex();
     }
 
-    collect(this: mut<Solution>, context: Context, rows: TypedRows, results: mut<IdList<TypedExpression>>, reports: mut<Reports>): void {
+    // False after a finding in a type that an arrow writes.
+    collect(this: mut<Solution>, context: mut<Context>, rows: TypedRows, results: mut<IdList<TypedExpression>>, reports: mut<Reports>): boolean {
+        let sound = true;
         for (let i = this.invocation.count(); i > 0 && !reports.stopped(); i -= 1) {
             const waits = waiting(context, this.target, this.invocation, i - 1);
             if (!is<ArraySite>(waits)) {
+                if (is<ArrowSite>(waits) && !resolveWritten(context, waits.arrow, reports)) sound = false;
                 appendRow<Operand>(this.operands, waits ?? results.pop());
                 continue;
             }
             let array = brackets(context, waits.node, reports);
-            if (reports.stopped()) return;
+            if (reports.stopped()) return false;
             array.take(context, rows, results);
             array.list(this.elements);
             appendRow<Operand>(this.operands, new ArrayOperand(rowCount(this.arrays)));
             appendRow(this.arrays, move(array));
         }
+        for (let index: uint32 = 0; index < this.invocation.quoted; index += 1) {
+            const arrow = ungroup(context.bindings.syntax(), this.invocation.quotedArgument(context.bindings, index));
+            if (!resolveWritten(context, arrow, reports)) sound = false;
+        }
+        return sound && !reports.stopped();
     }
 
     private operand(position: uint32): Operand { return rowAt(this.operands, rowCount(this.operands) - 1 - position); }

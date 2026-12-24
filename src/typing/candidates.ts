@@ -171,10 +171,13 @@ class Candidates {
         return move(result);
     }
 
+    // The candidate whose finding the call gets if none is applicable.
+    refused(): Candidate | null { return this.next(0) === null ? this.reason : null; }
+
     // If a winner exists it defeats every earlier candidate, then remains unbeaten.
     winner(context: Context, inputs: Solution, reports: mut<Reports>): Candidate | null {
         const start = this.next(0);
-        if (start === null) return this.reason;
+        if (start === null) throw new Error("Expected an applicable candidate");
         let best = start;
         for (let i = this.next(start + 1); i !== null; i = this.next(i + 1)) {
             if (rowAt(this.applicable, i).beats(rowAt(this.applicable, best))) best = i;
@@ -231,6 +234,8 @@ export function choose(context: mut<Context>, rows: mut<TypedRows>, inputs: Solu
         if (reports.stopped()) return null;
     }
     if (!choices.bodies(context, rows, inputs, reports)) return null;
+    const refused = choices.refused();
+    if (refused !== null) return inputs.invocation.candidate(context, refused.declaration, refused.receiver, refused.constructed, reports);
     const choice = choices.winner(context, inputs, reports);
     if (choice === null) return null;
     if (context.choices.active()) note(context, rows, inputs, choices.calls(), choice);
