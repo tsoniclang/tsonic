@@ -422,4 +422,4 @@ The words and the drawing belong to the command; the diagnostic has the text, it
 | `test/cases/corpus/code/findings.json` | the place in a text, also behind characters beyond ASCII, a related place, the applications through texts, functions and methods, one mistake in several texts, the private names of another package and of the own one |
 | `command/contract/code.txt` | how the command shows a finding in a text: a long line, characters beyond ASCII and control characters before the place, a place at the first and the last character, a chain of five and of six, a record without a name, a related place in the text |
 
-The complete tests run once more with a text appended to every project, as in the trial. That is a script of the tests and no option of the compiler. It finds a check for which section 10 has a wrong decision, because then a right program gets a finding, or the compiler throws.
+The cases of the whole language run once more with a text added to each project ([part 12](12-cases.md#a-case-with-a-text-added)). It finds a check for which section 10 has a wrong decision, because then a right program gets a finding, or the compiler throws.
