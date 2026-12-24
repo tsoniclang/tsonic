@@ -221,7 +221,7 @@ The tables have each function in `names`, `signatures`, `typing` and `program` t
 | --- | --- |
 | `Rounds.add` | the text of one place |
 | `Surroundings.append`, `Bindings.append`, `Declarations.append`, `Resolver.late`, `allowed` | the nodes, the declaration and the names of one text |
-| `HeaderTasks.append`, `SignatureFormation.append`, `Order.further` | its header |
+| `SignatureFormation.append`, `Order.further` | its header |
 
 **Has a completion of its own.** These steps end a state of the whole project, and cannot run twice: `validate` uses up the claims, and `finishDomains` closes the table of applications of types.
 
@@ -268,7 +268,7 @@ A loop over all declarations is not the only way to miss a late function. An old
 
 | Function |
 | --- |
-| `bindProject`, `HeaderTasks.constructor`, `HeaderTasks.taskCount`, `HeaderTasks.argumentCount`, `HeaderTasks.applicationCount` |
+| `bindProject`, `HeaderTasks.constructor`, `HeaderTasks.extend`, `HeaderTasks.taskCount`, `HeaderTasks.argumentCount`, `HeaderTasks.applicationCount` |
 
 Tables with a row for each type are not in the list. Types are made at all times, also after all headers are there, so each of these tables has to grow already. The layout, the origins and the hook of a type are asked for when an instance needs it, for a text as for every other body.
 
