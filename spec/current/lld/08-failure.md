@@ -190,7 +190,7 @@ At an edge out of the root scope the operation decides. The error of a release c
 
 The bodies of tasks and of sequences are not walked here, because their errors do not go to the caller. Verification walks every body in the end, with all answers, and finds the moves, loans, threads and demands on the same edges.
 
-**`@drop`.** A hook that can let an error out is DROP03 at its block, related to the method. This is asked after `solve`, for each hook of the program, and for those of generic classes in their definition, whether or not somebody makes such an object. [Part 5](05-generics.md#what-a-definition-lets-out) says what the definition can know.
+**`@drop`.** A hook that can let out an error of an operation of the source, by itself or in something that it calls, is DROP03 at its block, related to the method. This is `written` ([part 9](09-concurrency.md#4-closing-and-failing-releases)), and not `fails`: an error that comes only from a release, such as closing a task, may leave the hook. It is asked after `solve`, for each hook of the program in `program/bodies`, and for those of generic classes in their definition in `program/templates`, whether or not somebody makes such an object. Both use `contained` of `program/groups`. [Part 5](05-generics.md#what-a-definition-lets-out) says what the definition can know.
 
 **Tests.** `failure/releases-in-tasks` and `failure/releases-in-hooks` have values whose release fails two levels below them, by a task or by a cleanup method that closes one: in a class, an optional value, a union, a record, a list, an array and a map, released by `clear`, `remove`, `set`, an assignment to an element, a field and a whole value, and the end of a scope, in a called function and one further. The caller has an owner in its `try`, which is released. `failure/failed-releases` has an owner that must be finished in its place, which is refused, a cleanup method that fails before other releases, and handlers that read the new value after the release of the old one has failed. `failure/released-handlers` and the programs of `test/escapes/led.mjs` ([part 12](12-cases.md#programs-that-are-made)) have every kind of operation in a handler or a finalizer that only a release leads to.
 
@@ -272,7 +272,7 @@ The return ends the scopes around it before the finalizer runs. That does not br
 | MOVE02 | an object with a hole at an edge | verify, with the edges of this part |
 | FINISH02 | every path finishes the value: failure, abandoned results, prepared arguments, unfinished construction | verify |
 | FINISH03, DROP03 | the receiver is not replaced | verify/handover |
-| DROP03 | a hook lets no error out | program/compile, after `solve` |
+| DROP03 | a hook lets out no error of an operation of the source ([part 9](09-concurrency.md#4-closing-and-failing-releases)) | program/bodies for a hook in use, program/templates for the definition in a generic class, after `solve` |
 | LOAN02 | a waiting result is still valid at the end | verify/loans |
 
 ## 8. Tests
