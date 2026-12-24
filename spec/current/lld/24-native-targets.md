@@ -14,7 +14,7 @@ Everything here is computed after the check, only if a backend asks for it. So i
 | program/stays | whether what an operation makes stays in the function that makes it | tasks and their circles |
 | program/frames | which call made a task or a sequence, and whether its frame can lie in that of the caller | the layout of a frame |
 | program/shared-owners | whether an owner of a `Shared` can reach another thread | the check of `Sendable`, which is in verify |
-| program/releasing | which types have a release that does something or can fail, and which releases come back to the same type | the order of releases, which is in the facts |
+| program/releasing | which types have a release that does something or can fail, and which types can own each other | the order of releases, which is in the facts |
 
 All of them are core and no interface: a backend in this repository family imports them like `LoanFlow`, and a caller of the package cannot see them.
 
@@ -119,7 +119,7 @@ In a body that waits the place is in its frame. If a target moves a frame betwee
 
 `live(operation)` in the facts names every slot that has to be in the frame. This includes the sequence of a loop and of `yield*`, the count and the index of a loop, and every temporary without a name.
 
-**One addition to verify/suspension.** The loan of a temporary can live across an `await`, as in `use(point.x, await step())`. A target that cannot keep a loan in its frame makes it again from its place. So the slot in which this place lies, and the slots with an index in it, count as used where the loan is used. `Fillers.loan(slot)` gives the place. No statement runs again for this.
+**A loan in a temporary** can live across an `await`, as in `use(rows()[at], await step())`. A target that cannot keep a loan in its frame makes it again from its place, which `Fillers.loan(slot)` gives. No statement runs again for this. The slot in which the place lies and the slots with an index in it are temporaries too ([part 9](09-concurrency.md#5-what-lives-across-a-suspension)), so `live` names them. A loan of a named local does not live across an `await` (SUSPEND03).
 
 The rest follows from the facts by two rules, and needs no answer:
 

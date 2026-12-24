@@ -28,7 +28,7 @@ The [high-level design](../HLD.md) says what the compiler consists of. These fil
 | 21 | the command line | [21-command.md](21-command.md) | built for JavaScript |
 | 22 | code as data: `ast`, its classes, where they can be | [22-ast.md](22-ast.md) | built |
 | 23 | code from a text: `code`, rounds, made functions | [23-code.md](23-code.md) | built |
-| 24 | what a native target gets: answers about a program, shared tools | [24-native-targets.md](24-native-targets.md) | not written yet |
+| 24 | what a native target gets: answers about a program | [24-native-targets.md](24-native-targets.md) | built |
 | | JavaScript tree, printer, runtime, project | `docs/design/output.md` in tsonic-js | |
 | | reading npm packages | `docs/design/libraries.md` in tsonic-js | built |
 
