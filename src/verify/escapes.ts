@@ -1,5 +1,5 @@
 import type { Body } from "../core/body.js";
-import { bodyOfTarget, Call, RequirementTarget, type Target, ValueTarget } from "../core/call.js";
+import { bodyOfTarget, Call, EvaluationTarget, RequirementTarget, type Target, ValueTarget } from "../core/call.js";
 import type { Constant } from "../core/constant.js";
 import { Id } from "../base/id.js";
 import { Leave, ThrowExit } from "../core/control.js";
@@ -8,9 +8,10 @@ import { type borrow, is, type mut } from "../platform/core.js";
 import type { Course } from "./course.js";
 import { type Effects, Escaped } from "./effects.js";
 
-// Whether the closed types say which function runs.
+// Whether only the instance says which function runs: the types give it, or `code` makes it.
 function given(target: Target): boolean {
-    return is<RequirementTarget>(target) || (is<ValueTarget>(target) && is<Id<Constant>>(target.callee));
+    if (!is<ValueTarget>(target)) return is<RequirementTarget>(target);
+    return is<EvaluationTarget>(target.known) || is<Id<Constant>>(target.callee);
 }
 
 // Collects the errors that leave a body. The walk brings every edge here that goes out of the root scope, whatever has made it

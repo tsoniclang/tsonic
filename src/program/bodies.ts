@@ -140,7 +140,7 @@ export class Bodies {
             const key = group.key(i);
             if (!generic(group.bindings, headers, key.declaration) || symbolic(group.bindings, headers, key)) continue;
             if (!this.has(key.declaration) || !this.source(key.declaration).rows().awaiting) continue;
-            appendRow(this.evaluated, new Applied(key, group.requested(i), 0));
+            appendRow(this.evaluated, new Applied(key, group.requested(i)));
         }
         this.templates.forget();
     }

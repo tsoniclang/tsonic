@@ -44,6 +44,21 @@ test("each text of a round has its findings, also beside one that has no functio
     ]);
 });
 
+test("a width or a position in a text that the value of a constant makes wrong is a finding", () => {
+    const size = value => `function size(): uint32 { return ${value}; } const k: uint32 = size(); `, list = "(x: int32[32]) => int32";
+    for (const other of ["", "function unused(): uint32 { return k; } "]) {
+        refused(size(32) + other, [[own, "x => x << k", ["NUM04", "k"]], [list, "x => x[k]", ["INDEX01", "k"]], [own, "x => 1"]]);
+        assert.ok(check(size(31) + other + `export function run(): void { const f = code<${own}>({ text: "x => x << k", types: [] }); const g = code<${list}>({ text: "x => x[k]", types: [] }); }`).program);
+    }
+});
+
+test("a generic cleanup method cannot let out the error of a made function", () => {
+    const box = text => `class Box<T> { constructor() {} @drop end(this: mut<Box<T>>): void { const g = code<${own}>({ text: "${text}", types: [] }); const n = g(1); } }
+        export function run(): void { const x = new Box<int32>(); }`;
+    assert.ok(check(box("x => 1")).program);
+    assert.deepEqual([...check(box("x => { throw new Error('no'); }")).diagnostics].map(row => row.code), ["DROP03"]);
+});
+
 test("a class behind new in a text takes no type arguments", () => {
     refused("class Box<T> { value: T; constructor(value: owned<T>) { this.value = move(value); } } ", [
         ["(x: int32) => Box<int32>", "x => new Box<int32>(x)"], ["(x: int32) => Box<int32>", "x => new Bix(x)", ["BIND04", "Bix"]],

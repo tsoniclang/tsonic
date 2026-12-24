@@ -8,7 +8,7 @@ import { operandRows, Range } from "../typing/requests.js";
 import { ResolvedTargets } from "./targets.js";
 import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
-import type { InstanceId, InstanceKey } from "../core/key.js";
+import { type InstanceId, type InstanceKey, ModuleConstantKey } from "../core/key.js";
 import type { Span } from "../source/span.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -24,11 +24,9 @@ import { stored } from "./translation.js";
 
 export class Applied implements ImplicitlyCopyable {
     readonly key: InstanceKey;
-    readonly first: uint32;
     readonly site: Span;
 
-    constructor(key: InstanceKey, site: Span, first: uint32) {
-        this.first = first;
+    constructor(key: InstanceKey, site: Span) {
         this.key = key;
         this.site = site;
     }
@@ -152,7 +150,8 @@ export class Operand implements ImplicitlyCopyable {
     }
 }
 
-// Postorder in the selected rows puts an inner request before its enclosing request.
+// The numbers of the requests of one group. A request that needs another one waits for it, so their order decides only which
+// finding comes first.
 export class Requests {
     private operands: List<Operand>;
     private callers: PairIndex;
@@ -195,9 +194,11 @@ export class Requests {
         appendRow(this.operands, new Operand(new Origin(owner.key.declaration, 0), node, id, root, owner));
     }
 
-    // The last request gives the next text.
-    markText(this: mut<Requests>): void {
-        const position = this.end() - 1;
+    // The request at this place, in this application, gives the next text. The requests that it needs can stand before and behind it.
+    markText(this: mut<Requests>, group: Demand, place: NodeId, key: InstanceKey | null): void {
+        const answer = group.answers.at(place, key);
+        if (!is<Id<ModuleConstantKey>>(answer)) throw new Error("A text has its value already");
+        const position = answer.position;
         this.numbers.insert(position, 0, rowCount(this.texts));
         appendRow(this.texts, position);
     }

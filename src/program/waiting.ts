@@ -72,7 +72,7 @@ export function waitingIn(bindings: Bindings, headers: mut<Headers>, templates: 
     while (true) {
         const position = search.next(headers, templates, reports);
         if (position === null) break;
-        const application = new Applied(search.demand.key(position), search.demand.requested(position), 0);
+        const application = new Applied(search.demand.key(position), search.demand.requested(position));
         const requests = search.requests(headers, templates, application, null, reports);
         if (requests === null) continue;
         for (let i: uint32 = 0; i < rowCount(requests); i += 1) {

@@ -47,7 +47,7 @@ class Applying {
     // A required value has a body of its own, which can ask for others.
     next(this: mut<Applying>): NodeId | null { return this.pending.count() === 0 ? null : this.pending.pop(); }
 
-    // In the order of the source, so that an inner request comes before the one around it.
+    // In the order of the source, the function before its arrows.
     reserve(headers: mut<Headers>, group: mut<Demand>, inputs: mut<Requests>, rows: TypedRows, reports: mut<Reports>): boolean {
         const application = this.application;
         for (let i: uint32 = 0; rows.hasRequests && i < rows.expressions.count(); i += 1) {
@@ -130,7 +130,7 @@ export class Activations {
 
     private apply(this: mut<Activations>, headers: mut<Headers>, group: mut<Demand>, templates: Templates, position: uint32,
         reports: mut<Reports>): void {
-        const application = new Applied(this.search.demand.key(position), this.search.demand.requested(position), this.inputs.end());
+        const application = new Applied(this.search.demand.key(position), this.search.demand.requested(position));
         const context = bind(headers, application.key, application.site, reports);
         const requests = context === null ? null : this.search.requests(headers, templates, application, null, reports);
         if (context === null || requests === null) return;
@@ -139,23 +139,23 @@ export class Activations {
         this.reserve(headers, group, templates, applying, reports);
     }
 
-    // The text of one `code`, after the requests that it needs.
+    // The text of one `code`, and the requests that it needs.
     private text(this: mut<Activations>, headers: mut<Headers>, group: mut<Demand>, templates: Templates, waiting: Waiting,
         reports: mut<Reports>): boolean {
-        const first = this.inputs.end();
         const applied = waiting.application;
         if (applied === null) {
+            const first = this.inputs.end();
             const source: borrow<Source> = templates.sources.at(waiting.owner);
             this.inputs.computed(headers, group, waiting.owner, source.rows(), placeOf(source.rows(), waiting.place));
             if (!this.lowered(headers, first, source, reports)) return false;
         } else {
             const context = bind(headers, applied.key, applied.site, reports);
             if (context === null) return false;
-            let applying = new Applying(new Applied(applied.key, applied.site, first), context);
+            let applying = new Applying(applied, context);
             applying.add(waiting.place);
             if (!this.reserve(headers, group, templates, applying, reports)) return false;
         }
-        this.inputs.markText();
+        this.inputs.markText(group, waiting.place, waiting.key());
         return true;
     }
 
