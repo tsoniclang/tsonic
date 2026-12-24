@@ -33,6 +33,7 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 | `Call` of another function value, an interface or an open target | always |
 | `Call` of a built-in operation | if its constant in `types/operations` says so, which is the only place that decides it. It can depend on the number of inputs: `find` of a text fails only with a start, and a `slice` of a whole array never. |
 | `Call` of an operation of a library | if its contract does not say that it cannot ([part 14](14-descriptions.md)) |
+| `Find` of a map, `Split` | if the field `fails` is true: `m[key]` of a map, and `split` with a place that is not known to be inside |
 | the step of a sequence (`Advance`) | always ([part 15](15-iteration-and-async.md)) |
 | `Compare` of two positions | always, because their texts can be different |
 | `Await` | always |

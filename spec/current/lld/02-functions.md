@@ -161,7 +161,7 @@ The input is a finished `Body`, the output a `Verified`. Verify knows no syntax 
 | `Unary` | in a checked domain |
 | `Convert` | with the checked policy or a rule that faults |
 | `OpenCompute` | if the operation can fail for one member of the bound |
-| `Bound` | if its field `fails` is true |
+| `Bound`, `Find`, `Split` | if the field `fails` is true |
 | `Await` | always |
 | the step of a sequence | always, see [part 8](08-failure.md#2-which-operations-can-fail) |
 | `Leave` with `ThrowExit` | always. Its edge is `left`, as for every `Leave`; it has no `failed` edge. |
