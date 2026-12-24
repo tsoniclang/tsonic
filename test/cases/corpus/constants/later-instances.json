@@ -514,6 +514,47 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "A constant of a module, a call in the text itself and an arrow ask for an application in the same way.",
+      "cases": [
+        {
+          "name": "for-a-constant-with-an-operand",
+          "source": [
+            "function t<N extends comptime<uint32>>(skip: boolean): uint32 { if (skip) return 1; return uint32(1) << comptime(N); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return comptime(M); }",
+            "const m = comptime(t<33>(true));",
+            "export function run(): uint32 { return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(N)", "start": 104, "end": 115, "related": [{ "at": "uint32(1)", "start": 91, "end": 100 }, { "at": "t<33>(true)", "start": 211, "end": 222 }] }
+          ]
+        },
+        {
+          "name": "for-a-call-in-the-text",
+          "source": [
+            "function t<N extends comptime<uint32>>(skip: boolean): uint32 { if (skip) return 1; return uint32(1) << comptime(N); }",
+            "export function run(): int32 { return code<(x: int32) => int32>({ text: t<33>(true) === 1 ? \"x => x\" : \"x => x + 1\", types: [] })(2); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(N)", "start": 104, "end": 115, "related": [{ "at": "uint32(1)", "start": 91, "end": 100 }, { "at": "t<33>(true)", "start": 191, "end": 202 }] }
+          ]
+        },
+        {
+          "name": "for-an-arrow-in-it",
+          "source": [
+            "function t<N extends comptime<uint32>>(skip: boolean): uint32 { const f = () => uint32(1) << comptime(N); return skip ? 1 : f(); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return comptime(M); }",
+            "export function run(): uint32 { const m = comptime(t<33>(true)); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(N)", "start": 93, "end": 104, "related": [{ "at": "uint32(1)", "start": 80, "end": 89 }, { "at": "t<33>(true)", "start": 255, "end": 266 }] }
+          ]
+        }
+      ]
     }
   ]
 }
