@@ -1,39 +1,12 @@
-import { Error, type mut, type uint32 } from "../platform/core.js";
-import { scalarAt, startsAt, unitLength } from "../platform/strings.js";
+import { has, numberAt, rowOf } from "../base/scalar-rows.js";
+import type { mut, uint32 } from "../platform/core.js";
+import { scalarAt, startsAt } from "../platform/strings.js";
 import { appendScalar, createText, finishText, type TextPieces } from "../platform/unicode.js";
 import { casedRows, ignoredRows, lowerGroups, lowerRows, upperGroups, upperRows } from "./letter-rows.js";
 
 const lastSigma: uint32 = 0x3c2;
 const smallSigma: uint32 = 0x3c3;
 const largeSigma: uint32 = 0x3a3;
-
-// The number with `count` digits of the base 36 at this place of a table.
-function numberAt(rows: string, start: uint32, count: uint32): uint32 {
-    let value: uint32 = 0;
-    for (let position = start; position < start + count; position += 1) {
-        const digit = scalarAt(rows, position);
-        if (digit === null) throw new Error("A table of letters ends too early");
-        value = value * 36 + (digit < 0x3a ? digit - 0x30 : digit - 0x57);
-    }
-    return value;
-}
-
-// Where the last row begins whose first letter is not behind this one, or null.
-function rowOf(rows: string, width: uint32, scalar: uint32): uint32 | null {
-    let low: uint32 = 0;
-    let high = unitLength(rows) / width;
-    while (low < high) {
-        const middle = (low + high) / 2;
-        if (numberAt(rows, middle * width, 4) <= scalar) low = middle + 1;
-        else high = middle;
-    }
-    return low === 0 ? null : (low - 1) * width;
-}
-
-function has(rows: string, scalar: uint32): boolean {
-    const row = rowOf(rows, 6, scalar);
-    return row !== null && scalar - numberAt(rows, row, 4) < numberAt(rows, row + 4, 2);
-}
 
 // What one letter becomes if it becomes one letter.
 function changed(rows: string, scalar: uint32): uint32 {
@@ -88,8 +61,8 @@ function precedes(text: string, start: uint32, cased: string, ignored: string): 
 }
 
 export function upperText(text: string): string {
-    const rows = upperRows();
-    const groups = upperGroups();
+    const rows = upperRows;
+    const groups = upperGroups;
     let output = createText();
     let offset: uint32 = 0;
     while (true) {
@@ -101,10 +74,10 @@ export function upperText(text: string): string {
 }
 
 export function lowerText(text: string): string {
-    const rows = lowerRows();
-    const groups = lowerGroups();
-    const cased = casedRows();
-    const ignored = ignoredRows();
+    const rows = lowerRows;
+    const groups = lowerGroups;
+    const cased = casedRows;
+    const ignored = ignoredRows;
     let output = createText();
     let offset: uint32 = 0;
     while (true) {

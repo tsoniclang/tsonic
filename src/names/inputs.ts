@@ -8,13 +8,12 @@ import { is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Siblings } from "../syntax/children.js";
 import { ComputedFunction, Constructor, Contract, Routine, TypeAlias } from "../syntax/declaration.js";
-import { routineStaticMethod } from "../syntax/declaration-roles.js";
 import { Arrow } from "../syntax/expression.js";
 import type { NameId, Node, NodeId, NodeList } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
 import { FunctionType, TypeApplication, TypeParameter } from "../syntax/type-syntax.js";
 import type { CoreDeclaration } from "./core.js";
-import { nameId, type DeclarationId } from "./declaration.js";
+import { beside, nameId, type DeclarationId } from "./declaration.js";
 import { DeclaredType, LocalValue, StaticInput, TypeBinder, type InputSource, type TypeTarget } from "./symbol.js";
 
 // The names in `<…>`. Those of a text stand for closed types, so such a function is not generic.
@@ -126,7 +125,7 @@ export class Inputs {
         const parent = syntax.containingDeclaration(owner.position);
         if (parent === null) return null;
         const member = syntax.production(syntax.definition(owner.position));
-        if (is<Routine>(member) && member.modifiers.role.same(routineStaticMethod)) return null;
+        if (beside(member)) return null;
         const outer = this.variables.lookup(parent, name.position);
         return outer === null ? null : rowAt(this.binders, outer);
     }

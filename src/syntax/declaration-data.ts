@@ -2,7 +2,7 @@ import { ParameterRole, ModuleAction, LinkRole } from "./declaration-roles.js";
 import type { Children } from "./events.js";
 import { type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
 import { type Child, Siblings } from "./children.js";
-import { Constructor, Decorator, Field, Link, ModuleList, OperatorKey, Parameter, Parameters } from "./declaration.js";
+import { Constructor, Decorator, Field, Link, ModuleConstant, ModuleList, OperatorKey, Parameter, Parameters } from "./declaration.js";
 
 export class Prefix implements ImplicitlyCopyable {
     readonly slot: uint32;
@@ -36,6 +36,12 @@ export function constructorMember(parts: Children, prefix: Prefix, external: boo
 
 export function field(parts: Children, prefix: Prefix): Field {
     return new Field(parts.at(prefix.slot), parts.last(), prefix.restricted, prefix.frozen);
+}
+
+export function constantMember(parts: Children, prefix: Prefix): ModuleConstant {
+    const name = prefix.slot;
+    const annotation = parts.count - name === 3 ? parts.at(name + 1) : null;
+    return new ModuleConstant(parts.at(name), annotation, parts.last(), false, prefix.restricted);
 }
 
 export function parameter(parts: Children, role: ParameterRole): Parameter {

@@ -23,7 +23,7 @@ A case is a program and what the language says about it: accepted, refused with 
 | `test/cases/run.mjs` | the command | |
 | `test/projects` | the comparison of whole projects ([section 6](#6-whole-projects)) | |
 | `test/cases/shortest.mjs` | the shortest text of a number, worked out with whole numbers only, and numbers in the middle between two texts. The tests of a backend use it too. | |
-| `test/cases/evaluated.test.mjs` | the test: the interpreter gives the results of the calls of all cases, and the digits of JavaScript for numbers | a backend |
+| `test/cases/evaluated.test.mjs` | the test: the interpreter gives the results of the calls of all cases, and the text of a number that [part 18](18-text-and-maps.md) fixes | a backend |
 | `test/cases/order.test.mjs` | the test: the declarations, imports, modules and roots of a case can stand in another order, and the outcome is the same. `STEP=1` takes all cases. | the places of findings |
 | `test/cases/added.mjs` | the same project with a text of `code` added to it ([below](#a-case-with-a-text-added)) | what a text can have |
 | `test/cases/added.test.mjs` | the test: with the added text a case has the same outcome. `STEP=1` takes all cases. | the results of calls, which a backend compares |

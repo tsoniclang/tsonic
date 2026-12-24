@@ -6,6 +6,9 @@ import { Advice } from "../diagnostics/detail.js";
 import { budgetEvaluationBytes, budgetEvaluationFrames, budgetEvaluationSteps } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import { LimitIssue, Usage } from "../diagnostics/refusal.js";
+import type { Bindings } from "../names/scopes.js";
+import type { Headers } from "../signatures/completed.js";
+import { declaredText } from "../signatures/declared-text.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Account, resourceFrames, resourceSteps, type Shortage } from "../evaluate/account.js";
 import { Machine } from "../evaluate/machine.js";
@@ -14,8 +17,10 @@ import type { TrailId } from "../evaluate/value.js";
 import { is, move, type mut } from "../platform/core.js";
 import { appendRow, createList } from "../platform/list.js";
 import { requestWidth } from "../platform/input.js";
+import { appendText, createText, finishText } from "../platform/unicode.js";
 import type { EvaluationLimits } from "../source/limits.js";
 import type { Span } from "../source/span.js";
+import { kindAbsence } from "../types/domains.js";
 import type { Syntax } from "../syntax/tree.js";
 import { runningValue } from "../typing/requests.js";
 
@@ -46,6 +51,19 @@ export function failure(syntax: Syntax, site: Span, trail: Trail, result: Prohib
     if (is<Escaped>(result)) return Finding.fault(site, first, move(rest), result.fault.label);
     const refused = result !== null && result.made ? issueCODE03 : issueCONST03;
     return Finding.traced(result === null ? issueCONST02 : refused, site, first, move(rest));
+}
+
+// The value of a constant is not the member that a test around the request leaves.
+export function memberFailure(bindings: Bindings, headers: Headers, site: Span, machine: Machine, result: Prohibited): Finding | null {
+    if (result.trail === null || result.member === null) return null;
+    let text = createText();
+    if (headers.types().kind(result.member).same(kindAbsence)) appendText(text, "The tested value is null here.");
+    else {
+        appendText(text, "The tested value is of the type ");
+        appendText(text, declaredText(bindings, headers, result.member));
+        appendText(text, " here.");
+    }
+    return Finding.hinted(issueCONST03, bindings.syntax().span(machine.trail(result.trail).at(0).node), site, finishText(text));
 }
 
 // The missing runtime place is the cause. Its call has no frame yet.

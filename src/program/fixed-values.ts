@@ -9,7 +9,7 @@ import { issueLINK08 } from "../diagnostics/codes.js";
 import { chargeDependency } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import type { DeclarationId } from "../names/declaration.js";
+import { type DeclarationId, spelling } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
 import { ConstantValue } from "../names/symbol.js";
 import { type borrow, is, type mut, type uint32 } from "../platform/core.js";
@@ -17,6 +17,8 @@ import type { Headers } from "../signatures/completed.js";
 import { ConstantHeader } from "../signatures/publication.js";
 import { Comparison, Counterparts, Sides } from "../signatures/counterpart.js";
 import type { Span } from "../source/span.js";
+import { ModuleConstant } from "../syntax/declaration.js";
+import type { Syntax } from "../syntax/tree.js";
 import { OpenNumber } from "../types/open-numbers.js";
 import type { ProgramRows } from "./program.js";
 import type { Values } from "./values.js";
@@ -109,6 +111,29 @@ class FixedValues {
         }
         return true;
     }
+
+    // The public constants of the classes.
+    members(this: mut<FixedValues>, known: Known, values: Values, reports: mut<Reports>): boolean {
+        const sides: borrow<Sides> = known.sides;
+        const bindings: borrow<Bindings> = sides.bindings;
+        const syntax: borrow<Syntax> = bindings.syntax();
+        for (let position: uint32 = 0; position < bindings.count(); position += 1) {
+            const id = bindings.declarationAt(position);
+            const owner = bindings.parent(id);
+            const data = syntax.production(bindings.definition(id));
+            if (owner === null || !is<ModuleConstant>(data) || data.restricted || !syntax.outlined(bindings.definition(id))) continue;
+            const name = bindings.nameNode(id);
+            const target = sides.counterparts.of(owner);
+            const other = target === null ? null : bindings.staticMember(target, name);
+            const left = valueOf(sides.headers, values, id);
+            const right = other === null ? null : valueOf(sides.headers, values, other);
+            if (other === null || left === null || right === null) continue;
+            const site = syntax.span(bindings.nameNode(other));
+            if (!this.typed(sides, id, other, site, reports) || this.same(known, left, right, site, reports)) continue;
+            if (reports.stopped() || !reports.report(Finding.named(issueLINK08, site, spelling(syntax, name), syntax.span(name)))) return false;
+        }
+        return true;
+    }
 }
 
 function valueOf(headers: Headers, values: Values, id: DeclarationId): ConstantId | null {
@@ -146,5 +171,5 @@ export function compareValues(bindings: Bindings, headers: Headers, rows: Progra
             if (!reports.report(Finding.named(issueLINK08, site, text, syntax.span(related)))) return false;
         }
     }
-    return !reports.hasErrors();
+    return fixed.members(known, values, reports) && !reports.hasErrors();
 }

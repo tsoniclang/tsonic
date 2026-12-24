@@ -149,7 +149,7 @@ export declare function open(path: string): File;
 export declare function size(file: File): uint64;
 ```
 
-The program can hold a `File`, move it and pass it on, but cannot look inside. [Packages from npm](packages.md#a-native-file-for-a-package) has a complete example.
+The program can hold a `File`, move it and pass it on, but cannot look inside. [A wrapper for a package](packages.md#a-wrapper-for-a-package) is a complete example.
 
 ## Values without a known type
 

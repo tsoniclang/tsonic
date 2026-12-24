@@ -113,7 +113,7 @@ export class Values {
             const position = this.ready.lookup(i, 0);
             if (!is<ConstantHeader>(header) || position === null) throw new Error("Missing constant result");
             const value = this.relocate(new Id<Constant>(position));
-            target.moduleConstants.append(new ModuleConstant(definition(bindings, id), header.type, value));
+            target.moduleConstants.append(new ModuleConstant(definition(bindings, id), bindings.parent(id), header.type, value));
         }
     }
 }

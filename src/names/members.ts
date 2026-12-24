@@ -8,11 +8,11 @@ import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { Constructor, Contract, Field, OperatorKey, Routine, TypeAlias } from "../syntax/declaration.js";
-import { contractInterface, routineRequirement, routineStaticMethod } from "../syntax/declaration-roles.js";
-import type { NodeId } from "../syntax/node.js";
+import { contractInterface, routineRequirement } from "../syntax/declaration-roles.js";
+import type { NameId, NodeId } from "../syntax/node.js";
 import type { SlotOperator } from "../syntax/operators.js";
 import type { Syntax } from "../syntax/tree.js";
-import { Declaration, type DeclarationId, definitionName, nameId, spelling } from "./declaration.js";
+import { beside, Declaration, type DeclarationId, definitionName, nameId, spelling } from "./declaration.js";
 import { hasParts } from "./destructuring.js";
 import { Heads } from "./heads.js";
 import { quotedClass } from "./ast-source.js";
@@ -156,8 +156,8 @@ export class Members {
             return prior === null ? null : this.join(syntax, prior, id, store);
         }
         const key = nameId(syntax, row.name);
-        if (is<Routine>(data) && data.modifiers.role.same(routineStaticMethod)) {
-            if (is<OperatorKey>(syntax.production(data.name.of(row.definition)))) return null;
+        if (beside(data)) {
+            if (is<Routine>(data) && is<OperatorKey>(syntax.production(data.name.of(row.definition)))) return null;
             const prior = this.statics.insert(owner.position, key.position, id.position);
             return prior === null ? null : this.join(syntax, prior, id, store);
         }
@@ -195,8 +195,16 @@ export class Members {
 
     lookup(syntax: Syntax, owner: DeclarationId, site: NodeId, shared: boolean): DeclarationId | null {
         const file = syntax.fileOf(syntax.definition(owner.position));
-        const name = syntax.fileOf(site).position === file.position
-            ? nameId(syntax, site) : file.findName(spelling(syntax, site));
+        return this.found(owner, syntax.fileOf(site).position === file.position
+            ? nameId(syntax, site) : file.findName(spelling(syntax, site)), shared);
+    }
+
+    // The static function or the constant with the name.
+    shared(syntax: Syntax, owner: DeclarationId, label: string): DeclarationId | null {
+        return this.found(owner, syntax.fileOf(syntax.definition(owner.position)).findName(label), true);
+    }
+
+    private found(owner: DeclarationId, name: NameId | null, shared: boolean): DeclarationId | null {
         if (name === null) return null;
         const member = shared ? this.statics.lookup(owner.position, name.position)
             : this.instances.lookup(owner.position, name.position);

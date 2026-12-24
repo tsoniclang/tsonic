@@ -72,7 +72,7 @@ The samples are complete programs. Those with a result are compiled and run, and
 
 ### Outside code
 
-- [Packages from npm](packages.md)
+- [Libraries and packages](packages.md)
 - [External functions and unsafe](external.md)
 - [Calling Tsonic from JavaScript](embedding.md)
 

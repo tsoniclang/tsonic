@@ -73,9 +73,14 @@ export class Fillers {
     }
 
     // The only operation that fills the slot. Null for an input, a capture and a slot that was lent for change: others fill it too.
-    only(slot: SlotId): Operation | null {
+    source(slot: SlotId): Id<OperationRow> | null {
         const source = this.sources.at(slot.position);
-        return source === 0 || source === several ? null : this.rows.operations.at(new Id<OperationRow>(source - 1)).operation;
+        return source === 0 || source === several ? null : new Id<OperationRow>(source - 1);
+    }
+
+    only(slot: SlotId): Operation | null {
+        const source = this.source(slot);
+        return source === null ? null : this.rows.operations.at(source).operation;
     }
 
     // The loan in the temporary, if only this `Borrow` fills it.

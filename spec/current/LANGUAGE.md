@@ -180,6 +180,8 @@ import type * as kinds from "./kinds.ts";
 export { print, type Handle, openFile as open };
 export { area } from "./area.ts";
 export type { Shape } from "shapes";
+export * from "./area.ts";    // not built
+export type * from "./area.ts";    // not built
 export const limit: uint32 = 1_000;
 const { low, high: top } = bounds;
 type Table<T> = Map<string, T[]>;
@@ -208,6 +210,7 @@ export class Box<T> implements Shape, Table<T> {
     constructor(item: owned<T>) { this.item = move(item); }
     private constructor(item: owned<T>, count: uint32) { this.item = move(item); this.count = count; }
     private static make(): int32 { return 1; }
+    static readonly limit: uint32 = 16;
     public async wait(this: owned<Box<T>>): Task<void> { }
     *items(): Sequence<int32> { }
     static [operators.add](left: Box<int32>, right: Box<int32>): Box<int32> { return left; }
@@ -240,6 +243,8 @@ function statements(x: Cat | Row | null): void {
     { n = 1; }
     if (n < 1) n = 2; else if (n > 2) { } else return;
     while (true) { if (ready) break; continue; }
+    do { n = 2; } while (n < 1);    // not built
+    rows: for (;;) { while (ready) { if (n < 1) break rows; continue rows; } }    // not built
     for (let i: uint32 = 0; i < 3; i += 1) { }
     for (;;) { }
     for (const { key, value } of map) print(key);
@@ -250,8 +255,11 @@ function statements(x: Cat | Row | null): void {
         case is<Cat>:
         case has<{ name: string }>: { }
         case null: return;
-        default: n = 3;
+        default: return;
     }
+    switch (n) { case 1: case -2: return; case limit: return; default: }    // not built
+    n++; ++n; n--; --n; n **= 2; n >>>= 1;    // not built
+    a.b[f()] ??= c; ready &&= f(); ready ||= f();    // not built
     n += 1; n -= 1; n *= 2; n /= 2; n %= 2; n &= 1; n |= 1; n ^= 1; n <<= 1; n >>= 1;
     [a, b.c] = [b.c, a];
     ({ name, size: b.c } = row);
@@ -262,6 +270,7 @@ function statements(x: Cat | Row | null): void {
 // Expressions
 const values = f(1, 0xff, 0b1, 0o7, 1.5, 1e3, "text", 'text', true, false, null, undefined, this);
 const operators = (a + b - c) * d / e % f | g & ~h ^ -i << +j >> k;
+const powers = (-a) ** b ** c >>> d;    // not built
 const tests = !(a < b) && c <= d || e > f && g >= h || i === j && k !== l;
 const choices = a ? b : c ?? d;
 const places = a.b[c].d<int32, -1, true, false, _>(e)[f];
@@ -270,6 +279,8 @@ const records = { name, size: 1, inner: { name } };
 const texts = `${name} has ${size}`;
 const pattern = /a+[b-z]/ims;
 const whole = longest(name, ...names);    // not built
+const joined = [first, ...names, ...move(others)];    // not built
+const older = { ...person, age: 56 };    // not built
 const arrows = [() => 1, x => x, (x: int32, y): int32 => { return x; }, async () => await f(), move(() => a)];
 ```
 
@@ -281,7 +292,7 @@ the ones that a reader may look for. The message says what to write instead.
 ```ts refused
 import a from "./a.ts";
 export default a;
-export * from "./a.ts";
+export * as a from "./a.ts";
 import "./a.ts";
 enum Color { Red }
 namespace N { }
@@ -289,6 +300,9 @@ class A extends B { }
 abstract class A { }
 class A { size: int32 = 1; }
 class A { static size: int32; }
+class A { static size: int32 = 1; }
+class A { static readonly size: int32; }
+declare class A { static readonly size: int32 = 1; }
 class A { get size(): int32 { return 1; } }
 class A { size?: int32; }
 class A { #size: int32; }
@@ -321,19 +335,14 @@ f();
 function f(): void { var a = 1; }
 function f(): void { let a = 1, b = 2; }
 function f(): void { function g(): void { } }
-function f(): void { do { } while (a); }
 function f(): void { for (const a in b) { } }
-function f(): void { a: while (true) { } }
+function f(): void { a: { break a; } }
 function f(): void { for (let i = 0, j = 0; ; ) { } }
 function f(): void { let a; }
 function f(): void { ; }
-function f(): void { switch (a) { case 1: } }
-function f(): void { a++; }
-function f(): void { a &&= b; }
-function f(): void { a ??= b; }
 const a = b == c;
-const a = b ** c;
-const a = b >>> c;
+const a = -b ** c;
+const a = b++;
 const a = b!;
 const a = b as C;
 const a = b satisfies C;
@@ -341,13 +350,11 @@ const a = b?.c;
 const a = typeof b;
 const a = b instanceof C;
 const a = (b, c);
-const a = [...b];
 const a = f(...b, 1);
 const a = f(...b, ...c);
 const a = (...x: Slice<int32>): int32 => 0;
 type F = (...x: Slice<int32>) => int32;
 const a = [b, , c];
-const a = { ...b };
 const a = { "b": c };
 const a = { };
 const a = b?.[c];
@@ -366,15 +373,15 @@ const a = import("./a.ts");
 
 | Position | Forms and restrictions |
 | --- | --- |
-| Files | The module forms above. Named exports only. An exported value is a `const`. Declarations without a body, which are `declare function` and `declare class` ([part 14](lld/14-descriptions.md), section 7), require a resolved contract, never an ambient assumption. |
-| Names and literals | TypeScript identifiers (compare decoded names exactly, no case folding or Unicode normalization); boolean, string, numeric and absence literals, templates, and [regular expressions](lld/19-regular-expressions.md) with the flags `i`, `m` and `s`. |
-| Class | Named, possibly generic, explicit `implements`, declared fields, constructors, methods and static functions including the operator slots. Public by default; `private` is class-local. `readonly` fields are initialized once during construction and confer read-only access thereafter. A field has no value of its own: the constructor gives it. |
+| Files | The module forms above. Named exports only, and `export *` for [all names of a module](lld/13-modules.md#passing-on-all-names). An exported value is a `const`. Declarations without a body, which are `declare function` and `declare class` ([part 14](lld/14-descriptions.md), section 7), require a resolved contract, never an ambient assumption. |
+| Names and literals | TypeScript identifiers with the letters of Unicode 15.1 (compare decoded names exactly, no case folding or Unicode normalization); boolean, string, numeric and absence literals, templates, and [regular expressions](lld/19-regular-expressions.md) with the flags `i`, `m` and `s`. |
+| Class | Named, possibly generic, explicit `implements`, declared fields, constructors, methods, static functions including the operator slots, and [constants of the class](lld/13-modules.md#constants-of-a-class) `static readonly`. Public by default; `private` is class-local. `readonly` fields are initialized once during construction and confer read-only access thereafter. A field has no value of its own: the constructor gives it. |
 | Interface | Named instance method requirements with receiver, parameter and result contracts. Use a bound for static requirements or the [interface type](GENERICS.md#interface-values) for runtime dispatch. No structural conformance. |
 | Type | Named types, applications, aliases, [default types](GENERICS.md#default-types) of the last type parameters, closed unions, parenthesized types, function types, arrays `T[N]`, lists `T[]`, [record types](lld/20-records-and-patterns.md) `{ name: string }`, `Slice<T>` where a loan is, `Map<K, V>` and `Set<K>` whose keys are texts, whole numbers or `boolean` (MAP01), static arguments, ownership and origin positions. `&` only between the requirements of a type parameter, and `\|` in a requirement only between [numeric types](GENERICS.md#bounds-of-numeric-types). |
 | Function | Named functions, class methods, typed arrows, function types, generic parameters, explicit receiver of a method where applicable; fixed positional arity, except that the last input can [take the remaining arguments](lld/17-arrays.md#10-an-input-for-the-remaining-arguments) as an array. An input of a function with a body can be a pattern. All parameters annotated except in contextually typed arrows. An arrow in the place of a function type may leave out the last parameters ([part 5](lld/05-generics.md#arrows-that-leave-out-inputs)). A result is written, or it is the union of the types that the reachable `return` expressions have. It has to be written for exported functions, public methods, requirements of interfaces, functions without a body, functions with several declarations, generators, `main`, and if it is a loan or holds one. |
-| Expression | Literals, names, `this`, grouping, member/index selection, `new`, `new T[N]()`, array literals `[a, b]`, records `{ name, size: 1 }`, calls with optional type/static arguments, arrows, unary and binary operations below, conditional, `??`, `await` and `yield` at their defined boundaries. |
-| Statement | Block, `let` and `const` with one name or with a pattern of names, fields and positions ([part 20](lld/20-records-and-patterns.md#7-destructuring)), scoped `using` guard, assignment, also to several places by a pattern, compound assignment, expression, `if`/`else`, `while`, classic `for`, `for (const item of source)`, whose item can be a pattern, `for await`, `switch` over the members of a union with `is<T>`, `has<{…}>` and `null` ([part 20](lld/20-records-and-patterns.md)), `break`, `continue`, `return`, `throw`, `try`/`catch`/`finally`. `async` and `*` before a function or a method, and `async` before an arrow, use the suspension contract. |
-| Operators | Arithmetic `+ - * / %`, unary `+ - ! ~`, bitwise `& \| ^ << >>`, comparisons `=== !== < <= > >=`, short-circuit `&& \|\|`, conditional and coalescing. No coercive equality, truthiness, forced non-null, unchecked `as` conversions or custom precedence. |
+| Expression | Literals, names, `this`, grouping, member/index selection, `new`, `new T[N]()`, array literals `[a, b]` and records `{ name, size: 1 }`, both also with [parts of another value](lld/17-arrays.md#11-elements-of-another-list) after `...`, calls with optional type/static arguments, arrows, unary and binary operations below, conditional, `??`, `await` and `yield` at their defined boundaries. |
+| Statement | Block, `let` and `const` with one name or with a pattern of names, fields and positions ([part 20](lld/20-records-and-patterns.md#7-destructuring)), scoped `using` guard, assignment, also to several places by a pattern, compound assignment, `++` and `--`, expression, `if`/`else`, `while`, `do`, classic `for`, `for (const item of source)`, whose item can be a pattern, `for await`, `switch` over the members of a union with `is<T>`, `has<{…}>` and `null`, or over numbers and texts ([part 20](lld/20-records-and-patterns.md)), `break` and `continue`, also with the label of a loop, `return`, `throw`, `try`/`catch`/`finally`. `async` and `*` before a function or a method, and `async` before an arrow, use the suspension contract. |
+| Operators | Arithmetic `+ - * / % **`, unary `+ - ! ~`, bitwise `& \| ^ << >> >>>`, comparisons `=== !== < <= > >=`, short-circuit `&& \|\|`, conditional and coalescing. No coercive equality, truthiness, forced non-null, unchecked `as` conversions or custom precedence. |
 
 Use a constructor with an explicit body for field initialization. A class with
 no fields and no constructor has an empty constructor. A class can have
@@ -384,7 +391,7 @@ and `new` chooses one, and
 `new Point(...)` is
 the one construction spelling for both value and identity-bearing classes.
 A literal in brackets makes a fixed array, or a list where the place asks for
-one. It has no holes and no spread. `T[]` has the operations of
+one. It has no holes. With `...` it is always a list. `T[]` has the operations of
 [Resources](RESOURCES.md#values-with-many-elements) and no others.
 `{ name: value }` makes a record: a value with exactly these fields, whose type
 is `{ name: string }`. The order of the fields is not a part of the type
@@ -466,6 +473,13 @@ file has.
   conflicting result loan at the write is not. A computed destination
   retains the necessary base storage until installation. Do not allow its
   owner to be moved or its location invalidated by evaluating an index or RHS.
+- `n++` and `++n` are statements and mean `n += 1`, and `n--` and `--n` mean
+  `n -= 1`. They give no value.
+- `place ??= value` means `if (place === null) place = value;`, and for a
+  `boolean` `&&=` means `if (place) place = value;` and `||=` means
+  `if (!place) place = value;`. The place, with its receiver, its calls and its
+  indexes, is evaluated once. The value is evaluated only if it is stored, under
+  the rules of a plain assignment. ([Part 2](lld/02-functions.md#8-more-operators-and-loops))
 - Assignment is a statement effect, not a new chained source of owners.
   Conditions require `boolean`. `&&`, `||`, `??` and `?:` evaluate only the
   selected continuation. Type check all arms, including statically unchosen
@@ -479,8 +493,9 @@ file has.
   list, a slice, a `string`, a `Map`, a `Set`, an owned `Sequence<T>`, or a
   value of a class, an interface type or a type parameter with exactly one
   `Indexed<T>`; anything else is LOOP03. All but a sequence are lent for reading until the
-  loop is left, so a change inside is LOAN02 and an `await` or `yield` inside
-  is SUSPEND03. Each item is a loan of the element or of the key of a set, a
+  loop is left, so a change inside is LOAN02. An `await` or a `yield` inside
+  is allowed if the function owns the source, and is SUSPEND03 otherwise
+  ([part 9](lld/09-concurrency.md#loops-that-wait)). Each item is a loan of the element or of the key of a set, a
   character of a text as a `uint32`, or an entry of a map: `item.key` and
   `item.value` are loans, and `item` alone is no value (MAP02). A map and a
   set give their entries in the order in which the keys were added. The items
@@ -506,7 +521,9 @@ file has.
   Each round asks for one item, and each request is a suspension. In all else it is the loop over a
   `Sequence`. `yield*` in an async generator takes a `Sequence` or an `AsyncSequence`.
 - Classic loops have initializer, boolean test (omitted means true), body,
-  and step. Continue goes to step, break leaves the loop. Block locals are
+  and step. `do` runs its body once before the first test. Continue goes to step, and in a
+  `do` to the test. Break leaves the loop. Both mean the innermost loop, or the one with
+  the label that they name. Block locals are
   fresh per entry. A return first prepares the result, then leaves scopes;
   a function returning a value cannot fall off the end. `void` is no value,
   not absence. Discarding a completed ordinary owned expression runs cleanup;

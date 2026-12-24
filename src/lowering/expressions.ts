@@ -51,6 +51,12 @@ function given(frame: mut<Frame>, row: TypedExpression, value: Scalar | string):
     return widen(frame, row, type, row.type, id);
 }
 
+// Whether the operand of a request has the value of this local from its initializer.
+function answered(frame: Frame, rows: TypedRows, id: ExpressionId): boolean {
+    if (!frame.fragment || !is<Read>(rows.expressions.at(id).meaning)) return false;
+    return rows.known.constant(rows.expressions, id) !== null || rows.known.deferred(rows.expressions, id) !== null;
+}
+
 // A completed expression leaves one value on the stack, including a null for void or no return.
 class Expressions {
     private segments: Arena<Segment>;
@@ -236,7 +242,7 @@ class Expressions {
     private match(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, visit: Visit, check: Tested): void {
         const leaf = check.subject;
         const root = rootOf(frame, rows, leaf);
-        const slot = named(frame, rows, root);
+        const slot = answered(frame, rows, root) ? null : named(frame, rows, root);
         if (slot !== null && check.known === null && !indexed(frame, rows, leaf)) {
             const place = projected(frame, rows, leaf, slot, false);
             const row = rows.expressions.at(visit.id);
@@ -248,10 +254,11 @@ class Expressions {
         this.push(new Visit(leaf, readPassing));
     }
 
-    private prepare(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, path: Segment): void {
+    // `itself` asks for the place and not only for what it holds.
+    private prepare(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, path: Segment, itself: boolean): void {
         scheduleIndices(frame, rows, this.segments, path, this.pending);
         const root = rootOf(frame, rows, path.leaf);
-        const slot = named(frame, rows, root);
+        const slot = !itself && answered(frame, rows, root) ? null : named(frame, rows, root);
         if (slot !== null) this.put(slot);
         else if (is<Present>(rows.expressions.at(root).meaning)) {
             if (frame.targets.kind(rows.expressions.at(root).type).same(kindNever)) {
@@ -270,7 +277,7 @@ class Expressions {
             this.choose(rows, base, readPassing);
         } else {
             this.push(new Computed(task));
-            this.prepare(frame, rows, task.path);
+            this.prepare(frame, rows, task.path, task.transfer !== null && task.transfer.moving);
         }
     }
 
@@ -372,7 +379,7 @@ class Expressions {
     }
 
     destination(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, id: ExpressionId): Taken | null {
-        this.prepare(frame, rows, new Segment(id, null));
+        this.prepare(frame, rows, new Segment(id, null), true);
         return this.drain(frame, rows);
     }
 

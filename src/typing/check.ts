@@ -46,6 +46,7 @@ import { Request } from "./operands.js";
 import { checkExpression } from "./spine.js";
 import { Cases } from "./switches.js";
 import { holds, leaves } from "./releases.js";
+import { refuseLocal } from "./static.js";
 import { elementType, ownInputs, refuse, suspension, YieldSite } from "./suspension.js";
 import { type Action, asks, type Combine, Branch, Evaluation, Handler, installed, Iteration, Loop, Protect, type Relaying, Return,
     Sequence, type StatementId, type Store, type Throw, type TypedStatement, type Extend, type Update, type Yielding } from "./statements.js";
@@ -462,7 +463,7 @@ class Checker {
         if (is<Protected>(data)) return this.guarded(context, node, data, reports);
         if (is<Binding | Uninitialized>(data)) {
             const binding = declare(context, this.rows, node, data, reports);
-            if (binding === null) this.rows.locals.refuse(node);
+            if (binding === null) refuseLocal(context, this.rows, node);
             return binding;
         }
         if (is<Evaluate>(data)) return this.evaluate(context, node, data, reports);

@@ -389,12 +389,15 @@ export class Naming {
     }
 
     // The statements of the pattern. Without them each name that has no value is refused, so that its uses have no finding.
-    close(this: mut<Naming>, context: Context, rows: mut<TypedRows>, pattern: NodeId, reports: Reports): Sequence | null {
+    close(this: mut<Naming>, context: mut<Context>, rows: mut<TypedRows>, pattern: NodeId, reports: Reports): Sequence | null {
         if (this.steps.sound && !reports.stopped()) return rows.pattern(this.steps.statements);
         let names = new IdList<Node>();
         partNames(context.bindings.syntax(), pattern, names);
         for (let position: uint32 = 0; position < names.count(); position += 1) {
-            if (!rows.locals.settled(names.at(position))) rows.locals.refuse(names.at(position));
+            const name = names.at(position);
+            if (rows.locals.settled(name)) continue;
+            rows.locals.refuse(name);
+            if (!this.steps.taker.mutable) context.flow.refused.insert(name.position, 0, 0);
         }
         return null;
     }

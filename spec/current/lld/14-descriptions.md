@@ -2,17 +2,18 @@
 
 [Design index](README.md) · [Modules and targets](13-modules.md) · [External declarations](../BOUNDARIES.md) · [Ownership](../OWNERSHIP.md)
 
-State: built for JavaScript, with the types of npm packages. [Section 11](#11-what-is-built-and-what-a-target-needs) says what is not built.
+State: built for JavaScript, with the types of Node. [Section 11](#11-what-is-built-and-what-a-target-needs) says what is not built.
 
-A program uses a library of a platform that has no Tsonic source. The target reads the library and tells the checker everything that the checker needs. This part says what that is, for .NET, Rust, Mojo and npm, in one form.
+A program uses a library of a platform that has no Tsonic source. The target reads the library and tells the checker everything that the checker needs. This part says what that is, for .NET, Rust, Mojo and JavaScript, in one form. It is about what the checker has to know. For building and connecting, the [second condition](../HLD.md#second-condition-the-tools-of-the-platform-build) of the design holds.
 
 ## 1. Principles
 
 1. **Complete.** What a target has to tell follows from the checker and not from the platforms: every question that a stage asks about a declaration has a place in the answer (section 3). A new rule of the language that asks a new question adds a row there first.
 2. **Proved or left out.** Some questions have a careful value that only forbids more. For the others silence is not an answer: the platform or the author has to state it, or the declaration is left out with a reason (section 4).
 3. **No knowledge about single libraries.** A target decides by general rules of its platform. It has no list of library names with better facts.
-4. **One contract, one checker.** Text, facts and careful values become one closed contract for each operation. All stages read this contract. Conformance, overloads and instances use the mechanisms that exist for code of the program.
-5. **A description is a claim, like every external declaration.** The checker proves the program against it. It cannot prove that a library does what its types say.
+4. **The forms are made for the library of the platform.** What it needs has a form in section 7. A package that needs another one is reached through a native file, and no form is added for it.
+5. **One contract, one checker.** Text, facts and careful values become one closed contract for each operation. All stages read this contract. Conformance, overloads and instances use the mechanisms that exist for code of the program.
+6. **A description is a claim, like every external declaration.** The checker proves the program against it. It cannot prove that a library does what its types say.
 
 ## 2. The interface
 
@@ -84,7 +85,7 @@ A test compares the selected with the full description: the same program has the
 | verify | can a value change thread or be shared, with all other handles of the same object in mind | facts `sendable`, `shareable` |
 | verify | on which thread a call is allowed | fact `thread` |
 | verify | does it end a duty, or make a loan invalid | `owned` inputs and `mut` in the text |
-| verify | asynchronous: what happens at the call, later, and at the close | fact `protocol` |
+| verify | asynchronous: what happens at the call, later, and at the close | nothing: the same for every operation, [part 9](09-concurrency.md#8-external-operations) |
 | evaluate | can it run in the compiler | always no; constants only |
 | instances | the same for a closed type, receiver, type arguments and static arguments | the contract with the arguments put in; the key contains them |
 | messages | name that the programmer knows, documentation | native name, fact `note` |
@@ -121,7 +122,6 @@ A test compares the selected with the full description: the same program has the
 | `release` | every `owner` | the platform does it; can it fail; can it reach a loan; must it be asked for |
 | `requires` | every operation | `nothing`, a condition that the compiler knows, or a text |
 | `thread` | every operation; the profile of the output can state it once for all | `any`; the thread of a named input; the thread on which the program runs |
-| `protocol` | every asynchronous result | section 7 |
 | `values` | every input for which the library takes only certain values | the list: texts, numbers, `true` or `false`. The argument is a constant of the program that is in it. |
 
 **Impossible combinations are IN10:** a function that is called later but not kept; a loan that is kept; `accepts passes` together with `fails no`. A function that changes what it has captured is refused where calls can overlap, also if it owns what it changes: section 9, "Calls that overlap".
@@ -188,7 +188,7 @@ The same holds for `T` of a library type: its argument has to be one of these, a
 
 Checked with a small library in each language and the platform's own tool: `System.Reflection`, `rustdoc` with JSON, `mojo doc` with JSON.
 
-| Question | .NET | Rust | Mojo | npm (`.d.ts`) |
+| Question | .NET | Rust | Mojo | JavaScript (`.d.ts`) |
 | --- | --- | --- | --- | --- |
 | types, generics, bounds | yes | yes | yes, partly as text | yes, also types that Tsonic does not have |
 | exact numbers | yes | yes | yes | no, `number` is `float64` |
@@ -208,7 +208,7 @@ Checked with a small library in each language and the platform's own tool: `Syst
 | .NET | Objects are handles. In a module that follows version 2 of the memory safety rules (.NET 11), `requires` is `nothing` for a function without `RequiresUnsafe`, and the rules of C# for references say where a loan goes. In every other module nothing is known from the attributes. The target states `nothing` in two cases: (1) the module belongs to the framework of the pinned version, for which the target itself states `nothing`, except for functions with a `ref`, a `Span`, a pointer or an address as a number and for the types whose purpose is unchecked memory, which it lists; (2) a C# file with `rules.json`. Every other module is described too, but each operation has a text in `requires`, such as "`Markdown.ToHtml` of Markdig 0.38: it is not known that it and the objects that it returns and keeps use memory correctly", so a call of it is acknowledged with `unsafe`. No reader can prove more: unchecked IL has no mark, and of 83 packages 3 could be verified completely. `out` is set if the call ends normally. `accepts` is `native`: a library can catch an exception. |
 | Rust | Safe functions need nothing. A loan escapes only if its lifetime also stands in the result, in another input, in the receiver or is `'static`. In the first case the origin is in the text. In the others the function is left out. |
 | Mojo | A loan goes only where its origin stands, as for Rust. Nothing says that a function is safe to call: a name with `unsafe` shows a condition, and a name without it shows nothing. So `requires` is `nothing` only with written rules, or for the functions of Mojo's own library of the pinned version that the target lists, each with the sentence of the documentation and a test at its limits. A type that cannot be moved is left out. |
-| Every target | `nothing` for an operation needs evidence: a guarantee of the platform, the library of the platform in the pinned version, or written rules. An operation without evidence is not left out for this reason alone. It has a text in `requires`, and the program acknowledges each call. The text names the operation, the library and its version, every condition that is known, and what the author of the program vouches for, including what the library keeps. It also covers later calls that the author writes on the objects that the operation returned, virtual ones included. A step that has no place in the source where it could be acknowledged is left out if it has a condition: an automatic release, a conversion, a default, a step of a protocol or of a loop, a function that supplies an interface. A native file with rules can offer it. A text never takes the place of a missing fact: where a loan goes, whether two inputs can be the same, how long something lives, calls of a function, release, thread and settling. Without these the operation is left out. `thread=any` needs evidence of its own, because an operation that uses memory correctly on one thread can still fail on two. No setting trusts a library as a whole. |
+| Every target | `nothing` for an operation needs evidence: a guarantee of the platform, the library of the platform in the pinned version, or written rules. An operation without evidence is not left out for this reason alone. It has a text in `requires`, and the program acknowledges each call. The text names the operation, the library and its version, every condition that is known, and what the author of the program vouches for, including what the library keeps. It also covers later calls that the author writes on the objects that the operation returned, virtual ones included. A step that has no place in the source where it could be acknowledged is left out if it has a condition: an automatic release, a conversion, a default, a step of a protocol or of a loop, a function that supplies an interface. A native file with rules can offer it. A text never takes the place of a missing fact: where a loan goes, whether two inputs can be the same, how long something lives, calls of a function, release and thread. Without these the operation is left out. `thread=any` needs evidence of its own, because an operation that uses memory correctly on one thread can still fail on two. No setting trusts a library as a whole. |
 | JavaScript | Objects are handles, `requires` is `nothing`, `accepts` is `native`. The profile states one thread for the program, which can be a worker. A function is called on it, but can overlap with itself. |
 
 **Differences that a target has to keep:**
@@ -239,12 +239,13 @@ Checked with a small library in each language and the platform's own tool: `Syst
 | event | a method that takes the function and returns a handle with `remove()` |
 | optional input, default value | overloads |
 | variable number of inputs | overloads up to a fixed number, and one with a list if the library has it |
-| `ref`, `in`, `out` | `mut<T>`, `T`, part of the result |
+| `ref`, `in` | `mut<T>`, `T` |
+| `out` | part of the result. If the function gives nothing else and has one `out`, this is the result. Otherwise the result is a [record](20-records-and-patterns.md) with a field for each `out` under its name, and `returned` for what the function gives itself, if it gives something. An `out` that no field can hold, or whose name is `returned` beside such a result, leaves the function out. |
 | missing value | `T \| null` |
 | `Result<T, E>`, `raises`, exception | the result `T`; the operation fails with an `Error` that has the text |
 | enum | a class with constants. Flags also have `with(other)` and `has(other)` and keep the exact width. |
 | enum with data | a union of one class for each case |
-| tuple | a small class with `first`, `second` or the names that the library gives |
+| tuple | a [record](20-records-and-patterns.md) with `first`, `second` and so on, or the names that the library gives. **Reason** for a record here and for `out`: the library has no name for this type, and `const { returned, result } = …` takes it apart, which a class of a library does not allow. |
 | delegate, closure, function pointer | a function type |
 | function type with several signatures | overloads |
 | `A & B` of object types | one class with the members of both |
@@ -252,17 +253,26 @@ Checked with a small library in each language and the platform's own tool: `Syst
 | base class | inherited members, and `asBase()` for the same handle as its base class |
 | static parameter | `N extends comptime<int64>` |
 | operator | the same operator, or a method with a name |
-| iteration | the interface that `for…of` uses. Without an index, a member with the result `Sequence<T>` or `AsyncSequence<T>`, such as `GetEnumerator()`. The link says how a step and the close are made, and a step can fail. |
-| asynchronous result | `Task<T>` with `protocol` |
+| iteration | the interface that `for…of` uses. Without an index, a member with the result `Sequence<T>` or `AsyncSequence<T>`, such as `GetEnumerator()`. The link says how it is made, how a step and how the close. Making it and a step can fail. The close runs once, when the sequence ends or is left early. If a step or the close has a condition, the member is left out. |
+| asynchronous result | `Task<T>` |
 | input with a fixed list of values, such as `"utf8" \| "hex"` | a `string`, a number or a `boolean` with the fact `values`. Such a function cannot be passed on as a value or fulfil an interface, because the list would be lost. |
 | type that has only fields, such as the options of a call | a class of the category `value` with these fields. The constructor takes the required ones. A field that can be left out is `T \| null`, and `null` means that it is not passed. If a field decides about the result, such as `withFileTypes: true`, each value of it is a class of its own, and the field is fixed there and cannot be written. |
 | value that a module exports and that can change, such as `process.exitCode` | a method that reads and one that writes the real place in the library |
-| constant without a known value, such as `os.EOL` | a method that reads it |
-| export without a name, such as the default export of an npm package | an export with the name of its declaration, or if it has none, with a name that the target makes from that of the module |
+| constant without a known value, such as `os.EOL`, and a static property of a class | a method that reads it |
+| export without a name, such as the default export of a module of JavaScript | an export with the name of its declaration, or if it has none, with a name that the target makes from that of the module |
 | `any`, `unknown`, `object` | `Unknown` |
 | text | `string`. The link says how it is converted. A loan never points into a converted text. |
 
-**`protocol`** says, for the call, for the settling and for the close: what runs, what can fail, which inputs are taken, on which thread it settles, and who owns a result that nobody received. A native result without a way to close it is accepted only where the program cannot close it. It is not built. JavaScript does not need it: every result arrives on the thread of the program, and closing a task ends the waiting and not the work of the library. The exact values are fixed with the first target whose libraries settle on other threads ([part 9](09-concurrency.md)).
+**An asynchronous result has no fact of its own.** The rules of the check are the same for each `Task`, whoever made it. What the library and the backend owe each other is the same for every operation and stands in [part 9, section 8](09-concurrency.md#8-external-operations). An operation that cannot keep it is left out.
+
+**What holds for native files on every target.** A native file is code of the platform. Its functions have the types of the platform that the target gives for the types in the declaration, and it uses nothing of the output.
+
+| | |
+| --- | --- |
+| a task and an async sequence | They have the form of the platform: a `Promise` and an async iterable on JavaScript, `Task<T>` on .NET, the pending form of the runtime on Mojo. The backend converts them at the call. The types of the declaration say everything about it, so the rules file says nothing. .NET leaves an async sequence out: closing an `IAsyncEnumerable<T>` can wait, and closing here ends at once. |
+| a task as an input | only `owned`, because it is waited for once. Another one is refused by the target. |
+| what happens when the file is loaded | nothing that can be noticed. It may prepare private data. |
+| what stays between two calls | On JavaScript and .NET it is a variable of the file. Mojo has no variables outside of functions. There the backend keeps a place for each thread and gives it to the functions that need it, before the inputs of the declaration, and the loop of the thread in the same way. The declaration does not show it. |
 
 **Several signatures of one function.** For each number of inputs and each kind of input that has a form, the reader asks the compiler of the platform which signature it takes. If it always takes the same one, that is the description, and signatures that say the same are one. An input that accepts several types is described with those types that have a form. If the answer is not the same for all values, the call is left out. An input is never made wider to get a result.
 
@@ -303,11 +313,12 @@ The facts are shortened to what is special.
     export declare function each<T extends Copyable, N extends comptime<int64>>(items: List<T>, count: mut<int64>, last: owned<T>): void;
     facts     fails no; count writes contents; items and count escape no
 
-**npm.** `markdown-it`:
+**JavaScript.** `statSync` of `"fs"`:
 
-    export declare class MarkdownIt implements ImplicitlyCopyable {
-        constructor();
-        render(text: string): string;
+    export declare function statSync(path: string): Stats;
+    export declare class Stats implements ImplicitlyCopyable {
+        private constructor();
+        size(): float64;
     }
     facts     category handle
 
@@ -531,7 +542,6 @@ Everything whose first need is JavaScript is built. The other rows are not, and 
 | closed type arguments of external functions, with the check of section 5 for `T` | JavaScript, and the operations that the compiler owns, such as those of its lists. Static arguments with .NET or Mojo. |
 | functions as inputs: `calls`, `accepts`, `reenters`. Calls from another thread are refused. | JavaScript |
 | the supplier for iteration with `for…of` | JavaScript |
-| `protocol` | .NET. Asynchronous functions for JavaScript need none. |
 | conformance through external suppliers, `provided`, with the search for a claim that exists | .NET |
 | threads with aliases | .NET |
 | `uses` of a type parameter, owners in libraries | Rust, Mojo |
@@ -541,7 +551,7 @@ Everything whose first need is JavaScript is built. The other rows are not, and 
 
 ## 12. Loading, errors, and measurements
 
-1. **Loading an npm package.** Most packages do nothing that can be noticed, and none of them says so. So what a library of the platform does while it is loaded is outside the promises of the language. In return: it is loaded before `main`, in the order of the platform; it cannot reach the program at that time, because the program has given it nothing; an error while loading ends the program before `main`; an import of types alone, and a description, load nothing; which libraries are loaded follows from the imports and not from what the output leaves out. For native files and shared libraries the strict rule stays, also for what they import.
+1. **Loading a library of the platform**, also a package that a native file imports. Most of them do nothing that can be noticed, and none says so. So what a library of the platform does while it is loaded is outside the promises of the language. In return: it is loaded before `main`, in the order of the platform; it cannot reach the program at that time, because the program has given it nothing; an error while loading ends the program before `main`; an import of types alone, and a description, load nothing; which libraries are loaded follows from the imports and not from what the output leaves out. For native files and shared libraries the strict rule stays, also for what they import.
 2. **A closed type for unknown values**, for `any` and `object`: `Unknown`, in [part 15](15-iteration-and-async.md), section 6.
 3. An error of a library becomes an `Error` with a text. A program cannot ask which kind it was.
 4. Not designed: inference of type parameters for associated types.
@@ -557,56 +567,10 @@ Size of an answer for .NET, for a program that uses files, `HttpClient` and `Sys
 
 Finding them took less than 0.1 s. The time of the check itself is not measured.
 
-Functions and methods in the types of ten npm packages whose inputs and result have a form:
+**Measured for JavaScript**, on 2026-12-24, with the types of the 57 modules of Node. Each exported function and class was built in a program once, with the smallest number of inputs:
 
-| Package | Share | Package | Share |
-| --- | --- | --- | --- |
-| semver | 100% | uuid | 62% |
-| date-fns | 98% | pino | 50% |
-| markdown-it | 89% | yaml | 33% |
-| commander | 86% | zod | 28% |
-| chokidar | 72% | express | 13% |
-
-Together 5794 of 9835. This is an upper bound: the survey looks at the types of inputs and results, but not into the fields of an object that is passed. The reasons for the others are, in this order: `any` or `unknown`, function types with overloads, intersections, computed types, objects with any keys. Libraries whose interface is made of computed types, such as zod, cannot be used directly. A native file with a small interface can use them.
-
-**Measured through the command for JavaScript**, on 2026-12-24, with 353 versions of packages that are installed under the workspace. Nothing was installed and no code of a package was run. A program was built that imports the package and calls one function whose inputs are texts, numbers or truth values:
-
-| Outcome | Versions |
-| --- | --- |
-| no types, or nothing that can be imported by the name of the package | 328 |
-| only types of Node | 3 |
-| no function: `fdir` exports a class, `typescript` 7.0.2 a version | 2 |
-| works | 11 |
-| refused with a reason | 9 |
-| internal error | 0 |
-
-Most of the 328 are parts of `npm`, which are installed without types. Of the 9, 4 have only types. The reasons of the others are a type of a package that is not installed (2), a function with several signatures as a result (2), and an input whose type is not supported yet (1).
-
-The same with every exported function and class, once each with the smallest number of inputs:
-
-| | Works | Refused with a reason | Needs an object, a function or a list |
-| --- | --- | --- | --- |
-| 22 versions of packages | 242 | 122, of them 97 because the package has only types | 1164 |
-| 57 modules of Node | 494 | 34 | 314 |
-
-"Works" means that it was built and that the link names an export. For the packages that was read in their files. For 55 functions of `dayjs` and `typescript` the files do not show it to a reader. Of the 494 for Node, 7 are in the types and not in the installed Node, for example `StatsFs` of `node:fs`.
-
-A third run imported all names of these modules and named every member of their types. All 78 descriptions were accepted.
-
-**The same with 63 well-known packages**, on 2026-12-24. They were chosen for variety: servers, user interfaces, texts, dates, validation, HTTP, command lines, files, databases, streams, logging. Each was installed with its types in an empty project, and one ordinary use, close to the first example of its documentation, was built. No code of a package was run, so "builds" says nothing about the behaviour.
-
-| Outcome | Packages |
-| --- | --- |
-| builds | 45 |
-| refused because of a limit of this design | 18 |
-| refused although the rules can express it | 0, after the reader was corrected for 12 |
-| internal error | 0 |
-
-| Limit | Packages that it hits | Which |
+| Works | Refused with a reason | Needs an object, a function or a list |
 | --- | --- | --- |
-| a class with type parameters, for types that the caller would choose | 4 | fastify, koa, axios, rxjs |
-| an object that can be called and also has members | 8 | express, unified, remark, axios, yargs, chalk, p-limit, cheerio |
-| plain data with a list, a function or other plain data in a field, as an input | 6 | react, react-dom, preact, hono, inquirer, esbuild |
-| a text with a pattern, such as `${number} days` | 1 | ms |
+| 494 | 34 | 314 |
 
-axios is hit twice. Six of the 45 use a class that is described for the types that the package names: undici, yup, papaparse, better-sqlite3, eventemitter3, socket.io. Before that, 39 built.
+"Works" means that it was built and that the link names an export. Of the 494, 7 are in the types and not in the installed Node, for example `StatsFs` of `fs`.

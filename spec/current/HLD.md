@@ -7,7 +7,23 @@ The language is described in the other chapters of this folder. The design does 
 All of the low-level design is built, except for these parts:
 
 - what a description can say only for libraries of .NET, Rust and Mojo ([part 14, section 11](lld/14-descriptions.md#11-what-is-built-and-what-a-target-needs));
-- [the answers that the next backends need](lld/00-core-and-program.md#answers-that-the-next-backends-need).
+- [what a native target gets](lld/24-native-targets.md).
+
+## First condition: native first
+
+Every target uses what is native to its platform: the types, the memory, the scheduling of tasks, the threads, the errors and the calls. Nothing stands above performance and correctness, and correct is what is right on the platform of the target. The behaviour of JavaScript matters only on the JavaScript target. No target imitates JavaScript, Node or another target, and no cost is accepted for that.
+
+For a new decision of the design this means:
+
+1. **Where the platforms differ, each target does what is native there.** The specification says then that a program must not rely on it. For example, an `await` of a task that has ended goes on at once on .NET, because .NET does so, and JavaScript keeps its own order.
+2. **One result for every target needs a reason in the language itself.** For example, a map gives its entries in the order in which they were added, because otherwise the same program would write different files on different platforms. That JavaScript does it so is no reason. The rule stands in this specification with its reason, and a new one is a change of the language.
+3. **A target has a form of its own only** where its platform cannot give what this specification fixes, or for a technical reason that the design of the target names.
+
+**The one exception** is a pattern `/…/`. It means what ECMAScript says on every target. JavaScript uses the engine of its platform. Every other target has an engine that is written for its platform. ([Regular expressions](lld/19-regular-expressions.md))
+
+## Second condition: the tools of the platform build
+
+A backend gives ordinary sources or modules of its platform. The tools of the platform build, bundle and publish them, and connect them with everything else: packages, frameworks, other languages. We do nothing for that integration. Who needs a package writes a small wrapper for it, a module with a [native file](lld/13-modules.md#4-the-file-of-a-module).
 
 ## 1. Stages
 
@@ -172,7 +188,7 @@ The plan lists every owner that ends, also one without a cleanup method, and mar
 
 Which operations can fail is a property of the operation, defined once in core. Every operation has an `Origin`: the syntax node it came from and its role, for diagnostics.
 
-Structured regions, not a graph of blocks: JavaScript and Mojo have no goto, and rules join only at Choose, Loop, Protect and Leave. One walker (`core/walk`) defines execution order. Nothing else does.
+Structured regions, not a graph of blocks. So rules join only at Choose, Loop, Protect and Leave, and a target without a jump can write every body. One walker (`core/walk`) defines execution order. Nothing else does.
 
 **Values of many elements.** `T[N]` is a value with its elements in place. `T[]` is one owner of one block. `Slice<T>` is no value but a place of many elements, lent from one of the two. `Map` and `Set` own their entries. ([Arrays](lld/17-arrays.md), [text and maps](lld/18-text-and-maps.md))
 
@@ -199,7 +215,7 @@ New steps of a place say this in core: a part, a half with its split, an entry. 
 | `string`, `Map`, `Set` | a cursor: a number that has a meaning only on this platform, with a built-in call that moves it on. A cursor in a text moves by whole characters. One in a map skips the gaps of removed entries, so a loop costs as much as there are entries and gaps. | a character as a `uint32`, or loans of the key and the value in the source itself |
 | `Sequence`, `AsyncSequence` | the step of a sequence, a new operation with three results: an item, the end, an error. After an item the sequence is open: `continue` ends the item and asks for the next one, and leaving the loop early ends the item and closes the sequence once. After the end or an error there is nothing to close. For an `AsyncSequence` the step is a suspension, and verify sees it as one. | an owned value. It can be `null`, and that is not the end. |
 
-The loan of an item ends before the loop goes on. The cursor belongs to the loop.
+The loan of an item ends before the loop goes on. The cursor belongs to the loop. A loop over what the function owns can wait inside: the loans of its source and its item are places in the frame, and are made again after a suspension ([part 9](lld/09-concurrency.md#loops-that-wait)).
 
 Core has no sugar: `for`, `while`, `??`, `&&`, compound assignment, `using`, constructors and field initialization are finished in lowering. A new language feature normally adds syntax, one typing file and one lowering file.
 
@@ -267,7 +283,7 @@ The folders have the order tree, runtime, printer, layout, selection, emit, proj
 
 It makes no ownership decision. Release, copy, move and borrow come from the program; layout decides only how they look.
 
-**Libraries.** Beside `src`, a backend has the folder `libraries`. It finds an installed library of its platform and describes it for the checker. It imports nothing from `src`, and `src` nothing from it. For JavaScript it reads the types of npm packages with the compiler of TypeScript, and does not run the package. A target contains no library. Ours, such as `node:` and `js:`, are installed like every other one, also for JavaScript ([libraries](lld/16-our-libraries.md)). The design is in `docs/design/libraries.md` in tsonic-js.
+**Libraries.** Beside `src`, a backend has the folder `libraries`. It finds an installed library of its platform and describes it for the checker. It imports nothing from `src`, and `src` nothing from it. For JavaScript it reads `.d.ts` files with the compiler of TypeScript, and runs no library. A target contains no library. Ours, such as `node:` and `js:`, are installed like every other one, also for JavaScript ([libraries](lld/16-our-libraries.md)). The design is in `docs/design/libraries.md` in tsonic-js.
 
 **What only a target knows:** which forms a name can have on its platform, where a library is, what a library says about itself, how a value looks and how a call is written. **What no target decides:** whether a program is correct, what a relative import means, which installed package a name belongs to.
 
@@ -280,7 +296,7 @@ It makes no ownership decision. Release, copy, move and borrow come from the pro
 3. No mode flags that change what a function does. Different work is a different type or function.
 4. If a type can exclude a state, no runtime check for it. An internal `throw` needs a reason that the type system cannot express.
 5. Generic code where the same algorithm serves several types (Arena, Table, drivers). Interfaces where several implementations exist (Rule, Merge). Nowhere else.
-6. Recursion over trees is allowed. Written nesting has a limit that the parser enforces; the limit is the highest value that is safe on Node and on a 1 MB native stack, and it has a test. Lists, modules, forwarding chains, instances and evaluation do not use the host stack. Long left-hand chains (`a + b + c`, `a.b.c`) are walked by one shared spine loop.
+6. Recursion over trees is allowed. Written nesting has a limit that the parser enforces; the limit is the same in every compiler, because each has to accept the same programs. It is the highest value that is safe on Node and on a 1 MB native stack, and it has a test. Lists, modules, forwarding chains, instances and evaluation do not use the host stack. Long left-hand chains (`a + b + c`, `a.b.c`) are walked by one shared spine loop.
 7. No JavaScript-only features. No `Object.freeze`, no `undefined`.
 8. Comments say why. Names are whole words.
 

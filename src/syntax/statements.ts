@@ -152,7 +152,7 @@ class Body {
         const mark = new Start(this.events.count(), start, this.scanner.end());
         const local = this.local(0);
         if (!is<Local>(local)) return false;
-        const value = new ModuleConstant(local.name, local.annotation, local.value, exported);
+        const value = new ModuleConstant(local.name, local.annotation, local.value, exported, false);
         return this.terminated(value, mark, "Local");
     }
 

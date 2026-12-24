@@ -10,6 +10,7 @@ const noInheritance = "There is no inheritance. Use an interface, or a field tha
 const noDefault = "There is no export or import without a name. Write the name in braces, as in export { name } and import { name } from.";
 const noClaim = "The type of a value is never claimed. Test it with is<T>(value) or === null, or convert a number as in int64(value).";
 const askType = "Test the type of a value with is<T>(value).";
+const onlyConstants = "An interface has only methods. In a class only a constant can be static, as in static readonly limit: uint32 = 16;";
 const inModule = "A module has only imports, functions, classes, interfaces, types and constants. Put this into a function.";
 
 // The word that begins something.
@@ -102,12 +103,13 @@ export function otherForm(scanner: Scanner, expected: Expectation, production: P
     if (expected === "Expression") return ofValue(scanner);
     if (expected === "Semicolon") return ofEnd(scanner, production);
     if (expected === "RParen") return production === "Parameters" ? ofInput(scanner) : ofOperator(scanner);
+    if (expected === "Assign" && production === "Class") return "A static readonly has its value here, as in static readonly limit: uint32 = 16;";
     if (expected === "Assign") return scanner.wordIs("in") ? "There is no for…in. Write for (const item of items)." : null;
     if (expected === "LBrace" && scanner.wordIs("extends")) {
         return production === "Interface" ? "An interface has no other one inside. A class names all its interfaces after implements." : noInheritance;
     }
     if (expected === "LParen" && production === "Parameters") {
-        if (scanner.kind().same(tokenColon)) return "An interface has only methods, and a class has no static fields. Use a method, or a constant of the module.";
+        if (scanner.kind().same(tokenColon) || scanner.kind().same(tokenAssign)) return onlyConstants;
         return ofName(scanner, production);
     }
     if (expected !== "BindingName") return null;

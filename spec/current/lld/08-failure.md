@@ -166,7 +166,7 @@ Two returns with one slot are never alive together. A `return` leaves the finali
 
 - In a constructor every return names the slot of the object under construction, also inside of a finalizer.
 - A `return` without a value names null. If the result of the body is `void` only because a finalizer replaces the others, those with a value still name their slots.
-- **For a target.** A value that waits in a result slot can be replaced, and the slot can have another type than the result of the body. So a target keeps it in storage of the type of the slot. It writes to the place that the caller has given for a result, or returns natively, only on the edge that really leaves the body, after every finalizer and cleanup on the way. Result slots can have one number in the graph of loans. That says nothing about shared storage.
+- **For a target.** A value that waits in a result slot can be replaced, and the slot can have another type than the result of the body. So a target keeps it in storage of the type of the slot. It writes to the place that the caller has given for a result, or returns natively, on the edge that really leaves the body, after every finalizer and cleanup on the way. It may write to that place earlier where neither the program nor the caller can see it: no path replaces the value afterwards, nothing on the way out reads the place, and the caller does not look at it after a failure. Result slots can have one number in the graph of loans. That says nothing about shared storage.
 - If the path ends in the value of a return, as in `return stop(x)` and `return 1 + stop(x)`, there is no `Leave`, and the return needs no slot.
 
 ## 5. Effects

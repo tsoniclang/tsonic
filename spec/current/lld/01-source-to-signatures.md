@@ -40,6 +40,7 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | base/graph | `Graph`: edges between numbered nodes, and `spread`, which marks everything that marked nodes reach. The backends use it. | what a node or a mark means |
 | base/pair-index | Exact ordered pairs. Up to 8 rows are searched from the first one. More rows have a table of buckets with collision chains, which doubles when it is full. | interpreting a key |
 | base/text-index | Spelling interning and reverse lookup | case or Unicode normalization |
+| base/scalar-rows | finding a character in a table of characters that is a text with rows of one width | what a table says |
 | base/text-order | Compare two texts by the numbers of their characters | an order for people |
 | base/order | Stable index merge, ties retain input order | moving input rows |
 | base/range | Check a slice without overflowing its end | allocation |
@@ -62,7 +63,7 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | names | texts with dense positions |
 | words | the hash of a pair of positions |
 | strings | comparison, length, slices and search in UTF-16 units |
-| unicode | the classes of characters in names, and building a text |
+| unicode | building a text |
 | wide | integers without a size limit |
 | ieee | the bits of a float |
 | input | the bytes and the size of a source that the caller supplies |
@@ -156,7 +157,7 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 | names/declaration | Declaration and scope rows, ids and declaration lists | type information |
 | names/symbol | Closed type and value targets, families and static input alternatives | candidate choice |
 | names/heads | Record declaration names, namespace heads and overload membership | comparing signature domains |
-| names/members | Fields and slots, instance and static members, operator groups, and the families of constructors, methods and static functions, also without the private ones | receiver typing |
+| names/members | Fields and slots, instance and static members, [constants of a class](13-modules.md#constants-of-a-class), operator groups, and the families of constructors, methods and static functions, also without the private ones | receiver typing |
 | names/links | Collect requests and resolve forwarding groups by component | per-use lexical shadowing |
 | names/locals | Visible heads, shadow log, scope exit, and names that are declared twice in one region | flow liveness |
 | names/captures | Ordered uses through intervening arrows and lexical receivers | deciding copy, borrow or escape |

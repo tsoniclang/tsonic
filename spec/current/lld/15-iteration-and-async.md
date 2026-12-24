@@ -29,7 +29,7 @@ State: built for JavaScript.
 - `item` is a new `const` for each round. Its value ends before the next one is asked for.
 - `break`, `return` and `throw` end the current item first and then close the sequence, once. `continue` ends the item and asks for the next one. A sequence that has ended or failed by itself is not closed again.
 - One step of a sequence has three results: an item, the end, an error. An item can be `null`, and that is not the end.
-- `await` and `yield` inside a loop over any source that is lent (`Indexed`, `Map`, `Set`, `string`) are SUSPEND03, because the loan would cross them. The message names a way without the loan: a loop with an index, or with positions for a text.
+- `await` and `yield` inside a loop over a source that is lent are allowed if this function owns the source ([part 9](09-concurrency.md#loops-that-wait), not built). Otherwise they are SUSPEND03, because the loan of a caller would cross them. The message names a way without the loan: a loop with an index, or with positions for a text.
 - `yield* other()` in a generator passes on all items of a sequence with the same item type.
 - The item can be a pattern, which begins each round ([part 20](20-records-and-patterns.md#7-destructuring)).
 - Not possible: `for…in`, a source of any other type.
@@ -64,7 +64,7 @@ For a sequence:
 
 The scope of the item is that of one round. The source, the count and the index have the scope of the loop, and so do the temporaries of a source that is lent. Those of an expression that gives a sequence end before the first round, because a sequence contains no loans.
 
-**The loan of the source** is certain until its scope ends. So the loan in a `loopSlot` is not one that is good until something breaks it: whatever would break it is wrong itself. That is LOAN02 at the change, with the source, as it is for the mutex of a guard. An `await` or a `yield` in the loop is SUSPEND03 with the source, also if the loop is left directly after it.
+**The loan of the source** is certain until its scope ends. So the loan in a `loopSlot` is not one that is good until something breaks it: whatever would break it is wrong itself. That is LOAN02 at the change, with the source, as it is for the mutex of a guard. If the source belongs to a caller, an `await` or a `yield` in the loop is SUSPEND03 with the source, also if the loop is left directly after it.
 
 **`Advance`** is the step of a sequence ([part 0](00-core-and-program.md#3-operations)). It takes the sequence. If there is an item, both are there afterwards. Its block is what happens at the end: the sequence is gone, and the block has to leave. On its error edge the sequence is gone too. So a `break` closes the sequence by the release of its slot, and after the end there is nothing left to release. If a `break` leaves the loop, a flag tells the two ways apart. It is set on the `completed` edge of the step, and cleared on `ended` and `failed`. No rule needs to know this from the type.
 
@@ -128,7 +128,7 @@ A program that waits for something begins with a `main` that gives a task:
 - **The start owns the task.** It calls `main` once on the first thread and waits until the task has ended. Nothing of the program is asked again after that. The task and what it owns are released before the program ends.
 - **An error** that `main` throws, before or after its first `await`, ends the program as one from a `main(): void` does: the same text on the error output and the same code.
 - **The end.** Every task has an owner. So after `main` has ended, with or without an error, no task of the program is left. Nothing is stopped by force. What a library keeps open itself, such as a server of Node, keeps the program alive to the same extent as after a `main(): void`.
-- **A wait that nothing can end.** A target reports it as an error if it can establish, while `main` has not ended, that there is no work to run, no result on its way and nothing registered that could bring one. An empty list of ready tasks alone does not show that. As long as something outside is registered, such as a timer or another thread, the program waits, and no target has to find out whether it will ever answer. There is no time limit. Node ends such a program with code 13. The clean-up of the program is not promised then.
+- **A wait that nothing can end.** A target reports it as an error if it can establish, while `main` has not ended, that there is no work to run, no result on its way and nothing registered that could bring one. An empty list of ready tasks alone does not show that. As long as something outside is registered, such as a timer or another thread, the program waits, and no target has to find out whether it will ever answer. There is no time limit. The clean-up of the program is not promised then.
 - The task goes on through the ordinary loop of the target (part 9). There is no second way to run it, and a target needs no mark in the program: the result type of the entry says it.
 
 | Layer | What changes |
@@ -171,7 +171,7 @@ A program that waits for something begins with a `main` that gives a task:
 - One item is asked for at a time. The next one is not prepared early.
 - Every step of the loop is a suspension with all its rules: no loan, no lock and no value that must be finished lives across it.
 - Items own what they contain. An item with a loan, or one that must be finished, is refused, also after type arguments are put in. For a plain `Sequence` of items that must be finished, the rule is: the loop has to finish each item, and leaving the loop early is refused, because the items that are left could not be finished.
-- Closing the loop ends the waiting. Whether the work of a library stops too, says its `protocol` (part 14). The `finally` blocks that closing reaches run once and cannot `await` or `yield` (CLOSE01).
+- Closing the loop ends the waiting. The work of a library can go on, and what it still gives is released ([part 9](09-concurrency.md#a-task-stays-on-its-thread)). The `finally` blocks that closing reaches run once and cannot `await` or `yield` (CLOSE01).
 - `yield*` in an async generator takes a `Sequence` or an `AsyncSequence`.
 - The states and their owners:
 

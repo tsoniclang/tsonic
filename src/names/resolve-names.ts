@@ -28,6 +28,7 @@ import { parameters, typeNames, typeParameters } from "./inputs.js";
 import type { Links } from "./links.js";
 import { LexicalNames, Region } from "./locals.js";
 import type { Declarations } from "./members.js";
+import { ClassConstants } from "./class-constants.js";
 import { BehindModule } from "./namespaces.js";
 import { ungroup, variableName, type Resolution } from "./resolution.js";
 import { modeName, takesQuotes } from "./quoted.js";
@@ -138,10 +139,32 @@ export class Resolver {
     }
 
     private member(this: mut<Resolver>, owner: DeclarationId, site: NodeId, data: Member): boolean {
-        const space = this.spaceOf(owner, data.receiver.of(site));
-        if (space === null) return true;
+        const base = data.receiver.of(site);
+        const space = this.spaceOf(owner, base);
+        if (space === null) return this.classMember(owner, site, base, data.name.of(site));
         const value = new BehindModule(this.syntax, this.links, this.declared.heads).value(site, space, data.name.of(site), this.rows, this.reports);
         if (is<CoreDeclaration>(value)) this.asks(owner, site, value);
+        return !this.reports.stopped();
+    }
+
+    // `Math` or `n.Math` before a point.
+    private classOf(owner: DeclarationId, node: NodeId): ClassValue | null {
+        const data = this.syntax.production(node);
+        const space = is<Member>(data) ? this.spaceOf(owner, data.receiver.of(node)) : null;
+        const value = is<Member>(data) && space !== null
+            ? new BehindModule(this.syntax, this.links, this.declared.heads).passed(space, spelling(this.syntax, data.name.of(node)))
+            : variableName(this.syntax, node) ? this.value(owner, node) : null;
+        return is<ClassValue>(value) ? value : null;
+    }
+
+    // `Math.PI` is one name. Every other member of a class waits for the types.
+    private classMember(this: mut<Resolver>, owner: DeclarationId, site: NodeId, base: NodeId, name: NodeId): boolean {
+        const head = this.classOf(owner, base);
+        if (head === null) return true;
+        const constants = new ClassConstants(this.syntax, this.links, this.declared);
+        const value = constants.named(head.owner, spelling(this.syntax, name));
+        if (value === null) return true;
+        this.rows.behind(site, constants.accessible(owner, value, name, this.reports) ? value : null);
         return !this.reports.stopped();
     }
 
@@ -152,7 +175,8 @@ export class Resolver {
         if (binder !== null && boundCount(syntax, binder) !== 1) return;
         const written = pointed(syntax.spelling(site, data));
         if (written !== null) {
-            const constant = new BehindModule(this.syntax, this.links, this.declared.heads).constant(site, written);
+            const constant = new BehindModule(this.syntax, this.links, this.declared.heads).constant(site, written)
+                ?? new ClassConstants(this.syntax, this.links, this.declared).written(site, written);
             if (constant !== null) this.rows.inputs.add(site, constant, binder);
             return;
         }
@@ -227,9 +251,16 @@ export class Resolver {
         const written = pointed(label);
         let target: TypeTarget | null = null;
         if (written !== null) {
-            const found = new BehindModule(this.syntax, this.links, this.declared.heads).type(site, written, this.reports);
-            if (found === null) return !this.reports.stopped();
-            target = found.type;
+            const constants = new ClassConstants(this.syntax, this.links, this.declared);
+            const constant = constants.written(site, written);
+            if (constant !== null) {
+                if (!constants.accessible(owner, constant, site, this.reports)) return !this.reports.stopped();
+            } else if (constants.missing(site, written, this.reports)) return !this.reports.stopped();
+            else {
+                const found = new BehindModule(this.syntax, this.links, this.declared.heads).type(site, written, this.reports);
+                if (found === null) return !this.reports.stopped();
+                target = found.type;
+            }
         } else target = this.typeMeaning(owner, site);
         if (target === null && this.links.broken(name, false)) return true;
         if (target === null) target = ambientType(this.syntax, this.links, this.declared.heads, site);

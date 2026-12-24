@@ -1,7 +1,7 @@
 import { Id } from "../base/id.js";
 import { Constants, Remains } from "./constants.js";
 import { Bodies } from "./bodies.js";
-import { type InstanceId } from "../core/key.js";
+import type { InstanceId, ModuleConstantKey } from "../core/key.js";
 import type { IdList } from "../base/id-list.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type Declaration, type DeclarationId, spelling } from "../names/declaration.js";
@@ -132,8 +132,8 @@ function name(bindings: Bindings, id: DeclarationId, rows: mut<ProgramRows>): vo
     rows.addName(id, spelling(syntax, bindings.nameNode(id)));
 }
 
-// The name of everything that a closed type names, also if nothing has a value of that type, as with the types of a file for
-// all targets that is not in force.
+// The name of each class with a constant and of everything that a closed type names, also if nothing has a value of that
+// type, as with the types of a file for all targets that is not in force.
 function names(bindings: Bindings, types: Types, rows: mut<ProgramRows>): void {
     for (let position: uint32 = 0; position < types.count(); position += 1) {
         const row = types.at(new Id<TypeRow>(position));
@@ -142,6 +142,10 @@ function names(bindings: Bindings, types: Types, rows: mut<ProgramRows>): void {
         if (is<ClassType>(shape)) name(bindings, shape.declaration, rows);
         if (is<InterfaceType>(shape)) name(bindings, shape.declaration, rows);
         if (is<ConstructorType>(shape)) name(bindings, shape.declaration, rows);
+    }
+    for (let position: uint32 = 0; position < rows.moduleConstants.count(); position += 1) {
+        const owner = rows.moduleConstants.at(new Id<ModuleConstantKey>(position)).owner;
+        if (owner !== null) name(bindings, owner, rows);
     }
 }
 

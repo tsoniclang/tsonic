@@ -91,13 +91,24 @@ export class InterfaceLayout implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly name: string;
     readonly external: string | null;
+    // One for each position of a `Delivery`.
+    readonly requirements: Run<Requirement>;
 
-    constructor(origin: Origin, type: TypeId, name: string, external: string | null) {
+    constructor(origin: Origin, type: TypeId, name: string, external: string | null, requirements: Run<Requirement>) {
         this.origin = origin;
         this.type = type;
         this.name = name;
         this.external = external;
+        this.requirements = requirements;
     }
+}
+
+// A function that an interface asks for.
+export class Requirement implements ImplicitlyCopyable {
+    // The id that a target gave to it, or null.
+    readonly external: string | null;
+
+    constructor(external: string | null) { this.external = external; }
 }
 
 export class FieldPart implements ImplicitlyCopyable {

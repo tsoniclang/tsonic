@@ -152,6 +152,34 @@ A named local is not a temporary, also if it is lent through one: `use(k, await 
     return use((): int32 => 1, await pause());                                             // accepted
     return use((): int32 => z, await pause());                                             // SUSPEND03 at the await, the arrow borrows z
 
+### Loops that wait
+
+State: not built.
+
+    async function all(paths: owned<string[]>): Task<uint32> {
+        let sum: uint32 = 0;
+        for (const path of paths) {
+            const count = await size(path);
+            sum += count;
+        }
+        return sum;
+    }
+
+A third exception is the loan of a loop. A loop over an array, a list, a text, a map or a set can contain an `await` or a `yield` if the function owns the source: a local, an owned input, an owned receiver, a part of one of these, or a temporary such as the result of a call. The loan of the source and what it gives in a round, the item, `key` and `value`, stay. So do names that are parts of an item, as in `const name = path.name;`.
+
+**Reason.** The rule of this section is about the frame of the caller. The source is in the frame of this function, which stays as it is while the function waits. Nobody can change or move it: that would need a loan for change, which is LOAN02 at the change, also through an arrow. So a refusal would protect nothing, and the only way around it, a loop with an index, reads the same list.
+
+The loan stays if all of this holds:
+
+- it is for reading, and exactly one operation fills its slot, a `Borrow`;
+- its place begins at an owned slot of this body, or at the slot of a loan that stays by this rule;
+- on the way there is no other loan, no `Shared`, `Weak` or `Mutex`, and every index is a constant or the index or cursor of a loop;
+- its slot is the `loopSlot` of the source, or its place goes through one.
+
+What follows is SUSPEND03 as before: a source that was lent to the function, also a slice, `this` without `owned`, and a capture; the item that `at` of an `Indexed<T>` gives, if it is used after the `await`; and a named loan outside of a loop, such as `const first = paths[0];`. The text of the finding says to take the source as `owned<T>`.
+
+In `Facts.live` such a loan is not a value but its place, and the slots in that place, as for the temporary. A target makes the loan again from it after the suspension, before its first use. A release is a use: if closing the task or an error leaves the loop while it waits, and a release on this way reads the loan, the loan is made again before that release. The source is released after everything that was made in the round. JavaScript needs nothing. In .NET a `ref` cannot be in a frame, and the place is enough to make it again.
+
 A guard holds a loan of its mutex and has a release, so it needs no rule of its own. A dead loan is no finding. A new value of a local is not broken. If several operations have broken a loan, the first one gives the code.
 
 **Values** (`verify/suspension`). The walk has one fact for each slot: the chain of suspensions since its value was stored. A suspension adds itself to the chain of each slot that holds something. A store of the whole slot removes it, and a join has the suspensions of both paths. Equal chains are one row, sorted by suspension. A use follows the chain, writes the pair of suspension and slot into `Facts.live`, and stops at a row that it has seen for this slot. So a use costs only what is new for it. A suspension looks at the slots that hold something. It gets them from the log of `flow/facts`, and each one is charged. A slot without a name, and an owner with a release, live across a suspension as soon as they are there. That includes a result or an error that waits for a finalizer.
@@ -173,7 +201,7 @@ The walk runs only for a body with a suspension, after the other two, and only i
 
 **Types.** `signatures/threads` answers for a type and collects the methods that it relies on. A function type, an interface, a loan and a guard have no capability by themselves.
 
-**No loan of the caller crosses a suspension**, also in an owned input, a capture, an interface value or a value that only a release uses, and also if the `await` has its result already. This is a rule about the frame of the caller and does not follow from threads: while a task waits, other code on the same thread runs and could change or end what the loan refers to. A value that ends before the first suspension is not concerned. The only exception is the temporary of section 5. For what an owned input hides, see section 9.
+**No loan of the caller crosses a suspension**, also in an owned input, a capture, an interface value or a value that only a release uses, and also if the `await` has its result already. This is a rule about the frame of the caller and does not follow from threads: while a task waits, other code on the same thread runs and could change or end what the loan refers to. A value that ends before the first suspension is not concerned. The only exceptions are the temporary and the loop of section 5, which are in the frame of this function. For what an owned input hides, see section 9.
 
 **Bodies.** A body is tied to its thread if it, or anything it calls, does one of these:
 
@@ -239,17 +267,18 @@ To do work on another thread, a program sends the inputs and starts the task the
 
 - A dispatcher that does not guarantee the owner thread is not enough. On .NET this excludes a `SynchronizationContext` of which nothing more is known: its `Post` may use a thread of the pool.
 - Entries go on in the order in which they arrive. A task that ends resumes the one that awaits it on the same thread and needs no entry from outside.
+- **An `await` of a task that has ended** goes on at once where the platform does so, as on .NET. On JavaScript it goes on in the order of that platform. Whether other tasks run in between depends on the target, and a program must not rely on it.
 - If something that a task waits for ends on another thread, that thread puts one entry into the queue and then wakes the loop if it sleeps. Whoever adds the entry is the one who wakes. The test for an empty queue and the start of the sleep are one step for the queue, so no entry is missed.
-- **What the entry carries** can be given to another thread: the native result or error in a form for which the library says so. If there is no such form, the operation is completed on the owner thread itself. A value of the language that is not `Sendable`, such as `Stats`, is made from the entry on the owner thread, and is used and released only there. The contract of the operation says in its `protocol` which of the two it is.
+- **What the entry carries** can be given to another thread: the native result or error in a form for which the library says so. If there is no such form, the operation is completed on the owner thread itself. A value of the language that is not `Sendable`, such as `Stats`, is made from the entry on the owner thread, and is used and released only there. The backend knows which of the two it is from the type and its link, and leaves the operation out if neither is possible.
 
 **Closing, and what arrives late.** Closing runs on the owner thread. An operation outside that has not ended yet has a record with two owners, the task and the library. Its state changes once, from waiting to either *arrived* or *closed*, and this change decides the race:
 
 | First | Then |
 | --- | --- |
 | the result arrives | The task owns it. If the task is closed before it goes on, closing releases the result on the owner thread. |
-| the task is closed | The task goes on with its closing and does not wait. A result that arrives later finds the record closed. The body of the program never sees it. It is released on the owner thread by the loop, or by the library on its own thread if the `protocol` says that this is allowed. |
+| the task is closed | The task goes on with its closing and does not wait. A result that arrives later finds the record closed. The body of the program never sees it. It is released on the owner thread by the loop, or by the library on its own thread if the type can change its thread. |
 
-**The end of a loop.** After the last task of the thread has ended or was closed, the loop takes no new entries for the program. What is in the queue then has a closed record and is released. A late result for which no loop is left is released by the library as its `protocol` says. An operation whose result can only be released on the owner thread keeps the loop until it has arrived. For the first thread the rules of [part 15](15-iteration-and-async.md#a-main-that-waits) hold as well.
+**The end of a loop.** After the last task of the thread has ended or was closed, the loop takes no new entries for the program. What is in the queue then has a closed record and is released. A late result for which no loop is left is released by the library on its own thread, if the type can change its thread. An operation whose result can only be released on the owner thread keeps the loop until it has arrived. For the first thread the rules of [part 15](15-iteration-and-async.md#a-main-that-waits) hold as well.
 
 **Without a loop.**
 
@@ -323,6 +352,13 @@ UNSAFE03 uses the values that typing knows. If the value is only known in an ins
 
 **Facts at the two ends.** The change of a `mut` input is applied when the call is finished. From the facts after the arguments, the column for an error is applied and goes to `routeError` if the operation may fail. Then the facts are put back and the column for success is applied. A call of an external operation that cannot fail is no edge of failure.
 
+**An operation that ends later.** Its result is a `Task<T>`, an `AsyncSequence<T>`, or contains one. No fact says so, because no rule of the check depends on it. Two duties hold for every such operation of a library and of a native file, on every target:
+
+- It gives a result or an error once. An error at the call itself is an error of the call, and one that comes later is an error of the task.
+- It keeps no loan of an input after the call. What it needs later is an `owned` input or a copy. Nobody can check this in a native file, so it is a duty of its author. If a type of the platform shows such a loan, the reader leaves the operation out.
+
+What the backend guarantees in return, also for a close and for a result that arrives late, stands in [section 6](#a-task-stays-on-its-thread). Closing never waits for the operation and does not have to stop it. A program that has to know that it has ended waits for the task.
+
 **In the program.** A template is read with its own demand, so its external operations have ids of their own. When an instance is formed, each one is looked up in the demand of the closed program. `ProgramRows.externals` has one row for each application of an operation that is used, in the order of first use: module, name, signature, contract. An external operation as a value is a `CallableConstant` with this id. Evaluation stops at a call of it, of `lock`, and of a function that is not ordinary (CONST03, exists).
 
 ## 9. Retention
@@ -370,6 +406,7 @@ Differences from 0.2.0:
 - `test/evaluate`: every kind of body with a suspension stops the evaluation with its trail.
 - Random bodies with suspensions, compared with 0.2.0. A second implementation by enumeration of paths gives `live`, CLOSE01 and the releases of `closed`.
 - The interpreter does not run tasks. The backend runs the emitted programs: completion, error, closing before the first advance, closing at each suspension, an error while closing, and a lock that is taken twice.
+- Loops that wait: each kind of source and each owner; a source that is moved or gets another value in the loop, directly and through an arrow; an owned list on which another view exists; a loop in a loop, with the cursor of the outer one as the index; closing at the `await` and an error there, with a release that reads the item. The release runs once, after what the round made, and before that of the source.
 - 1,000 suspensions with 1,000 locals, of which few are used later, with the work that is charged.
 
 Methods and arrows with `async`, generators and `for … of` follow the same rules for suspensions, threads and lifetimes. [Part 15](15-iteration-and-async.md) has what is special about them.
