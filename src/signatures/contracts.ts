@@ -107,6 +107,12 @@ function writtenAsType(bindings: Bindings, bound: NodeId): boolean {
     return source !== null && is<TypeAlias>(syntax.production(typeSource(source).site));
 }
 
+function headerOf(formation: SignatureFormation, declaration: NodeId): TypeId {
+    const contract = formation.annotations.get(declaration);
+    if (contract === null) throw new Error("Missing interface header");
+    return contract;
+}
+
 // Adds the fields of a record type. False if one of them is there with another type.
 function join(types: Types, record: TypeId, fields: mut<RecordFields>): boolean {
     let same = true;
@@ -193,7 +199,9 @@ export class Contracts {
         const self = selfOf(bindings, types, formation, receiver);
         const argumentsList = formation.constraintArguments(bindings, types, claim, self, reports);
         if (argumentsList === null) return !reports.stopped();
-        return this.add(syntax, types, formation, written, typeSource(role).site, argumentsList, reports);
+        const match = new Implementation(headerOf(formation, typeSource(role).site), receiver);
+        const environment = formation.substitutions.implementation(types, match, argumentsList, reports, site);
+        return environment === null ? !reports.stopped() : this.add(syntax, written, environment, reports);
     }
 
     // The claim of a bound that is an interface only after its aliases and its equal members are gone.
@@ -203,24 +211,19 @@ export class Contracts {
         if (type === null || !types.kind(type).same(kindInterface)) return true;
         let argumentsList = new IdList<TypeRow>();
         for (let slot: uint32 = 0; slot < types.argumentCount(type); slot += 1) argumentsList.append(types.argument(type, slot));
-        const declaration = bindings.definition(types.nominalOwner(type));
-        return this.add(bindings.syntax(), types, formation, written, declaration, argumentsList, reports);
+        const match = new Implementation(headerOf(formation, bindings.definition(types.nominalOwner(type))), written.receiver);
+        const syntax = bindings.syntax();
+        const environment = formation.substitutions.implementation(types, match, argumentsList, reports, syntax.span(written.site));
+        return environment === null ? !reports.stopped() : this.add(syntax, written, environment, reports);
     }
 
-    private add(this: mut<Contracts>, syntax: Syntax, types: mut<Types>, formation: mut<SignatureFormation>,
-        written: WrittenClaim, declaration: NodeId, argumentsList: TypeList, reports: mut<Reports>): boolean {
+    private add(this: mut<Contracts>, syntax: Syntax, written: WrittenClaim, environment: Environment, reports: mut<Reports>): boolean {
         const receiver = written.receiver;
         const claim = written.site;
         const head = headOf(syntax, claim);
-        const site = syntax.span(claim);
-        const contract = formation.annotations.get(declaration);
-        if (contract === null) throw new Error("Missing interface header");
-        const match = new Implementation(contract, receiver);
-        const environment = formation.substitutions.implementation(types, match, argumentsList, reports, site);
-        if (environment === null) return !reports.stopped();
         const duplicate = this.instances.insert(receiver.position, environment.scope, claim.position);
         if (duplicate !== null) return reports.report(Finding.plain(issueBIND01,
-            site, syntax.span(new Id<Node>(duplicate))));
+            syntax.span(claim), syntax.span(new Id<Node>(duplicate))));
         const position = rowCount(this.claims);
         if (this.heads.insert(head.position, 0, position) !== null) throw new Error("Duplicate contract head");
         appendRow(this.claims, new Contract(claim, head, receiver, environment));
