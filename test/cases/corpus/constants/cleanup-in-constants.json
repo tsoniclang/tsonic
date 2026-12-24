@@ -348,6 +348,71 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "the cleanup method of a class that nothing uses is checked",
+      "cases": [
+        {
+          "name": "a-class",
+          "source": [
+            "class A { constructor() {} @drop end(this: mut<A>): void { throw new Error(\"x\"); } }",
+            "export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ throw new Error(\"x\"); }", "start": 57, "end": 82, "related": [{ "at": "@drop end(this: mut<A>): void { throw ne…", "start": 27, "end": 82 }] }
+          ]
+        },
+        {
+          "name": "a-generic-class",
+          "source": [
+            "class A<T> { constructor() {} @drop end(this: mut<A<T>>): void { throw new Error(\"x\"); } }",
+            "export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ throw new Error(\"x\"); }", "start": 63, "end": 88, "related": [{ "at": "@drop end(this: mut<A<T>>): void { throw…", "start": 30, "end": 88 }] }
+          ]
+        },
+        {
+          "name": "a-class-with-a-constant-zero",
+          "source": [
+            "function made(): int32 { return 0; }",
+            "const k = made();",
+            "class A { v: int32; constructor() { this.v = 1; } @drop end(this: mut<A>): void { this.v = this.v / k; } }",
+            "export function run(): int32 { return k; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ this.v = this.v / k; }", "start": 135, "end": 159, "related": [{ "at": "@drop end(this: mut<A>): void { this.v =…", "start": 105, "end": 159 }] }
+          ]
+        },
+        {
+          "name": "a-generic-class-with-a-constant-zero",
+          "source": [
+            "function made(): int32 { return 0; }",
+            "const k = made();",
+            "class A<T> { v: int32; constructor() { this.v = 1; } @drop end(this: mut<A<T>>): void { this.v = this.v / k; } }",
+            "export function run(): int32 { return k; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ this.v = this.v / k; }", "start": 141, "end": 165, "related": [{ "at": "@drop end(this: mut<A<T>>): void { this.…", "start": 108, "end": 165 }] }
+          ]
+        },
+        {
+          "name": "a-class-with-another-constant",
+          "source": [
+            "function made(): int32 { return 2; }",
+            "const k = made();",
+            "class A { v: int32; constructor() { this.v = 1; } @drop end(this: mut<A>): void { this.v = this.v / k; } }",
+            "export function run(): int32 { return k; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        }
+      ]
     }
   ]
 }
