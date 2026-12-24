@@ -493,10 +493,10 @@ A `Borrow` for change into a temporary **waits**, until an operation takes the l
     set(x, x);               // ACCESS03 at the last `x`, if the second input is a loan
 
 - The loan **begins** at the operation that takes the temporary, such as a `Call`, or that writes through it. The beginning is a change of the place through the path of the loan. It breaks every other loan of it, with the exceptions that every access has for the loans that it goes through.
-- An operation checks all loans that it takes together. They begin in the order of the inputs, and after each one the others must still be usable. So two inputs for overlapping places are refused, in both orders, and a loan inside of an arrow or an object is found as well. The finding is ACCESS03 at the other input, with the place of the loan that has begun as the related site, or LOAN02 if the other input goes through a loan with a name.
-- What the beginning breaks counts as broken by the `Borrow`. So a later use of an older loan has the same finding as if the loan had begun there.
+- An operation checks all loans that it takes together. They begin in the order of the inputs, and after each one the others must still be usable. So two inputs for overlapping places are refused, in both orders, and a loan inside of an arrow or an object is found as well. The finding is ACCESS03 at the later one of the two, with the earlier one as the related site, or LOAN02 if the refused input goes through a loan with a name.
+- A loan that was made before the `Borrow` counts as broken by it, so a later use has the same finding as if the loan had begun there. One that was made after it counts as broken by the operation.
 - If a later input fails, the loan ends without having begun.
-- A loan that is stored, captured, given back, moved on or chosen has been taken, and does not go on waiting. A loan that comes from something else than a `Borrow`, such as the result of a call, does not wait either: a target has it as a value and cannot make it later.
+- A loan that is stored, captured, given back, moved on or chosen has been taken, and does not go on waiting. A loan that comes from something else than a `Borrow`, such as the result of a call, does not wait either, and a temporary that several operations fill does not wait: a target has it as a value and cannot make it later.
 - A suspension breaks a waiting loan like every other one ([part 9](09-concurrency.md#5-what-lives-across-a-suspension)).
 
 ### Uses
