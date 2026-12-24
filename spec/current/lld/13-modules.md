@@ -159,7 +159,7 @@ There is no fifth case, and no list of replacements in a configuration file.
 
 | Rule | |
 | --- | --- |
-| N1 | A path starts with `./` or `../`. `./a/b.ts`, `./a/b.js` and `./a/b` mean the same module, the file `b.ts` in `a`. An ending `.ts` or `.js` is taken off, and anything else belongs to the name. A path to a folder is LINK01; no `index.ts` is looked for. If there is one, the command says to write its path. The output always has the form that its platform needs. `.ts` is the form in our own code. |
+| N1 | A path starts with `./` or `../`. `./a/b.ts`, `./a/b.js` and `./a/b` mean the same module, the file `b.ts` in `a`. An ending `.ts` or `.js` is taken off, and anything else belongs to the name. A path to a folder is LINK01; no `index.ts` is looked for. If there is one, the command says to write its path. The output always has the form that its platform needs. Our own code writes `.js`. |
 | N2 | A path stays inside its package. |
 | N3 | The language has no module and is never imported. Its names are always there (section 6). |
 | N4 | Every other text is a library name, also `a/b` without `./`. It can have any form on every target, for example `x/y`, `@x/y` or `x:y`, because an installed library can have a name of any form (section 6). What no library has is passed on unchanged. A target accepts every form that is natural on its platform and decides alone what it means: `"fs"` and `"@scope/name/part"` on JavaScript, `"System.IO"` on .NET, `"std.os.path"` on Mojo, `"std::fs"` on Rust. No form is prescribed or forbidden by the compiler. |
