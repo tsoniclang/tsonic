@@ -146,9 +146,47 @@ const post = move((): void => { send(move(letter)); });
              ^ ARROW02 The captured value cannot be used with this closure lifetime or access.
 ```
 
+## Storing a function
+
+A method can store a function that it is given. The function then lives as long as the object, so it cannot hold a borrow. The caller gives one that owns what it needs, or that needs nothing. The same is true of a value with an interface as its type.
+
+```ts run example() = 5
+class Events {
+    private all: (() => int32)[];
+    constructor() { this.all = []; }
+    on(this: mut<this>, listener: owned<() => int32>): void { this.all.add(move(listener)); }
+    first(): int32 { return this.all[0](); }
+}
+
+export function example(): int32 {
+    const amount: int32 = 5;
+    let events = new Events();
+    events.on(move((): int32 => amount));    // the function has its own copy of `amount`
+    return events.first();
+}
+```
+
+```ts fails ORIGIN02
+class Events {
+    private all: (() => int32)[];
+    constructor() { this.all = []; }
+    on(this: mut<this>, listener: owned<() => int32>): void { this.all.add(move(listener)); }
+}
+
+// ---
+export function example(amount: int32): void {
+    let events = new Events();
+    events.on(() => amount);
+}
+```
+
+```errors
+events.on(() => amount);
+          ^ ORIGIN02 This value may outlive its backing storage or violate the declared origin.
+```
+
 ## Restrictions
 
-- A method cannot store a function that it is given, because the function can hold a borrow. The compiler reports `ORIGIN02`. A class that stores listeners has the class of a listener as a type parameter instead: `class Emitter<L extends Listener & Copyable>`. The same is true of a value with an interface as its type.
 - There are no closures that can be called only once.
 - `===` does not compare functions.
 - A value that [must be finished](finish.md) cannot be held by a closure, because the closure could be dropped.

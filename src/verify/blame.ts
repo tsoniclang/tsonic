@@ -165,6 +165,22 @@ export class Blame {
         return false;
     }
 
+    // Two loans go into one operation. `first` has made the one that has just begun. The one in the cell was made after it, but
+    // it can depend on one that was there before.
+    clash(this: mut<Blame>, ledger: mut<Ledger>, held: Lending, cell: RegionId, first: OperationId, now: OperationId): boolean {
+        const before = first.position === 0 ? null : new Id<OperationRow>(first.position - 1);
+        const window = new Window(before, new Id<OperationRow>(now.position + 1));
+        const cause = this.search.cause(ledger, held, this.endings, cell, window);
+        if (cause === null) return true;
+        const root = ledger.rootOf(cause);
+        const related = spanOf(ledger, first);
+        const maker = ledger.makers.maker(cause, now) ?? ledger.makers.maker(cell, now);
+        const site = maker === null ? filledAt(ledger, ledger.rootOf(cell), related) : ledger.evidence.filled(ledger.body.rows.operations.at(maker).origin);
+        if (named(ledger, root)) this.add(Misuse.plain(issueLOAN02, site, declared(ledger, root, site)));
+        else this.add(Misuse.plain(issueACCESS03, site, related));
+        return false;
+    }
+
     // The end of a pin. If a loan on the way was broken too, the operation that uses the place reports that one.
     unpin(this: mut<Blame>, ledger: mut<Ledger>, held: Lending, pin: SlotId, operation: OperationId): void {
         const cells = ledger.storage.ofSlot(pin);

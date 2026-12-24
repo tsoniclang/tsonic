@@ -71,6 +71,8 @@ export class Ledger {
     // One for each slot whose loan is certain: a guard, or the source of a loop. The guards, and the certain loans that the
     // current operation does not allow.
     private guards: Uint32Vector;
+    // The operation that has made the loan that begins now.
+    private begun: uint32 | null;
     private holders: IdList<Slot>;
     unlocked: IdList<Slot>;
     // The slots that can hold a loan.
@@ -103,6 +105,7 @@ export class Ledger {
         this.lenders = new IdList<Slot>();
         this.now = 0;
         this.work = 0;
+        this.begun = null;
         for (let position: uint32 = 0; position < body.rows.slots.count(); position += 1) {
             const slot: Slot = body.rows.slots.at(new Id<Slot>(position));
             const bare = this.storage.bare(new Id<Slot>(position));
@@ -121,6 +124,8 @@ export class Ledger {
         this.work = 0;
         this.unlocked.clear();
     }
+
+    waits(slot: SlotId): boolean { return this.suppliers.waits(slot); }
 
     supportOf(this: mut<Ledger>, held: Lending, cell: RegionId): SupportId { return supportIn(this.storage, this.supports, held, cell); }
 
@@ -373,6 +378,7 @@ export class Ledger {
     }
 
     private test(this: mut<Ledger>, held: mut<Lending>, cell: RegionId, at: Reached, touch: Touch): void {
+        if (!touch.changes && this.waits(this.rootOf(cell))) return;
         const support = held.get(cell);
         if (support === null || this.supports.at(support).broken()) return;
         const count = this.supports.entryCount(support);
@@ -387,11 +393,37 @@ export class Ledger {
                 this.unlocked.append(root);
                 return;
             }
-            held.set(cell, this.supports.brokenBy(support, new Id<OperationRow>(this.now)));
-            this.makers.broken(cell, this.now, entry.region);
+            const by = this.breaker(root);
+            held.set(cell, this.supports.brokenBy(support, new Id<OperationRow>(by)));
+            this.makers.broken(cell, by, entry.region);
             this.list(cell);
             return;
         }
+    }
+
+    // A loan that begins breaks the others as if it had not waited. One that was made after it is broken now.
+    private breaker(slot: SlotId): uint32 {
+        const begun = this.begun;
+        if (begun === null) return this.now;
+        const filled = this.scopes.filler(slot);
+        return filled !== null && filled.position > begun ? this.now : begun;
+    }
+
+    // The loan in the slot has waited since `by`. From now on what it refers to can change, and the loans on the way with it.
+    start(this: mut<Ledger>, held: mut<Lending>, slot: SlotId, by: OperationId): void {
+        const reach = this.behind(held, slot);
+        const start = this.storage.slot(slot);
+        const own = this.storage.cell(start);
+        this.begun = by.position;
+        for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
+            const end = rowAt(reach.ends, position);
+            for (let step: uint32 = 0; step < this.supports.cells.count(end.way.through); step += 1) {
+                const cell = this.supports.cells.at(end.way.through, step);
+                if (!cell.same(own)) this.strike(held, new Reached(cell, end.way), new Touch(true, false, false));
+            }
+            this.strike(held, end, new Touch(true, true, false));
+        }
+        this.begun = null;
     }
 
     // Whether the loan does not allow this. A change inside of a place does not touch who holds it or only looks for it, but

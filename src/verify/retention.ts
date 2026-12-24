@@ -3,13 +3,13 @@ import { PairIndex } from "../base/pair-index.js";
 import type { Body } from "../core/body.js";
 import type { ClosureBuild } from "../core/build.js";
 import { bodyOfTarget, BuiltInTarget, type Call, SlotTarget, type Target, ValueTarget } from "../core/call.js";
-import { type BodyId, type ExternalId, ExternalKey, InstanceKey } from "../core/key.js";
+import { type BodyId, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
 import type { OperationId } from "../core/operation.js";
 import type { Taken } from "../core/place.js";
 import { CaptureSlot, InputSlot, Slot, type SlotId } from "../core/slot.js";
 import { issueORIGIN02 } from "../diagnostics/codes.js";
 import type { RegionId } from "../flow/regions.js";
-import { type borrow, Error, is, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";
 import type { TypeId } from "../types/type-rows.js";
@@ -106,6 +106,15 @@ function keep(handover: mut<Handover>, ledger: Ledger, region: RegionId, callee:
     if (callee === null) handover.demands.mark(own);
     else handover.demands.pass(callee, own);
     return true;
+}
+
+// The loan goes to a place behind an input. False if the caller cannot promise that it brings none: this body has made it, or
+// the declaration of the input shows it.
+export function stored(handover: mut<Handover>, ledger: Ledger, region: RegionId): boolean {
+    const input = source(ledger, region);
+    if (input === null) return false;
+    const type: TypeId = ledger.body.rows.slots.at(ledger.rootOf(region)).type;
+    return handover.keepsInput(ledger.evidence, input, type);
 }
 
 // The value goes to a place that outlives the call.
@@ -207,18 +216,39 @@ export function passed(handover: mut<Handover>, ledger: mut<Ledger>, held: Lendi
     }
 }
 
-// A caller of the value cannot know that the function keeps something.
-export function convert(demands: mut<Demands>, evidence: Evidence, body: BodyId | ExternalId, type: TypeId, site: Span): void {
-    for (let position: uint32 = 0; position < evidence.inputCount(type); position += 1) {
-        const input = evidence.input(type, position);
+// What somebody knows about a function that they call as a value or through an interface.
+export class Seen implements ImplicitlyCopyable {
+    readonly signature: TypeId;
+    // The type of the value, and the function of the interface.
+    readonly callee: TypeId;
+    readonly slot: SlotTarget | null;
+
+    constructor(signature: TypeId, callee: TypeId, slot: SlotTarget | null) {
+        this.signature = signature;
+        this.callee = callee;
+        this.slot = slot;
+    }
+}
+
+// A caller of the value cannot know that the function keeps something. A receiver is the first input of the body.
+export function convert(demands: mut<Demands>, evidence: Evidence, body: BodyId | ExternalId, seen: Seen, site: Span): void {
+    const first: uint32 = seen.slot === null ? 0 : 1;
+    for (let position: uint32 = 0; position < evidence.inputCount(seen.signature); position += 1) {
+        const input = evidence.input(seen.signature, position);
         if (evidence.loanCount(input.type) === 0 || evidence.openLoans(input.type)) continue;
-        if (input.access.owned() && !covered(evidence, null, type, position, input.type)) continue;
+        if (input.access.owned() && !covered(evidence, seen.slot, seen.callee, first + position, input.type)) continue;
         const misuse = Misuse.plain(issueORIGIN02, site, evidence.parameter(body, position));
         if (!is<Id<ExternalKey>>(body)) {
-            const node = demands.node(ownerOf(body), position, partKept);
+            const node = demands.node(ownerOf(body), first + position, partKept);
             demands.refuse(node, misuse, null);
-        } else if (evidence.keeps(body, position)) demands.refuse(null, misuse, null);
+        } else if (evidence.keeps(body, first + position)) demands.refuse(null, misuse, null);
     }
+}
+
+// The class shows itself through an interface. Whoever calls the function there gives only a loan of the object.
+export function received(demands: mut<Demands>, evidence: Evidence, body: InstanceId, site: Span): void {
+    const node = demands.node(ownerOf(body), 0, partKept);
+    demands.refuse(node, Misuse.plain(issueORIGIN02, site, evidence.named(body)), null);
 }
 
 // The closure gets its captures when it is made.
@@ -232,5 +262,5 @@ export function enclosed(handover: mut<Handover>, ledger: mut<Ledger>, held: Len
     }
     if (!handover.first(operation)) return;
     const type = ledger.body.rows.slots.at(row.result).type;
-    convert(handover.demands, ledger.evidence, row.body, type, spanOf(ledger, operation));
+    convert(handover.demands, ledger.evidence, row.body, new Seen(type, type, null), spanOf(ledger, operation));
 }

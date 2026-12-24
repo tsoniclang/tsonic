@@ -4,7 +4,7 @@ import { current } from "./current.mjs";
 import { formOf } from "./forms.mjs";
 import { intended } from "./intended.mjs";
 import { judge } from "./judge.mjs";
-import { projectOf, readCases, readFileOfCases, waiting } from "./read.mjs";
+import { readCases } from "./read.mjs";
 
 const cases = new Map((await readCases()).map(({ name, content }) => [name, content]));
 
@@ -29,15 +29,6 @@ test("a form is the reason only where it stands, and with the code that 0.2.0 gi
     assert.match(from(union.indexOf("|")), /section 9/);
     assert.equal(from(union.lastIndexOf("|")), null);
     assert.equal(formOf(modules, { accepted: ["run"] }, { refused: [] }), null);
-});
-
-test("the cases that wait for the loan of a call are still refused", async () => {
-    const found = [];
-    for (const { name, content } of await readFileOfCases(new URL("corpus/", import.meta.url), waiting)) {
-        const { refused } = current.check(projectOf(content));
-        if (refused?.length !== 1 || refused[0].code !== "ACCESS03") found.push(name);
-    }
-    assert.deepEqual(found, []);
 });
 
 test("every case has the outcome that it says", async () => {

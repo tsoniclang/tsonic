@@ -546,7 +546,7 @@ function completed(context: mut<Context>, checker: owned<Checker>, body: NodeId,
     checker.rows = move(empty);
     const modifier = suspension(context);
     const generator = modifier === null || !modifier.yields() ? null : context.bindings.definition(context.declaration);
-    const end = new BodyEnd(context.exits.active, generator);
+    const end = new BodyEnd(context.exits.active, modifier, generator);
     if (is<BodyResult>(given)) return new TypedBody(move(rows), root, given, null, end);
     const result = new BodyResult(given.type, is<PassingMode>(checker.output) ? checker.output : ownedPassing, false);
     return new TypedBody(move(rows), root, result, move(given), end);

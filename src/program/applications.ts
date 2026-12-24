@@ -45,7 +45,7 @@ function resultContract(headers: mut<Headers>, header: CallableHeader, construct
     const binding = projectedBinding(headers.editTypes(), output, inputs, reports, site);
     if (binding === null) return null;
     const signature = headers.editTypes().callable(inputs, result, binding);
-    return new CallableHeader(signature, header.receiver, header.bodyResult, header.external);
+    return new CallableHeader(signature, header.receiver, header.bodyResult, header.external, header.suspension);
 }
 
 export function signature(bindings: Bindings, headers: mut<Headers>, key: InstanceKey, site: Span, reports: mut<Reports>): CallableHeader | null {

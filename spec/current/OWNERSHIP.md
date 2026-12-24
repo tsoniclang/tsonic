@@ -293,6 +293,8 @@ the child's last required use (including cleanup). Shared children may
 coexist. Passing a loan does not transfer its owner. A call argument loan
 lasts through the call and any derived result, not merely evaluation of its
 own argument. A writable receiver and an argument alias conflict as well.
+A place that a call takes for change is only held until all inputs are
+evaluated ([Execution](LANGUAGE.md#execution)).
 
 ```ts
 function edit(left: mut<Camera>, right: mut<Camera>): void {
@@ -454,6 +456,11 @@ ordinary signature upper bound and keep it even if an implementation
 currently ignores an input. A function needing an independent closure
 can build it from an owned snapshot. Never infer independence just from
 an empty parameter list on the returned arrow.
+
+A function can store a function value, an interface value or a value of a
+type parameter behind an input that it can change. It then keeps the value,
+and the caller has to give one that holds no loan (`ORIGIN02` at the
+argument).
 
 An arrow parameter passed by read or `mut` is usable only during the call
 unless an escaping result carries the corresponding dependency. An owned

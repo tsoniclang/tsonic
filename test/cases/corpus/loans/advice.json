@@ -6,43 +6,17 @@
         {
           "name": "position",
           "library": true,
-          "source": "export function f(list: mut<int32[]>): void { list.remove(list.count - 1); }",
+          "source": "export function f(list: mut<int32[]>): void { list.add(list.pop() ?? 0); }",
           "refused": [
-            {
-              "code": "ACCESS03",
-              "at": "list",
-              "start": 58,
-              "end": 62,
-              "related": [
-                {
-                  "start": 46,
-                  "end": 50,
-                  "at": "list"
-                }
-              ],
-              "reason": "Get this value in a statement before, and put it into a const."
-            }
+            { "code": "ACCESS03", "at": "list", "start": 55, "end": 59, "related": [{ "at": "list", "start": 46, "end": 50 }], "reason": "Get this value in a statement before, and put it into a const." }
           ]
         },
         {
           "name": "sum",
           "library": true,
-          "source": "export function f(): int32 { let x: int32 = 1; x += x; return x; }",
+          "source": "function change(x: mut<int32>): int32 { x = 2; return 1; }\nexport function f(): int32 { let x: int32 = 1; x += change(x); return x; }",
           "refused": [
-            {
-              "code": "ACCESS03",
-              "at": "x",
-              "start": 52,
-              "end": 53,
-              "related": [
-                {
-                  "start": 47,
-                  "end": 48,
-                  "at": "x"
-                }
-              ],
-              "reason": "Get this value in a statement before, and put it into a const."
-            }
+            { "code": "ACCESS03", "at": "x", "start": 118, "end": 119, "related": [{ "at": "x", "start": 106, "end": 107 }], "reason": "Get this value in a statement before, and put it into a const." }
           ]
         },
         {

@@ -32,14 +32,14 @@ import type { Evidence } from "./evidence.js";
 import type { Fallible } from "./fallible.js";
 import type { Handover } from "./handover.js";
 import { Misuse } from "./journal.js";
-import { chosen, fill, install } from "./installing.js";
-import { Installation, Origins } from "./origins.js";
+import { chosen, fill, fresh, install } from "./installing.js";
+import { admissionFits, admissionIndependent, Installation, Origins } from "./origins.js";
 import { divide, shares } from "./parts.js";
 import { hold } from "./pins.js";
 import { halves } from "./splits.js";
 import { Quiet } from "./quiet.js";
 import type { Recording } from "./recording.js";
-import { enclosed, passed, persist, started } from "./retention.js";
+import { enclosed, passed, persist, started, stored } from "./retention.js";
 import { type Suppliers, wholeSlot } from "./suppliers.js";
 import type { Rule } from "./rule.js";
 import { Arms } from "./arms.js";
@@ -183,6 +183,30 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
             if (!input.taken || this.ledger.storage.bare(input.slot)) continue;
             const cells = this.ledger.storage.ofSlot(input.slot);
             this.useAll(held, cells, operation);
+        }
+        for (let position: uint32 = 0; position < this.inputs.count(); position += 1) {
+            const input = this.inputs.at(position);
+            if (input.taken && this.ledger.waits(input.slot)) this.start(held, position, operation);
+        }
+    }
+
+    // A loan has waited in this input. Now the operation can change the place, and the other inputs must allow that.
+    private start(this: mut<Loans>, held: mut<Lending>, first: uint32, operation: OperationId): void {
+        const slot = this.inputs.at(first).slot;
+        const by = this.scopes.filler(slot);
+        if (by === null || this.refused) return;
+        this.ledger.start(held, slot, by);
+        this.blame.certain(this.ledger, issueLOAN02, by);
+        for (let position: uint32 = 0; position < this.inputs.count(); position += 1) {
+            const input = this.inputs.at(position);
+            if (position === first || !input.taken || this.ledger.storage.bare(input.slot)) continue;
+            const cells = this.ledger.storage.ofSlot(input.slot);
+            // One that was made before is broken by `by`.
+            this.useAll(held, cells, operation);
+            for (let next: uint32 = 0; next < cells.count(); next += 1) {
+                if (this.refused || this.blame.clash(this.ledger, held, cells.at(next), by, operation)) continue;
+                this.refused = true;
+            }
         }
     }
 
@@ -359,7 +383,9 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         let reach = this.go(held, row.place, operation);
         if (reach === null) return;
         this.examine(held, reach, operation);
-        this.strike(held, reach, changes, operation);
+        // A loan that waits is only a read here.
+        const begins = changes && !this.ledger.waits(row.result);
+        this.strike(held, reach, begins, operation);
         // Lowering gives a loan for change no other view than the stored type.
         const narrowed = !row.view.same(reach.type);
         if (narrowed) this.ledger.keep(reach, row.view);
@@ -399,7 +425,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
             if (waits || this.ledger.lasting(reach)) this.keep(value, operation);
         }
         if (reach.content.owned() && !this.refused) this.handover.wrote(this.ledger, reach, operation);
-        if (!reach.content.owned() && !this.stored(row.place)) this.fresh(held, reach);
+        if (!reach.content.owned() && !this.stored(row.place)) fresh(this.ledger, held, reach);
         appendRow(this.targets, move(reach));
     }
 
@@ -412,17 +438,6 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     private leaves(slot: Slot): boolean {
         const result = this.body.result;
         return isResult(slot) && result !== null && result.type.same(slot.type);
-    }
-
-    // A write into a filled loan goes through the loan, so this one installs the first loan.
-    private fresh(this: mut<Loans>, held: Lending, reach: Reach): void {
-        for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
-            const cells = loanCells(this.ledger.storage, rowAt(reach.ends, position).region);
-            for (let next: uint32 = 0; next < cells.count(); next += 1) {
-                const support = this.ledger.supportOf(held, cells.at(next));
-                if (this.ledger.supports.entryCount(support) !== 0) throw new Error("A loan is installed twice");
-            }
-        }
     }
 
     // The old value ends. Its hook can use its loans.
@@ -447,14 +462,19 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
             if (returned) this.origins.prepare(this.ledger, root);
             const cells = new Cells(this.ledger.storage, end.region, reach.type, reach.content.owned());
             for (let next: uint32 = 0; next < rowCount(this.moved); next += 1) {
-                const call = new Installation(rowAt(this.moved, next), returned, reach.direct());
-                const entry = this.origins.unfit(this.ledger, call, end, cells, next);
-                if (entry === null) continue;
-                const site = filledAt(this.ledger, value, spanOf(this.ledger, operation));
-                const related = declared(this.ledger, this.ledger.rootOf(entry.region), site);
-                this.blame.add(Misuse.plain(issueORIGIN02, site, related));
-                this.refused = true;
-                return;
+                const support: SupportId = rowAt(this.moved, next);
+                for (let row: uint32 = 0; row < this.ledger.supports.entryCount(support); row += 1) {
+                    const entry = this.ledger.supports.entryAt(support, row);
+                    const call = new Installation(entry, returned, reach.direct());
+                    const found = this.origins.admits(this.ledger, call, end, cells, next);
+                    if (found.same(admissionFits)) continue;
+                    if (found.same(admissionIndependent) && stored(this.handover, this.ledger, entry.region)) continue;
+                    const site = filledAt(this.ledger, value, spanOf(this.ledger, operation));
+                    const related = declared(this.ledger, this.ledger.rootOf(entry.region), site);
+                    this.blame.add(Misuse.plain(issueORIGIN02, site, related));
+                    this.refused = true;
+                    return;
+                }
             }
         }
     }

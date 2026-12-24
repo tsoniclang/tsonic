@@ -298,7 +298,7 @@ The three libraries are programs of the tests and of the handbook. None is publi
 | `test/cases/corpus/ast/type-limits.json` | the limit for types: exactly, one less, one more, AST06 |
 | `test/escapes/described.mjs` | made unions with a model of section 5, each in several texts, and those without an order |
 | `test/cases/corpus/ast/arrows.json` | section 8: which arrows are taken, functions of one name, type arguments, and where the parameter can stand |
-| `test/cases/corpus/ast/arrow-code.json` | names from outside, and every form of section 3 that is refused. The rows of section 3 that are shown are in `sql.json`. |
+| `test/cases/corpus/ast/arrow-code.json` | names from outside, every form of section 3 that is refused, and the operations with their inputs and types. `sql.json` uses the rows that are shown. |
 | `test/cases/corpus/ast/places.json` | section 7 |
 | `test/cases/corpus/ast/json.tsonic.ts`, `test/cases/corpus/ast/xml.tsonic.ts`, `test/cases/corpus/ast/sql.tsonic.ts` | the three libraries |
 | `test/cases/corpus/ast/json.json`, `xml.json`, `sql.json` | programs that use them |

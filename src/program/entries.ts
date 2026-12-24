@@ -15,7 +15,7 @@ import { declaredText } from "../signatures/declared-text.js";
 import { CallableHeader } from "../signatures/publication.js";
 import type { ModuleKey } from "../source/project.js";
 import { Span } from "../source/span.js";
-import { externalOperation, Routine } from "../syntax/declaration.js";
+import { Routine } from "../syntax/declaration.js";
 import type { SyntaxFile } from "../syntax/file.js";
 import { kindTask, kindVoid } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
@@ -46,21 +46,20 @@ function signature(bindings: Bindings, headers: Headers, id: DeclarationId, repo
     const header = headers.at(id);
     // An exported function has a written result.
     if (!is<Routine>(data) || data.result === null || !is<CallableHeader>(header)) throw new Error("Missing main signature");
-    if (externalOperation(data)) {
+    if (header.external !== null) {
         reports.report(Finding.plain(issueENTRY01, syntax.span(bindings.nameNode(id)), null));
         return null;
     }
     const list = data.parameters.typeParameters;
-    if (list !== null) {
+    if (bindings.typeCount(id) !== 0 && list !== null) {
         reports.report(Finding.plain(issueENTRY05, syntax.span(list.of(node)), null));
         return null;
     }
-    const inputs = data.parameters.inputs;
-    if (inputs.count !== 0) {
-        reports.report(Finding.plain(issueENTRY03, syntax.span(syntax.child(node, inputs.first)), null));
+    const types = headers.types();
+    if (types.parameterCount(header.signature) + bindings.quotedCount(id) !== 0) {
+        reports.report(Finding.plain(issueENTRY03, syntax.span(syntax.child(node, data.parameters.inputs.first)), null));
         return null;
     }
-    const types = headers.types();
     const result = types.resultType(header.signature);
     if (!ends(types, result)) {
         const actual = declaredText(bindings, headers, result);
@@ -102,10 +101,8 @@ export function application(bindings: Bindings, headers: Headers, file: SyntaxFi
 // A function whose body does not wait for a call, and that not only the compiler runs. The result of an export is written, so
 // its signature shows that.
 function offered(bindings: Bindings, headers: mut<Headers>, id: DeclarationId): boolean {
-    const node = bindings.definition(id);
-    const data = bindings.syntax().production(node);
     const header = headers.at(id);
-    if (!is<Routine>(data) || data.body === null || bindings.template(node) || !is<CallableHeader>(header)) return false;
+    if (!is<CallableHeader>(header) || !headers.hasBody(bindings, id) || bindings.template(bindings.definition(id))) return false;
     return !headers.leadsToAst(bindings, header.signature);
 }
 

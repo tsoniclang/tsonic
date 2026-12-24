@@ -319,8 +319,9 @@ export function gather(rows: TypedRows, range: Range, found: mut<Arrows>): void 
         const row = rows.expressions.at(new Id<TypedExpression>(i));
         const form = row.meaning;
         if (!is<ArrowValue>(form)) continue;
-        found.insert(form.arrow, row.type);
-        const inner: borrow<TypedRows> = rowAt(rows.arrows, form.body).rows;
+        const body: borrow<TypedBody> = rowAt(rows.arrows, form.body);
+        found.insert(form.arrow, row.type, body.suspension);
+        const inner: borrow<TypedRows> = body.rows;
         gather(inner, new Range(inner, 0, inner.expressions.count()), found);
     }
 }

@@ -164,7 +164,8 @@ class Filling {
         for (let i: uint32 = 0; i < closures.count(); i += 1) {
             const arrow = closures.at(i);
             map.closures.insert(arrow.position, 0, demand.arrows.first + demand.arrows.count());
-            demand.arrows.add(this.shared.arrows.node(arrow), map.type(this.shared.arrows.type(arrow)));
+            const row = this.shared.arrows.at(arrow);
+            demand.arrows.add(row.node, map.type(row.type), row.suspension);
         }
         return move(functions);
     }

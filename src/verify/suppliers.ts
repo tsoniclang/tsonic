@@ -106,6 +106,14 @@ export class Suppliers {
         return null;
     }
 
+    // Whether the slot only gets a loan for change that a `Borrow` makes. This loan waits for the operation that uses it.
+    waits(slot: SlotId): boolean {
+        const source = this.sources.at(slot.position);
+        if (source === 0 || source === several) return false;
+        const operation = this.body.rows.operations.at(new Id<OperationRow>(source - 1)).operation;
+        return is<Borrow>(operation) && operation.access.mutable();
+    }
+
     // The owned slot without a name that the loan in this slot refers to. Null if it is something else, or not known.
     temporary(slot: SlotId): SlotId | null {
         let at = slot;

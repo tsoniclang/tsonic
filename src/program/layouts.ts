@@ -15,7 +15,6 @@ import { releaseFails, releaseOpen, Releases } from "../signatures/releases.js";
 import { ClassHeader, FieldHeader } from "../signatures/publication.js";
 import type { Items } from "../source/items.js";
 import type { Span } from "../source/span.js";
-import { Field as FieldSyntax } from "../syntax/declaration.js";
 import { explicitCopy, implicitCopy, offersCopy, supportsCopy } from "../types/relations.js";
 import { type Kind, kindApplication, kindAtomic, kindCallable, kindArray, kindGuard, kindInterface, kindMutex, kindNominal,
     kindShared, kindRecord, kindUnion, kindVariable, kindWeak, grows, insideAt, kindMap, produces } from "../types/domains.js";
@@ -175,9 +174,7 @@ export class Layouts {
         if (item === null) throw new Error("Missing closed field type");
         const name = this.bindings.nameNode(id);
         const origin = new Origin(name, roleWritten);
-        const row = this.bindings.syntax().production(this.bindings.definition(id));
-        const frozen = is<FieldSyntax>(row) && row.frozen;
-        return new Field(origin, spelling(this.bindings.syntax(), name), item, new PassingMode(info.access), frozen);
+        return new Field(origin, spelling(this.bindings.syntax(), name), item, new PassingMode(info.access), info.frozen);
     }
 
     releasesValue(type: TypeId): boolean { return this.releases.has(type); }

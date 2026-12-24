@@ -165,19 +165,20 @@ Write `return move(list);`. Numbers, booleans and strings are copied, and `retur
 
 `[1, 2]` is an array with a fixed size. It is a list only where the type asks for one, so a list that grows starts with its type: `let list: int32[] = [];`. See [Lists](lists.md).
 
-## A call cannot change what its inputs read
+## An input cannot change what the call changes
 
-In `list.remove(list.count - 1)` the call has the list for changing before the input is worked out. So the input cannot read it. The compiler refuses this with `ACCESS03`. Read the value first.
+`list.remove(list.count - 1)` works as in TypeScript: the count is read, and then the call changes the list. But an input cannot change the list itself, as in `list.add(list.pop() ?? 0)`. The compiler refuses this with `ACCESS03`. Take the value out in a statement before.
 
-```ts run example() = 3
-function drop(list: mut<int32[]>): int32 {
-    const last = list.count - 1;
-    return list.remove(last);
+```ts run example() = 6
+function double(list: mut<int32[]>): void {
+    const last = list.pop() ?? 0;
+    list.add(last * 2);
 }
 
 export function example(): int32 {
     let list: int32[] = [1, 2, 3];
-    return drop(list);
+    double(list);
+    return list[2];
 }
 ```
 

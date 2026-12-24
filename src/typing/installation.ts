@@ -10,7 +10,7 @@ import { type Merge, Paths } from "../flow/paths.js";
 import { type Passage, routeBreak, routeContinue, routeError, routeReturn, Routes } from "../flow/routes.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
 import { Error, is, move, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
-import { Field } from "../syntax/declaration.js";
+import { FieldHeader } from "../signatures/publication.js";
 import { kindNever } from "../types/domains.js";
 import { ownedPassing } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
@@ -82,8 +82,8 @@ class Installation {
         const syntax = this.context.bindings.syntax();
         const previous = this.facts.get(declared);
         if (previous !== null) {
-            const field = syntax.production(this.context.bindings.definition(declared));
-            const frozen = is<Field>(field) && field.frozen;
+            const field = this.context.headers.at(declared);
+            const frozen = is<FieldHeader>(field) && field.frozen;
             if (frozen || previous.same(partial()) || access.content.read()) {
                 const uncertain = !frozen && previous.same(partial());
                 const code = uncertain ? issueLOAN01 : issueFIELD06;

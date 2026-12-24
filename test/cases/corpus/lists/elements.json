@@ -94,11 +94,10 @@
         },
         {
           "name": "an-update-reads-the-list",
-          "source": "export function run(a: mut<int32[]>): void { a[0] += a[1]; }",
+          "source": "export function run(): int32 { let a: int32[] = [1, 2]; a[0] += a[1]; return a[0]; }",
           "library": true,
-          "refused": [
-            { "code": "ACCESS03", "at": "a[1]", "start": 53, "end": 57, "related": [{ "at": "a[0]", "start": 45, "end": 49 }] }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":3}]
         },
         {
           "name": "an-index-from-the-same-list",

@@ -84,10 +84,6 @@ function checkCase(name, content) {
     }
 }
 
-// These cases need the loan of a call that begins only when all inputs are there. Until verify has it they are refused, and
-// no run reads them. The test of the cases fails as soon as one of them is accepted. Then this name goes.
-export const waiting = "loans/read-before-change";
-
 // All cases of a file with their full names.
 export async function readFileOfCases(folder, file) {
     const names = new Set();
@@ -104,7 +100,7 @@ export async function readFileOfCases(folder, file) {
 // A choice is the name of a case, a file or a group. Without a choice all cases are read.
 export async function readCases(choices = []) {
     const files = (await readdir(corpus, { recursive: true })).filter(path => path.endsWith(".json"))
-        .map(path => path.replaceAll("\\", "/").slice(0, -5)).filter(file => file !== waiting).sort();
+        .map(path => path.replaceAll("\\", "/").slice(0, -5)).sort();
     const cases = (await Promise.all(files.map(file => readFileOfCases(corpus, file)))).flat();
     const selected = (name, choice) => name === choice || name.startsWith(choice + ":") || name.startsWith(choice + "/");
     for (const choice of choices) if (!cases.some(({ name }) => selected(name, choice))) complain(choice, "no such case");

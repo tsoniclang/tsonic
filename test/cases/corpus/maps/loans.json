@@ -92,11 +92,10 @@
         },
         {
           "name": "the-count-of-the-map-that-changes",
-          "source": "export function run(items: mut<Map<string, uint32>>): void { items.set(\"a\", items.count); }",
+          "source": "export function run(): uint32 { let items = new Map<string, uint32>(); items.set(\"a\", items.count); items.set(\"b\", items.count); return items[\"b\"]; }",
           "library": true,
-          "refused": [
-            { "code": "ACCESS03", "at": "items", "start": 76, "end": 81, "related": [{ "at": "items", "start": 61, "end": 66 }] }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":1}]
         }
       ]
     },

@@ -5,6 +5,7 @@ import type { Declaration, DeclarationId } from "../names/declaration.js";
 import { type borrow, Error, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { ExternalRules, RulesId } from "../source/external.js";
+import type { FunctionModifier } from "../syntax/modifier.js";
 import type { NodeId } from "../syntax/node.js";
 import type { ResultMode } from "../types/origins.js";
 import type { ClassRule } from "./categories.js";
@@ -17,12 +18,16 @@ export class CallableHeader implements ImplicitlyCopyable {
     readonly bodyResult: TypeId;
     // The contract of a function without a body.
     readonly external: RulesId | null;
+    // `async` and `*` before the function.
+    readonly suspension: FunctionModifier | null;
 
-    constructor(signature: TypeId, receiver: PassingMode | null, bodyResult: TypeId, external: RulesId | null) {
+    constructor(signature: TypeId, receiver: PassingMode | null, bodyResult: TypeId, external: RulesId | null,
+        suspension: FunctionModifier | null) {
         this.signature = signature;
         this.receiver = receiver;
         this.bodyResult = bodyResult;
         this.external = external;
+        this.suspension = suspension;
     }
 }
 
@@ -67,11 +72,14 @@ export class FieldHeader implements ImplicitlyCopyable {
     readonly owner: DeclarationId;
     readonly type: TypeId;
     readonly access: ResultMode;
+    // It is `readonly`.
+    readonly frozen: boolean;
 
-    constructor(owner: DeclarationId, type: TypeId, access: ResultMode) {
+    constructor(owner: DeclarationId, type: TypeId, access: ResultMode, frozen: boolean) {
         this.owner = owner;
         this.type = type;
         this.access = access;
+        this.frozen = frozen;
     }
 }
 

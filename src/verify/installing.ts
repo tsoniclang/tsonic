@@ -7,7 +7,7 @@ import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platfo
 import { type List, rowAt, rowCount } from "../platform/list.js";
 import type { Ledger, Reach } from "./access.js";
 import { by, Reached } from "./entries.js";
-import { Cells } from "./inside.js";
+import { Cells, loanCells } from "./inside.js";
 import { settled } from "./origins.js";
 import { type Lending, noSupport, type SupportId } from "./supports.js";
 
@@ -19,6 +19,17 @@ class Goal implements ImplicitlyCopyable {
     constructor(at: Reached, exact: boolean) {
         this.at = at;
         this.exact = exact;
+    }
+}
+
+// A write into a filled loan goes through the loan, so this one installs the first loan.
+export function fresh(ledger: mut<Ledger>, held: Lending, reach: Reach): void {
+    for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
+        const cells = loanCells(ledger.storage, rowAt(reach.ends, position).region);
+        for (let next: uint32 = 0; next < cells.count(); next += 1) {
+            const support = ledger.supportOf(held, cells.at(next));
+            if (ledger.supports.entryCount(support) !== 0) throw new Error("A loan is installed twice");
+        }
     }
 }
 

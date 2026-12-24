@@ -308,6 +308,7 @@ The other differences:
 - A function with a type error no longer reports ownership errors at the same time.
 - Work limits count language events (nodes, selections, facts, operations, instances), not internal rows. Each limit keeps its meaning, dimension, place and trail and has an exact boundary test, with new numbers.
 - References from another program are no longer detected (REF01 to REF04).
+- An input of a call can read what the call changes, as in `items.remove(items.count - 1)`, and so can the right side of a compound assignment, as in `x += x`. The previous compiler reported ACCESS03. ([Loans that wait](lld/03-ownership.md#a-loan-that-waits))
 - A class can implement a generic requirement whose result becomes nullable after substitution, for example `next(): T | null` with `T = int32`. The previous compiler reported IMPL02.
 - Moving a releasable arm out of a union keeps its value. The previous compiler lost it.
 - A copy of a project object with the same fields, such as `{ ...project }`, is the same input. The previous compiler reported IN01. A missing argument is an error of the caller. ([Interface](lld/11-interface.md))
@@ -326,6 +327,8 @@ The other differences:
 - A type error behind an operand that never returns is one finding: `-stop();` at the end of a function with a result is BODY03. The previous compiler added BODY01.
 - What a finalizer changes holds after the `try`, also if the place then has its declared type or the change is in a `try` inside the finalizer. After `v = 3; try { note(); } finally { v = read(); }` the place `v` can be null if `read` can return null. The previous compiler kept the fact from before the finalizer. If only one path of the finalizer changes the place, it has afterwards what it can have in the finalizer, also after a `try` that ended normally.
 - `return` with its value on the next line (SYN12) and an unknown escape in a text (SYN11) are refused. The previous compiler read `return` without the value and accepted the escape.
+- A method such as `on(this: mut<Events>, f: owned<() => void>): void { this.all.add(move(f)); }` is accepted, and a caller has to give a function that holds no loan (ORIGIN02 at the argument). The previous compiler refused the method. ([Retention](lld/06-closures.md#8-retention))
+- A method that keeps an input cannot supply a function of an interface whose result names this input (ORIGIN02 where the class names the interface). The previous compiler accepted it.
 - A function that stores a view in a `@reference` object keeps the input it came from, also if it gets the input by read. If the argument depends on a local, that is ORIGIN02. The previous compiler looked only at owned inputs. ([Closures](lld/06-closures.md))
 - While a sequence or a task is being closed, no further `yield` or `await` may be reached, also after a `break` that leaves the finalizer (CLOSE01). The previous compiler accepted that.
 - A value that a generator yields must not depend on the generator's own storage (ORIGIN02). The previous compiler accepted it, although the value can outlive the sequence.

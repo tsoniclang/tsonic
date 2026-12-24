@@ -354,6 +354,10 @@ export class BodyEvidence implements Evidence {
         return this.demand.span(bindings.inputNode(node, position));
     }
 
+    named(body: InstanceId): Span {
+        return this.demand.span(this.demand.bindings.nameNode(this.demand.at(body.position)));
+    }
+
     returns(target: Target, callee: TypeId | null): boolean {
         if (is<BuiltInTarget | EvaluationTarget | Id<InstanceKey>>(target)) return true;
         if (is<Id<ExternalKey>>(target)) return this.rules(target).effects.ends ?? true;
@@ -416,9 +420,7 @@ export class BodyEvidence implements Evidence {
     form(): BodyForm {
         const self = this.self;
         if (self === null) return ordinaryForm;
-        const bindings: borrow<Bindings> = this.demand.bindings;
-        if (is<Id<InstanceKey>>(self)) return formOf(bindings, bindings.definition(this.demand.at(self.position)));
-        return formOf(bindings, this.demand.arrows.node(self));
+        return formOf(is<Id<InstanceKey>>(self) ? this.demand.selected(self.position).header.suspension : this.demand.arrows.at(self).suspension);
     }
 
     settles(type: TypeId): boolean {

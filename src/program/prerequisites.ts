@@ -29,7 +29,7 @@ import type { Intact } from "./intact.js";
 import { decides, Needs, outlook, running } from "./needs.js";
 import type { Evaluations } from "./outcomes.js";
 import { Asked, OnlyCalls, Reached, requestsIn } from "./private.js";
-import { ask, check, generic, request, written } from "./translation.js";
+import { ask, check, generic, request } from "./translation.js";
 import type { Waiting } from "./waiting.js";
 import { headersOf, unread, Walk } from "./walk.js";
 
@@ -580,7 +580,7 @@ export class Order {
         const headers = tasks.view();
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);
-            if (written(bindings, headers, id) && generic(bindings, headers, id)) roots.append(id);
+            if (headers.hasBody(bindings, id) && generic(bindings, headers, id)) roots.append(id);
         }
         return this.follow(bindings, tasks, roots, reports);
     }

@@ -103,11 +103,13 @@ const left = [
         "ownership/replaced-values:the-old-value-ends-with-its-name",
         "ownership/replaced-values:the-old-value-ends-at-once-if-nobody-takes-it",
         "records/places:the-old-value-ends",
+        "loans/kept-inputs:shared-owner-moved-into-callback",
     ]],
     ["A generator runs only at run time.", [
         "loops/parts:a-generator-and-a-rest",
         "loops/parts:a-generator-gives-new-values",
         "records/inputs:a-generator",
+        "loans/kept-inputs:sequence-independent",
     ]],
     ["A task runs only at run time.", [
         "failure/open-releases",
@@ -126,6 +128,8 @@ const left = [
         "failure/releases-in-tasks",
         "records/instance-members:a-protected-region-in-a-handler-that-only-an-instance-reaches",
         "records/instance-members:an-error-of-a-release-that-only-an-instance-knows",
+        "loans/kept-inputs:across-wait-independent",
+        "loans/kept-inputs:stored-before-wait-independent",
     ]],
     ["A pattern is matched only at run time.", ["patterns/results", "patterns/splits-and-groups"]],
     ["`code` makes a function only for the program.", [

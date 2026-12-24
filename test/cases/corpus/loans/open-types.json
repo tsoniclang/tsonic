@@ -21,7 +21,7 @@
             "export function run<T>(t: mut<T>, g: owned<(t: mut<T>) => mut<V, t>>, f: owned<() => int32>): void { g(t).f = move(f); }"
           ],
           "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "move(f)", "start": 174, "end": 181, "related": [{ "at": "f: owned<() => int32>", "start": 134, "end": 155 }] }]
+          "accepted": []
         },
         {
           "name": "a-value-without-a-loan",
@@ -140,13 +140,7 @@
           ],
           "library": true,
           "refused": [
-            {
-              "code": "ORIGIN02",
-              "at": "move(t)",
-              "start": 165,
-              "end": 172,
-              "related": [{ "at": "t: owned<T>", "start": 137, "end": 148 }, { "at": "put<View>(to, new View(n))", "start": 254, "end": 280 }]
-            }
+            { "code": "ORIGIN02", "at": "new View(n)", "start": 268, "end": 279, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 222, "end": 253 }] }
           ]
         },
         {

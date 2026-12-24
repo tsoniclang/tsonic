@@ -144,7 +144,7 @@ export class HeaderTasks {
         const signature = new Id<TypeRow>(position);
         const before = reports.findingCount();
         if (!this.signatures.computed(bindings, id, signature, this.table, reports) || reports.findingCount() !== before) return !reports.stopped();
-        this.rows.publish(id, new CallableHeader(signature, null, this.table.resultType(signature), null));
+        this.rows.publish(id, new CallableHeader(signature, null, this.table.resultType(signature), null, null));
         return true;
     }
 
@@ -179,7 +179,7 @@ export class HeaderTasks {
             const parent = bindings.parent(id);
             if (parent === null) throw new Error("Field without class");
             const access = this.signatures.annotations.loans.access(data.annotation.of(definition));
-            this.rows.publish(id, new FieldHeader(parent, type, access));
+            this.rows.publish(id, new FieldHeader(parent, type, access, data.frozen));
         } else if (is<ModuleConstant>(data)) this.rows.publish(id, new ConstantHeader(type));
         else if (is<TypeAlias>(data)) this.rows.publish(id, new AliasHeader(type));
         else return this.callable(bindings, id, type, reports);
@@ -204,7 +204,7 @@ export class HeaderTasks {
         }
         if (reports.findingCount() !== before) return true;
         const body = this.bodyResult(syntax, id, type);
-        this.rows.publish(id, new CallableHeader(type, receiver, body, external));
+        this.rows.publish(id, new CallableHeader(type, receiver, body, external, suspensionOf(data)));
         return !reports.stopped();
     }
 

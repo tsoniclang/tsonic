@@ -89,13 +89,15 @@ export class Pending {
         const demand: borrow<Demand> = facts.demand;
         let summaries = new Summaries(demand.count());
         for (let i: uint32 = 0; i < demand.count(); i += 1) {
-            const form = formOf(demand.bindings, demand.bindings.definition(demand.at(i)));
-            summaries.effects.declare(!types.kind(demand.selected(i).header.bodyResult).same(kindNever), !form.same(ordinaryForm));
+            const header = demand.selected(i).header;
+            const form = formOf(header.suspension);
+            summaries.effects.declare(!types.kind(header.bodyResult).same(kindNever), !form.same(ordinaryForm));
         }
         for (let i: uint32 = 0; i < demand.arrows.count(); i += 1) {
             const id = new Id<ClosureKey>(i);
-            const given = types.resultType(demand.arrows.type(id));
-            const waits = formOf(demand.bindings, demand.arrows.node(id)).waits;
+            const row = demand.arrows.at(id);
+            const given = types.resultType(row.type);
+            const waits = formOf(row.suspension).waits;
             summaries.effects.declare(!types.kind(waits ? types.argument(given, 0) : given).same(kindNever), waits);
         }
         const graph = new Graph(this, facts, constants, hidden, always);

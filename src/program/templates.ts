@@ -25,7 +25,7 @@ import { Demand, demandProof } from "./demand.js";
 import { contained, Groups } from "./groups.js";
 import { Expansion, Shared } from "./instantiate.js";
 import { Facts, Pending } from "./pending.js";
-import { generic, written } from "./translation.js";
+import { generic } from "./translation.js";
 
 class ProofWork {
     operands: Requests;
@@ -264,7 +264,7 @@ export class Templates {
         let group = new Demand(bindings, demandProof);
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);
-            if (!written(bindings, headers, id) || this.has(id) || !generic(bindings, headers, id)) continue;
+            if (!headers.hasBody(bindings, id) || this.has(id) || !generic(bindings, headers, id)) continue;
             if (group.reserveDefinition(headers, id, reports) === null) return false;
         }
         return this.verify(headers, group, reports) && headers.implementationDomains(bindings.syntax(), reports)

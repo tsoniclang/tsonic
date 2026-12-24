@@ -1,0 +1,471 @@
+{
+  "rules": [
+    {
+      "rule": "Stores through a mutable input keep a callback. The call that supplies borrowed storage is the error.",
+      "cases": [
+        {
+          "name": "local-field-independent",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "class Events{all:Callback;constructor(){this.all=()=>0;}on(this:mut<this>,f:owned<Callback>):void{this.all=move(f);}read():int32{return this.all();}}", "export function run():int32{let e=new Events();e.on(()=>7);return e.read();}"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        },
+        {
+          "name": "local-field-lent",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "class Events{all:Callback;constructor(){this.all=()=>0;}on(this:mut<this>,f:owned<Callback>):void{this.all=move(f);}read():int32{return this.all();}}", "export function run():int32{const n:int32=7;let e=new Events();e.on(()=>n);return e.read();}"],
+          "refused": [{"code": "ORIGIN02", "at": "()=>n", "start": 243, "end": 248, "related": [{"at": "const n:int32=7;", "start": 203, "end": 219}]}]
+        },
+        {
+          "name": "list-independent",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "class Events{all:Callback[];constructor(){this.all=[];}on(this:mut<this>,f:owned<Callback>):void{this.all.add(move(f));}read():int32{return this.all[0]();}}", "export function run():int32{let e=new Events();e.on(()=>7);return e.read();}"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        },
+        {
+          "name": "list-lent",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "class Events{all:Callback[];constructor(){this.all=[];}on(this:mut<this>,f:owned<Callback>):void{this.all.add(move(f));}read():int32{return this.all[0]();}}", "export function run():int32{const n:int32=7;let e=new Events();e.on(()=>n);return e.read();}"],
+          "refused": [{"code": "ORIGIN02", "at": "()=>n", "start": 250, "end": 255, "related": [{"at": "const n:int32=7;", "start": 210, "end": 226}]}]
+        },
+        {
+          "name": "element-independent",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "class Events{all:Callback[];constructor(){this.all=[()=>0];}on(this:mut<this>,f:owned<Callback>):void{this.all[0]=move(f);}read():int32{return this.all[0]();}}", "export function run():int32{let e=new Events();e.on(()=>7);return e.read();}"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        },
+        {
+          "name": "element-lent",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "class Events{all:Callback[];constructor(){this.all=[()=>0];}on(this:mut<this>,f:owned<Callback>):void{this.all[0]=move(f);}read():int32{return this.all[0]();}}", "export function run():int32{const n:int32=7;let e=new Events();e.on(()=>n);return e.read();}"],
+          "refused": [{"code": "ORIGIN02", "at": "()=>n", "start": 253, "end": 258, "related": [{"at": "const n:int32=7;", "start": 213, "end": 229}]}]
+        },
+        {
+          "name": "map-independent",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "class Events{all:Map<string,Callback>;constructor(){this.all=new Map<string,Callback>();}on(this:mut<this>,f:owned<Callback>):void{this.all.set(\"k\",move(f));}read():int32{return this.all[\"k\"]();}}", "export function run():int32{let e=new Events();e.on(()=>7);return e.read();}"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        },
+        {
+          "name": "map-lent",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "class Events{all:Map<string,Callback>;constructor(){this.all=new Map<string,Callback>();}on(this:mut<this>,f:owned<Callback>):void{this.all.set(\"k\",move(f));}read():int32{return this.all[\"k\"]();}}", "export function run():int32{const n:int32=7;let e=new Events();e.on(()=>n);return e.read();}"],
+          "refused": [{"code": "ORIGIN02", "at": "()=>n", "start": 290, "end": 295, "related": [{"at": "const n:int32=7;", "start": 250, "end": 266}]}]
+        },
+        {
+          "name": "array-independent",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "class Events{all:Callback[1];constructor(){this.all=[()=>0];}on(this:mut<this>,f:owned<Callback>):void{this.all[0]=move(f);}read():int32{return this.all[0]();}}", "export function run():int32{let e=new Events();e.on(()=>7);return e.read();}"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        },
+        {
+          "name": "array-lent",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "class Events{all:Callback[1];constructor(){this.all=[()=>0];}on(this:mut<this>,f:owned<Callback>):void{this.all[0]=move(f);}read():int32{return this.all[0]();}}", "export function run():int32{const n:int32=7;let e=new Events();e.on(()=>n);return e.read();}"],
+          "refused": [{"code": "ORIGIN02", "at": "()=>n", "start": 254, "end": 259, "related": [{"at": "const n:int32=7;", "start": 214, "end": 230}]}]
+        },
+        {
+          "name": "replace-independent",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "class Events{all:Callback;constructor(){this.all=()=>0;}on(this:mut<this>,f:owned<Callback>):void{replace(this.all,move(f));}read():int32{return this.all();}}", "export function run():int32{let e=new Events();e.on(()=>7);return e.read();}"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        },
+        {
+          "name": "replace-lent",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "class Events{all:Callback;constructor(){this.all=()=>0;}on(this:mut<this>,f:owned<Callback>):void{replace(this.all,move(f));}read():int32{return this.all();}}", "export function run():int32{const n:int32=7;let e=new Events();e.on(()=>n);return e.read();}"],
+          "refused": [{"code": "ORIGIN02", "at": "()=>n", "start": 252, "end": 257, "related": [{"at": "const n:int32=7;", "start": 212, "end": 228}]}]
+        },
+        {
+          "name": "three-wrappers-independent",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "class Events{all:Callback[];constructor(){this.all=[];}on(this:mut<this>,f:owned<Callback>):void{this.all.add(move(f));}read():int32{return this.all[0]();}}", "function store(e:mut<Events>,f:owned<Callback>):void{e.on(move(f));}", "function one(e:mut<Events>,f:owned<Callback>):void{store(e,move(f));}", "function two(e:mut<Events>,f:owned<Callback>):void{one(e,move(f));}", "export function run():int32{let e=new Events();two(e,()=>7);return e.read();}"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        },
+        {
+          "name": "three-wrappers-lent",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "class Events{all:Callback[];constructor(){this.all=[];}on(this:mut<this>,f:owned<Callback>):void{this.all.add(move(f));}read():int32{return this.all[0]();}}", "function store(e:mut<Events>,f:owned<Callback>):void{e.on(move(f));}", "function one(e:mut<Events>,f:owned<Callback>):void{store(e,move(f));}", "function two(e:mut<Events>,f:owned<Callback>):void{one(e,move(f));}", "export function run():int32{const n:int32=7;let e=new Events();two(e,()=>n);return e.read();}"],
+          "refused": [{"code": "ORIGIN02", "at": "()=>n", "start": 458, "end": 463, "related": [{"at": "const n:int32=7;", "start": 417, "end": 433}]}]
+        },
+        {
+          "name": "wrappers-in-reverse-source-order-independent",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "class Events{all:Callback[];constructor(){this.all=[];}on(this:mut<this>,f:owned<Callback>):void{this.all.add(move(f));}read():int32{return this.all[0]();}}", "function two(e:mut<Events>,f:owned<Callback>):void{one(e,move(f));}", "function one(e:mut<Events>,f:owned<Callback>):void{store(e,move(f));}", "function store(e:mut<Events>,f:owned<Callback>):void{e.on(move(f));}", "export function run():int32{let e=new Events();two(e,()=>7);return e.read();}"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        },
+        {
+          "name": "wrappers-in-reverse-source-order-lent",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "class Events{all:Callback[];constructor(){this.all=[];}on(this:mut<this>,f:owned<Callback>):void{this.all.add(move(f));}read():int32{return this.all[0]();}}", "function two(e:mut<Events>,f:owned<Callback>):void{one(e,move(f));}", "function one(e:mut<Events>,f:owned<Callback>):void{store(e,move(f));}", "function store(e:mut<Events>,f:owned<Callback>):void{e.on(move(f));}", "export function run():int32{const n:int32=7;let e=new Events();two(e,()=>n);return e.read();}"],
+          "refused": [{"code": "ORIGIN02", "at": "()=>n", "start": 458, "end": 463, "related": [{"at": "const n:int32=7;", "start": 417, "end": 433}]}]
+        },
+        {
+          "name": "function-value-independent",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "class Events{all:Callback[];constructor(){this.all=[];}on(this:mut<this>,f:owned<Callback>):void{this.all.add(move(f));}read():int32{return this.all[0]();}}", "function store(e:mut<Events>,f:owned<Callback>):void{e.on(move(f));}", "export function run():int32{let e=new Events();const put:(e:mut<Events>,f:owned<Callback>)=>void=store;put(e,()=>7);return e.read();}"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        },
+        {
+          "name": "function-value-lent",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "class Events{all:Callback[];constructor(){this.all=[];}on(this:mut<this>,f:owned<Callback>):void{this.all.add(move(f));}read():int32{return this.all[0]();}}", "function store(e:mut<Events>,f:owned<Callback>):void{e.on(move(f));}", "export function run():int32{const n:int32=7;let e=new Events();const put:(e:mut<Events>,f:owned<Callback>)=>void=store;put(e,()=>n);return e.read();}"],
+          "refused": [{"code": "ORIGIN02", "at": "()=>n", "start": 376, "end": 381, "related": [{"at": "const n:int32=7;", "start": 279, "end": 295}]}]
+        },
+        {
+          "name": "closure-wrapper-independent",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "class Events{all:Callback[];constructor(){this.all=[];}on(this:mut<this>,f:owned<Callback>):void{this.all.add(move(f));}read():int32{return this.all[0]();}}", "function wrap(e:mut<Events>,f:owned<Callback>):void{e.on(move(():int32=>f()));}", "export function run():int32{let e=new Events();wrap(e,()=>7);return e.read();}"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        },
+        {
+          "name": "closure-wrapper-lent",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "class Events{all:Callback[];constructor(){this.all=[];}on(this:mut<this>,f:owned<Callback>):void{this.all.add(move(f));}read():int32{return this.all[0]();}}", "function wrap(e:mut<Events>,f:owned<Callback>):void{e.on(move(():int32=>f()));}", "export function run():int32{const n:int32=7;let e=new Events();wrap(e,()=>n);return e.read();}"],
+          "refused": [{"code": "ORIGIN02", "at": "()=>n", "start": 332, "end": 337, "related": [{"at": "const n:int32=7;", "start": 290, "end": 306}]}]
+        },
+        {
+          "name": "interface-method-independent",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "interface Sink{on(this:mut<this>,f:owned<Callback>):void;read():int32;}", "class Events implements Sink{all:Callback[];constructor(){this.all=[];}on(this:mut<this>,f:owned<Callback>):void{this.all.add(move(f));}read():int32{return this.all[0]();}}", "export function run():int32{let e:Sink=new Events();e.on(()=>7);return e.read();}"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        },
+        {
+          "name": "interface-method-lent",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "interface Sink{on(this:mut<this>,f:owned<Callback>):void;read():int32;}", "class Events implements Sink{all:Callback[];constructor(){this.all=[];}on(this:mut<this>,f:owned<Callback>):void{this.all.add(move(f));}read():int32{return this.all[0]();}}", "export function run():int32{const n:int32=7;let e:Sink=new Events();e.on(()=>n);return e.read();}"],
+          "refused": [{"code": "ORIGIN02", "at": "()=>n", "start": 343, "end": 348, "related": [{"at": "const n:int32=7;", "start": 298, "end": 314}]}]
+        },
+        {
+          "name": "generic-method-independent",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "class Stack<T>{all:T[];constructor(){this.all=[];}push(this:mut<this>,f:owned<T>):void{this.all.add(move(f));}}", "export function run():int32{let e=new Stack<Callback>();e.push(()=>7);return e.all[0]();}"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        },
+        {
+          "name": "generic-method-lent",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "class Stack<T>{all:T[];constructor(){this.all=[];}push(this:mut<this>,f:owned<T>):void{this.all.add(move(f));}}", "export function run():int32{const n:int32=7;let e=new Stack<Callback>();e.push(()=>n);return e.all[0]();}"],
+          "refused": [{"code": "ORIGIN02", "at": "()=>n", "start": 216, "end": 221, "related": [{"at": "const n:int32=7;", "start": 165, "end": 181}]}]
+        },
+        {
+          "name": "generic-function-independent",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "function put<T>(a:mut<T[]>,v:owned<T>):void{a.add(move(v));}", "export function run():int32{let a:Callback[]=[];put<Callback>(a,()=>7);return a[0]();}"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        },
+        {
+          "name": "generic-function-lent",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "function put<T>(a:mut<T[]>,v:owned<T>):void{a.add(move(v));}", "export function run():int32{const n:int32=7;let a:Callback[]=[];put<Callback>(a,()=>n);return a[0]();}"],
+          "refused": [{"code": "ORIGIN02", "at": "()=>n", "start": 166, "end": 171, "related": [{"at": "const n:int32=7;", "start": 114, "end": 130}]}]
+        },
+        {
+          "name": "shared-owner-moved-into-callback",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "class Events{all:Callback[];constructor(){this.all=[];}on(this:mut<this>,f:owned<Callback>):void{this.all.add(move(f));}read():int32{return this.all[0]();}}", "export function run():int32{let e=new Events();const n=new Shared<int32>(7);e.on(move(()=>n.value));return e.read();}"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        },
+        {
+          "name": "a-borrowed-closure-can-be-called-immediately",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "function now(f:owned<Callback>):int32{return f();}", "export function run():int32{const n:int32=7;return now(()=>n);}"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        },
+        {
+          "name": "unrelated-input-is-not-kept",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "class Events{all:Callback[];constructor(){this.all=[];}on(this:mut<this>,f:owned<Callback>):void{this.all.add(move(f));}read():int32{return this.all[0]();}}", "function both(e:mut<Events>,a:owned<Callback>,b:owned<Callback>):int32{e.on(move(a));return b();}", "export function run():int32{let e=new Events();const n:int32=9;return both(e,()=>7,()=>n)*10+e.read();}"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 97}]
+        }
+      ]
+    },
+    {
+      "rule": "A loan shown in the declaration fails at the store. A hidden loan raises the obligation at the call.",
+      "cases": [
+        {
+          "name": "written-view-at-store",
+          "library": true,
+          "source": ["class View{x:borrow<int32,n>;constructor(n:int32){this.x=n;}}", "class Slot{v:View;constructor(v:owned<View>){this.v=move(v);}}", "function set(s:mut<Slot>,v:owned<View>):void{s.v=move(v);}"],
+          "refused": [{"code": "ORIGIN02", "at": "move(v)", "start": 174, "end": 181, "related": [{"at": "v:owned<View>", "start": 150, "end": 163}]}]
+        },
+        {
+          "name": "written-view-in-list",
+          "library": true,
+          "source": ["class View{x:borrow<int32,n>;constructor(n:int32){this.x=n;}}", "function put(s:mut<View[]>,v:owned<View>):void{s.add(move(v));}"],
+          "refused": [{"code": "ORIGIN02", "at": "move(v)", "start": 115, "end": 122, "related": [{"at": "v:owned<View>", "start": 89, "end": 102}]}]
+        },
+        {
+          "name": "view-hidden-by-a-type-parameter",
+          "library": true,
+          "source": ["class View{x:borrow<int32,n>;constructor(n:int32){this.x=n;}}", "function put<T>(s:mut<T[]>,v:owned<T>):void{s.add(move(v));}", "export function run():int32{let s:View[]=[];const n:int32=7;put<View>(s,new View(n));return 2;}"],
+          "refused": [{"code": "ORIGIN02", "at": "new View(n)", "start": 195, "end": 206, "related": [{"at": "const n:int32=7;", "start": 167, "end": 183}]}]
+        },
+        {
+          "name": "a-local-cannot-be-kept-by-the-body",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "class Events{all:Callback[];constructor(){this.all=[];}on(this:mut<this>,f:owned<Callback>):void{this.all.add(move(f));}read():int32{return this.all[0]();}}", "function unsafeStore(e:mut<Events>):void{const n:int32=7;e.on(()=>n);}"],
+          "refused": [{"code": "ORIGIN02", "at": "()=>n", "start": 244, "end": 249, "related": [{"at": "const n:int32=7;", "start": 223, "end": 239}]}]
+        },
+        {
+          "name": "a-reference-owner-still-keeps-the-view",
+          "library": true,
+          "source": ["class View{x:borrow<int32,n>;constructor(n:int32){this.x=n;}}", "@reference class Hold{v:View;constructor(v:owned<View>){this.v=move(v);}}", "export function run():int32{const n:int32=7;const x=new Hold(new View(n));return 1;}"],
+          "refused": [{"code": "ORIGIN02", "at": "new View(n)", "start": 197, "end": 208, "related": [{"at": "const n:int32=7;", "start": 164, "end": 180}]}]
+        },
+        {
+          "name": "cannot-hide-retention-behind-an-origin",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "class Events{all:Callback[];constructor(){this.all=[];}on(this:mut<this>,f:owned<Callback>):void{this.all.add(move(f));}read():int32{return this.all[0]();}}", "function put(e:mut<Events>,f:owned<Callback>):origins<Callback,f>{e.on(move(f));return ()=>0;}", "export function run():int32{const g:(e:mut<Events>,f:owned<Callback>)=>origins<Callback,f>=put;return 1;}"],
+          "refused": [{"code": "ORIGIN02", "at": "put", "start": 368, "end": 371, "related": [{"at": "f:owned<Callback>", "start": 209, "end": 226}]}]
+        }
+      ]
+    },
+    {
+      "rule": "A task or generator that holds a callback carries the same requirement, including through an ordinary method.",
+      "cases": [
+        {
+          "name": "across-wait-independent",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "class Events{all:Callback[];constructor(){this.all=[];}on(this:mut<this>,f:owned<Callback>):void{this.all.add(move(f));}read():int32{return this.all[0]();}}", "async function pause():Task<int32>{return 1;}", "async function later(f:owned<Callback>):Task<int32>{const x=await pause();let e=new Events();e.on(move(f));return e.read();}", "export async function run():Task<int32>{return await later(()=>7);}"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        },
+        {
+          "name": "across-wait-lent",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "class Events{all:Callback[];constructor(){this.all=[];}on(this:mut<this>,f:owned<Callback>):void{this.all.add(move(f));}read():int32{return this.all[0]();}}", "async function pause():Task<int32>{return 1;}", "async function later(f:owned<Callback>):Task<int32>{const x=await pause();let e=new Events();e.on(move(f));return e.read();}", "export async function run():Task<int32>{const n:int32=7;return await later(()=>n);}"],
+          "refused": [{"code": "ORIGIN02", "at": "()=>n", "start": 428, "end": 433, "related": [{"at": "const n:int32=7;", "start": 393, "end": 409}]}]
+        },
+        {
+          "name": "stored-before-wait-independent",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "class Events{all:Callback[];constructor(){this.all=[];}on(this:mut<this>,f:owned<Callback>):void{this.all.add(move(f));}read():int32{return this.all[0]();}}", "async function pause():Task<int32>{return 1;}", "async function later(f:owned<Callback>):Task<int32>{let e=new Events();e.on(move(f));const x=await pause();return e.read();}", "export async function run():Task<int32>{return await later(()=>7);}"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        },
+        {
+          "name": "stored-before-wait-lent",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "class Events{all:Callback[];constructor(){this.all=[];}on(this:mut<this>,f:owned<Callback>):void{this.all.add(move(f));}read():int32{return this.all[0]();}}", "async function pause():Task<int32>{return 1;}", "async function later(f:owned<Callback>):Task<int32>{let e=new Events();e.on(move(f));const x=await pause();return e.read();}", "export async function run():Task<int32>{const n:int32=7;return await later(()=>n);}"],
+          "refused": [{"code": "ORIGIN02", "at": "()=>n", "start": 428, "end": 433, "related": [{"at": "const n:int32=7;", "start": 393, "end": 409}]}]
+        },
+        {
+          "name": "sequence-independent",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "class Events{all:Callback[];constructor(){this.all=[];}on(this:mut<this>,f:owned<Callback>):void{this.all.add(move(f));}read():int32{return this.all[0]();}}", "function* later(f:owned<Callback>):Sequence<int32>{let e=new Events();e.on(move(f));yield e.read();}", "export function run():int32{let n1:int32=0;for(const x of later(()=>7))n1+=x;return n1;}"],
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}]
+        },
+        {
+          "name": "sequence-lent",
+          "library": true,
+          "source": ["type Callback=()=>int32;", "class Events{all:Callback[];constructor(){this.all=[];}on(this:mut<this>,f:owned<Callback>):void{this.all.add(move(f));}read():int32{return this.all[0]();}}", "function* later(f:owned<Callback>):Sequence<int32>{let e=new Events();e.on(move(f));yield e.read();}", "export function run():int32{const n:int32=7;let n1:int32=0;for(const x of later(()=>n))n1+=x;return n1;}"],
+          "refused": [{"code": "ORIGIN02", "at": "()=>n", "start": 363, "end": 368, "related": [{"at": "const n:int32=7;", "start": 311, "end": 327}]}]
+        }
+      ]
+    },
+    {
+      "rule": "An installed Tsonic package keeps the same input as the identical local declaration.",
+      "cases": [
+        {
+          "name": "package-method-independent",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}],
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import {Events} from \"events\";", "export function run():int32{let e=new Events();e.on(()=>7);return e.read();}"]}, {"instance": "pkg", "module": "events", "logical": "events.ts", "path": "events.ts", "text": ["type Callback=()=>int32;", "export class Events{all:Callback[];constructor(){this.all=[];}on(this:mut<this>,f:owned<Callback>):void{this.all.add(move(f));}read():int32{return this.all[0]();}}"]}],
+          "maps": [["app", "events", ["pkg", "events"]]]
+        },
+        {
+          "name": "package-method-lent",
+          "library": true,
+          "refused": [{"code": "ORIGIN02", "at": "()=>n", "start": 99, "end": 104, "related": [{"at": "const n:int32=7;", "start": 59, "end": 75}]}],
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import {Events} from \"events\";", "export function run():int32{const n:int32=7;let e=new Events();e.on(()=>n);return e.read();}"]}, {"instance": "pkg", "module": "events", "logical": "events.ts", "path": "events.ts", "text": ["type Callback=()=>int32;", "export class Events{all:Callback[];constructor(){this.all=[];}on(this:mut<this>,f:owned<Callback>):void{this.all.add(move(f));}read():int32{return this.all[0]();}}"]}],
+          "maps": [["app", "events", ["pkg", "events"]]]
+        },
+        {
+          "name": "package-helper-independent",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}],
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import {Events,store} from \"events\";", "export function run():int32{let e=new Events();store(e,()=>7);return e.read();}"]}, {"instance": "pkg", "module": "events", "logical": "events.ts", "path": "events.ts", "text": ["type Callback=()=>int32;", "export class Events{all:Callback[];constructor(){this.all=[];}on(this:mut<this>,f:owned<Callback>):void{this.all.add(move(f));}read():int32{return this.all[0]();}}", "export function store(e:mut<Events>,f:owned<Callback>):void{e.on(move(f));}"]}],
+          "maps": [["app", "events", ["pkg", "events"]]]
+        },
+        {
+          "name": "package-helper-lent",
+          "library": true,
+          "refused": [{"code": "ORIGIN02", "at": "()=>n", "start": 108, "end": 113, "related": [{"at": "const n:int32=7;", "start": 65, "end": 81}]}],
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import {Events,store} from \"events\";", "export function run():int32{const n:int32=7;let e=new Events();store(e,()=>n);return e.read();}"]}, {"instance": "pkg", "module": "events", "logical": "events.ts", "path": "events.ts", "text": ["type Callback=()=>int32;", "export class Events{all:Callback[];constructor(){this.all=[];}on(this:mut<this>,f:owned<Callback>):void{this.all.add(move(f));}read():int32{return this.all[0]();}}", "export function store(e:mut<Events>,f:owned<Callback>):void{e.on(move(f));}"]}],
+          "maps": [["app", "events", ["pkg", "events"]]]
+        },
+        {
+          "name": "package-two-helpers-independent",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call": "run", "gives": 7}],
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import {Events,two} from \"events\";", "export function run():int32{let e=new Events();two(e,()=>7);return e.read();}"]}, {"instance": "pkg", "module": "events", "logical": "events.ts", "path": "events.ts", "text": ["type Callback=()=>int32;", "export class Events{all:Callback[];constructor(){this.all=[];}on(this:mut<this>,f:owned<Callback>):void{this.all.add(move(f));}read():int32{return this.all[0]();}}", "export function store(e:mut<Events>,f:owned<Callback>):void{e.on(move(f));}", "export function one(e:mut<Events>,f:owned<Callback>):void{store(e,move(f));}", "export function two(e:mut<Events>,f:owned<Callback>):void{one(e,move(f));}"]}],
+          "maps": [["app", "events", ["pkg", "events"]]]
+        },
+        {
+          "name": "package-two-helpers-lent",
+          "library": true,
+          "refused": [{"code": "ORIGIN02", "at": "()=>n", "start": 104, "end": 109, "related": [{"at": "const n:int32=7;", "start": 63, "end": 79}]}],
+          "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import {Events,two} from \"events\";", "export function run():int32{const n:int32=7;let e=new Events();two(e,()=>n);return e.read();}"]}, {"instance": "pkg", "module": "events", "logical": "events.ts", "path": "events.ts", "text": ["type Callback=()=>int32;", "export class Events{all:Callback[];constructor(){this.all=[];}on(this:mut<this>,f:owned<Callback>):void{this.all.add(move(f));}read():int32{return this.all[0]();}}", "export function store(e:mut<Events>,f:owned<Callback>):void{e.on(move(f));}", "export function one(e:mut<Events>,f:owned<Callback>):void{store(e,move(f));}", "export function two(e:mut<Events>,f:owned<Callback>):void{one(e,move(f));}"]}],
+          "maps": [["app", "events", ["pkg", "events"]]]
+        }
+      ]
+    },
+    {
+      "rule": "A method that supplies a function of an interface is compared with it like a converted function.",
+      "cases": [
+        {
+          "name": "keeps-what-the-result-names",
+          "source": [
+            "interface Sink { on(this: mut<this>, f: owned<() => int32>): origins<() => int32, f>; }",
+            "class Events implements Sink { all: (() => int32)[]; constructor() { this.all = []; }",
+            "  on(this: mut<Events>, f: owned<() => int32>): origins<() => int32, f> { if (this.all.count === 0) { this.all.add(move(f)); return () => 1; } return move(f); } }",
+            "export function run(): int32 { let s: Sink = new Events(); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ORIGIN02", "at": "Sink", "start": 112, "end": 116, "related": [{ "at": "f: owned<() => int32>", "start": 198, "end": 219 }] }
+          ]
+        },
+        {
+          "name": "keeps-it-in-an-object-with-identity",
+          "source": [
+            "interface Sink { on(this: mut<this>, f: owned<() => int32>): origins<() => int32, f>; }",
+            "@reference class Cell { all: (() => int32)[]; constructor() { this.all = []; } }",
+            "function put(c: mut<Cell>, f: owned<() => int32>): void { c.all.add(move(f)); }",
+            "class Events implements Sink { c: Cell; constructor() { this.c = new Cell(); }",
+            "  on(this: mut<Events>, f: owned<() => int32>): origins<() => int32, f> { put(this.c, move(f)); return () => 1; } }",
+            "export function run(): int32 { let s: Sink = new Events(); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ORIGIN02", "at": "Sink", "start": 273, "end": 277, "related": [{ "at": "f: owned<() => int32>", "start": 352, "end": 373 }] }
+          ]
+        },
+        {
+          "name": "result-names-it-and-nobody-keeps-it",
+          "source": [
+            "interface Sink { on(this: mut<this>, f: owned<() => int32>): origins<() => int32, f>; }",
+            "class Events implements Sink { n: int32; constructor() { this.n = 1; } on(this: mut<Events>, f: owned<() => int32>): origins<() => int32, f> { this.n += 1; return move(f); } }",
+            "export function run(): int32 { let s: Sink = new Events(); return s.on(() => 7)(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 7 }]
+        },
+        {
+          "name": "keeps-what-the-result-does-not-name",
+          "source": [
+            "interface Sink { on(this: mut<this>, f: owned<() => int32>): int32; }",
+            "class Events implements Sink { all: (() => int32)[]; constructor() { this.all = []; }",
+            "  on(this: mut<Events>, f: owned<() => int32>): int32 { this.all.add(move(f)); return this.all[0](); } }",
+            "export function run(): int32 { let s: Sink = new Events(); return s.on(() => 7); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 7 }]
+        },
+        {
+          "name": "keeps-what-is-inside-of-a-lent-input",
+          "source": [
+            "interface Sink { take(this: mut<this>, from: mut<Box>): void; }",
+            "class Box { all: (() => int32)[]; constructor() { this.all = []; } }",
+            "class Events implements Sink { all: (() => int32)[]; constructor() { this.all = []; }",
+            "  take(this: mut<Events>, from: mut<Box>): void { const f = from.all.pop(); if (f !== null) this.all.add(move(f)); } }",
+            "export function run(): int32 { let s: Sink = new Events(); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ORIGIN02", "at": "Sink", "start": 157, "end": 161, "related": [{ "at": "from: mut<Box>", "start": 245, "end": 259 }] }
+          ]
+        },
+        {
+          "name": "keeps-what-is-inside-of-the-receiver",
+          "source": [
+            "interface Sink { give(this: mut<this>, to: mut<Box>): void; }",
+            "class Box { all: (() => int32)[]; constructor() { this.all = []; } }",
+            "class Events implements Sink { all: (() => int32)[]; constructor() { this.all = []; }",
+            "  give(this: mut<Events>, to: mut<Box>): void { const f = this.all.pop(); if (f !== null) to.all.add(move(f)); } }",
+            "export function run(): int32 { let s: Sink = new Events(); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ORIGIN02", "at": "Sink", "start": 155, "end": 159, "related": [{ "at": "give", "start": 219, "end": 223 }] }
+          ]
+        },
+        {
+          "name": "class-with-a-type-argument",
+          "source": [
+            "interface Sink { on(this: mut<this>, f: owned<() => int32>): origins<() => int32, f>; }",
+            "class Events<T> implements Sink { all: (() => int32)[]; x: T; constructor(x: owned<T>) { this.all = []; this.x = move(x); }",
+            "  on(this: mut<Events<T>>, f: owned<() => int32>): origins<() => int32, f> { this.all.add(move(f)); return () => 1; } }",
+            "export function run(): int32 { let s: Sink = new Events<int32>(1); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ORIGIN02", "at": "Sink", "start": 115, "end": 119, "related": [{ "at": "f: owned<() => int32>", "start": 239, "end": 260 }] }
+          ]
+        },
+        {
+          "name": "never-shown",
+          "source": [
+            "interface Sink { on(this: mut<this>, f: owned<() => int32>): origins<() => int32, f>; }",
+            "class Events implements Sink { all: (() => int32)[]; constructor() { this.all = []; }",
+            "  on(this: mut<Events>, f: owned<() => int32>): origins<() => int32, f> { this.all.add(move(f)); return () => 1; } }",
+            "export function run(): int32 { let s = new Events(); return s.on(() => 7)(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        }
+      ]
+    },
+    {
+      "rule": "A function that takes a stored value out of one input and puts it into another one keeps the first.",
+      "cases": [
+        {
+          "name": "from-one-input-to-another",
+          "source": [
+            "class Box { all: (() => int32)[]; constructor(f: owned<() => int32>) { this.all = []; this.all.add(move(f)); } }",
+            "function mix(a: mut<Box>, b: mut<Box>): void { const f = b.all.pop(); if (f !== null) a.all.add(move(f)); }",
+            "export function run(): int32 { let a = new Box(() => 1); let b = new Box(() => 2); mix(a, b); return a.all[1](); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
+          "name": "from-one-input-with-a-loan-to-another",
+          "source": [
+            "class Box { all: (() => int32)[]; constructor(f: owned<() => int32>) { this.all = []; this.all.add(move(f)); } }",
+            "function mix(a: mut<Box>, b: mut<Box>): void { const f = b.all.pop(); if (f !== null) a.all.add(move(f)); }",
+            "export function run(): int32 { const n: int32 = 2; let a = new Box(() => 1); let b = new Box(() => n); mix(a, b); return a.all[1](); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ORIGIN02", "at": "b", "start": 331, "end": 332, "related": [{ "at": "const n: int32 = 2;", "start": 252, "end": 271 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

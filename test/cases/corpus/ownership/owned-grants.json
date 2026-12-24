@@ -11,9 +11,7 @@
         {
           "name": "owned-formal-copies-independently-before-2",
           "source": "function pair(first:mut<int32>,second:owned<int32>):void{}export function main():void{let value:int32=2;pair(value,value);}",
-          "refused": [
-            { "code": "ACCESS03", "at": "value", "start": 115, "end": 120, "related": [{ "at": "value", "start": 109, "end": 114 }] }
-          ]
+          "accepted": []
         },
         {
           "name": "copy-before-a-mutable-loan",

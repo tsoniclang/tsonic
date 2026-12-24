@@ -426,13 +426,24 @@ file has.
 
 - Evaluate in source order, once, including receiver, each argument and each
   index. For an assignment resolve the destination and validate the index
-  before the right side. For compound update read the old value once before
-  the right side, apply the selected operator and store only on success.
-  Reserve exclusive access from the old-value read through installation
-  for a compound update. Read of a separate place is legal; an overlapping
-  access during that operation is not, so `n += n` is an error (`ACCESS03`).
-  A plain
-  assignment evaluates the RHS before
+  before the right side. For a compound update read the old value once, by
+  the input mode of the selected operator, evaluate the right side, apply
+  the operator and store only on success. From the read until the store the
+  destination is held: it and everything in it can be read, but not changed,
+  moved or lent for change. So `n += n` is legal and `n += change(n)` is an
+  error (`ACCESS03`).
+- The same holds for the inputs of a call that are lent for change, the
+  receiver included. The place is resolved in the order of the inputs, with
+  its indexes and their checks, and is held while the later inputs are
+  evaluated. When all inputs are there, the places are lent for change in
+  their order, and the call begins. If a later input fails, nothing is lent.
+  So `items.remove(items.count - 1)` is legal and `items.add(items.pop() ?? 0)`
+  is an error (`ACCESS03`). A loan of a held place that the call gets as well
+  conflicts with the call, as in `set(x, x)` with a loan as second input and
+  in `swap(a[i], a[j])` (`ACCESS03`). An input that is lent for change and is
+  no place, such as the result of a call, is a loan from the moment it is
+  evaluated.
+- A plain assignment evaluates the RHS before
   replacing initialized storage. Self-read for `n = n + 1` is legal; a held
   conflicting result loan at the write is not. A computed destination
   retains the necessary base storage until installation. Do not allow its

@@ -12,7 +12,7 @@ import { type List } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
 import { Unresolved } from "../typing/returned.js";
 import type { Demand } from "./demand.js";
-import { check, generic, type Source, written } from "./translation.js";
+import { check, generic, type Source } from "./translation.js";
 
 // A helper can enter a template, one or more private requests, and the executable.
 export class Sources {
@@ -37,14 +37,14 @@ export class Sources {
     select(this: mut<Sources>, bindings: Bindings, headers: Headers): void {
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);
-            if (!bindings.hasRequests(id) || !written(bindings, headers, id) || !generic(bindings, headers, id)) continue;
+            if (!bindings.hasRequests(id) || !headers.hasBody(bindings, id) || !generic(bindings, headers, id)) continue;
             this.applied = true;
             break;
         }
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);
             if (!this.applied && !bindings.hasRequests(id)) continue;
-            if (written(bindings, headers, id) && !generic(bindings, headers, id)) this.marked.append(id);
+            if (headers.hasBody(bindings, id) && !generic(bindings, headers, id)) this.marked.append(id);
         }
     }
 

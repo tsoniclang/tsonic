@@ -2,13 +2,11 @@ import { PairIndex } from "../base/pair-index.js";
 import { IdList } from "../base/id-list.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import { InstanceKey } from "../core/key.js";
-import { typeParameterCount } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
 import { is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
-import { externalOperation, Routine } from "../syntax/declaration.js";
-import { routineMethod } from "../syntax/declaration-roles.js";
+import { CallableHeader } from "../signatures/publication.js";
 import { kindMutex, kindNominal, kindShared, kindWeak } from "../types/domains.js";
 import { noArguments, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { declaredOwner } from "../typing/targets.js";
@@ -57,15 +55,13 @@ export function reliedMethods(bindings: Bindings, headers: Headers, layouts: Lay
         if (!types.kind(part).same(kindNominal)) continue;
         const owner = types.nominalOwner(part).position;
         for (let member = owner + 1; member < syntax.definitionCount() && syntax.belongsTo(member, owner); member += 1) {
-            const definition = syntax.definition(member);
-            const data = syntax.production(definition);
-            if (!is<Routine>(data) || !data.modifiers.role.same(routineMethod)) continue;
-            // What a function of a library does with threads is stated about its class.
-            if (externalOperation(data)) continue;
             const id = bindings.declarationAt(member);
             const access = headers.receiverAccess(id);
-            if (!parts.whole(position) && (access === null || !access.read())) continue;
-            const receiver = typeParameterCount(syntax, definition) === 0 ? part : declaredOwner(bindings, headers, id);
+            if (access === null || (!parts.whole(position) && !access.read())) continue;
+            // What a function of a library does with threads is stated about its class.
+            const header = headers.at(id);
+            if (is<CallableHeader>(header) && header.external !== null) continue;
+            const receiver = bindings.typeCount(id) === 0 ? part : declaredOwner(bindings, headers, id);
             appendRow(methods, new InstanceKey(id, receiver, noArguments, null));
         }
     }

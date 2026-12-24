@@ -19,7 +19,7 @@ import { inputPosition, type SubstitutionMark, type ValuePosition } from "../typ
 import { ClassType, Input, type ParameterList, type PassingMode, type TypeId, type TypeList, type TypeRow, type Variable } from "../types/type-rows.js";
 
 import { AstTypes } from "./ast-types.js";
-import { CallableHeader, ClassHeader, FieldHeader, type Header, type Declarations, type Place } from "./publication.js";
+import { CallableHeader, ClassHeader, FieldHeader, type Header, InterfaceHeader, type Declarations, type Place } from "./publication.js";
 import { type Contract, Contracts, ClaimSearch } from "./contracts.js";
 import { Conformance } from "./interfaces.js";
 import type { SignatureFormation } from "./annotations.js";
@@ -272,6 +272,15 @@ export class Headers {
     bodyResult(id: DeclarationId): TypeId | null {
         const header = this.at(id);
         return is<CallableHeader>(header) ? header.bodyResult : null;
+    }
+
+    // Whether it has a body that the program can run. A function of an interface and an external operation have none. The body in
+    // a file for all targets that is not in force does not count.
+    hasBody(bindings: Bindings, id: DeclarationId): boolean {
+        const header = this.at(id);
+        if (!is<CallableHeader>(header) || header.external !== null || bindings.syntax().outlined(bindings.definition(id))) return false;
+        const owner = bindings.parent(id);
+        return owner === null || !is<InterfaceHeader>(this.at(owner));
     }
 
     // The contract of a function without a body.

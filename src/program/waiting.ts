@@ -16,7 +16,7 @@ import { Followed } from "./demand.js";
 import { Applied } from "./requests.js";
 import { Search } from "./search.js";
 import type { Templates } from "./templates.js";
-import { generic, written } from "./translation.js";
+import { generic } from "./translation.js";
 import { appliedText } from "./type-text.js";
 
 // A place of `code` that has no function yet, with the instance of the function around it.
@@ -111,7 +111,7 @@ export function waitingIn(bindings: Bindings, headers: mut<Headers>, templates: 
     const first = progress.definitions;
     for (let i = first; i < bindings.count(); i += 1) {
         const id = bindings.declarationAt(i);
-        if (!written(bindings, headers, id) || generic(bindings, headers, id)) continue;
+        if (!headers.hasBody(bindings, id) || generic(bindings, headers, id)) continue;
         search.demand.reserveDefinition(headers, id, reports);
     }
     while (true) {

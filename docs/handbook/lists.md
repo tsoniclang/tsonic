@@ -137,18 +137,7 @@ read(first);
      ^ LOAN02 This access conflicts with a loan that is still live.
 ```
 
-The list is lent before the inputs are read, as for [every method](ownership.md#inside-one-statement). Read what comes from the list first: `const count = row.count; row.add(count);`.
-
-```ts fails ACCESS03
-export function example(row: mut<uint32[]>): void {
-    row.add(row.count);
-}
-```
-
-```errors
-row.add(row.count);
-        ^ ACCESS03 Two parts of this statement use the same value, and one of them changes it or takes it away. Get this value in a statement before, and put it into a const.
-```
+An input can read the list that the method changes, and cannot change it, as for [every method](ownership.md#inside-one-statement): `list.remove(list.count - 1)` is fine, and `list.add(list.pop() ?? 0)` is not.
 
 ## Release
 
