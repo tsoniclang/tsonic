@@ -51,14 +51,14 @@ export function waiting(context: Context, target: PartialCall | Overloads, invoc
     if (is<ArrayLiteral>(syntax.production(ungroup(syntax, node)))) {
         // An operand has been typed already.
         if (!is<Call | Construct>(syntax.production(invocation.call))) return null;
-        const known = is<PartialCall>(target) && !context.headers.types().open(target.input(context, position));
+        const known = is<PartialCall>(target) && !context.headers.types().open(invocation.place(context, target, position).type);
         return known ? null : new ArraySite(node);
     }
     const site = arrowAt(context, node);
     if (site === null) return null;
     // An overload can have more inputs than an arrow whose parts are all written.
     if (!is<PartialCall>(target)) return site;
-    const input = target.input(context, position);
+    const input = invocation.place(context, target, position).type;
     if (!context.headers.types().open(input)) return null;
     return complete(context, site.arrow) && !hasLonger(context, site.arrow, input) ? null : site;
 }

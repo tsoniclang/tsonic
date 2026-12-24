@@ -39,7 +39,7 @@ These depend on the object model of JavaScript, where anything can change while 
 | Tuples | An [object without a class](records.md) |
 | Optional fields | A field with a type that has `null` |
 | Getters and setters | Methods, or a function that [returns a place](places.md) |
-| Optional, default and rest parameters | [Overloads](overloads.md) |
+| Optional and default parameters | [Overloads](overloads.md) |
 | Union of literal types, such as `"left" \| "right"` | A union of small classes, tested with [`switch`](unions.md#all-cases) |
 | Enums | A union of classes, or named constants |
 | Conditional and mapped types | Generics, overloads, [type functions](hkt.md) and [`comptime`](comptime.md) |
@@ -53,7 +53,7 @@ These depend on the object model of JavaScript, where anything can change while 
 | Feature | For now |
 | --- | --- |
 | `switch` over numbers and texts | `if` |
-| Spread, as in `[...a]`, `{ ...a }` and `f(...a)` | Name the parts one by one. [Patterns](variables.md#several-names-from-one-value) have `...others`. |
+| Spread, as in `[...a]` and `{ ...a }`, and `f(a, ...b)` where `b` is only a part of the remaining arguments | Name the parts one by one. [Patterns](variables.md#several-names-from-one-value) have `...others`. |
 | Computed names and methods in an object literal | Written names, and fields that hold a function |
 | An assignment as a value, as in `x = n++`, the comma operator, `void` | Statements of their own |
 | `export default` and `import a from` | Exports with a name |

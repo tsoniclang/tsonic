@@ -217,8 +217,6 @@ Section 2 says what `split` means. No type stands for the pair, so the two resul
 
 ## 10. An input for the remaining arguments
 
-State: not built.
-
 ```ts
 function sum(...values: Slice<int32>): int32 {
     let total = 0;
@@ -232,15 +230,15 @@ sum(...list);        // the array itself, without a copy
 ```
 
 - It is the last input of a function, a method or a constructor. No comma follows it, and it has no `?` and no value of its own (SYN03). All inputs before it are given. Its type is `Slice<T>`, `T[]` or `T[N]` to read, or `owned<T[]>` or `owned<T[N]>` to take (SIG01 for another one, `mut` included). Prefer `Slice<T>`: it and `T[N]` need no list, and `T[]` makes one for each call.
-- The call means the call with an array literal of these arguments at this place. Everything that holds for the literal holds here: types, moves, order, the release of the first ones if a later one fails, the duty to finish, cost and findings. The array ends with the call, so a loan of it cannot leave the call (LOAN01). Without arguments it is `[]`: `N` is 0, and `T` comes from another argument or is CALL06.
-- `...list` in a call gives an array that exists. It is the last argument of the call (SYN03) and the only one for this input. `sum(1, ...list)` is CALL03 at `...list`, and so is `...list` for a function without such an input. It is an ordinary argument with the access, the copy, the move and the findings of one. A fixed array does not become a list by it.
+- The call means the call with an array literal of these arguments at this place. What holds for the literal holds here: moves, order, the release of the first ones if a later one fails, the duty to finish, and cost. Each argument is compared with the type of the elements, like any other argument with its input. So one that does not fit is CALL03 at it, and `T` comes from all of them as in `pair<T>(a: T, b: T)`. The array ends with the call, so a loan of it cannot leave the call (LOAN01). Without arguments it is `[]`: `N` is 0, and `T` comes from another argument or is CALL06.
+- `...list` in a call gives an array that exists. It is the last argument of the call (SYN03) and the only one for this input. `sum(1, ...list)` is CALL03 at `...list`, and so is `...list` for a function without such an input. It is an ordinary argument with the access, the copy, the move and the findings of one. A fixed array does not become a list by it. A function that is a value, a member of the language and `new Error` have no such input, so `...` is CALL03 there too.
 - `sum([1, 2, 3])` has one argument, an array. This is CALL03 for `Slice<int32>`. The finding proposes `...` if the array would fit then.
 - As a value the function takes an array: `const f: (values: Slice<int32>) => int32 = sum;`. A function type has no such input.
 - A method that implements another one has such an input exactly if the interface has it (IMPL02).
 - Two functions that differ only in this are the same declaration twice (BIND01). In a call the functions without it are asked first ([part 5](05-generics.md#the-order-of-the-choices)). Between two with it only the arguments that are written are compared, one by one. The form of the array does not count, although the call means one with a literal. So `f(1, 2)` is CALL04 between `int32[2]` and `Slice<int32>`, and `f()` is CALL04 between `Slice<int32>` and `Slice<string>`. The array of `...list` is compared like every other argument: of these two a list fits only `Slice<int32>`, and for a value of the type `int32[2]` this type is better.
 - An arrow, a function type, an operator, a `declare function` and the methods and constructors of a `declare class` have no such input (SYN03). A requirement of an interface can have one.
 
-**The frontend.** The parser marks the input, and `...list` is a `Spread` around the argument, which stands only in the arguments of a call. `typing/waiting` gives the remaining arguments to `typing/brackets` as the elements of a literal that waits. Such a literal has a node with a range of children: the brackets with all of them, or the call with those from the first remaining argument on. From there on it is the way of every [array literal that waits](05-generics.md#array-literals-that-wait). A finding about the whole array is at the call. The header has the mark for typing, conformance and descriptions. Core has no mark: it gets the `ArrayBuild` and the call.
+**The frontend.** The parser gives the input the role `RestParameter`, and `...list` is a `Spread` around the argument, which stands only in the arguments of a call. `Invocation.place` in `typing/calls` says what the parameter wants for each argument: from the first remaining one on, an element of the array. So the inference, the grades and the trials of arrows treat every argument in the same way, and an array literal among them waits like any other. With `T[N]` the number of the remaining arguments is an equation for `N`. When all arguments have values, `typing/application` makes the array from them as for a literal and puts it in their place. Its node is the call, and a finding about the whole array is there. Only the declaration has the mark, and typing, conformance and descriptions read it there. Types, headers and core have none: core gets the `ArrayBuild` and the call.
 
 ## 11. Elements of another list
 

@@ -43,14 +43,13 @@ function arrowAt(syntax: Syntax, node: NodeId): Arrow | null {
     return is<Arrow>(data) ? data : null;
 }
 
-// The functions of the group that have as many parameters as the call has arguments.
+// The functions of the group that can take as many arguments as the call has.
 function counted(context: Context, rows: TypedRows, call: Invocation, group: Overloads): IdList<Declaration> {
     const bindings: borrow<Bindings> = context.bindings;
     let result = new IdList<Declaration>();
     for (let i: uint32 = 0; i < group.count(); i += 1) {
         const id = group.choice(bindings, rows, i).declaration;
-        const list = parameters(bindings.syntax(), bindings.definition(id));
-        if (list !== null && list.count === call.inputs.count) result.append(id);
+        if (call.miscounted(bindings, id) === null) result.append(id);
     }
     return move(result);
 }

@@ -98,8 +98,6 @@ The rules are in [GENERICS](../GENERICS.md#types-from-claims). `typing/candidate
 
 ### The order of the choices
 
-State: not built.
-
 | Choice | Functions | Claims |
 | --- | --- | --- |
 | 1 | without an [input for the remaining arguments](17-arrays.md#10-an-input-for-the-remaining-arguments) | no |

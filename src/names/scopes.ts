@@ -17,7 +17,7 @@ import type { CoreDeclaration } from "./core.js";
 import { type Declaration, type DeclarationId, exported, nameId, spelling } from "./declaration.js";
 import { hasParts } from "./destructuring.js";
 import { stateLanguage } from "./language.js";
-import { parameters, typeParameterCount } from "./inputs.js";
+import { parameters, takesRest, typeParameterCount } from "./inputs.js";
 import { Links } from "./links.js";
 import { Declarations, type OperatorGroup } from "./members.js";
 import { Resolution } from "./resolution.js";
@@ -216,12 +216,19 @@ export class Bindings {
     signedSlot(id: DeclarationId, slot: uint32): uint32 | null {
         const definition = this.definition(id);
         const list = parameters(this.tree, definition);
-        if (list === null || this.quoted(this.tree.child(definition, list.first + slot))) return null;
+        if (list === null || (slot < list.count && this.quoted(this.tree.child(definition, list.first + slot)))) return null;
         return this.rows.quoted.signed(this.tree, definition, slot);
     }
 
     quotedSlot(id: DeclarationId, position: uint32): uint32 {
         return this.rows.quoted.written(this.tree, this.definition(id), position, true);
+    }
+
+    // The position in the signature of the input for the remaining arguments, or null.
+    restSlot(id: DeclarationId): uint32 | null {
+        const definition = this.definition(id);
+        const list = parameters(this.tree, definition);
+        return list === null || !takesRest(this.tree, definition) ? null : list.count - 1 - this.quotedCount(id);
     }
 
     // The node of the parameter at a position of the signature. `node` is a declared function, an arrow or a function type.

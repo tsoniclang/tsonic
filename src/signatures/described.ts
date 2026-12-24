@@ -11,6 +11,7 @@ import { compareScalars } from "../base/text-order.js";
 import { type Declaration, type DeclarationId, spelling } from "../names/declaration.js";
 import { hasParts } from "../names/destructuring.js";
 import { parameters } from "../names/inputs.js";
+import { restParameter } from "../syntax/declaration-roles.js";
 import type { Bindings } from "../names/scopes.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type origins, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
@@ -231,7 +232,7 @@ export class TypeSearch {
                 if (field.name === name && field.type.same(input.type)) found = slot;
             }
             if (found === null || used.insert(found, 0, 0) !== null) return null;
-            appendRow(inputs, new DescribedInput(name, input.type, input.access.owned()));
+            appendRow(inputs, new DescribedInput(name, input.type, input.access.owned(), data.role.same(restParameter)));
         }
         let missing = createList<DescribedField>();
         for (let slot: uint32 = 0; slot < rowCount(fields); slot += 1) {

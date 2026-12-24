@@ -290,7 +290,7 @@ These parts of TypeScript do not exist in Tsonic.
 | `==`, `!=` | `===` and `!==` |
 | Spread, as in `[...a]` and `{ ...a }` | Name the parts one by one |
 | Class inheritance (`extends`) | Interfaces and fields |
-| Optional, default and rest parameters | Overloads |
+| Optional and default parameters | Overloads |
 | `{ [name: string]: T }` | `Map<string, T>` |
 | Getters and setters | Methods |
 | `T extends A \| B` with any types | [Numeric types only](generics.md#numbers-of-several-types), and `T` is one of them, never the union |

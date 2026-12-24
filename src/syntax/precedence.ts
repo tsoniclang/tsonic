@@ -41,6 +41,7 @@ export class ArrowHead implements ImplicitlyCopyable {
 
 export const openConstruct = new Delimiter("Construct");
 export const openArray = new Delimiter("ArrayLiteral");
+export const openSpread = new Delimiter("Spread");
 export const openRecord = new Delimiter("RecordLiteral");
 export const openField = new Delimiter("FieldValue");
 export const openTemplate = new Delimiter("Template");

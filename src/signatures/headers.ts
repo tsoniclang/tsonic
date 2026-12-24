@@ -10,8 +10,9 @@ import { StaticValue, type TypeId, type TypeList, type TypeRow, type PassingMode
 import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
 import { chargeDependency, chargeHeaders } from "../diagnostics/dimensions.js";
-import { issueKIND03 } from "../diagnostics/codes.js";
-import { kindVoid } from "../types/domains.js";
+import { issueKIND03, issueSIG01 } from "../diagnostics/codes.js";
+import { kindArray, kindList, kindSlice, kindVoid } from "../types/domains.js";
+import { parameters, takesRest } from "../names/inputs.js";
 import { type ThreadClaim } from "./threads.js";
 import { checkCallbacks } from "./callbacks.js";
 import { checkClass, checkContents, ruleOf } from "./categories.js";
@@ -42,6 +43,21 @@ import { expectDefaults, formDefaults } from "./defaults.js";
 import { Applications } from "./applications.js";
 import { ResourceMethod, checkCapabilities, declareCapabilities, type Claim } from "./capabilities.js";
 import { SignatureFormation } from "./annotations.js";
+
+const wholeArray = "The type of an input with ... is Slice<T>, T[] or T[N], or owned<T[]> or owned<T[N]> to take the values.";
+
+// Whether the input for the remaining arguments has a type that a call can make of them.
+function checkRest(syntax: Syntax, definition: NodeId, types: Types, signature: TypeId, reports: mut<Reports>): void {
+    const last = types.parameterCount(signature) - 1;
+    const input = types.input(signature, last);
+    const kind = types.kind(input.type);
+    const access = input.access;
+    if (!access.mutable() && (kind.same(kindList) || kind.same(kindArray) || (kind.same(kindSlice) && !access.owned()))) return;
+    const list = parameters(syntax, definition);
+    if (list === null) throw new Error("Expected a function");
+    const parameter = syntax.child(definition, list.first + list.count - 1);
+    reports.report(Finding.hinted(issueSIG01, syntax.span(syntax.child(parameter, 1)), null, wholeArray));
+}
 
 export class HeaderTasks {
     private rows: Declarations;
@@ -201,6 +217,7 @@ export class HeaderTasks {
         const definition = bindings.definition(id);
         const data = syntax.production(definition);
         const before = reports.findingCount();
+        if (takesRest(syntax, definition)) checkRest(syntax, definition, this.table, type, reports);
         const receiver = is<Routine>(data) ? this.receiverOf(syntax, id, data) : null;
         let external: RulesId | null = null;
         if (is<Routine>(data) && receiver !== null && data.modifiers.role.same(routineMethod) && bindings.decorator(id) !== null) {

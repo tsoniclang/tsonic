@@ -169,6 +169,7 @@ function construction(machine: mut<Machine>, source: Source, account: mut<Accoun
         const item = field(machine, source, account, inputs.type, new DescribedField(input.name, input.type));
         if (item === null) return false;
         item.put(machine, source, "owned", plainCell(Scalar.logical(input.owned)));
+        item.put(machine, source, "rest", plainCell(Scalar.logical(input.rest)));
         machine.memory.write(inputs.object, position, plainCell(item.object));
     }
     const missing = inner.list(machine, source, account, "missing", rowCount(written.missing));

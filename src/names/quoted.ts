@@ -66,6 +66,8 @@ export class QuotedInputs {
             if (left === 0) return slot;
             left -= 1;
         }
+        // Behind the last parameter are the other arguments that it takes.
+        if (!quoted) return list.count + left;
         throw new Error("Missing parameter of a function");
     }
 
@@ -81,7 +83,7 @@ export class QuotedInputs {
         const list = parameters(syntax, definition);
         if (list === null || this.none()) return slot;
         let position = slot;
-        for (let before: uint32 = 0; before < slot; before += 1) {
+        for (let before: uint32 = 0; before < slot && before < list.count; before += 1) {
             if (this.position(syntax.child(definition, list.first + before)) !== null) position -= 1;
         }
         return position;

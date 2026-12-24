@@ -20,7 +20,7 @@ import { type Brackets, brackets } from "./brackets.js";
 import { FunctionValue, noteFunction } from "./callables.js";
 import { ArrowSite } from "./captures.js";
 import { madeForm } from "./computed.js";
-import { CheckedCall, DeclaredCall, Invocation, LiteralInput, OpenCall, type Selection } from "./calls.js";
+import { CheckedCall, DeclaredCall, Invocation, OpenCall, type Selection } from "./calls.js";
 import { PartialCall } from "./callee.js";
 import type { Context } from "./context.js";
 import { ScalarCall } from "./conversions.js";
@@ -42,7 +42,7 @@ import { inRecord, instanceMember, member, SelectField } from "./members.js";
 import { domainFloat64, type NumericDomain } from "../names/standard.js";
 import { offered } from "./offers.js";
 import { argumentAt, hasPayload, ResourceMember, ResourceUse } from "./resources.js";
-import { writtenNumber } from "./literals.js";
+import { LiteralInput, writtenNumber } from "./literals.js";
 import { ArraySite, waiting } from "./waiting.js";
 import { Request } from "./operands.js";
 import { quoting } from "./quoting.js";
@@ -165,7 +165,8 @@ export class Calls {
         const callee = invocation.callee(context.bindings.syntax());
         const made = making ? madeForm(context, invocation, callee, reports) : null;
         const syntax = context.bindings.syntax();
-        if (making ? made === null : !invocation.arity(syntax, callee, 1, reports)) {
+        const spread = made !== null && invocation.refusesSpread(syntax, null, reports);
+        if (spread || (making ? made === null : !invocation.arity(syntax, callee, 1, reports))) {
             this.stack.results.append(faulty(context, rows, invocation.node));
             return;
         }
@@ -316,7 +317,7 @@ export class Calls {
         this.stack.push(new Settle());
         for (let i: uint32 = 0; i < found.solution.arrayCount(); i += 1) {
             const position = found.solution.placeOf(i);
-            const place = found.call.input(context, position).type;
+            const place = apply.invocation.place(context, found.call, position).type;
             this.stack.push(new Request(apply.invocation.argument(context.bindings, position), place, apply.invocation.checked, false));
         }
         appendRow(this.solving, move(found));
@@ -439,8 +440,10 @@ export class Calls {
             this.stack.results.append(faulty(context, rows, call.node));
             return;
         }
-        const wrong = target !== null && invocation.acknowledged() && !is<PartialCall | Overloads | DeclaredCall | OpenCall>(target);
-        if (wrong) {
+        const builtIn = target !== null && !is<PartialCall | Overloads | DeclaredCall | OpenCall>(target);
+        const spread = builtIn && invocation.refusesSpread(context.bindings.syntax(), null, reports);
+        const wrong = spread || (builtIn && invocation.acknowledged());
+        if (wrong && !spread) {
             const syntax = context.bindings.syntax();
             reports.report(refused(syntax, invocation.call, syntax.span(invocation.node)));
         }
@@ -457,14 +460,13 @@ export class Calls {
                 const waits = waiting(context, target, invocation, position);
                 if (is<ArraySite>(waits)) this.stack.push(new Elements(new Request(node, null, invocation.checked, false), null));
                 if (waits !== null) continue;
-                const pattern = is<PartialCall>(target) ? target.input(context, position) : null;
+                const pattern = is<PartialCall>(target) ? invocation.place(context, target, position).type : null;
                 const known = pattern === null || context.headers.types().open(pattern) ? null : pattern;
                 this.stack.push(new Request(node, known, invocation.checked,known === null));
             } else if (is<Collection>(target)) this.stack.push(new Request(node, target.input.type, invocation.checked,false));
             else if (is<DeclaredCall | OpenCall | FunctionValue | NewError | ResourceUse>(target)) {
                 const input = is<NewError>(target) ? target.input : is<ResourceUse>(target) ? target.expected(context, node, position)
-                    : is<DeclaredCall>(target) ? target.input(context, position)
-                    : is<OpenCall>(target) ? target.input(context, position) : target.input(context, position);
+                    : is<DeclaredCall | OpenCall>(target) ? invocation.place(context, target, position) : target.input(context, position);
                 this.input(context, invocation, position, input);
             } else if (is<Pattern>(target)) this.stack.push(new Request(node, null, invocation.checked,false));
             else if (is<ScalarCall>(target)) this.stack.push(new Request(node, target.input(context, node), invocation.checked,false));

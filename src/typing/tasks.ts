@@ -8,7 +8,8 @@ import { move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from
 import type { ArrayLiteral, Binary, RecordLiteral, Unary } from "../syntax/expression.js";
 import type { NodeId } from "../syntax/node.js";
 import type { TypeId } from "../types/type-rows.js";
-import type { Invocation, LiteralInput } from "./calls.js";
+import type { Invocation } from "./calls.js";
+import type { LiteralInput } from "./literals.js";
 import type { Context, Expectation } from "./context.js";
 import type { ExpressionId } from "./expressions.js";
 import type { SelectField } from "./members.js";

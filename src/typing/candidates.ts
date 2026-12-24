@@ -4,7 +4,8 @@ import { issueCALL04 } from "../diagnostics/codes.js";
 import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import type { Bindings } from "../names/scopes.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { numeric } from "../types/domains.js";
 import { accepts } from "../types/relations.js";
@@ -43,7 +44,7 @@ class Grades {
     record(this: mut<Grades>, context: mut<Context>, rows: TypedRows, inputs: Solution, reports: mut<Reports>): boolean {
         for (let i: uint32 = 0; i < this.offered.count(); i += 1) {
             const type = this.type(i);
-            const parameter = this.call.input(context, i).type;
+            const parameter = inputs.invocation.place(context, this.call, i).type;
             const listed = inputs.listed(i);
             if (listed !== null) {
                 if (!inputs.array(listed).fits(context, rows, parameter, this.values, reports)) return false;
@@ -110,7 +111,12 @@ function graded(context: mut<Context>, rows: mut<TypedRows>, inputs: Solution, c
     return row.record(context, rows, inputs, reports) ? new Graded(true, move(row)) : new Graded(true, null);
 }
 
+// One choice among the functions of one family: those with an input for the remaining arguments, or the others.
 class Candidates {
+    private readonly overloads: Overloads;
+    private readonly rest: boolean;
+    // Whether one of them can take as many arguments as the call has.
+    counted: boolean;
     private applicable: List<Grades>;
     private choices: List<Candidate>;
     private reason: Candidate;
@@ -121,7 +127,10 @@ class Candidates {
     asks: boolean;
     private rejected: Rejected | null;
 
-    constructor(first: Candidate, claims: boolean) {
+    constructor(first: Candidate, overloads: Overloads, rest: boolean, claims: boolean) {
+        this.overloads = overloads;
+        this.rest = rest;
+        this.counted = false;
         this.claims = claims;
         this.asks = false;
         this.rejected = null;
@@ -140,7 +149,9 @@ class Candidates {
     private consider(this: mut<Candidates>, context: mut<Context>, rows: mut<TypedRows>, inputs: Solution, candidate: Candidate,
         reports: mut<Reports>): void {
         const invocation = inputs.invocation;
-        if (!invocation.suits(context.bindings, candidate.declaration)) return;
+        const bindings: borrow<Bindings> = context.bindings;
+        if ((bindings.restSlot(candidate.declaration) !== null) !== this.rest || !invocation.suits(bindings, candidate.declaration)) return;
+        if (invocation.miscounted(bindings, candidate.declaration) === null) this.counted = true;
         const site = context.bindings.syntax().span(invocation.call);
         if (!reports.admitWork(chargeCandidate, invocation.count() + 1, site)) return;
         const trial = new Attempt(context, rows, reports);
@@ -164,17 +175,25 @@ class Candidates {
         return this.claims && is<PartialCall>(call) ? call.withClaims() : call;
     }
 
-    // Considers all functions.
-    all(this: mut<Candidates>, context: mut<Context>, rows: mut<TypedRows>, inputs: Solution, overloads: Overloads, reports: mut<Reports>): void {
+    private all(this: mut<Candidates>, context: mut<Context>, rows: mut<TypedRows>, inputs: Solution, reports: mut<Reports>): void {
         const outer = context.trials.withheld;
         context.trials.withheld = false;
-        for (let i: uint32 = 0; i < overloads.count() && !reports.stopped(); i += 1) {
-            const candidate = overloads.choice(context.bindings, rows, i);
+        for (let i: uint32 = 0; i < this.overloads.count() && !reports.stopped(); i += 1) {
+            const candidate = this.overloads.choice(context.bindings, rows, i);
             this.consider(context, rows, inputs, candidate, reports);
         }
         if (!reports.stopped()) this.bodies(context, rows, inputs, reports);
         if (context.trials.withheld) this.asks = true;
         context.trials.withheld = outer;
+    }
+
+    // Chooses without claims. Null, or the same choice with claims, if only that one can find something.
+    find(this: mut<Candidates>, context: mut<Context>, rows: mut<TypedRows>, inputs: Solution, reports: mut<Reports>): Candidates | null {
+        this.all(context, rows, inputs, reports);
+        if (this.fits() || !this.asks || reports.stopped()) return null;
+        let second = new Candidates(this.reason, this.overloads, this.rest, true);
+        second.all(context, rows, inputs, reports);
+        return move(second);
     }
 
     // The first candidate that is still possible, from a position on.
@@ -229,7 +248,7 @@ class Candidates {
         const row = rowAt(this.applicable, rejected.candidate);
         const arrow = inputs.arrow(rejected.argument);
         if (arrow === null) throw new Error("Expected an arrow");
-        row.call.input(context, rejected.argument).reject(context, arrow.node, row.type(rejected.argument), reports);
+        inputs.invocation.place(context, row.call, rejected.argument).reject(context, arrow.node, row.type(rejected.argument), reports);
         return true;
     }
 
@@ -300,6 +319,12 @@ export function only(context: mut<Context>, rows: mut<TypedRows>, inputs: Soluti
     return row.grades === null ? call.withClaims() : call;
 }
 
+// The choice of one family, with claims if nothing fits without them.
+function family(context: mut<Context>, rows: mut<TypedRows>, inputs: Solution, first: owned<Candidates>, reports: mut<Reports>): Candidates {
+    const second = first.find(context, rows, inputs, reports);
+    return second === null ? move(first) : move(second);
+}
+
 export function choose(context: mut<Context>, rows: mut<TypedRows>, inputs: Solution, overloads: Overloads,
     reports: mut<Reports>): DeclaredCall | PartialCall | null {
     if (overloads.count() === 0) {
@@ -311,11 +336,11 @@ export function choose(context: mut<Context>, rows: mut<TypedRows>, inputs: Solu
         const call = inputs.invocation.candidate(context, first.declaration, first.receiver, first.constructed, reports);
         return is<PartialCall>(call) ? only(context, rows, inputs, call, reports) : call;
     }
-    let choices = new Candidates(first, false);
-    choices.all(context, rows, inputs, overloads, reports);
-    if (!choices.fits() && choices.asks && !reports.stopped()) {
-        choices = new Candidates(first, true);
-        choices.all(context, rows, inputs, overloads, reports);
+    const spreads = inputs.invocation.spreads(context.bindings.syntax());
+    let choices = family(context, rows, inputs, new Candidates(first, overloads, spreads, false), reports);
+    if (!spreads && !choices.fits() && !reports.stopped()) {
+        let others = family(context, rows, inputs, new Candidates(first, overloads, true, false), reports);
+        if (others.fits() || (others.counted && !choices.counted)) choices = move(others);
     }
     if (reports.stopped()) return null;
     if (!choices.fits()) {

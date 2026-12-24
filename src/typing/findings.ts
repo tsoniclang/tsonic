@@ -7,7 +7,7 @@ import { appendRow, createList, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";
 import { declaredText } from "../signatures/declared-text.js";
 import type { NodeId } from "../syntax/node.js";
-import { kindAbsence, kindNever, kindUnion } from "../types/domains.js";
+import { hasElements, kindAbsence, kindNever, kindUnion } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { includes } from "../types/patterns.js";
 import { accepts } from "../types/relations.js";
@@ -19,6 +19,8 @@ import { type ExpressionId, Faulty, type TypedExpression } from "./expressions.j
 import { returnPlaces } from "./return-places.js";
 
 export const absent = "The value can be null. Test it with === null first, or say with ?? what counts instead.";
+
+const spreads = "The input takes the values one by one. Write ... before an array, as in sum(...list).";
 
 // A type in a finding.
 export function term(context: Context, type: TypeId): Term {
@@ -54,25 +56,31 @@ export class Destination implements ImplicitlyCopyable {
     readonly type: TypeId;
     private readonly related: NodeId | null;
     private readonly code: Code<Difference>;
+    // Whether it is an element of the array for the remaining arguments.
+    private readonly gathered: boolean;
 
-    private constructor(type: TypeId, related: NodeId | null, code: Code<Difference>) {
+    private constructor(type: TypeId, related: NodeId | null, code: Code<Difference>, gathered: boolean) {
+        this.gathered = gathered;
         this.type = type;
         this.related = related;
         this.code = code;
     }
 
     static value(type: TypeId, related: NodeId | null): Destination {
-        return new Destination(type, related, issueBODY02);
+        return new Destination(type, related, issueBODY02, false);
     }
 
     static parameter(type: TypeId, site: NodeId): Destination {
-        return new Destination(type, site, issueCALL03);
+        return new Destination(type, site, issueCALL03, false);
     }
 
     // The parameter of a built-in operation has no place in a source.
     static builtIn(type: TypeId): Destination {
-        return new Destination(type, null, issueCALL03);
+        return new Destination(type, null, issueCALL03, false);
     }
+
+    // One of the arguments that this input takes as an array.
+    element(types: Types): Destination { return new Destination(types.argument(this.type, 0), this.related, this.code, true); }
 
     rejectLiteral(context: Context, node: NodeId, floating: boolean, reports: mut<Reports>): void {
         const syntax = context.bindings.syntax();
@@ -109,7 +117,9 @@ export class Destination implements ImplicitlyCopyable {
         const wanted = term(context, this.type);
         const given = term(context, type);
         const test = maybeAbsent(types, type) && !includes(types, this.type, types.existingPrimitive(kindAbsence));
-        reports.report(test ? Finding.advised(new Advice(this.code.diagnostic, wanted, given, absent), syntax.span(node), origin)
+        const whole = this.gathered && hasElements(types.kind(type)) && includes(types, this.type, types.argument(type, 0));
+        const advice = test ? absent : whole ? spreads : null;
+        reports.report(advice !== null ? Finding.advised(new Advice(this.code.diagnostic, wanted, given, advice), syntax.span(node), origin)
             : Finding.difference(this.code, syntax.span(node), origin, wanted, given));
     }
 }

@@ -3,7 +3,7 @@ import { CallableHeader, type Declarations, MemberEvidence } from "./publication
 import { definitionName, type DeclarationId } from "../names/declaration.js";
 import { routineMethod } from "../syntax/declaration-roles.js";
 import { Routine } from "../syntax/declaration.js";
-import { typeParameterCount } from "../names/inputs.js";
+import { takesRest, typeParameterCount } from "../names/inputs.js";
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { chargeConformance } from "../diagnostics/dimensions.js";
@@ -207,6 +207,7 @@ export class Witnesses {
             if (is<Routine>(data) && data.modifiers.role.same(routineMethod) && !data.modifiers.restricted
                 && formation.annotations.get(member) === null) return true;
             if (bindings.quotedCount(candidate) !== 0 || bindings.hasDropDecorator(candidate)) continue;
+            if (takesRest(syntax, member) !== takesRest(syntax, bindings.definition(required))) continue;
             if (this.matches(types, formation, new MemberMatch(required, candidate, signature), contract, reports)) {
                 this.results.implement(head, required, candidate, typeParameterCount(syntax, member) !== 0);
                 return true;

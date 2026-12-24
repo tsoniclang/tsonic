@@ -84,17 +84,15 @@ export class Inference {
     private slots: Slots;
     private sites: List<Site>;
     private remainders: List<Remainder>;
-    // The types of the inputs, with what is known at the start of a round of claims.
+    // What the parameters want for the arguments, with what is known at the start of a round of claims.
     private inputs: TypeList;
     // The claims among which nothing decided in the last round.
     private possible: IdList<Node>;
 
-    constructor(types: Types, call: PartialCall) {
+    constructor(types: Types, call: PartialCall, inputs: owned<TypeList>) {
         this.call = call;
+        this.inputs = move(inputs);
         this.possible = new IdList<Node>();
-        this.inputs = new IdList<TypeRow>();
-        const signature = call.pattern.header.signature;
-        for (let i: uint32 = 0; i < types.parameterCount(signature); i += 1) this.inputs.append(types.parameterType(signature, i));
         this.slots = new Slots(call.callee.declaration);
         this.sites = createList<Site>();
         this.remainders = createList<Remainder>();

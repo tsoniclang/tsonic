@@ -18,7 +18,10 @@ import { encodeLiteral } from "../types/numbers.js";
 import { OpenNumber } from "../types/open-numbers.js";
 import type { TypeId } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
-import type { Expectation } from "./context.js";
+import type { TypedRows } from "./body.js";
+import type { Context, Expectation } from "./context.js";
+import type { ExpressionId } from "./expressions.js";
+import type { Destination } from "./findings.js";
 
 // Keep the sign until the destination is known. The magnitude of the signed minimum is not a positive value there.
 export class WrittenNumber implements ImplicitlyCopyable {
@@ -137,4 +140,32 @@ export function fitNumber(syntax: Syntax, types: Types, node: NodeId, destinatio
     }
     const candidate = new Candidate(move(magnitude), written);
     return candidate.select(types, destination, syntax.span(node), reports);
+}
+
+// A number offered to a parameter is tried in that parameter's domain. On a miss the call explains the failure.
+export class LiteralInput implements ImplicitlyCopyable {
+    readonly node: NodeId;
+    readonly destination: Destination;
+    readonly number: WrittenNumber;
+
+    constructor(node: NodeId, destination: Destination, number: WrittenNumber) {
+        this.node = node;
+        this.destination = destination;
+        this.number = number;
+    }
+
+    fit(context: Context, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId | null {
+        const syntax = context.bindings.syntax();
+        const types = context.headers.types();
+        const mark = reports.beginTrial();
+        const value = fitNumber(syntax, types, this.node, this.destination.type, reports);
+        reports.discardTrial(mark);
+        if (reports.stopped()) return null;
+        if (is<OpenNumber>(value)) return rows.expression(this.node, value.type, value);
+        if (!is<Scalar>(value)) {
+            this.destination.rejectLiteral(context, this.node, this.number.floating, reports);
+            return null;
+        }
+        return rows.expression(this.node, types.existingPrimitive(value.kind), value);
+    }
 }

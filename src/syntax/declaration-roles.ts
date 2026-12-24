@@ -41,6 +41,8 @@ class ParameterRole implements ImplicitlyCopyable {
 export type { ParameterRole };
 
 export const ordinaryParameter = new ParameterRole("Parameter");
+// `...values: Slice<T>`
+export const restParameter = new ParameterRole("RestParameter");
 export const receiverParameterRole = new ParameterRole("ReceiverParameter");
 export const arrowParameterRole = new ParameterRole("ArrowParameter");
 export const catchParameterRole = new ParameterRole("CatchParameter");

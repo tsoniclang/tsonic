@@ -23,7 +23,7 @@ import { Subscript } from "./arrays.js";
 import { noteFunction } from "./callables.js";
 import { ArrowSite } from "./captures.js";
 import { coalesce, Fallback } from "./coalesce.js";
-import { CheckedCall, LiteralInput, operatorSite, OperatorUse } from "./calls.js";
+import { CheckedCall, operatorSite, OperatorUse } from "./calls.js";
 import type { Context, Expectation } from "./context.js";
 import { canFail } from "./errors.js";
 import { fail, go } from "./exits.js";
@@ -42,7 +42,7 @@ import { Alternatives, Arms, Contest, Elements, FirstElement, Gathered, Joined, 
 import { SelectField, entryName, missingShared } from "./members.js";
 import { domainFloat64 } from "../names/standard.js";
 import { woven } from "./joining.js";
-import { writtenNumber } from "./literals.js";
+import { LiteralInput, writtenNumber } from "./literals.js";
 import { waitingArrow } from "./waiting.js";
 import { Operands, Request } from "./operands.js";
 import { binaryOperator, secondType } from "./operators.js";

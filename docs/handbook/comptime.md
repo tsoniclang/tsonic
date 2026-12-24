@@ -140,6 +140,11 @@ export function example(): uint32 {
 }
 ```
 
+```errors
+return width<area>();
+             ^ KIND03 Supply a compile-time value of the required type.
+```
+
 With the test in the request it has one:
 
 ```ts run example() = 9

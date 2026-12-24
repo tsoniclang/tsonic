@@ -7,7 +7,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { Siblings } from "../syntax/children.js";
 import { ComputedFunction, Constructor, Contract, Parameter, Routine } from "../syntax/declaration.js";
-import { contractClass, ordinaryParameter, routineMethod, sequenceTypeArguments } from "../syntax/declaration-roles.js";
+import { contractClass, ordinaryParameter, restParameter, routineMethod, sequenceTypeArguments } from "../syntax/declaration-roles.js";
 import { Arrow, Call, Member } from "../syntax/expression.js";
 import { constructorNameRole, decoratorNameRole, literalThis, operatorBaseName, typeHeadName,
     openExtent, StaticAtom, typeNameRole, valueNameRole, type Literal } from "../syntax/leaves.js";
@@ -531,7 +531,7 @@ export class Resolver {
         else if (is<ArrayType>(data)) this.array(owner, site, data);
         else if (is<TypeSequence>(data)) {
             if (data.role.same(sequenceTypeArguments)) this.typeArguments(owner, site);
-        } else if (is<Parameter>(data) && data.role.same(ordinaryParameter)) {
+        } else if (is<Parameter>(data) && (data.role.same(ordinaryParameter) || data.role.same(restParameter))) {
             return this.parameter(owner, data.name.of(site));
         }
         return this.parameterNames(owner, site);

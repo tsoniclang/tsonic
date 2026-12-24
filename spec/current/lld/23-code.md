@@ -393,7 +393,7 @@ The words and the drawing belong to the command; the diagnostic has the text, it
 
 `Reports` translates each place in a text when a finding or a limit arrives, so no check knows about it. A finding with the same code, the same place of `code` and the same piece of the text is reported once, for the first application, as the findings of instances are today.
 
-**In the program that runs**, a made function is a function of the output like every other one. A trace names it as the backend does, in JavaScript `code`. It has no place in the source, because a text has no file.
+**In the program that runs**, a made function is a function of the output like every other one. A trace names it as the backend does, in JavaScript `code`. A text has no file, so each operation of it has the place of the `code` that the program wrote. `Program.site` gives that place, also for source maps.
 
 ## 14. Tests
 

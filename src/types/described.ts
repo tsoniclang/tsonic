@@ -18,8 +18,11 @@ export class DescribedInput implements ImplicitlyCopyable {
     readonly name: string;
     readonly type: TypeId;
     readonly owned: boolean;
+    // Whether it takes the remaining arguments, as in `...items: Slice<T>`.
+    readonly rest: boolean;
 
-    constructor(name: string, type: TypeId, owned: boolean) {
+    constructor(name: string, type: TypeId, owned: boolean, rest: boolean) {
+        this.rest = rest;
         this.name = name;
         this.type = type;
         this.owned = owned;

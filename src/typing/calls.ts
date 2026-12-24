@@ -1,6 +1,7 @@
 import { IdList } from "../base/id-list.js";
 import { ungroup } from "../names/resolution.js";
-import { issueLINK10, issueBODY05, issueCALL01, issueCALL02, issueCALL05, issueSIG03 } from "../diagnostics/codes.js";
+import { issueLINK10, issueBODY05, issueCALL01, issueCALL02, issueCALL03, issueCALL05, issueSIG03 } from "../diagnostics/codes.js";
+import { Advice } from "../diagnostics/detail.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { CoreDeclaration } from "../names/core.js";
@@ -9,29 +10,26 @@ import { parameters, typeParameterCount } from "../names/inputs.js";
 import { libraryError, libraryRegExp, libraryUnknown } from "../names/standard.js";
 import type { Bindings } from "../names/scopes.js";
 import { BinderValue, Family, firstSource, LocalValue, ParameterValue, type ValueBinding } from "../names/symbol.js";
-import { type borrow, Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, Error, is, type ImplicitlyCopyable, move, type mut, type uint32 } from "../platform/core.js";
 import { CallableHeader, ClassHeader } from "../signatures/publication.js";
 import { Application } from "../signatures/specialize.js";
 import type { Span } from "../source/span.js";
 import { type Child, Siblings } from "../syntax/children.js";
 import { Routine } from "../syntax/declaration.js";
-import { Call, Construct } from "../syntax/expression.js";
+import { Call, Construct, Spread } from "../syntax/expression.js";
 import type { NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
 import { ArrayType } from "../syntax/type-syntax.js";
 import { scalarDomain, hasEntries, libraryKind } from "../types/domains.js";
 import type { TypeId, TypeRange, TypeRow } from "../types/type-rows.js";
-import { Scalar } from "../types/value.js";
 import { type Collection, factory, zeros } from "./arrays.js";
 import type { TypedRows } from "./body.js";
 import { FunctionValue, isFunction } from "./callables.js";
 import type { Context } from "./context.js";
 import { ScalarCall } from "./conversions.js";
-import { OpenNumber } from "../types/open-numbers.js";
 import { DefaultObject, type ExpressionId, Faulty } from "./expressions.js";
 import { NewError } from "./errors.js";
 import { Destination, term } from "./findings.js";
-import { fitNumber, type WrittenNumber } from "./literals.js";
 import { LeftOut, leftOutMember, leftOut, Overloads } from "./overloads.js";
 import { usable } from "./members.js";
 import { Pattern } from "./patterns.js";
@@ -127,6 +125,13 @@ export type Construction = Overloads | DeclaredCall | OpenCall | PartialCall | D
 export type Selection = Overloads | FunctionValue | PartialCall | Collection | NewError | ResourceUse | DeclaredCall | OpenCall | ScalarCall | CheckedCall
     | Explicit | Pattern | Wrapping;
 
+const noRest = "An array with ... goes only to an input with ..., as in function sum(...values: Slice<int32>). Give the array itself.";
+const oneArray = "An array with ... gives the whole input, so no other value can stand before it there. Put all of them into one array.";
+
+function misplacedSpread(syntax: Syntax, spread: NodeId, site: NodeId | null, reason: string): Finding {
+    return Finding.advised(new Advice(issueCALL03.diagnostic, null, null, reason), syntax.span(spread), site === null ? null : syntax.span(site));
+}
+
 // Whether the class behind `new` has as many type arguments as it needs.
 function typed(syntax: Syntax, target: NodeId, expected: uint32, reports: mut<Reports>): boolean {
     const count = syntax.childCount(target) - 1;
@@ -220,7 +225,55 @@ export class Invocation implements ImplicitlyCopyable {
         return this.written(bindings.syntax(), bindings.quotedSlot(this.like, index));
     }
 
-    written(syntax: Syntax, slot: uint32): NodeId { return syntax.child(this.call, this.inputs.first + slot); }
+    // In `f(...list)` the argument is the list.
+    written(syntax: Syntax, slot: uint32): NodeId {
+        const node = syntax.child(this.call, this.inputs.first + slot);
+        const data = syntax.production(node);
+        return is<Spread>(data) ? data.operand.of(node) : node;
+    }
+
+    // `...list`, which is the last argument, or null.
+    private spread(syntax: Syntax): NodeId | null {
+        if (this.inputs.count === 0) return null;
+        const last = syntax.child(this.call, this.inputs.first + this.inputs.count - 1);
+        return is<Spread>(syntax.production(last)) ? last : null;
+    }
+
+    spreads(syntax: Syntax): boolean { return this.spread(syntax) !== null; }
+
+    // Reports `...list` for something that has no input for it.
+    refusesSpread(syntax: Syntax, site: NodeId | null, reports: mut<Reports>): boolean {
+        const spread = this.spread(syntax);
+        if (spread === null) return false;
+        reports.report(misplacedSpread(syntax, spread, site, noRest));
+        return true;
+    }
+
+    // The position in the signature from which on the arguments are the elements of one array. Null if the function has no input
+    // for the remaining arguments, or if the call gives it an array.
+    gathered(bindings: Bindings, id: DeclarationId): uint32 | null { return this.spreads(bindings.syntax()) ? null : bindings.restSlot(id); }
+
+    // The parameter for the argument at this position.
+    parameter(bindings: Bindings, id: DeclarationId, position: uint32): NodeId {
+        const rest = this.gathered(bindings, id);
+        return bindings.inputNode(bindings.definition(id), rest !== null && position > rest ? rest : position);
+    }
+
+    // What the parameter wants for the argument at this position. For a remaining argument it is an element of the array.
+    place(context: Context, target: DeclaredCall | PartialCall | OpenCall, position: uint32): Destination {
+        const id = is<DeclaredCall>(target) ? target.target.declaration : is<PartialCall>(target) ? target.callee.declaration : target.declaration;
+        const rest = this.gathered(context.bindings, id);
+        const slot = rest !== null && position > rest ? rest : position;
+        const input = is<PartialCall>(target) ? Destination.parameter(target.input(context, slot), this.parameter(context.bindings, id, slot))
+            : is<DeclaredCall>(target) ? target.input(context, slot) : target.input(context, slot);
+        return rest !== null && slot === rest ? input.element(context.headers.types()) : input;
+    }
+
+    // Where a value stands that a function gets. The array of the remaining arguments stands at the call.
+    site(bindings: Bindings, id: DeclarationId, position: uint32): NodeId {
+        const rest = this.gathered(bindings, id);
+        return rest !== null && rest === position ? this.call : this.argument(bindings, position);
+    }
 
     // The position in the signature of the argument at this place, or null if it is for an `ast` parameter.
     signed(bindings: Bindings, slot: uint32): uint32 | null { return this.like === null ? slot : bindings.signedSlot(this.like, slot); }
@@ -237,12 +290,35 @@ export class Invocation implements ImplicitlyCopyable {
     }
 
     private runtimeArity(syntax: Syntax, site: NodeId, expected: uint32, reports: mut<Reports>): boolean {
+        if (this.refusesSpread(syntax, site, reports)) return false;
         const count = this.inputs.count;
         if (count !== expected) {
             reports.report(Finding.difference(issueCALL02, syntax.span(this.call), syntax.span(site), expected, count));
             return false;
         }
         return true;
+    }
+
+    // What is wrong with the number of the arguments for this function, or null.
+    miscounted(bindings: Bindings, id: DeclarationId): Finding | null {
+        const syntax = bindings.syntax();
+        const list = parameters(syntax, bindings.definition(id));
+        const count: uint32 = list === null ? 0 : list.count;
+        const given = this.inputs.count;
+        const rest = bindings.restSlot(id) !== null;
+        const name = bindings.nameNode(id);
+        const spread = this.spread(syntax);
+        if (spread !== null && (!rest || given > count)) return misplacedSpread(syntax, spread, name, rest ? oneArray : noRest);
+        const open = rest && spread === null;
+        if (open ? given + 1 >= count : given === count) return null;
+        return Finding.difference(issueCALL02, syntax.span(this.call), syntax.span(name), open ? count - 1 : count, given);
+    }
+
+    private counts(bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
+        const finding = this.miscounted(bindings, id);
+        if (finding === null) return true;
+        reports.report(move(finding));
+        return false;
     }
 
     arity(syntax: Syntax, site: NodeId, expected: uint32, reports: mut<Reports>): boolean {
@@ -285,8 +361,7 @@ export class Invocation implements ImplicitlyCopyable {
                 term(context, type)));
             return null;
         }
-        const count = context.headers.types().parameterCount(header.signature) + context.bindings.quotedCount(id);
-        if (!this.runtimeArity(syntax, context.bindings.nameNode(id), count, reports)) return null;
+        if (!this.counts(context.bindings, id, reports)) return null;
         const owner = receiver === null ? constructed ?? declaredOwner(context.bindings, context.headers, id) : receiver.type;
         const bound = receiver === null ? null : receiver.requirement;
         const supplied = this.supplied === null ? null : this.supplied.of(this.call);
@@ -314,7 +389,7 @@ export class Invocation implements ImplicitlyCopyable {
         const definition = context.bindings.definition(id);
         const inputs = parameters(syntax, definition);
         const count: uint32 = inputs === null ? 0 : inputs.count;
-        if (!this.runtimeArity(syntax, context.bindings.nameNode(id), count, reports)) return null;
+        if (!this.counts(context.bindings, id, reports)) return null;
         const supplied = this.supplied === null ? null : this.supplied.of(this.call);
         if (supplied !== null && !new WrittenArguments(id, supplied, 0).admitted(context, reports)) return null;
         if (typeParameterCount(syntax, definition) !== 0) {
@@ -486,34 +561,6 @@ export class Invocation implements ImplicitlyCopyable {
             return new ScalarCall(this.call, callee, scalarDomain(value), this.checked);
         }
         throw new Error("Expected a declared function");
-    }
-}
-
-// A number offered to a parameter is tried in that parameter's domain. On a miss the call explains the failure.
-export class LiteralInput implements ImplicitlyCopyable {
-    readonly node: NodeId;
-    readonly destination: Destination;
-    readonly number: WrittenNumber;
-
-    constructor(node: NodeId, destination: Destination, number: WrittenNumber) {
-        this.node = node;
-        this.destination = destination;
-        this.number = number;
-    }
-
-    fit(context: Context, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId | null {
-        const syntax = context.bindings.syntax();
-        const types = context.headers.types();
-        const mark = reports.beginTrial();
-        const value = fitNumber(syntax, types, this.node, this.destination.type, reports);
-        reports.discardTrial(mark);
-        if (reports.stopped()) return null;
-        if (is<OpenNumber>(value)) return rows.expression(this.node, value.type, value);
-        if (!is<Scalar>(value)) {
-            this.destination.rejectLiteral(context, this.node, this.number.floating, reports);
-            return null;
-        }
-        return rows.expression(this.node, types.existingPrimitive(value.kind), value);
     }
 }
 

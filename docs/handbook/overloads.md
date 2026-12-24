@@ -24,6 +24,8 @@ Methods, static functions, [constructors](classes.md#several-constructors) and [
 4. For an arrow function, a parameter with the same number of inputs is better than one with more.
 5. One function has to be at least as good as every other for each argument, and better for one of them. Otherwise the call is an error.
 
+A function with an [input for any number of arguments](functions.md#any-number-of-arguments) is looked at only if no other one fits.
+
 ```ts run [exact(), other()] = ["int32", "maybe"]
 function name(n: int32): string { return "int32"; }
 function name(n: int32 | null): string { return "maybe"; }

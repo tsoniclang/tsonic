@@ -4,10 +4,12 @@ import { arrowParameterRole } from "./declaration-roles.js";
 import { UnaryOperator, unaryGroupedExpression, BinaryOperator, binaryPower } from "./operation-roles.js";
 import { parameter } from "./declaration-data.js";
 import { expression, member } from "./expression-data.js";
+import { Spread } from "./expression.js";
 import { arrowBeforeAlternative, beginsArrow, beginsAsync } from "./lookahead.js";
 import { chargeExpression, chargeParameter } from "../diagnostics/dimensions.js";
 import { type Terminal, tokenArrow, tokenColon, tokenComma, tokenDot, tokenLBrace, tokenLBracket, tokenLParen,
-    tokenLess, tokenQuestion, tokenRBrace, tokenRBracket, tokenRParen, tokenName, tokenSlash, tokenSlashAssign, tokenTemplate } from "./terminals.js";
+    tokenLess, tokenQuestion, tokenRBrace, tokenRBracket, tokenRParen, tokenName, tokenSlash, tokenSlashAssign, tokenSpread,
+    tokenTemplate } from "./terminals.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -18,7 +20,7 @@ import { TextLiteral } from "./production.js";
 import { patternLiteral } from "./pattern.js";
 import type { Scanner, TemplatePiece } from "./scan.js";
 import { type Operation, matches, ArrowHead, CallHead, openArray, openConditional, openConstruct, openField, openIndex,
-    openRecord, openTemplate, allowsArrow, binary, mixedCoalescing, prefix, priority, signedPower } from "./precedence.js";
+    openRecord, openSpread, openTemplate, allowsArrow, binary, mixedCoalescing, prefix, priority, signedPower } from "./precedence.js";
 import { arrowInputs, callAngles, construction, InputsAt, operand } from "./operands.js";
 import { fieldName } from "./records.js";
 import type { ReadExpression } from "./destructuring.js";
@@ -70,6 +72,12 @@ function bindingName(event: Completion): boolean {
 function listEnd(form: Operation): Terminal | null {
     if (matches(form, openArray)) return tokenRBracket;
     return is<CallHead>(form) || matches(form, openConstruct) ? tokenRParen : null;
+}
+
+// Whether this ends the value of a field or `...list`.
+function endsPart(top: Operation, token: Terminal): boolean {
+    if (matches(top, openSpread)) return token.same(tokenComma) || token.same(tokenRParen);
+    return matches(top, openField) && (token.same(tokenComma) || token.same(tokenRBrace));
 }
 
 function reduces(top: Operation, infix: BinaryOperator | null, token: Terminal): boolean {
@@ -189,6 +197,13 @@ class ExpressionParser {
             const first = this.events.count();
             const start = this.scanner.start();
             appendRow<Pending>(this.frames.rows, new Operator(openArray, first, start, false));
+            return this.next();
+        }
+        if (this.scanner.kind().same(tokenSpread) && open !== null && listEnd(open) !== null && !matches(open, openArray)) {
+            if (!this.reports.enter(chargeExpression, depth, this.scanner.span())) return false;
+            const first = this.events.count();
+            const start = this.scanner.start();
+            appendRow<Pending>(this.frames.rows, new Operator(openSpread, first, start, false));
             return this.next();
         }
         if (this.scanner.kind().same(tokenLBrace)) return this.record();
@@ -349,6 +364,8 @@ class ExpressionParser {
                 const top = frame.form;
                 if (infix !== null && (mixedCoalescing(top, infix) || signedPower(top, infix))) return unsupported(this.scanner, this.reports, "Expression");
                 if (listEnd(top) !== null && token.same(tokenComma)) {
+                    const spread = !matches(top, openArray) && is<Spread>(this.events.at(end - 1).data);
+                    if (spread) return failure(this.scanner, this.reports, "RParen", "Arguments");
                     if (!this.next()) return false;
                     blockEnd = false;
                     this.needOperand = true;
@@ -359,8 +376,7 @@ class ExpressionParser {
                     blockEnd = false;
                     continue;
                 }
-                const field = matches(top, openField) && (token.same(tokenComma) || token.same(tokenRBrace));
-                if (field || (blockEnd ? priority(top) > 0 : reduces(top, infix, token))) {
+                if (endsPart(top, token) || (blockEnd ? priority(top) > 0 : reduces(top, infix, token))) {
                     popRow(this.frames.rows);
                     const finish = this.events.lastEnd();
                     const data = expression(top, new Children(this.events, frame.first));

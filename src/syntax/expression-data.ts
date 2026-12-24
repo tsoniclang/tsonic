@@ -4,9 +4,10 @@ import { UnaryOperator, unaryAwait, unaryLogicalNot, BinaryOperator, binaryAdd, 
     binaryShiftRight, binaryShiftRightUnsigned, binaryPower } from "./operation-roles.js";
 import { is, type uint32 } from "../platform/core.js";
 import type { Children } from "./events.js";
-import { ArrayLiteral, Arrow, Binary, Call, Conditional, Construct, FieldValue, Index, Member, RecordLiteral, Template, Unary,
+import { ArrayLiteral, Arrow, Binary, Call, Conditional, Construct, FieldValue, Index, Member, RecordLiteral, Spread, Template, Unary,
     type Expression } from "./expression.js";
-import { matches, ArrowHead, CallHead, openArray, openConstruct, openField, openIndex, openRecord, openTemplate, type Operation } from "./precedence.js";
+import { matches, ArrowHead, CallHead, openArray, openConstruct, openField, openIndex, openRecord, openSpread, openTemplate,
+    type Operation } from "./precedence.js";
 
 function literal(parts: Children, slot: uint32): boolean {
     const data = parts.data(slot);
@@ -44,6 +45,7 @@ export function expression(operation: Operation, parts: Children): Expression {
     if (is<ArrowHead>(operation)) return new Arrow(operation.parameters, operation.annotation, parts.last(), operation.suspension);
     if (matches(operation, openConstruct)) return new Construct(parts.at(0), parts.from(1));
     if (matches(operation, openArray)) return new ArrayLiteral(parts.from(0));
+    if (matches(operation, openSpread)) return new Spread(parts.at(0));
     if (matches(operation, openRecord)) return new RecordLiteral(parts.from(0));
     if (matches(operation, openField)) return fieldValue(parts);
     if (matches(operation, openTemplate)) return new Template(parts.from(0));

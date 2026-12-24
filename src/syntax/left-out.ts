@@ -78,7 +78,7 @@ function ofType(scanner: Scanner): string | null {
 function ofValue(scanner: Scanner): string | null {
     const kind = scanner.kind();
     if (kind.same(tokenDot)) return "There is no ?. here. Compare the value with null first.";
-    if (kind.same(tokenSpread)) return "There is no spread here. Name the parts one by one, or add them in a loop.";
+    if (kind.same(tokenSpread)) return "There is no spread here. Name the parts one by one, or add them in a loop. An arrow function takes a Slice<T>.";
     return assigns(kind) ? noValue : null;
 }
 
@@ -94,7 +94,8 @@ function ofEnd(scanner: Scanner, production: Production): string | null {
 function ofInput(scanner: Scanner): string | null {
     const kind = scanner.kind();
     if (kind.same(tokenAssign)) return "An input has no value of its own. Write a second function with the same name and fewer inputs.";
-    return kind.same(tokenSpread) ? "There are no rest parameters. Take a Slice<T>." : null;
+    if (kind.same(tokenComma)) return "An input with ... is the last one, and no comma follows it.";
+    return kind.same(tokenSpread) ? "Only functions, methods and constructors with a body can have an input with .... Take a Slice<T>." : null;
 }
 
 // For a token where the grammar asks for a certain one.
@@ -103,6 +104,7 @@ export function otherForm(scanner: Scanner, expected: Expectation, production: P
     if (expected === "Type") return ofType(scanner);
     if (expected === "Expression") return ofValue(scanner);
     if (expected === "Semicolon") return ofEnd(scanner, production);
+    if (expected === "RParen" && production === "Arguments") return "An array with ... is the last argument, and no comma follows it.";
     if (expected === "RParen") return production === "Parameters" ? ofInput(scanner) : assigns(scanner.kind()) ? noValue : ofOperator(scanner);
     if (expected === "Assign" && production === "Class") return "A static readonly has its value here, as in static readonly limit: uint32 = 16;";
     if (expected === "Assign") return scanner.wordIs("in") ? "There is no for…in. Write for (const item of items)." : null;

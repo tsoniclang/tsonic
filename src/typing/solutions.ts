@@ -9,8 +9,9 @@ import { ungroup } from "../names/resolution.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { NodeId } from "../syntax/node.js";
-import { Kind, kindNever } from "../types/domains.js";
+import { Kind, kindArray, kindNever } from "../types/domains.js";
 import type { TypeId, TypeList, TypeRow } from "../types/type-rows.js";
+import { countOf, gathering } from "./arrays.js";
 import { ArrowResults } from "./arrow-results.js";
 import { parameterCount, resolveWritten, written } from "./arrows.js";
 import type { TypedRows } from "./body.js";
@@ -18,12 +19,12 @@ import { type Brackets, brackets } from "./brackets.js";
 import { ArrowSite } from "./captures.js";
 import { PartialCall } from "./callee.js";
 import { Question } from "./claims.js";
-import { DeclaredCall, type Invocation, LiteralInput } from "./calls.js";
+import { DeclaredCall, type Invocation } from "./calls.js";
 import type { Context } from "./context.js";
 import { type ExpressionId, Faulty, type TypedExpression, Undecided } from "./expressions.js";
 import { Inference } from "./inference.js";
 import { silent } from "./interfaces.js";
-import { WrittenNumber } from "./literals.js";
+import { LiteralInput, WrittenNumber } from "./literals.js";
 import type { Overloads } from "./overloads.js";
 import { quotedInput, quotedNode } from "./quoting.js";
 import { ArraySite, waiting } from "./waiting.js";
@@ -107,7 +108,7 @@ export class Solution {
     private conflict(context: Context, call: PartialCall, index: uint32, reports: mut<Reports>): void {
         if (reports.stopped()) return;
         const syntax = context.bindings.syntax();
-        const parameter = context.bindings.inputNode(context.bindings.definition(call.callee.declaration), index);
+        const parameter = this.invocation.parameter(context.bindings, call.callee.declaration, index);
         reports.report(Finding.plain(issueCALL06, syntax.span(this.invocation.argument(context.bindings, index)), syntax.span(parameter)));
     }
 
@@ -223,9 +224,36 @@ export class Solution {
         return false;
     }
 
+    // The number of the remaining arguments says the size of their array.
+    private counted(context: mut<Context>, solution: mut<Inference>, reports: mut<Reports>): boolean {
+        const id = solution.call.callee.declaration;
+        const rest = this.invocation.gathered(context.bindings, id);
+        const array = rest === null ? null : solution.call.input(context, rest);
+        if (rest === null || array === null || !context.headers.types().kind(array).same(kindArray)) return true;
+        const count = countOf(context, this.invocation.count() - rest);
+        const call = this.invocation.call;
+        const size = context.headers.types().extent(array);
+        if (solution.match(context, size, count, call, reports)) return true;
+        const syntax = context.bindings.syntax();
+        const parameter = this.invocation.parameter(context.bindings, id, rest);
+        if (!reports.stopped()) reports.report(Finding.plain(issueCALL06, syntax.span(call), syntax.span(parameter)));
+        return false;
+    }
+
+    // Whether the array for the remaining arguments has room for them.
+    private room(context: mut<Context>, target: DeclaredCall, reports: mut<Reports>): boolean {
+        const invocation = this.invocation;
+        const rest = invocation.gathered(context.bindings, target.target.declaration);
+        if (rest === null) return true;
+        const input = target.input(context, rest);
+        return gathering(context, invocation.call, input, invocation.count() - rest, reports) !== null;
+    }
+
     private infer(context: mut<Context>, rows: mut<TypedRows>, call: PartialCall, reports: mut<Reports>): DeclaredCall | null {
-        let solution = new Inference(context.headers.types(), call);
-        if (!this.evidence(context, rows, solution, false, reports)) return null;
+        let inputs = new IdList<TypeRow>();
+        for (let i: uint32 = 0; i < this.invocation.count(); i += 1) inputs.append(this.invocation.place(context, call, i).type);
+        let solution = new Inference(context.headers.types(), call, move(inputs));
+        if (!this.evidence(context, rows, solution, false, reports) || !this.counted(context, solution, reports)) return null;
         if (!this.evidence(context, rows, solution, true, reports) || !this.quoted(context, solution, reports)) return null;
         solution.settle(context, reports);
         if (call.claims && !this.claims(context, rows, solution, reports)) return null;
@@ -248,11 +276,11 @@ export class Solution {
     offer(context: mut<Context>, rows: mut<TypedRows>, candidate: PartialCall | DeclaredCall, offered: mut<TypeList>,
         reports: mut<Reports>): DeclaredCall | null {
         const target = is<PartialCall>(candidate) ? this.infer(context, rows, candidate, reports) : candidate;
-        if (target === null) return null;
+        if (target === null || !this.room(context, target, reports)) return null;
         for (let i: uint32 = 0; i < this.invocation.count(); i += 1) {
             const operand = this.operand(i);
             if (is<ArrowSite>(operand)) {
-                const input = target.input(context, i).type;
+                const input = this.invocation.place(context, target, i).type;
                 const type = operand.signature(context, rows, input, reports);
                 if (!is<Id<TypeRow>>(type)) return null;
                 offered.append(type);
@@ -260,12 +288,12 @@ export class Solution {
             }
             // Its elements are compared later, each for itself.
             if (is<ArrayOperand>(operand)) {
-                offered.append(target.input(context, i).type);
+                offered.append(this.invocation.place(context, target, i).type);
                 continue;
             }
             let id = is<WrittenNumber>(operand) ? null : operand;
             if (is<WrittenNumber>(operand)) {
-                const input = new LiteralInput(this.invocation.argument(context.bindings, i), target.input(context, i), operand);
+                const input = new LiteralInput(this.invocation.argument(context.bindings, i), this.invocation.place(context, target, i), operand);
                 id = this.fitted(context, rows, input, reports);
             }
             if (id === null) return null;
@@ -305,7 +333,7 @@ export class Solution {
         let given = new IdList<TypedExpression>();
         for (let i: uint32 = 0; i < this.invocation.count(); i += 1) {
             const operand = this.operand(i);
-            const input = target.input(context, i);
+            const input = this.invocation.place(context, target, i);
             let id: ExpressionId | null = null;
             if (is<ArrowSite>(operand)) id = operand.check(context, rows, input.type, reports);
             else if (is<WrittenNumber>(operand)) {
