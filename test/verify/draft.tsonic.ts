@@ -279,7 +279,7 @@ export function callExternal(draft: mut<Draft>, result: uint32 | null, external:
 
 export function callBuiltIn(draft: mut<Draft>, result: uint32, lock: boolean): void {
     const type = draft.builder.rows.slots.at(slotAt(result)).type;
-    call(draft, slotAt(result), new BuiltInTarget(lock ? builtLock : builtShared, type));
+    call(draft, slotAt(result), new BuiltInTarget(lock ? builtLock : builtShared, type, null));
 }
 
 export function starts(draft: mut<Draft>): void { draft.add(new Start()); }

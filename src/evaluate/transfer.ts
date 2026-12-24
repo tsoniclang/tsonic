@@ -1,16 +1,17 @@
 import { Id } from "../base/id.js";
 import { FieldStep, type Place, type PlaceId, type Step, stepType } from "../core/place.js";
+import { BuiltInTarget, type Call } from "../core/call.js";
 import type { Slot } from "../core/slot.js";
 import { Borrow, Copy, Move, type Write } from "../core/transfer.js";
 import type { Verified } from "../core/verified.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
-import { ownedPassing, type PassingMode } from "../types/type-rows.js";
+import { ownedPassing, type PassingMode, type TypeId } from "../types/type-rows.js";
 import type { Account } from "./account.js";
 import { copyOf, isUnion, valueOf } from "./constants.js";
-import { give, lentConstant, owned, present, put, resolve, take } from "./location.js";
+import { give, inputOf, lentConstant, owned, present, put, resolve, resultOf, Spot, take } from "./location.js";
 import type { Machine } from "./machine.js";
 import type { Source } from "./source.js";
-import { Cell, CellPlace, ConstantPlace, emptied, ShownValue } from "./value.js";
+import { Cell, CellPlace, ConstantPlace, emptied, placeOf, ShownValue } from "./value.js";
 
 // An independent value of what the place holds. Null if the account does not have enough.
 function copied(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,
@@ -92,11 +93,35 @@ export function store(machine: mut<Machine>, source: Source, account: mut<Accoun
     const cell = lent ?? take(machine, source, account, code, write.value);
     if (cell === null) return;
     const target = owned(resolve(machine, source, code, write.place));
-    if (isUnion(source.types(), place.type)) {
-        put(machine, account, target, cell);
-        return;
-    }
-    // The payload of a union changes, and its arm stays.
-    const arm = machine.memory.read(target.object, target.position).arm;
-    put(machine, account, target, new Cell(cell.value, arm));
+    const next = fitting(source, place.type, machine.memory.read(target.object, target.position), cell);
+    put(machine, account, target, next);
+}
+
+// The new cell of a place of this type. If it is the payload of a union, the arm stays.
+function fitting(source: Source, type: TypeId, before: Cell, cell: Cell): Cell {
+    return isUnion(source.types(), type) ? cell : new Cell(cell.value, before.arm);
+}
+
+// Whether the call puts a value into a place and gives back the old one.
+export function ofPlace(call: Call): boolean {
+    const target = call.target;
+    return is<BuiltInTarget>(target) && target.operation.replaces();
+}
+
+// It has the cost of a `Move` and a `Write`.
+export function replace(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified, call: Call): void {
+    const loan = take(machine, source, account, code, inputOf(code, call, 0));
+    const cell = take(machine, source, account, code, inputOf(code, call, 1));
+    if (loan === null || cell === null || !account.takeSteps(1)) return;
+    const place = placeOf(loan.value);
+    if (place === null) throw new Error("Expected a loan");
+    const spot = new Spot(place, null);
+    const target = owned(spot);
+    const slot = resultOf(call);
+    const type = code.body.rows.slots.at(slot).type;
+    const old = present(machine, source, spot, type);
+    if (old === null) throw new Error("Expected a value");
+    const next = fitting(source, type, machine.memory.read(target.object, target.position), cell);
+    put(machine, account, target, next);
+    give(machine, slot, old);
 }

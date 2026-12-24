@@ -433,9 +433,8 @@ export class BodyEvidence implements Evidence {
     mayFail(external: ExternalId): boolean { return this.rules(external).effects.mayFail; }
     independent(external: ExternalId): boolean { return this.rules(external).effects.independent; }
 
-    // No operation of the language replaces what an input refers to.
     replaces(target: Target, input: uint32): boolean {
-        if (is<BuiltInTarget>(target)) return false;
+        if (is<BuiltInTarget>(target)) return input === 0 && target.operation.replaces();
         if (!is<Id<ExternalKey>>(target)) throw new Error("Unresolved call in a direct body");
         const rule = this.rules(target).input(input);
         return rule.normal.whole() || rule.failure.whole();
@@ -495,11 +494,13 @@ export class BodyEvidence implements Evidence {
 
     guard(type: TypeId): boolean { return this.headers.types().kind(type).same(kindGuard); }
     duty(type: TypeId): Duty { return this.demand.layouts.duty(this.headers, type); }
-    element(type: TypeId): TypeId | null {
+    inside(type: TypeId): TypeId | null {
         const types = this.headers.types();
-        const kind = types.kind(type);
-        const at = insideAt(kind);
-        return at !== null && grows(kind) ? types.argument(type, at) : null;
+        const at = insideAt(types.kind(type));
+        return at === null ? null : types.argument(type, at);
+    }
+    element(type: TypeId): TypeId | null {
+        return grows(this.headers.types().kind(type)) ? this.inside(type) : null;
     }
     partial(type: TypeId): boolean { return this.headers.types().kind(type).same(kindSlice); }
     armCount(type: TypeId): uint32 {

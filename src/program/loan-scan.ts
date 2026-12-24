@@ -104,6 +104,10 @@ function scanCall(table: mut<LoanTable>, at: LoanBody, call: Call): void {
         return;
     }
     if (!target.operation.inputs.at(0).mutable()) return;
+    if (target.operation.replaces()) {
+        table.replaced.replace(list, 1);
+        return;
+    }
     table.changed.replace(list, 1);
     // Elements that go away are released in their place.
     if (target.operation.effect.elements.releases) table.same(list, at.nodes.released(target.type));

@@ -16,7 +16,7 @@ import { ClassType, ownedPassing, type TypeId, type TypeRow } from "../types/typ
 import type { TypedRows } from "./body.js";
 import { settled } from "./callables.js";
 import type { Context } from "./context.js";
-import { type ExpressionId, Faulty, type TypedExpression } from "./expressions.js";
+import { Arrival, type ExpressionId, Faulty, type TypedExpression } from "./expressions.js";
 import { unknownName } from "./missing.js";
 import { argumentAt } from "./resources.js";
 import { Grant } from "./transfers.js";
@@ -69,7 +69,7 @@ export class Wrapping implements ImplicitlyCopyable {
         if (!Grant.binding(ownedPassing, value.type).accepts(context, rows, value, reports) || !settled(context, rows, id, reports)) return null;
         let inputs = new IdList<TypedExpression>();
         inputs.append(id);
-        const call = rows.resource(builtUnknown, value.type, inputs, value.type);
+        const call = rows.resource(builtUnknown, value.type, inputs, new Arrival(value.type, null));
         const result = context.headers.editTypes().library(kindUnknown, new IdList<TypeRow>());
         return rows.expression(node, result, call);
     }

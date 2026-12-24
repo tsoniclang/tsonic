@@ -28,7 +28,7 @@ import { NeededConstant, type NeededInstance, type Outcome, Prohibited, Refused 
 import { capture, discard, element, release } from "./release.js";
 import { divide } from "./parts.js";
 import type { Source } from "./source.js";
-import { store, transfer } from "./transfer.js";
+import { ofPlace, replace, store, transfer } from "./transfer.js";
 
 // Only an access to a capture can need an environment. A private root has none.
 function unready(machine: mut<Machine>, source: Source, code: Verified,
@@ -117,6 +117,11 @@ function operate(machine: mut<Machine>, source: Source, account: mut<Account>, i
         }
         if (ofMap(source, operation)) {
             enter(machine, source, account, code, operation);
+            return null;
+        }
+        if (ofPlace(operation)) {
+            replace(machine, source, account, code, operation);
+            machine.advance(source);
             return null;
         }
         if (!ofList(operation)) return call(machine, source, account, code, operation);

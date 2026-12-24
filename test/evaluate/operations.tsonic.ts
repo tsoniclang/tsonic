@@ -186,7 +186,7 @@ function builtIn(name: string): BuiltIn {
     return name === "store" ? builtStore : builtLock;
 }
 export function callsBuiltIn(draft: mut<Draft>, result: uint32, name: string, type: uint32): void {
-    calls(draft, result, new BuiltInTarget(builtIn(name), typeAt(type)));
+    calls(draft, result, new BuiltInTarget(builtIn(name), typeAt(type), null));
 }
 export function buildsArray(draft: mut<Draft>, result: uint32, type: uint32): void {
     const elements = draft.code.pool.run(draft.taken);

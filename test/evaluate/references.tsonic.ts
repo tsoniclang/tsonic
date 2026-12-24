@@ -70,7 +70,7 @@ function operation(sample: Sample, name: string, rows: mut<BodyRows>, place: Id<
     if (name === "Write") return new Write(place, value, one);
     if (name === "Borrow") return new Borrow(slot, place, readPassing, one);
     if (name === "OpenCompute") return new OpenCompute(slot, new OpenOperation(opAdd, one, false), place, place, false);
-    if (name === "BuiltInTarget") return new Call(slot, new BuiltInTarget(builtError, one), none);
+    if (name === "BuiltInTarget") return new Call(slot, new BuiltInTarget(builtError, one, null), none);
     let arms = new IdList<TypeRow>();
     arms.append(one);
     if (name === "Test") return new Test(slot, place, rows.pool.run(arms), null, two);
