@@ -1,9 +1,7 @@
-import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { issueKIND03, issueLOCAL01 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import type { Region } from "../flow/regions.js";
 import { ConstantValue, LocalValue } from "../names/symbol.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import { isStaticLiteral, staticLiteral } from "../signatures/static.js";
@@ -57,10 +55,9 @@ function value(context: Context, site: NodeId, binder: NodeId | null, reports: m
         return answer;
     }
     if (is<LocalValue>(source)) {
-        const position = context.flow.inputs.lookup(source.site.position, 0);
-        if (position !== null) {
-            const term = context.flow.facts.get(new Id<Region>(position));
-            if (term !== null) return term;
+        const fact = context.flow.staticFact(source.site);
+        if (fact !== null) {
+            if (fact.term !== null) return fact.term;
             const name = syntax.child(source.site, 0);
             reports.report(Finding.plain(issueLOCAL01, syntax.span(site), syntax.span(name)));
             return null;
