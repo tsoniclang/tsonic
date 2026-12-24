@@ -399,6 +399,43 @@ of `S`.
    an alias.
 5. What is still open is CALL06, which names the claims that are possible.
 
+### Several constructors
+
+State: not built.
+
+```ts
+class Moment {
+    readonly milliseconds: int64;
+    constructor() { this.milliseconds = now(); }
+    constructor(milliseconds: int64) { this.milliseconds = milliseconds; }
+    constructor(year: int32, month: int32, day: int32) {
+        this.milliseconds = daysBefore(year, month, day) * 86_400_000;
+    }
+}
+```
+
+A class can have several constructors. They are one family, and `new` chooses
+from it as a call chooses from the functions with one name.
+
+- The type comes first: the written type arguments and the
+  [defaults](#default-types) fix the class, and no argument of `new` changes
+  it. A constructor has no type parameters of its own. So nothing has to be
+  found, and a claim is never needed for the choice itself. An
+  [input for the remaining arguments](lld/17-arrays.md#10-an-input-for-the-remaining-arguments)
+  counts as in a function.
+- Two constructors with the same inputs are BIND01, by the same comparison as
+  for functions.
+- Each one is `private` or public by itself. A private one takes part in the
+  choice only inside of the class. If a user has no constructor that they can
+  see, `new` is FIELD02.
+- Each one fills all fields by the ordinary rules (FIELD01, FIELD03, FIELD06),
+  and has its own errors and its own [loans](OWNERSHIP.md#views-and-generic-storage).
+  None calls another one. Work that they share goes into a function.
+- A class with constructors has no empty constructor besides them.
+- Only constructors, operators and functions of a module can share a name if
+  they have a body. A second method or static function with the same name is
+  still BIND01.
+
 ### When a selection is final
 
 One call occurrence in one checked context has one selection, including
