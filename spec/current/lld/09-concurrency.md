@@ -152,6 +152,34 @@ A named local is not a temporary, also if it is lent through one: `use(k, await 
     return use((): int32 => 1, await pause());                                             // accepted
     return use((): int32 => z, await pause());                                             // SUSPEND03 at the await, the arrow borrows z
 
+### Loops that wait
+
+State: not built.
+
+    async function all(paths: owned<string[]>): Task<uint32> {
+        let sum: uint32 = 0;
+        for (const path of paths) {
+            const count = await size(path);
+            sum += count;
+        }
+        return sum;
+    }
+
+A third exception is the loan of a loop. A loop over an array, a list, a text, a map or a set can contain an `await` or a `yield` if the function owns the source: a local, an owned input, an owned receiver, a part of one of these, or a temporary such as the result of a call. The loan of the source and what it gives in a round, the item, `key` and `value`, stay. So do names that are parts of an item, as in `const name = path.name;`.
+
+**Reason.** The rule of this section is about the frame of the caller. The source is in the frame of this function, which stays as it is while the function waits. Nobody can change or move it: that would need a loan for change, which is LOAN02 at the change, also through an arrow. So a refusal would protect nothing, and the only way around it, a loop with an index, reads the same list.
+
+The loan stays if all of this holds:
+
+- it is for reading, and exactly one operation fills its slot, a `Borrow`;
+- its place begins at an owned slot of this body, or at the slot of a loan that stays by this rule;
+- on the way there is no other loan, no `Shared`, `Weak` or `Mutex`, and every index is a constant or the index or cursor of a loop;
+- its slot is the `loopSlot` of the source, or its place goes through one.
+
+What follows is SUSPEND03 as before: a source that was lent to the function, also a slice, `this` without `owned`, and a capture; the item that `at` of an `Indexed<T>` gives, if it is used after the `await`; and a named loan outside of a loop, such as `const first = paths[0];`. The text of the finding says to take the source as `owned<T>`.
+
+In `Facts.live` such a loan is not a value but its place, and the slots in that place, as for the temporary. A target makes the loan again from it after the suspension, before its first use. A release is a use: if closing the task or an error leaves the loop while it waits, and a release on this way reads the loan, the loan is made again before that release. The source is released after everything that was made in the round. JavaScript needs nothing. In .NET a `ref` cannot be in a frame, and the place is enough to make it again.
+
 A guard holds a loan of its mutex and has a release, so it needs no rule of its own. A dead loan is no finding. A new value of a local is not broken. If several operations have broken a loan, the first one gives the code.
 
 **Values** (`verify/suspension`). The walk has one fact for each slot: the chain of suspensions since its value was stored. A suspension adds itself to the chain of each slot that holds something. A store of the whole slot removes it, and a join has the suspensions of both paths. Equal chains are one row, sorted by suspension. A use follows the chain, writes the pair of suspension and slot into `Facts.live`, and stops at a row that it has seen for this slot. So a use costs only what is new for it. A suspension looks at the slots that hold something. It gets them from the log of `flow/facts`, and each one is charged. A slot without a name, and an owner with a release, live across a suspension as soon as they are there. That includes a result or an error that waits for a finalizer.
@@ -173,7 +201,7 @@ The walk runs only for a body with a suspension, after the other two, and only i
 
 **Types.** `signatures/threads` answers for a type and collects the methods that it relies on. A function type, an interface, a loan and a guard have no capability by themselves.
 
-**No loan of the caller crosses a suspension**, also in an owned input, a capture, an interface value or a value that only a release uses, and also if the `await` has its result already. This is a rule about the frame of the caller and does not follow from threads: while a task waits, other code on the same thread runs and could change or end what the loan refers to. A value that ends before the first suspension is not concerned. The only exception is the temporary of section 5. For what an owned input hides, see section 9.
+**No loan of the caller crosses a suspension**, also in an owned input, a capture, an interface value or a value that only a release uses, and also if the `await` has its result already. This is a rule about the frame of the caller and does not follow from threads: while a task waits, other code on the same thread runs and could change or end what the loan refers to. A value that ends before the first suspension is not concerned. The only exceptions are the temporary and the loop of section 5, which are in the frame of this function. For what an owned input hides, see section 9.
 
 **Bodies.** A body is tied to its thread if it, or anything it calls, does one of these:
 
@@ -378,6 +406,7 @@ Differences from 0.2.0:
 - `test/evaluate`: every kind of body with a suspension stops the evaluation with its trail.
 - Random bodies with suspensions, compared with 0.2.0. A second implementation by enumeration of paths gives `live`, CLOSE01 and the releases of `closed`.
 - The interpreter does not run tasks. The backend runs the emitted programs: completion, error, closing before the first advance, closing at each suspension, an error while closing, and a lock that is taken twice.
+- Loops that wait: each kind of source and each owner; a source that is moved or gets another value in the loop, directly and through an arrow; an owned list on which another view exists; a loop in a loop, with the cursor of the outer one as the index; closing at the `await` and an error there, with a release that reads the item. The release runs once, after what the round made, and before that of the source.
 - 1,000 suspensions with 1,000 locals, of which few are used later, with the work that is charged.
 
 Methods and arrows with `async`, generators and `for … of` follow the same rules for suspensions, threads and lifetimes. [Part 15](15-iteration-and-async.md) has what is special about them.

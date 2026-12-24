@@ -1,5 +1,6 @@
 import { PairIndex } from "../base/pair-index.js";
 import { Id } from "../base/id.js";
+import type { Reports } from "../diagnostics/reports.js";
 import { type borrow, is, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/completed.js";
 import { releaseQuiet } from "../signatures/releases.js";
@@ -7,11 +8,12 @@ import type { Types } from "../types/formation.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
+import { fail } from "./exits.js";
 import type { Local } from "./locals.js";
 import { ArrayValue, RecordValue, ArrowValue, Awaiting, Choice, DefaultObject, DirectCall, type ExpressionId, FunctionReference, type Meaning,
     Present, Required, ResourceCall, Shown, Transfer, type TypedExpression, ValueCall, View } from "./expressions.js";
 import { calledSignature, rights } from "./places.js";
-import { Declaration, Sequence, Unpacking, UnpackingList, type Action } from "./statements.js";
+import { Declaration, Evaluation, installed, Sequence, Unpacking, UnpackingList, type Action, type StatementId, type TypedStatement } from "./statements.js";
 
 // Whether the release of a value of this type can fail. Verify knows the cleanup methods and is more exact.
 export function uncertain(context: mut<Context>, type: TypeId): boolean {
@@ -130,4 +132,34 @@ export function holds(context: mut<Context>, rows: TypedRows, action: Action): b
     if (!local.content.owned()) return false;
     const initializer = action.initializer;
     return initializer !== null && !local.mutable ? releases(context, rows, initializer) : uncertain(context, local.type);
+}
+
+// What the statement releases at its end, and what it leaves to its scope.
+export function release(context: mut<Context>, rows: mut<TypedRows>, id: StatementId, first: uint32, reports: mut<Reports>): void {
+    const row: TypedStatement = rows.statements.at(id);
+    const action = row.action;
+    const root = installed(action);
+    if (is<Sequence>(action) && holds(context, rows, action)) {
+        rows.hold(id);
+        context.exits.hold();
+    }
+    if (root === null) return;
+    const taken = is<Evaluation>(action) ? null : root;
+    const temporary = leaves(context, rows, first, taken);
+    if (temporary) rows.leak(id);
+    if (temporary || rows.renews(id)) {
+        const site = context.bindings.syntax().span(row.node);
+        fail(context, site, reports);
+    }
+    if (!holds(context, rows, action)) return;
+    rows.hold(id);
+    context.exits.hold();
+}
+
+// The value of this expression goes on, but its temporaries end here.
+export function ended(context: mut<Context>, rows: mut<TypedRows>, id: ExpressionId, first: uint32, reports: mut<Reports>): void {
+    if (!leaves(context, rows, first, id)) return;
+    rows.fail(id);
+    const site = context.bindings.syntax().span(rows.expressions.at(id).node);
+    fail(context, site, reports);
 }

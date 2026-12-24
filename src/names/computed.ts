@@ -6,15 +6,14 @@ import { Id } from "../base/id.js";
 import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List } from "../platform/list.js";
 import type { Span } from "../source/span.js";
-import { ComputedFunction, Routine } from "../syntax/declaration.js";
-import { routineStaticMethod } from "../syntax/declaration-roles.js";
+import { ComputedFunction } from "../syntax/declaration.js";
 import type { ParsedFile } from "../syntax/file.js";
 import type { FileTree } from "../syntax/file-tree.js";
 import { constructorNameRole, typeHeadName, typeNameRole, valueNameRole } from "../syntax/leaves.js";
 import type { Node, NodeId, NodeList } from "../syntax/node.js";
 import { Identifier } from "../syntax/production.js";
 import { CoreDeclaration } from "./core.js";
-import { type DeclarationId, nameId, spelling } from "./declaration.js";
+import { beside, type DeclarationId, nameId, spelling } from "./declaration.js";
 import { typeParameters } from "./inputs.js";
 import type { Bindings } from "./scopes.js";
 
@@ -38,7 +37,7 @@ export class Surroundings {
         const syntax = bindings.syntax();
         const definition = bindings.definition(owner);
         const data = syntax.production(definition);
-        const parent = is<Routine>(data) && data.modifiers.role.same(routineStaticMethod) ? null : bindings.parent(owner);
+        const parent = beside(data) ? null : bindings.parent(owner);
         const own = typeParameters(syntax, definition);
         const around = parent === null ? null : typeParameters(syntax, bindings.definition(parent));
         let binders = new IdList<Node>();

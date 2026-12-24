@@ -96,17 +96,20 @@ export class TypeAlias implements ImplicitlyCopyable {
     }
 }
 
+// Also `static readonly` in a class.
 export class ModuleConstant implements ImplicitlyCopyable {
     readonly name: Child;
     readonly annotation: Child | null;
     readonly value: Child;
     readonly exported: boolean;
+    readonly restricted: boolean;
 
-    constructor(name: Child, annotation: Child | null, value: Child, exported: boolean) {
+    constructor(name: Child, annotation: Child | null, value: Child, exported: boolean, restricted: boolean) {
         this.name = name;
         this.annotation = annotation;
         this.value = value;
         this.exported = exported;
+        this.restricted = restricted;
     }
 }
 

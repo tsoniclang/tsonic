@@ -39,7 +39,7 @@ function refuse(site: Span, reason: string, reports: mut<Reports>): boolean {
 function name(events: mut<Completions>, site: Span, spelling: string | null): void {
     const first = events.count();
     events.text(bindingNameRole, site, spelling);
-    const data = typeParameter(new Children(events, first));
+    const data = typeParameter(new Children(events, first), false);
     events.close(data, site, first);
 }
 

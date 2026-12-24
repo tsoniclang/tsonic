@@ -136,10 +136,11 @@ The exits in the facts give this for every value that owns something, also for t
 
     export class SharedOwners {
         constructor(program: Program, bodies: BodyList);
+        reached(type: TypeId): boolean;                  // code outside of the program can have a value of this type
         cross(payload: TypeId): boolean;                 // for `Shared<T>` and `Weak<T>` with this T
     }
 
-If `cross` is false, all owners of every `Shared<T>` stay on the thread that made it, and a plain count is enough. The answer is for a type, because two objects of one type have the same code.
+If `cross` is false, all owners of every `Shared<T>` stay on the thread that made it, and a plain count is enough. The answer is for a type, because two objects of one type have the same code. An `Atomic` or a `Mutex` whose type is not `reached` is used on one thread as well: a plain field is enough, and nobody waits for the lock.
 
 No operation of the language starts a thread. So a value can only get there through code outside of the program, and `cross` is true if the type is contained in one of these:
 

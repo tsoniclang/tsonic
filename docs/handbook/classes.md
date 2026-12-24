@@ -1,6 +1,6 @@
 # Classes
 
-A class has fields, constructors, methods and static functions.
+A class has fields, constructors, methods, static functions and constants.
 
 ```ts run example() = 12
 class Rectangle {
@@ -222,6 +222,26 @@ export function example(value: int32): int32 | null {
 }
 ```
 
+## Constants
+
+A constant can stand in a class. It begins with `static readonly`, has its value there, and is read by the name of the class.
+
+```ts run example(2.0) = 25.0
+class Circle {
+    static readonly PI: float64 = 3.125;
+    static readonly TAU = Circle.PI * 2.0;
+    private static readonly factor: float64 = 2.0;
+
+    static size(radius: float64): float64 { return Circle.TAU * radius * Circle.factor; }
+}
+
+export function example(radius: float64): float64 {
+    return Circle.size(radius);
+}
+```
+
+It is a constant like one of the module: the compiler works out the [value](comptime.md), the type can be left out, and it can be a size, as in `uint8[Packet.size]`. An object does not have it, so `circle.PI` is an error. Other static fields do not exist.
+
 ## A class is a value
 
 An object of a class is a value, as a number is. A field of a class type holds the whole object and not a reference to it. Two variables never share one object by accident. [Copying and identity](copying.md) explains what assignment does and what `@reference` changes.
@@ -247,6 +267,6 @@ Use a position in a list, or a [`Shared`](shared.md) handle.
 - There is no `extends`. Put the common part in a field, or describe it with an [interface](interfaces.md).
 - Two constructors with the same parameter types are an error. Use a static function for the second one.
 - Fields are set in the constructor and not in their declaration.
-- There are no getters, setters, static fields or static blocks.
+- There are no getters, setters or static blocks, and a static field is always a [constant](#constants).
 - There are no class expressions.
 - `===` does not compare the fields of two objects. Write a method.

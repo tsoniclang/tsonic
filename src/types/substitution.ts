@@ -203,6 +203,20 @@ export class Substitutions {
         return types.environment(owner, actuals, null);
     }
 
+    // Puts the defaults behind the arguments that a use writes. False if one of them has a finding.
+    complete(this: mut<Substitutions>, types: mut<Types>, owner: DeclarationId, actuals: mut<TypeList>,
+        reports: mut<Reports>, site: Span): boolean {
+        while (types.bounds.hasDefault(owner, actuals.count())) {
+            const template = types.bounds.defaultType(owner, actuals.count());
+            if (template === null) return false;
+            const environment = types.environment(owner, actuals, null);
+            const type = this.project(types, environment, template, reports, site);
+            if (type === null) return false;
+            actuals.append(type);
+        }
+        return true;
+    }
+
     private expand(this: mut<Substitutions>, types: mut<Types>, visit: Visit,
         pending: mut<List<Step>>, reports: mut<Reports>, site: Span): boolean {
         const type = visit.type;

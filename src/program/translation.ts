@@ -17,9 +17,8 @@ import { inferred, type ReturnSource } from "../signatures/results.js";
 import { ModuleConstant } from "../syntax/declaration.js";
 import { kindVoid } from "../types/domains.js";
 import type { NodeId } from "../syntax/node.js";
-import { Id } from "../base/id.js";
 import { Scalar } from "../types/value.js";
-import { Return, type TypedStatement } from "../typing/statements.js";
+import { Return, Sequence } from "../typing/statements.js";
 import { initializer, question } from "../typing/fragment.js";
 import type { TypedBody, TypedRows } from "../typing/body.js";
 import { ArrowBodies, checkBody } from "../typing/check.js";
@@ -82,11 +81,13 @@ export class Source {
         return move(result);
     }
 
-    // What an initializer or a question is known to be without running it.
+    // What a question is known to be without running it.
     scalar(): Scalar | null {
         const rows: borrow<TypedRows> = this.body.rows;
-        const action = rows.statements.at(new Id<TypedStatement>(0)).action;
-        if (!is<Return>(action) || action.value === null) throw new Error("Expected the result of an initializer");
+        const group = rows.statements.at(this.body.root).action;
+        if (!is<Sequence>(group)) throw new Error("Expected the body of a question");
+        const action = rows.statements.at(rows.child(group, group.count - 1)).action;
+        if (!is<Return>(action) || action.value === null) throw new Error("Expected the result of a question");
         const value = rows.known.value(rows.expressions, action.value);
         return is<Scalar>(value) ? value : null;
     }

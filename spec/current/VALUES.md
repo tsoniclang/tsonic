@@ -42,7 +42,7 @@ classify over/underflow against the requested format or report a resource error.
   either is a floating spelling, otherwise the integer default. An enclosing
   known numeric result may contextualize a **built-in** literal-only
   expression. The operands of `&`, `|`, `^` and `~` and the left operand
-  of a shift receive the expected type of the result, whatever their form:
+  of a shift and of `**` receive the expected type of the result, whatever their form:
   `return (ready ? 1 : 0) | flags`. It never selects an overload by return type. Once a binding
   or computation has a type, it is not a literal at a subsequent use.
 - Integer width W is 8, 16, 32 or 64. Signed range is −2^(W−1) through
@@ -75,9 +75,11 @@ an error in an unexecuted branch simply because operands are literals.
 | Operation | Required inputs | Result and edge behavior |
 | --- | --- | --- |
 | Integer `+ - *`, unary minus | One selected integer type | Reduce modulo 2^W, interpret using selected signedness. Unary plus preserves. No dependency on a backend debug mode. |
+| Integer `**` | An integer type and a `uint32` exponent | As if multiplied that often: modulo 2^W, and 1 for the exponent 0. There is no negative exponent. |
 | Integer `/ %` | Same type | Divide toward zero; remainder has dividend sign or zero. Zero divisor faults. Signed minimum divided by −1 yields minimum under wrapping; remainder zero. Avoid executing a native undefined/throwing division in that case. |
-| Bit operations | Matching integer types; `~` unary | Exactly W bits. Left shift discards high bits. Right shift extends sign only for signed input. Count is `uint32` in [0,W); known invalid constant counts are errors, dynamic invalid counts fault. No count masking. |
+| Bit operations | Matching integer types; `~` unary | Exactly W bits. Left shift discards high bits. Right shift extends sign only for signed input. `>>>` fills with zeros in the width W of its left side and has the type of it, so `int32(-1) >>> 28` is 15 and `int32(-1) >>> 0` is −1. Count is `uint32` in [0,W); known invalid constant counts are errors, dynamic invalid counts fault. No count masking. |
 | Float `+ - * / %` and unary signs | Matching float types | IEEE behavior including infinities and NaN; remainder uses truncated quotient semantics (finite nonzero divisor, sign of dividend), not nearest-even quotient. Infinite dividend or zero divisor gives NaN. Finite dividend modulo infinity is the dividend. |
+| Float `**` | Matching float types | The power function of the platform. The last digits, and the result for `1 ** NaN` and for ±1 with an infinite exponent, can differ between platforms, so a program must not rely on them. For the same reason the compiler does not work it out: in a value that has to be known at compile time it is refused like a call of an external function. |
 | `===` and `!==` | Same scalar type, compatible identity types or absence test | Numeric equality at the actual type. Both zeros compare equal; NaN never equals itself. Identity comparison observes the same live object, not address order. String/boolean as specified. No aggregate bitwise equality. |
 | `< <= > >=` | Same numeric type | Boolean; all ordered comparisons with NaN false. No silent signed or float conversion. |
 | Boolean logic | `boolean` | `!` negates; logical AND and OR are conditional, not overloads. |
@@ -105,6 +107,10 @@ function nextChecked(value: int8): int8 {
 For 127 these return −128 and raise an overflow fault respectively.
 Overflow of a *literal* such as `const wrong: int8 = 128;` is always
 invalid; it is not an operation to wrap.
+
+`**` goes from right to left: `2 ** 3 ** 2` is `2 ** (3 ** 2)`. A sign, `!`, `~`
+or `await` directly before the left side is refused, as in TypeScript: write
+`(-x) ** 2` or `-(x ** 2)`.
 
 ## Explicit numeric conversions
 

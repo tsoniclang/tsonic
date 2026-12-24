@@ -5,7 +5,7 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type DeclarationId, spelling } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
-import { Family } from "../names/symbol.js";
+import { ClassValue, Family } from "../names/symbol.js";
 import { domainUInt32 } from "../names/standard.js";
 import { NumericBits } from "../platform/bits.js";
 import { is, move, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
@@ -57,6 +57,15 @@ export function usable(context: Context, id: DeclarationId, name: NodeId, report
         reports.report(Finding.plain(issueFIELD02, syntax.span(name), syntax.span(bindings.nameNode(id))));
     }
     return family;
+}
+
+// Reports a name behind a class that the class does not have. `base` stands before the point.
+export function missingShared(context: Context, base: NodeId, name: NodeId, reports: mut<Reports>): boolean {
+    const bindings: borrow<Bindings> = context.bindings;
+    const value = bindings.named(base) ? bindings.value(base) : null;
+    if (!is<ClassValue>(value) || bindings.staticMember(value.owner, name) !== null) return false;
+    member(context, value.owner, name, null, reports);
+    return true;
 }
 
 // `receiver` is the type of the value. Null if the name of the class stands there.

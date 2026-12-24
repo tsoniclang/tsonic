@@ -62,10 +62,13 @@ export class TypeSequence implements ImplicitlyCopyable {
 export class TypeParameter implements ImplicitlyCopyable {
     readonly name: Child;
     readonly bounds: Siblings;
+    // Behind the bounds.
+    readonly defaultType: Child | null;
 
-    constructor(name: Child, bounds: Siblings) {
+    constructor(name: Child, bounds: Siblings, defaultType: Child | null) {
         this.name = name;
         this.bounds = bounds;
+        this.defaultType = defaultType;
     }
 }
 

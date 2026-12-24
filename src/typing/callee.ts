@@ -4,6 +4,7 @@ import { issueBOUND01, issueKIND02, issueKIND03, issueSIG03 } from "../diagnosti
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { DeclarationId } from "../names/declaration.js";
+import { requiredCount } from "../names/arguments.js";
 import { typeParameterCount, typeParameters } from "../names/inputs.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { permitsNumbers, permitsTransfer, ThreadInput } from "../signatures/applications.js";
@@ -86,20 +87,23 @@ export class WrittenArguments implements ImplicitlyCopyable {
         this.first = first;
     }
 
-    // Whether the declaration has a parameter for each argument. A call can leave out the last ones.
+    // Whether the declaration has a parameter for each argument. A call can leave out the last ones, and a class those with a default.
     admitted(context: Context, reports: mut<Reports>): boolean {
         const syntax = context.bindings.syntax();
         const expected = typeParameterCount(syntax, context.bindings.definition(this.declaration));
         const count = syntax.childCount(this.supplied) - this.first;
-        if (count === expected || (this.first === 0 && count < expected)) return true;
+        const least: uint32 = this.first === 0 ? 0 : requiredCount(syntax, context.bindings.definition(this.declaration));
+        if (count <= expected && count >= least) return true;
         const declared = syntax.span(context.bindings.nameNode(this.declaration));
-        reports.report(Finding.difference(issueSIG03, syntax.span(this.supplied), declared, expected, count));
+        reports.report(Finding.difference(issueSIG03, syntax.span(this.supplied), declared, count < least ? least : expected, count));
         return false;
     }
 
     private argument(context: mut<Context>, index: uint32, site: NodeId, binder: NodeId, reports: mut<Reports>): TypeId | null {
         const domain = context.headers.types().bounds.binderDomain(this.declaration, index);
-        const actual = writtenType(context, site, binder, domain, reports);
+        const constructor = context.headers.types().bounds.binderArity(this.declaration, index) === 0 ? null
+            : context.headers.constructorNamed(context.bindings, site);
+        const actual = constructor ?? writtenType(context, site, binder, domain, reports);
         if (actual === null) return null;
         return new Argument(this.declaration, index).check(context, actual, site, binder, reports);
     }
@@ -119,7 +123,9 @@ export class WrittenArguments implements ImplicitlyCopyable {
                 actuals.append(type);
             }
         }
-        return move(actuals);
+        if (this.first === 0) return move(actuals);
+        const site = context.bindings.syntax().span(this.supplied);
+        return context.headers.complete(this.declaration, actuals, reports, site) ? move(actuals) : null;
     }
 }
 

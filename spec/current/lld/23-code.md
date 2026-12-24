@@ -259,9 +259,9 @@ The tables have each function in `names`, `signatures`, `typing` and `program` t
 | `typeOrder`, `declareContents`, `declareLayouts`, `PathRequest.descend`, `SignatureFormation.declareAggregate`, `Storage.declare`, `Storage.components`, `Frame.take`, `collect`, `HeaderTasks.inferParts`, `checkConstructors`, `Contracts.add` | only classes, interfaces, their members and aliases |
 | `declareCapabilities`, `checkCapabilities`, `Witnesses.check`, `provide`, `requirements`, `headersOf`, `reliedMethods`, `Derivation.project` | only what belongs to a class or an interface, or implements one |
 | `checkOverloads` | a made function has no name, so it is in no family |
-| `declareNumbers` | only the bound of a written type parameter: the names of a text have no bounds, and the parameters around it are closed |
+| `declareNumbers`, `expectDefaults` | only the bound and the default of a written type parameter: the names of a text have neither, and the parameters around it are closed |
 | `checkContents`, `checkCallbacks` | only external declarations, and a text can name only those that are there |
-| `Components.constructor`, `constructors`, `compareForms`, `Forms.members`, `Forms.fields`, `Counterparts.constructor`, `compareValues`, `exportedConstants`, `lines` | only files and modules, and a text is neither |
+| `Components.constructor`, `constructors`, `compareForms`, `Forms.members`, `Forms.fields`, `Counterparts.constructor`, `compareValues`, `FixedValues.members`, `exportedConstants`, `lines` | only files and modules, and a text is neither |
 | `Initializers.number`, `Order.types`, `Order.initializers`, `PrivateGroup.constructor`, `PrivateGroup.count` | only constants of a module |
 
 A loop over all declarations is not the only way to miss a late function. An old declaration can get a new request, as a method behind a claim about threads, and a step can use up what the next one needs. `rounds.json` and `bounds.json` in section 14 have a program for each of these.

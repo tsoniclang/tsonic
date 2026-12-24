@@ -1,7 +1,8 @@
 import { is, Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
-import { TypeApplication, TypeSequence, UnionType } from "../syntax/type-syntax.js";
-import { routineStaticMethod, contractInterface, sequenceRecord } from "../syntax/declaration-roles.js";
-import { Contract as Aggregate, Routine, TypeAlias } from "../syntax/declaration.js";
+import { TypeSequence, UnionType } from "../syntax/type-syntax.js";
+import { contractInterface, sequenceRecord } from "../syntax/declaration-roles.js";
+import { Contract as Aggregate, TypeAlias } from "../syntax/declaration.js";
+import { boundCount, requiredCount, writtenCount } from "../names/arguments.js";
 import { typeParameters, typeParameterCount, headOf } from "../names/inputs.js";
 import { type TypeId, type TypeRow, type TypeList } from "../types/type-rows.js";
 import { typeSource } from "../names/symbol.js";
@@ -12,7 +13,7 @@ import { issueBIND01, issueKIND01, issueSIG03, issueSIG04 } from "../diagnostics
 import { kindInterface, kindNominal, kindRecord, kindVariable } from "../types/domains.js";
 import { matchPattern } from "../types/patterns.js";
 import type { Bindings } from "../names/scopes.js";
-import { type DeclarationId } from "../names/declaration.js";
+import { beside, type DeclarationId } from "../names/declaration.js";
 import { type NodeId, type Node } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -91,7 +92,7 @@ function selfOf(bindings: Bindings, types: Types, formation: SignatureFormation,
     const declaration = types.variable(receiver).declaration;
     const parent = bindings.parent(declaration);
     const declaring = bindings.syntax().production(bindings.definition(declaration));
-    if (parent === null || (is<Routine>(declaring) && declaring.modifiers.role.same(routineStaticMethod))) return null;
+    if (parent === null || beside(declaring)) return null;
     return formation.annotations.get(bindings.definition(parent));
 }
 
@@ -192,10 +193,11 @@ export class Contracts {
         const declared = syntax.span(bindings.nameNode(typeSource(role).owner));
         const site = syntax.span(claim);
         const arity = typeParameterCount(syntax, typeSource(role).site);
-        const count: uint32 = is<TypeApplication>(syntax.production(claim)) ? syntax.childCount(claim) - 1 : 0;
+        const count = writtenCount(syntax, claim);
+        const least = requiredCount(syntax, typeSource(role).site);
         if (count !== 0 && arity === 0) return reports.report(Finding.difference(issueSIG04, syntax.span(head),
             declared, "TypeConstructor", "Type"));
-        if (count !== arity) return reports.report(Finding.difference(issueSIG03, site, declared, arity, count));
+        if (count > arity || count < least) return reports.report(Finding.difference(issueSIG03, site, declared, count < least ? least : arity, count));
         const self = selfOf(bindings, types, formation, receiver);
         const argumentsList = formation.constraintArguments(bindings, types, claim, self, reports);
         if (argumentsList === null) return !reports.stopped();
@@ -243,7 +245,7 @@ export class Contracts {
         const numbers = types.numbers(variable) !== null;
         let fields = new RecordFields();
         let first: NodeId | null = null;
-        for (let slot: uint32 = 1; slot < syntax.childCount(binder); slot += 1) {
+        for (let slot: uint32 = 1; slot <= boundCount(syntax, binder); slot += 1) {
             const bound = syntax.child(binder, slot);
             if (!writtenAsType(bindings, bound)) continue;
             const type = formation.boundType(bindings, types, bound, self, reports);
@@ -279,7 +281,7 @@ export class Contracts {
                 const variable = formation.annotations.get(binder);
                 if (variable === null) throw new Error("Missing parameter declaration");
                 if (!this.shape(bindings, types, formation, binder, reports)) return false;
-                for (let slot: uint32 = 1; slot < syntax.childCount(binder); slot += 1) {
+                for (let slot: uint32 = 1; slot <= boundCount(syntax, binder); slot += 1) {
                     if (!this.record(bindings, types, formation, new WrittenClaim(variable, syntax.child(binder, slot)), reports)) return false;
                 }
             }

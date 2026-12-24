@@ -3,6 +3,7 @@ import type { ConstantId } from "../core/constant.js";
 import type { Application } from "../core/function.js";
 import type { InstanceId } from "../core/key.js";
 import type { Origin } from "../core/origin.js";
+import type { DeclarationId } from "../names/declaration.js";
 import { move, type ImplicitlyCopyable, type owned, type uint32 } from "../platform/core.js";
 import type { ExternalRules } from "../source/external.js";
 import type { ModuleId } from "../source/project.js";
@@ -29,13 +30,16 @@ export class External {
 export class ModuleConstant implements ImplicitlyCopyable {
     readonly origin: Origin;
     readonly module: ModuleId;
+    // The class in which it stands. Null for one that stands in the module itself.
+    readonly owner: DeclarationId | null;
     readonly name: string;
     readonly type: TypeId;
     readonly value: ConstantId;
 
-    constructor(definition: Definition, type: TypeId, value: ConstantId) {
+    constructor(definition: Definition, owner: DeclarationId | null, type: TypeId, value: ConstantId) {
         this.origin = definition.origin;
         this.module = definition.module;
+        this.owner = owner;
         this.name = definition.name;
         this.type = type;
         this.value = value;

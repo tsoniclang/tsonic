@@ -18,6 +18,9 @@ export class TypeBounds {
     private shapes: PairIndex;
     // The numeric types of a bound.
     private sets: PairIndex;
+    // The parameters with a default, and the types of those that are formed.
+    private defaulted: PairIndex;
+    private defaults: PairIndex;
 
     constructor() {
         this.kinds = new PairIndex();
@@ -28,6 +31,8 @@ export class TypeBounds {
         this.claims = createList<TransferCapability>();
         this.shapes = new PairIndex();
         this.sets = new PairIndex();
+        this.defaulted = new PairIndex();
+        this.defaults = new PairIndex();
     }
 
     declareKind(this: mut<TypeBounds>, owner: DeclarationId, position: uint32, arity: uint32): void {
@@ -76,6 +81,19 @@ export class TypeBounds {
     numbers(owner: DeclarationId, slot: uint32): NumberSet | null {
         const bits = this.sets.lookup(owner.position, slot);
         return bits === null ? null : new NumberSet(bits);
+    }
+
+    // A default is written. Its type comes later, and never if it has a finding.
+    expectDefault(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32): void { this.defaulted.insert(owner.position, slot, 0); }
+    hasDefault(owner: DeclarationId, slot: uint32): boolean { return this.defaulted.lookup(owner.position, slot) !== null; }
+
+    declareDefault(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, type: TypeId): void {
+        if (this.defaults.insert(owner.position, slot, type.position) !== null) throw new Error("Duplicate default");
+    }
+
+    defaultType(owner: DeclarationId, slot: uint32): TypeId | null {
+        const index = this.defaults.lookup(owner.position, slot);
+        return index === null ? null : new Id<TypeRow>(index);
     }
 
     declareThread(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, requirement: ThreadCapability): void {

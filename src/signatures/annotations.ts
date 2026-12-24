@@ -2,16 +2,17 @@ import { Ranges } from "./ranges.js";
 import { is, move, Error, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { Preparation, Requests, WrittenRange, type BodyAnnotation, argumentRole, localRole } from "./requests.js";
 import { isStaticLiteral } from "./static.js";
-import { type DeclarationId } from "../names/declaration.js";
+import { beside, type DeclarationId } from "../names/declaration.js";
 import { CaseTest, Local, Uninitialized } from "../syntax/statement.js";
 import { ArrayType, TypeApplication, TypeSequence } from "../syntax/type-syntax.js";
 import { type Primitive, primitiveSelfType } from "../syntax/leaves.js";
 import { Arrow, Call } from "../syntax/expression.js";
-import { routineStaticMethod, contractInterface, sequenceConstructorTarget, sequenceTypeArguments } from "../syntax/declaration-roles.js";
+import { contractInterface, sequenceConstructorTarget, sequenceTypeArguments } from "../syntax/declaration-roles.js";
 import { ComputedFunction, Contract as Aggregate, TypeAlias, ModuleConstant, Parameter, Routine, Field } from "../syntax/declaration.js";
 import { hasParts } from "../names/destructuring.js";
 import { bodyOf } from "../names/locals.js";
-import { typeNames, typeParameters, typeParameterCount, parameters as inputRange } from "../names/inputs.js";
+import { defaultOf, requiredCount } from "../names/arguments.js";
+import { headOf, typeNames, typeParameters, typeParameterCount, parameters as inputRange } from "../names/inputs.js";
 import { type ParameterList, type TypeId, type TypeRow, type TypeList } from "../types/type-rows.js";
 import { type ClassValue, typeSource } from "../names/symbol.js";
 import { atomicDomain, kindInterface, kindNominal } from "../types/domains.js";
@@ -26,9 +27,10 @@ import type { Bindings } from "../names/scopes.js";
 import { type NodeId, type Node } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
+import type { Span } from "../source/span.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
-import { Kinds } from "./kinds.js";
+import { Application, Kinds } from "./kinds.js";
 import { lentPosition, storagePosition, ValueRequirements } from "../types/requirements.js";
 import { Substitutions } from "../types/substitution.js";
 import { ArrowInputs, ComputedHeader, compareComputed } from "./computed.js";
@@ -172,6 +174,37 @@ export class SignatureFormation {
         return this.editWork().kinds.declare(bindings, types, id, reports);
     }
 
+    // Forms the default of one type parameter. `own` has the parameters before it, which are open there. False after a finding.
+    defaultType(this: mut<SignatureFormation>, bindings: Bindings, binder: NodeId, own: TypeList, types: mut<Types>,
+        reports: mut<Reports>): boolean {
+        const syntax = bindings.syntax();
+        const written = defaultOf(syntax, binder);
+        const parameter = this.annotations.get(binder);
+        if (written === null || parameter === null) throw new Error("Missing default");
+        const owner = types.variable(parameter).declaration;
+        const slot = own.count();
+        this.editWork().kinds.expectDefault(bindings, binder, new Application(owner, written, slot));
+        if (!this.resolveRange(bindings, types,
+            new WrittenRange(written.position, syntax.subtreeEnd(written), null, null, null), reports)) return false;
+        const type = this.annotations.get(written);
+        if (type === null) return false;
+        let actuals = new IdList<TypeRow>();
+        for (let index: uint32 = 0; index < slot; index += 1) actuals.append(own.at(index));
+        actuals.append(type);
+        if (this.substitutions.bind(types, owner, actuals, reports, syntax.span(written)) === null) return false;
+        types.bounds.declareDefault(owner, slot, type);
+        return true;
+    }
+
+    // The type of a name that leaves out all arguments. Null if a default has a finding.
+    private withoutArguments(this: mut<SignatureFormation>, types: mut<Types>, owner: DeclarationId, template: TypeId, site: Span,
+        reports: mut<Reports>): TypeId | null {
+        let actuals = new IdList<TypeRow>();
+        if (!this.substitutions.complete(types, owner, actuals, reports, site)) return null;
+        const environment = this.substitutions.bind(types, owner, actuals, reports, site);
+        return environment === null ? null : this.substitutions.project(types, environment, template, reports, site);
+    }
+
     declareAggregate(this: mut<SignatureFormation>, bindings: Bindings, definition: NodeId, id: DeclarationId,
         types: mut<Types>, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
@@ -234,7 +267,7 @@ export class SignatureFormation {
         const alias = is<Identifier>(syntax.production(bound)) ? bindings.sourceType(bound) : null;
         if (alias === null) return this.annotations.get(bound);
         const site = typeSource(alias).site;
-        return typeParameterCount(syntax, site) === 0 ? this.annotations.get(site) : null;
+        return typeParameterCount(syntax, site) === 0 ? this.annotations.get(site) : this.annotations.get(bound);
     }
 
     // Forms the type of a bound that is written as a type. Null if it has a finding.
@@ -245,7 +278,15 @@ export class SignatureFormation {
         if (alias !== null) {
             const site = typeSource(alias).site;
             const arity = typeParameterCount(syntax, site);
-            if (arity === 0) return this.formedBound(bindings, bound);
+            const known = this.formedBound(bindings, bound);
+            if (arity === 0 || known !== null) return known;
+            if (requiredCount(syntax, site) === 0) {
+                const template = this.annotations.get(site);
+                const type = template === null ? null
+                    : this.withoutArguments(types, typeSource(alias).owner, template, syntax.span(bound), reports);
+                if (type !== null) this.annotations.assign(bound, type);
+                return type;
+            }
             const declared = syntax.span(bindings.nameNode(typeSource(alias).owner));
             reports.report(Finding.difference(issueSIG03, syntax.span(bound), declared, arity, 0));
             return null;
@@ -258,10 +299,13 @@ export class SignatureFormation {
         claim: NodeId, self: TypeId | null, reports: mut<Reports>): TypeList | null {
         const syntax = bindings.syntax();
         let argumentsList = new IdList<TypeRow>();
-        if (!is<TypeApplication>(syntax.production(claim))) return move(argumentsList);
-        const contract = bindings.sourceType(syntax.child(claim, 0));
+        const contract = bindings.sourceType(headOf(syntax, claim));
         if (contract === null) throw new Error("Missing source constraint");
-        if (!this.pending.kinds.expect(syntax, types, claim, typeSource(contract).owner, reports)) return null;
+        const owner = typeSource(contract).owner;
+        if (!is<TypeApplication>(syntax.production(claim))) {
+            return this.substitutions.complete(types, owner, argumentsList, reports, syntax.span(claim)) ? move(argumentsList) : null;
+        }
+        if (!this.pending.kinds.expect(syntax, types, claim, owner, reports)) return null;
         const first = syntax.child(claim, 1);
         if (!this.resolveRange(bindings, types,
             new WrittenRange(first.position, syntax.subtreeEnd(claim), self, null, null), reports)) return null;
@@ -270,7 +314,7 @@ export class SignatureFormation {
             if (actual === null) return null;
             argumentsList.append(actual);
         }
-        return move(argumentsList);
+        return this.substitutions.complete(types, owner, argumentsList, reports, syntax.span(claim)) ? move(argumentsList) : null;
     }
 
     // The types that an arrow writes for its inputs and its result.
@@ -410,8 +454,7 @@ export class SignatureFormation {
     private self(bindings: Bindings, id: DeclarationId): TypeId | null {
         const kind = bindings.syntax().production(bindings.definition(id));
         const parent = bindings.parent(id);
-        const without = is<Routine>(kind) && kind.modifiers.role.same(routineStaticMethod);
-        return parent === null || without ? null : this.annotations.get(bindings.definition(parent));
+        return parent === null || beside(kind) ? null : this.annotations.get(bindings.definition(parent));
     }
 
     // The type of a declaration that writes it.

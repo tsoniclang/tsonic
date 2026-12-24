@@ -7,7 +7,7 @@ import { domainFloat64, domainInt32, NumericDomain } from "../names/standard.js"
 import { is, move, type owned, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
 import { Unary } from "../syntax/expression.js";
-import { floatLiteral, integerLiteral, Literal } from "../syntax/leaves.js";
+import { floatLiteral, integerLiteral, Literal, stepLiteral } from "../syntax/leaves.js";
 import type { NodeId } from "../syntax/node.js";
 import { unaryGroupedExpression, unaryMinus, unaryPlus } from "../syntax/operation-roles.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -41,7 +41,7 @@ export function writtenNumber(syntax: Syntax, node: NodeId): WrittenNumber | nul
     while (true) {
         const data = syntax.production(current);
         if (is<Literal>(data)) {
-            if (!data.same(integerLiteral) && !data.same(floatLiteral)) return null;
+            if (!data.same(integerLiteral) && !data.same(floatLiteral) && !data.same(stepLiteral)) return null;
             return new WrittenNumber(current, data.same(floatLiteral), negative);
         }
         if (!is<Unary>(data)) return null;
@@ -127,8 +127,10 @@ export function fitNumber(syntax: Syntax, types: Types, node: NodeId, destinatio
     if (written === null) return null;
     const span = syntax.span(written.token);
     if (!reports.admitWork(chargeLiteral, span.end() - span.start(), span)) return null;
-    let magnitude = new Magnitude(written.floating);
-    if (!readLiteral(magnitude, syntax.fileOf(written.token).parsed.unit().text(), span.start(), span.end())) {
+    const data = syntax.production(written.token);
+    const step = is<Literal>(data) && data.same(stepLiteral);
+    let magnitude = step ? Magnitude.one() : new Magnitude(written.floating);
+    if (!step && !readLiteral(magnitude, syntax.fileOf(written.token).parsed.unit().text(), span.start(), span.end())) {
         const spelling = written.floating ? "Float" : "Integer";
         reports.report(Finding.difference(issueNUM01, span, null, "Numeric", spelling));
         return null;

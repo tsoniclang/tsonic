@@ -17,7 +17,7 @@ import { kindArray, numeric } from "../types/domains.js";
 import { arithmeticFails, conversionFails, isMinimum, shiftWidth, unaryFails } from "../types/faults.js";
 import type { Types } from "../types/formation.js";
 import { OpenNumber } from "../types/open-numbers.js";
-import { NumericConversion, NumericOperation } from "../types/operators.js";
+import { NumericConversion, NumericOperation, platformPower } from "../types/operators.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { Relocation } from "./relocate.js";
 
@@ -161,7 +161,7 @@ export class Numbers {
         const right = this.value(types, map, op.right);
         const width = shiftWidth(operation);
         if (width !== null && right !== null && right.low >= width) return new InvalidShift(width, right.low);
-        if (left !== null && right !== null) {
+        if (left !== null && right !== null && !platformPower(op.operator, op.domain)) {
             let calculation = new Calculation();
             const result = calculation.calculate(op.operator, op.domain, op.policy, left, right);
             this.record(op.result, result);

@@ -29,6 +29,7 @@ import { CapturedPlace, Element, type ExpressionId, FieldAt, Payload, Projection
 import { faulty } from "./findings.js";
 import type { Local } from "./locals.js";
 import { rights } from "./places.js";
+import { Range } from "./requests.js";
 import type { Returned } from "./returned.js";
 import { BodyType, contradicted } from "./trials.js";
 
@@ -127,8 +128,11 @@ class Uses {
         }
     }
 
+    // The operand of a request runs while the compiler runs, so the closure needs nothing for it.
     collect(this: mut<Uses>, rows: TypedRows): void {
-        for (let i: uint32 = 0; i < rows.expressions.count(); i += 1) {
+        const running = new Range(rows, 0, rows.expressions.count());
+        for (let i: uint32 = 0; i < running.end; i += 1) {
+            i = running.next(i);
             const form = rows.expressions.at(rows.expressionAt(i)).meaning;
             if (is<Projection>(form)) this.bases.insert(form.base.position, 0, 0);
             else if (is<Element>(form)) this.bases.insert(form.base.position, 0, 0);
@@ -136,7 +140,8 @@ class Uses {
             else if (is<Payload>(form)) this.bases.insert(form.base.position, 0, 0);
             else if (is<Transfer>(form) && form.moving) this.taken.insert(form.operand.position, 0, 0);
         }
-        for (let i: uint32 = 0; i < rows.expressions.count(); i += 1) {
+        for (let i: uint32 = 0; i < running.end; i += 1) {
+            i = running.next(i);
             if (this.bases.lookup(i, 0) === null) this.use(rows, rows.expressionAt(i));
         }
     }

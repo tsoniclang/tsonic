@@ -238,8 +238,6 @@ interface Scale<F extends typefn<[int32 | float64]>> { }
 
 ## Default types
 
-State: not built.
-
 ```ts
 class Box<T = int32> {
     item: T;
@@ -248,7 +246,7 @@ class Box<T = int32> {
     }
 }
 
-type Table<K, V = K> = Map<K, V>;
+type Pair<A, B = A> = { first: A; second: B };
 class Buffer<N extends comptime<uint32> = 64> { }
 ```
 
@@ -257,8 +255,9 @@ function and a method have none, because a call finds their types.
 
 - The parameters with a default are the last ones. A default can use the
   parameters before it, and nothing after it (KIND01). For a `comptime`
-  parameter it is a written value, or a parameter before it with the same
-  type. A parameter `F extends typefn<...>` has no default.
+  parameter it is what can stand there as an argument: a written value, a
+  constant, or a parameter before it with the same type. A parameter
+  `F extends typefn<...>` has no default.
 - A default fulfils the bound of its parameter for all arguments that the
   parameters before it permit, also if nobody uses it (BOUND01).
   `class Good<T extends Ordered, U extends Ordered = T>` is right, and
@@ -266,8 +265,8 @@ function and a method have none, because a call finds their types.
 - Where type arguments are written, the last ones can be left out if they have
   a default. If all have one, `Box` is `Box<int32>`, also in `is<Box>(x)`,
   after `implements` and after `new`. The arguments of a constructor do not
-  choose: `new Box("x")` is CALL03. `Box<>` and a hole are no forms, and `_`
-  never means a default.
+  choose: `new Box("x")` is CALL03. `Box<>` and a hole are no forms. `_`
+  never means a default, and beside a `_` all arguments are written (SIG03).
 - `Box` and `Box<int32>` are one type. Where a type constructor is asked for,
   as in `Twice<Box, int32>`, `Box` is the constructor with all its parameters.
 - A default that needs itself through arguments that are left out is an error
@@ -650,7 +649,7 @@ be one of them:
 const x: uint32 | null = 3;
 if (x !== null) use(comptime(p(x)));      // p gets 3
 const y: uint32 | null = null;
-if (y !== null) use(comptime(p(y)));      // CONST03 at y: y is null here
+if (y !== null) use(comptime(p(y)));      // CONST03 at y: the tested value is null here
 use(comptime(y === null ? 1 : p(y)));     // 1: this test belongs to the request
 ```
 

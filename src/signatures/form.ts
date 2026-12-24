@@ -6,7 +6,7 @@ import { issueLINK08 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { CoreDeclaration } from "../names/core.js";
-import { type Declaration, type DeclarationId, spelling } from "../names/declaration.js";
+import { beside, type Declaration, type DeclarationId, spelling } from "../names/declaration.js";
 import { hasParts } from "../names/destructuring.js";
 import { parameters, typeParameterCount, typeParameters } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
@@ -14,8 +14,7 @@ import { sendable, shareable } from "../names/standard.js";
 import { ClassValue, DeclaredType, Family, firstSource, type TypeTarget, type ValueBinding } from "../names/symbol.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import { Span } from "../source/span.js";
-import { Constructor, Field, OperatorKey, Parameter, Routine } from "../syntax/declaration.js";
-import { routineStaticMethod } from "../syntax/declaration-roles.js";
+import { Constructor, Field, ModuleConstant, OperatorKey, Parameter, Routine } from "../syntax/declaration.js";
 import type { SyntaxFile } from "../syntax/file.js";
 import type { NameId, NodeId } from "../syntax/node.js";
 import { externalClass } from "../syntax/production.js";
@@ -106,6 +105,10 @@ class Forms {
         if (shape === null || shapes === null) {
             if (shape !== null || shapes !== null) return false;
         } else if (!this.same(sides, shape, shapes, site)) return false;
+        if (bounds.hasDefault(owner, slot) !== bounds.hasDefault(other, slot)) return false;
+        const own = bounds.defaultType(owner, slot);
+        const others = bounds.defaultType(other, slot);
+        if (own !== null && others !== null && !this.same(sides, own, others, site)) return false;
         return bounds.threadBound(owner, slot, sendable) === bounds.threadBound(other, slot, sendable)
             && bounds.threadBound(owner, slot, shareable) === bounds.threadBound(other, slot, shareable)
             && (headers.valueRequirement(owner, slot) === null) === (headers.valueRequirement(other, slot) === null);
@@ -235,6 +238,7 @@ class Forms {
         const data = sides.bindings.syntax().production(sides.bindings.definition(id));
         if (is<Field>(data)) return !data.restricted;
         if (is<Constructor>(data)) return !data.restricted;
+        if (is<ModuleConstant>(data)) return !data.restricted;
         return is<Routine>(data) && !data.modifiers.restricted;
     }
 
@@ -262,7 +266,7 @@ class Forms {
             return sides.bindings.operatorFamily(owner, group.slot);
         }
         const site = sides.bindings.nameNode(id);
-        const found = is<Routine>(data) && data.modifiers.role.same(routineStaticMethod)
+        const found = beside(data)
             ? sides.bindings.staticMember(owner, site) : sides.bindings.instanceMember(owner, site);
         return found === null ? null : sides.bindings.siblings(found);
     }
@@ -280,6 +284,13 @@ class Forms {
             && this.same(sides, first.type, second.type, bindings.nameNode(right));
     }
 
+    private constant(this: mut<Forms>, sides: Sides, left: DeclarationId, right: DeclarationId, site: NodeId): boolean {
+        const headers: borrow<Headers> = sides.headers;
+        const type = headers.at(left);
+        const other = headers.at(right);
+        return is<ConstantHeader>(type) && is<ConstantHeader>(other) && this.same(sides, type.type, other.type, site);
+    }
+
     private members(this: mut<Forms>, sides: Sides, left: DeclarationId, right: DeclarationId): void {
         const syntax: borrow<Syntax> = sides.bindings.syntax();
         const bindings: borrow<Bindings> = sides.bindings;
@@ -294,8 +305,8 @@ class Forms {
             const site = found === null || !this.open(sides, found.first) ? bindings.nameNode(right) : bindings.nameNode(found.first);
             const others = found === null ? new IdList<Declaration>() : this.family(sides, found);
             if (others.count() === 0) this.differs(sides, bindings.nameNode(right), bindings.nameNode(id));
-            else if (!is<Field>(syntax.production(bindings.definition(id)))) this.functions(sides, group, others, site, bindings.nameNode(id));
-            else if (!this.field(sides, id, others.at(0))) this.differs(sides, site, bindings.nameNode(id));
+            else if (is<Routine | Constructor>(syntax.production(bindings.definition(id)))) this.functions(sides, group, others, site, bindings.nameNode(id));
+            else if (!this.field(sides, id, others.at(0)) && !this.constant(sides, id, others.at(0), site)) this.differs(sides, site, bindings.nameNode(id));
             if (this.reports.stopped()) return;
         }
         this.order(sides, left, right);
@@ -386,7 +397,6 @@ class Forms {
     }
 
     private value(this: mut<Forms>, sides: Sides, left: ValueBinding | null, right: ValueBinding | null, site: NodeId, related: NodeId): boolean {
-        const headers: borrow<Headers> = sides.headers;
         const syntax: borrow<Syntax> = sides.bindings.syntax();
         const bindings: borrow<Bindings> = sides.bindings;
         if (left === null || right === null) return left === null && right === null;
@@ -406,9 +416,7 @@ class Forms {
             this.functions(sides, own, others, site, related);
             return true;
         }
-        const type = headers.at(first);
-        const other = headers.at(second);
-        return is<ConstantHeader>(type) && is<ConstantHeader>(other) && this.same(sides, type.type, other.type, site);
+        return this.constant(sides, first, second, site);
     }
 
     private exported(this: mut<Forms>, sides: Sides, name: NameId, other: NameId | null, file: SyntaxFile): void {

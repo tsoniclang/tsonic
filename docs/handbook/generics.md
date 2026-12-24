@@ -286,6 +286,54 @@ export function example(): string {
 }
 ```
 
+## Default types
+
+A type parameter of a class, an interface or an alias can have a default. It is used where the argument is left out.
+
+```ts run example() = 7
+class Box<T = int32> {
+    item: T;
+    constructor(item: owned<T>) { this.item = move(item); }
+}
+
+type Pair<A, B = A> = { first: A; second: B };
+class Buffer<N extends comptime<uint32> = 64> {
+    data: uint8[N];
+    constructor() { this.data = new uint8[N](); }
+}
+
+export function example(): int32 {
+    const box: Box = new Box(4);
+    const same: Pair<int32> = { first: 1, second: 2 };
+    const other: Pair<int32, string> = { first: 1, second: "b" };
+    const small = new Buffer<16>();
+    return box.item + same.second + other.first;
+}
+```
+
+`Box` and `Box<int32>` are one type. The parameters with a default stand last, and a default can use the ones before it. It has to fulfil the bound of its parameter.
+
+The inputs of a constructor do not choose the type:
+
+```ts fails CALL03
+class Box<T = int32> {
+    item: T;
+    constructor(item: owned<T>) { this.item = move(item); }
+}
+
+// ---
+export function example(): void {
+    const box = new Box("x");
+}
+```
+
+```errors
+const box = new Box("x");
+                    ^ CALL03 expected int32 found string The argument does not match its parameter.
+```
+
+Write `new Box<string>("x")`.
+
 ## Results that come from a function
 
 A function with the result `R` can give a value that holds a borrow, because `R` can be such a type. So a generic function that collects results says where they come from: from the items, or from the function itself.
@@ -336,7 +384,7 @@ const box: Box<int32> = empty();
                         ^ CALL06 The type arguments cannot be worked out from this call, or two inputs contradict each other. Nothing here says what the type parameter is. Write it in the call, as in make<int32>() or new Box<int32>().
 ```
 
-Write `empty<int32>()`. `new` always needs its type arguments: `new Box<int32>()`.
+Write `empty<int32>()`. `new` needs its type arguments too, as in `new Box<int32>()`, unless they have [defaults](#default-types).
 
 ## No conversion between uses
 
@@ -344,7 +392,7 @@ Write `empty<int32>()`. `new` always needs its type arguments: `new Box<int32>()
 
 ## Restrictions
 
-- Type parameters have no default.
+- The type parameters of a function or a method have no default.
 - A type parameter cannot be used as a value: there is no `new T()`. Pass a function that makes one.
-- A call can leave out only the last type arguments. `new` needs all of them.
+- A call can leave out only the last type arguments. `new` can leave out those that have a default.
 - `extends` accepts interfaces, capabilities, fields, unions of numeric types, `typefn` and `comptime`. It does not accept a class or another union.

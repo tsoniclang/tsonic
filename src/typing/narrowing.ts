@@ -82,6 +82,8 @@ export class Narrowing {
     // The same for the bodies around an arrow, with what holds where the arrow stands.
     private outsides: PairIndex;
     private outside: List<StaticFact>;
+    // The declarations of constant locals that have a finding. A static argument that names one says nothing more.
+    refused: PairIndex;
     private latest: List<Answer>;
     // The places whose fact a change has removed while a finalizer is open, and where each open finalizer starts.
     written: IdList<Region>;
@@ -92,6 +94,7 @@ export class Narrowing {
         this.inputs = new PairIndex();
         this.outsides = new PairIndex();
         this.outside = createList<StaticFact>();
+        this.refused = new PairIndex();
         this.latest = createList<Answer>();
         this.written = new IdList<Region>();
         this.watches = createList<uint32>();
@@ -114,6 +117,7 @@ export class Narrowing {
     // `outer` belongs to the body around the arrow of this one.
     enclose(this: mut<Narrowing>, outer: Narrowing): void {
         for (let i: uint32 = 0; i < outer.outsides.count(); i += 1) this.carry(outer.outsides.leftAt(i), rowAt(outer.outside, i));
+        for (let i: uint32 = 0; i < outer.refused.count(); i += 1) this.refused.insert(outer.refused.leftAt(i), 0, 0);
         for (let i: uint32 = 0; i < outer.inputs.count(); i += 1) {
             const site = outer.inputs.leftAt(i);
             this.carry(site, outer.staticFact(new Id<Node>(site)));

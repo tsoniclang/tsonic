@@ -1,14 +1,18 @@
+import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { issueLOCAL03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import { hasParts } from "../names/destructuring.js";
+import { LocalValue } from "../names/symbol.js";
 import { kindBoolean, kindVoid } from "../types/domains.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { is, move, type mut, type owned } from "../platform/core.js";
 import type { ModuleConstant } from "../syntax/declaration.js";
-import type { NodeId } from "../syntax/node.js";
+import type { Node, NodeId } from "../syntax/node.js";
+import { localConst } from "../syntax/operation-roles.js";
 import { Local } from "../syntax/statement.js";
 import { ownedPassing } from "../types/type-rows.js";
+import { declare } from "./assignment.js";
 import { BodyEnd, BodyResult, TypedBody, TypedRows } from "./body.js";
 import { settled } from "./callables.js";
 import { refuseMade } from "./computed.js";
@@ -21,7 +25,7 @@ import { type Divided, Given, record } from "./pattern-bindings.js";
 import type { Unresolved } from "./returned.js";
 import { checkExpression } from "./spine.js";
 import { resolve } from "./static.js";
-import { Return, type TypedStatement, type StatementId } from "./statements.js";
+import { Declaration, Return, type TypedStatement, type StatementId } from "./statements.js";
 import { Grant } from "./transfers.js";
 
 // Returning from a declaration, an arrow or a constant initializer requires the same transfer.
@@ -49,7 +53,11 @@ export class Result {
 }
 
 export function expressionBody(rows: mut<TypedRows>, source: NodeId, exit: StatementId): StatementId {
-    let children = new IdList<TypedStatement>();
+    return ending(rows, source, new IdList<TypedStatement>(), exit);
+}
+
+function ending(rows: mut<TypedRows>, source: NodeId, before: owned<IdList<TypedStatement>>, exit: StatementId): StatementId {
+    let children = move(before);
     children.append(exit);
     const group = rows.sequence(children);
     return rows.statement(source, group);
@@ -107,6 +115,29 @@ export function question(context: mut<Context>, node: NodeId, reports: mut<Repor
     return context.trials.unresolved(reports) ?? move(body);
 }
 
+// A constant of the function that has no static term is declared in the question itself, after the constants that it reads. False
+// if one has no value, or one that running code decides.
+function around(context: mut<Context>, rows: mut<TypedRows>, source: NodeId, before: mut<IdList<TypedStatement>>,
+    reports: mut<Reports>): boolean {
+    const end = context.bindings.syntax().subtreeEnd(source);
+    for (let i = source.position; i < end; i += 1) {
+        const node = new Id<Node>(i);
+        const value = context.bindings.reads(node) ? context.bindings.value(node) : null;
+        if (!is<LocalValue>(value)) continue;
+        const site = value.site;
+        if (rows.locals.settled(site) || context.headers.learned(site) !== null) continue;
+        const data = context.bindings.syntax().production(site);
+        if (!is<Local>(data) || !data.role.same(localConst)) continue;
+        // One of an arrow in the expression is declared there.
+        if (context.bindings.syntax().subtreeEnd(site) > source.position) continue;
+        if (!around(context, rows, data.value.of(site), before, reports)) return false;
+        const made = declare(context, rows, site, data, reports);
+        if (!is<Declaration>(made) || made.initializer === null || !rows.known.settled(made.initializer)) return false;
+        before.append(rows.statement(site, made));
+    }
+    return true;
+}
+
 function answer(context: mut<Context>, node: NodeId, reports: mut<Reports>): TypedBody | null {
     const data = context.bindings.syntax().production(node);
     const source = is<Local>(data) ? data.value.of(node) : node;
@@ -114,6 +145,8 @@ function answer(context: mut<Context>, node: NodeId, reports: mut<Reports>): Typ
     if (annotation !== null && !resolve(context, annotation, reports)) return null;
     const expected = annotation === null ? null : context.headers.typeAt(annotation);
     let rows = new TypedRows();
+    let before = new IdList<TypedStatement>();
+    if (!around(context, rows, source, before, reports)) return null;
     const id = checkExpression(context, rows, new Request(source, expected, false,false), reports);
     if (id === null || is<Faulty>(rows.expressions.at(id).meaning) || !rows.known.settled(id)) return null;
     const type = expected ?? rows.expressions.at(id).type;
@@ -123,6 +156,6 @@ function answer(context: mut<Context>, node: NodeId, reports: mut<Reports>): Typ
     const result = new Result(output, annotation ?? node).take(context, rows, source, id, reports);
     if (reports.stopped()) return null;
     const exit = rows.statement(source, result);
-    const root = expressionBody(rows, source, exit);
+    const root = ending(rows, source, move(before), exit);
     return new TypedBody(move(rows), root, output, null, new BodyEnd(false, null, null));
 }

@@ -110,6 +110,7 @@ const sentences = [
     "AST04", "The code for an ast parameter cannot have this.",
     "AST05", "An ast parameter cannot stand here.",
     "AST06", "The limit for types was reached while following this class for an AST.",
+    "ASSIGN01", "The place is never null, so the value would never be used.",
     "SWITCH01", "A member of the union has no case. Add one for it, or default.",
     "SWITCH02", "Nothing can reach this case, because the cases before it take everything that it asks for, or the value never has this type.",
     "SWITCH03", "break does not end a case. Each case ends by itself.",

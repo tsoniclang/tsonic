@@ -1,5 +1,4 @@
 // Whether the types that stand for type parameters have the shapes of their bounds.
-import { IdList } from "../base/id-list.js";
 import { issueBOUND01 } from "../diagnostics/codes.js";
 import { chargeConformance } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -11,7 +10,6 @@ import { type List, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";
 import { kindWildcard } from "../types/domains.js";
 import type { Environment } from "../types/environments.js";
-import type { TypeRow } from "../types/type-rows.js";
 import type { Headers } from "./completed.js";
 import type { Application } from "./kinds.js";
 import { membersHaveShape, prepareShape } from "./shapes.js";
@@ -49,18 +47,14 @@ export function checkShapes(bindings: Bindings, headers: mut<Headers>, applicati
         const owner = application.owner;
         const target = application.target;
         const parameters = typeParameters(syntax, syntax.definition(owner.position));
-        const count: uint32 = parameters === null ? 0 : syntax.childCount(parameters);
+        const count = application.last(syntax);
         if (!reports.admitWork(chargeConformance, count, syntax.span(target))) return false;
-        let actuals = new IdList<TypeRow>();
-        for (let slot: uint32 = 0; slot < count; slot += 1) {
-            const actual = headers.typeAt(syntax.child(target, slot + 1));
-            if (actual === null) break;
-            actuals.append(actual);
-        }
-        if (parameters === null || actuals.count() !== count) continue;
+        const actuals = headers.actuals(syntax, application, reports);
+        if (reports.stopped()) return false;
+        if (parameters === null || actuals === null) continue;
         const scope = headers.editTypes().environment(owner, actuals, null);
-        for (let slot: uint32 = 0; slot < count; slot += 1) {
-            const site = syntax.span(syntax.child(target, slot + 1));
+        for (let slot = application.first(); slot < count; slot += 1) {
+            const site = syntax.span(application.site(syntax, slot));
             if (headers.types().kind(actuals.at(slot)).same(kindWildcard)
                 || meetsShape(bindings, headers, new Filled(scope, null, slot), site, reports)) continue;
             if (reports.stopped()

@@ -2,7 +2,8 @@ import { IdList } from "../base/id-list.js";
 import { Id } from "../base/id.js";
 import { Join } from "../core/build.js";
 import { Arithmetic, OpenCompute } from "../core/compute.js";
-import { Origin, roleWritten } from "../core/origin.js";
+import { Choose } from "../core/control.js";
+import { Origin, roleCondition, roleWritten } from "../core/origin.js";
 import type { PlaceId, Taken } from "../core/place.js";
 import { Slot } from "../core/slot.js";
 import { Write } from "../core/transfer.js";
@@ -11,14 +12,15 @@ import type { NodeId } from "../syntax/node.js";
 import { OpenOperation } from "../types/open-numbers.js";
 import { mutablePassing, ownedPassing } from "../types/type-rows.js";
 import type { TypedRows } from "../typing/body.js";
-import { DirectCall, type ExpressionId, Projection } from "../typing/expressions.js";
-import { type Combine, Declaration, Extend, Store, Update } from "../typing/statements.js";
+import { DirectCall, type ExpressionId, Projection, Tested } from "../typing/expressions.js";
+import { type Combine, Declaration, Extend, Settling, Store, Update } from "../typing/statements.js";
+import { predicate } from "./conditions.js";
 import { destinationRoot, expression, granted, supplied } from "./expressions.js";
 import type { Frame } from "./frame.js";
 import { partsOf } from "./joining.js";
 import { pinParent, unpin } from "./pins.js";
 import { projected, through } from "./places.js";
-import { widen } from "./unions.js";
+import { test, widen } from "./unions.js";
 import { deliver, read } from "./transfers.js";
 import { operand } from "./values.js";
 
@@ -43,6 +45,28 @@ function store(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Store
     const value = widen(frame, source, source.type, destinationRow.type, input);
     unpin(frame, destinationRow.node, hold);
     if (value !== null) frame.emit(origin, new Write(place, value, action.view));
+}
+
+// The place that was tested is the place that gets the value.
+function settle(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Settling): void {
+    const target = rows.expressions.at(action.store.target);
+    const place = destination(frame, rows, action.store.target, false);
+    if (place === null) return;
+    const asked = rows.expressions.at(action.test).meaning;
+    const answer = is<Tested>(asked) ? test(frame, rows.expressions.at(asked.subject), asked, place) : read(frame, target.node, place, ownedPassing);
+    const decided = predicate(frame, rows, action.test, answer);
+    frame.arm();
+    const hold = pinParent(frame, rows, origin.node, place, action.store.value);
+    const input = granted(frame, rows, action.store.value, ownedPassing);
+    if (frame.stopped()) return;
+    const source = rows.expressions.at(action.store.value);
+    const value = widen(frame, source, source.type, target.type, input);
+    unpin(frame, target.node, hold);
+    if (value !== null) frame.emit(origin, new Write(place, value, action.store.view));
+    const written = frame.end();
+    frame.arm();
+    const kept = frame.end();
+    if (decided !== null) frame.emit(new Origin(target.node, roleCondition), new Choose(decided, action.when ? written : kept, action.when ? kept : written));
 }
 
 function update(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Update): void {
@@ -105,7 +129,7 @@ function combine(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Com
     if (value !== null) frame.emit(origin, new Write(held, value, null));
 }
 
-export function assign(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Declaration | Store | Update | Extend | Combine): void {
+export function assign(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Declaration | Store | Settling | Update | Extend | Combine): void {
     const origin = new Origin(node, roleWritten);
     if (is<Declaration>(action)) {
         frame.declare(action.local, rows.locals.at(action.local));
@@ -125,6 +149,7 @@ export function assign(frame: mut<Frame>, rows: TypedRows, node: NodeId, action:
             frame.emit(origin, new Write(place, value, null));
         }
     } else if (is<Store>(action)) store(frame, rows, origin, action);
+    else if (is<Settling>(action)) settle(frame, rows, origin, action);
     else if (is<Update>(action)) update(frame, rows, origin, action);
     else if (is<Extend>(action)) extend(frame, rows, origin, action);
     else combine(frame, rows, origin, action);

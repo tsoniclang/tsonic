@@ -96,6 +96,9 @@ const instance = "0.2.0 checks a statement that no control reaches with the clos
 const requested = "0.2.0 reports each read of a moved value in the lowered body. A request names the first constant that is gone, and its operand is not lowered (low-level design 05, section 3).";
 const running = "0.2.0 looks for the move first. A value of running code cannot be read by a request, whether it was moved or not (low-level design 07).";
 const wider = "0.2.0 lets a request read only locals of a scalar type. It can read every constant local whose initializer is closed (low-level design 07, section 12).";
+const uncaptured = "0.2.0 captures what only the operand of a request reads. The compiler has run it, so the closure needs nothing for it (low-level design 06, section 5).";
+const members = "0.2.0 does not read a constant local that a test has narrowed. Its initializer decides which member it is (low-level design 07, section 12).";
+const initialized = "0.2.0 relates the call and the name. The related place is the initializer that is known only when the program runs (low-level design 07, section 12).";
 const endless = "0.2.0 has no rule for a type that needs itself with a larger type argument (source to signatures, section 10)";
 
 export const intended = new Map([
@@ -357,6 +360,23 @@ export const intended = new Map([
     ...["in-a-loop", "read-twice", "before-the-arrow-of-the-request"].map(name => ["constants/moved-inputs:" + name, requested]),
     ...["moved-value-of-running-code", "moved-in-the-operand"].map(name => ["constants/moved-inputs:" + name, running]),
     ["constants/local-inputs:a-failure", unasked],
+    ["closures/request-captures:part-of-an-input", broken],
+    ...["moved-after-the-arrow", "left-by-a-moving-arrow", "returned", "in-two-arrows", "request-in-a-request", "beside-a-captured-name"]
+        .map(name => ["closures/request-captures:" + name, uncaptured]),
+    ...["moved-before-the-arrow", "moved-on-one-path-before-the-arrow", "running-value-of-a-constant", "parameter", "variable",
+        "declared-after-the-arrow", "moved-in-the-operand"].map(name => ["closures/request-captures:" + name, broken]),
+    ...["its-value-as-a-static-argument-later", "its-value-without-a-request"].map(name => ["constants/local-inputs:" + name, once]),
+    ...["not-null", "after-a-return", "in-an-operator", "null-itself", "value-of-a-request", "copy-of-another-constant", "field-of-an-object",
+        "class-of-a-union", "in-a-generic-function", "choice-for-null", "choice-for-a-number", "the-value-for-null", "test-of-the-narrowed-value",
+        "in-an-arrow", "null", "null-in-an-operator", "text", "number-that-is-not-null", "in-a-test-of-the-request", "field-that-is-null",
+        "another-class"].map(name => ["constants/narrowed-inputs:" + name, members]),
+    ["constants/narrowed-inputs:running-value", initialized],
+    ...["union", "absent-value", "boolean-or-null", "two-number-types", "copy-of-another-constant", "value-of-a-request", "beside-a-number",
+        "read-twice", "a-chain", "in-an-arrow", "test-with-a-union", "failure", "object"].map(name => ["constants/question-locals:" + name, wider]),
+    ...["running-value", "variable", "moved-before", "declared-later", "needs-itself"].map(name => ["constants/question-locals:" + name, once]),
+    ...["request", "request-without-a-written-type", "another-type", "unknown-name", "through-another-constant", "through-a-request", "in-an-arrow",
+        "in-an-arrow-in-an-arrow", "two-arguments", "boolean", "running-value-in-a-request"]
+        .map(name => ["constants/refused-constants:" + name, once]),
     ...["moved-before", "moved-before-two-levels", "moved-on-one-path", "moved-in-the-round-before"].map(name => ["closures/enclosing-constants:" + name,
         "0.2.0 forgets in an arrow that a constant around it has been moved. A moved one is no static argument (low-level design 05)."]),
     ...["an-argument-calls-a-later-function", "a-later-function-is-the-argument", "an-arrow-chooses-with-a-later-function"]

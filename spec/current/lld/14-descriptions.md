@@ -276,7 +276,7 @@ Checked with a small library in each language and the platform's own tool: `Syst
 | input with a fixed list of values, such as `"utf8" \| "hex"` | a `string`, a number or a `boolean` with the fact `values`. Such a function cannot be passed on as a value or fulfil an interface, because the list would be lost. |
 | type that has only fields, such as the options of a call | a class of the category `value` with these fields. The constructor takes the required ones. A field that can be left out is `T \| null`, and `null` means that it is not passed. If a field decides about the result, such as `withFileTypes: true`, each value of it is a class of its own, and the field is fixed there and cannot be written. |
 | value that a module exports and that can change, such as `process.exitCode` | a method that reads and one that writes the real place in the library |
-| constant without a known value, such as `os.EOL` | a method that reads it |
+| constant without a known value, such as `os.EOL`, and a static property of a class | a method that reads it |
 | export without a name, such as the default export of a module of JavaScript | an export with the name of its declaration, or if it has none, with a name that the target makes from that of the module |
 | `any`, `unknown`, `object` | `Unknown` |
 | text | `string`. The link says how it is converted. A loan never points into a converted text. |
