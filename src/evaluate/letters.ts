@@ -57,11 +57,13 @@ function several(output: mut<TextPieces>, groups: string, scalar: uint32): boole
     return true;
 }
 
-function before(text: string, offset: uint32): uint32 {
+// Where the character before this place begins. The place is not the beginning of the text.
+export function before(text: string, offset: uint32): uint32 {
     return scalarAt(text, offset - 1) === null ? offset - 2 : offset - 1;
 }
 
-function width(scalar: uint32): uint32 { return scalar < 0x10000 ? 1 : 2; }
+// How many units of UTF-16 a character has.
+export function width(scalar: uint32): uint32 { return scalar < 0x10000 ? 1 : 2; }
 
 // Whether a letter with case stands before this place. What the property Case_Ignorable has does not count.
 function follows(text: string, start: uint32, cased: string, ignored: string): boolean {

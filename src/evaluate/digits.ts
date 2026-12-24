@@ -115,7 +115,7 @@ function shortest(interval: mut<Interval>): Shortest {
     let point = shift;
     const bits = wideLength(interval.value);
     const wide = wideLength(interval.unit);
-    // 1233 / 4096 is a little more than the logarithm of 2. The loops correct what is left.
+    // 1233 / 4096 is a little less than the logarithm of 2. The loops correct what is left.
     if (bits > wide) {
         const jump = ((bits - wide) * 1233) >> 12;
         const factor = powerOfTen(jump);
