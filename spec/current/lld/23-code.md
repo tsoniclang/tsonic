@@ -311,7 +311,7 @@ There is no new limit and no new option. A project has one account of each kind.
 - The applications of a round are computed and appended in the order of step 2. So the same application is the first that does not fit, whatever was finished first, and whether something was kept from an earlier compilation or not. The time counts nowhere.
 - The round of an application is the smallest number of texts on a way that leads to it. It does not depend on the order of the search.
 - A library whose text for `T` needs `stringify<T[]>` never ends by itself. It ends at `depth`, at the place of `code`, with the chain of the applications that led there, if no other account ends before.
-- A limit that is reached in a text, or in the check of a made function, is reported at `code`, related to the place in the text.
+- A limit that is reached in a text, or in the check of a made function, is reported at `code`. It has no place in the text, because the amount of work is too large and not one expression.
 - Each search counts its instances from zero, as the search of a private group does. Nobody pays for them again: the group and the program pay for the same instances when they make them.
 - If more than one account is nearly used up, the first one that ends is the one that this order comes to first. There is no further rule for it, and no test.
 
@@ -402,7 +402,7 @@ Measured with the trial on the front end of the compiler itself (about 7,700 ins
 
 On the machine of the measurement this was about 14 ms for each further round. The rounds follow from the depth of the types, and not from their number.
 
-In the chains this is a third of the work, more than the tenth that this section had set as the limit. It is still not shared. A group is numbered by itself. To share its work, the keys, the effects, the verified code, the waiting bodies and the execution would each have a part that stays and a part of the round, and `verify` would give its numbers in another way. This holds: a function that computes is verified once in each group, and translated at most twice, by the search for the requests of generic functions and by the group. The number of the types whose texts the group computes changes neither of them, and no search follows a known key again.
+In the chains this is a third of the work, more than the tenth that this section had set as the limit. It is still not shared. A group is numbered by itself. To share its work, the keys, the effects, the verified code, the waiting bodies and the execution would each have a part that stays and a part of the round, and `verify` would give its numbers in another way. This holds: a function that computes is verified once in each group, and translated at most twice: by the search, which has to read the body of a generic function to find the requests in it, and by the group, which has numbers of its own. The number of the types whose texts the group computes changes neither of them, and no search follows a known key again.
 
 **Tried in the trial:** about 40 small programs. Among them are a computed text for `Page` with a `Menu` that contains itself, a private function and a class of the home, generic functions, `Shared`, `Atomic`, a caught error, `drop`, constants in sizes, and the findings FIELD04, MOVE01, BOUND01, BIND04, INDEX01, NUM04 and SYN03 in a text. The complete tests ran with a text appended to every project, before records, constants in a header and computed texts were added. 705 of 718 passed. Five of the others are tests of the architecture that do not know the files of the trial. Eight count modules or nodes, or compare the place of a limit.
 
@@ -425,8 +425,8 @@ Every finding of the language can come in a text too, with its own code.
 **An error while the text is computed** is one of the program that computes: CONST04 at `code`, related to the calls down to the `throw`, as for `comptime`. There is no text then. **An error in the text** has these data:
 
 1. the place of `code` in its home. This is the primary place, and the order of all findings uses it;
-2. the unit of the text with the first and the last position in it, counted in units of UTF-16, like every place;
-3. the chain of applications, from the function that the program calls to this one. Each has the place of the call and the closed types;
+2. the text, with the start of the place in it and the first position behind it, counted in units of UTF-16, like every place;
+3. the chain of applications, from the one that leads to the text directly to the one that the program calls. Each has the place of the call and the closed types;
 4. for a finding about a quotation, the place of its arrow.
 
 A related place can lie in the same text, for example the first use of a moved value.
@@ -452,7 +452,7 @@ A related place can lie in the same text, for example the first use of a moved v
 
 The words and the drawing belong to the command; the diagnostic has the text, its positions and the chain as data.
 
-`Reports` translates each place in a text when a finding or a limit arrives, so no check knows about it. A finding with the same code, the same place of `code` and the same piece of the text is reported once, for the first application, as the findings of instances are today.
+`Reports` translates each place in a text when a finding or a limit arrives, so no check knows about it. Of a limit only the place of `code` is left. A finding with the same code, the same place of `code` and the same piece of the text is reported once, for the first application, as the findings of instances are today.
 
 **In the program that runs**, an error of a made function has the place of `code` in its trace. A text has no file, so no line of it can be shown.
 

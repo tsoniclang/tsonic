@@ -78,7 +78,7 @@ A `trail` is a list of origins: the operation, then the calls that led to it, fr
 
 ## 3. Values and storage
 
-    type Value = Scalar | TextValue | ObjectId | FunctionValue | ShownValue | ErrorValue | Location;
+    type Value = Scalar | TextValue | PatternValue | PositionValue | EntryValue | ObjectId | FunctionValue | ShownValue | ErrorValue | Location;
 
     class Cell { value: Value | null; arm: TypeId | null; }
 
@@ -86,6 +86,9 @@ A `trail` is a list of origins: the operation, then the calls that led to it, fr
 | --- | --- |
 | `Scalar` | number, truth value, index, absence |
 | `TextValue` | the text |
+| `PatternValue` | the text of a pattern. No evaluation asks what it matches. |
+| `PositionValue` | a text and the offset in it |
+| `EntryValue` | the position of an entry in a map or a set, or none |
 | `ObjectId` | an object of a class, an array |
 | `FunctionValue` | instance, closure or external function, and the environment object or null |
 | `ShownValue` | an interface value: delivery, the location of the object, and whether it owns the object |
@@ -97,7 +100,8 @@ A **cell** holds a value or is empty. If its type is a union, `arm` names the ac
 **Everything that can be lent is a cell of an object.** An object is a list of cells: the fields of a class, the elements of an array, the slots of a frame, the captures of a closure, or one cell for the object that an interface value owns. A `Location` is an object and a position. A module constant is not copied to be read. So `Location` is the union of
 - `CellPlace(object, position)`,
 - `ConstantPlace(constant)`, a part of a module constant,
-- `ZeroPlace(type)`, an element of a module constant that is not listed because it is zero.
+- `ZeroPlace(type)`, an element of a module constant that is not listed because it is zero,
+- `SlicePlace(whole, start, count)`, a part of the elements that one of the other three has.
 
 `Widen` can work on a loan: a `Circle` that was lent is passed as `Circle | null`. Then the cell that holds the loan has the arm, and whoever follows the loan sees the referent with this arm. A cell that holds a location has no other use for its arm.
 
@@ -221,7 +225,7 @@ These numbers differ from version 0.2.0, which charged for syntax nodes. The lim
 | --- | --- |
 | CONST02 | driver, from `NeededInstance` and `NeededConstant` |
 | CONST03 | `Prohibited` |
-| CONST04 | `Escaped`: `ZeroDivisor`, `Overflow`, `ShiftRange`, `Bounds`, `ConversionRange`, `Throw` |
+| CONST04 | `Escaped`, with every fault of `types/operators` except `LockReentry` and `Group`: no evaluation takes a lock or asks a match |
 | evaluationSteps, evaluationFrames, evaluationBytes | `Refused` |
 
 ## 11. Tests
