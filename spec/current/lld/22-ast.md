@@ -144,7 +144,14 @@ An order that a library sees is the same for every target, every order of files 
 
 All arguments of a class are compared, also one that no public field has: `Key<int32>` stands before `Key<string>`, although both show only `n: int32`. A library gets the order and no reference to such an argument.
 
-The comparison knows no other kind of type. If nothing before it decides, and an argument, an element or a field of one of the two members has a kind that is not in the first row, the union is AST02. The finding names both members and the argument. Two examples are `Key<Task<int32>> | Key<string>` and `Key<Read> | Key<Take>`, where `Read` and `Take` are function types that pass their input in two ways. **Reason:** an order for every difference between two types would be a lot of code that no program here needs. A later version can order them, and no program changes by it.
+The comparison knows no other kind of type:
+
+- For a pair of members the first part in which they differ decides. If one of the two there has a kind that is not in the first row, the pair cannot be decided. Equal parts are skipped, also of such a kind: `Pair<int32, Task<string>> | Pair<string, Task<string>>` has an order.
+- The kind of the type counts, and not whether a public field has it. So the comparison looks at the arguments `int32` and `string` of `Key`, which nothing shows.
+- Before a union is sorted, every pair of its members is compared. If one pair cannot be decided, the union is AST02. So the answer does not depend on the comparisons that a sort happens to make. Each comparison is paid.
+- The finding names the two members and the position of the argument, and no private name.
+
+Two examples of AST02 are `Key<Task<int32>> | Key<string>` and `Key<Read> | Key<Take>`, where `Read` and `Take` are function types that pass their input in two ways. **Reason:** an order for every difference between two types would be a lot of code that no program here needs. A later version can order them, and no program changes by it.
 
 The logical path and the name are used, and not the position in the file, because the file of another target can have another order.
 
@@ -287,7 +294,7 @@ These cases belong to single rules:
 | --- | --- | --- |
 | an `ast<F>` parameter and the function that runs | `where` with inputs before and after the arrow, whose order is seen in marks, in a function that runs; its parameter read outside of `comptime`; a helper with a `FunctionAst` called there | places.json |
 | an arrow in a place of the compiler | an object that is changed and gets a reference, a local callback that calls `ast<User>()`, a helper that takes a callback, and a callback as the result of `comptime`, alone and in a record | places.json |
-| the order | `(int32 \| null)[] \| (int32 \| string)[]`, `Key<int32> \| Key<string>`, records whose names begin alike, two classes of one name in two modules. Refused: `Key<Task<int32>> \| Key<string>`, and `Key` of two function types that pass their input in two ways | types.json, described-order.test.mjs |
+| the order | `(int32 \| null)[] \| (int32 \| string)[]`, `Key<int32> \| Key<string>`, records whose names begin alike, two classes of one name in two modules. Refused: `Key<int32> \| Key<Task<int32>> \| Key<string>` in every order, alone and inside of a list, a record and an argument, and `Key` of two function types that pass their input in two ways. An equal part of a kind that is not shown | types.json, described-order.test.mjs |
 | owners | two trees of one type of which one ends first, and a field in `fields` and in `missing` | types.json |
 | later forms | a class and an operation that the libraries do not know. A test of the frontend gives them to all three, and each has to throw | `test/evaluate/described.test.mjs` |
 | names and numbers | an own function `int64`, `-0.0`, a written number in a place of each number type | arrows.json |
