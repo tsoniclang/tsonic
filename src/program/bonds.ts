@@ -52,7 +52,8 @@ export class Bonds {
     private links: List<Link>;
     private ties: List<Tie>;
     private wants: List<Want>;
-    private claimed: uint32;
+    // The number of the claims that have been answered.
+    claimed: uint32;
 
     constructor() {
         this.links = createList<Link>();

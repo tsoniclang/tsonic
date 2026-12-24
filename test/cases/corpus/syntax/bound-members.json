@@ -1,0 +1,102 @@
+{
+  "rules": [
+    {
+      "rule": "a bound has no parentheses, and one sign in front",
+      "cases": [
+        {
+          "name": "a-line-in-front",
+          "source": [
+            "export function f<T extends | int32 | uint8>(x: T): T { return x; }"
+          ],
+          "library": true,
+          "accepted": []
+        },
+        {
+          "name": "a-joint-in-front",
+          "source": [
+            "export function f<T extends & int32 | uint8>(x: T): T { return x; }"
+          ],
+          "library": true,
+          "accepted": []
+        },
+        {
+          "name": "both-in-front",
+          "source": [
+            "export function f<T extends & | int32 | uint8>(x: T): T { return x; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SYN03", "at": "|", "start": 30, "end": 31, "related": [] }
+          ]
+        },
+        {
+          "name": "parentheses-1",
+          "source": [
+            "export function f<T extends | (int32 | uint8)>(x: T): T { return x; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SYN03", "at": "(", "start": 30, "end": 31, "related": [] }
+          ]
+        },
+        {
+          "name": "parentheses-2",
+          "source": [
+            "export function f<T extends | (int32) | uint8>(x: T): T { return x; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SYN03", "at": "(", "start": 30, "end": 31, "related": [] }
+          ]
+        },
+        {
+          "name": "parentheses-3",
+          "source": [
+            "export function f<T extends int32 | (uint8)>(x: T): T { return x; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SYN03", "at": "(", "start": 36, "end": 37, "related": [] }
+          ]
+        },
+        {
+          "name": "parentheses-4",
+          "source": [
+            "export function f<T extends (int32) | uint8>(x: T): T { return x; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SYN03", "at": "(", "start": 28, "end": 29, "related": [] }
+          ]
+        },
+        {
+          "name": "parentheses-5",
+          "source": [
+            "export function f<T extends | int32 | (uint8)>(x: T): T { return x; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SYN03", "at": "(", "start": 38, "end": 39, "related": [] }
+          ]
+        },
+        {
+          "name": "parentheses-in-an-argument",
+          "source": [
+            "interface Box<T> { read(): T; }",
+            "export function f<T extends Box<(int32)>>(x: T): int32 { return x.read(); }"
+          ],
+          "library": true,
+          "accepted": []
+        },
+        {
+          "name": "parentheses-in-a-shape",
+          "source": [
+            "export function f<T extends { v: (int32) }>(x: T): int32 { return x.v; }"
+          ],
+          "library": true,
+          "accepted": []
+        }
+      ]
+    }
+  ]
+}

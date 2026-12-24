@@ -12,6 +12,7 @@ import { compareForms } from "../signatures/form.js";
 import { type HeaderTasks, resolveHeaders } from "../signatures/headers.js";
 import type { NodeList } from "../syntax/node.js";
 import type { Types } from "../types/formation.js";
+import { QuotedArguments } from "../types/quotations.js";
 import { ClassType, ConstructorType, InterfaceType, type TypeRow } from "../types/type-rows.js";
 import { checkConstructors } from "../typing/construction.js";
 import { preparePrimitives } from "../typing/context.js";
@@ -154,7 +155,9 @@ export function compile(bindings: mut<Bindings>, roots: Roots, reports: mut<Repo
     }
     const locations = sites(bindings.syntax(), start.places, rows.modules, reports);
     if (locations === null) return null;
-    const types = move(tasks).intoTypes();
+    let types = move(tasks).intoTypes();
+    // Only evaluation reads the arrows of `ast` parameters, and it is over. The program has no AST.
+    types.quoted = new QuotedArguments();
     names(bindings, types, rows);
     return new Program(move(types), move(rows), move(locations), lines(bindings.syntax()), start.main);
 }

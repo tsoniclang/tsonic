@@ -73,6 +73,14 @@ export class EvaluationTarget implements ImplicitlyCopyable {
 export type OpenTarget = RequirementTarget | EvaluationTarget;
 export type Target = InstanceId | ExternalId | SlotTarget | ValueTarget | BuiltInTarget | OpenTarget;
 
+// What an instance or an answer still has to decide about the call: its target, or the function that its value is known to be.
+export function openTarget(target: Target): OpenTarget | null {
+    if (is<OpenTarget>(target)) return target;
+    if (!is<ValueTarget>(target)) return null;
+    const known = target.known;
+    return is<EvaluationTarget>(known) ? known : null;
+}
+
 // The body that the call surely runs. Null if it is not known, or if the function has none.
 export function bodyOfTarget(target: Target): BodyId | null {
     if (is<Id<InstanceKey>>(target)) return target;

@@ -84,3 +84,10 @@ test("a library that always needs a further text ends at the limit for the depth
     const { limit, program } = check(grow, 24);
     assert.deepEqual([program, limit.dimension, limit.ceiling], [null, "depth", 24]);
 });
+
+test("the program that a backend receives has no arrow of an ast parameter, neither of a template nor of an instance", () => {
+    for (const source of [
+        "function holds(test: ast<(x: int32) => boolean>): int32 { return 1; } export function run(): int32 { return holds(x => x > 18); }",
+        "function holds<T>(test: ast<(x: T) => boolean>): int32 { return 1; } function via<T>(): int32 { return holds<T>(x => true); } export function run(): int32 { return via<int32>(); }",
+    ]) assert.equal(api.quotationCount(check(source).program), 0);
+});

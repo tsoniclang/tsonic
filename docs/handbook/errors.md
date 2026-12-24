@@ -61,7 +61,7 @@ See [modules and programs](modules.md).
 | `LINK04` | Following this re-export leads back to the same binding. |
 | `LINK05` | The requested type-only binding supplies only a value. |
 | `LINK06` | Import the value before using it at runtime. |
-| `LINK07` | No installed library and no library of the target has this name. The place can be an entry of `ambient` in `tsonic.json`. |
+| `LINK07` | No installed library and no library of the target has this name. The place can be an entry of `ambient` in `tsonic.json`. It is also reported for a module that [only its own package can import](modules.md#modules-that-only-the-package-can-import). |
 | `LINK08` | A module with a file for this target has to offer what its file for all targets says. Change one of the two so that names, types and values agree. |
 | `LINK09` | This module exists for one target only, and a module for all targets imports it. |
 | `LINK10` | The library has this, but it cannot be used from Tsonic, or this call could mean a form of it that cannot be used. The message has the reason. |
@@ -139,6 +139,7 @@ See [functions](functions.md), [overloads](overloads.md) and [numbers](numbers.m
 | `SWITCH02` | Nothing can reach this case, because the cases before it take everything that it asks for, or the value never has this type. |
 | `SWITCH03` | `break` does not end a case. Each case ends by itself. |
 | `SWITCH04` | A `switch` needs a variable or a field. Store the value in a `const` first. |
+| `TEXT01` | `.code` needs a text with exactly one character that is known here, as in `"a".code`. |
 | `MAP01` | A key is a string, a boolean or an integer. |
 | `MAP02` | Write `.key` or `.value` after the name of an entry. |
 
@@ -152,6 +153,13 @@ See [running code in the compiler](comptime.md).
 | `CONST02` | Evaluating this constant requires its own unfinished value. |
 | `CONST03` | This cannot be worked out while the program is compiled, or the result cannot be a constant. |
 | `CONST04` | A required compile-time evaluation failed. |
+| `CODE01` | `code` needs a function type and one argument with the text and the types, as in `code<(x: User) => string>({ text, types: [] })`. It is no value. |
+| `CODE02` | The text of this `code` is not one plain arrow. Nothing stands around it, and it has no second arrow in it. |
+| `CODE03` | What runs in the compiler comes to a `code`, which has no function yet. No constant, `comptime`, size or text can call a function that `code` makes. |
+| `CODE04` | `comptime`, `ast` and `code` cannot stand in the text of a `code`. Do that work in the function that writes the text. |
+| `CODE05` | The names in `<` and `>` do not fit the types of this `code`: there is one for each type, each once, and none that is known at this place already. |
+| `CODE06` | The package was not asked for this name, because no source has it. Use the name in a function of the module, and call this function in the text. |
+| `CODE07` | The arrow in the text does not fit the function type of this `code`: the number of inputs, a type or the result. |
 | `AST01` | This can stand only where the compiler runs code: in `comptime`, in `code`, in a constant of a module, or in a function whose parameters or result have a type of an AST. |
 | `AST02` | An AST cannot show this type. The message says why, and how `ast` came to it. |
 | `AST03` | An `ast` parameter takes an arrow that is written at the call and has one expression. |

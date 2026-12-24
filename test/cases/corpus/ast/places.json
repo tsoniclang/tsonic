@@ -253,6 +253,43 @@
               "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function."
             }
           ]
+        },
+        {
+          "name": "functions-of-the-compiler-are-no-entries",
+          "library": true,
+          "source": [
+            "class Pair { a: TypeAst; constructor(a: owned<TypeAst>) { this.a = move(a); } }",
+            "export function given(): TypeAst { return ast<int32>(); }",
+            "export function taken(type: TypeAst): uint32 { return is<BasicType>(type) ? type.name.byteCount : 0; }",
+            "export function inside(pairs: Pair[]): uint32 { return pairs.count; }",
+            "export function called(test: ast<(x: int32) => boolean>): uint32 { return 1; }",
+            "export function run(): uint32 { return comptime(taken(given())); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 5 }]
+        }
+      ]
+    },
+    {
+      "rule": "a call with an arrow for an ast parameter evaluates only the other arguments",
+      "cases": [
+        {
+          "name": "arguments-in-their-order",
+          "source": [
+            "class Marks { list: string; constructor() { this.list = \"\"; } }",
+            "function mark(all: mut<Marks>, n: int32): int32 { all.list += `${n}`; return n; }",
+            "function count(test: FunctionAst): uint32 { return test.inputs.count; }",
+            "function w(before: int32, test: ast<(x: int32) => boolean>, after: int32): uint32 { return comptime(count(test)) + uint32(before + after); }",
+            "export function run(): string {",
+            "    let all = new Marks();",
+            "    const first = mark(all, 1);",
+            "    const n = w(mark(all, 2), x => x > 0, mark(all, 3));",
+            "    return all.list + ` ${n}`;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "123 6" }]
         }
       ]
     }

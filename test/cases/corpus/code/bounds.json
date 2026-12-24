@@ -1,0 +1,74 @@
+{
+  "rules": [
+    {
+      "rule": "the body of a text means the same as the function in the source",
+      "cases": [
+        {
+          "name": "a-bound-that-is-met-in-a-text",
+          "source": [
+            "class Holder<T extends Copyable> { n: int32; constructor() { this.n = 1; } }",
+            "export function run(): int32 { return code<() => int32>({ text: \"() => new Holder<int32>().n\", types: [] })(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "a-bound-that-is-met-in-a-function",
+          "source": [
+            "class Holder<T extends Copyable> { n: int32; constructor() { this.n = 1; } }",
+            "function made(): int32 { return new Holder<int32>().n; }",
+            "export function run(): int32 { return made(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "a-size-in-a-header-in-a-text",
+          "source": [
+            "function count(): uint32 { return 3; }",
+            "const size: uint32 = count();",
+            "export function run(): uint32 { return code<(x: uint8[3]) => uint32>({ text: \"(x: uint8[size]) => uint32(x[size - 1])\", types: [] })([1, 2, 3]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "a-size-in-a-header-in-a-function",
+          "source": [
+            "function count(): uint32 { return 3; }",
+            "const size: uint32 = count();",
+            "function made(x: uint8[size]): uint32 { return uint32(x[size - 1]); }",
+            "export function run(): uint32 { return made([1, 2, 3]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "a-value-that-is-finished-in-a-text",
+          "source": [
+            "class Tx { constructor() {} @finish close(this: owned<Tx>): void {} }",
+            "export function run(): int32 { return code<() => int32>({ text: \"() => { const t = new Tx(); move(t).close(); return 4; }\", types: [] })(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 4 }]
+        },
+        {
+          "name": "a-value-that-is-finished-in-a-function",
+          "source": [
+            "class Tx { constructor() {} @finish close(this: owned<Tx>): void {} }",
+            "function made(): int32 { const t = new Tx(); move(t).close(); return 4; }",
+            "export function run(): int32 { return made(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 4 }]
+        }
+      ]
+    }
+  ]
+}

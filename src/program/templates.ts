@@ -34,7 +34,7 @@ class ProofWork {
     ranges: Arena<Range>;
 
     constructor() {
-        this.operands = new Requests(0, true);
+        this.operands = new Requests(0);
         this.pending = new Pending();
         this.roots = new IdList<InstanceKey>();
         this.ranges = new Arena<Range>();
@@ -143,9 +143,12 @@ export class Proof {
             const conversions = rowCount(group.conversions);
             const bodies = input === null
                 ? sources.translate(headers, group, id, this.shared.constants, reports)
-                : work.operands.at(input).lower(headers, group, sources.at(id).rows(), this.shared.constants, reports);
+                : work.operands.at(input).origin.lower(headers, group, sources.at(id).rows(), this.shared.constants, reports);
             if (reports.stopped()) return false;
-            if (bodies !== null && open && input === null) work.operands.collect(headers, group, id, sources.at(id).rows());
+            if (bodies !== null && open && input === null) {
+                work.operands.collect(headers, group, id, sources.at(id).rows());
+                work.operands.made(headers, group, id, sources.at(id).rows());
+            }
             const varied = open && bodies !== null && varies(headers.types(), bodies, this.shared.constants, first);
             work.pending.add(closures, move(bodies));
             if (varied) work.pending.varied.replace(i, 1);
@@ -195,7 +198,7 @@ export class Proof {
         const facts = new Facts(headers, group);
         const effects = work.pending.effects(facts, constants, constants, false, reports);
         if (effects === null) return false;
-        if (!this.cleanups(facts, group, work, effects, reports)) return false;
+        if (sources.settled && !this.cleanups(facts, group, work, effects, reports)) return false;
         const groups = new Groups(facts, effects);
         let demands = new Demands();
         let threads = new Threads();
@@ -281,6 +284,15 @@ export class Templates {
         if (this.has(id)) return true;
         let group = new Demand(bindings, demandProof);
         return group.reserveDefinition(headers, id, reports) !== null && this.verify(headers, group, reports);
+    }
+
+    // Checks an application of the evaluation again, with the values that are there now.
+    review(headers: mut<Headers>, demand: mut<Demand>, index: uint32, reports: mut<Reports>): void {
+        const key = demand.key(index);
+        const proof = this.at(key.declaration);
+        let expansion = new Expansion(proof.template(key.declaration), proof.shared, demand.requested(index));
+        let output = new Arena<Constant>();
+        expansion.build(headers, key, demand, output, reports);
     }
 
     body(this: mut<Templates>, headers: mut<Headers>, demand: mut<Demand>, index: uint32, output: mut<Arena<Constant>>,

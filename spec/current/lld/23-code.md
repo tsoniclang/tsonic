@@ -159,11 +159,11 @@ One round:
 
 If step 1 finds nothing, the rounds are over. After a finding the round is completed, so that its other findings are reported too, and there is no further one. The program is not made. What the rest of the project has to say is found as after every refused header.
 
-**What is kept between two rounds.** The keys that the search has followed, the checked and verified bodies, the types, the headers and the finished applications. A later search begins with the new functions and the new claims, and stops at every key that is known. The tables of nodes, names and headers grow while nobody has a loan of them, so the search, the group and the driver of a round end before step 4.
+**What is kept between two rounds.** The keys that the search has followed, how many claims and definitions it has seen, the checked and verified bodies, the types, the headers and the finished applications. A later search begins with the new functions and the new claims, and stops at every key that is known. The tables of nodes, names and headers grow while nobody has a loan of them, so the search, the group and the driver of a round end before step 4.
 
 **What is dropped.** The instances that the search has collected, the group with its results, and the findings of the search, as today. The program collects its own instances at the end. The rounds have reached each application that the program needs: both follow the same bodies, and an application that they meet has an answer or the program is refused. A missing one is an error of the compiler, and not a finding.
 
-**What is done more than once.** The number of rounds does not change how often the source of a body is checked: once, and once more at the end if it waits for a value ([part 7](07-evaluation.md#bodies-that-were-checked-before-a-value-was-known)). The functions that compute a text are translated, verified and counted again in the group of each round, as today for each private group. A `writer` that is not generic counts one instance in each round that uses it, and its effects are solved there again. [Part 7](07-evaluation.md) says that each group pays for its own instances. This is not shared, because a group is numbered by itself. Section 13 says when its cost is measured. If the work is shared later, the counts stay as they are.
+**What is done more than once.** The number of rounds does not change how often the source of a body is checked: once, and once more at the end if it waits for a value ([part 7](07-evaluation.md#bodies-that-were-checked-before-a-value-was-known)). The functions that compute a text are translated, verified and counted again in the group of each round, as today for each private group. A `writer` that is not generic counts one instance in each round that uses it, and its effects are solved there again. [Part 7](07-evaluation.md) says that each group pays for its own instances. This is not shared, because a group is numbered by itself. Section 13 has the cost.
 
 **Order of nodes and numbers.** New nodes, names and types get their numbers in the order of step 2. So the numbers follow from the source and not from the time at which something was finished. Nothing that a program can see depends on them.
 
@@ -263,7 +263,7 @@ The tables have each function in `names`, `signatures`, `typing` and `program` t
 | `checkOverloads` | a made function has no name, so it is in no family |
 | `declareNumbers` | only the bound of a written type parameter: the names of a text have no bounds, and the parameters around it are closed |
 | `checkValues`, `checkCallbacks` | only external declarations, and a text can name only those that are there |
-| `Components.constructor`, `constructors`, `compareForms`, `Forms.members`, `Counterparts.constructor`, `compareValues`, `exportedConstants`, `lines` | only files and modules, and a text is neither |
+| `Components.constructor`, `constructors`, `compareForms`, `Forms.members`, `Forms.fields`, `Counterparts.constructor`, `compareValues`, `exportedConstants`, `lines` | only files and modules, and a text is neither |
 | `Initializers.number`, `Order.types`, `Order.initializers`, `PrivateGroup.constructor`, `PrivateGroup.count` | only constants of a module |
 
 A loop over all declarations is not the only way to miss a late function. An old declaration can get a new request, as a method behind a claim about threads, and a step can use up what the next one needs. `rounds.json` and `bounds.json` in section 15 have a program for each of these.
@@ -386,7 +386,17 @@ Measured with the trial on the front end of the compiler itself (about 7,700 ins
 - Each later round costs 3 to 10 ms in the first compilation and up to 2 ms in the third. A search that begins again cost 2 to 4 s for each round. So the kept keys are a part of the design and not an improvement for later.
 - 50 types in one round cost at most 0.2 s more than one.
 
-**Not measured:** the computation of the texts. For each round it adds the translation and verification of the functions that compute, and the run itself. Step 4 measures it with the writer for JSON: 1, 10 and 50 types beside each other, and a chain of 10 types. If the repeated work of the groups is more than a tenth of the whole compilation, the groups have to share it.
+**The computation of the texts,** measured with the writer and the reader of a JSON library, on 1, 10 and 50 types beside each other and on chains of 10 and 20 types. Counted is what a round translates and verifies although an earlier round has done it in its own group:
+
+| Types | Rounds | Done again, part of the whole compilation |
+| --- | --- | --- |
+| 1, 10 and 50 beside each other | 2 | 1 to 8 % |
+| a chain of 10 | 20 | 34 % |
+| a chain of 20 | 40 | 33 % |
+
+On the machine of the measurement this was about 14 ms for each further round. The rounds follow from the depth of the types, and not from their number.
+
+In the chains this is a third of the work, and it is not shared. A group is numbered by itself. To share its work, the keys, the effects, the verified code, the waiting bodies and the execution would each have a part that stays and a part of the round, and `verify` would give its numbers in another way. This holds: a function that computes is translated and verified once in each group, whatever the number of types is whose texts the group computes, and no search follows a known key again.
 
 **Tried in the trial:** about 40 small programs. Among them are a computed text for `Page` with a `Menu` that contains itself, a private function and a class of the home, generic functions, `Shared`, `Atomic`, a caught error, `drop`, constants in sizes, and the findings FIELD04, MOVE01, BOUND01, BIND04, INDEX01, NUM04 and SYN03 in a text. The complete tests ran with a text appended to every project, before records, constants in a header and computed texts were added. 705 of 718 passed. Five of the others are tests of the architecture that do not know the files of the trial. Eight count modules or nodes, or compare the place of a limit.
 

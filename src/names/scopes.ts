@@ -116,6 +116,7 @@ export class Bindings {
 
     // What the name means for a type inside of its file.
     localType(name: NameId): TypeTarget | null { return this.symbols.type(this.declared.heads, name); }
+    importedType(name: NameId): NodeId | null { return this.symbols.importedType(name); }
 
     exportSite(name: NameId): NodeId | null { return this.symbols.exportSite(this.tree, this.declared.heads, name); }
 

@@ -126,6 +126,9 @@ const left = [
     ]],
     ["A pattern is matched only at run time.", ["patterns/results", "patterns/splits-and-groups"]],
     ["`code` makes a function only for the program.", [
+        "ast/json",
+        "ast/xml",
+        "ast/sql",
         "code/texts:an-expression",
         "code/texts:a-block-with-an-error",
         "code/texts:no-value",
@@ -144,7 +147,10 @@ const left = [
         "code/texts:a-parameter-and-a-name-of-the-list",
         "code/requests",
         "code/later-values",
+        "code/bounds",
+        "code/effects",
         "code/quotes:a-text-from-an-arrow",
+        "code/rounds",
     ]],
     ["An `Unknown` is made only at run time.", ["unknown/values"]],
 ];

@@ -56,6 +56,17 @@ export const demandSearch = new DemandRole(2);
 // Bodies that run while the compiler runs. They have the answers too, but no function that `code` made.
 export const demandGroup = new DemandRole(3);
 
+// The applications of a set, each with the place that asked for it first.
+export class Followed {
+    keys: Keys;
+    requests: Table<InstanceKey, Span>;
+
+    constructor() {
+        this.keys = new Keys();
+        this.requests = new Table<InstanceKey, Span>();
+    }
+}
+
 // One instance per closed application. Reserve before checking the body, so recursion uses the same id.
 export class Demand {
     readonly bindings: borrow<Bindings, bindings>;
@@ -73,8 +84,8 @@ export class Demand {
     private receivers: PairIndex;
     private methods: PairIndex;
     answers: Answers;
-    private keys: Keys;
-    private requests: Table<InstanceKey, Span>;
+    // A search can begin with those of an earlier one.
+    followed: Followed;
     private results: PairIndex;
     private signatures: Table<InstanceKey, CallableHeader>;
     private published: uint32 | null;
@@ -97,8 +108,7 @@ export class Demand {
         this.receivers = new PairIndex();
         this.methods = new PairIndex();
         this.answers = new Answers();
-        this.keys = new Keys();
-        this.requests = new Table<InstanceKey, Span>();
+        this.followed = new Followed();
         this.results = new PairIndex();
         this.signatures = new Table<InstanceKey, CallableHeader>();
         this.published = null;
@@ -108,10 +118,10 @@ export class Demand {
         appendRow(this.descriptions, new Descriptions());
     }
 
-    count(): uint32 { return this.keys.count(); }
-    at(position: uint32): DeclarationId { return this.keys.at(position).declaration; }
+    count(): uint32 { return this.followed.keys.count(); }
+    at(position: uint32): DeclarationId { return this.followed.keys.at(position).declaration; }
 
-    key(position: uint32): InstanceKey { return this.keys.at(position); }
+    key(position: uint32): InstanceKey { return this.followed.keys.at(position); }
 
     selected(position: uint32): Selected {
         const key = this.key(position);
@@ -142,7 +152,7 @@ export class Demand {
         return this.enter(key, site, true, reports);
     }
 
-    requested(position: uint32): Span { return this.requests.at(new Id<InstanceKey>(position)); }
+    requested(position: uint32): Span { return this.followed.requests.at(new Id<InstanceKey>(position)); }
 
     request(this: mut<Demand>, key: InstanceKey, site: Span, reports: mut<Reports>): InstanceId | null {
         return this.enter(key, site, true, reports);
@@ -152,12 +162,12 @@ export class Demand {
     review(this: mut<Demand>, key: InstanceKey, site: Span, reports: mut<Reports>): void { this.enter(key, site, false, reports); }
 
     private enter(this: mut<Demand>, key: InstanceKey, site: Span, charge: boolean, reports: mut<Reports>): InstanceId | null {
-        const previous = this.keys.lookup(key);
+        const previous = this.followed.keys.lookup(key);
         if (previous !== null) return previous;
         // A private definition can still request an unbounded family of applications.
         if (charge && !this.symbolic && !reports.admitInstance(site)) return null;
-        this.requests.append(site);
-        return this.keys.intern(key);
+        this.followed.requests.append(site);
+        return this.followed.keys.intern(key);
     }
 
     // Fragments share the numbering of their group without becoming callable.
@@ -168,8 +178,8 @@ export class Demand {
     }
 
     reserveFragment(this: mut<Demand>, key: InstanceKey, result: TypeId, site: Span): InstanceId {
-        this.requests.append(site);
-        const root = this.keys.fragment(key);
+        this.followed.requests.append(site);
+        const root = this.followed.keys.fragment(key);
         this.results.insert(root.position, 0, result.position);
         return root;
     }
@@ -459,7 +469,7 @@ export class Demand {
     }
 
     required(key: InstanceKey): InstanceId {
-        const instance = this.keys.lookup(key);
+        const instance = this.followed.keys.lookup(key);
         if (instance === null) throw new Error("Call was not reserved");
         return instance;
     }

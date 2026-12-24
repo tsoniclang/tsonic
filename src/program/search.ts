@@ -4,12 +4,12 @@ import type { Constant } from "../core/constant.js";
 import type { InstanceKey } from "../core/key.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Bindings } from "../names/scopes.js";
-import { type borrow, move, type mut, type origins, type uint32 } from "../platform/core.js";
+import { type borrow, move, type mut, type origins, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
 import type { NodeId } from "../syntax/node.js";
 import { Bonds } from "./bonds.js";
-import { Demand, demandSearch } from "./demand.js";
+import { Demand, demandSearch, Followed } from "./demand.js";
 import { Expansion } from "./instantiate.js";
 import type { Applied } from "./requests.js";
 import type { Templates } from "./templates.js";
@@ -24,25 +24,34 @@ export class Search {
     private readonly bindings: borrow<Bindings, bindings>;
     private bonds: Bonds;
     private visited: uint32;
-    // Whether the claims of threads are answered too. They can ask for a method that nothing calls.
-    private readonly claims: boolean;
 
-    constructor(bindings: Bindings, claims: boolean) {
+    constructor(bindings: Bindings) {
         this.bindings = bindings;
         this.demand = new Demand(bindings, demandSearch);
         this.constants = new Arena<Constant>();
         this.bonds = new Bonds();
         this.visited = 0;
-        this.claims = claims;
     }
 
-    // The next closed instance of a generic function, after all that is not generic. Null at the end, or if the work is refused.
+    // Goes on after an earlier search, which has followed all of these and answered so many claims.
+    resume(this: mut<Search>, followed: owned<Followed>, claimed: uint32): void {
+        this.demand.followed = move(followed);
+        this.visited = this.demand.count();
+        this.bonds.claimed = claimed;
+    }
+
+    claimed(): uint32 { return this.bonds.claimed; }
+
+    leave(this: owned<Search>): Followed {
+        const empty = new Followed();
+        const followed = move(this.demand.followed);
+        this.demand.followed = move(empty);
+        return move(followed);
+    }
+
+    // The next closed instance of a generic function, after all that is not generic. Null at the end of what is known, or if the work is refused.
     next(this: mut<Search>, headers: mut<Headers>, templates: mut<Templates>, reports: mut<Reports>): uint32 | null {
-        while (!reports.stopped()) {
-            if (this.visited === this.demand.count()) {
-                if (this.claims && !this.bonds.collect(headers, this.demand, reports)) return null;
-                if (this.visited === this.demand.count()) return null;
-            }
+        while (!reports.stopped() && this.visited !== this.demand.count()) {
             const position = this.visited;
             this.visited += 1;
             const key = this.demand.key(position);
@@ -55,6 +64,11 @@ export class Search {
             this.bonds.define(headers, this.demand, templates.at(key.declaration), position, reports);
         }
         return null;
+    }
+
+    // Answers the claims of threads that are new. They can ask for a method that nothing calls. False if the search is over.
+    answer(this: mut<Search>, headers: mut<Headers>, reports: mut<Reports>): boolean {
+        return !reports.stopped() && this.bonds.collect(headers, this.demand, reports) && this.visited !== this.demand.count();
     }
 
     // Reserves what one application needs, or what its required value at this node needs, and gives the requests in it. Null

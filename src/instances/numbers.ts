@@ -13,11 +13,12 @@ import { Copy, Write } from "../core/transfer.js";
 import type { NumericBits } from "../platform/bits.js";
 import { Error, is, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { Calculation } from "../types/arithmetic.js";
-import { numeric } from "../types/domains.js";
+import { kindArray, numeric } from "../types/domains.js";
 import { arithmeticFails, conversionFails, isMinimum, shiftWidth, unaryFails } from "../types/faults.js";
 import type { Types } from "../types/formation.js";
 import { OpenNumber } from "../types/open-numbers.js";
 import { NumericConversion, NumericOperation } from "../types/operators.js";
+import type { TypeId } from "../types/type-rows.js";
 import type { Relocation } from "./relocate.js";
 
 export class InvalidShift {
@@ -40,6 +41,11 @@ export function closed(types: Types, map: Relocation, op: OpenCompute): Arithmet
     }
     if (right === null) throw new Error("Expected two operands");
     return new Compare(op.result, operation.relation, operation.domain, op.left, right);
+}
+
+// The number of elements of an array, if the type says it.
+export function length(types: Types, type: TypeId): uint32 | null {
+    return types.kind(type).same(kindArray) ? types.size(types.extent(type)) : null;
 }
 
 // Numeric operations always produce a fresh temporary. A constant of the body has the value of its only write, and a write to
@@ -103,6 +109,17 @@ export class Numbers {
             const bits = this.value(types, map, capture.source);
             if (bits !== null) map.captured(op.body, i, bits);
         }
+    }
+
+    // The value of an input of a call.
+    input(types: Types, map: Relocation, call: Call, position: uint32): NumericBits | null {
+        return this.taken(types, map, this.rows.taken.at(this.rows.pool.at(call.inputs, position)));
+    }
+
+    // The number of elements of the first input of a call.
+    extent(types: Types, map: Relocation, call: Call): uint32 | null {
+        const source = this.rows.taken.at(this.rows.pool.at(call.inputs, 0));
+        return is<Id<Slot>>(source) ? length(types, map.type(this.rows.slots.at(source).type)) : null;
     }
 
     // Whether an input of a call is known to be the least number of its domain.

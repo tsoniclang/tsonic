@@ -252,6 +252,303 @@
               "reason": "An AST does not have this form. The handbook lists the operations that it has."
             }
           ]
+        },
+        {
+          "name": "field-of-all-members-of-a-union",
+          "library": true,
+          "source": [
+            "type A = { a: int32, b: int32 };",
+            "type B = { a: int32, c: int32 };",
+            "class C { member: A | B; constructor(member: owned<A | B>) { this.member = move(member); } }",
+            "function where<T>(test: ast<(item: T) => boolean>): void {}",
+            "export function run(): void {",
+            "    where<A | B>(x => x.a > 1);",
+            "    where<C>(x => x.member.a > 1);",
+            "    where<A | null>(x => x !== null && x.a > 1);",
+            "}"
+          ],
+          "refused": [
+            {
+              "code": "AST04",
+              "at": "x.a",
+              "start": 271,
+              "end": 274,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            },
+            {
+              "code": "AST04",
+              "at": "x.member.a",
+              "start": 299,
+              "end": 309,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the code of an arrow names the operation, its inputs and the type at each place",
+      "cases": [
+        {
+          "name": "comparisons",
+          "source": [
+            "function kind(r: TypeReference): string {",
+            "    const type = ast(r);",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<UnionType>(type)) return kind(type.members[0]) + (type.absent ? \"?\" : \"\");",
+            "    return \"other\";",
+            "}",
+            "function term(e: ExpressionAst): string {",
+            "    if (is<InputRead>(e)) return e.position === 0 ? \"a\" : \"b\";",
+            "    if (is<FieldRead>(e)) return term(e.object) + \".\" + e.name + \":\" + kind(e.type);",
+            "    if (is<WrittenValue>(e)) return e.text + \":\" + kind(e.type);",
+            "    if (!is<OperationAst>(e)) throw new Error(\"no form\");",
+            "    let inputs: string[] = [];",
+            "    for (const input of e.inputs) inputs.add(term(input));",
+            "    return e.name + \"(\" + inputs.join(\",\") + \"):\" + kind(e.type);",
+            "}",
+            "function shown(test: FunctionAst): string { return term(test.result); }",
+            "type Row = { n: int32, m: int32, f: float64, t: string, score: float64 | null, name: string | null, big: int64, tiny: int8, on: boolean };",
+            "function w<R>(test: ast<(row: Row) => R>): string { return comptime(shown(test)); }",
+            "export function run(): string {",
+            "    let all: string[] = [];",
+            "    all.add(w<boolean>(u => u.n === 1));",
+            "    all.add(w<boolean>(u => u.t !== 'x'));",
+            "    all.add(w<boolean>(u => u.n < u.m));",
+            "    all.add(w<boolean>(u => u.f <= 1));",
+            "    all.add(w<boolean>(u => u.tiny > 1));",
+            "    all.add(w<boolean>(u => u.big >= 9007199254740993));",
+            "    return all.join(\" \");",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "equal(a.n:int32,1:int32):boolean different(a.t:string,x:string):boolean less(a.n:int32,a.m:int32):boolean lessOrEqual(a.f:float64,1:float64):boolean greater(a.tiny:int8,1:int8):boolean greaterOrEqual(a.big:int64,9007199254740993:int64):boolean" }]
+        },
+        {
+          "name": "arithmetic",
+          "source": [
+            "function kind(r: TypeReference): string {",
+            "    const type = ast(r);",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<UnionType>(type)) return kind(type.members[0]) + (type.absent ? \"?\" : \"\");",
+            "    return \"other\";",
+            "}",
+            "function term(e: ExpressionAst): string {",
+            "    if (is<InputRead>(e)) return e.position === 0 ? \"a\" : \"b\";",
+            "    if (is<FieldRead>(e)) return term(e.object) + \".\" + e.name + \":\" + kind(e.type);",
+            "    if (is<WrittenValue>(e)) return e.text + \":\" + kind(e.type);",
+            "    if (!is<OperationAst>(e)) throw new Error(\"no form\");",
+            "    let inputs: string[] = [];",
+            "    for (const input of e.inputs) inputs.add(term(input));",
+            "    return e.name + \"(\" + inputs.join(\",\") + \"):\" + kind(e.type);",
+            "}",
+            "function shown(test: FunctionAst): string { return term(test.result); }",
+            "type Row = { n: int32, m: int32, f: float64, t: string, score: float64 | null, name: string | null, big: int64, tiny: int8, on: boolean };",
+            "function w<R>(test: ast<(row: Row) => R>): string { return comptime(shown(test)); }",
+            "export function run(): string {",
+            "    let all: string[] = [];",
+            "    all.add(w<int32>(u => u.n + u.m * 2));",
+            "    all.add(w<int32>(u => (u.n - u.m) / 3));",
+            "    all.add(w<int32>(u => u.n % 4));",
+            "    all.add(w<int32>(u => -u.n));",
+            "    all.add(w<int64>(u => int64(u.n)));",
+            "    return all.join(\" \");",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "add(a.n:int32,multiply(a.m:int32,2:int32):int32):int32 divide(subtract(a.n:int32,a.m:int32):int32,3:int32):int32 remainder(a.n:int32,4:int32):int32 negate(a.n:int32):int32 convert(a.n:int32):int64" }]
+        },
+        {
+          "name": "texts",
+          "source": [
+            "function kind(r: TypeReference): string {",
+            "    const type = ast(r);",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<UnionType>(type)) return kind(type.members[0]) + (type.absent ? \"?\" : \"\");",
+            "    return \"other\";",
+            "}",
+            "function term(e: ExpressionAst): string {",
+            "    if (is<InputRead>(e)) return e.position === 0 ? \"a\" : \"b\";",
+            "    if (is<FieldRead>(e)) return term(e.object) + \".\" + e.name + \":\" + kind(e.type);",
+            "    if (is<WrittenValue>(e)) return e.text + \":\" + kind(e.type);",
+            "    if (!is<OperationAst>(e)) throw new Error(\"no form\");",
+            "    let inputs: string[] = [];",
+            "    for (const input of e.inputs) inputs.add(term(input));",
+            "    return e.name + \"(\" + inputs.join(\",\") + \"):\" + kind(e.type);",
+            "}",
+            "function shown(test: FunctionAst): string { return term(test.result); }",
+            "type Row = { n: int32, m: int32, f: float64, t: string, score: float64 | null, name: string | null, big: int64, tiny: int8, on: boolean };",
+            "function w<R>(test: ast<(row: Row) => R>): string { return comptime(shown(test)); }",
+            "export function run(): string {",
+            "    let all: string[] = [];",
+            "    all.add(w<string>(u => u.t + 'x'));",
+            "    all.add(w<boolean>(u => u.t.contains('%')));",
+            "    all.add(w<boolean>(u => u.t.startsWith('A_')));",
+            "    all.add(w<boolean>(u => u.t.endsWith('')));",
+            "    return all.join(\" \");",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "join(a.t:string,x:string):string contains(a.t:string,%:string):boolean startsWith(a.t:string,A_:string):boolean endsWith(a.t:string,:string):boolean" }]
+        },
+        {
+          "name": "conditions",
+          "source": [
+            "function kind(r: TypeReference): string {",
+            "    const type = ast(r);",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<UnionType>(type)) return kind(type.members[0]) + (type.absent ? \"?\" : \"\");",
+            "    return \"other\";",
+            "}",
+            "function term(e: ExpressionAst): string {",
+            "    if (is<InputRead>(e)) return e.position === 0 ? \"a\" : \"b\";",
+            "    if (is<FieldRead>(e)) return term(e.object) + \".\" + e.name + \":\" + kind(e.type);",
+            "    if (is<WrittenValue>(e)) return e.text + \":\" + kind(e.type);",
+            "    if (!is<OperationAst>(e)) throw new Error(\"no form\");",
+            "    let inputs: string[] = [];",
+            "    for (const input of e.inputs) inputs.add(term(input));",
+            "    return e.name + \"(\" + inputs.join(\",\") + \"):\" + kind(e.type);",
+            "}",
+            "function shown(test: FunctionAst): string { return term(test.result); }",
+            "type Row = { n: int32, m: int32, f: float64, t: string, score: float64 | null, name: string | null, big: int64, tiny: int8, on: boolean };",
+            "function w<R>(test: ast<(row: Row) => R>): string { return comptime(shown(test)); }",
+            "export function run(): string {",
+            "    let all: string[] = [];",
+            "    all.add(w<boolean>(u => u.on && !u.on || u.n > 0));",
+            "    all.add(w<boolean>(u => u.on && (!u.on || u.n > 0)));",
+            "    return all.join(\" \");",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "or(and(a.on:boolean,not(a.on:boolean):boolean):boolean,greater(a.n:int32,0:int32):boolean):boolean and(a.on:boolean,or(not(a.on:boolean):boolean,greater(a.n:int32,0:int32):boolean):boolean):boolean" }]
+        },
+        {
+          "name": "a-value-that-can-be-null",
+          "source": [
+            "function kind(r: TypeReference): string {",
+            "    const type = ast(r);",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<UnionType>(type)) return kind(type.members[0]) + (type.absent ? \"?\" : \"\");",
+            "    return \"other\";",
+            "}",
+            "function term(e: ExpressionAst): string {",
+            "    if (is<InputRead>(e)) return e.position === 0 ? \"a\" : \"b\";",
+            "    if (is<FieldRead>(e)) return term(e.object) + \".\" + e.name + \":\" + kind(e.type);",
+            "    if (is<WrittenValue>(e)) return e.text + \":\" + kind(e.type);",
+            "    if (!is<OperationAst>(e)) throw new Error(\"no form\");",
+            "    let inputs: string[] = [];",
+            "    for (const input of e.inputs) inputs.add(term(input));",
+            "    return e.name + \"(\" + inputs.join(\",\") + \"):\" + kind(e.type);",
+            "}",
+            "function shown(test: FunctionAst): string { return term(test.result); }",
+            "type Row = { n: int32, m: int32, f: float64, t: string, score: float64 | null, name: string | null, big: int64, tiny: int8, on: boolean };",
+            "function w<R>(test: ast<(row: Row) => R>): string { return comptime(shown(test)); }",
+            "export function run(): string {",
+            "    let all: string[] = [];",
+            "    all.add(w<boolean>(u => u.score !== null && u.score > 0));",
+            "    all.add(w<float64>(u => u.score ?? 0.5));",
+            "    all.add(w<boolean>(u => u.name !== null && u.name === 'null'));",
+            "    all.add(w<boolean>(u => u.name === null));",
+            "    return all.join(\" \");",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "and(different(a.score:float64?,null:null):boolean,greater(a.score:float64,0:float64):boolean):boolean coalesce(a.score:float64?,0.5:float64):float64 and(different(a.name:string?,null:null):boolean,equal(a.name:string,null:string):boolean):boolean equal(a.name:string?,null:null):boolean" }]
+        },
+        {
+          "name": "written-values",
+          "source": [
+            "function kind(r: TypeReference): string {",
+            "    const type = ast(r);",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<UnionType>(type)) return kind(type.members[0]) + (type.absent ? \"?\" : \"\");",
+            "    return \"other\";",
+            "}",
+            "function term(e: ExpressionAst): string {",
+            "    if (is<InputRead>(e)) return e.position === 0 ? \"a\" : \"b\";",
+            "    if (is<FieldRead>(e)) return term(e.object) + \".\" + e.name + \":\" + kind(e.type);",
+            "    if (is<WrittenValue>(e)) return e.text + \":\" + kind(e.type);",
+            "    if (!is<OperationAst>(e)) throw new Error(\"no form\");",
+            "    let inputs: string[] = [];",
+            "    for (const input of e.inputs) inputs.add(term(input));",
+            "    return e.name + \"(\" + inputs.join(\",\") + \"):\" + kind(e.type);",
+            "}",
+            "function shown(test: FunctionAst): string { return term(test.result); }",
+            "type Row = { n: int32, m: int32, f: float64, t: string, score: float64 | null, name: string | null, big: int64, tiny: int8, on: boolean };",
+            "function w<R>(test: ast<(row: Row) => R>): string { return comptime(shown(test)); }",
+            "export function run(): string {",
+            "    let all: string[] = [];",
+            "    all.add(w<int8>(u => -128));",
+            "    all.add(w<float64>(u => -0.0));",
+            "    all.add(w<uint64>(u => 18446744073709551615));",
+            "    all.add(w<boolean>(u => true));",
+            "    all.add(w<string>(u => 'a\\'b'));",
+            "    return all.join(\" \");",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "-128:int8 -0:float64 18446744073709551615:uint64 true:boolean a'b:string" }]
+        },
+        {
+          "name": "inputs-by-position",
+          "source": [
+            "function kind(r: TypeReference): string {",
+            "    const type = ast(r);",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<UnionType>(type)) return kind(type.members[0]) + (type.absent ? \"?\" : \"\");",
+            "    return \"other\";",
+            "}",
+            "function term(e: ExpressionAst): string {",
+            "    if (is<InputRead>(e)) return e.position === 0 ? \"a\" : \"b\";",
+            "    if (is<FieldRead>(e)) return term(e.object) + \".\" + e.name + \":\" + kind(e.type);",
+            "    if (is<WrittenValue>(e)) return e.text + \":\" + kind(e.type);",
+            "    if (!is<OperationAst>(e)) throw new Error(\"no form\");",
+            "    let inputs: string[] = [];",
+            "    for (const input of e.inputs) inputs.add(term(input));",
+            "    return e.name + \"(\" + inputs.join(\",\") + \"):\" + kind(e.type);",
+            "}",
+            "function shown(test: FunctionAst): string { return term(test.result); }",
+            "type Row = { n: int32, m: int32, f: float64, t: string, score: float64 | null, name: string | null, big: int64, tiny: int8, on: boolean };",
+            "type Limit = { limit: int32 };",
+            "function two(test: ast<(row: Row, limit: Limit) => boolean>): string { return comptime(shown(test)); }",
+            "function w<R>(test: ast<(row: Row) => R>): string { return comptime(shown(test)); }",
+            "export function run(): string { return two((b, a) => b.n >= a.limit); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "greaterOrEqual(a.n:int32,b.limit:int32):boolean" }]
+        },
+        {
+          "name": "an-own-function-with-the-name-of-a-conversion",
+          "source": [
+            "function int64(x: int32): int32 { return x; }",
+            "function w(test: ast<(x: int32) => boolean>): void {}",
+            "export function run(): void { w(x => int64(x) > 1); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "AST04", "at": "int64(x)", "start": 137, "end": 145, "related": [] }
+          ]
+        },
+        {
+          "name": "an-operator-of-a-class",
+          "source": [
+            "class Money { n: int32; constructor(n: int32) { this.n = n; } static [operators.add](left: Money, right: Money): Money { return new Money(left.n + right.n); } }",
+            "function w(test: ast<(x: Money) => int32>): void {}",
+            "export function run(): void { w(x => (x + x).n); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "AST04", "at": "x + x", "start": 251, "end": 256, "related": [] }
+          ]
         }
       ]
     }

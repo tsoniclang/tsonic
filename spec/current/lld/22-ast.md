@@ -102,6 +102,8 @@ They are ordinary classes of the inner source. So `is`, `switch`, loops and list
 
 Everything else is a finding: a call of a function, an operator that a class defines, `is`, `has`, `? :`, bitwise operators, `checked`, an element of a list or a map, `new`, a nested arrow, `await`, a template text, and every other member of a basic type. `upper` and `lower` are left out because no database has the same rules for all letters.
 
+A field that all members of a union share, as in `x => x.a` for `{ a: int32, b: int32 } | { a: int32, c: int32 }`, is AST04 until a test has left one member. **Reason:** a `FieldRead` belongs to one class or record, and here it would be more than one. It can be permitted later without changing a program.
+
 A library has to keep the meaning of each operation or refuse it. The document of the library for SQL says how it treats `null`, overflow, division and the order of texts.
 
 ## 4. Which types it shows
@@ -130,7 +132,7 @@ The list is closed, and holds for everything that a reference can lead to. `ast<
 
 ## 5. The order
 
-An order that a library sees is the same for every target, every order of files and every name of an alias.
+An order that a library sees is the same for every target, every order of files and every name of an alias. For a class with a file for a target, [part 13](13-modules.md#4-the-file-of-a-module) sees to it: the file declares the class itself, under its name, with the same order of the public fields and the same names of the inputs of a constructor. The one exception to "the same for every target" is `hidden`, because private fields can differ.
 
 - **Fields of a class:** as they are declared.
 - **Fields of a record:** by their names, in the order of the numbers of the characters. That is their order in the layout ([part 20](20-records-and-patterns.md)).
@@ -220,14 +222,14 @@ The second form is for functions that a program calls when it runs, the third on
 
 - What leaves the place is decided by the rules of `comptime`: a constant whose type leads to an AST is CONST03. In a record, a union or a type argument it is the same.
 - Inside of the evaluation lists, records and classes of a library can hold nodes and references.
-- A function of the compiler, such as `columns`, is checked and verified like every function, and no backend gets it.
+- A function of the compiler, such as `columns`, is checked and verified like every function, and no backend gets it. If a library exports it, it is no entry. Other sources can still import it.
 - No node and no function takes a value of the type that it describes. `field.name` is a text, and nothing reads the field of an object by a text. So no reflection comes from it.
 
 ## 8. The argument of an `ast` parameter
 
 `ast<F>` stands where `mut<…>` and `owned<…>` do: directly at a parameter of a function or a method with a body, and nowhere else. `F` is a function type. In the body the parameter is a `FunctionAst`, and can be used in the places of the compiler there. Nobody can assign to it, and it has no parts in a pattern.
 
-**The signature does not have the parameter.** The type of a function is that of the function that runs. So a position in a signature is not a position in the source, and `names/quoted` is the only place that goes from one to the other. The name of the parameter has a binding of its own. It is no local, no arrow captures it, and `borrow<T, test>` cannot name it.
+**The signature does not have the parameter.** The type of a function is that of the function that runs. So a position in a signature is not a position in the source, and `names/quoted` is the only place that goes from one to the other. The mode is found by what its name means, so `import { ast as Quote }` and `import * as p` with `p.ast<…>` give it too. The name of the parameter has a binding of its own. It is no local, no arrow captures it, and `borrow<T, test>` cannot name it.
 
 1. The argument is an arrow, written at the call, with one expression. A name, a call, `move(arrow)` and a block are AST03.
 2. The number of the arguments counts this one too. If some functions of one name take a value where others have an `ast` parameter, the form of the argument decides before any type is looked at: an arrow belongs to the `ast` parameter, and everything else to the value. So `orderBy("name")` and `orderBy(u => u.name)` can be two functions. The others are then chosen by the arguments that are left. Two functions of one name with the same number of parameters that are equal without their `ast` parameters are refused where the second one is declared (AST05). The type arguments have to be known without the arrow, or from the types that the arrow writes at its parameters and its result. Its body says nothing about them.
@@ -298,7 +300,8 @@ The three libraries are programs of the tests and of the handbook. None is publi
 | `test/cases/corpus/ast/arrows.json` | section 8: which arrows are taken, functions of one name, type arguments, and where the parameter can stand |
 | `test/cases/corpus/ast/arrow-code.json` | names from outside, and every form of section 3 that is refused. The rows of section 3 that are shown are in `sql.json`. |
 | `test/cases/corpus/ast/places.json` | section 7 |
-| `test/cases/corpus/ast/json.json`, `xml.json`, `sql.json` | the three libraries |
+| `test/cases/corpus/ast/json.tsonic.ts`, `test/cases/corpus/ast/xml.tsonic.ts`, `test/cases/corpus/ast/sql.tsonic.ts` | the three libraries |
+| `test/cases/corpus/ast/json.json`, `xml.json`, `sql.json` | programs that use them |
 | `test/evaluate/described.test.mjs` | the later forms |
 
 - **JSON**, writer and parser: each row of section 4 that is shown, a class with a list of itself, `int64` beyond 2^53, escapes, a quote and a control character in a text, `NaN` as an error, fields in any order, an unknown and a missing one, a union of two records, and the same names with other types. Refused by the library: a class with `missing` or `hidden`, and one with `finish` in the parser.

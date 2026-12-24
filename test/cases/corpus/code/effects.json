@@ -1,0 +1,114 @@
+{
+  "rules": [
+    {
+      "rule": "a definition takes the call of a made function as one that can fail",
+      "cases": [
+        {
+          "name": "an-error-that-a-handler-gets",
+          "source": [
+            "function f(x: int32): int32 { return code<(x: int32) => int32>({ text: \"x => { if (x > 2) throw new Error('high'); return x; }\", types: [] })(x); }",
+            "function safe(x: int32): int32 { try { return f(x); } catch { return 9; } }",
+            "export function run(): int32 { return safe(1) * 10 + safe(3); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 19 }]
+        },
+        {
+          "name": "a-handler-that-nothing-reaches",
+          "source": [
+            "function f(x: int32): int32 { try { return code<(x: int32) => int32>({ text: \"x => x\", types: [] })(x); } catch { return 9; } }",
+            "export function run(): int32 { return f(3); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "a-value-to-finish-across-a-call-that-fails",
+          "source": [
+            "class Tx { constructor() {} @finish close(this: owned<Tx>): void {} }",
+            "export function run(): void { const t = new Tx(); code<() => void>({ text: \"() => { throw new Error('x'); }\", types: [] })(); move(t).close(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "code<() => void>({ text: \"() => { throw …", "start": 120, "end": 194, "related": [{ "at": "const t = new Tx();", "start": 100, "end": 119 }] }
+          ]
+        },
+        {
+          "name": "a-value-to-finish-across-a-call-that-does-not-fail",
+          "source": [
+            "class Tx { constructor() {} @finish close(this: owned<Tx>): void {} }",
+            "function f<T>(): void { const t = new Tx(); code<() => void>({ text: \"() => {}\", types: [] })(); move(t).close(); }",
+            "export function run(): void { f<int32>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "code<() => void>({ text: \"() => {}\", typ…", "start": 114, "end": 165, "related": [{ "at": "const t = new Tx();", "start": 94, "end": 113 }] }
+          ]
+        },
+        {
+          "name": "a-value-that-is-finished-on-both-ways",
+          "source": [
+            "class Tx { constructor() {} @finish close(this: owned<Tx>): void {} }",
+            "export function run(): int32 {",
+            "    const t = new Tx();",
+            "    try { code<() => void>({ text: \"() => { throw new Error('x'); }\", types: [] })(); } catch { move(t).close(); return 1; }",
+            "    move(t).close();",
+            "    return 2;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "a-release-that-fails-after-a-text-of-another-round",
+          "source": [
+            "class K { n: int32; constructor() { this.n = 1; } @drop end(this: mut<K>): void { inner(); } }",
+            "function inner(): void { code<() => void>({ text: \"() => { throw new Error('x'); }\", types: [] })(); }",
+            "export function run(): int32 { const k = new K(); return k.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ inner(); }", "start": 80, "end": 92, "related": [{ "at": "@drop end(this: mut<K>): void { inner();…", "start": 50, "end": 92 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the instance of a cleanup method says whether its made function fails",
+      "cases": [
+        {
+          "name": "a-type-whose-text-does-not-fail",
+          "source": [
+            "function text(type: TypeAst): { text: string, types: TypeReference[] } {",
+            "    if (is<BasicType>(type) && type.name === \"int32\") return { text: \"() => {}\", types: [] };",
+            "    return { text: \"() => { throw new Error('x'); }\", types: [] };",
+            "}",
+            "class Box<T> { constructor() {} @drop end(this: mut<Box<T>>): void { code<() => void>(text(ast<T>()))(); } }",
+            "export function run(): int32 { const b = new Box<int32>(); return 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "a-type-whose-text-fails",
+          "source": [
+            "function text(type: TypeAst): { text: string, types: TypeReference[] } {",
+            "    if (is<BasicType>(type) && type.name === \"int32\") return { text: \"() => {}\", types: [] };",
+            "    return { text: \"() => { throw new Error('x'); }\", types: [] };",
+            "}",
+            "class Box<T> { constructor() {} @drop end(this: mut<Box<T>>): void { code<() => void>(text(ast<T>()))(); } }",
+            "export function run(): int32 { const b = new Box<string>(); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ code<() => void>(text(ast<T>()))(); }", "start": 303, "end": 342, "related": [{ "at": "@drop end(this: mut<Box<T>>): void { cod…", "start": 268, "end": 342 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

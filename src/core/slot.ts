@@ -72,7 +72,7 @@ export function isLoop(slot: Slot): boolean {
 
 export function isLocal(slot: Slot): boolean {
     const role = slot.role;
-    return is<SlotUse>(role) && role.same(localSlot);
+    return is<SlotUse>(role) && (role.same(localSlot) || role.same(constantSlot));
 }
 
 // Whether a return can name the slot.

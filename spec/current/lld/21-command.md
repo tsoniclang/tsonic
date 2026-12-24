@@ -163,6 +163,7 @@ So there is no second list of the known fields, and a target reads its settings 
 | `source`, `output` | a folder inside of the package. `output` is not the package itself, does not contain the sources and does not lie in them. If the package itself is the folder of the sources, `output` lies in it. |
 | `files`, `native`, `output` | only the placeholders that the field allows, each once |
 | `ambient` | a list of names of modules, each once |
+| `internal` | a list of modules of the package, each once: the path in `source` without `.ts`. Each of them has a file, for all targets or for one of `targets`. Only a package with a `name` has the field. |
 
 `output` of the target comes before the general `output`. Fields of another target are not looked at (B7).
 
@@ -213,7 +214,7 @@ The package of the command is the instance `project`. One round answers every op
 | | both | the file of the target as above without `restrictModule`, then `addForm` with the key `/` and the path of the module, and `nameModule` with the same logical path |
 | | none | `answerMissing` |
 | a name that a Tsonic library covers | its module | the module as above if it is new, then `mapModule` |
-| | the library has no such module or is not made for the target | `answerUnknown` with this reason |
+| | the library has no such module, has it in `internal`, or is not made for the target | `answerUnknown` with this reason |
 | | several libraries have it | `mapModule` for each, so the frontend reports LINK02 |
 | another name | | none in this round |
 
