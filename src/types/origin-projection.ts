@@ -293,7 +293,7 @@ function specialize(types: Types, parameters: ParameterList, output: ResultProje
         fields.clear();
         for (let i: uint32 = 0; i < width; i += 1) fields.append(binding.field(start, i));
         const actual = origin.access.value() && (origin.shape.subtree() || origin.shape.common()) ? project(types, result, fields) : null;
-        const paths = actual === null || types.kind(actual).open() ? null : expandOrigins(types, actual, true, reports, site);
+        const paths = actual === null || types.arbitrary(actual) ? null : expandOrigins(types, actual, true, reports, site);
         if (reports.stopped()) return null;
         if (paths !== null) changed = true;
         const count: uint32 = paths === null ? 1 : rowCount(paths);

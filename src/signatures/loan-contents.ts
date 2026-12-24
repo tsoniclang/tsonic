@@ -47,7 +47,8 @@ export class DeclaredUse implements ImplicitlyCopyable {
 
 export type Meeting = CertainLoan | ParameterUse | DeclaredUse;
 
-// What stands at this node of a type below a container. A parameter whose values are numbers has no loan. Adds the types inside of it to `parts`.
+// What stands at this node of a type below a container. Adds the types inside of it to `parts`. A parameter whose values are numbers
+// has no loan.
 export function meet(bindings: Bindings, layouts: OriginLayouts, node: NodeId, parts: mut<IdList<Node>>): Meeting | null {
     const syntax = bindings.syntax();
     const data = syntax.production(node);

@@ -95,6 +95,56 @@ push(this: mut<Stack<T>>, item: owned<T>): void { this.items.add(move(item)); }
 
 A function value can borrow, and `push` would keep it longer than the call lasts. For `int32` the same class is right.
 
+## Numbers of several types
+
+A bound can be a union of numeric types. `T` is then one of them, and the body can calculate with it.
+
+```ts run example() = [6, 4]
+function sum<T extends int32 | float64>(values: Slice<T>): T {
+    let total: T = 0;
+    for (const value of values) total += value;
+    return total;
+}
+
+export function example(): float64[] {
+    return [float64(sum([1, 2, 3])), sum([1.5, 2.5])];
+}
+```
+
+The body can use an operator if every type of the bound has it. `&` and `<<` are refused for `int32 | float64`, because a float has no bits to work on. A written number such as `0` is a `T` if it fits every type of the bound, so `0.5` is refused here.
+
+```ts fails NUM01
+function half<T extends int32 | float64>(x: T): T {
+    return x * 0.5;
+}
+```
+
+```errors
+return x * 0.5;
+           ^ NUM01 expected int32 found Float The numeric literal does not fit the required type.
+```
+
+The operators do what they do for the type that the caller chooses: `x / 2` drops the fraction of an `int32` and keeps that of a `float64`. Two values of the same `T` can be used together. A `T` and an `int32` cannot, also if `T` can be `int32`. Convert the `T` first, with `int32(x)` or `float64(x)`. There is no way back: `T(x)` does not exist.
+
+A `switch` can ask which type it is. The cases need all types of the bound, or a `default`.
+
+```ts run [example(), name(7.5)] = ["int32", "float64"]
+function nameOf<T extends int32 | float64>(x: T): string {
+    switch (x) {
+        case is<int32>:   return "int32";
+        case is<float64>: return "float64";
+    }
+}
+
+// ---
+export function name(x: float64): string { return nameOf(x); }
+export function example(): string { return nameOf(7); }
+```
+
+`T` is one type of the bound and never the union itself. A value of the type `int32 | float64` is no argument for `sum` or `nameOf`; test it with `is` first. The types of the bound do not help to find `T` either: `sum([1, 2])` is a `sum<int32>`, because a bare `1` is an `int32`.
+
+A bound like this takes only numeric types, and it stands alone. Such a `T` can always be copied, so `& Copyable` is not needed.
+
 ## Values of an unknown type
 
 A `T` may be a type that cannot be copied. The body takes it as `owned<T>` and hands it on with `move`. With `<T extends Copyable>` the body can also copy it.
@@ -269,4 +319,4 @@ Write `empty<int32>()`. `new` always needs its type arguments: `new Box<int32>()
 - Type parameters have no default.
 - A type parameter cannot be used as a value: there is no `new T()`. Pass a function that makes one.
 - A call can leave out only the last type arguments. `new` needs all of them.
-- `extends` accepts interfaces, capabilities, `typefn` and `comptime`. It does not accept a class or a union.
+- `extends` accepts interfaces, capabilities, fields, unions of numeric types, `typefn` and `comptime`. It does not accept a class or another union.
