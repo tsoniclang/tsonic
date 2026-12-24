@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { test } from "node:test";
 import * as host from "@tsonic/host";
 import { build, current } from "../cases/current.mjs";
-import { cases } from "./cases.mjs";
+import { caseProject, cases } from "./cases.mjs";
 import { closureText } from "./closures.mjs";
 import { chosen } from "./catalog.mjs";
 import { projectOfCommand } from "./command.mjs";
@@ -111,6 +111,29 @@ test("an output runs with the files beside it, and the name of the first module 
     const files = { "a.mjs": 'import { f } from "./out/@entry"; console.log(f());', "b.mjs": 'throw new RangeError("no");' };
     const runs = await runAll(folder, { files, runs: [{ arguments: ["a.mjs"] }, { arguments: ["b.mjs"] }] });
     assert.deepEqual(runs, [{ status: 0, output: "42\n", error: null }, { status: 1, output: "", error: "RangeError: no" }]);
+});
+
+test("a project observes each result in call order, including tasks and failures", async () => {
+    await mkdir(".temp", { recursive: true });
+    const folder = await mkdtemp(resolve(".temp/client-"));
+    await mkdir(join(folder, "out"));
+    const entries = ["value", "task", "fail", "nothing"].map(name => ({ name, module: "module0.mjs" }));
+    await writeFile(join(folder, "out/manifest.json"), JSON.stringify({ entries }));
+    await writeFile(join(folder, "out/module0.mjs"), `
+        let state = 0;
+        export function value(n) { return state + n; }
+        export function task() {
+            return { take(receive) { queueMicrotask(() => receive({ ok: true, value: ++state })); } };
+        }
+        export function fail() { throw new Error("ZeroDivisor"); }
+        export function nothing() {}
+    `);
+    const calls = [{ call: "task" }, { call: "value", with: [41] }, { call: "fail" }, { call: "nothing" }];
+    const [run] = await runAll(folder, caseProject({ library: true, source: "", calls }));
+    assert.equal(run.status, 0, run.error);
+    assert.deepEqual(run.output.trimEnd().split("\n").map(line => JSON.parse(line)), [
+        { gives: 1 }, { gives: 42 }, { throws: "Division by zero" }, {},
+    ]);
 });
 
 test("a number always selects the same program with closures", () => {

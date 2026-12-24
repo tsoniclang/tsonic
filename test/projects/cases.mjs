@@ -1,17 +1,18 @@
 import { projectOf, readCases } from "../cases/read.mjs";
 import { faults } from "../cases/released.mjs";
 
-const values = new URL("../cases/values.mjs", import.meta.url).href;
+const emitted = new URL("../cases/emitted.mjs", import.meta.url).href;
 
 function client(calls) {
     return `import { readFileSync } from "node:fs";
 // 0.2.0 has the name of a failure where the language has a text now.
 const faults = ${JSON.stringify(faults)};
-import { called } from ${JSON.stringify(values)};
-const { entries } = JSON.parse(readFileSync("out/manifest.json", "utf8")), functions = {};
-for (const { name, module } of entries) functions[name] = (await import("./out/" + module))[name];
-for (const row of ${JSON.stringify(calls)}) {
-    const { throws, ...answer } = called(functions[row.call], row.with ?? []);
+import { callAll } from ${JSON.stringify(emitted)};
+const { entries } = JSON.parse(readFileSync("out/manifest.json", "utf8"));
+const outcome = value => typeof value?.take !== "function" ? value
+    : new Promise((resolve, reject) => value.take(({ ok, value: result }) => ok ? resolve(result) : reject(result)));
+const results = await callAll({ folder: "out", exports: entries, outcome }, ${JSON.stringify(calls)});
+for (const { throws, ...answer } of results.calls) {
     console.log(JSON.stringify(throws === undefined ? answer : { ...answer, throws: faults[throws] ?? throws }));
 }
 `;
