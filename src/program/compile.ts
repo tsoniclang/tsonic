@@ -1,5 +1,5 @@
 import { Id } from "../base/id.js";
-import { Constants } from "./constants.js";
+import { Constants, Remains } from "./constants.js";
 import { Bodies } from "./bodies.js";
 import { type InstanceId } from "../core/key.js";
 import type { IdList } from "../base/id-list.js";
@@ -74,7 +74,7 @@ function build(bindings: Bindings, tasks: mut<HeaderTasks>, roots: Roots, rows: 
         const helpers = reachable(bindings, tasks, bodies, constants, reports);
         if (helpers === null) return null;
         let headers = tasks.view();
-        constants.independent(bindings, headers, bodies, move(helpers), false, reports);
+        constants.independent(bindings, headers, bodies, new Remains(move(helpers), false), reports);
         return null;
     }
     if (!tasks.finishDomains(bindings, reports) || !tasks.finishStorage(bindings, reports)) return null;
@@ -84,7 +84,7 @@ function build(bindings: Bindings, tasks: mut<HeaderTasks>, roots: Roots, rows: 
     if (helpers === null) return null;
     let headers = tasks.view();
     if (reports.hasErrors()) {
-        constants.independent(bindings, headers, bodies, move(helpers), true, reports);
+        constants.independent(bindings, headers, bodies, new Remains(move(helpers), true), reports);
         return null;
     }
     let demand = new Demand(bindings, demandCode);

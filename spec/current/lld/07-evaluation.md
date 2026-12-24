@@ -364,6 +364,18 @@ A refused declaration does not hide what is wrong elsewhere. `program/intact` co
 
 The initializer of a module constant belongs to the declaration, because its type or value can depend on it. A type name that no declaration was found for counts like a mention of a refused one. The result is the largest set with these properties: start with the declarations that have a finding or no header, then follow the mentions backwards. Declarations are in the order of the source, and members follow their class. So a finding lies in the last declaration of its file that starts at or before it, or in the class of this declaration, or in none. A binary search among the declarations of the file finds that one, and each step is one unit of work.
 
+Before that, the members of all claims with complete headers are compared with their interfaces, also if other headers were refused or still wait. So a checked body finds every function behind a bound:
+
+```ts
+interface Named { name(): string; }
+function show<T extends Named>(x: T): string { return x.name(); }   // needs the function of `Named` for T
+const size: uint32 = made();
+function cells(): int32[size] { … }     // this header waits, so not all headers were finished
+function wrong(x: Missing): void {}     // BIND02, and nothing else
+```
+
+A member that was refused is not compared again. The constants that are left run with the functions that they reach, which `program/prerequisites` has followed, so that the requests in these functions have their answers.
+
 `program/remaining` then checks the types of each body that has not been checked, whose own header is published, that has no finding from the names, and that together with its header and its class mentions only intact declarations. A module initializer follows the same rule before it gets a request. A body that is not checked says nothing, also not that it was left out. For example, in
 
 ```ts

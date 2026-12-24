@@ -3,7 +3,6 @@ import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { EvaluationTarget } from "../core/call.js";
 import type { Constant } from "../core/constant.js";
-import type { InstanceKey } from "../core/key.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Bindings } from "../names/scopes.js";
 import { type borrow, is, move, type mut, type origins, type owned, type uint32 } from "../platform/core.js";
@@ -17,7 +16,6 @@ import { bind } from "./applications.js";
 import { Bonds } from "./bonds.js";
 import { Demand, demandSearch } from "./demand.js";
 import { Expansion } from "./instantiate.js";
-import type { Reached } from "./private.js";
 import { Applied, Requests } from "./requests.js";
 import type { Templates } from "./templates.js";
 import { generic, type Source, symbolic } from "./translation.js";
@@ -78,15 +76,15 @@ export class Activations {
     // Whether the claims of threads are answered too.
     private readonly claims: boolean;
 
-    constructor(bindings: Bindings, first: uint32, reached: Reached) {
+    constructor(bindings: Bindings, first: uint32, applied: boolean, claims: boolean) {
         this.inputs = new Requests(first);
-        this.applied = reached.applied;
+        this.applied = applied;
         this.bindings = bindings;
         this.demand = new Demand(bindings, demandSearch);
         this.bonds = new Bonds();
         this.constants = new Arena<Constant>();
         this.visited = 0;
-        this.claims = reached.claims;
+        this.claims = claims;
     }
 
     finish(this: owned<Activations>): Requests {

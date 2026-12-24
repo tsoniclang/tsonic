@@ -152,16 +152,16 @@ export class PrivateGroup {
         return bodies.expand(headers, group, search, reports);
     }
 
-    // The group and the program pay for the instances of the search again, and have its findings again.
+    // The group and the program have the findings of the search again.
     private collect(this: mut<PrivateGroup>, headers: mut<Headers>, bodies: mut<Bodies>, group: mut<Demand>,
         reports: mut<Reports>): boolean {
-        const paid = reports.instanceCount();
+        reports.beginSearch();
         const quiet = reports.beginTrial();
-        let search = new Activations(this.bindings, this.count(), this.reached);
+        let search = new Activations(this.bindings, this.count(), this.reached.applied, this.reached.claims);
         const complete = this.search(headers, bodies, group, search, reports);
         reports.discardTrial(quiet);
+        reports.endSearch();
         if (!complete) return false;
-        reports.returnInstances(paid);
         this.operands = move(search).finish();
         return true;
     }

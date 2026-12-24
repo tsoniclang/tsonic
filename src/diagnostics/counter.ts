@@ -3,7 +3,7 @@ import { move, Error, type mut, type owned, type uint32 } from "../platform/core
 import { requestWidth } from "../platform/input.js";
 import type { Span } from "../source/span.js";
 import { Charge } from "./charge.js";
-import { budgetDiagnostics, budgetInstances, budgetNodes, type Activity, type Budget } from "./dimensions.js";
+import { budgetDiagnostics, budgetNodes, type Activity, type Budget } from "./dimensions.js";
 import type { DiagnosticCode } from "./detail.js";
 import { LimitIssue, Usage } from "./refusal.js";
 
@@ -27,10 +27,12 @@ export class Counter {
     }
 
     rewind(this: mut<Counter>, count: uint32): void {
-        if ((!this.dimension.same(budgetNodes) && !this.dimension.same(budgetDiagnostics) && !this.dimension.same(budgetInstances))
+        if ((!this.dimension.same(budgetNodes) && !this.dimension.same(budgetDiagnostics))
             || count > this.consumed) throw new Error("Invalid trial prefix");
         this.consumed = count;
     }
+
+    clear(this: mut<Counter>): void { this.consumed = 0; }
 
     // False if the request does not fit. Then nothing is taken.
     take(this: mut<Counter>, request: uint32): boolean {

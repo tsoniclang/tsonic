@@ -399,6 +399,17 @@ export class Execution {
     }
 }
 
+// What a refused project still has: the functions that its constants can run, and whether the forms of its modules were compared.
+export class Remains {
+    readonly helpers: IdList<Declaration>;
+    readonly formed: boolean;
+
+    constructor(helpers: owned<IdList<Declaration>>, formed: boolean) {
+        this.helpers = move(helpers);
+        this.formed = formed;
+    }
+}
+
 export class Constants {
     requests: Initializers;
     evaluations: Evaluations;
@@ -408,12 +419,13 @@ export class Constants {
         this.evaluations = move(evaluations);
     }
 
-    // What the constants of a refused project say for themselves. `helpers`: the functions that they can run. `formed`: the forms
-    // of its modules were compared.
-    independent(this: mut<Constants>, bindings: Bindings, headers: mut<Headers>, bodies: mut<Bodies>, helpers: owned<IdList<Declaration>>,
-        formed: boolean, reports: mut<Reports>): void {
+    // What the constants of a refused project say for themselves.
+    independent(this: mut<Constants>, bindings: Bindings, headers: mut<Headers>, bodies: mut<Bodies>, left: Remains,
+        reports: mut<Reports>): void {
         let demand = new Demand(bindings, demandCode);
         let code = new ProgramRows();
+        let helpers = new IdList<Declaration>();
+        for (let i: uint32 = 0; i < left.helpers.count(); i += 1) helpers.append(left.helpers.at(i));
         const applied = requestsIn(bindings, headers, helpers);
         const reached = new Reached(this.requests.ready(), move(helpers), applied, false);
         const nothing: Asked | null = null;
@@ -421,7 +433,7 @@ export class Constants {
         if (!group.verify(headers, bodies, demand, code, reports)) return;
         let execution = new Execution(bindings, group, bodies, move(code));
         execution.evaluate(headers, this.evaluations, reports);
-        if (formed && !reports.stopped()) execution.forms(headers, reports);
+        if (left.formed && !reports.stopped()) execution.forms(headers, reports);
     }
 
     finish(this: mut<Constants>, demand: mut<Demand>, headers: mut<Headers>, bodies: mut<Bodies>, rows: mut<ProgramRows>,

@@ -1,11 +1,8 @@
 import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
-import { chargeDependency } from "../diagnostics/dimensions.js";
-import type { Reports } from "../diagnostics/reports.js";
 import { CoreDeclaration } from "../names/core.js";
 import type { DeclarationId } from "../names/declaration.js";
 import { parameters } from "../names/inputs.js";
-import { bodyOf } from "../names/locals.js";
 import type { Bindings } from "../names/scopes.js";
 import { BinderValue, ConstantValue, Family, LocalValue, ParameterValue, TypeBinder } from "../names/symbol.js";
 import { is, type mut, type uint32 } from "../platform/core.js";
