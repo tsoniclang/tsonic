@@ -1,5 +1,5 @@
 import { Id } from "../base/id.js";
-import { compareScalars } from "../base/text-order.js";
+import { commonUnits, orderAt } from "../base/text-order.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Join } from "../core/build.js";
 import { BuiltInTarget, type Call } from "../core/call.js";
@@ -9,7 +9,7 @@ import type { Verified } from "../core/verified.js";
 import { domainInt32, domainUInt8, domainUInt32, type NumericDomain } from "../names/standard.js";
 import { NumericBits } from "../platform/bits.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../platform/core.js";
-import { findUnits, lastUnits, scalarAt, sliceUnits, startsAt, unitLength } from "../platform/strings.js";
+import { findUnits, lastUnits, scalarAt, sliceUnits, unitLength } from "../platform/strings.js";
 import { SourceText } from "../platform/text.js";
 import { appendScalar, appendText, createText, finishText } from "../platform/unicode.js";
 import { kindAbsence, numeric, type Kind, kindString, kindUInt8 } from "../types/domains.js";
@@ -278,6 +278,13 @@ class TextCall {
         return to.offset < from.offset ? faultOrder : this.words(machine, source, account, part(text, from.offset, to.offset));
     }
 
+    // How many units both have in common from this place on. The unit that differs is looked at too.
+    private common(account: mut<Account>, text: string, start: uint32, other: string): uint32 | null {
+        const count = commonUnits(text, start, other);
+        const ends = count === unitLength(other) || start + count === unitLength(text);
+        return account.takeRead(ends ? count : count + 1) ? count : null;
+    }
+
     // Where the searched text begins, behind the start or at it. Null also if the account does not have enough: nothing of the
     // evaluation goes on then.
     private first(account: mut<Account>, text: string, searched: string, start: uint32): uint32 | null {
@@ -306,15 +313,17 @@ class TextCall {
         const length = unitLength(other);
         if (operation.same(builtFind)) return this.find(machine, source, account, text, other);
         if (operation.same(builtContains)) return this.give(machine, source, truth(this.first(account, text, other, 0) !== null));
-        const whole = operation.same(builtSplit) || operation.same(builtFindLast) || length > size;
-        if (!account.takeRead(whole ? size : length)) return null;
-        if (operation.same(builtSplit)) return this.split(machine, source, account, text, other);
-        if (operation.same(builtFindLast)) return this.at(machine, source, text, other === "" ? size : lastUnits(text, other));
-        if (operation.same(builtStartsWith)) return this.give(machine, source, truth(startsAt(text, 0, other)));
-        if (operation.same(builtEndsWith)) {
-            return this.give(machine, source, truth(length <= size && startsAt(text, size - length, other)));
+        if (operation.same(builtSplit) || operation.same(builtFindLast)) {
+            if (!account.takeRead(size)) return null;
+            if (operation.same(builtSplit)) return this.split(machine, source, account, text, other);
+            return this.at(machine, source, text, other === "" ? size : lastUnits(text, other));
         }
-        const relation = compareScalars(text, other);
+        const behind = operation.same(builtEndsWith);
+        if (behind && length > size) return this.give(machine, source, truth(false));
+        const common = this.common(account, text, behind ? size - length : 0, other);
+        if (common === null) return null;
+        if (!operation.same(builtCompare)) return this.give(machine, source, truth(common === length));
+        const relation = orderAt(text, other, common);
         const sign = relation === 0 ? new NumericBits(0, 0) : relation > 0 ? new NumericBits(0, 1) : new NumericBits(0, 0xffff_ffff);
         return this.give(machine, source, Scalar.number(domainInt32, sign));
     }
@@ -332,9 +341,9 @@ class TextCall {
         if (operation.same(builtPrevious)) return this.at(machine, source, text, place.offset === 0 ? null : before(text, place.offset));
         const other = this.text(machine, source, account, 1);
         if (other === null) return null;
-        const rest = unitLength(text) - place.offset;
-        if (!account.takeRead(unitLength(other) < rest ? unitLength(other) : rest)) return null;
-        return this.at(machine, source, text, startsAt(text, place.offset, other) ? place.offset + unitLength(other) : null);
+        const common = this.common(account, text, place.offset, other);
+        if (common === null) return null;
+        return this.at(machine, source, text, common === unitLength(other) ? place.offset + common : null);
     }
 
     private numbered(machine: mut<Machine>, source: Source, account: mut<Account>, text: string): null {

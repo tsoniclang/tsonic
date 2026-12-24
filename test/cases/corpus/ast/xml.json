@@ -1,0 +1,123 @@
+{
+  "rules": [
+    {
+      "rule": "fields are elements, and a list repeats the element of its field",
+      "cases": [
+        {
+          "name": "documents",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "xml.ts", "path": "src/xml.ts", "text": { "file": "ast/xml.tsonic.ts" } },
+            {
+              "instance": "app",
+              "module": "a.ts",
+              "path": "src/a.ts",
+              "text": [
+                "import { xml } from \"./xml.ts\";",
+                "type Entry = { text:string, id:int32 };",
+                "type Page = { tags:string[], active:boolean, entry:Entry };",
+                "type Book = { n:int64, entries:Entry[] };",
+                "type Words = { words:string[] };",
+                "type TextBox = { body:string };",
+                "export function nested():string { const x:Page = {tags:[\"A\",\"B\"],active:true,entry:{text:\"a & b\",id:2}}; return xml<Page>(x); }",
+                "export function repeat():string { const x:Book = {n:9007199254740993,entries:[{id:1,text:\"one\"},{id:2,text:\"two\"}]}; return xml<Book>(x); }",
+                "export function empty():string { const x:Words = {words:[]}; return xml<Words>(x); }",
+                "export function characters():string { const x:TextBox = {body:\"“é”😀<&>\\\"'\\r\\n\"}; return xml<TextBox>(x); }",
+                "export function brackets():string { const x:TextBox = {body:\"]]>&amp;\"}; return xml<TextBox>(x); }"
+              ]
+            }
+          ],
+          "roots": [["app", "a.ts"]],
+          "accepted": ["nested", "repeat", "empty", "characters", "brackets"],
+          "calls": [
+            { "call": "nested", "gives": "<root><active>true</active><entry><id>2</id><text>a &amp; b</text></entry><tags>A</tags><tags>B</tags></root>" },
+            {
+              "call": "repeat",
+              "gives": "<root><entries><id>1</id><text>one</text></entries><entries><id>2</id><text>two</text></entries><n>9007199254740993</n></root>"
+            },
+            { "call": "empty", "gives": "<root></root>" },
+            { "call": "characters", "gives": "<root><body>“é”😀&lt;&amp;&gt;&quot;&apos;&#13;\n</body></root>" },
+            { "call": "brackets", "gives": "<root><body>]]&gt;&amp;amp;</body></root>" }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a character that XML does not have is refused when the program runs",
+      "cases": [
+        {
+          "name": "refused-character",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "xml.ts", "path": "src/xml.ts", "text": { "file": "ast/xml.tsonic.ts" } },
+            {
+              "instance": "app",
+              "module": "a.ts",
+              "path": "src/a.ts",
+              "text": [
+                "import { xml } from \"./xml.ts\";",
+                "type Entry = { text:string, id:int32 };",
+                "type TextBox = { body:string };",
+                "export function forbidden():string { try { const x:TextBox = {body:\"bad\\u0001\"}; return xml<TextBox>(x); } catch(e) { return e.message; } }"
+              ]
+            }
+          ],
+          "roots": [["app", "a.ts"]],
+          "accepted": ["forbidden"],
+          "calls": [{ "call": "forbidden", "gives": "invalid XML character" }]
+        }
+      ]
+    },
+    {
+      "rule": "the library refuses a type when the program is compiled",
+      "cases": [
+        {
+          "name": "refused-types",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "xml.ts", "path": "src/xml.ts", "text": { "file": "ast/xml.tsonic.ts" } },
+            {
+              "instance": "app",
+              "module": "a.ts",
+              "path": "src/a.ts",
+              "text": [
+                "import { xml } from \"./xml.ts\";",
+                "type M = { $x:string };",
+                "export function rootList():string { const x:string[] = [\"a\"]; return xml<string[]>(x); }",
+                "export function name():string { const x:M = {$x:\"x\"}; return xml<M>(x); }"
+              ]
+            }
+          ],
+          "roots": [["app", "a.ts"]],
+          "refused": [
+            {
+              "code": "CONST04",
+              "module": ["app", "xml.ts"],
+              "at": "code",
+              "start": 2842,
+              "end": 2846,
+              "related": [
+                { "module": ["app", "xml.ts"], "at": "xmlCode(ast<T>(), true)", "start": 2878, "end": 2901 },
+                { "module": ["app", "xml.ts"], "at": "throw new Error(\"expected XML record\");", "start": 2103, "end": 2142 },
+                { "module": ["app", "a.ts"], "at": "xml<string[]>(x)", "start": 125, "end": 141 }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "module": ["app", "xml.ts"],
+              "at": "code",
+              "start": 2842,
+              "end": 2846,
+              "related": [
+                { "module": ["app", "xml.ts"], "at": "xmlCode(ast<T>(), true)", "start": 2878, "end": 2901 },
+                { "module": ["app", "xml.ts"], "at": "xmlName(f.name)", "start": 1758, "end": 1773 },
+                { "module": ["app", "xml.ts"], "at": "throw new Error(\"unsupported XML name\");", "start": 899, "end": 939 },
+                { "module": ["app", "a.ts"], "at": "xml<M>(x)", "start": 206, "end": 215 }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
