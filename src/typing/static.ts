@@ -62,6 +62,9 @@ function value(context: Context, site: NodeId, binder: NodeId | null, reports: m
             reports.report(Finding.plain(issueLOCAL01, syntax.span(site), syntax.span(name)));
             return null;
         }
+        // A question by itself has only the answers of its locals.
+        const term = context.asked ? context.headers.learned(source.site) : null;
+        if (term !== null) return term;
         // Nobody asked for the value any more, so it says nothing.
         if (context.headers.unanswered(source.site)) return null;
     }

@@ -155,11 +155,10 @@ export class Needs {
         const syntax = bindings.syntax();
         for (let i = first; i < end; i += 1) {
             const node = new Id<Node>(i);
-            if (!names(bindings, node)) continue;
-            const value = bindings.value(node);
+            const value = names(bindings, node) ? bindings.value(node) : bindings.inputSource(node);
             if (!is<LocalValue>(value) || !immutable(syntax, value.site)) continue;
-            const position = value.site.position;
-            if (position < first || position >= end) appendRow<Step>(this.found, new Question(value.site, this.owner, needed));
+            // One that is declared later, or that this is the value of, has no value here.
+            if (syntax.subtreeEnd(value.site) <= first) appendRow<Step>(this.found, new Question(value.site, this.owner, needed));
         }
     }
 
