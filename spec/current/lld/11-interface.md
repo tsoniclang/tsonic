@@ -110,7 +110,7 @@ Exactly one of the four is present, where present means not empty for `diagnosti
 | `TextRow` | text: the whole text of the `code`, start, end: the place in it, in units of UTF-16. `end` is the first position behind it. |
 | `ApplicationRow` | name: the function with its closed types, site: `SiteRow` of the call |
 | `LimitRow` | kind, dimension, used, requested, ceiling, operation, trail: `List<TrailRow>`. `requested` can be larger than a `uint32`. |
-| `TrailRow` | instance, module, start, end, each or null. The first one is the place where the limit was reached, the next ones are the requests that led there. |
+| `TrailRow` | instance, module, start, end, text, each or null. The first one is the place where the limit was reached, the next ones are the requests that led there. `text` is a `TextRow` as in `SiteRow`, for a place in a text of `code`. |
 
 Rows are made once, after the check. A check with 10000 diagnostics makes 10000 rows.
 
@@ -177,9 +177,10 @@ A finding can be at such a place. Its `module` and its `path` are `path`, and it
     spelledMembers(project): readonly string[]
     answerMissing(project, instance, path)
     answerUnknown(project, instance, specifier, reason)
+    answerSeveral(project, instance, specifier, reason)
 
 - **Key.** A path is wanted once for its package and its logical path. So `"./x"` in two folders is two rows, and `"./x"` and `"../a/x.ts"` for the same file are one. A library name is wanted once for its package and its text.
-- **Answer.** A row is there until it is answered, by `addModule` for a path, by `mapModule` for a library name, by `answerMissing` (LINK01) or by `answerUnknown` (LINK07). An answer is final: after the next question a second one is IN10. Two modules for one address without a question between them are two owners (LINK02).
+- **Answer.** A row is there until it is answered, by `addModule` for a path, by `mapModule` for a library name, by `answerMissing` (LINK01), by `answerUnknown` (LINK07) or by `answerSeveral` (LINK02). An answer is final: after the next question a second one is IN10. Two modules for one address without a question between them are two owners (LINK02). `answerSeveral` says the same without a module, for a caller that knows the owners before it looks for one.
 - **State.** `open`: rows are left. `complete`: nothing is left and nothing has failed so far. `stopped`: a source has a finding, an input is wrong or a limit is reached. There are no rows then, and `checkSource` gives the findings. So an empty list alone never means that all is well.
 - **Independent of the number of calls.** Each file is parsed once, and its work is counted once. The findings and the limits of a project do not depend on how often the caller has asked.
 - `checkSource` on an open project reports the open rows as LINK01 or LINK07. If a source has a finding, it reports that and not the open rows. `checkSource` ends the project; it cannot be used again.

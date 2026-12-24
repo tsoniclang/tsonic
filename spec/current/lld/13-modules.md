@@ -233,13 +233,14 @@ A stage before the check. The compiler says what it needs, and the caller suppli
     export function spelledMembers(project: SourceProject): List<string>;
     export function answerMissing(project: mut<SourceProject>, instance: string, path: string): void;
     export function answerUnknown(project: mut<SourceProject>, instance: string, specifier: string, reason: string): void;
+    export function answerSeveral(project: mut<SourceProject>, instance: string, specifier: string, reason: string): void;
 
 - `wanted` parses only modules that were added since the last call and keeps the result for the check. No source is parsed twice.
 - A path is one row for its package and its logical path, wherever it is imported. The rows have the order of the modules and of the imports in them. The same project gives the same rows.
 - For `import * as n` the names are those that stand behind `n.`. The names of all modules that use a library are put together, also through re-exports, until nothing is added. Every place of use is kept for messages.
 - `spelledMembers` gives every name that stands behind a point anywhere in the sources, once and sorted. A member that is not in this list cannot be used by the program. So a target describes only members with these names, and a type with 700 members becomes one with a few. The list is known when step 1 ends, so one question to the target is enough. What is described without being spelled is in part 14, section 2.
-- The caller answers with `addModule`, `mapModule` and the functions of part 14, with `answerMissing` for a path or with `answerUnknown` for a library name. The keys, the states and the order are in [the interface](11-interface.md). The compiler reads no file and calls no function of the caller.
-- `checkSource` on a project with open requests reports them as LINK01 or LINK07, unless a source has a finding of its own. Then the caller could not answer everything, and only the finding of the source is reported. What the caller has answered with `answerMissing` or `answerUnknown` is always reported.
+- The caller answers with `addModule`, `mapModule` and the functions of part 14, with `answerMissing` for a path or with `answerUnknown` or `answerSeveral` for a library name. The keys, the states and the order are in [the interface](11-interface.md). The compiler reads no file and calls no function of the caller.
+- `checkSource` on a project with open requests reports them as LINK01 or LINK07, unless a source has a finding of its own. Then the caller could not answer everything, and only the finding of the source is reported. What the caller has answered with `answerMissing`, `answerUnknown` or `answerSeveral` is always reported.
 - **Names of a request are not findings.** They can contain more than the program uses: a name behind a local `n` that hides a module, or a candidate for an ambient module. The compiler keeps for itself why each name was asked for. The check decides from the sources: a name in an import that the module does not have is LINK03, also if an ambient module has it; a candidate that no ambient module has is reported once, at its use, as an unknown name; a candidate alone loads nothing.
 
 **Inside.** One stage does this for every project, also if the caller never asks for `wanted`:
