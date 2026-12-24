@@ -15,6 +15,7 @@ import type { Headers } from "../signatures/completed.js";
 import type { CallableHeader } from "../signatures/publication.js";
 import type { ModuleKey } from "../source/project.js";
 import type { Arrows } from "../lowering/closures.js";
+import { ComputedFunction } from "../syntax/declaration.js";
 import { suspensionOf } from "../syntax/production.js";
 import type { NodeId } from "../syntax/node.js";
 import { kindTask } from "../types/domains.js";
@@ -23,6 +24,8 @@ import type { Selected } from "../typing/targets.js";
 import { selectedKey } from "./applications.js";
 import { External } from "./boundary.js";
 import type { ProgramRows } from "./program.js";
+
+const codeName = "code";
 
 // The form of a function or of an arrow.
 export function formOf(bindings: Bindings, node: NodeId): BodyForm {
@@ -55,8 +58,8 @@ export function definition(bindings: Bindings, id: DeclarationId): Definition {
     const syntax = bindings.syntax();
     const site = bindings.definition(id);
     const module = new Id<ModuleKey>(syntax.moduleOf(syntax.fileOf(site).position));
-    // A pattern of a module has no name. Only its evaluation comes here.
-    const name = bindings.isPattern(id) ? "" : spelling(syntax, bindings.nameNode(id));
+    // A pattern of a module has no name. Only its evaluation comes here. Nor does the function of a text.
+    const name = bindings.isPattern(id) ? "" : is<ComputedFunction>(syntax.production(site)) ? codeName : spelling(syntax, bindings.nameNode(id));
     return new Definition(new Origin(site, roleWritten), module, name);
 }
 

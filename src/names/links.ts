@@ -388,6 +388,16 @@ export class Links {
         return match === null && this.ambients.lacks(key.instance) ? new AmbientFailure() : match;
     }
 
+    // Whether a target has described an ambient module of the file. It has only the names that the sources ask for.
+    describes(syntax: Syntax, file: uint32): boolean {
+        const key = syntax.file(file).parsed.unit().key();
+        for (let position: uint32 = 0; position < this.ambients.count(); position += 1) {
+            const row = this.ambients.among(position, file, key);
+            if (row !== null && syntax.file(row.module.position).parsed.unit().described()) return true;
+        }
+        return false;
+    }
+
     private offered(syntax: Syntax, heads: Heads, row: AmbientModule, name: string): Targets | AmbientOmission | AmbientFailure | null {
         const found = this.member(syntax, heads, row.module, name);
         if (found === null) return new AmbientFailure();

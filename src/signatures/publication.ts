@@ -149,6 +149,10 @@ export class Declarations {
         for (let index: uint32 = 0; index < count; index += 1) this.headers.append(null);
     }
 
+    extend(this: mut<Declarations>, count: uint32): void {
+        while (this.headers.count() < count) this.headers.append(null);
+    }
+
     count(): uint32 { return this.headers.count(); }
     at(id: DeclarationId): Header | null { return this.headers.at(id); }
 

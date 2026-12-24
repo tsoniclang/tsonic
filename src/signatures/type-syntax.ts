@@ -20,7 +20,7 @@ import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { PairIndex } from "../base/pair-index.js";
-import { type Uint32Vector, zeros } from "../base/uint32-vector.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import { armPosition, inputPosition, lentPosition, sized, ValueRequirements } from "../types/requirements.js";
@@ -44,8 +44,11 @@ export class Annotations {
         this.loans = new LoanPositions();
         this.conventions = new PairIndex();
         this.interfaces = new PairIndex();
-        this.rows = zeros(nodes);
+        this.rows = new Uint32Vector(0xffff_ffff);
+        this.extend(nodes);
     }
+
+    extend(this: mut<Annotations>, nodes: uint32): void { this.rows.extend(nodes); }
 
     assign(this: mut<Annotations>, node: NodeId, type: TypeId): void {
         if (this.rows.at(node.position) !== 0) throw new Error("Duplicate annotation decision");

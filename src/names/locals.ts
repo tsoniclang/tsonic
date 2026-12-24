@@ -5,7 +5,7 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { Constructor, Routine } from "../syntax/declaration.js";
+import { ComputedFunction, Constructor, Routine } from "../syntax/declaration.js";
 import type { NameId, Node, NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
 import { nameId, type DeclarationId } from "./declaration.js";
@@ -24,11 +24,12 @@ class Shadow {
     }
 }
 
+// The block of a function. That of a text can be an expression.
 export function bodyOf(syntax: Syntax, definition: NodeId): NodeId | null {
     const data = syntax.production(definition);
     if (is<Constructor>(data) && data.body !== null) return data.body.of(definition);
     if (is<Routine>(data) && data.body !== null) return data.body.of(definition);
-    return null;
+    return is<ComputedFunction>(data) ? data.body.of(definition) : null;
 }
 
 // A name of an outer block can be declared after the inner block.

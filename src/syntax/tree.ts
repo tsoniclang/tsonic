@@ -7,13 +7,16 @@ import type { Reports } from "../diagnostics/reports.js";
 import { is, Error, move, type borrow, type int32, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
 import type { Items } from "../source/items.js";
+import type { SourceText } from "../platform/text.js";
 import type { ModuleKey, UnitSource } from "../source/project.js";
 import type { Span } from "../source/span.js";
-import { Contract, ModuleConstant, Routine, TypeAlias } from "./declaration.js";
-import { type ParsedFile, SyntaxFile } from "./file.js";
+import { ComputedFunction, Contract, ModuleConstant, Routine, TypeAlias } from "./declaration.js";
+import { type ParsedFile, Scope, SyntaxFile } from "./file.js";
 import type { NameId, Node, NodeId } from "./node.js";
 import { patternNames } from "./pattern-names.js";
 import type { Identifier, Production } from "./production.js";
+
+const everyRow: uint32 = 0xffff_ffff;
 
 // The modules of the program in the order of their keys, then the files for all targets in the same order, then the source of
 // the language.
@@ -36,13 +39,6 @@ function placesOf(sources: List<ParsedFile>): PairIndex {
     return move(places);
 }
 
-function nodesOf(sources: List<ParsedFile>): uint32 {
-    if (rowCount(sources) === 0) throw new Error("Missing project roots");
-    let nodes: uint32 = 0;
-    for (let position: uint32 = 0; position < rowCount(sources); position += 1) nodes += rowAt(sources, position).count();
-    return nodes;
-}
-
 export class Syntax implements SourceIndex {
     private files: List<SyntaxFile>;
     private units: Uint32Vector;
@@ -58,6 +54,8 @@ export class Syntax implements SourceIndex {
     private readonly places: PairIndex;
     // The position of the source of the language. Null if the project does not have it.
     private inner: uint32 | null;
+    // The end of the files that the project has. Behind them are the texts of `code`.
+    private settled: uint32;
     // The first definition of each file, and behind them the count of all.
     private firsts: Uint32Vector;
     // What is described and stated about declarations of these files.
@@ -67,62 +65,98 @@ export class Syntax implements SourceIndex {
         this.items = move(items);
         this.files = createList<SyntaxFile>();
         const count = rowCount(sources);
-        const nodes = nodesOf(sources);
+        if (count === 0) throw new Error("Missing project roots");
         let places = placesOf(sources);
         this.modules = places.count();
         this.inner = rowAt(sources, count - 1).unit().key().language() ? count - 1 : null;
+        this.settled = count;
         this.places = move(places);
         for (let left: uint32 = 0; left < count - 1 - left; left += 1) swapRows(sources, left, count - 1 - left);
-        this.units = new Uint32Vector(nodes);
-        this.definitions = new Uint32Vector(nodes);
+        this.units = new Uint32Vector(everyRow);
+        this.definitions = new Uint32Vector(everyRow);
         this.patterns = new PairIndex();
-        this.parents = new Uint32Vector(nodes);
-        this.ends = new Uint32Vector(nodes);
+        this.parents = new Uint32Vector(everyRow);
+        this.ends = new Uint32Vector(everyRow);
         let names: uint32 = 0;
         for (let position: uint32 = 0; position < count; position += 1) {
             const start = this.units.count();
-            appendRow(this.files, new SyntaxFile(popRow(sources), position, start, names));
+            appendRow(this.files, new SyntaxFile(popRow(sources), position, start, names, null));
             const file: borrow<ParsedFile> = rowAt(this.files, position).parsed;
             names += file.rows.words.count();
             for (let index: uint32 = 0; index < file.count(); index += 1) this.units.append(position);
         }
         this.names = names;
-        this.firsts = new Uint32Vector(count + 1);
-        for (let position: uint32 = 0; position < count; position += 1) {
-            this.firsts.append(this.definitions.count());
-            const start = rowAt(this.files, position).start;
-            const file: borrow<ParsedFile> = rowAt(this.files, position).parsed;
-            for (let index: uint32 = 0; index < file.rows.childCount(0); index += 1) {
-                const local = file.rows.offsets.at(index);
-                const data = file.rows.production(local);
-                if (!is<Routine>(data) && !is<Contract>(data) && !is<TypeAlias>(data) && !is<ModuleConstant>(data)) continue;
-                const owner = this.definitions.count();
-                this.definitions.append(start + local);
-                this.parents.append(0);
-                const end = start + local + file.rows.width(local);
-                if (is<Contract>(data)) {
-                    const root = new Id<Node>(start + local);
-                    for (let slot: uint32 = 0; slot < data.members.count; slot += 1) {
-                        const member = this.child(root, data.members.first + slot);
-                        this.ends.append(member.position);
-                        this.definitions.append(member.position);
-                        this.parents.append(owner + 1);
-                    }
-                }
-                this.ends.append(end);
-                if (!is<ModuleConstant>(data)) continue;
-                const found = patternNames(file, local + data.name.offset);
-                for (let name: uint32 = 0; name < found.count(); name += 1) {
-                    const position = start + found.at(name);
-                    this.patterns.insert(position, 0, owner);
-                    this.definitions.append(position);
-                    this.parents.append(0);
-                    this.ends.append(position + file.rows.width(found.at(name)));
-                }
-            }
-        }
+        this.firsts = new Uint32Vector(everyRow);
+        for (let position: uint32 = 0; position < count; position += 1) this.outline(position);
         this.firsts.append(this.definitions.count());
     }
+
+    // The definitions of the last file.
+    private outline(this: mut<Syntax>, position: uint32): void {
+        this.firsts.append(this.definitions.count());
+        const start = rowAt(this.files, position).start;
+        const file: borrow<ParsedFile> = rowAt(this.files, position).parsed;
+        for (let index: uint32 = 0; index < file.rows.childCount(0); index += 1) {
+            const local = file.rows.offsets.at(index);
+            const data = file.rows.production(local);
+            if (!is<Routine>(data) && !is<Contract>(data) && !is<TypeAlias>(data) && !is<ModuleConstant>(data)
+                && !is<ComputedFunction>(data)) continue;
+            const owner = this.definitions.count();
+            this.definitions.append(start + local);
+            this.parents.append(0);
+            const end = start + local + file.rows.width(local);
+            if (is<Contract>(data)) {
+                const root = new Id<Node>(start + local);
+                for (let slot: uint32 = 0; slot < data.members.count; slot += 1) {
+                    const member = this.child(root, data.members.first + slot);
+                    this.ends.append(member.position);
+                    this.definitions.append(member.position);
+                    this.parents.append(owner + 1);
+                }
+            }
+            this.ends.append(end);
+            if (!is<ModuleConstant>(data)) continue;
+            const found = patternNames(file, local + data.name.offset);
+            for (let name: uint32 = 0; name < found.count(); name += 1) {
+                const position = start + found.at(name);
+                this.patterns.insert(position, 0, owner);
+                this.definitions.append(position);
+                this.parents.append(0);
+                this.ends.append(position + file.rows.width(found.at(name)));
+            }
+        }
+    }
+
+    // A text of `code` in the file `home`. Its words have the numbers that they have there, and a new one gets a new number.
+    append(this: mut<Syntax>, parsed: owned<ParsedFile>, home: uint32): void {
+        const position = this.fileCount();
+        const start = this.count();
+        const nodes = parsed.count();
+        let words = new Uint32Vector(everyRow);
+        for (let word: uint32 = 0; word < parsed.rows.words.count(); word += 1) {
+            const known = this.file(home).findName(parsed.rows.words.key(word));
+            words.append(known === null ? this.names : known.position);
+            if (known === null) this.names += 1;
+        }
+        const scope = new Scope(home, move(words));
+        appendRow(this.files, new SyntaxFile(move(parsed), position, start, 0, move(scope)));
+        for (let index: uint32 = 0; index < nodes; index += 1) this.units.append(position);
+        this.firsts.pop();
+        this.outline(position);
+        this.firsts.append(this.definitions.count());
+    }
+
+    // The unit for the next text in a file.
+    nextText(home: uint32, text: SourceText): UnitSource {
+        const id = new Id<ModuleKey>(this.fileCount());
+        return this.file(home).parsed.unit().computed(id, this.fileCount() - this.settled + 1, text);
+    }
+
+    // Whether the node is in a text of `code`.
+    computed(node: NodeId): boolean { return this.unitOf(node) >= this.settled; }
+
+    // The file whose names are visible at the node.
+    homeOf(node: NodeId): uint32 { return this.fileOf(node).home(); }
 
     // The definition with the pattern that has this new name. Null for every other node.
     patternOf(node: NodeId): uint32 | null { return this.patterns.lookup(node.position, 0); }
@@ -130,15 +164,20 @@ export class Syntax implements SourceIndex {
     language(): uint32 | null { return this.inner; }
 
     // The end of the files that are for all targets and not in force.
-    formEnd(): uint32 { return this.inner ?? this.fileCount(); }
+    formEnd(): uint32 { return this.inner ?? this.settled; }
 
-    // The number of a file among the modules of the program. The source of the language is the last module.
-    moduleOf(file: uint32): uint32 { return file < this.modules ? file : this.modules; }
+    // The number of a file among the modules of the program. The source of the language is the last module. A text belongs to
+    // the module with its `code`.
+    moduleOf(file: uint32): uint32 {
+        const home = this.file(file).home();
+        return home < this.modules ? home : this.modules;
+    }
 
     // Takes the source of the language away. It is the last one, so nothing else changes its number.
     withdraw(this: mut<Syntax>): void {
         if (this.inner === null) throw new Error("The project does not have the source of the language");
         this.inner = null;
+        this.settled -= 1;
         const file = popRow(this.files);
         this.units.truncate(file.start);
         this.names = file.nameBase;
@@ -201,7 +240,11 @@ export class Syntax implements SourceIndex {
     }
 
     // Null for a module that nothing reaches.
-    find(key: ModuleKey): uint32 | null { return this.among(key, 0, this.modules) ?? this.among(key, this.modules, this.fileCount()); }
+    find(key: ModuleKey): uint32 | null {
+        const text = key.text();
+        if (text !== null) return this.settled + text - 1;
+        return this.among(key, 0, this.modules) ?? this.among(key, this.modules, this.settled);
+    }
 
     private among(key: ModuleKey, first: uint32, end: uint32): uint32 | null {
         let start = first;
@@ -243,7 +286,7 @@ export class Syntax implements SourceIndex {
     }
 
     nameId(node: NodeId, identifier: Identifier): NameId {
-        return new Id<string>(this.fileOf(node).nameBase + identifier.name.position);
+        return this.fileOf(node).nameOf(identifier.name.position);
     }
 
     spelling(node: NodeId, identifier: Identifier): string {

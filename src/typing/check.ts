@@ -7,9 +7,10 @@ import { routeBreak, routeClosed, routeError, routeReturn } from "../flow/routes
 import { Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { Span } from "../source/span.js";
 import { hasParts } from "../names/destructuring.js";
+import { parameters } from "../names/inputs.js";
 import { bodyOf } from "../names/locals.js";
 import type { Siblings } from "../syntax/children.js";
-import { Constructor, Routine } from "../syntax/declaration.js";
+import { ComputedFunction, Constructor, Routine } from "../syntax/declaration.js";
 import { Arrow } from "../syntax/expression.js";
 import { exitBreak, LoopExit } from "../syntax/leaves.js";
 import type { NodeId } from "../syntax/node.js";
@@ -573,14 +574,16 @@ function declared(context: mut<Context>, reports: mut<Reports>): TypedBody | nul
     const syntax = context.bindings.syntax();
     const definition = context.bindings.definition(context.declaration);
     const data = syntax.production(definition);
-    if (!is<Routine>(data) && !is<Constructor>(data)) throw new Error("Expected a function with a body");
+    if (!is<Routine>(data) && !is<Constructor>(data) && !is<ComputedFunction>(data)) throw new Error("Expected a function with a body");
     const body = bodyOf(syntax, definition);
     if (body === null) throw new Error("Expected a function with a body");
-    const annotation = is<Routine>(data) && data.result !== null ? data.result.of(definition) : context.bindings.nameNode(context.declaration);
+    const result = is<Routine>(data) ? data.result : is<ComputedFunction>(data) ? data.annotation : null;
+    const annotation = result !== null ? result.of(definition) : context.bindings.nameNode(context.declaration);
     let inputs = new TypedRows();
     const output = bindInputs(context, data, inputs);
     let checker = new Checker(annotation, move(inputs), output, reports.findingCount());
-    const written = is<Routine>(data) ? data.parameters.inputs : data.parameters;
+    const written = parameters(syntax, definition);
+    if (written === null) throw new Error("Missing inputs");
     const root = checker.whole(context, definition, written, body, reports);
     return completed(context, move(checker), body, root, reports);
 }

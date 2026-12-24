@@ -80,12 +80,12 @@ export class Members {
     private groups: PairIndex;
     private families: List<Family>;
 
-    constructor(count: uint32) {
+    constructor() {
         this.constructors = new PairIndex();
         this.instances = new PairIndex();
         this.statics = new PairIndex();
         this.fields = new PairIndex();
-        this.counts = new Uint32Vector(count);
+        this.counts = new Uint32Vector(0xffff_ffff);
         this.slots = new PairIndex();
         this.groups = new PairIndex();
         this.families = createList<Family>();
@@ -177,7 +177,7 @@ export class Declarations {
 
     constructor(syntax: Syntax) {
         this.rows = new Arena<Declaration>();
-        this.members = new Members(syntax.definitionCount());
+        this.members = new Members();
         this.heads = new Heads(syntax);
     }
 
@@ -202,6 +202,17 @@ export class Declarations {
             if (!is<Contract>(data) || data.role.same(contractInterface)) return null;
         }
         return this.heads.declare(syntax, key, id);
+    }
+
+    // The definitions of a text of `code`. No name leads there.
+    append(this: mut<Declarations>, syntax: Syntax): void {
+        this.heads.extend(syntax.nameCount());
+        for (let position = this.rows.count(); position < syntax.definitionCount(); position += 1) {
+            const definition = syntax.definition(position);
+            const row = new Declaration(definition, definitionName(syntax, definition), null, syntax.definitionEnd(position));
+            const id = this.rows.add(row);
+            this.members.declare(syntax, id, row, this.heads.families);
+        }
     }
 
     // Takes the declarations of the source of the language away. No key of an index can lead there afterwards.

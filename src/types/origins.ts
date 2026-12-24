@@ -2,6 +2,7 @@ import type { OriginShape, ResultAccess } from "../platform/vocabulary.js";
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import type { DeclarationId } from "../names/declaration.js";
+import type { NodeId } from "../syntax/node.js";
 import { IdList } from "../base/id-list.js";
 import { move, Error, invalidRange, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
@@ -263,6 +264,9 @@ export class OriginLayouts {
     private paths: List<List<LoanPath>>;
     private prefixes: PairIndex;
     private targets: PairIndex;
+    // The names of a text of `code` that stand for closed types, with the paths of these types.
+    private closings: PairIndex;
+    private closed: List<List<LoanPath>>;
 
     constructor() {
         this.components = new PairIndex();
@@ -273,7 +277,19 @@ export class OriginLayouts {
         this.paths = createList<List<LoanPath>>();
         this.prefixes = new PairIndex();
         this.targets = new PairIndex();
+        this.closings = new PairIndex();
+        this.closed = createList<List<LoanPath>>();
     }
+
+    // The paths of the closed type that a name, or its application, stands for.
+    close(this: mut<OriginLayouts>, node: NodeId, paths: owned<List<LoanPath>>): void {
+        if (this.closings.insert(node.position, 0, rowCount(this.closed)) !== null) throw new Error("Repeated closed type");
+        appendRow(this.closed, move(paths));
+    }
+
+    closing(node: NodeId): uint32 | null { return this.closings.lookup(node.position, 0); }
+    closedCount(index: uint32): uint32 { return rowCount(rowAt(this.closed, index)); }
+    closedPath(index: owned<uint32>, position: owned<uint32>): borrow<LoanPath> { return rowAt(rowAt(this.closed, index), position); }
 
     empty(owner: DeclarationId): boolean { return this.contents.none(owner); }
 
