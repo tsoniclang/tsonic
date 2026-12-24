@@ -1,0 +1,101 @@
+{
+  "rules": [
+    {
+      "rule": "A value of comptime can become the value of an interface",
+      "cases": [
+        {
+          "name": "a-list-that-is-read",
+          "source": [
+            "function total(x: Indexed<int32>): uint32 { return x.count(); }",
+            "export function run(): uint32 { return total(comptime([1, 2])); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 2 }]
+        },
+        {
+          "name": "texts-that-are-read",
+          "source": [
+            "function total(x: Indexed<string>): uint32 { return x.count(); }",
+            "export function run(): uint32 { return total(comptime([\"b\"])); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "an-object-that-is-read",
+          "source": [
+            "interface Sized { size(): int32; }",
+            "class Box implements Sized { n: int32; constructor(n: int32) { this.n = n; } size(): int32 { return this.n; } }",
+            "function read(x: Sized): int32 { return x.size(); }",
+            "export function run(): int32 { return read(comptime(new Box(3))); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 3 }]
+        },
+        {
+          "name": "an-object-that-is-owned",
+          "source": [
+            "interface Sized { size(): int32; }",
+            "class Box implements Sized { n: int32; constructor(n: int32) { this.n = n; } size(): int32 { return this.n; } }",
+            "function take(x: owned<Sized>): int32 { return x.size(); }",
+            "export function run(): int32 { return take(comptime(new Box(3))) + take(comptime(new Box(4))); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 7 }]
+        },
+        {
+          "name": "a-result",
+          "source": [
+            "interface Sized { size(): int32; }",
+            "class Box implements Sized { n: int32; constructor(n: int32) { this.n = n; } size(): int32 { return this.n; } }",
+            "function made(): Sized { return comptime(new Box(3)); }",
+            "export function run(): int32 { const x = made(); return x.size(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 3 }]
+        },
+        {
+          "name": "a-local",
+          "source": [
+            "interface Sized { size(): int32; }",
+            "class Box implements Sized { n: int32; constructor(n: int32) { this.n = n; } size(): int32 { return this.n; } }",
+            "export function run(): int32 { const x: Sized = comptime(new Box(3)); return x.size(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 3 }]
+        },
+        {
+          "name": "in-a-union",
+          "source": [
+            "interface Sized { size(): int32; }",
+            "class Box implements Sized { n: int32; constructor(n: int32) { this.n = n; } size(): int32 { return this.n; } }",
+            "function read(x: Sized | null): int32 { return x === null ? 0 : x.size(); }",
+            "export function run(): int32 { return read(comptime(new Box(3))); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 3 }]
+        },
+        {
+          "name": "in-a-generic-function",
+          "source": [
+            "interface Sized { size(): int32; }",
+            "class Box implements Sized { n: int32; constructor(n: int32) { this.n = n; } size(): int32 { return this.n; } }",
+            "function read(x: Sized): int32 { return x.size(); }",
+            "function size<N extends comptime<int32>>(): int32 { return read(comptime(new Box(N))); }",
+            "export function run(): int32 { return size<3>() + size<4>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 7 }]
+        }
+      ]
+    }
+  ]
+}
