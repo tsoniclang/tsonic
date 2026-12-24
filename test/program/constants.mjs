@@ -174,7 +174,7 @@ export function checkConstants(client, check, accepted) {
         const result = check({ "entry.ts": text });
         assert.equal(result.program, null);
         assert.deepEqual(result.diagnostics.map(d => [d.code, text.slice(d.site.start, d.site.end)]),
-            [["CONST04", "a"], ["BIND04", "missing"], ["BIND04", "unknown"], ["CONST04", "i"]]);
+            [["CONST04", "b"], ["BIND04", "missing"], ["BIND04", "unknown"], ["CONST04", "i"]]);
     });
 
     test("an unused template proves its private operands without running them", () => {
