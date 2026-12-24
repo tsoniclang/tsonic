@@ -2,17 +2,18 @@
 
 [Design index](README.md) · [Modules and targets](13-modules.md) · [External declarations](../BOUNDARIES.md) · [Ownership](../OWNERSHIP.md)
 
-State: built for JavaScript, with the types of npm packages. [Section 11](#11-what-is-built-and-what-a-target-needs) says what is not built.
+State: built for JavaScript, with the types of Node. [Section 11](#11-what-is-built-and-what-a-target-needs) says what is not built.
 
-A program uses a library of a platform that has no Tsonic source. The target reads the library and tells the checker everything that the checker needs. This part says what that is, for .NET, Rust, Mojo and npm, in one form. It is about what the checker has to know. For building and connecting, the [second condition](../HLD.md#second-condition-the-tools-of-the-platform-build) of the design holds.
+A program uses a library of a platform that has no Tsonic source. The target reads the library and tells the checker everything that the checker needs. This part says what that is, for .NET, Rust, Mojo and JavaScript, in one form. It is about what the checker has to know. For building and connecting, the [second condition](../HLD.md#second-condition-the-tools-of-the-platform-build) of the design holds.
 
 ## 1. Principles
 
 1. **Complete.** What a target has to tell follows from the checker and not from the platforms: every question that a stage asks about a declaration has a place in the answer (section 3). A new rule of the language that asks a new question adds a row there first.
 2. **Proved or left out.** Some questions have a careful value that only forbids more. For the others silence is not an answer: the platform or the author has to state it, or the declaration is left out with a reason (section 4).
 3. **No knowledge about single libraries.** A target decides by general rules of its platform. It has no list of library names with better facts.
-4. **One contract, one checker.** Text, facts and careful values become one closed contract for each operation. All stages read this contract. Conformance, overloads and instances use the mechanisms that exist for code of the program.
-5. **A description is a claim, like every external declaration.** The checker proves the program against it. It cannot prove that a library does what its types say.
+4. **The forms are made for the library of the platform.** What it needs has a form in section 7. A package that needs another one is reached through a native file, and no form is added for it.
+5. **One contract, one checker.** Text, facts and careful values become one closed contract for each operation. All stages read this contract. Conformance, overloads and instances use the mechanisms that exist for code of the program.
+6. **A description is a claim, like every external declaration.** The checker proves the program against it. It cannot prove that a library does what its types say.
 
 ## 2. The interface
 
@@ -188,7 +189,7 @@ The same holds for `T` of a library type: its argument has to be one of these, a
 
 Checked with a small library in each language and the platform's own tool: `System.Reflection`, `rustdoc` with JSON, `mojo doc` with JSON.
 
-| Question | .NET | Rust | Mojo | npm (`.d.ts`) |
+| Question | .NET | Rust | Mojo | JavaScript (`.d.ts`) |
 | --- | --- | --- | --- | --- |
 | types, generics, bounds | yes | yes | yes, partly as text | yes, also types that Tsonic does not have |
 | exact numbers | yes | yes | yes | no, `number` is `float64` |
@@ -259,7 +260,7 @@ Checked with a small library in each language and the platform's own tool: `Syst
 | type that has only fields, such as the options of a call | a class of the category `value` with these fields. The constructor takes the required ones. A field that can be left out is `T \| null`, and `null` means that it is not passed. If a field decides about the result, such as `withFileTypes: true`, each value of it is a class of its own, and the field is fixed there and cannot be written. |
 | value that a module exports and that can change, such as `process.exitCode` | a method that reads and one that writes the real place in the library |
 | constant without a known value, such as `os.EOL` | a method that reads it |
-| export without a name, such as the default export of an npm package | an export with the name of its declaration, or if it has none, with a name that the target makes from that of the module |
+| export without a name, such as the default export of a module of JavaScript | an export with the name of its declaration, or if it has none, with a name that the target makes from that of the module |
 | `any`, `unknown`, `object` | `Unknown` |
 | text | `string`. The link says how it is converted. A loan never points into a converted text. |
 
@@ -304,11 +305,12 @@ The facts are shortened to what is special.
     export declare function each<T extends Copyable, N extends comptime<int64>>(items: List<T>, count: mut<int64>, last: owned<T>): void;
     facts     fails no; count writes contents; items and count escape no
 
-**npm.** `markdown-it`:
+**JavaScript.** `statSync` of `"fs"`:
 
-    export declare class MarkdownIt implements ImplicitlyCopyable {
-        constructor();
-        render(text: string): string;
+    export declare function statSync(path: string): Stats;
+    export declare class Stats implements ImplicitlyCopyable {
+        private constructor();
+        size(): float64;
     }
     facts     category handle
 
@@ -542,7 +544,7 @@ Everything whose first need is JavaScript is built. The other rows are not, and 
 
 ## 12. Loading, errors, and measurements
 
-1. **Loading an npm package.** Most packages do nothing that can be noticed, and none of them says so. So what a library of the platform does while it is loaded is outside the promises of the language. In return: it is loaded before `main`, in the order of the platform; it cannot reach the program at that time, because the program has given it nothing; an error while loading ends the program before `main`; an import of types alone, and a description, load nothing; which libraries are loaded follows from the imports and not from what the output leaves out. For native files and shared libraries the strict rule stays, also for what they import.
+1. **Loading a library of the platform**, also a package that a native file imports. Most of them do nothing that can be noticed, and none says so. So what a library of the platform does while it is loaded is outside the promises of the language. In return: it is loaded before `main`, in the order of the platform; it cannot reach the program at that time, because the program has given it nothing; an error while loading ends the program before `main`; an import of types alone, and a description, load nothing; which libraries are loaded follows from the imports and not from what the output leaves out. For native files and shared libraries the strict rule stays, also for what they import.
 2. **A closed type for unknown values**, for `any` and `object`: `Unknown`, in [part 15](15-iteration-and-async.md), section 6.
 3. An error of a library becomes an `Error` with a text. A program cannot ask which kind it was.
 4. Not designed: inference of type parameters for associated types.
@@ -558,56 +560,10 @@ Size of an answer for .NET, for a program that uses files, `HttpClient` and `Sys
 
 Finding them took less than 0.1 s. The time of the check itself is not measured.
 
-Functions and methods in the types of ten npm packages whose inputs and result have a form:
+**Measured for JavaScript**, on 2026-12-24, with the types of the 57 modules of Node. Each exported function and class was built in a program once, with the smallest number of inputs:
 
-| Package | Share | Package | Share |
-| --- | --- | --- | --- |
-| semver | 100% | uuid | 62% |
-| date-fns | 98% | pino | 50% |
-| markdown-it | 89% | yaml | 33% |
-| commander | 86% | zod | 28% |
-| chokidar | 72% | express | 13% |
-
-Together 5794 of 9835. This is an upper bound: the survey looks at the types of inputs and results, but not into the fields of an object that is passed. The reasons for the others are, in this order: `any` or `unknown`, function types with overloads, intersections, computed types, objects with any keys. Libraries whose interface is made of computed types, such as zod, cannot be used directly. A native file with a small interface can use them.
-
-**Measured through the command for JavaScript**, on 2026-12-24, with 353 versions of packages that are installed under the workspace. Nothing was installed and no code of a package was run. A program was built that imports the package and calls one function whose inputs are texts, numbers or truth values:
-
-| Outcome | Versions |
-| --- | --- |
-| no types, or nothing that can be imported by the name of the package | 328 |
-| only types of Node | 3 |
-| no function: `fdir` exports a class, `typescript` 7.0.2 a version | 2 |
-| works | 11 |
-| refused with a reason | 9 |
-| internal error | 0 |
-
-Most of the 328 are parts of `npm`, which are installed without types. Of the 9, 4 have only types. The reasons of the others are a type of a package that is not installed (2), a function with several signatures as a result (2), and an input whose type is not supported yet (1).
-
-The same with every exported function and class, once each with the smallest number of inputs:
-
-| | Works | Refused with a reason | Needs an object, a function or a list |
-| --- | --- | --- | --- |
-| 22 versions of packages | 242 | 122, of them 97 because the package has only types | 1164 |
-| 57 modules of Node | 494 | 34 | 314 |
-
-"Works" means that it was built and that the link names an export. For the packages that was read in their files. For 55 functions of `dayjs` and `typescript` the files do not show it to a reader. Of the 494 for Node, 7 are in the types and not in the installed Node, for example `StatsFs` of `node:fs`.
-
-A third run imported all names of these modules and named every member of their types. All 78 descriptions were accepted.
-
-**The same with 63 well-known packages**, on 2026-12-24. They were chosen for variety: servers, user interfaces, texts, dates, validation, HTTP, command lines, files, databases, streams, logging. Each was installed with its types in an empty project, and one ordinary use, close to the first example of its documentation, was built. No code of a package was run, so "builds" says nothing about the behaviour.
-
-| Outcome | Packages |
-| --- | --- |
-| builds | 45 |
-| refused because of a limit of this design | 18 |
-| refused although the rules can express it | 0, after the reader was corrected for 12 |
-| internal error | 0 |
-
-| Limit | Packages that it hits | Which |
+| Works | Refused with a reason | Needs an object, a function or a list |
 | --- | --- | --- |
-| a class with type parameters, for types that the caller would choose | 4 | fastify, koa, axios, rxjs |
-| an object that can be called and also has members | 8 | express, unified, remark, axios, yargs, chalk, p-limit, cheerio |
-| plain data with a list, a function or other plain data in a field, as an input | 6 | react, react-dom, preact, hono, inquirer, esbuild |
-| a text with a pattern, such as `${number} days` | 1 | ms |
+| 494 | 34 | 314 |
 
-axios is hit twice. Six of the 45 use a class that is described for the types that the package names: undici, yup, papaparse, better-sqlite3, eventemitter3, socket.io. Before that, 39 built.
+"Works" means that it was built and that the link names an export. Of the 494, 7 are in the types and not in the installed Node, for example `StatsFs` of `fs`.

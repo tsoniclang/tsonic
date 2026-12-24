@@ -1,27 +1,6 @@
-# Packages from npm
+# Libraries and packages
 
-A program for JavaScript can import packages from npm and the modules of Node. The compiler reads the types of a package, its `.d.ts` files. It never reads or runs the code of the package.
-
-```sh
-npm install dayjs
-```
-
-```ts sketch
-import { dayjs } from "dayjs";
-import type { Dayjs } from "dayjs";
-
-export function label(day: Dayjs): string {
-    return day.format("DD.MM.YYYY");
-}
-
-export function example(): string {
-    return label(dayjs("2026-12-24"));
-}
-```
-
-The package has to stand in the `package.json` of your own package, which `npm install` does. If a package has no types itself, install those from `@types` too, such as `@types/semver` for `semver`. The types of many packages need `@types/node` as well.
-
-A program that imports such a package can only be built for JavaScript.
+A program gets everything outside the language from libraries: files, the screen, the network. There are libraries in Tsonic, the modules of the platform, and packages from npm, which a program reaches through a native file.
 
 ## Modules of Node
 
@@ -32,8 +11,6 @@ npm install @tsonic/node-js
 ```
 
 Without it, an import of `node:fs` is `LINK07`, and the message names the library.
-
-Without the prefix, `"fs"` and `"path"` are the modules of Node itself, on JavaScript only. They need the types of Node, `npm install --save-dev @types/node`. A few modules of Node have only a name with the prefix, such as `node:sqlite`. If the library does not have such a module, a [native file](external.md) can import it.
 
 `console`, `Math` and `Date` are in the library `@tsonic/globals-js`. Its module is called `js:globals`.
 
@@ -51,107 +28,42 @@ export function main(): void {
 
 With `"ambient": ["js:globals"]` in `tsonic.json`, these names [need no import](modules.md#names-from-a-library-in-every-file).
 
-## The default export
+## The platform itself
 
-There is no `import a from`. What a package exports as its default gets a name, and is imported like every other export: `import { dayjs } from "dayjs"`.
+Without the prefix, `"fs"`, `"path"` and the others are the modules of Node itself. A program that imports them can only be built for JavaScript. The compiler reads their types, which come from a package of their own:
 
-1. It has the name of its declaration in the types of the package. For `export default function greet()` that is `greet`.
-2. If the declaration has no name, or another export has this name already, it is the last part of the name in the import, with `_` for each character that a name cannot have: `cool_words` for `@scope/cool-words`.
+```sh
+npm install --save-dev @types/node
+```
 
-## What the types become
+```ts sketch
+import { statSync } from "fs";
+import { EOL } from "os";
 
-| In the package | In Tsonic |
+export function report(path: string): string {
+    return `${path}: ${statSync(path).size()}${EOL()}`;
+}
+```
+
+| In the types of Node | In Tsonic |
 | --- | --- |
 | `number`, `string`, `boolean` | `float64`, `string`, `boolean` |
 | `T \| undefined`, `T \| null` | `T \| null` |
 | `T[]` | a [slice](slices.md) as an input, a list as a result |
 | `Uint8Array`, `Buffer` | `Slice<uint8>` as an input, `uint8[]` as a result |
-| `Promise<T>`, `T \| Promise<T>` as a result | [`Task<T>`](async.md) |
-| `any`, `unknown` | [`Unknown`](external.md#values-without-a-known-type) |
-| an object with options | a class with these fields |
+| `Promise<T>` as a result | [`Task<T>`](async.md) |
+| `any`, `unknown` | [`Unknown`](external.md#values-without-a-known-type). `Unknown.from` makes one from a text, a truth value, a number or `null`. |
+| an object with options | a class with these fields. Those that are not set are not passed. |
 | an exception | an [error](failure.md) that can be caught |
 
-A type without a name in the package is called after its place, such as `readFileSync_options` for the input `options` of `readFileSync`.
+- An exported value and a field of an object are read with a call, as `EOL()` and `size()` above. It gives the value at this moment, because the platform can change it.
+- A type without a name is called after its place, such as `readFileSync_options` for the input `options` of `readFileSync`.
+- What has no form in Tsonic is left out. Using it is `LINK10` with the reason. A native file can call it.
+- A few modules of Node have only a name with the prefix, such as `node:sqlite`. If the library does not have such a module, a native file can import it.
 
-### Values and fields
+## A wrapper for a package
 
-An exported value and a field of an object of the package are read with a call. It gives the value at this moment, because the package can change it.
-
-```ts sketch
-import { fetch } from "node-fetch";
-import { EOL } from "os";
-
-export async function status(url: owned<string>): Task<string> {
-    const response = await fetch(url);
-    return `${response.status()}${EOL()}`;
-}
-```
-
-### Options
-
-Options are an object of a class of the package. Its fields are set as usual. Those that are not set are not passed.
-
-```ts sketch
-import { format, Options } from "prettier";
-
-export async function tidy(source: owned<string>): Task<string> {
-    let options = new Options();
-    options.parser = "babel";
-    options.semi = false;
-    return await format(source, options);
-}
-```
-
-### Classes with type parameters
-
-The name of such a class means the class with its default types, and `Unknown` where a parameter has no default: `new EventEmitter()` with `eventemitter3`. If the package itself writes the class with other types, that choice is a class of its own, named after them: `Box<string>` is `Box_string`, and a program can import this name.
-
-### Results that come later
-
-A function whose result is a value or a promise for it gives a `Task`: `const html = await parse(text);` with `parse` from `marked`.
-
-Some packages return a promise that has methods of its own. Such an object keeps its methods, and `asBase()` gives the task:
-
-```ts sketch
-import { got } from "got";
-
-export async function page(url: owned<string>): Task<string> {
-    return await got(url).text().asBase();
-}
-```
-
-### Values of any kind
-
-Where a package takes `any` or `unknown`, `Unknown.from` makes the argument from a text, a truth value, a number or `null`: `stringify(Unknown.from("x"))` with `stringify` from `yaml`.
-
-## What cannot be used directly
-
-These things cannot be used directly:
-
-| In the package | For example in |
-| --- | --- |
-| Classes and functions whose types the program would have to choose. `new Box<string>()` is `SIG03`. | fastify, koa, axios, rxjs |
-| Objects that can be called and also have members | chalk, yargs |
-| Options with a list, a function or other options in a field | react, esbuild |
-| A text with a pattern, such as `` `${number} days` `` | ms |
-
-In most cases the finding is `LINK10` with the reason:
-
-```ts sketch
-import { e } from "express";
-```
-
-```text
-src/main.ts:1:10 LINK10 "e" The library has this, but it cannot be used from Tsonic, or this call could mean a form of it that cannot be used. the result is a function with several signatures
-```
-
-If an object can be called and also has members, the call can work and the members are missing. `chalk().blue("Hello")` is `FIELD04`.
-
-The rest of the package can be used. For what is missing, write a native file.
-
-## A native file for a package
-
-A [native file](external.md) is a module in JavaScript that belongs to a module of the program. It calls the package and gives the program only the functions that it needs. This example does it for express.
+The compiler does nothing for packages from npm. A [native file](external.md) is a module in JavaScript that belongs to a module of the program. For a package from npm, it is a small wrapper: it calls the package and gives the program only the functions that it needs. This example does it for express.
 
 ```sh
 npm install express

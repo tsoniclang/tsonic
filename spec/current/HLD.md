@@ -283,7 +283,7 @@ The folders have the order tree, runtime, printer, layout, selection, emit, proj
 
 It makes no ownership decision. Release, copy, move and borrow come from the program; layout decides only how they look.
 
-**Libraries.** Beside `src`, a backend has the folder `libraries`. It finds an installed library of its platform and describes it for the checker. It imports nothing from `src`, and `src` nothing from it. For JavaScript it reads the types of npm packages with the compiler of TypeScript, and does not run the package. A target contains no library. Ours, such as `node:` and `js:`, are installed like every other one, also for JavaScript ([libraries](lld/16-our-libraries.md)). The design is in `docs/design/libraries.md` in tsonic-js.
+**Libraries.** Beside `src`, a backend has the folder `libraries`. It finds an installed library of its platform and describes it for the checker. It imports nothing from `src`, and `src` nothing from it. For JavaScript it reads `.d.ts` files with the compiler of TypeScript, and runs no library. A target contains no library. Ours, such as `node:` and `js:`, are installed like every other one, also for JavaScript ([libraries](lld/16-our-libraries.md)). The design is in `docs/design/libraries.md` in tsonic-js.
 
 **What only a target knows:** which forms a name can have on its platform, where a library is, what a library says about itself, how a value looks and how a call is written. **What no target decides:** whether a program is correct, what a relative import means, which installed package a name belongs to.
 

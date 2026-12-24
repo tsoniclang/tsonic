@@ -18,7 +18,7 @@ The [high-level design](../HLD.md) says what the compiler consists of. These fil
 | 11 | what a caller of the compiler uses: project, result | [11-interface.md](11-interface.md) | built for JavaScript |
 | 12 | programs with their expected outcome, for every compiler | [12-cases.md](12-cases.md) | built |
 | 13 | modules, files of a target, libraries, building | [13-modules.md](13-modules.md) | built for JavaScript |
-| 14 | what a target tells the checker about a library | [14-descriptions.md](14-descriptions.md) | built for JavaScript, with the types of npm packages |
+| 14 | what a target tells the checker about a library | [14-descriptions.md](14-descriptions.md) | built for JavaScript, with the types of Node |
 | 15 | loops over values, async methods and generators, the text of an error, unknown values | [15-iteration-and-async.md](15-iteration-and-async.md) | built for JavaScript |
 | 16 | our libraries, ambient modules | [16-our-libraries.md](16-our-libraries.md) | built for JavaScript |
 | 17 | arrays, lists and slices | [17-arrays.md](17-arrays.md) | built for JavaScript |
