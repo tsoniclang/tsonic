@@ -235,7 +235,7 @@ The second form is for functions that a program calls when it runs, the third on
 4. It makes no closure, no loan, no capture, no move and no release, and the function around keeps every right that it had.
 5. `typing/quotations` turns the typed expression into rows. Here everything outside of section 3 becomes AST04. A private field is refused by the field that was resolved, also inside of its own class. A test has made a type narrower at a use: the node there has the narrower type, and no node of its own shows the step.
 6. The types of the parameters follow section 4.
-7. In an instance the types of the rows are closed, by the same way as those of every other row. `instances/part` collects them, and the test that compares the collected and the translated types covers them.
+7. In an instance the types of the rows are closed. `program/applications` does that when it projects the call into the instance.
 8. A function with an `ast` parameter cannot be a value, implement a member of an interface, or be a member of one (AST05). The same holds for a constructor, an arrow, a function type and an operation without a body.
 9. Such a function is always a template, also without a type parameter, because each place of a call gives it another body. It is no entry of a library.
 
@@ -269,8 +269,8 @@ So overloads, type arguments, templates and instances treat a call of them like 
 - **Nodes.** `evaluate/call` gives a call of `ast` to `evaluate/describe`. It builds the objects from the layout of the classes of the source of the language, by the names of the classes and the fields. The nodes are made again for each call, and each time they count in the account of the evaluation: the fields of the node, the elements of its lists and the length of its texts.
 - A `TypeReference` holds the number of the type in a private field. No text, no order and no result can come from it.
 - No body that a backend gets has such a call, because of section 7, and the check of a finished program says so.
-- **Quotations.** `types/quotations` has a row for each arrow of an `ast` parameter: its node, which is its place, the types of its parameters, and its terms. A term stands behind those that it reads, so nothing that goes through them needs recursion. The rows of a call belong to the body of the caller, and `DirectCall.quotes` says which they are. They are no arguments of the call. The program has the same rows with closed types, for the instances of the functions with such a parameter.
-- `Quoted { type, quotation: QuotationId }` reads an `ast` parameter. In a template the number is its position among the `ast` parameters of the function, and in an instance a row of the program. `evaluate/describe` makes its objects in the same way, all of the arrow at once.
+- **Quotations.** `types/quotations` has a row for each arrow of an `ast` parameter: its node, which is its place, the types of its parameters, and its terms. A term stands behind those that it reads, so nothing that goes through them needs recursion. The rows of a call belong to the body of the caller, and `DirectCall.quotes` says which they are. They are no arguments of the call. The rows with closed types stand in one table for the whole compilation ([part 23](23-code.md#6-the-place-of-an-ast-argument)), for the instances of the functions with such a parameter.
+- `Quoted { type, quotation: QuotationId }` reads an `ast` parameter. In a template the number is its position among the `ast` parameters of the function, and in an instance a row of that table. `evaluate/describe` makes its objects in the same way, all of the arrow at once.
 
 ## 12. Findings
 
