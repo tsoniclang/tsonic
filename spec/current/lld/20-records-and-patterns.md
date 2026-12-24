@@ -66,7 +66,7 @@ Every form is valid syntax of TypeScript. A **shape** `{ name: string }` has two
     }
 
 - A case is `is<T>`, `has<{…}>` or `null` (`undefined` is the same). There are no cases for numbers, texts or truth values. `is` and `has` in this place always mean the names of the language.
-- The operand is what `is` can narrow: a variable or a field. For another expression the message proposes a `const`.
+- The operand is what `is` can narrow: a variable, a field, or an element with a known index. For another expression the message proposes a `const`.
 - The first case that fits is taken. Inside, `x` has only the members that are left for this case. Several cases in a row without statements have one body and the members of all of them. `case is<A>: ;` has a body, an empty one. The last case of a `switch` needs a body.
 - Every member has a case, or `default` stands at the end. A member without a case is an error that names it. A case that takes none of the members that are left, and a `default` for which none is left, are errors that name the case before it which took them. A `has` that takes all members that are left is right here.
 - With a type parameter as a member, `default` is needed unless the cases provably take it. A case that is empty only in one instance is no error. A parameter with [numeric types as its bound](../GENERICS.md#bounds-of-numeric-types) is covered if the cases take all of them. `default` is then an error, and so is a second case for the same type or one for a type that is not in the bound. An `x` of type `T` keeps this type in each case.
