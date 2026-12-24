@@ -18,7 +18,7 @@ import {
     percentAssign, shiftLeftAssign, shiftRightAssign, shiftRightUnsignedAssign, slashAssign,
 } from "../syntax/operation-roles.js";
 import { Identifier } from "../syntax/production.js";
-import { Assignment, Branch, ForLoop, Local, WhileLoop } from "../syntax/statement.js";
+import { Assignment, Branch, DoLoop, ForLoop, Local, WhileLoop } from "../syntax/statement.js";
 import type { Syntax } from "../syntax/tree.js";
 import { kindBoolean } from "../types/domains.js";
 import type { TypeId } from "../types/type-rows.js";
@@ -29,6 +29,7 @@ function testOf(syntax: Syntax, node: NodeId): NodeId | null {
     const data = syntax.production(node);
     if (is<Branch>(data)) return data.test.of(node);
     if (is<WhileLoop>(data)) return data.test.of(node);
+    if (is<DoLoop>(data)) return data.test.of(node);
     if (is<ForLoop>(data)) return data.test === null ? null : data.test.of(node);
     if (is<Conditional>(data)) return data.test.of(node);
     if (is<Assignment>(data)) return data.operator.same(andAssign) || data.operator.same(orAssign) ? data.target.of(node) : null;

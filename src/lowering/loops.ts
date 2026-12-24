@@ -2,7 +2,7 @@ import { Block } from "../core/block.js";
 import { BreakExit, Choose, ContinueExit, Leave, Scope } from "../core/control.js";
 import type { LoopId } from "../core/marks.js";
 import { Origin, roleCondition, roleWritten } from "../core/origin.js";
-import { Error, type mut } from "../platform/core.js";
+import { Error, type mut, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import type { TypedRows } from "../typing/body.js";
 import type { ExpressionId } from "../typing/expressions.js";
@@ -10,7 +10,7 @@ import { predicate } from "./conditions.js";
 import { expression } from "./expressions.js";
 import type { Frame } from "./frame.js";
 
-// The written test runs at the start of each body, also after the step of a continue.
+// The written test runs at the start of each body, also after the step of a continue. That of a `do` runs in the step.
 export function guard(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, loop: LoopId): void {
     const origin = new Origin(rows.expressions.at(id).node, roleCondition);
     const scope = frame.builder.scope();
@@ -28,8 +28,8 @@ export function guard(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, loop
     frame.emit(origin, new Scope(scope, block));
 }
 
-export function jump(frame: mut<Frame>, node: NodeId, breaking: boolean): void {
-    const loop = frame.loop();
+export function jump(frame: mut<Frame>, node: NodeId, breaking: boolean, passed: uint32): void {
+    const loop = frame.loopBehind(passed);
     if (loop === null) throw new Error("Jump outside checked loop");
     const origin = new Origin(node, roleWritten);
     if (breaking) frame.emit(origin, new Leave(new BreakExit(loop)));

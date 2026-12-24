@@ -296,14 +296,21 @@ class Walk<Q extends Question> {
         }
     }
 
+    // How many open loops lie between here and this one.
+    private passes(loop: LoopId): uint32 {
+        const last = rowCount(this.rounds) - 1;
+        for (let i: uint32 = 0; i <= last; i += 1) {
+            const round: borrow<Round> = rowAt(this.rounds, last - i);
+            if (round.mark.same(loop)) return i;
+        }
+        throw new Error("The loop is not open");
+    }
+
     private leave(this: mut<Walk<Q>>, id: OperationId, exit: Exit): void {
         const loop = is<BreakExit>(exit) ? exit.loop : is<ContinueExit>(exit) ? exit.loop : null;
-        if (loop !== null) {
-            const round: borrow<Round> = rowAt(this.rounds, rowCount(this.rounds) - 1);
-            if (!round.mark.same(loop)) throw new Error("A loop is left from another one");
-        }
+        const passed: uint32 = loop === null ? 0 : this.passes(loop);
         this.holds(id);
-        this.go(is<BreakExit>(exit) ? routeBreak : is<ContinueExit>(exit) ? routeContinue
+        this.go(is<BreakExit>(exit) ? routeBreak.past(passed) : is<ContinueExit>(exit) ? routeContinue.past(passed)
             : is<ReturnExit>(exit) ? routeReturn : routeError);
         this.routes.active = false;
     }

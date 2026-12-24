@@ -4,7 +4,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import { type Route, routeBreak, routeContinue, routeError } from "../flow/routes.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
-import { exitBreak, type LoopExit } from "../syntax/leaves.js";
+import type { LoopExit } from "../syntax/leaves.js";
 import type { Context } from "./context.js";
 import { Union } from "./narrowing.js";
 import { Break, Continue } from "./statements.js";
@@ -32,14 +32,15 @@ export function closeScope(context: mut<Context>, site: Span, reports: mut<Repor
 }
 
 export function jump(context: mut<Context>, exit: LoopExit, site: Span, reports: mut<Reports>): Break | Continue {
-    const breaking = exit.same(exitBreak);
-    if (context.exits.looping()) leave(context, breaking ? routeBreak : routeContinue, site, reports);
+    const breaking = exit.breaking;
+    const route = breaking ? routeBreak : routeContinue;
+    if (context.exits.looping()) leave(context, route.past(exit.loops), site, reports);
     else {
         reports.report(Finding.plain(issueLOOP01, site, null));
         context.exits.active = false;
     }
-    if (breaking) return new Break();
-    return new Continue();
+    if (breaking) return new Break(exit.loops);
+    return new Continue(exit.loops);
 }
 
 export function step(context: mut<Context>, site: Span, reports: mut<Reports>): void {

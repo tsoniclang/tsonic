@@ -125,6 +125,34 @@ export function example(): uint32 {
 }
 ```
 
+A constant that is used as a static argument has one more limit. The compiler works out its value by itself, without the tests around it, because it needs the value before it checks the body. Here it does not know that `side` is a number, so `area` has no value for `width<area>`:
+
+```ts fails KIND03
+function width<N extends comptime<uint32>>(): uint32 { return N; }
+function square(n: uint32): uint32 { return n * n; }
+
+// ---
+export function example(): uint32 {
+    const side: uint32 | null = 3;
+    if (side === null) return 0;
+    const area: uint32 = comptime(square(side));
+    return width<area>();
+}
+```
+
+With the test in the request it has one:
+
+```ts run example() = 9
+function width<N extends comptime<uint32>>(): uint32 { return N; }
+function square(n: uint32): uint32 { return n * n; }
+
+export function example(): uint32 {
+    const side: uint32 | null = 3;
+    const area: uint32 = comptime(side === null ? 0 : square(side));
+    return width<area>();
+}
+```
+
 An arrow function does not capture what only a request in it reads. The compiler has already run the request.
 
 ## Knowing and running

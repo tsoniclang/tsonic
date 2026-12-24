@@ -125,6 +125,7 @@ See [functions](functions.md), [overloads](overloads.md) and [numbers](numbers.m
 | `LOOP01` | This jump has no enclosing loop in the current function. |
 | `LOOP02` | Loop-dependent choices do not converge on a consistent operation. |
 | `LOOP03` | Only an array, a list, a map, a set, a text, a sequence or a value with exactly one `Indexed<T>` can stand after `of`. After `for await` it is an `AsyncSequence`. |
+| `LOOP04` | This label names no loop, or a second one. |
 | `RECORD01` | The fields of a literal are not those of the expected record. The finding names the field that is missing or too much. |
 | `RECORD02` | No member of the expected union fits the literal, or more than one does. If several fit, give a value its type, as in `{ n: int32(1) }`. |
 | `PATTERN01` | The value has no such parts. Test a union first, use names for a record or a class and positions for an array or a list, and write as many names as there are values. |
@@ -138,7 +139,7 @@ See [functions](functions.md), [overloads](overloads.md) and [numbers](numbers.m
 | `ASSIGN01` | The place of a `??=` is never `null`, so the value would never be used. |
 | `SWITCH01` | A member of the union has no case. Add one for it, or `default`. |
 | `SWITCH02` | Nothing can reach this case, because the cases before it take everything that it asks for, or the value never has this type. |
-| `SWITCH03` | `break` does not end a case. Each case ends by itself. |
+| `SWITCH03` | A case ends by itself, so leave `break` out. To end a loop around the `switch`, give the loop a label and name it: `break rows;`. |
 | `SWITCH04` | A `switch` needs a variable or a field. Store the value in a `const` first. |
 | `TEXT01` | `.code` needs a text with exactly one character that is known here, as in `"a".code`. |
 | `MAP01` | A key is a string, a boolean or an integer. |

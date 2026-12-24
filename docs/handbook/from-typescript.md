@@ -295,7 +295,7 @@ These parts of TypeScript do not exist in Tsonic.
 | Getters and setters | Methods |
 | `T extends A \| B` with any types | [Numeric types only](generics.md#numbers-of-several-types), and `T` is one of them, never the union |
 | Conditional and mapped types | Generics, overloads and `comptime` |
-| `for...in`, `do`, `switch` over numbers and texts | `for`, `for...of`, `while` and `if` |
+| `for...in`, `switch` over numbers and texts | `for`, `for...of`, `while` and `if` |
 | Default exports, dynamic `import()` | Named exports |
 
 [Everything Tsonic leaves out](restrictions.md) has the complete list.

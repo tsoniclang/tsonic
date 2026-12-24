@@ -14,10 +14,10 @@ import type { Siblings } from "../syntax/children.js";
 import { ComputedFunction, Constructor, Routine } from "../syntax/declaration.js";
 import { settles } from "../syntax/assignment.js";
 import { Arrow } from "../syntax/expression.js";
-import { exitBreak, LoopExit } from "../syntax/leaves.js";
+import { LoopExit } from "../syntax/leaves.js";
 import type { NodeId } from "../syntax/node.js";
 import { evaluateForUpdate, evaluateRelay, evaluateStatement, evaluateThrow, evaluateYield } from "../syntax/operation-roles.js";
-import { Assignment, Block, Branch as If, Clause, Evaluation as Evaluate, Finalizer, ForEach, ForLoop, Handler as Written,
+import { Assignment, Block, Branch as If, Clause, DoLoop, Evaluation as Evaluate, Finalizer, ForEach, ForLoop, Handler as Written,
     Local as Binding, Protected, Return as Returning, Switch, Uninitialized, WhileLoop } from "../syntax/statement.js";
 import { kindVoid } from "../types/domains.js";
 import { ownedPassing, PassingMode, type TypeId } from "../types/type-rows.js";
@@ -160,6 +160,17 @@ class Checker {
         }
     }
 
+    // The test of a loop. The answer no leaves it.
+    private ends(this: mut<Checker>, context: mut<Context>, node: NodeId, guard: NodeId, reports: mut<Reports>): ExpressionId | null {
+        const site = context.bindings.syntax().span(node);
+        const test = this.test(context, guard, reports);
+        if (test === null) return null;
+        const choice = context.flow.split(this.rows, test, context.headers.editTypes(), site, reports);
+        if (choice.enter(context.flow.facts, false) && context.exits.active) go(context, routeBreak, site, reports);
+        context.exits.active = choice.enter(context.flow.facts, true) && context.exits.active;
+        return test;
+    }
+
     private rounds(this: mut<Checker>, context: mut<Context>, node: NodeId, data: ForLoop,
         before: StatementId | Visited | null, reports: mut<Reports>): Loop | Iteration | null {
         const site = context.bindings.syntax().span(node);
@@ -173,20 +184,15 @@ class Checker {
             context.choices.restart();
             context.exits.openLoop(mark);
             const guard = data.test;
-            const test = guard === null ? null : this.test(context, guard.of(node), reports);
-            if (test !== null) {
-                const choice = context.flow.split(this.rows, test, context.headers.editTypes(), site, reports);
-                if (choice.enter(context.flow.facts, false) && context.exits.active) {
-                    go(context, routeBreak, site, reports);
-                }
-                context.exits.active = choice.enter(context.flow.facts, true) && context.exits.active;
-            }
+            const late = is<DoLoop>(context.bindings.syntax().production(node));
+            const first = guard === null || late ? null : this.ends(context, node, guard.of(node), reports);
             const item = is<Visited>(before) ? this.next(context, before, site, reports) : null;
             const pattern = is<Visited>(before) ? before.pattern(context) : null;
             const whole = item === null || !is<Visited>(before) ? null : new Whole(item, this.rows.expressions.at(before.source).node);
             const body = pattern === null || whole === null ? this.statement(context, data.body.of(node), reports)
                 : this.inside(context, pattern, whole, data.body.of(node), reports);
             step(context, site, reports);
+            const test = guard === null || !late ? first : this.ends(context, node, guard.of(node), reports);
             const update = data.update;
             const last = update === null ? null : this.statement(context, update.of(node), reports);
             if (context.exits.active && context.flow.collect(header, context.headers.editTypes(), site, reports)) {
@@ -199,7 +205,7 @@ class Checker {
             if (!reports.commitFlow(findings)) return null;
             context.exits.closeLoop(context.flow.facts, false);
             if (body === null || (guard !== null && test === null) || (update !== null && last === null)) return null;
-            if (!is<Visited>(before)) return new Loop(before, test, body, last);
+            if (!is<Visited>(before)) return new Loop(before, test, body, last, late);
             return item === null ? null : new Iteration(before.source, item, before.bound, body, before.holds);
         }
         return null;
@@ -437,6 +443,7 @@ class Checker {
             const phases = new ForLoop(null, data.test, null, data.body);
             return this.loop(context, node, phases, reports);
         }
+        if (is<DoLoop>(data)) return this.loop(context, node, new ForLoop(null, data.test, null, data.body), reports);
         if (is<ForLoop | ForEach>(data)) {
             context.exits.openScope();
             const loop = is<ForLoop>(data) ? this.loop(context, node, data, reports) : this.visit(context, node, data, reports);
@@ -447,7 +454,7 @@ class Checker {
         if (is<LoopExit>(data)) {
             const site = syntax.span(node);
             // It could be meant for a loop around the `switch`.
-            if (this.inCase && data.same(exitBreak)) {
+            if (this.inCase && data.breaking && !data.named) {
                 reports.report(Finding.plain(issueSWITCH03, site, null));
                 context.exits.active = false;
                 return null;

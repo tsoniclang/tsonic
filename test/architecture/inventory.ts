@@ -71,7 +71,7 @@ export const portable = [
     "syntax/children.ts", "syntax/computed.ts", "syntax/declaration-data.ts", "syntax/declaration-roles.ts", "syntax/declaration.ts",
     "syntax/declarations.ts", "syntax/destructuring.ts", "syntax/escapes.ts", "syntax/events.ts", "syntax/expression-data.ts",
     "syntax/expression.ts", "syntax/expressions.ts", "syntax/file-tree.ts",
-    "syntax/file.ts", "syntax/grammar.ts", "syntax/leaves.ts", "syntax/left-out.ts", "syntax/lookahead.ts", "syntax/members.ts", "syntax/modifier.ts",
+    "syntax/file.ts", "syntax/grammar.ts", "syntax/labels.ts", "syntax/leaves.ts", "syntax/left-out.ts", "syntax/lookahead.ts", "syntax/members.ts", "syntax/modifier.ts",
     "syntax/modules.ts", "syntax/node.ts", "syntax/numbers.ts", "syntax/operands.ts",
     "syntax/operation-roles.ts", "syntax/operators.ts", "syntax/parts.ts", "syntax/pattern-names.ts", "syntax/pattern.ts", "syntax/precedence.ts", "syntax/production.ts",
     "syntax/punctuation.ts", "syntax/records.ts", "syntax/scan.ts", "syntax/skim.ts", "syntax/statement-data.ts", "syntax/statement.ts",

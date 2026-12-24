@@ -21,7 +21,6 @@ function ofWord(scanner: Scanner): string | null {
     if (scanner.wordIs("var")) return "Write const, or let for a place that changes.";
     if (scanner.wordIs("namespace") || scanner.wordIs("module")) return "There are no namespaces. Each file is a module, and import * as name gives all its names.";
     if (scanner.wordIs("abstract") || scanner.wordIs("extends")) return noInheritance;
-    if (scanner.wordIs("do")) return "There is no do. Use while.";
     if (scanner.wordIs("with")) return "There is no with.";
     if (scanner.wordIs("delete")) return "There is no delete. A class has exactly the fields that it declares. Use a Map.";
     if (scanner.wordIs("typeof")) return askType;
@@ -88,7 +87,6 @@ function ofEnd(scanner: Scanner, production: Production): string | null {
     if (kind.same(tokenBang)) return noClaim;
     if (assigns(kind)) return noValue;
     if (kind.same(tokenComma)) return "Declare each name on its own.";
-    if (kind.same(tokenColon)) return "There are no labels. Put the loops into a function and leave it with return.";
     if (production === "TypeAlias" && scanner.wordIs("extends")) return "There are no conditional types. Use overloads or a type function.";
     return ofOperator(scanner);
 }

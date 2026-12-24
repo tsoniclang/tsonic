@@ -32,6 +32,16 @@ export class WhileLoop implements ImplicitlyCopyable {
     }
 }
 
+export class DoLoop implements ImplicitlyCopyable {
+    readonly body: Child;
+    readonly test: Child;
+
+    constructor(body: Child, test: Child) {
+        this.body = body;
+        this.test = test;
+    }
+}
+
 export class ForLoop implements ImplicitlyCopyable {
     readonly initializer: Child | null;
     readonly test: Child | null;
@@ -180,5 +190,5 @@ export class Switch implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Block | Branch | WhileLoop | ForLoop | ForEach | Protected | Handler | Finalizer
+export type Statement = Block | Branch | WhileLoop | DoLoop | ForLoop | ForEach | Protected | Handler | Finalizer
     | Return | Evaluation | Assignment | Local | Uninitialized | CaseTest | Clause | Switch;

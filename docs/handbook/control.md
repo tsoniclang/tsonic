@@ -41,7 +41,34 @@ export function example(limit: int32): int32 {
 }
 ```
 
-`break` leaves the loop and `continue` goes on with the next round. Both belong to the innermost loop; there are no labels.
+`do` runs the body first and asks after it. The names of the body are not visible in the test.
+
+```ts run digits(0) = 1
+export function digits(value: uint32): int32 {
+    let left = value;
+    let count = 0;
+    do {
+        left /= 10;
+        count += 1;
+    } while (left !== 0);
+    return count;
+}
+```
+
+`break` leaves the loop and `continue` goes on with the next round, in a `do` with its test. Both belong to the innermost loop, or to the loop with the label that they name.
+
+```ts run firstRow() = 2
+export function firstRow(): int32 {
+    const table: int32[][] = [[1, 0], [0, 3], [4, 5]];
+    let row = -1;
+    rows: for (const cells of table) {
+        row += 1;
+        for (const cell of cells) if (cell === 0) continue rows;
+        break;
+    }
+    return row;
+}
+```
 
 ## for...of
 
@@ -84,7 +111,7 @@ export function example(): int32 {
 
 A loop with an index can change the list, and can contain an `await`.
 
-`i++` and `++i` are short for `i += 1`, and `--` for `-= 1`. They stand alone or in the head of a `for`, and have no value. There is no `do` and no `for...in`.
+`i++` and `++i` are short for `i += 1`, and `--` for `-= 1`. They stand alone or in the head of a `for`, and have no value. There is no `for...in`.
 
 ## Loops and the compiler
 

@@ -1,0 +1,47 @@
+{
+  "rules": [
+    {
+      "rule": "a jump goes to the loop with the label",
+      "cases": [
+        {"name":"continue-and-break","library":true,"source":"export function run(): int32 { let n: int32 = 0; rows: for (let i: int32 = 0; i < 4; i += 1) { for (let j: int32 = 0; j < 4; j += 1) { if (j === 2) continue rows; if (i === 3) break rows; n += 10 * i + j; } } return n; }","accepted":["run"],"calls":[{"call":"run","gives":63}]},
+        {"name":"two-loops-further","library":true,"source":"export function run(): int32 { let n: int32 = 0; a: while (true) { do { while (true) { n += 1; if (n > 5) break a; continue a; } } while (true); } return n; }","accepted":["run"],"calls":[{"call":"run","gives":6}]},
+        {"name":"middle-of-three","library":true,"source":"export function run(): int32 { let n: int32 = 0; for (let i: int32 = 0; i < 2; i += 1) { b: for (let j: int32 = 0; j < 3; j += 1) { while (true) { n += 1; if (j === 1) break b; continue b; } } } return n; }","accepted":["run"],"calls":[{"call":"run","gives":4}]},
+        {"name":"own-loop","library":true,"source":"export function run(): int32 { let n: int32 = 0; a: while (true) { n += 1; if (n < 3) continue a; break a; } return n; }","accepted":["run"],"calls":[{"call":"run","gives":3}]},
+        {"name":"to-the-test-of-a-do","library":true,"source":"export function run(): int32 { let n: int32 = 0; a: do { n += 1; while (true) { continue a; } } while (n < 3); return n; }","accepted":["run"],"calls":[{"call":"run","gives":3}]},
+        {"name":"out-of-a-switch","library":true,"source":["class A { constructor() {} } class B { constructor() {} }","export function run(): int32 { let n: int32 = 0; const u: A | B = new B(); a: for (;;) { n += 1; switch (u) { case is<A>: continue a; case is<B>: break a; } } return n; }"],"accepted":["run"],"calls":[{"call":"run","gives":1}]},
+        {"name":"same-name-as-a-variable","library":true,"source":"export function run(): int32 { let rows: int32 = 0; rows: while (true) { rows += 1; break rows; } return rows; }","accepted":["run"],"calls":[{"call":"run","gives":1}]},
+        {"name":"one-behind-the-other","library":true,"source":"export function run(): int32 { let n: int32 = 0; a: while (true) { n += 1; break a; } a: while (true) { n += 1; break a; } return n; }","accepted":["run"],"calls":[{"call":"run","gives":2}]},
+        {"name":"without-a-use","library":true,"source":"export function run(): int32 { a: while (true) { return 1; } }","accepted":["run"],"calls":[{"call":"run","gives":1}]},
+        {"name":"in-an-arrow","library":true,"source":"export function run(): int32 { a: while (true) { const f = (): int32 => { let n: int32 = 0; a: while (true) { while (true) { n += 1; break a; } } return n; }; return f(); } }","accepted":["run"],"calls":[{"call":"run","gives":1}]}
+      ]
+    },
+    {
+      "rule": "everything on the way is released and closed",
+      "cases": [
+        {"name":"sequence","library":true,"source":["class D { log: Shared<Atomic<int32>>; k: int32; constructor(log: owned<Shared<Atomic<int32>>>, k: int32) { this.log = move(log); this.k = k; } @drop close(this: mut<D>): void { this.log.value.store(this.log.value.load() * 10 + this.k); } }","function* rows(log: owned<Shared<Atomic<int32>>>): Sequence<int32> { const d = new D(copy(log), 7); yield 1; yield 2; yield 3; }","export function run(): int32 { const log = new Shared<Atomic<int32>>(new Atomic<int32>(0)); let n: int32 = 0; a: for (let i: int32 = 0; i < 2; i += 1) { for (const r of rows(copy(log))) { n += r; if (r === 2) continue a; } } return log.value.load() * 100 + n; }"],"accepted":["run"],"calls":[{"call":"run","gives":7706}]},
+        {"name":"locals","library":true,"source":["class D { log: Shared<Atomic<int32>>; k: int32; constructor(log: owned<Shared<Atomic<int32>>>, k: int32) { this.log = move(log); this.k = k; } @drop close(this: mut<D>): void { this.log.value.store(this.log.value.load() * 10 + this.k); } }","export function run(): int32 { const log = new Shared<Atomic<int32>>(new Atomic<int32>(0)); a: for (let i: int32 = 1; i < 3; i += 1) { const d = new D(copy(log), i); while (true) { const e = new D(copy(log), 5); if (i === 1) continue a; break a; } } return log.value.load(); }"],"accepted":["run"],"calls":[{"call":"run","gives":5152}]},
+        {"name":"finally","library":true,"source":"export function run(): int32 { let n: int32 = 0; a: while (true) { while (true) { try { n += 1; if (n < 3) continue a; break a; } finally { n += 10; } } } return n; }","accepted":["run"],"calls":[{"call":"run","gives":22}]},
+        {"name":"finally-with-both-jumps","library":true,"source":"export function run(): int32 { let n: int32 = 0; let m: int32 = 0; a: while (n < 4) { while (true) { n += 1; try { if (n === 1) continue; if (n === 2) continue a; break a; } finally { m = m * 10 + n; } } } return m; }","accepted":["run"],"calls":[{"call":"run","gives":123}]}
+      ]
+    },
+    {
+      "rule": "facts of a jump arrive at its loop",
+      "cases": [
+        {"name":"null-again","library":true,"source":"export function run(): int32 { let x: int32 | null = 1; a: while (true) { while (true) { x = null; break a; } } return x; }","refused":[{"code":"BODY02","at":"x","start":119,"end":120,"related":[{"at":"int32","start":23,"end":28}]}]},
+        {"name":"known-behind-it","library":true,"source":"export function run(): int32 { let x: int32 | null = null; a: while (true) { while (true) { x = 2; break a; } } return x; }","accepted":["run"],"calls":[{"call":"run","gives":2}]},
+        {"name":"moved-before-the-next-round","library":true,"source":["class B { n: int32; constructor(n: int32) { this.n = n; } }","function take(b: owned<B>): void {}","export function run(): int32 { const b = new B(1); a: for (let i: int32 = 0; i < 2; i += 1) { while (true) { take(move(b)); continue a; } } return 1; }"],"refused":[{"code":"LOCAL01","at":"b","start":215,"end":216,"related":[{"at":"b","start":133,"end":134}]}]}
+      ]
+    },
+    {
+      "rule": "a label names a loop around it",
+      "cases": [
+        {"name":"before-a-block","library":true,"source":"export function run(): int32 { a: { return 1; } }","refused":[{"code":"LOOP04","at":"a","start":31,"end":32,"reason":"A label stands before while, do or for."}]},
+        {"name":"before-if","library":true,"source":"export function run(): int32 { a: if (true) return 1; return 2; }","refused":[{"code":"LOOP04","at":"a","start":31,"end":32,"reason":"A label stands before while, do or for."}]},
+        {"name":"unknown","library":true,"source":"export function run(): int32 { while (true) { break b; } return 1; }","refused":[{"code":"LOOP04","at":"b","start":52,"end":53,"reason":"No loop around this place has this label."}]},
+        {"name":"loop-has-ended","library":true,"source":"export function run(): int32 { a: while (true) { break a; } while (true) { continue a; } return 1; }","refused":[{"code":"LOOP04","at":"a","start":84,"end":85,"reason":"No loop around this place has this label."}]},
+        {"name":"around-an-arrow","library":true,"source":"export function run(): int32 { a: while (true) { const f = (): void => { break a; }; f(); } return 1; }","refused":[{"code":"LOOP04","at":"a","start":79,"end":80,"reason":"No loop around this place has this label."}]},
+        {"name":"twice","library":true,"source":"export function run(): int32 { a: while (true) { a: while (true) { break a; } } return 1; }","refused":[{"code":"LOOP04","at":"a","start":49,"end":50,"related":[{"at":"a","start":31,"end":32}],"reason":"A loop around this one has this label already."}]}
+      ]
+    }
+  ]
+}
