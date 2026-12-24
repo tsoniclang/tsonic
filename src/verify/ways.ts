@@ -6,6 +6,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import { is, move, type mut, type uint32 } from "../platform/core.js";
 import { conditionsOf } from "./conditions.js";
 import type { Course } from "./course.js";
+import { Fallible } from "./fallible.js";
 import { Forward } from "./forward.js";
 import { Ownership } from "./ownership.js";
 import type { State } from "./state.js";
@@ -19,7 +20,8 @@ export function waysOf(course: Course, reports: mut<Reports>): Ways | null {
     const conditions = conditionsOf(course, reports);
     if (conditions === null) return null;
     const suppliers = new Suppliers(course.body);
-    let rule = new Ownership(course, suppliers, conditions);
+    let fallible = new Fallible(course, suppliers);
+    let rule = new Ownership(course, fallible, conditions);
     let walk = new Forward<Subject, State>(course.body, conditions);
     rule.begin(walk.facts);
     if (!walk.run(course, rule, reports)) return null;

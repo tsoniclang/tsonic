@@ -3,7 +3,7 @@
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { issueAST02, issueAST06 } from "../diagnostics/codes.js";
-import { Unavailable } from "../diagnostics/detail.js";
+import { type Code, Unavailable } from "../diagnostics/detail.js";
 import { chargeSpecialization } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -21,6 +21,7 @@ import { ClassFlags, Construction, DescribedClass, DescribedField, DescribedInpu
 import { type Kind, kindArray, kindCallable, kindInterface, kindList, kindMap, kindNominal, kindRecord, kindSlice, kindUnion,
     kindVoid, kindNever } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
+import { expandOrigins } from "../types/origin-projection.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import type { Headers } from "./completed.js";
 import { settledText } from "./declared-text.js";
@@ -127,13 +128,16 @@ export class TypeSearch {
         return finishText(text);
     }
 
-    // False, because the search ends.
     private refuse(headers: Headers, visit: uint32, reason: string, reports: mut<Reports>): boolean {
-        const type = rowAt(this.visits, visit).type;
-        const text = settledText(this.bindings, headers, type);
-        const detail = new Unavailable(issueAST02.diagnostic, text, joined(reason, this.way(visit)));
+        return this.refuseWith(issueAST02, headers, visit, reason, reports);
+    }
+
+    // False, because the search ends.
+    private refuseWith(code: Code<Unavailable>, headers: Headers, visit: uint32, reason: string, reports: mut<Reports>): boolean {
+        const text = settledText(this.bindings, headers, rowAt(this.visits, visit).type);
+        const detail = new Unavailable(code.diagnostic, text, joined(reason, this.way(visit)));
         const written = this.asked.written;
-        reports.report(written === null ? Finding.unavailable(issueAST02, this.asked.site, text, detail.reason)
+        reports.report(written === null ? Finding.unavailable(code, this.asked.site, text, detail.reason)
             : Finding.explained(detail, this.asked.site, written, createList<Span>()));
         return false;
     }
@@ -153,7 +157,7 @@ export class TypeSearch {
             next = row.from;
         }
         const limit = "It leads to more types than the project can have instances.";
-        if (last === null) return this.refuse(headers, visit, limit, reports);
+        if (last === null) return this.refuseWith(issueAST06, headers, visit, limit, reports);
         const syntax = this.bindings.syntax();
         let trail = createList<Span>();
         if (this.asked.written !== null) appendRow(trail, this.asked.written);
@@ -169,40 +173,11 @@ export class TypeSearch {
     }
 
     // Whether a value of the type can hold a loan, also in a private field. Null if the work is refused.
-    private holdsLoan(headers: mut<Headers>, root: TypeId, reports: mut<Reports>): boolean | null {
-        let known = new PairIndex();
-        let pending = new IdList<TypeRow>();
-        pending.append(root);
-        while (pending.count() !== 0) {
-            const type = pending.pop();
-            if (known.insert(type.position, 0, 0) !== null) continue;
-            const kind = headers.types().kind(type);
-            if (kind.same(kindCallable) || kind.same(kindInterface) || kind.same(kindSlice)) return true;
-            const union = kind.same(kindUnion);
-            if (!union && !kind.same(kindNominal) && !kind.same(kindRecord) && !kind.library()) continue;
-            const count = union ? headers.types().alternativeCount(type) : headers.types().argumentCount(type);
-            if (!reports.admitWork(chargeSpecialization, count + 1, this.asked.site)) return null;
-            const owner = kind.same(kindNominal) ? headers.types().nominalOwner(type) : null;
-            if (owner !== null) {
-                if (this.bindings.hasReferenceDecorator(owner)) continue;
-                if (headers.types().layouts.contents.loan(owner) !== null) return true;
-                if (headers.types().layouts.contents.applied(owner)) {
-                    const fields = this.bindings.fieldCount(owner);
-                    if (!reports.admitWork(chargeSpecialization, fields, this.asked.site)) return null;
-                    for (let slot: uint32 = 0; slot < fields; slot += 1) {
-                        const inside = headers.resolveComponent(type, this.bindings.fieldAt(owner, slot), this.asked.site, reports);
-                        if (inside === null) return null;
-                        pending.append(inside);
-                    }
-                    continue;
-                }
-            }
-            for (let position: uint32 = 0; position < count; position += 1) {
-                if (owner !== null && !headers.types().layouts.contents.parameter(owner, position)) continue;
-                pending.append(union ? headers.types().alternative(type, position) : headers.types().argument(type, position));
-            }
-        }
-        return false;
+    private holdsLoan(headers: Headers, type: TypeId, reports: mut<Reports>): boolean | null {
+        const paths = expandOrigins(headers.types(), type, true, reports, this.asked.site);
+        if (paths !== null) return rowCount(paths) !== 0;
+        if (reports.stopped()) return null;
+        throw new Error("Missing loan paths of a closed type");
     }
 
     // A public constructor whose inputs are public fields by name and type.
