@@ -39,6 +39,8 @@ The samples are complete programs. Those with a result are compiled and run, and
 
 - [Running code in the compiler](comptime.md)
 - [Values as type parameters](static.md)
+- [Reading types and expressions in the compiler](ast.md)
+- [Functions from a text](code.md)
 - [Fixed arrays and checked indexes](arrays.md)
 - [Lists](lists.md)
 - [Parts of arrays and lists](slices.md)

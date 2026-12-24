@@ -63,7 +63,7 @@ A **slot** is storage of one body.
 
 | `Slot` field | Meaning |
 | --- | --- |
-| role | `InputSlot(position)`, `LocalSlot`, `TemporarySlot`, `LoopSlot`, `CaptureSlot(position)` or `ResultSlot`. A `LoopSlot` is what a [loop over values](15-iteration-and-async.md#how-the-frontend-does-it) keeps from round to round: its source, the number of its elements and its index. A loan in it is certain until its scope ends. The error of a handler is a local, or a temporary if it has no name. The `Protect` names it. |
+| role | `InputSlot(position)`, `CaptureSlot(position)`, or one of the constants `localSlot`, `constantSlot`, `temporarySlot`, `loopSlot` and `resultSlot`. A `constantSlot` is a `const`: a name that gets its value once, where it is declared. An instance can know its value, and never that of a `localSlot`. Where a name is lent, moved or left out because nothing uses it, both are the same. A `loopSlot` is what a [loop over values](15-iteration-and-async.md#how-the-frontend-does-it) keeps from round to round: its source, the number of its elements and its index. A loan in it is certain until its scope ends. The error of a handler is a local, or a temporary if it has no name. The `Protect` names it. |
 | type | type of the value, or of the referent if the slot holds a loan |
 | content | the passing mode of part 1: owned, or a loan for reading or for changing |
 | name | `SlotName { text, origin }`: the written name and its declaration. The text is null for an input that a pattern takes apart: the source gives it no name, and a target uses one of its own. The name itself is null for a slot that has no name in the source. |
@@ -161,19 +161,19 @@ Not in core: a load of a constant, because a constant is an operand; `while`, `f
 | --- | --- |
 | `InstanceId` | a selected function, method, constructor or operator in the target table of the body |
 | `SlotTarget` | position in the interface of the first input |
-| `ValueTarget` | a function value, as `Taken`, and `known`: the instance, the closure or the external operation that it is, in a template also the place of a `code`, or null. Lowering reads the place before it evaluates the inputs, because they could change it. |
-| `ExternalTarget` | the external operation |
+| `ValueTarget` | a function value, as `Taken`, and `known`: the instance, the closure or the external operation that it is, in a template and in a body that the compiler runs also the place of a `code`, or null. Lowering reads the place before it evaluates the inputs, because they could change it. |
+| `ExternalId` | the external operation |
 | `BuiltInTarget` | one of the constants below, with the type it works on |
 | `RequirementTarget` | Head of the selected bound, receiver type, requirement declaration, method arguments and projected signature. This target exists only inside a proof. |
-| `EvaluationTarget` | a compile-time request that depends on open types. With the mark `made` it is a `code`, whose value is a function ([part 23](23-code.md)) |
+| `EvaluationTarget` | a compile-time request whose answer is not known in this body. Without the mark `made` it depends on open types, and only a template has it. With the mark it is a `code`, whose value is a function ([part 23](23-code.md)); a body that the compiler runs can have it too. |
 
 Built in, one constant each in `types/operations`: create `Shared`, `Atomic`, `Mutex` and `Error`; `error text`; `weaken`, `upgrade`, `load`, `store`, `lock`; for [lists](17-arrays.md#7-the-frontend) `count`, `add`, `pop`, `remove`, `clear`, `reserve` and `resize`; for lists, arrays and slices `part` and `part to change`; for lists and slices of texts `join`; for [maps and sets](18-text-and-maps.md#7-what-a-backend-does-for-maps-and-sets) the operations in the table there; for [texts and positions](18-text-and-maps.md#5-how-the-frontend-does-it) the members in the tables there, and `units`, `code at` and `width` for a loop over characters. The type of `parse` is the number that it gives. Releasing a guard or an owner is not a call but part of a release.
 
 The [template table](05-generics.md#5-from-a-template-to-an-instance) can hold a selected declaration applied to symbolic arguments. An instance substitutes those arguments and maps the id to the closed program table. An id in a published body always denotes a closed instance.
 
-`RequirementTarget` and `EvaluationTarget` form the union `OpenTarget`. They occur only in templates; `instances` replaces them. They are the only operations that a closed body of the program cannot contain. A body that runs while the compiler runs keeps the place of a `code`. Open types, holes and constants without a value do not occur in it either.
+`RequirementTarget` and `EvaluationTarget` form the union `OpenTarget`. No body of the program contains them; `instances` replaces them. A body that the compiler runs keeps the place of a `code`, as an `EvaluationTarget` with the mark `made`, also if nothing in it is generic. If the evaluation reaches it, that is CODE03. Open types, holes and constants without a value do not occur in it either.
 
-A function that is used as a value is a constant: `CallableValue` of an instance or an external operation.
+A function that is used as a value is a constant: `CallableConstant` of an instance or an external operation.
 
 **Example.** `combine(first, await second())` with `first` read and the second input owned:
 

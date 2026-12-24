@@ -247,7 +247,7 @@ class Counter<Unit> {
     constructor(count: int32) { this.count = count; }
 }
 
-function counter<Unit, Item>(items: Slice<Item>): Counter<Unit> { return new Counter<Unit>(int32(items.length)); }
+function counter<Unit, Item>(items: Slice<Item>): Counter<Unit> { return new Counter<Unit>(int32(items.count)); }
 
 class Page {}
 
