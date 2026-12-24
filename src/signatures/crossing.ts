@@ -3,7 +3,7 @@ import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
-import { is, type uint32 } from "../platform/core.js";
+import { type ImplicitlyCopyable, is, type uint32 } from "../platform/core.js";
 import { subjectType, Takes } from "../source/facts.js";
 import { kindCallable, kindNever, kindNominal, kindStaticValue, kindUnion, kindVoid } from "../types/domains.js";
 import { children } from "../types/substitution.js";
@@ -14,6 +14,19 @@ import { FieldHeader } from "./publication.js";
 
 const reasonPlain = "a library can only be given numbers, truth values, texts, handles, functions, and values made of these";
 const reasonFinish = "a library cannot be given a value that somebody has to finish";
+
+// The type that a type parameter of a library gets.
+export class Given implements ImplicitlyCopyable {
+    readonly owner: DeclarationId;
+    readonly slot: uint32;
+    readonly type: TypeId;
+
+    constructor(owner: DeclarationId, slot: uint32, type: TypeId) {
+        this.owner = owner;
+        this.slot = slot;
+        this.type = type;
+    }
+}
 
 // What is stated about a type parameter of the declaration, or null.
 function taken(bindings: Bindings, owner: DeclarationId, slot: uint32): Takes | null {
@@ -52,12 +65,12 @@ function owes(bindings: Bindings, headers: Headers, first: TypeId): boolean {
 }
 
 // Why the library cannot be given this type here, or null. The author of a file answers for it, unless something is stated.
-export function refusedType(bindings: Bindings, headers: Headers, owner: DeclarationId, slot: uint32, type: TypeId,
-    described: boolean): string | null {
+export function refusedType(bindings: Bindings, headers: Headers, given: Given, described: boolean): string | null {
+    const type = given.type;
     const types = headers.types();
     const kind = types.kind(type);
     if (types.open(type) || kind.same(kindVoid) || kind.same(kindNever) || kind.same(kindStaticValue)) return null;
-    const stated = taken(bindings, owner, slot);
+    const stated = taken(bindings, given.owner, given.slot);
     if (stated === null && !described) return null;
     if (stated !== null && stated.any) return owes(bindings, headers, type) ? reasonFinish : null;
     if (kind.same(kindCallable)) return null;
@@ -76,7 +89,7 @@ function refusedInside(bindings: Bindings, headers: Headers, type: TypeId, descr
     }
     if (!types.kind(type).same(kindNominal)) return null;
     for (let slot: uint32 = 0; slot < types.argumentCount(type); slot += 1) {
-        const reason = refusedType(bindings, headers, types.nominalOwner(type), slot, types.argument(type, slot), described);
+        const reason = refusedType(bindings, headers, new Given(types.nominalOwner(type), slot, types.argument(type, slot)), described);
         if (reason !== null) return reason;
     }
     return null;

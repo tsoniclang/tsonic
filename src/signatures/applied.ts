@@ -11,7 +11,7 @@ import type { Environment } from "../types/environments.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
 import { refusedInput, refusedRest, Value } from "./callbacks.js";
 import type { Headers } from "./completed.js";
-import { refusedType } from "./crossing.js";
+import { Given, refusedType } from "./crossing.js";
 import { Place } from "./publication.js";
 import { Supply } from "./supply.js";
 
@@ -53,7 +53,7 @@ export class AppliedOperation implements ImplicitlyCopyable {
 function refusal(bindings: Bindings, headers: Headers, described: boolean, scope: Environment | null): string | null {
     if (scope === null) return null;
     for (let slot: uint32 = 0; slot < scope.count; slot += 1) {
-        const reason = refusedType(bindings, headers, scope.owner, slot, headers.types().argument(scope.actuals, slot), described);
+        const reason = refusedType(bindings, headers, new Given(scope.owner, slot, headers.types().argument(scope.actuals, slot)), described);
         if (reason !== null) return reason;
     }
     return null;
