@@ -439,7 +439,7 @@ Some causes appear only after a refusal has been corrected:
 - Being intact is enough for typing, but not for running. A module initializer that is left cannot run through a function with a finding in its body, although the header of the function can still be used.
 - Functions that a remaining initializer needs are still followed. The pass over the functions with explicit requests starts only if the headers, the initializers and the functions that they reach have no finding. In this pass a refused function does not stop the others.
 - If a function of this pass is refused, the last group of constants and requests does not run. What fails only in that group, also in a test, is not found before the correction.
-- If a project has a [`code`](23-code.md) and is refused before the last group, the module constants that are left still run. In a project without one the same refusal can come in the last group, and then they do not run. So a text can bring a second cause to light earlier. It never changes whether a project is accepted.
+- If a project has a [`code`](23-code.md) and is refused before the last group, the module constants that are left still run. In a project without one the same refusal can come in the last group, and then they do not run. So a text can bring a second cause to light earlier. A missing `main` is looked for after the rounds, so it is found only after the correction if there is a text. A text never changes whether a project is accepted.
 - If nobody asked for the value of a test or of a static argument, a body that is checked after a refusal reports nothing about that.
 
 A refused project has at least one finding, or a limit. That an answer is missing because its request failed is not a second finding.
