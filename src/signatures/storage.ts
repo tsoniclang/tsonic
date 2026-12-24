@@ -128,6 +128,8 @@ export class Storage {
     private schemas: List<Schema>;
     private visited: PairIndex;
     private substitutions: Substitutions;
+    // What a trial found. A type is checked once, so its findings stay until they are reported.
+    private kept: List<Finding>;
     // All fields have a type. From then on a body can bring new instances.
     complete: boolean;
 
@@ -137,6 +139,7 @@ export class Storage {
         this.schemas = createList<Schema>();
         this.visited = new PairIndex();
         this.substitutions = new Substitutions(null);
+        this.kept = createList<Finding>();
     }
 
     private project(this: mut<Storage>, bindings: Bindings, types: mut<Types>, annotations: Annotations,
@@ -241,11 +244,18 @@ export class Storage {
 
     close(this: mut<Storage>, bindings: Bindings, types: mut<Types>, annotations: Annotations,
         reports: mut<Reports>): boolean {
+        const before = reports.findingCount();
         while (true) {
             const instance = types.nextStorageInstance();
-            if (instance === null) return true;
+            if (instance === null) break;
             if (!this.check(bindings, types, annotations, instance, reports)) return false;
         }
+        if (reports.trying()) {
+            reports.withdraw(before, this.kept);
+            return rowCount(this.kept) === 0;
+        }
+        while (rowCount(this.kept) !== 0) if (!reports.report(popRow(this.kept))) return false;
+        return true;
     }
 
     private stored(this: mut<Storage>, types: mut<Types>, current: TypeId, item: Projection,

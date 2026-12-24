@@ -79,6 +79,11 @@ export class Reports {
         return clean;
     }
 
+    // Moves the findings since `mark` out of the trial, the last one first.
+    withdraw(this: mut<Reports>, mark: uint32, kept: mut<List<Finding>>): void {
+        while (rowCount(this.findings) > mark) appendRow(kept, popRow(this.findings));
+    }
+
     beginFlow(this: mut<Reports>): uint32 {
         this.flowDepth += 1;
         return rowCount(this.findings);
