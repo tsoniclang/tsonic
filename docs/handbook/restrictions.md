@@ -52,8 +52,6 @@ These depend on the object model of JavaScript, where anything can change while 
 
 | Feature | For now |
 | --- | --- |
-| `do` | `while` |
-| Labels | A function with `return` |
 | `switch` over numbers and texts | `if` |
 | Spread, as in `[...a]`, `{ ...a }` and `f(...a)` | Name the parts one by one. [Patterns](variables.md#several-names-from-one-value) have `...others`. |
 | Computed names and methods in an object literal | Written names, and fields that hold a function |

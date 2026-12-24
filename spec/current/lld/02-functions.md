@@ -183,8 +183,6 @@ At an exclusive argument, first check whether the value fits the written paramet
 
 ## 8. More operators and loops
 
-State: not built.
-
     for (let i: uint32 = 0; i < rows.count; i++) print(rows[i]);
     const area = side ** 2;
     const top = bits >>> 24;
@@ -229,7 +227,7 @@ State: not built.
 
 **Labels.** A label stands before `while`, `do` or `for`, and `break name` and `continue name` go to that loop. The name stands on the same line as the word.
 
-- The parser resolves them. It has the labels of the loops that are open in the function, and writes how many loops out the jump goes: `LoopExit { breaking, loops }`. No later stage knows a label, and an arrow starts without any.
+- The parser resolves them. It has the labels of the loops that are open in the function, and writes how many loops out the jump goes, and whether the word had a label: `LoopExit { breaking, loops, named }`. Only the rule for `break` in a `switch` asks for the last one ([part 20](20-records-and-patterns.md#5-switch)). No later stage knows the name of a label, and an arrow starts without any.
 - LOOP04: no open loop has the label, an open loop has the label already, or it stands before something that is no loop. TypeScript also has `a: { break a; }`; here a block is left by the end of its function or by `if`. A label that nobody uses is no finding.
 - Labels have names of their own: `rows` can be a variable too.
 - `Route` in `flow/routes` gets the number of loops that it passes. A loop on the way takes one off, and a finalizer collects each number separately. `lowering/frame` finds the loop by the same number. A `Leave` names its loop already, so releases, finalizers and the closing of a sequence that is passed need nothing new.
@@ -239,7 +237,7 @@ State: not built.
 | --- | --- |
 | `syntax/terminals`, `syntax/punctuation` | tokens for `++`, `--`, `**`, `>>>`, `**=`, `>>>=` and the three short assignments. In a type `>>>` is three closing brackets, as `>>` is two |
 | `syntax/precedence`, `syntax/operators`, `syntax/operation-roles`, `syntax/assignment` | their strength and meaning. `**` binds more strongly than `*` and a sign, and to the right |
-| syntax/labels (not written yet) | the labels of the open loops, and LOOP04 |
+| syntax/labels | the labels of the open loops, and LOOP04 |
 | `syntax/statements`, `syntax/statement`, `syntax/left-out` | the statements; the sentences for forms that exist now go away |
 | typing/settling | `??=`, `&&=` and `\|\|=` |
 | `typing/operators`, `typing/peers`, `typing/updates`, `types/operators`, `types/arithmetic`, `types/faults` | the two operators |

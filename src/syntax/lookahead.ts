@@ -1,5 +1,5 @@
 import type { mut, uint32 } from "../platform/core.js";
-import { keyword, word } from "./grammar.js";
+import { keyword, reserved, word } from "./grammar.js";
 import type { Scanner } from "./scan.js";
 import { Skim } from "./skim.js";
 import { tokenArrow, tokenAssign, tokenBooleanType, tokenColon, tokenComma, tokenEnd, tokenGreater, tokenLBrace,
@@ -48,6 +48,13 @@ export function assignsParts(scanner: mut<Scanner>): boolean {
     const answer = begins && passBrackets(scanner) && scanner.kind().same(tokenAssign);
     scanner.restore(saved);
     return answer;
+}
+
+// Whether `name:` begins here.
+export function beginsLabel(scanner: mut<Scanner>): boolean {
+    if (!word(scanner.kind()) || reserved(scanner)) return false;
+    const next = scanner.followingWord();
+    return next !== null && next.terminal.same(tokenColon);
 }
 
 // Whether `const item of` begins here, with a name or with parts.

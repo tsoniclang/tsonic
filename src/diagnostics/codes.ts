@@ -92,6 +92,7 @@ export const issueLOOP02 = new DiagnosticCode("LOOP02", 76);
 export const issueMAP01 = new DiagnosticCode("MAP01", 134);
 export const issueMAP02 = new DiagnosticCode("MAP02", 135);
 export const issueLOOP03 = new Code<Difference>("LOOP03", 131);
+export const issueLOOP04 = new DiagnosticCode("LOOP04", 171);
 export const issueTEXT01 = new DiagnosticCode("TEXT01", 132);
 export const issueCONST01 = new DiagnosticCode("CONST01", 77);
 export const issueCONST02 = new DiagnosticCode("CONST02", 78);

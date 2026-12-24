@@ -243,8 +243,8 @@ function statements(x: Cat | Row | null): void {
     { n = 1; }
     if (n < 1) n = 2; else if (n > 2) { } else return;
     while (true) { if (ready) break; continue; }
-    do { n = 2; } while (n < 1);    // not built
-    rows: for (;;) { while (ready) { if (n < 1) break rows; continue rows; } }    // not built
+    do { n = 2; } while (n < 1);
+    rows: for (;;) { while (ready) { if (n < 1) break rows; continue rows; } }
     for (let i: uint32 = 0; i < 3; i += 1) { }
     for (;;) { }
     for (const { key, value } of map) print(key);

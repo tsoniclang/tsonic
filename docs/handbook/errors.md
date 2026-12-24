@@ -125,6 +125,7 @@ See [functions](functions.md), [overloads](overloads.md) and [numbers](numbers.m
 | `LOOP01` | This jump has no enclosing loop in the current function. |
 | `LOOP02` | Loop-dependent choices do not converge on a consistent operation. |
 | `LOOP03` | Only an array, a list, a map, a set, a text, a sequence or a value with exactly one `Indexed<T>` can stand after `of`. After `for await` it is an `AsyncSequence`. |
+| `LOOP04` | This label names no loop, or a second one. |
 | `RECORD01` | The fields of a literal are not those of the expected record. The finding names the field that is missing or too much. |
 | `RECORD02` | No member of the expected union fits the literal, or more than one does. If several fit, give a value its type, as in `{ n: int32(1) }`. |
 | `PATTERN01` | The value has no such parts. Test a union first, use names for a record or a class and positions for an array or a list, and write as many names as there are values. |

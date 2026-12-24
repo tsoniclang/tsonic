@@ -106,6 +106,11 @@ class Endings {
         const step = form.step === null ? only(next) : this.statement(form.step);
         const known = form.test === null ? true : this.rows.known.test(this.rows.expressions, form.test);
         const open = form.test !== null && this.rows.known.open(this.rows.expressions, form.test);
+        if (form.late) {
+            const last = open ? only(next) | only(breaks) : only(known === null ? next | breaks : known ? next : breaks);
+            const ways = then(then(body, continues, only(next)), next, then(test, next, last));
+            return then(before, next, repeated(ways, false));
+        }
         const round = then(then(body, continues, only(next)), next, step);
         let ways: uint32 = known !== null && !known ? only(next) : repeated(round, known === null && !open);
         if (open) ways = ways | only(next);
@@ -153,8 +158,9 @@ class Endings {
         if (is<Iteration>(form)) return this.iteration(form);
         if (is<Relaying>(form)) return then(this.value(form.source), next, only(next | fails));
         if (is<Protect>(form)) return this.guarded(form);
-        if (is<Break>(form)) return only(breaks);
-        if (is<Continue>(form)) return only(continues);
+        // A jump over a loop counts as a way that does not reach the end.
+        if (is<Break>(form)) return only(form.loops === 0 ? breaks : 0);
+        if (is<Continue>(form)) return only(form.loops === 0 ? continues : 0);
         if (is<Return>(form)) return form.value === null ? only(0) : then(this.value(form.value), next, only(0));
         if (is<Throw>(form)) return then(this.value(form.value), next, only(fails));
         if (is<Declaration>(form)) return form.initializer === null ? only(next) : this.value(form.initializer);

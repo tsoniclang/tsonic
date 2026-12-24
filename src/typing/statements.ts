@@ -204,8 +204,11 @@ export class Loop implements ImplicitlyCopyable {
     readonly test: ExpressionId | null;
     readonly body: StatementId;
     readonly step: StatementId | null;
+    // The test comes behind the body.
+    readonly late: boolean;
 
-    constructor(initializer: StatementId | null, test: ExpressionId | null, body: StatementId, step: StatementId | null) {
+    constructor(initializer: StatementId | null, test: ExpressionId | null, body: StatementId, step: StatementId | null, late: boolean) {
+        this.late = late;
         this.initializer = initializer;
         this.test = test;
         this.body = body;
@@ -268,11 +271,17 @@ export class Return implements ImplicitlyCopyable {
 }
 
 export class Break implements ImplicitlyCopyable {
-    constructor() {}
+    // The number of loops that it passes.
+    readonly loops: uint32;
+
+    constructor(loops: uint32) { this.loops = loops; }
 }
 
 export class Continue implements ImplicitlyCopyable {
-    constructor() {}
+    // The number of loops that it passes.
+    readonly loops: uint32;
+
+    constructor(loops: uint32) { this.loops = loops; }
 }
 
 export class Throw implements ImplicitlyCopyable {

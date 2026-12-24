@@ -115,13 +115,14 @@ function iteration(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Loo
     if (frame.stopped()) return;
     const loop = frame.builder.loop();
     frame.begin(scope, loop);
-    if (action.test !== null) guard(frame, rows, action.test, loop);
+    if (action.test !== null && !action.late) guard(frame, rows, action.test, loop);
     if (frame.stopped()) return;
     statement(frame, rows, action.body);
     if (frame.stopped()) return;
     const body = frame.end();
     frame.begin(scope, loop);
     if (action.step !== null) statement(frame, rows, action.step);
+    if (action.test !== null && action.late) guard(frame, rows, action.test, loop);
     if (frame.stopped()) return;
     const step = frame.end();
     frame.emit(origin, new Repeat(loop, body, step));
@@ -274,8 +275,8 @@ function statement(frame: mut<Frame>, rows: TypedRows, id: StatementId): void {
         frame.endExpression(new Origin(row.node, roleWritten));
     }
     else if (is<Protect>(action)) guarded(frame, rows, row.node, action);
-    else if (is<Break>(action)) jump(frame, row.node, true);
-    else if (is<Continue>(action)) jump(frame, row.node, false);
+    else if (is<Break>(action)) jump(frame, row.node, true, action.loops);
+    else if (is<Continue>(action)) jump(frame, row.node, false, action.loops);
     else throw new Error("Unknown typed statement");
 }
 

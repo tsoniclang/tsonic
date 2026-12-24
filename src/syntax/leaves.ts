@@ -1,4 +1,4 @@
-import type { ImplicitlyCopyable } from "../platform/core.js";
+import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
 import type { NodeKind } from "../platform/vocabulary.js";
 
 class NameRole implements ImplicitlyCopyable {
@@ -85,17 +85,21 @@ export const trueLiteral = new Literal("TrueLiteral");
 export const falseLiteral = new Literal("FalseLiteral");
 export const nullLiteral = new Literal("NullLiteral");
 
-class LoopExit implements ImplicitlyCopyable {
+export class LoopExit implements ImplicitlyCopyable {
     readonly label: NodeKind;
+    readonly breaking: boolean;
+    // The number of loops that it passes on its way out.
+    readonly loops: uint32;
+    // Whether it names the loop.
+    readonly named: boolean;
 
-    constructor(label: NodeKind) { this.label = label; }
-    same(other: LoopExit): boolean { return this.label === other.label; }
+    constructor(breaking: boolean, loops: uint32, named: boolean) {
+        this.label = breaking ? "Break" : "Continue";
+        this.breaking = breaking;
+        this.loops = loops;
+        this.named = named;
+    }
 }
-
-export type { LoopExit };
-
-export const exitBreak = new LoopExit("Break");
-export const exitContinue = new LoopExit("Continue");
 
 export class CaseLabel implements ImplicitlyCopyable {
     readonly label: NodeKind;

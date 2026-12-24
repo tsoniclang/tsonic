@@ -1,0 +1,36 @@
+{
+  "rules": [
+    {
+      "rule": "the body runs before the test",
+      "cases": [
+        {"name":"once","library":true,"source":"export function run(): int32 { let n: int32 = 0; do { n += 1; } while (n < 0); return n; }","accepted":["run"],"calls":[{"call":"run","gives":1}]},
+        {"name":"several","library":true,"source":"export function run(): int32 { let n: int32 = 0; do n += 1; while (n < 5) return n; }","accepted":["run"],"calls":[{"call":"run","gives":5}]},
+        {"name":"continue-goes-to-the-test","library":true,"source":"export function run(): int32 { let n: int32 = 0; let m: int32 = 0; do { n += 1; if (n % 2 === 0) continue; m += n; } while (n < 6); return m; }","accepted":["run"],"calls":[{"call":"run","gives":9}]},
+        {"name":"break","library":true,"source":"export function run(): int32 { let n: int32 = 0; do { n += 1; if (n === 3) break; } while (true); return n; }","accepted":["run"],"calls":[{"call":"run","gives":3}]},
+        {"name":"test-that-throws","library":true,"source":["function ask(n: int32): boolean { if (n === 2) throw new Error(\"no\"); return true; }","export function run(): int32 { let n: int32 = 0; try { do { n += 1; } while (ask(n)); } catch { return n; } return -1; }"],"accepted":["run"],"calls":[{"call":"run","gives":2}]},
+        {"name":"test-that-changes","library":true,"source":["function less(n: mut<int32>): boolean { n -= 1; return n > 0; }","export function run(): int32 { let n: int32 = 4; let rounds: int32 = 0; do { rounds += 1; } while (less(n)); return rounds; }"],"accepted":["run"],"calls":[{"call":"run","gives":4}]},
+        {"name":"releases","library":true,"source":["class D { log: Shared<Atomic<int32>>; k: int32; constructor(log: owned<Shared<Atomic<int32>>>, k: int32) { this.log = move(log); this.k = k; } @drop close(this: mut<D>): void { this.log.value.store(this.log.value.load() * 10 + this.k); } }","export function run(): int32 { const log = new Shared<Atomic<int32>>(new Atomic<int32>(0)); let n: int32 = 0; do { n += 1; const d = new D(copy(log), n); if (n === 2) continue; } while (n < 3); return log.value.load(); }"],"accepted":["run"],"calls":[{"call":"run","gives":123}]},
+        {"name":"in-a-do","library":true,"source":"export function run(): int32 { let n: int32 = 0; let i: int32 = 0; do { let j: int32 = 0; do { j += 1; n += 1; } while (j < 3); i += 1; } while (i < 2); return n; }","accepted":["run"],"calls":[{"call":"run","gives":6}]}
+      ]
+    },
+    {
+      "rule": "what the body does is known behind the loop",
+      "cases": [
+        {"name":"always-leaves","library":true,"source":"export function run(): int32 { do { return 4; } while (true); }","accepted":["run"],"calls":[{"call":"run","gives":4}]},
+        {"name":"leaves-before-an-open-test","library":true,"source":["function f(a: boolean): int32 { do { return 1; } while (a); }","export function run(): int32 { return f(true); }"],"accepted":["run"],"calls":[{"call":"run","gives":1}]},
+        {"name":"stored","library":true,"source":"export function run(): int32 { let x: int32; do { x = 3; } while (x < 3); return x; }","accepted":["run"],"calls":[{"call":"run","gives":3}]},
+        {"name":"narrowed","library":true,"source":"export function run(): int32 { let x: int32 | null = null; do { x = 3; } while (x < 3); return x; }","accepted":["run"],"calls":[{"call":"run","gives":3}]},
+        {"name":"not-stored-on-one-way","library":true,"source":"export function run(): int32 { let x: int32; let n: int32 = 0; do { n += 1; if (n === 1) continue; x = 1; } while (n < 3); return x; }","refused":[{"code":"LOCAL01","at":"x","start":130,"end":131,"related":[{"at":"x","start":35,"end":36}]}]},
+        {"name":"moved-in-each-round","library":true,"source":["class B { n: int32; constructor(n: int32) { this.n = n; } }","function take(b: owned<B>): void {}","export function run(): int32 { const b = new B(1); let n: int32 = 0; do { take(move(b)); n += 1; } while (n < 2); return n; }"],"refused":[{"code":"LOCAL01","at":"b","start":180,"end":181,"related":[{"at":"b","start":133,"end":134}]}]},
+        {"name":"end-is-reached","library":true,"source":["function f(a: boolean): int32 { do { if (a) return 1; } while (a); }","export function run(): int32 { return f(true); }"],"refused":[{"code":"BODY01","at":"}","start":67,"end":68,"related":[{"at":"int32","start":24,"end":29}]}]}
+      ]
+    },
+    {
+      "rule": "the test sees only names outside of the body",
+      "cases": [
+        {"name":"name-of-the-body","library":true,"source":"export function run(): int32 { do { const x: int32 = 1; } while (x < 1); return 2; }","refused":[{"code":"BIND04","at":"x","start":65,"end":66}]},
+        {"name":"no-boolean","library":true,"source":"export function run(): int32 { do { } while (1); return 2; }","refused":[{"code":"BODY03","at":"1","start":45,"end":46}]}
+      ]
+    }
+  ]
+}
