@@ -123,7 +123,7 @@ The list is closed, and holds for everything that a reference can lead to. `ast<
 - Private fields are not followed, with one exception: a loan is found in them too, at any depth. The finding names the public path up to the class and says that a loan is inside of it.
 - An argument that no public field uses is not followed: `Box<Task<int32>>` with only `n: int32` is shown.
 - A class cannot contain itself as a value, also with `| null` (SIG06). A type that contains itself does so by a list or a map, as in `class Menu { title: string; children: Menu[]; … }`, and is shown. A class with `@reference` that is linked to its own kind is not shown, like every other one with `@reference`.
-- The search through the types is paid before a node is made: each closed type once, with the number of its fields, members or arguments, and each comparison of the order. If the account ends, that is AST06 at the class where it ended: "the limit for types was reached while following …", with the first types of the way. The finding does not say that there is no end. `class Grow<T> { next: Grow<T[]>[]; … }` has none. `class Stable<T> { children: Stable<int32[]>[]; … }` comes once with a larger argument and then with the same one, so it is shown.
+- The search through the types is paid before a node is made: each closed type once, with the number of its fields, members or arguments, and each comparison of the order. If the account ends, that is AST06 at the class where it ended: "the limit for types was reached while following …", with the first types of the way. Without a class, as in `ast<{ a: int32, b: string[] }>()`, it is at the type that was asked for or at the parameter of the arrow, with the path, as AST02. The finding does not say that there is no end. `class Grow<T> { next: Grow<T[]>[]; … }` has none. `class Stable<T> { children: Stable<int32[]>[]; … }` comes once with a larger argument and then with the same one, so it is shown.
 - If several types are not shown, the finding names the first one. The search goes through a type before the next one, in the order of section 5.
 
 ## 5. The order
@@ -146,7 +146,7 @@ All arguments of a class are compared, also one that no public field has: `Key<i
 
 The comparison knows no other kind of type:
 
-- For a pair of members the first part in which they differ decides. If one of the two there has a kind that is not in the first row, the pair cannot be decided. Equal parts are skipped, also of such a kind: `Pair<int32, Task<string>> | Pair<string, Task<string>>` has an order.
+- For a pair of members the first part in which they differ decides. If one of the two there has a kind that is not in the first row, the pair cannot be decided. Equal parts are skipped, also of such a kind: `Pair<Task<string>, int32> | Pair<Task<string>, string>` has an order.
 - The kind of the type counts, and not whether a public field has it. So the comparison looks at the arguments `int32` and `string` of `Key`, which nothing shows.
 - Before a union is sorted, every pair of its members is compared. If one pair cannot be decided, the union is AST02. So the answer does not depend on the comparisons that a sort happens to make. Each comparison is paid.
 - The finding names the two members and the position of the argument, and no private name.
@@ -268,7 +268,7 @@ One call in the source is one place, and the place is a part of the identity of 
 | AST03 | the argument of an `ast` parameter is not one arrow with one expression | at the argument |
 | AST04 | an expression that an AST does not have, or a name from outside | at the expression |
 | AST05 | `ast<F>` in another position, a function with such a parameter as a value or for an interface, two functions that differ only in it | at the type or the name |
-| AST06 | the limit for types was reached while following the public fields, members and elements of a type | at the class where it was reached, related to the first types of the way and to the call that asks for the type |
+| AST06 | the limit for types was reached while following the public fields, members and elements of a type | at the class where it was reached, or as for AST02 if there is none, related to the first types of the way and to the call that asks for the type |
 
 ## 13. Tests
 
