@@ -43,6 +43,8 @@ The interpreter reads `core`, `types` and `Source`. It knows no syntax, no spans
 
     export interface Source {
         request(): borrow<Verified, this>;                        // the body to evaluate
+        // Whether the body is the operand of a request. A test around it did not run.
+        operand(): boolean;
         ready(instance: InstanceId): boolean;
         instance(id: InstanceId): borrow<Instance, this>;
         closure(id: ClosureId): borrow<Closure, this>;

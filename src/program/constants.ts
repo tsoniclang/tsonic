@@ -147,7 +147,8 @@ export class Execution {
             let parent = editRow(this.work, i - 1);
             const site = this.bindings.syntax().span(this.requests.site(this.bindings, parent.position));
             if (!reports.admitWork(chargeDependency, parent.machine.depth(), site)) return false;
-            const input = new Evaluation(this.rows, headers.types(), rootAt(this.requests, parent.position), this.results.ready);
+            const input = new Evaluation(this.rows, headers.types(), rootAt(this.requests, parent.position),
+                parent.position >= this.requests.count(), this.results.ready);
             const id = parent.machine.keepTrail(input);
             const path = parent.machine.trail(id);
             for (let j: uint32 = 0; j < path.count(); j += 1) {
@@ -287,7 +288,7 @@ export class Execution {
         const position = active.position;
         const id = this.requests.at(position);
         const site = syntax.span(this.requests.site(this.bindings, position));
-        const input = new Evaluation(this.rows, headers.types(), rootAt(this.requests, position), this.results.ready);
+        const input = new Evaluation(this.rows, headers.types(), rootAt(this.requests, position), position >= this.requests.count(), this.results.ready);
         const result = run(active.machine, input, evaluations.account);
         if (is<NeededInstance>(result)) throw new Error("Missing instance after closing initializer calls");
         if (is<NeededConstant>(result)) {

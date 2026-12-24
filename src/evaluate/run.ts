@@ -31,6 +31,9 @@ import { divide } from "./parts.js";
 import type { Source } from "./source.js";
 import { ofPlace, replace, store, transfer } from "./transfer.js";
 
+// Only the operand of a request can stand behind a test that did not run. Everywhere else such a value is an error of the compiler.
+function behindTest(machine: Machine, source: Source): boolean { return machine.depth() === 1 && source.operand(); }
+
 // Only an access to a capture can need an environment. A private root has none.
 function unready(machine: mut<Machine>, source: Source, code: Verified,
     operand: Operand): NeededConstant | Prohibited | null {
@@ -42,8 +45,7 @@ function unready(machine: mut<Machine>, source: Source, code: Verified,
     if (is<CaptureSlot>(code.body.rows.slots.at(root).role) && machine.frame().environment === null) {
         return new Prohibited(machine.keepTrail(source), false, null);
     }
-    // Only the operand of a request can stand behind a test that did not run.
-    const other = machine.depth() === 1 ? otherMember(machine, source, code, operand) : null;
+    const other = behindTest(machine, source) ? otherMember(machine, source, code, operand) : null;
     return other === null ? null : new Prohibited(machine.keepTrail(source), false, other);
 }
 
@@ -56,7 +58,7 @@ function needed(machine: mut<Machine>, source: Source, code: Verified,
     if (is<Copy>(operation)) return unready(machine, source, code, operation.place);
     if (is<Borrow>(operation)) return unready(machine, source, code, operation.place);
     if (is<Widen>(operation)) {
-        const other = machine.depth() === 1 ? outside(machine, source, code, operation) : null;
+        const other = behindTest(machine, source) ? outside(machine, source, code, operation) : null;
         return other === null ? null : new Prohibited(machine.keepTrail(source), false, other);
     }
     if (is<Test>(operation)) return unready(machine, source, code, operation.place);

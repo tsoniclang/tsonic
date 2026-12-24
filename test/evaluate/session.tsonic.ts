@@ -49,6 +49,7 @@ class Rows implements Source, ConstantRows {
     }
 
     request(): borrow<Verified, this> { return this.builder.rows.instances.at(this.body).code; }
+    operand(): boolean { return false; }
     ready(instance: InstanceId): boolean { return this.given(this.instances, instance.position); }
     instance(id: InstanceId): borrow<Instance, this> { return this.builder.rows.instances.at(id); }
     closure(id: ClosureId): borrow<Closure, this> { return this.builder.rows.closures.at(id); }

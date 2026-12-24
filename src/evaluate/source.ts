@@ -17,6 +17,8 @@ import type { TypeId } from "../types/type-rows.js";
 export interface Source {
     // The body to evaluate.
     request(): borrow<Verified, this>;
+    // Whether it is the operand of a request. A test around the operand did not run.
+    operand(): boolean;
     ready(instance: InstanceId): boolean;
     instance(id: InstanceId): borrow<Instance, this>;
     closure(id: ClosureId): borrow<Closure, this>;
