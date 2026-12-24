@@ -180,3 +180,70 @@ Use hand-built bodies to check control, fork and undo, normal and failing edges,
 ## 7. Writable arguments
 
 At an exclusive argument, first check whether the value fits the written parameter type. CALL03 explains a mismatch and gives the expected and actual types. When a value fits, check that the selected storage is writable and has exactly the parameter type. A narrowed set of arms and the absence arm have no replaceable payload. The caller can still offer the entire wrapper to a parameter of its original type. Report the grant on the whole argument, including its grouping.
+
+## 8. More operators and loops
+
+State: not built.
+
+    for (let i: uint32 = 0; i < rows.count; i++) print(rows[i]);
+    const area = side ** 2;
+    const top = bits >>> 24;
+    cache.entry ??= compute(key);
+    do { line = next(); } while (line.isEmpty);
+    rows: for (const row of table) {
+        for (const cell of row) if (cell === 0) continue rows;
+        full += 1;
+    }
+
+**`++` and `--`.** The parser makes the compound assignment `n += 1` or `n -= 1` from them, with a literal `1` whose place is the operator. So everything that holds for `n += 1` holds here: the types, the place that is evaluated once, `checked`, an `operators.add` of a class, and the findings. Behind its operand the operator stands on the same line, as in TypeScript: `a`, a new line and `++b` are two statements. As a value, as in `x = n++`, it is SYN03. **Reason:** an assignment has no value anywhere, and the order of `a[i++] = i` is a question that no reader should have to answer.
+
+**`**`.** `NumericOperator` gets `Power`. The left side decides:
+
+| Left side | Right side | |
+| --- | --- | --- |
+| an integer type | `uint32`, as the count of a shift | wraps as `*` does. `checked(a ** n)` fails if the result does not fit. The exponent 0 gives 1. |
+| a float type | the same type | `Math.pow` of JavaScript, `Math.Pow` of .NET, `**` of Mojo. It never fails. |
+
+- A bare number on the right is a `uint32` for an integer on the left, and has the type of the left side for a float. A bare number on the left takes the type that the place expects, or that of a float on the right, and is otherwise an `int32`: `const r: float64 = 2 ** 0.5` is right, and `const r = 2 ** 0.5` is NUM01 at `0.5`, whose text proposes `2.0`. `2 ** -1` for an integer is NUM01 at `-1`. A variable of another type on the right is BODY02, whose text proposes the conversion.
+- With a type parameter on the left, its bound has only integer types or only float types. Otherwise it is BODY03, because the type of the exponent would depend on the type argument.
+- No class can define it: the operators of a class stay `+ - * / %`.
+- For integers each target brings a small function that squares and multiplies. The number of multiplications depends on the bits of the exponent and not on its size. The interpreter does the same in `types/arithmetic`. A float power has no known value ([Values](../VALUES.md#operator-table)).
+
+**`>>>`.** For a signed type `NumericOperator` gets `ShiftRightUnsigned`. For an unsigned one it is the operator `>>`, so core has the new one only where the two differ. The count has the rules of every shift. .NET has it as `>>>` and `shr.un`. JavaScript wraps the result back into the type, and Mojo converts to the unsigned type and back.
+
+**`**=` and `>>>=`** are compound assignments like the others.
+
+**`??=`, `&&=`, `||=`.** `Assignment` gets these operators, and typing makes one statement `Settling { target, operator, value }` from it.
+
+1. The place is resolved as for a plain assignment: receiver, calls, indexes and their checks, once. It is held like the destination of a plain assignment.
+2. The place is read: a `Test` for absence, or the `boolean`.
+3. In one arm of a `Choose` the value is evaluated and written, with the rules of a plain assignment. The other arm is empty. Core has nothing new.
+
+- So `list[next()] ??= make()` calls `next` once. `x ??= f(x)` is right, as `x = f(x)` is, because nothing is computed from the old value. `n += change(n)` stays an error.
+- The value has the type of the place, and an owner needs `move`. Afterwards the place is known to have a value if the value cannot be `null`. For `&&=` and `||=` the value is checked with what the test says, as the right side of `&&` and `||`.
+- `&&=` and `||=` take a `boolean` only (BODY02).
+- **ASSIGN01:** the declared type of the place of a `??=` has no `null`, so the value would never be used. In a template a type parameter without this answer is accepted. For an entry of a map, `m[k] ??= v`, the text says that `m[k]` fails if there is no entry, and proposes `if (!m.has(k)) m.set(k, v);`.
+- A place that has no value yet is LOCAL01, as for `+=`.
+
+**`do`.** `syntax` has `DoLoop(body, test)`. The typed `Loop` gets `late`: the test comes after the body. In core it is the one `Loop`, with the test in the step: `Choose(test) else Leave(break)`. So a `continue` goes to the test. Names of the body are not visible in the test. For the facts, the body always runs once: what it stores is known after the loop, and `do { return 1; } while (a);` does not reach its end. A semicolon after `)` can be left out, also on the same line, as in TypeScript.
+
+**Labels.** A label stands before `while`, `do` or `for`, and `break name` and `continue name` go to that loop. The name stands on the same line as the word.
+
+- The parser resolves them. It has the labels of the loops that are open in the function, and writes how many loops out the jump goes: `LoopExit { breaking, loops }`. No later stage knows a label, and an arrow starts without any.
+- LOOP04: no open loop has the label, an open loop has the label already, or it stands before something that is no loop. TypeScript also has `a: { break a; }`; here a block is left by the end of its function or by `if`. A label that nobody uses is no finding.
+- Labels have names of their own: `rows` can be a variable too.
+- `Route` in `flow/routes` gets the number of loops that it passes. A loop on the way takes one off, and a finalizer collects each number separately. `lowering/frame` finds the loop by the same number. A `Leave` names its loop already, so releases, finalizers and the closing of a sequence that is passed need nothing new.
+- JavaScript prints a label where a jump passes a loop. .NET has `br` and `leave`. Mojo has no labels: the loops between get a flag, which is tested behind each of them.
+
+| File | Change |
+| --- | --- |
+| syntax/terminals, syntax/punctuation | tokens for `++`, `--`, `**`, `>>>`, `**=`, `>>>=`, `??=`, `&&=`, `\|\|=`. In a type `>>>` is three closing brackets, as `>>` is two |
+| syntax/precedence, syntax/operators, syntax/operation-roles, syntax/assignment | their strength and meaning. `**` binds more strongly than `*` and a sign, and to the right |
+| syntax/labels (not built) | the labels of the open loops, and LOOP04 |
+| syntax/statements, syntax/statement, syntax/left-out | the statements; the sentences for forms that exist now go away |
+| typing/settling (not built) | `??=`, `&&=` and `\|\|=` |
+| typing/operators, typing/peers, typing/updates, types/operators, types/arithmetic, types/faults | the two operators |
+| typing/check, typing/exits, flow/routes, instances/active, typing/installation | the late test, and jumps over several loops |
+| lowering/assignment, lowering/loops, lowering/lower | as above |
+
+**Proof.** For each operator every width, both signs, the counts and exponents 0, 1, the width and one less, `checked`, and constants against the running program. `2 ** 3 ** 2`, a sign on the left, `Map<string, Map<string, List<int32>>>`. For `??=`: a call, an index and a getter-like method in the place that count how often they run, a value that throws, a place that the value changes, an owner, a union with three members, a type parameter, a field of a constructor. For loops: `continue` in a `do`, a body that always leaves, a label over a `for…of` of a sequence with a release that is seen, over `try … finally`, over a `switch`, inside of an arrow, and each LOOP04.

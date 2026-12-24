@@ -68,6 +68,7 @@ If the number is a static parameter, the count is checked for each closed use.
 | `a.count` | the number of elements, a `uint32`. A slice has it too. |
 | `a.add(value)` | `add(this: mut<T[]>, value: owned<T>): void` |
 | `a.pop()` | `pop(this: mut<T[]>): T \| null`. The last element, or `null` if there is none. |
+| `a.insert(i, value)` | `insert(this: mut<T[]>, index: uint32, value: owned<T>): void`. The element gets the position `i`, and the later ones move up. `i` can be the count, and a greater one fails like `a[i]`. Not built. |
 | `a.remove(i)` | `remove(this: mut<T[]>, index: uint32): T`. Fails like `a[i]`. |
 | `a.clear()` | `clear(this: mut<T[]>): void`. The block stays, so that the list can be filled again without a new one. |
 | `a.reserve(n)` | `reserve(this: mut<T[]>, count: uint32): void`. Room for `n` elements in all, in one allocation. |
@@ -145,6 +146,9 @@ Beside `Split` and `UnpackList`, core has no operation for a list or a slice oth
 | `builtCount` | loan of a list or a slice | `uint32` | the number of elements |
 | `builtAdd` | loan for change, value | | puts the value behind the last element |
 | `builtPop` | loan for change | element or `null` | takes the last element out |
+| `builtInsert` (not built) | loan for change, `uint32`, value | | the later elements move up by one, and the value gets the position. `adds` holds. Fails with Bounds if the position is greater than the count; then the value is released and nothing has moved. |
+| `builtAppend` (not built) | loan for change, loan for reading of a `Slice<T>`, `uint32` | | copies of all elements behind the last one, for a `T` that is copied implicitly. The number says how many places will be needed after that, so that one block is enough. |
+| `builtAppendOwned` (not built) | loan for change, `T[]` or `T[N]` to take, `uint32` | | the same with the elements themselves. The list that is taken has none afterwards. `adds` holds. |
 | `builtRemove` | loan for change, `uint32` | element | takes one out, the later ones move down. Fails with Bounds. |
 | `builtExchange` | loan for change of an array, a list or a slice; `uint32`; `uint32` | | the two elements change places. Fails with Bounds. |
 | `builtReplaceValue` | loan for change of any place, value | what was there | no operation of a list: it replaces the whole of what its first input refers to. `BuiltIn.replaces()` says so, and it is the only one. A target needs no storage for this loan. It reads the place, writes the whole place and gives back what it has read. |
@@ -237,3 +241,24 @@ sum(...list);        // the array itself, without a copy
 - An arrow, a function type, an operator and a function without a body have no such input (SYN03).
 
 **The frontend.** The parser marks the input, and `...list` is a `Spread` around the argument, which stands only in the arguments of a call. `typing/waiting` gives the remaining arguments to `typing/brackets` as the elements of a literal that waits. Such a literal has a node with a range of children: the brackets with all of them, or the call with those from the first remaining argument on. From there on it is the way of every [array literal that waits](05-generics.md#array-literals-that-wait). A finding about the whole array is at the call. The header has the mark for typing, conformance and descriptions. Core has no mark: it gets the `ArrayBuild` and the call.
+
+## 11. Elements of another list
+
+State: not built.
+
+    const all = [first, ...names, last];
+    const both = [...move(left), ...move(right)];
+    const copy = [...numbers];
+
+- `...source` stands for the elements of an array `T[N]`, a list or a slice, in their order. It can stand at every position of a literal and more than once. Another source, such as a map, a text or a sequence, is LOOP03, whose text proposes a loop with `add`.
+- **The literal is always a list** `T[]`, whatever the sources are. Where the place asks for a `T[N]` it is BODY02. Where it asks for a `Slice<T>`, it is a part of a list that ends with the statement. **Reason:** the length of a fixed array is written or can be counted in the literal, and here it depends on another declaration.
+- **Type.** The type of the elements comes from the place, and otherwise from the elements and the sources together, by the rules of a literal without `...`. Each source has exactly this type of elements: `[...bytes]` is no `int32[]` for a `uint8[]`.
+- **Ownership** is that of [destructuring](20-records-and-patterns.md#7-destructuring). From a new value, such as `move(a)` or the result of a call, the elements move. From a place that exists they are copied if their type is copied implicitly: numbers, texts, records of these. Otherwise it is BODY04, and the text proposes `...move(a)`.
+- **Order.** The parts are evaluated and put into the list from left to right, each when it is its turn. So `[...a, change(a)]` has the elements of `a` from before the call. If a part fails, the list ends with what it has.
+- `[...a]` is the way to copy a list, so there is no `clone`.
+
+**How it is made.** The parser has `Spread` around the element, the node of section 10. `typing/brackets` checks its operand as one of a slice and gives a `Collection` with marked parts. Lowering makes an `ArrayBuild` of an empty list, or of the elements before the first `...`, then `builtAppend` or `builtAppendOwned` for each source and `builtAdd` for each element between. The third input of an append is the number of single elements that still come. So a literal with one source has one block of exactly the right size. Core has no new operation. On .NET an append is `Span.CopyTo`, on Mojo `extend`, on JavaScript a loop with `push`, because `push(...a)` fails for a large `a`.
+
+The two constants are operations of core and no members of a list. `a.addAll(b)` is not in the design.
+
+**Proof:** each kind of source, empty ones, the same source twice, a source that a later element changes, an element that throws after a moved source with a trace of the releases, elements that must not be copied, a literal in a call with an open `T`, a union as the element, 1 000 000 elements, and the number of blocks on each target. For `insert`: position 0, in the middle, at the count and one above it, an owner, an element with a loan.

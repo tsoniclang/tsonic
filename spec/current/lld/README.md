@@ -6,7 +6,7 @@ The [high-level design](../HLD.md) says what the compiler consists of. These fil
 | ---: | --- | --- | --- |
 | 0 | core and `Program`: the types between all later stages and the backends | [00-core-and-program.md](00-core-and-program.md) | built, except the [answers that the next backends need](00-core-and-program.md#answers-that-the-next-backends-need) |
 | 1 | base, source, diagnostics, syntax, names, types, signatures | [01-source-to-signatures.md](01-source-to-signatures.md) | built |
-| 2 | functions, numbers, strings, locals, branches, loops | [02-functions.md](02-functions.md) | built |
+| 2 | functions, numbers, strings, locals, branches, loops | [02-functions.md](02-functions.md) | built, except [more operators and loops](02-functions.md#8-more-operators-and-loops) |
 | 3 | classes, moves, copies, borrows, origins, releases | [03-ownership.md](03-ownership.md) | built |
 | 4 | unions, narrowing, coalescing, fixed arrays | [04-unions.md](04-unions.md) | built |
 | 5 | generics, interfaces, instances, overloads, operators | [05-generics.md](05-generics.md) | built |

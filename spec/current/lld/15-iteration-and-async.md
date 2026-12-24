@@ -29,7 +29,7 @@ State: built for JavaScript.
 - `item` is a new `const` for each round. Its value ends before the next one is asked for.
 - `break`, `return` and `throw` end the current item first and then close the sequence, once. `continue` ends the item and asks for the next one. A sequence that has ended or failed by itself is not closed again.
 - One step of a sequence has three results: an item, the end, an error. An item can be `null`, and that is not the end.
-- `await` and `yield` inside a loop over any source that is lent (`Indexed`, `Map`, `Set`, `string`) are SUSPEND03, because the loan would cross them. The message names a way without the loan: a loop with an index, or with positions for a text.
+- `await` and `yield` inside a loop over a source that is lent are allowed if this function owns the source ([part 9](09-concurrency.md#loops-that-wait), not built). Otherwise they are SUSPEND03, because the loan of a caller would cross them. The message names a way without the loan: a loop with an index, or with positions for a text.
 - `yield* other()` in a generator passes on all items of a sequence with the same item type.
 - The item can be a pattern, which begins each round ([part 20](20-records-and-patterns.md#7-destructuring)).
 - Not possible: `for…in`, a source of any other type.
@@ -64,7 +64,7 @@ For a sequence:
 
 The scope of the item is that of one round. The source, the count and the index have the scope of the loop, and so do the temporaries of a source that is lent. Those of an expression that gives a sequence end before the first round, because a sequence contains no loans.
 
-**The loan of the source** is certain until its scope ends. So the loan in a `loopSlot` is not one that is good until something breaks it: whatever would break it is wrong itself. That is LOAN02 at the change, with the source, as it is for the mutex of a guard. An `await` or a `yield` in the loop is SUSPEND03 with the source, also if the loop is left directly after it.
+**The loan of the source** is certain until its scope ends. So the loan in a `loopSlot` is not one that is good until something breaks it: whatever would break it is wrong itself. That is LOAN02 at the change, with the source, as it is for the mutex of a guard. If the source belongs to a caller, an `await` or a `yield` in the loop is SUSPEND03 with the source, also if the loop is left directly after it.
 
 **`Advance`** is the step of a sequence ([part 0](00-core-and-program.md#3-operations)). It takes the sequence. If there is an item, both are there afterwards. Its block is what happens at the end: the sequence is gone, and the block has to leave. On its error edge the sequence is gone too. So a `break` closes the sequence by the release of its slot, and after the end there is nothing left to release. If a `break` leaves the loop, a flag tells the two ways apart. It is set on the `completed` edge of the step, and cleared on `ended` and `failed`. No rule needs to know this from the type.
 

@@ -164,8 +164,40 @@ There is no fifth case, and no list of replacements in a configuration file.
 | N3 | The language has no module and is never imported. Its names are always there (section 6). |
 | N4 | Every other text is a library name, also `a/b` without `./`. It can have any form on every target, for example `x/y`, `@x/y` or `x:y`, because an installed library can have a name of any form (section 6). What no library has is passed on unchanged. A target accepts every form that is natural on its platform and decides alone what it means: `"fs"` and `"@scope/name/part"` on JavaScript, `"System.IO"` on .NET, `"std.os.path"` on Mojo, `"std::fs"` on Rust. No form is prescribed or forbidden by the compiler. |
 | N5 | `import { a }`, `import { a as b }`, `import type`, `export { a } from` and `import * as n` work for paths and for library names. There is no `import a from`. If a library exports something without a name, as the default export of an npm package, its target gives it a name ([part 14](14-descriptions.md), section 7). |
+| N5a | `export * from "./a.ts"` passes on all names, see [below](#passing-on-all-names) (not built). |
 | N6 | `import * as n` makes `n` a name for a module, not a value. It can stand only before a point: `n.read()`, `n.File`. It has no type and cannot be passed on, also not with `export { n }` (BODY05). A local name `n` hides it in expressions, but not in the place of a type. `import type * as n` gives only types. It costs nothing when the program runs. |
 | N7 | An import of a Tsonic module runs nothing. `import "x"` does not exist. |
+
+### Passing on all names
+
+State: not built.
+
+    export * from "./shapes.ts";
+    export * from "./colours.ts";
+    export type * from "acme/types";
+    export { Point } from "./own-point.ts";     // wins over a `Point` of the others
+
+- Every name that the other module exports is an export of this one, with its type and its value. With `export type *` only the types. What the other module itself has from a `*` belongs to it. A `*` gives no name to the file in which it stands, as `export { a } from` does not.
+- **A name that the file exports itself wins** over one from a `*`, with its type and its value together. This is what JavaScript and TypeScript do, and it is the way to replace one name.
+- **Two `*` with the same name** are BIND01 at the second one, with the first one as the related place and the name in the text, unless both lead to the same declaration. JavaScript leaves such a name out without a word.
+- Modules can pass on each other's names in a circle. A name is looked for in each file once.
+- The other module is one of Tsonic: a path, or an installed Tsonic package. For a module that a target describes it is LINK11, because a target is asked only for names that a program uses, and `"System.IO"` has no list that would be complete. `export { File } from "System.IO"` stays.
+- `export * as n from` stays refused, because a module is no value (N6).
+- In a file for all targets the names count as exports of the module (F2, section 4), so a `*` is always followed.
+
+**How it is made.** A `*` becomes ordinary links before the names are resolved, so nothing after it knows about it: entries, the comparison of the forms of a module, descriptions and backends.
+
+1. `ModuleList` gets the mark `whole` for exports. It has a path and no `Link`.
+2. When discovery has all files and before they get their final numbers, `names/stars` works out the names. For each file with a `*` it goes through the names of the files behind it. A name that the file exports itself is left out. For every other one it adds the word to the words of the file, if it does not have it, and a row `Passed { file, name, source, site }`. `source` is the file that exports the name itself and not one between, so a circle cannot arise. `site` is the `*`, where all findings stand.
+3. `names/links` reads these rows as edges beside those of the written links.
+
+The work is one unit for each name and each file that is asked. A file without a `*` costs nothing.
+
+| File | Owns | Excludes |
+| --- | --- | --- |
+| names/stars (not built) | the names that a `*` passes on, LINK11, and two `*` with one name | what a name means, which is in `names/links` |
+
+**Proof:** types, values and functions with several declarations; a `*` behind a `*`; two ways to the same declaration; a circle of three files; a name of the file that wins, also if only its type has the name; two libraries; a module of a target; a file for all targets with a `*` and its file for one target; a root of a library that consists only of `*`; the same project with the files in another order.
 
 ## 6. Finding a library name
 
