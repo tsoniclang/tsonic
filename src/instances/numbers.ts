@@ -5,8 +5,9 @@ import type { BodyRows } from "../core/body.js";
 import type { Call } from "../core/call.js";
 import { Arithmetic, Compare, Convert, type OpenCompute, Unary } from "../core/compute.js";
 import { type Constant, ScalarConstant, StaticConstant } from "../core/constant.js";
-import type { Operand } from "../core/place.js";
-import { Slot, type SlotId } from "../core/slot.js";
+import type { Operand, PlaceId, Taken } from "../core/place.js";
+import { constantSlot, Slot, type SlotId, SlotUse } from "../core/slot.js";
+import { Copy, Write } from "../core/transfer.js";
 import type { NumericBits } from "../platform/bits.js";
 import { Error, is, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { Calculation } from "../types/arithmetic.js";
@@ -39,7 +40,8 @@ export function closed(types: Types, map: Relocation, op: OpenCompute): Arithmet
     return new Compare(op.result, operation.relation, operation.domain, op.left, right);
 }
 
-// Numeric operations always produce a fresh temporary. A write to a named place supplies no proof.
+// Numeric operations always produce a fresh temporary. A constant of the body has the value of its only write, and a write to
+// any other named place supplies no proof.
 export class Numbers {
     private readonly constants: borrow<Arena<Constant>, constants>;
     private readonly rows: borrow<BodyRows, rows>;
@@ -51,18 +53,26 @@ export class Numbers {
         this.facts = new Table<Slot, NumericBits | null>();
     }
 
-    value(types: Types, map: Relocation, input: Operand): NumericBits | null {
-        if (is<Id<Constant>>(input)) {
-            const row = this.constants.at(input);
-            if (is<ScalarConstant>(row)) return row.value.bits;
-            if (is<StaticConstant>(row)) return types.staticValue(map.type(row.term)).bits;
-            if (is<OpenNumber>(row)) return row.value(types.numericDomain(map.type(row.type))).bits;
-            return null;
-        }
-        const place = this.rows.places.at(input);
+    // The slot, if the place is the whole of it.
+    private whole(id: PlaceId): SlotId | null {
+        const place = this.rows.places.at(id);
         const root = place.root;
-        if (!is<Id<Slot>>(root) || place.steps.count !== 0 || root.position >= this.facts.count()) return null;
-        return this.facts.at(root);
+        return is<Id<Slot>>(root) && place.steps.count === 0 ? root : null;
+    }
+
+    private taken(types: Types, map: Relocation, input: Taken): NumericBits | null {
+        if (is<Id<Slot>>(input)) return input.position < this.facts.count() ? this.facts.at(input) : null;
+        const row = this.constants.at(input);
+        if (is<ScalarConstant>(row)) return row.value.bits;
+        if (is<StaticConstant>(row)) return types.staticValue(map.type(row.term)).bits;
+        if (is<OpenNumber>(row)) return row.value(types.numericDomain(map.type(row.type))).bits;
+        return null;
+    }
+
+    value(types: Types, map: Relocation, input: Operand): NumericBits | null {
+        if (is<Id<Constant>>(input)) return this.taken(types, map, input);
+        const slot = this.whole(input);
+        return slot === null ? null : this.taken(types, map, slot);
     }
 
     // Whether an input of a call is known to be the least number of its domain.
@@ -73,8 +83,7 @@ export class Numbers {
         const type = slot !== null ? slot.type : is<ScalarConstant>(row) ? row.type : is<StaticConstant>(row) ? row.type
             : is<OpenNumber>(row) ? row.type : null;
         const domain = type === null ? null : numeric(types.kind(map.type(type)));
-        const bits = is<Id<Constant>>(input) ? this.value(types, map, input)
-            : input.position < this.facts.count() ? this.facts.at(input) : null;
+        const bits = this.taken(types, map, input);
         return domain !== null && bits !== null && isMinimum(domain, bits);
     }
 
@@ -82,6 +91,21 @@ export class Numbers {
         if (bits === null) return;
         while (this.facts.count() <= slot.position) this.facts.append(null);
         this.facts.exchange(slot, bits);
+    }
+
+    // The value goes on into a constant of the body, and from there into the temporary of a read.
+    transferred(this: mut<Numbers>, types: Types, map: Relocation, op: Copy | Write): void {
+        if (is<Copy>(op)) {
+            const bits = this.value(types, map, op.place);
+            this.record(op.result, bits);
+            return;
+        }
+        const slot = this.whole(op.place);
+        if (slot === null) return;
+        const role = this.rows.slots.at(slot).role;
+        if (!is<SlotUse>(role) || !role.same(constantSlot)) return;
+        const bits = this.taken(types, map, op.value);
+        this.record(slot, bits);
     }
 
     pair(this: mut<Numbers>, types: Types, map: mut<Relocation>, op: Arithmetic, position: uint32): InvalidShift | null {

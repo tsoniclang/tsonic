@@ -11,6 +11,7 @@ import type { Slot } from "../core/slot.js";
 import { Arithmetic, Bound, Convert, OpenCompute, Test, Unary } from "../core/compute.js";
 import type { OperationRow } from "../core/operation.js";
 import { Split } from "../core/split.js";
+import { Copy, Write } from "../core/transfer.js";
 import { issueCALL02, issueINDEX01, issueNUM04, issueUNSAFE03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -142,6 +143,7 @@ export function checks(types: mut<Types>, rows: BodyRows, map: mut<Relocation>, 
                 valid = false;
             }
         } else if (is<Unary | Convert>(op)) numbers.single(types, map, op, i);
+        else if (is<Copy | Write>(op)) numbers.transferred(types, map, op);
         else if (is<Bound>(op)) {
             const index = numbers.value(types, map, op.index);
             const size = numbers.value(types, map, op.length);

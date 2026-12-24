@@ -1,0 +1,366 @@
+{
+  "rules": [
+    {
+      "rule": "each type keeps its own rule",
+      "cases": [
+        {
+          "name": "bits-of-integers",
+          "source": [
+            "function f<T extends int8 | int32>(x: T, y: T): T { return x & y | x ^ y; }",
+            "export function run(): int32[] { return [f(int32(12), 10), int32(f(int8(5), 3))]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [14, 7] }]
+        },
+        {
+          "name": "the-highest-bit",
+          "source": [
+            "function f<T extends int8 | int32>(x: T): T { return x << 7; }",
+            "export function run(): int32[] { return [f(int32(1)), int32(f(int8(1)))]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [128, -128] }]
+        },
+        {
+          "name": "a-count-with-another-type",
+          "source": [
+            "function f<T extends int8 | int32>(x: T): T { return x << int32(1); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY03", "at": "int32(1)", "start": 58, "end": 66, "related": [{ "at": "x", "start": 53, "end": 54 }] }
+          ]
+        },
+        {
+          "name": "beyond-the-largest-number",
+          "source": [
+            "function f<T extends int8 | uint8 | float32>(x: T): T { return x + 1; }",
+            "export function run(): float64[] { return [float64(f(int8(127))), float64(f(uint8(255))), float64(f(float32(16777216)))]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [-128, 0, 16777216] }]
+        },
+        {
+          "name": "not-a-number",
+          "source": [
+            "function f<T extends int32 | float64>(x: T): boolean[] { return [x === x, x !== x, x < x, x <= x]; }",
+            "export function run(): boolean[] { const a = f(0.0 / 0.0); const b = f(int32(1)); return [a[0], a[1], a[2], a[3], b[0], b[1], b[2], b[3]]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [false, true, false, false, true, false, false, true] }]
+        },
+        {
+          "name": "divided-by-zero",
+          "source": [
+            "function f<T extends int32 | float64>(x: T, y: T): float64 { try { return float64(x / y); } catch (e) { return 9; } }",
+            "export function run(): float64[] { return [f(1.0, 0.0), f(-1.0, 0.0), f(0.0, 0.0), f(int32(1), 0)]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [{"float": "Infinity"}, {"float": "-Infinity"}, {"float": "NaN"}, 9] }]
+        },
+        {
+          "name": "minus-zero",
+          "source": [
+            "function f<T extends int32 | float64>(x: T): float64 { return float64(-x); }",
+            "export function run(): float64[] { return [f(0.0), f(int32(0))]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [{"float": "-0"}, 0] }]
+        }
+      ]
+    },
+    {
+      "rule": "the limits of the types decide whether a number is a T",
+      "cases": [
+        {
+          "name": "one-as-a-result",
+          "source": [
+            "function f<T extends int32 | float64>(x: T): T { return 1; }",
+            "export function run(): float64[] { return [f(0.5), float64(f(int32(2)))]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [1, 1] }]
+        },
+        {
+          "name": "on-both-sides",
+          "source": [
+            "function f<T extends int32 | float64>(x: T): T { let a: T = 0; a = x + 1; return 1 + a; }",
+            "export function run(): float64[] { return [f(0.5), float64(f(int32(2)))]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [2.5, 4] }]
+        },
+        {
+          "name": "127-in-an-int8",
+          "source": [
+            "function f<T extends int8 | int32>(x: T): T { return 127; }",
+            "export function run(): int32[] { return [f(int32(1)), int32(f(int8(1)))]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [127, 127] }]
+        },
+        {
+          "name": "128-in-an-int8",
+          "source": [
+            "function f<T extends int8 | int32>(x: T): T { return 128; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM01", "at": "128", "start": 53, "end": 56, "related": [] }
+          ]
+        },
+        {
+          "name": "minus-128-in-an-int8",
+          "source": [
+            "function f<T extends int8 | int32>(x: T): T { return -128; }",
+            "export function run(): int32[] { return [f(int32(1)), int32(f(int8(1)))]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [-128, -128] }]
+        },
+        {
+          "name": "minus-129-in-an-int8",
+          "source": [
+            "function f<T extends int8 | int32>(x: T): T { return -129; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM01", "at": "-129", "start": 53, "end": 57, "related": [] }
+          ]
+        },
+        {
+          "name": "0-and-255-in-a-uint8",
+          "source": [
+            "function f<T extends uint8 | uint64>(x: T): T { return x > 0 ? 0 : 255; }",
+            "export function run(): int32[] { return [int32(f(uint64(0))), int32(f(uint8(0))), int32(f(uint8(1)))]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [255, 255, 0] }]
+        },
+        {
+          "name": "256-in-a-uint8",
+          "source": [
+            "function f<T extends uint8 | uint64>(x: T): T { return 256; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM01", "at": "256", "start": 55, "end": 58, "related": [] }
+          ]
+        },
+        {
+          "name": "rounded-to-a-float32",
+          "source": [
+            "function f<T extends int32 | float32>(x: T): T { return 16777217; }",
+            "export function run(): float64[] { return [float64(f(float32(1))), float64(f(int32(1)))]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [16777216, 16777217] }]
+        },
+        {
+          "name": "rounded-to-a-float64",
+          "source": [
+            "function f<T extends int64 | float64>(x: T): T { return 9007199254740993; }",
+            "export function run(): boolean[] { return [f(1.0) === 9007199254740992.0, f(int64(1)) === 9007199254740993]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [true, true] }]
+        }
+      ]
+    },
+    {
+      "rule": "every type converts by its own rule",
+      "cases": [
+        {
+          "name": "to-each-type",
+          "source": [
+            "function f<T extends int8 | float64>(x: T): float64 {",
+            "    return float64(int8(x)) + float64(int16(x)) + float64(int32(x)) + float64(int64(x)) + float64(uint8(x)) + float64(uint16(x)) + float64(uint32(x)) + float64(uint64(x))",
+            "        + float64(float32(x)) + float64(x);",
+            "}",
+            "export function run(): float64[] { return [f(int8(3)), f(2.0)]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [30, 20] }]
+        },
+        {
+          "name": "outside-of-the-type",
+          "source": [
+            "function f<T extends int32 | float64>(x: T): int32 { try { return int32(uint8(x)); } catch (e) { return -1; } }",
+            "export function run(): int32[] { return [f(int32(257)), f(257.0), f(-1.0), f(0.0 / 0.0), f(255.0)]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [1, -1, -1, -1, 255] }]
+        }
+      ]
+    },
+    {
+      "rule": "an instance knows the value of a constant",
+      "cases": [
+        {
+          "name": "an-index-that-fits-one-type",
+          "source": [
+            "function f<T extends int8 | int32>(x: T, xs: int32[4]): int32 { const b: T = 64; return xs[uint32(b * 4)]; }",
+            "export function run(): int32 { return f(int8(1), [5, 6, 7, 8]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 5 }]
+        },
+        {
+          "name": "the-same-index-for-the-other-type",
+          "source": [
+            "function f<T extends int8 | int32>(x: T, xs: int32[4]): int32 { const b: T = 64; return xs[uint32(b * 4)]; }",
+            "export function run(): int32 { return f(int32(1), [5, 6, 7, 8]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "uint32(b * 4)", "start": 91, "end": 104, "related": [{ "at": "xs", "start": 88, "end": 90 }, { "at": "f(int32(1), [5, 6, 7, 8])", "start": 147, "end": 172 }] }
+          ]
+        },
+        {
+          "name": "through-two-names",
+          "source": [
+            "function f<T extends int8 | int32>(x: T, xs: int32[4]): int32 { const b: T = 64; const i = uint32(b * 4); return xs[i]; }",
+            "export function run(): int32 { return f(int32(1), [5, 6, 7, 8]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "i", "start": 116, "end": 117, "related": [{ "at": "xs", "start": 113, "end": 115 }, { "at": "f(int32(1), [5, 6, 7, 8])", "start": 160, "end": 185 }] }
+          ]
+        },
+        {
+          "name": "a-number-from-the-caller",
+          "source": [
+            "function f<N extends comptime<uint32>>(xs: int32[4]): int32 { const b: uint32 = N; return xs[b * 4]; }",
+            "export function run(): int32 { return f<7>([5, 6, 7, 8]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "b * 4", "start": 93, "end": 98, "related": [{ "at": "xs", "start": 90, "end": 92 }, { "at": "f<7>([5, 6, 7, 8])", "start": 141, "end": 159 }] }
+          ]
+        },
+        {
+          "name": "a-count-from-the-caller",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32): int32 { const b: uint32 = N; return x << b; }",
+            "export function run(): int32 { return f<40>(1); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "b", "start": 91, "end": 92, "related": [{ "at": "x", "start": 86, "end": 87 }, { "at": "f<40>(1)", "start": 134, "end": 142 }] }
+          ]
+        },
+        {
+          "name": "one-of-two-values",
+          "source": [
+            "function f<N extends comptime<int32>>(xs: int32[4], c: boolean): int32 { const b: int32 = c ? 1 : N; return xs[uint32(b)]; }",
+            "export function run(): int32 { return f<9>([5, 6, 7, 8], true); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 6 }]
+        },
+        {
+          "name": "a-variable-is-not-known",
+          "source": [
+            "function f<N extends comptime<int32>>(xs: int32[4], c: boolean): int32 { let b: int32 = N; if (c) b = 1; return xs[uint32(b)]; }",
+            "export function run(): int32 { return f<9>([5, 6, 7, 8], true); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 6 }]
+        },
+        {
+          "name": "in-every-round-of-a-loop",
+          "source": [
+            "function f<N extends comptime<int32>>(xs: int32[4]): int32 {",
+            "    let t = 0;",
+            "    for (let i = 0; i < 3; i += 1) { const b: int32 = N; const c = i; t += xs[uint32(b)] + xs[uint32(c)]; }",
+            "    return t;",
+            "}",
+            "export function run(): int32 { return f<1>([5, 6, 7, 8]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 36 }]
+        }
+      ]
+    },
+    {
+      "rule": "a value that is computed by the compiler is asked for in the instance",
+      "cases": [
+        {
+          "name": "computed-for-each-type",
+          "source": [
+            "function four<T extends int8 | int32>(x: T): T { return x * 4; }",
+            "function f<T extends int8 | int32>(x: T): uint32 { return comptime(uint32(four<T>(64))); }",
+            "export function run(): int32[] { return [int32(f(int32(1))), int32(f(int8(1)))]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [256, 0] }]
+        },
+        {
+          "name": "an-index-that-is-computed",
+          "source": [
+            "function four<T extends int8 | int32>(x: T): T { return x * 4; }",
+            "function f<T extends int8 | int32>(x: T, xs: int32[4]): int32 { return xs[comptime(uint32(four<T>(64)))]; }",
+            "export function run(): int32 { return f(int32(1), [5, 6, 7, 8]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "comptime(uint32(four<T>(64)))", "start": 139, "end": 168, "related": [{ "at": "xs", "start": 136, "end": 138 }, { "at": "f(int32(1), [5, 6, 7, 8])", "start": 211, "end": 236 }] }
+          ]
+        },
+        {
+          "name": "right-for-an-int32",
+          "source": [
+            "function part<T extends int8 | int32>(x: T): T { return 1 / (x * 4); }",
+            "function f<T extends int8 | int32>(x: T): uint32 { return comptime(uint32(part<T>(64))); }",
+            "export function run(): uint32 { return f(int32(1)); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 0 }]
+        },
+        {
+          "name": "wrong-for-an-int8",
+          "source": [
+            "function part<T extends int8 | int32>(x: T): T { return 1 / (x * 4); }",
+            "function f<T extends int8 | int32>(x: T): uint32 { return comptime(uint32(part<T>(64))); }",
+            "export function run(): uint32 { return f(int8(1)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "comptime(uint32(part<T>(64)))", "start": 129, "end": 158, "related": [{ "at": "part<T>(64)", "start": 145, "end": 156 }, { "at": "1 / (x * 4)", "start": 56, "end": 67 }, { "at": "f(int8(1))", "start": 201, "end": 211 }] }
+          ]
+        },
+        {
+          "name": "a-constant-of-the-definition",
+          "source": [
+            "function f<T extends int8 | int32>(x: T): uint32 { const b: T = 64; return comptime(uint32(b)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST03", "at": "comptime(uint32(b))", "start": 75, "end": 94, "related": [{ "at": "64", "start": 64, "end": 66 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

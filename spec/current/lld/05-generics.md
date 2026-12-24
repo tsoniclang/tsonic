@@ -514,6 +514,16 @@ At a completed call, project each bound of the callable in the receiver and call
 
 **Failure.** `fails` in a definition is the answer for unknown operands, joined over all members. Only a known count of a shift is used. `instances/checks` asks again with the closed operation and with what the instance knows about its operands, and clears the field if it cannot fail. It never sets it.
 
+**What an instance knows about a number.** `instances/numbers` follows a closed value from a constant through the operations with numbers, and through a `const` of the body, which core marks as `constantSlot`. So a wrong index is INDEX01 in the instance also if a name stands between, as it is in a function that has no type parameter:
+
+```ts
+function pick<T extends int8 | int32>(x: T, xs: int32[4]): int32 { const b: T = 64; return xs[uint32(b * 4)]; }
+pick(int8(1), [5, 6, 7, 8]);   // 5, because 64 * 4 is 0 in an int8
+pick(int32(1), [5, 6, 7, 8]);  // INDEX01: 256 in an array of 4
+```
+
+The same holds for `const at: uint32 = N;` with `N extends comptime<uint32>`. A `let`, an input, a capture and the result of a call are not known.
+
 **Written numbers.** The literal takes the type `T` where a closed numeric type would be taken: from the place, from the other operand, and from the parameter `T` of a call. It has to fit every member (NUM01 with the first one that it does not fit). It is one `OpenNumber` with the bits for all members, so nothing is rounded twice. `typing/known` says that it is fixed and has no value. A shift count is not affected.
 
 ```ts
