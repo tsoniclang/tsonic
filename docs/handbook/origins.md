@@ -37,7 +37,38 @@ export function example(): boolean {
 
 `borrow<Camera, a | b>` means: a camera to read, which is `a` or `b`. The names are those of the parameters.
 
-The same is asked of a field that borrows, if the constructor has several inputs, and of the type of a function. A string or a number that is not `owned` is lent as well and counts as an input.
+The same is asked of a field that borrows, if the constructor has several inputs, and of the type of a function. A string, a number or a boolean that is only read counts only if there is no other input.
+
+```ts run example() = 7
+class Grid {
+    private cells: int32[];
+    constructor() { this.cells = [5, 7]; }
+
+    cell(index: uint32): borrow<int32> { return this.cells[index]; }
+}
+
+export function example(): int32 { return new Grid().cell(1); }
+```
+
+A function that returns an interface value or a function and only reads a text counts as holding that text. Take it as `owned<string>` if it does not.
+
+```ts run example() = "square"
+interface Shape { name(): string; }
+
+class Square implements Shape {
+    name(): string { return "square"; }
+}
+
+function make(kind: owned<string>): Shape {
+    if (kind === "square") return new Square();
+    throw new Error(`There is no shape ${kind}.`);
+}
+
+export function example(): string {
+    const kind = "square";
+    return make(kind).name();
+}
+```
 
 ## Why it is written down
 

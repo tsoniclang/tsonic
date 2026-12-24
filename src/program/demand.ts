@@ -56,14 +56,29 @@ export const demandSearch = new DemandRole(2);
 // Bodies that run while the compiler runs. They have the answers too, but no function that `code` made.
 export const demandGroup = new DemandRole(3);
 
-// The applications of a set, each with the place that asked for it first.
+// What asked for an instance first. The site is that of a finding in the instance: the call in a function that is not generic,
+// from which everything else follows. The place is the call itself, in the body of the asker. This one is null for a definition,
+// for a root, and for what a claim about threads needs.
+export class Reason implements ImplicitlyCopyable {
+    readonly site: Span;
+    readonly place: Span;
+    readonly asker: uint32 | null;
+
+    constructor(site: Span, place: Span, asker: uint32 | null) {
+        this.site = site;
+        this.place = place;
+        this.asker = asker;
+    }
+}
+
+// The applications of a set.
 export class Followed {
     keys: Keys;
-    requests: Table<InstanceKey, Span>;
+    requests: Table<InstanceKey, Reason>;
 
     constructor() {
         this.keys = new Keys();
-        this.requests = new Table<InstanceKey, Span>();
+        this.requests = new Table<InstanceKey, Reason>();
     }
 }
 
@@ -86,6 +101,8 @@ export class Demand {
     answers: Answers;
     // A search can begin with those of an earlier one.
     followed: Followed;
+    // The instance whose body is followed, if a search follows one.
+    asker: uint32 | null;
     private results: PairIndex;
     private signatures: Table<InstanceKey, CallableHeader>;
     private published: uint32 | null;
@@ -109,6 +126,7 @@ export class Demand {
         this.methods = new PairIndex();
         this.answers = new Answers();
         this.followed = new Followed();
+        this.asker = null;
         this.results = new PairIndex();
         this.signatures = new Table<InstanceKey, CallableHeader>();
         this.published = null;
@@ -144,29 +162,34 @@ export class Demand {
         // cannot tell which they are.
         const site = this.span(this.bindings.nameNode(declaration));
         const charge = this.published === null && !this.searches;
-        return this.enter(key, site, charge, reports);
+        return this.enter(key, site, site, charge, reports);
     }
 
     reserve(this: mut<Demand>, key: InstanceKey, reports: mut<Reports>): InstanceId | null {
         const site = this.span(this.bindings.nameNode(key.declaration));
-        return this.enter(key, site, true, reports);
+        return this.enter(key, site, site, true, reports);
     }
 
-    requested(position: uint32): Span { return this.followed.requests.at(new Id<InstanceKey>(position)); }
+    requested(position: uint32): Span { return this.followed.requests.at(new Id<InstanceKey>(position)).site; }
 
     request(this: mut<Demand>, key: InstanceKey, site: Span, reports: mut<Reports>): InstanceId | null {
-        return this.enter(key, site, true, reports);
+        return this.enter(key, site, site, true, reports);
+    }
+
+    // A call in a generic body that this instance has.
+    requestAt(this: mut<Demand>, key: InstanceKey, site: Span, place: Span, reports: mut<Reports>): InstanceId | null {
+        return this.enter(key, site, place, true, reports);
     }
 
     // An application of the evaluation. The program checks it and does not have it.
-    review(this: mut<Demand>, key: InstanceKey, site: Span, reports: mut<Reports>): void { this.enter(key, site, false, reports); }
+    review(this: mut<Demand>, key: InstanceKey, site: Span, reports: mut<Reports>): void { this.enter(key, site, site, false, reports); }
 
-    private enter(this: mut<Demand>, key: InstanceKey, site: Span, charge: boolean, reports: mut<Reports>): InstanceId | null {
+    private enter(this: mut<Demand>, key: InstanceKey, site: Span, place: Span, charge: boolean, reports: mut<Reports>): InstanceId | null {
         const previous = this.followed.keys.lookup(key);
         if (previous !== null) return previous;
         // A private definition can still request an unbounded family of applications.
         if (charge && !this.symbolic && !reports.admitInstance(site)) return null;
-        this.followed.requests.append(site);
+        this.followed.requests.append(new Reason(site, place, this.asker));
         return this.followed.keys.intern(key);
     }
 
@@ -178,7 +201,7 @@ export class Demand {
     }
 
     reserveFragment(this: mut<Demand>, key: InstanceKey, result: TypeId, site: Span): InstanceId {
-        this.followed.requests.append(site);
+        this.followed.requests.append(new Reason(site, site, null));
         const root = this.followed.keys.fragment(key);
         this.results.insert(root.position, 0, result.position);
         return root;

@@ -107,7 +107,7 @@ Exactly one of the four is present, where present means not empty for `diagnosti
 | `IssueRow` | code, field, instance or null, module or null, path or null, item: the id for IN10, or null, native: the name in the library of the item with a finding in its text, or null |
 | `DiagnosticRow` | code, site, spelling or null, production or null, expected, actual (each text, number or null), expectedSource, actualSource: how the source writes a type or a token there, or null, reason: what to write in this case, or the text of the caller for LINK07 and LINK10, or null, related: `List<SiteRow>`, applications: `List<ApplicationRow>`. The last is for a finding in a text of `code`: the applications that lead to the text, the innermost first. |
 | `SiteRow` | instance, module, path, line, column, start, end, text: `TextRow` or null. For a place in a text of `code`, the others are the place of the `code` |
-| `TextRow` | text: the whole text of the `code`, start, end: the first and the last position of the place in it |
+| `TextRow` | text: the whole text of the `code`, start, end: the place in it, in units of UTF-16. `end` is the first position behind it. |
 | `ApplicationRow` | name: the function with its closed types, site: `SiteRow` of the call |
 | `LimitRow` | kind, dimension, used, requested, ceiling, operation, trail: `List<TrailRow>`. `requested` can be larger than a `uint32`. |
 | `TrailRow` | instance, module, start, end, each or null. The first one is the place where the limit was reached, the next ones are the requests that led there. |
@@ -136,7 +136,7 @@ Whole programs with their outcome are [cases](12-cases.md).
 
 ## With parts 13 and 14
 
-Not built: `stateCondition`, `stateRelease`, `stateUses`, `stateSupplies` and `stateNote`. No library for JavaScript needs them. The first target that does adds them ([part 14, section 11](14-descriptions.md#11-what-is-built-and-what-a-target-needs)).
+Not built: `stateCondition`, `stateRelease`, `stateUses`, `stateSupplies` and `stateNote`, and the facts `provided`, `open` and `copies`. `stateFact` with one of these facts is IN10. No library for JavaScript needs them. The first target that does adds them ([part 14, section 11](14-descriptions.md#11-what-is-built-and-what-a-target-needs)).
 
 The functions with which a caller answers the collecting stage and describes a library. There is no second way to give a contract: a function of the platform list, one in a native file and one of a library all state facts about an id.
 
@@ -220,7 +220,7 @@ A description brings no source, so it opens no row. A name of a described module
 
 | Function | Facts of part 14, section 4 |
 | --- | --- |
-| `stateFact(project, id, subject, position, fact, value)` | those with one closed value: `fails`, `ends`, `keeps`, `accepts`, `reenters`, `category`, `identity`, `escapes`, `provided`, `open`, and `sendable` and `shareable` with `no`, `yes` or `if` |
+| `stateFact(project, id, subject, position, fact, value)` | those with one closed value: `fails`, `ends`, `keeps`, `accepts`, `reenters`, `category`, `identity`, `escapes`, and `sendable` and `shareable` with `no`, `yes` or `if` |
 | `stateCondition(project, id, fact, parameter)` | one type parameter on which `sendable` or `shareable` with `if` depends |
 | `stateWrites(project, id, subject, position, success, error)` | `writes` |
 | `stateCalls(project, id, subject, position, during, later, repeated, foreign, overlapping)` | `calls`, for an input or a place of the result |
@@ -233,7 +233,7 @@ A description brings no source, so it opens no row. A name of a described module
 | `stateSupplies(project, id, requirement, supplier)` | `satisfies`: in the class `id`, the function `supplier` supplies `requirement`. All three are ids. Every requirement of an interface in the head of the class needs one, unless it is `provided`. |
 | `stateNote(project, id, text)` | `note`: documentation for messages. It decides nothing. |
 
-In the compiler each of them is one class of the union `Fact`. A name that is not known, a fact that does not fit its subject, a double row and an impossible combination are IN10, reported by `checkSource`.
+In the compiler each fact that is built is one class of the union `Fact`. A name that is not known, a fact that does not fit its subject, a double row and an impossible combination are IN10, reported by `checkSource`.
 
 - A fact that the checker does not use yet leaves the declaration out with "not supported yet". It is never dropped.
 - **`protocol` has no function yet.** On JavaScript every result arrives on the thread of the program, so an asynchronous function needs no statement about it. The function is added with the first target whose libraries settle on other threads, and changes none of these rows.

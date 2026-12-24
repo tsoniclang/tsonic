@@ -118,6 +118,87 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "a map and a value that can be null are no nodes of a document",
+      "cases": [
+        {
+          "name": "map",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "xml.ts", "path": "src/xml.ts", "text": { "file": "ast/xml.tsonic.ts" } },
+            {
+              "instance": "app",
+              "module": "a.ts",
+              "path": "src/a.ts",
+              "text": [
+                "import { xml } from \"./xml.ts\";",
+                "type M = { a:Map<string,int32> };",
+                "export function run():string { const x:M = {a:new Map<string,int32>()}; return xml<M>(x); }"
+              ]
+            }
+          ],
+          "roots": [["app", "a.ts"]],
+          "refused": [
+            {
+              "code": "CONST04",
+              "module": ["app", "xml.ts"],
+              "at": "code",
+              "start": 2693,
+              "end": 2697,
+              "related": [
+                { "module": ["app", "xml.ts"], "at": "xmlCode(ast<T>(), false)", "start": 2729, "end": 2753 },
+                { "module": ["app", "xml.ts"], "at": "throw new Error(\"unsupported XML node\");", "start": 2435, "end": 2475 },
+                {
+                  "module": ["app", "xml.ts"],
+                  "at": "code",
+                  "start": 2842,
+                  "end": 2846,
+                  "text": { "at": "element<XmlField0>(\"a\",x.a)", "start": 42, "end": 69 }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "nullable",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "xml.ts", "path": "src/xml.ts", "text": { "file": "ast/xml.tsonic.ts" } },
+            {
+              "instance": "app",
+              "module": "a.ts",
+              "path": "src/a.ts",
+              "text": [
+                "import { xml } from \"./xml.ts\";",
+                "type M = { a:string|null };",
+                "export function run():string { const x:M = {a:null}; return xml<M>(x); }"
+              ]
+            }
+          ],
+          "roots": [["app", "a.ts"]],
+          "refused": [
+            {
+              "code": "CONST04",
+              "module": ["app", "xml.ts"],
+              "at": "code",
+              "start": 2693,
+              "end": 2697,
+              "related": [
+                { "module": ["app", "xml.ts"], "at": "xmlCode(ast<T>(), false)", "start": 2729, "end": 2753 },
+                { "module": ["app", "xml.ts"], "at": "throw new Error(\"unsupported XML node\");", "start": 2435, "end": 2475 },
+                {
+                  "module": ["app", "xml.ts"],
+                  "at": "code",
+                  "start": 2842,
+                  "end": 2846,
+                  "text": { "at": "element<XmlField0>(\"a\",x.a)", "start": 42, "end": 69 }
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

@@ -93,8 +93,9 @@ function build(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, roots: Roots, r
     if (helpers === null) return null;
     let made = new Made();
     if (!reports.hasErrors() && bindings.makes()) {
+        const reader = bindings.syntax().file(roots.positions.at(0)).parsed.unit().key().instance;
         let rounds = new Rounds(bindings, tasks, bodies, constants, made);
-        if (!rounds.run(reports) && !reports.hasErrors()) return null;
+        if (!rounds.run(reader, reports) && !reports.hasErrors()) return null;
     }
     let headers = tasks.view();
     if (reports.hasErrors()) {

@@ -1,6 +1,9 @@
-import type { InstanceId } from "../core/key.js";
-import type { DeclarationId } from "../names/declaration.js";
+import type { InstanceId, InstanceKey } from "../core/key.js";
+import { type DeclarationId, spelling } from "../names/declaration.js";
+import type { Bindings } from "../names/scopes.js";
 import { type borrow, Error, type uint32 } from "../platform/core.js";
+import type { Headers } from "../signatures/completed.js";
+import { DeclaredSource, unnamed } from "../signatures/declared-text.js";
 import type { Types } from "../types/formation.js";
 import type { TypeId, Variable } from "../types/type-rows.js";
 import { longestText, type TypeSource, TypeWriter, writtenType } from "../types/type-text.js";
@@ -35,5 +38,23 @@ export function textOfInstance(program: Program, id: InstanceId): string {
         writer.type(source, program.rows.pool.at(actuals, position));
     }
     if (actuals.count !== 0) writer.text(">");
+    return writer.result();
+}
+
+// A function with its closed types, for a person who writes the package `reader`: `print<int32[]>`, `Box<string>.get`.
+export function appliedText(bindings: Bindings, headers: Headers, key: InstanceKey, reader: string): string {
+    const source = new DeclaredSource(bindings, headers, reader);
+    let writer = new TypeWriter<DeclaredSource>(longestText, true);
+    const hidden = source.hidden(key.declaration);
+    if (hidden === null && key.owner !== null) {
+        writer.type(source, key.owner);
+        writer.text(".");
+    }
+    writer.text(hidden === null ? spelling(bindings.syntax(), bindings.nameNode(key.declaration)) : unnamed("a function of `", hidden));
+    for (let slot: uint32 = 0; slot < key.actuals.count; slot += 1) {
+        writer.text(slot === 0 ? "<" : ", ");
+        writer.type(source, headers.types().argument(key.actuals, slot));
+    }
+    if (key.actuals.count !== 0) writer.text(">");
     return writer.result();
 }

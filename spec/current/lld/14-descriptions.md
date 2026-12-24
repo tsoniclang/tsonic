@@ -537,7 +537,7 @@ Everything whose first need is JavaScript is built. The other rows are not, and 
 | `uses` of a type parameter, owners in libraries | Rust, Mojo |
 | owners and views of a library | Rust, Mojo |
 
-**The form of the answer has all rows, except `protocol`.** A row that is not built leaves the declaration out, with the reason "not supported yet". So nothing is accepted without its proof, and no format changes when a target is added.
+**The interface has the rows that are built.** [Part 11](11-interface.md#with-parts-13-and-14) lists the others. A target leaves a declaration out that needs one of them, with the reason "not supported yet". A fact that the interface has and the checker does not use yet leaves the declaration out as well. So nothing is accepted without its proof. A target that needs a new row adds it, and no row that exists changes.
 
 ## 12. Loading, errors, and measurements
 

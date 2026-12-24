@@ -2,7 +2,7 @@
 import { ActualText, ExpectedText } from "@platform/vocabulary";
 import { List, rowAt, rowCount } from "@platform/list";
 import { Check } from "@public/check";
-import { DiagnosticRow, SiteRow } from "@public/diagnostic";
+import { ApplicationRow, DiagnosticRow, SiteRow, TextRow } from "@public/diagnostic";
 import { IssueRow } from "@public/issue";
 import { LimitRow, TrailRow } from "@public/limit";
 import { readFileSync } from "node:fs";
@@ -170,8 +170,131 @@ function diagnosticLines(lines: mut<string[]>, row: DiagnosticRow, libraries: Li
         if (hint !== null) parts.add(hint);
     }
     lines.add(parts.join(" "));
+    textLines(lines, row.site, "  ");
     for (let position: uint32 = 0; position < rowCount(row.related); position += 1) {
-        lines.add(`  related ${siteText(rowAt(row.related, position), libraries)}`);
+        const site = rowAt(row.related, position);
+        lines.add(`  related ${siteText(site, libraries)}`);
+        textLines(lines, site, "    ");
+    }
+    applicationLines(lines, row.applications, libraries);
+}
+
+// A line of a text has at most this many characters around the place.
+const widest: uint32 = 120;
+// The types of a function that are shown.
+const longest: uint32 = 80;
+
+// A character of a text as it is shown.
+function shownCode(code: uint32): string {
+    if (code === 10) return "\\n";
+    if (code === 13) return "\\r";
+    if (code === 9) return "\\t";
+    const hidden = code < 32 || (code > 126 && code < 160) || code === 0x2028 || code === 0x2029;
+    return hidden ? `\\u{${hexadecimal(code)}}` : string.fromCode(code) ?? "";
+}
+
+function hexadecimal(value: uint32): string {
+    let left = value;
+    let text = "";
+    while (text.isEmpty || left !== 0) {
+        const digit = left % 16;
+        text = `${string.fromCode(digit < 10 ? digit + 48 : digit + 87) ?? ""}${text}`;
+        left = (left - left % 16) / 16;
+    }
+    return text;
+}
+
+// The line of a text with a place in it, and the lines behind it if the place goes on there. The place is from `first` to `last`.
+class Excerpt {
+    codes: uint32[];
+    first: uint32;
+    last: uint32;
+
+    constructor(row: TextRow) {
+        this.codes = [];
+        this.first = 0;
+        this.last = 0;
+        let units: uint32 = 0;
+        for (const code of row.text) {
+            const ends = code === 10 || code === 13;
+            if (ends && units >= row.end) break;
+            if (units < row.start) this.first += 1;
+            if (units < row.end) this.last += 1;
+            this.codes.add(code);
+            units += code > 0xffff ? 2 : 1;
+            if (!ends || units > row.start) continue;
+            this.codes = [];
+            this.first = 0;
+            this.last = 0;
+        }
+    }
+
+    // Where the part begins that is shown. The place is in the middle, if there is enough on both sides.
+    begin(): uint32 {
+        const count = this.codes.count;
+        if (count <= widest) return 0;
+        const length = this.last - this.first;
+        const room: uint32 = length < widest ? widest - length : 0;
+        const before = (room - room % 2) / 2;
+        const from: uint32 = this.first > before ? this.first - before : 0;
+        return length >= widest || from + widest <= count ? from : count - widest;
+    }
+}
+
+// The place in the text of a `code`, if this is one, with a mark below it.
+function textLines(lines: mut<string[]>, site: SiteRow, space: string): void {
+    const row: borrow<TextRow | null> = site.text;
+    if (row === null) return;
+    const excerpt = new Excerpt(row);
+    const begin = excerpt.begin();
+    let shown: string[] = [];
+    let marks: string[] = [];
+    if (begin > 0) {
+        shown.add("…");
+        marks.add(" ");
+    }
+    let end = begin;
+    while (end < excerpt.codes.count && end - begin < widest) {
+        const part = shownCode(excerpt.codes[end]);
+        shown.add(part);
+        const mark = end < excerpt.first ? " " : "^";
+        for (const _ of part) if (end <= excerpt.first || end < excerpt.last) marks.add(mark);
+        end += 1;
+    }
+    if (end < excerpt.codes.count) shown.add("…");
+    // The end of the text.
+    else if (excerpt.first === end) marks.add("^");
+    lines.add(`${space}in the text of this \`code\`, at ${row.start}:`);
+    lines.add(`${space}| ${shown.join("")}`);
+    lines.add(`${space}| ${marks.join("")}`);
+}
+
+// A function with its types. Of long ones there is only the beginning.
+function shownName(name: string): string {
+    const list = name.find("<");
+    if (list === null) return name;
+    let parts: string[] = [name.slice(name.start, list)];
+    let count: uint32 = 0;
+    for (const code of name.slice(list)) {
+        if (count > longest) {
+            parts.add("…");
+            break;
+        }
+        parts.add(string.fromCode(code) ?? "");
+        count += 1;
+    }
+    return parts.join("");
+}
+
+function applicationLines(lines: mut<string[]>, rows: List<ApplicationRow>, libraries: Libraries): void {
+    const count = rowCount(rows);
+    for (let position: uint32 = 0; position < count; position += 1) {
+        if (count > 5 && position >= 3 && position < count - 2) {
+            if (position === 3) lines.add(`  … and ${count - 5} more`);
+            continue;
+        }
+        const row = rowAt(rows, position);
+        lines.add(`  ${shownName(row.name)} · ${siteText(row.site, libraries)}`);
     }
 }
 

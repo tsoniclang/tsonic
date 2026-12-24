@@ -1,4 +1,5 @@
 import { IdList } from "../../src/base/id-list.js";
+import { Application, MadeText } from "../../src/diagnostics/made.js";
 import type { Reports } from "../../src/diagnostics/reports.js";
 import { Closure } from "../../src/names/closure.js";
 import { Surroundings } from "../../src/names/computed.js";
@@ -84,6 +85,9 @@ function add(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, order: mut<Order>
     closedTypes(bindings, tasks, "Around", closed);
     const surroundings = Surroundings.of(bindings, place);
     const unit = bindings.nextText(surroundings.home, new SourceText(text, unitLength(text)));
+    const number = unit.key().text();
+    if (number === null) throw new Error("Expected a text");
+    reports.addText(number, new MadeText(bindings.syntax().span(bindings.nameNode(place)), text, createList<Application>()));
     const file = parseComputed(move(unit), surroundings.names(bindings), reports);
     if (file === null) return null;
     const task = tasks.taskCount();

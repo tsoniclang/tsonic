@@ -153,20 +153,9 @@ The input is a finished `Body`, the output a `Verified`. Verify knows no syntax 
 - A temporary that is not ready reports nothing: the read that made it so was reported. A write of such a value leaves the destination as it is. So `let y: int32 = y; return y;` has two findings, and `y += 1; return y;` for an unset `y` as well.
 - Where two paths meet, a slot is ready only if it is ready on both.
 
-**Outcome.** An operation can fail by itself if it is:
+**Outcome.** [Part 8, section 2](08-failure.md#2-which-operations-can-fail) has the table of the operations that can fail. `Leave` with `ThrowExit` always fails, but its edge is `left`, as for every `Leave`; it has no `failed` edge. All operations that the table does not have never fail.
 
-| Operation | Fails |
-| --- | --- |
-| `Arithmetic` | in a checked domain; a shift; a division or a remainder of integers |
-| `Unary` | in a checked domain |
-| `Convert` | with the checked policy or a rule that faults |
-| `OpenCompute` | if the operation can fail for one member of the bound |
-| `Bound`, `Await` | always |
-| `Leave` with `ThrowExit` | always. Its edge is `left`, as for every `Leave`; it has no `failed` edge. |
-| `Call` | as the target says: an instance by its effects, an external operation by its contract (from part 9 on; until then as if it can fail), `lock` always, `load` and `store` never, a function value, a slot of an interface and a requirement always |
-| others | never |
-
-Floating point arithmetic never fails. An operation completes unless it is a `Leave`, a call of a target that does not complete, or a control operation whose blocks do not reach its end. An operation that is not reached neither fails nor completes, and it adds nothing to the summary.
+Floating point arithmetic never fails. An operation completes unless it is a `Leave`, a call of a target that does not complete, an `Await` of a `Task<never>`, or a control operation whose blocks do not reach its end. An operation that is not reached neither fails nor completes, and it adds nothing to the summary.
 
 **Exits.** For each edge out of a scope there is one row in that scope, also if it releases nothing: `failed` for an operation that can fail, `left` for a `Leave` that goes out of it, `completed` of the last operation if the end of the block is reached. An empty block has no last operation and no exit. A row is found by scope and edge while the walk runs, because a later round replaces it. At the end the rows are laid out by scope, in the order in which control first left by them. Equal lists of releases are the same run. A value whose type is implicitly copyable has no release step, not even a plain one: it owns nothing, and its storage is that of the slot. In this part all types are of that kind.
 

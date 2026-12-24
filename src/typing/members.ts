@@ -7,7 +7,7 @@ import { type DeclarationId, spelling } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
 import { domainUInt32 } from "../names/standard.js";
 import { NumericBits } from "../platform/bits.js";
-import { is, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { is, move, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { scalarAt, unitLength } from "../platform/strings.js";
 import { FieldHeader } from "../signatures/publication.js";
 import { Constructor, Field, Routine } from "../syntax/declaration.js";
@@ -21,7 +21,7 @@ import type { Context } from "./context.js";
 import { type ExpressionId, Faulty, FieldAt, Projection, Rights, type TypedExpression, View, type Meaning, Read } from "./expressions.js";
 import { faulty } from "./findings.js";
 import type { LocalId } from "./locals.js";
-import { lacks, unknownName } from "./missing.js";
+import { lacks, unasked, unknownName } from "./missing.js";
 import { leftOutMember } from "./overloads.js";
 import { rights } from "./places.js";
 import { offered } from "./offers.js";
@@ -64,6 +64,11 @@ export function member(context: Context, owner: DeclarationId | null, name: Node
         if (missing !== null) {
             const omission = syntax.items.omission(missing);
             reports.report(Finding.unavailable(issueLINK10, syntax.span(name), omission.name, omission.reason));
+            return null;
+        }
+        const later = owner === null ? null : unasked(syntax, bindings.nameNode(owner), name);
+        if (later !== null) {
+            reports.report(move(later));
             return null;
         }
         const related = owner === null ? null : syntax.span(bindings.nameNode(owner));

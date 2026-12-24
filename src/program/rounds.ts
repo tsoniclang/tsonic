@@ -1,6 +1,7 @@
 import { IdList } from "../base/id-list.js";
 import { InstanceKey } from "../core/key.js";
 import { chargeSpecialization } from "../diagnostics/dimensions.js";
+import { MadeText } from "../diagnostics/made.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { ComputedText } from "../evaluate/computed.js";
 import { Surroundings } from "../names/computed.js";
@@ -49,21 +50,21 @@ export class Rounds {
         this.made = made;
     }
 
-    // False after a finding. The round is completed first, so that its other texts have theirs too.
-    run(this: mut<Rounds>, reports: mut<Reports>): boolean {
-        let progress = new Progress();
+    // `reader` is the package that is compiled. False after a finding. The round is completed first, so that its other texts have theirs too.
+    run(this: mut<Rounds>, reader: string, reports: mut<Reports>): boolean {
+        let progress = new Progress(reader);
         for (let round: uint32 = 0; ; round += 1) {
             let headers = this.tasks.view();
             const waiting = this.bodies.waiting(this.bindings, headers, progress, reports);
             if (reports.stopped()) return false;
             if (rowCount(waiting) === 0) return true;
             if (!reports.checkDepth(chargeSpecialization, round, this.bindings.syntax().span(rowAt(waiting, 0).place))) return false;
-            if (!this.round(waiting, reports) || reports.hasErrors()) return false;
+            if (!this.round(waiting, progress, reports) || reports.hasErrors()) return false;
         }
     }
 
     // False if the work is refused, or if nothing of the round can run.
-    private round(this: mut<Rounds>, waiting: List<Waiting>, reports: mut<Reports>): boolean {
+    private round(this: mut<Rounds>, waiting: List<Waiting>, progress: Progress, reports: mut<Reports>): boolean {
         let order = new Order(this.constants.evaluations, this.bodies, this.constants.requests);
         const reached = order.texts(this.bindings, this.tasks, waiting, reports);
         if (reached === null) return false;
@@ -73,7 +74,7 @@ export class Rounds {
         let added = new IdList<Declaration>();
         for (let i: uint32 = 0; i < rowCount(texts); i += 1) {
             const text = rowAt(texts, i);
-            const id = text === null ? null : this.add(rowAt(waiting, i), text, reports);
+            const id = text === null ? null : this.add(rowAt(waiting, i), text, progress, reports);
             if (reports.stopped()) return false;
             if (id !== null) added.append(id);
         }
@@ -102,12 +103,16 @@ export class Rounds {
     }
 
     // The function of one text, without its body. Null after a finding.
-    private add(this: mut<Rounds>, waiting: Waiting, text: ComputedText, reports: mut<Reports>): DeclarationId | null {
+    private add(this: mut<Rounds>, waiting: Waiting, text: ComputedText, progress: Progress, reports: mut<Reports>): DeclarationId | null {
         const before = reports.findingCount();
         const around = Surroundings.of(this.bindings, waiting.owner);
         const closed = this.closed(waiting, text, around, reports);
         if (closed === null) return null;
         const unit = this.bindings.nextText(around.home, new SourceText(text.text, unitLength(text.text)));
+        const number = unit.key().text();
+        if (number === null) throw new Error("Expected a text");
+        const applications = progress.applications(this.bindings, this.tasks.view(), waiting.application);
+        reports.addText(number, new MadeText(this.bindings.syntax().calleeSpan(waiting.place), text.text, move(applications)));
         const file = parseComputed(move(unit), around.names(this.bindings), reports);
         if (file === null) return null;
         const task = this.tasks.taskCount();

@@ -28,7 +28,7 @@ function refused(declarations, rows) {
     const functions = rows.map(([form, text], i) => `export function f${i}(): void { const f = code<${form}>({ text: ${JSON.stringify(text)}, types: [] }); }`);
     const { diagnostics, program } = check(declarations + functions.join("\n"));
     assert.equal(program, null);
-    assert.deepEqual([...diagnostics].map(row => [row.code, row.site.start, row.site.end]).sort(),
+    assert.deepEqual([...diagnostics].map(row => [row.code, row.site.text.start, row.site.text.end]).sort(),
         rows.flatMap(([, text, ...found]) => found.map(([code, at]) => [code, text.indexOf(at), text.indexOf(at) + at.length])).sort());
 }
 

@@ -1,0 +1,38 @@
+{
+  "rules": [
+    {
+      "rule": "Evaluation uses closed inputs even when a runtime argument would have identical contents.",
+      "cases": [
+        {
+          "name": "runtime-text-is-not-a-constant",
+          "library": true,
+          "source": [
+            "function make(s:string):int32{return code<()=>int32>({text:s,types:[]})();}",
+            "export function run():int32{return make(\"()=>4\");}"
+          ],
+          "refused": [{ "code": "CONST03", "at": "code", "start": 37, "end": 41, "related": [{ "at": "s", "start": 59, "end": 60 }] }]
+        },
+        {
+          "name": "a-plain-function-name-is-still-usable",
+          "library": true,
+          "source": [
+            "function code(x:int32):int32{return x+2;}",
+            "export function run():int32{const f:(n:int32)=>int32=code;return f(7);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 9 }]
+        },
+        {
+          "name": "an-ordinary-helper-hides-the-intrinsic",
+          "library": true,
+          "source": [
+            "function ast(x:int32):int32{return x+1;}",
+            "export function run():int32{return code<(n:int32)=>int32>({text:\"x=>ast(x)\",types:[]})(6);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 7 }]
+        }
+      ]
+    }
+  ]
+}

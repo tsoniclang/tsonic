@@ -8,6 +8,7 @@ import type { Body } from "../core/body.js";
 import { CallableConstant, type Constant, ScalarConstant } from "../core/constant.js";
 import type { BodyRows } from "../core/body.js";
 import { type ClosureKey, DeliveryKey, type ExternalId, ExternalKey, type InstanceId, type InstanceKey, ModuleConstantKey } from "../core/key.js";
+import type { Origin } from "../core/origin.js";
 import type { Place } from "../core/place.js";
 import type { Run } from "../core/run.js";
 import { chargeSpecialization } from "../diagnostics/dimensions.js";
@@ -17,7 +18,7 @@ import { Relocation } from "../instances/relocate.js";
 import { witness } from "../instances/witnesses.js";
 import { SharedFields, type Shapes } from "../instances/shared-fields.js";
 import { substitute } from "../instances/substitute.js";
-import type { ExternalUse, Part, References } from "../instances/part.js";
+import type { BodyUse, ExternalUse, Part, References, RequirementUse } from "../instances/part.js";
 import { Conversion, type Template } from "../instances/template.js";
 import { Arrows } from "../lowering/closures.js";
 import { Error, type ImplicitlyCopyable, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
@@ -92,25 +93,30 @@ class Filling {
         this.site = site;
     }
 
+    // The call in the template.
+    private place(demand: Demand, origin: Origin | null): Span { return origin === null ? this.site : demand.span(origin.node); }
+
     private calls(headers: mut<Headers>, context: Specialization, demand: mut<Demand>, map: mut<Relocation>,
         reports: mut<Reports>): boolean {
-        const calls: borrow<IdList<InstanceKey>> = this.part.references.calls;
-        for (let i: uint32 = 0; i < calls.count(); i += 1) {
-            const id = calls.at(i);
+        const calls: borrow<List<BodyUse>> = this.part.references.calls;
+        for (let i: uint32 = 0; i < rowCount(calls); i += 1) {
+            const use: BodyUse = rowAt(calls, i);
+            const id = use.target;
             if (map.targets.lookup(id.position, 0) !== null) continue;
             const key = project(headers, context, this.shared.applications.at(id), this.site, reports);
             if (key === null) return false;
             if (key.actuals.open || (key.owner !== null && headers.types().open(key.owner))) {
                 throw new Error("Open application in a closed body");
             }
-            const target = demand.request(key, this.site, reports);
+            const place = this.place(demand, use.origin);
+            const target = demand.requestAt(key, this.site, place, reports);
             if (target === null) return false;
             map.targets.insert(id.position, 0, target.position);
         }
         const externals: borrow<List<ExternalUse>> = this.part.references.externals;
         for (let i: uint32 = 0; i < rowCount(externals); i += 1) {
             const use: ExternalUse = rowAt(externals, i);
-            const id = use.id;
+            const id = use.target;
             if (map.externals.lookup(id.position, 0) !== null) continue;
             const key = project(headers, context, this.shared.externals.at(id), this.site, reports);
             const header = key === null ? null : signature(demand.bindings, headers, key, this.site, reports);
@@ -182,13 +188,15 @@ class Filling {
 
     private requirements(headers: mut<Headers>, context: Specialization, demand: mut<Demand>,
         map: mut<Relocation>, reports: mut<Reports>): boolean {
-        const selected: borrow<List<RequirementTarget>> = this.part.references.requirements;
+        const selected: borrow<List<RequirementUse>> = this.part.references.requirements;
         for (let i: uint32 = 0; i < rowCount(selected); i += 1) {
-            const target = rowAt(selected, i);
+            const use: RequirementUse = rowAt(selected, i);
+            const target = use.target;
             if (map.witnesses.lookup(target) !== null) continue;
             const key = this.supplier(demand, headers, context, target, reports);
             if (key === null) return false;
-            const answer: InstanceId | SlotTarget | null = is<SlotTarget>(key) ? key : demand.request(key, this.site, reports);
+            const place = this.place(demand, use.origin);
+            const answer: InstanceId | SlotTarget | null = is<SlotTarget>(key) ? key : demand.requestAt(key, this.site, place, reports);
             if (answer === null) return false;
             map.witnesses.remember(target, answer);
         }

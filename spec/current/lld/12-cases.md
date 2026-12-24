@@ -107,7 +107,9 @@ A case has exactly one of these:
 | `limited` | `{ dimension }`, and `used` and `requested` for `modules`, `bytes` and `diagnostics`. `requested` is a text, because the number can be larger than 2^53. |
 | `invalid` | `{ code, field, instance, module, path, item }` of the issue; absent fields are null |
 
-A diagnostic has `code`, `start`, `end` and `related`. `module` is present if it is not the first root. `at` repeats the text between `start` and `end`, shortened with `…` after 40 characters, so that a reader does not have to count. The reader of the cases compares it with the source. `expected`, `actual`, `spelling`, `production` and `reason` are present where the detail is part of the rule. A field that is absent is not compared, except `module` and `related`.
+A diagnostic has `code`, `start`, `end` and `related`. `module` is present if it is not the first root. `at` repeats the text between `start` and `end`, shortened with `…` after 40 characters, so that a reader does not have to count. The reader of the cases compares it with the source. `expected`, `actual`, `spelling`, `production` and `reason` are present where the detail is part of the rule. A field that is absent is not compared, except `module`, `related`, `text` and `applications`.
+
+For a place in a text of `code`, the place is that of the `code`, and `text` has `at`, `start` and `end` in the text. `applications` has the `name` and the place of each application that leads to the text, the innermost first.
 
 ### Lower limits
 

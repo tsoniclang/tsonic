@@ -2,6 +2,7 @@ import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
 import { OrderedPositions } from "../base/order.js";
 import type { InstanceKey } from "../core/key.js";
+import { Application } from "../diagnostics/made.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
@@ -16,6 +17,7 @@ import { Applied } from "./requests.js";
 import { Search } from "./search.js";
 import type { Templates } from "./templates.js";
 import { generic } from "./translation.js";
+import { appliedText } from "./type-text.js";
 
 // A place of `code` that has no function yet, with the instance of the function around it.
 export class Waiting implements ImplicitlyCopyable {
@@ -70,12 +72,31 @@ export class Progress {
     followed: List<Followed>;
     claimed: uint32;
     definitions: uint32;
+    // The package that is compiled. A finding does not show it the private types of other packages.
+    private readonly reader: string;
 
-    constructor() {
+    constructor(reader: string) {
+        this.reader = reader;
         this.followed = createList<Followed>();
         appendRow(this.followed, new Followed());
         this.claimed = 0;
         this.definitions = 0;
+    }
+
+    // The applications that lead to this one, from itself to the one that a function without type parameters asks for.
+    applications(bindings: Bindings, headers: Headers, application: Applied | null): List<Application> {
+        let result = createList<Application>();
+        const followed = rowAt(this.followed, 0);
+        const first = application === null ? null : followed.keys.lookup(application.key);
+        let position = first === null ? null : first.position;
+        while (position !== null) {
+            const key = followed.keys.at(position);
+            if (!generic(bindings, headers, key.declaration)) break;
+            const reason = followed.requests.at(new Id<InstanceKey>(position));
+            appendRow(result, new Application(appliedText(bindings, headers, key, this.reader), reason.place));
+            position = reason.asker;
+        }
+        return move(result);
     }
 }
 

@@ -54,6 +54,7 @@ export class Search {
         while (!reports.stopped() && this.visited !== this.demand.count()) {
             const position = this.visited;
             this.visited += 1;
+            this.demand.asker = position;
             const key = this.demand.key(position);
             if (!generic(this.bindings, headers, key.declaration)) {
                 templates.sources.translate(headers, this.demand, key.declaration, this.constants, reports);
@@ -68,6 +69,7 @@ export class Search {
 
     // Answers the claims of threads that are new. They can ask for a method that nothing calls. False if the search is over.
     answer(this: mut<Search>, headers: mut<Headers>, reports: mut<Reports>): boolean {
+        this.demand.asker = null;
         return !reports.stopped() && this.bonds.collect(headers, this.demand, reports) && this.visited !== this.demand.count();
     }
 

@@ -226,6 +226,15 @@ No hidden origin tag is required.
    With two candidates require a name or a set, even for different types.
    A method can return `borrow<Camera, this | backup>`. No authorized
    source is an error. Resolve returning paths against this upper bound.
+   An input that is a number, a truth value or a text and is only read
+   does not count if another input is eligible for the same loan. If only
+   such inputs are eligible, they count as every other one. A written
+   origin is always the one that is written. The signature decides this
+   once: an open type counts as an object, whatever an instance puts
+   there, and neither a body nor a call changes the choice. **Reason:**
+   nobody means the index of `get(index: uint32): borrow<T>`, and with
+   only a text the origin says what a returned function or interface
+   value can hold.
 3. Returning through a view input preserves its actual backing dependencies,
    not a fresh loan with an invented longer lifetime. Writing a parameter
    name in the origin slot includes the eligible carried origins for that
