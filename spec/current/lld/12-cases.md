@@ -156,7 +156,12 @@ A made function comes after the checks of the project, so each check has to be r
 - The outcome, all findings with their places, and the results of the calls have to be those of the case.
 - An accepted case has to have the finding of a wrong text, if the added text is wrong. So it is known that the text was read.
 
-Left out are the cases with `limits`, `cuts`, `limited` or `invalid`: the added module counts in every account, and what is not a valid project has no text. A case whose first root is not UTF-8 stays as it is.
+Left out are
+
+- the cases with `limits`, `cuts` or `limited`, because the added module counts in every account,
+- the cases that are `invalid` or have a finding of the grammar (`SYN…`), because no text is read then. The line would also belong to a construct that has no end.
+
+A case whose first root is not UTF-8 stays as it is.
 
 ## 5. What is no case
 
