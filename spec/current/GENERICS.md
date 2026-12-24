@@ -266,11 +266,14 @@ distinguish signatures. Imports of the same declaration do not add candidates.
    of a declared operator does not wait: it is a fixed array.
    No inference from the desired result alone,
    inversion of arbitrary static computations or guessing a type constructor.
+   Proposed: if no candidate fits, a second choice also reads
+   [written claims](#types-from-claims).
 3. Substitute, check constraints, then type pending expressions under each
    remaining candidate, including typed arrow expectations. An established
    value must match exactly, by union inclusion, or by delivery to a
    declared interface as above. Test delivery against a fixed destination,
-   not as a way of guessing generic arguments. No numeric conversions,
+   not as a way of guessing generic arguments. In the proposed second choice
+   only a [written claim](#types-from-claims) gives a type. No numeric conversions,
    coercions or optional parameters invented during applicability.
    An arrow missing annotations needs one callable expectation. In a
    union consider only callable arms of that arity consistent with every
@@ -316,6 +319,41 @@ function run(): int32 {
 `tag(10)` ties. Adding an exact `int32` overload selects it. Swapping source
 or import order cannot affect either result. An explicit conversion in the
 argument is the selection signal, not a cast on the result.
+
+### Types from claims
+
+State: proposed. Not decided and not built.
+
+```ts
+interface Source<T> { next(): T; }
+class Ones implements Source<int32> { next(): int32 { return 1; } }
+
+function first<T>(source: Source<T>): T { return source.next(); }
+function all<T, S extends Source<T>>(source: S): T { return source.next(); }
+```
+
+`first(new Ones())` finds `T = int32`, because `Ones` says that it implements
+`Source<int32>`. `all(new Ones())` finds `S = Ones`, and then `T` from the bound
+of `S`.
+
+1. A call is first chosen without claims, as the steps above say, with all
+   findings after the choice. Only if no candidate fits, it is chosen a second
+   time with claims. So a claim never changes the meaning of a call that fits
+   without it, and never decides a tie.
+2. If a parameter is an application of an interface with open arguments and
+   the argument is a class, the claims of the class for this interface are
+   read, after substitution. Equal ones count once. If exactly one agrees with
+   what is known, it gives the open arguments. If several do, they wait for the
+   other arguments. An interface value gives its own application, and a type
+   parameter the applications in its bounds.
+3. A bound of a type parameter that is found is read in the same way. This
+   gives a static argument that stands there itself, as `N` in `Size<N>`, and
+   never one that is computed.
+4. A type constructor is found only as it is written in a claim:
+   `implements Functor<Box>` gives `F = Box`. It is never found by comparing
+   `F<X>` with a class, because `Box<Box<int32>>` can come from `Box` and from
+   an alias.
+5. What is still open is CALL06, which names the claims that are possible.
 
 ### When a selection is final
 
