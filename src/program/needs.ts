@@ -60,6 +60,11 @@ function immutable(syntax: Syntax, node: NodeId): boolean {
     return is<Local>(data) && data.role.same(localConst);
 }
 
+// Whether the value of the local can be known at this position. It is not in its own initializer, nor before its declaration.
+function ready(syntax: Syntax, local: NodeId, position: uint32): boolean {
+    return immutable(syntax, local) && syntax.subtreeEnd(local) <= position;
+}
+
 // Only these values can decide a test or stand in a type.
 export function decides(tasks: HeaderTasks, type: TypeId): boolean {
     const kind = tasks.types().kind(type);
@@ -135,7 +140,7 @@ export class Needs {
             if (!tasks.resolved(syntax, value.owner)) appendRow<Step>(this.found, new NeedType(site, bindings.whole(value.owner)));
             if ((tested || measured) && tasks.term(value.owner) === null) appendRow<Step>(this.found, new Useful(site, value.owner));
         }
-        if (tested && is<LocalValue>(value) && immutable(syntax, value.site)) this.ask(bindings, tasks, value.site, false);
+        if (tested && is<LocalValue>(value) && ready(syntax, value.site, site.position)) this.ask(bindings, tasks, value.site, false);
     }
 
     // The checker finds a value that needs nothing by itself.
@@ -150,9 +155,7 @@ export class Needs {
         for (let i = first; i < end; i += 1) {
             const node = new Id<Node>(i);
             const value = bindings.reads(node) ? bindings.value(node) : bindings.inputSource(node);
-            if (!is<LocalValue>(value) || !immutable(syntax, value.site)) continue;
-            // One that is declared later, or that this is the value of, has no value here.
-            if (syntax.subtreeEnd(value.site) <= first) appendRow<Step>(this.found, new Question(value.site, this.owner, needed));
+            if (is<LocalValue>(value) && ready(syntax, value.site, first)) appendRow<Step>(this.found, new Question(value.site, this.owner, needed));
         }
     }
 

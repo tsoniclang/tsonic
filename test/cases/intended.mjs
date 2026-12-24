@@ -347,6 +347,8 @@ export const intended = new Map([
         .map(name => ["closures/inferred-results:" + name, generic]),
     ...["value-of-running-code", "variable", "another-type", "declared-later", "its-value", "its-static-argument", "two-values", "two-static-arguments"]
         .map(name => ["constants/local-inputs:" + name, broken]),
+    ...["own-value-in-a-choice", "own-value-before-and", "own-value-before-or", "own-value-in-a-while", "own-value-in-a-comparison",
+        "two-constants-in-a-circle", "name-of-an-outer-constant", "declared-later"].map(name => ["constants/tested-inputs:" + name, broken]),
     ...["number", "no-number", "boolean", "no-boolean", "first-number-type", "second-number-type", "from-another-local",
         "from-a-local-with-a-smaller-type", "from-a-choice", "for-an-owner", "in-an-operator", "the-name-alone",
         "beside-the-running-value", "from-a-request", "from-a-request-with-a-union", "from-a-request-beside-the-running-value",
