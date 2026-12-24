@@ -40,7 +40,7 @@ export class Resolution {
     operators: Operators;
     decorators: Table<Declaration, CoreDeclaration | null>;
     // The first name of the program that leads to `Indexed` of the language.
-    indexed: NodeId | null;
+    language: NodeId | null;
 
     constructor(syntax: Syntax) {
         this.owners = new Table<Node, DeclarationId | null>();
@@ -51,7 +51,7 @@ export class Resolution {
         this.captures = new Captures();
         this.operators = new Operators();
         this.decorators = new Table<Declaration, CoreDeclaration | null>();
-        this.indexed = null;
+        this.language = null;
     }
 
     callTarget(syntax: Syntax, call: NodeId): ValueBinding | null {

@@ -12,15 +12,14 @@ Three programs decide what is in it: JSON, XML, and conditions for SQL. What non
 
 | File | Owns | Must not |
 | --- | --- | --- |
-| names/ast-source | the text of the classes below, as an inner source like that of `Indexed` ([part 15](15-iteration-and-async.md)) | be seen by a program as a module |
-| signatures/described | which types an AST can show, and the path to the first one that it cannot | make nodes |
-| signatures/described-order | the order of the fields of a record and of the members of a union | use the number of a type or of a file |
-| typing/compiling | which expressions and types stand only where the compiler runs code | ask what is reached |
-| typing/quotations | the arrow of an `ast` parameter, from the typed expression to rows | run or lower the arrow |
-| core/quotation | the rows of such an arrow, and the operation `Describe` | reach a backend |
-| evaluate/describe | the objects of a node, from a type or from rows | decide what is permitted |
-
-`names/language` has a second inner source for it, with the rules of the one in part 15. Each of the two belongs to a program only if a name leads to it.
+| names/ast-source | the text of the classes below and of the two functions `ast`, as the second part of the source of the language ([part 15](15-iteration-and-async.md)), and the list of its names | be seen by a program as a module |
+| core/described (not written yet) | what an evaluation can ask about a type: rows for classes and unions, and for each call of `ast` whose AST it is | know a declaration |
+| signatures/described (not written yet) | which types an AST can show, the path to the first one that it cannot, and the rows of the others | make nodes |
+| signatures/described-order (not written yet) | the order of the members of a union | use the number of a type or of a file |
+| evaluate/describe (not written yet) | the objects of a node, from a type or from rows | decide what is permitted |
+| typing/compiling (not written yet) | which expressions and types stand only where the compiler runs code | ask what is reached |
+| typing/quotations (not written yet) | the arrow of an `ast` parameter, from the typed expression to rows | run or lower the arrow |
+| core/quotation (not written yet) | the rows of such an arrow, and the operation `Quoted` | reach a backend |
 
 ## 2. The classes
 
@@ -120,10 +119,10 @@ The list is closed, and holds for everything that a reference can lead to. `ast<
 | `Set`, `Error`, `RegExp`, `Match`, `Position`, `Index` | no: none of the three programs needs them |
 | `void`, `never` | no |
 
-- Private fields are not followed, with one exception: a loan is found in them too, at any depth. The finding names the public path up to the class and says that a loan is inside of it.
+- Private fields are not followed, with one exception: a loan is found in them too, at any depth. A function and an interface count as a loan there, as everywhere in the language: their type does not say whether they hold one. A class with `@reference` holds none. The finding names the public path up to the class and says that a loan is inside of it.
 - An argument that no public field uses is not followed: `Box<Task<int32>>` with only `n: int32` is shown.
 - A class cannot contain itself as a value, also with `| null` (SIG06). A type that contains itself does so by a list or a map, as in `class Menu { title: string; children: Menu[]; … }`, and is shown. A class with `@reference` that is linked to its own kind is not shown, like every other one with `@reference`.
-- The search through the types is paid before a node is made: each closed type once, with the number of its fields, members or arguments, and each comparison of the order. If the account ends, that is AST06 at the class where it ended: "the limit for types was reached while following …", with the first types of the way. Without a class, as in `ast<{ a: int32, b: string[] }>()`, it is at the type that was asked for or at the parameter of the arrow, with the path, as AST02. The finding does not say that there is no end. `class Grow<T> { next: Grow<T[]>[]; … }` has none. `class Stable<T> { children: Stable<int32[]>[]; … }` comes once with a larger argument and then with the same one, so it is shown.
+- The search through the types is paid before a node is made: each closed type once, with the number of its fields, members or arguments, and each comparison of the order. One type that is asked for can lead to as many closed types as the project can have instances (the limit `instances`). The number belongs to this one type, so it does not depend on what else the project asks for, and what was found before is not a reason for another answer. The next type is AST06 at the class that leads to it: "the limit for types was reached while following …", with the first types of the way. Without a class, as in `ast<{ a: int32, b: string[] }>()`, it is at the type that was asked for or at the parameter of the arrow, with the path, as AST02. The finding does not say that there is no end. A class without an end, such as `class Grow<T> { next: Grow<T[]>[]; … }`, is refused where it is declared (SIG12). `class Stable<T> { children: Stable<int32[]>[]; … }` comes once with a larger argument and then with the same one, so it is shown.
 - If several types are not shown, the finding names the first one. The search goes through a type before the next one, in the order of section 5.
 
 ## 5. The order
@@ -138,9 +137,8 @@ An order that a library sees is the same for every target, every order of files 
 2. Basic types: `boolean`, `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `float32`, `float64`, `string`, `null`.
 3. Arrays by element, then length. Lists by element. Maps by key, then value.
 4. Records by the names of their fields one after the other, a shorter list first, then by the types of the fields.
-5. Classes by the name of the package, its version, the logical path of the module, the name of the class, and then the arguments from left to right. A static argument is compared by its value, `false` before `true`. The fields of a class are never opened, so the comparison ends also for a class that contains itself.
+5. Classes by the package, the logical path of the module, the name of the class, and then the arguments from left to right. The package is the text that the target gives to the installed copy ([part 21](21-command.md)): its name, its version, and its place if a program has two copies with one version. A static argument is compared by its value, `false` before `true`. The fields of a class are never opened, so the comparison ends also for a class that contains itself.
 6. Unions by their members in this order, one after the other, a shorter list first, and then the one without `null` before the one with it. `(int32 | null)[]` stands before `(int32 | string)[]`, because `int32` alone is the shorter list. `null` decides only between equal lists.
-7. If a program has two instances of one package with one version, the key of the instance decides ([part 13](13-modules.md)).
 
 All arguments of a class are compared, also one that no public field has: `Key<int32>` stands before `Key<string>`, although both show only `n: int32`. A library gets the order and no reference to such an argument.
 
@@ -148,8 +146,8 @@ The comparison knows no other kind of type:
 
 - For a pair of members the first part in which they differ decides. If one of the two there has a kind that is not in the first row, the pair cannot be decided. Equal parts are skipped, also of such a kind: `Pair<Task<string>, int32> | Pair<Task<string>, string>` has an order.
 - The kind of the type counts, and not whether a public field has it. So the comparison looks at the arguments `int32` and `string` of `Key`, which nothing shows.
-- Before a union is sorted, every pair of its members is compared. If one pair cannot be decided, the union is AST02. So the answer does not depend on the comparisons that a sort happens to make. Each comparison is paid.
-- The finding names the two members and the position of the argument, and no private name.
+- Before a union is sorted, every pair of its members is compared. If one pair cannot be decided, the union is AST02. So the answer does not depend on the comparisons that a sort happens to make. The place of a member is the number of members before it, so the pairs are compared once and nothing is sorted afterwards. Each comparison is paid.
+- The finding names the two members and the position of the argument, and no private name. Of several such pairs it is the first one by the texts of its members.
 
 Two examples of AST02 are `Key<Task<int32>> | Key<string>` and `Key<Read> | Key<Take>`, where `Read` and `Take` are function types that pass their input in two ways. **Reason:** an order for every difference between two types would be a lot of code that no program here needs. A later version can order them, and no program changes by it.
 
@@ -250,25 +248,30 @@ One call in the source is one place, and the place is a part of the identity of 
 
 ## 11. How it is made
 
-    Describe { type: TypeId }            // ast<T>()
-    DescribeReference { value: Slot }    // ast(r)
-    Quoted { quotation: QuotationId }    // reading an `ast` parameter
+**`ast` is a pair of functions.** The source of the language declares them without a body, before its classes:
 
-- They are operations of core that only `evaluate` takes. No body that a backend gets has one, because of section 7, and the check of a finished program says so.
-- `evaluate/describe` builds the objects from the layout of the classes of the inner source, by the names of the fields. What is known of a type is kept once. The nodes are made again for each request, and each time they count in the account of the evaluation: the fields of the node, the elements of its lists and the length of its texts.
+    export declare function ast<T>(): TypeAst;
+    export declare function ast(reference: TypeReference): TypeAst;
+
+So overloads, type arguments, templates and instances treat a call of them like every call of an external function, and no table of the checker or of core has a case for it. `names/language` gives them their contract: they need nothing, never fail and can be called on every thread.
+
+- **Whose AST.** `Demand.external` closes the call of `ast<T>()` in an instance, like every other one. For a function of the language it asks `signatures/described` for the rows of `T` and of everything that `T` leads to. In the definition of a generic function an open `T` waits for the instance, and a closed one, as in `ast<User>()`, is checked there.
+- **Rows.** `core/described` has a row for each class (the public fields, `construction` and the flags) and for each union (the members in their order, and `absent`). For the other kinds the table of the types says everything. The rows go with the program that an evaluation gets. `ast(reference)` finds them there, because every type that a reference leads to was followed before.
+- **Nodes.** `evaluate/call` gives a call of `ast` to `evaluate/describe`. It builds the objects from the layout of the classes of the source of the language, by the names of the classes and the fields. The nodes are made again for each call, and each time they count in the account of the evaluation: the fields of the node, the elements of its lists and the length of its texts.
 - A `TypeReference` holds the number of the type in a private field. No text, no order and no result can come from it.
-- `Describe` in a template waits for the instance, like every request with an open parameter.
+- No body that a backend gets has such a call, because of section 7, and the check of a finished program says so.
+- `Quoted { quotation: QuotationId }` reads an `ast` parameter. It is an operation of core in `core/quotation`, and `evaluate/describe` makes its objects in the same way.
 
 ## 12. Findings
 
 | Code | When | Where |
 | --- | --- | --- |
 | AST01 | something of an AST outside of a place of the compiler | at the expression or the type |
-| AST02 | a type that is not shown, with the path to it, such as `jobs`, element, and the reason from section 4 | at `T`, or at the parameter of the arrow; in an instance at the call that asks for the type, related to the `ast<T>()` or the parameter in the library and to the calls between them, as for CONST04 |
+| AST02 | a type that is not shown, with the path to it, such as `jobs`, element, and the reason from section 4 | at `T`, or at the parameter of the arrow; in an instance at the call that asks for the instance, related to the `ast<T>()` or the parameter in the library |
 | AST03 | the argument of an `ast` parameter is not one arrow with one expression | at the argument |
 | AST04 | an expression that an AST does not have, or a name from outside | at the expression |
 | AST05 | `ast<F>` in another position, a function with such a parameter as a value or for an interface, two functions that differ only in it | at the type or the name |
-| AST06 | the limit for types was reached while following the public fields, members and elements of a type | at the class where it was reached, or as for AST02 if there is none, related to the first types of the way and to the call that asks for the type |
+| AST06 | the limit for types was reached while following the public fields, members and elements of a type | at the class where it was reached, or as for AST02 if there is none, related to the call that asks for the type and to the first classes of the way |
 
 ## 13. Tests
 
@@ -298,4 +301,4 @@ These cases belong to single rules:
 | owners | two trees of one type of which one ends first, and a field in `fields` and in `missing` | types.json |
 | later forms | a class and an operation that the libraries do not know. A test of the frontend gives them to all three, and each has to throw | `test/evaluate/described.test.mjs` |
 | names and numbers | an own function `int64`, `-0.0`, a written number in a place of each number type | arrows.json |
-| the account and the first finding | `Grow`, `Stable` with and without enough in the account, many fields and deep types, long texts, two fields that are not shown, with the files in both orders | types.json |
+| the account and the first finding | `Stable` with a limit of exactly its types, one less and one more, many fields and deep types, long texts, two fields that are not shown, with the files in both orders | types.json |

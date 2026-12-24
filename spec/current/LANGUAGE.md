@@ -129,6 +129,7 @@ list or claim one of its roles.
 | Sharing and threads | `Shared`, `Weak`, `Mutex`, `Atomic` |
 | Suspension and errors | `Task`, `Sequence`, `AsyncSequence`, `Error` |
 | Libraries | `Unknown` |
+| [Code as data](lld/22-ast.md), only while the compiler runs code | `ast`, `TypeReference`, `TypeAst`, `BasicType`, `ListType`, `ArrayType`, `MapType`, `UnionType`, `RecordType`, `ClassType`, `FieldAst`, `ConstructorAst`, `InputAst`, `FunctionAst`, `ExpressionAst`, `InputRead`, `FieldRead`, `WrittenValue`, `OperationAst` |
 
 `boolean`, `string`, `void`, `never`, `null` and `undefined`, which means the
 same as `null`, are syntax. As a value, `string` has only members, such as

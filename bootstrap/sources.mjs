@@ -29,7 +29,7 @@ export const sources = [
     "lowering/iteration.ts", "lowering/joining.ts", "lowering/loops.ts", "lowering/lower.ts", "lowering/operators.ts", "lowering/patterns.ts", "lowering/pins.ts", "lowering/places.ts",
     "lowering/required.ts", "lowering/resources.ts", "lowering/splits.ts", "lowering/suspension.ts", "lowering/tasks.ts",
     "lowering/transfers.ts", "lowering/unions.ts", "lowering/values.ts",
-    "names/ambient.ts", "names/ambient-names.ts",
+    "names/ambient.ts", "names/ambient-names.ts", "names/ast-source.ts",
     "names/captures.ts", "names/closure.ts", "names/components.ts", "names/core.ts", "names/declaration.ts", "names/destructuring.ts",
     "names/discovery.ts", "names/fields.ts",
     "names/heads.ts", "names/inputs.ts", "names/language.ts", "names/links.ts", "names/locals.ts", "names/members.ts", "names/namespaces.ts",

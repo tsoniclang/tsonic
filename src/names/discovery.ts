@@ -20,7 +20,7 @@ import type { ParsedFile, SyntaxFile } from "../syntax/file.js";
 import { compareUnits, Syntax } from "../syntax/tree.js";
 import { AmbientModule } from "./ambient.js";
 import type { Closure, ModuleTarget } from "./closure.js";
-import { indexedName, languageModule } from "./language.js";
+import { languageModule, type LanguageParts, mentionedParts } from "./language.js";
 import { Outline } from "./outline.js";
 import { Address, type AddressId, type ModulePaths } from "./paths.js";
 import { relative, sourcePath, validPackagePath } from "./relative.js";
@@ -223,7 +223,8 @@ export class Discovery {
             closure.roots.append(ranks.at(this.visits.at(this.roots.at(index).position) - 1));
         }
         let files = ordered(this.files, order);
-        if (mentionsIndexed(files)) appendRow(files, languageFile(catalog.count()));
+        const parts = mentionedParts(files);
+        if (!parts.empty()) appendRow(files, languageFile(parts, catalog.count()));
         return new Syntax(move(files), move(items));
     }
 
@@ -257,21 +258,13 @@ export class Discovery {
     }
 }
 
-// Whether a name can lead to `Indexed` of the language. The resolver decides whether one does.
-function mentionsIndexed(files: List<ParsedFile>): boolean {
-    for (let position: uint32 = 0; position < rowCount(files); position += 1) {
-        if (rowAt(files, position).rows.words.lookup(indexedName) !== null) return true;
-    }
-    return false;
-}
-
 // The limits of the project are about its own sources, and this one never changes.
-function languageFile(position: uint32): ParsedFile {
-    const most: uint32 = 1000;
+function languageFile(parts: LanguageParts, position: uint32): ParsedFile {
+    const most: uint32 = 10_000;
     const limits = new ProjectLimits(new SourceLimits(1, 0xffff_ffff, most, 0), new AnalysisLimits(maximumNesting, most, 0),
         new EvaluationLimits(0, 0, 0));
     let reports = new Reports(limits, new Counter(budgetWork, most));
-    const file = parseModule(languageModule(position), reports);
+    const file = parseModule(languageModule(parts, position), reports);
     if (file === null || !file.complete()) throw new Error("Invalid source of the language");
     return move(file);
 }

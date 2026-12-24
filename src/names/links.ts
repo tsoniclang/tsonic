@@ -192,8 +192,8 @@ export class Links {
     // The names that lists export, and the functions behind them by their first declaration.
     private lists: IdList<Group>;
     private passed: PairIndex;
-    // The first list that passes `Indexed` of the language on.
-    indexed: NodeId | null;
+    // The first list that passes on a name from the source of the language.
+    language: NodeId | null;
     private ambients: Ambients;
 
     private constructor(ambients: owned<Ambients>) {
@@ -203,7 +203,7 @@ export class Links {
         this.groups = createList<Group>();
         this.lists = new IdList<Group>();
         this.passed = new PairIndex();
-        this.indexed = null;
+        this.language = null;
     }
 
     static bind(syntax: Syntax, closure: Closure, heads: Heads, reports: mut<Reports>): Links | null {
@@ -303,7 +303,7 @@ export class Links {
                 continue;
             }
             editRow(this.groups, position).advance(null);
-            if (this.indexed === null && heads.isIndexed(link.type)) this.indexed = edge.requested;
+            if (this.language === null && heads.ofLanguage(syntax, link.type, link.value)) this.language = edge.requested;
         }
         return true;
     }
@@ -327,7 +327,7 @@ export class Links {
         if (!absent || edge.external) return select(syntax, heads, edge, declared, reports);
         // A list without a path can pass on a name of the language or of an ambient module.
         const name = spelling(syntax, edge.requested);
-        const language = heads.language(name);
+        const language = heads.language(syntax, name);
         const match: AmbientMatch | null = language ?? this.ambient(syntax, heads, source.position, name);
         if (match === null || is<Targets>(match)) return select(syntax, heads, edge, match, reports);
         const finding = ambientFinding(match, syntax.span(edge.requested), name);
@@ -398,13 +398,15 @@ export class Links {
 
     // An ambient module cannot have a name of the language, unless it passes on what the language means by it.
     private admitAmbients(syntax: Syntax, heads: Heads, reports: mut<Reports>): boolean {
+        if (this.ambients.count() === 0) return true;
+        const names = heads.languageNames(syntax);
         for (let position: uint32 = 0; position < this.ambients.count(); position += 1) {
             const row = this.ambients.at(position);
             const file = syntax.file(row.module.position);
-            for (let word: uint32 = 0; word < heads.core.count(); word += 1) {
-                const name = heads.core.at(word).name;
+            for (let word: uint32 = 0; word < rowCount(names); word += 1) {
+                const name = rowAt(names, word);
                 const found = this.offered(syntax, heads, row, name);
-                const own = heads.language(name);
+                const own = heads.language(syntax, name);
                 if (found === null || is<AmbientFailure>(found)
                     || (is<Targets>(found) && own !== null && shared(found, own) !== null)) continue;
                 const key = file.findName(name);

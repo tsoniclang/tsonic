@@ -146,7 +146,7 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 | --- | --- | --- |
 | names/paths | An address for each path and library name, its answer, and what a missing answer reports | filesystem probing |
 | names/relative | Logical segments and relative source suffix | crossing a package root |
-| names/language | The text of the inner source with `Indexed`, and its module | which programs have it |
+| names/language | The text of the source of the language in its parts, its module, and the contract of its functions | which programs have it |
 | names/standard | The number types, library types and capabilities of the language | type interning |
 | names/core | Index the names of the language by spelling, with their roles as type and as value | inferring a standard operation from a user name |
 | names/discovery | Reached modules, parsed files, their requests, and the order of the files at the end | reading rows of the caller |

@@ -13,6 +13,7 @@ import type { Closure } from "./closure.js";
 import type { CoreDeclaration } from "./core.js";
 import { exported, nameId, type DeclarationId, type Declaration } from "./declaration.js";
 import { hasParts } from "./destructuring.js";
+import { stateLanguage } from "./language.js";
 import { Links } from "./links.js";
 import { Declarations, type OperatorGroup } from "./members.js";
 import { Resolution } from "./resolution.js";
@@ -207,7 +208,8 @@ export function bindProject(syntax: owned<Syntax>, closure: Closure, reports: mu
     let rows = new Resolution(tree);
     let resolver = new Resolver(tree, declared, symbols, rows, reports);
     if (!resolver.run()) return null;
-    if (rows.indexed === null && tree.language() !== null) {
+    if (rows.language !== null) stateLanguage(tree);
+    else if (tree.language() !== null) {
         tree.withdraw();
         declared.withdraw(tree.definitionCount());
     }

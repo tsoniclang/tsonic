@@ -20,7 +20,7 @@ import type { Span } from "../source/span.js";
 import type { Syntax } from "../syntax/tree.js";
 import { ArrayType, GroupedType, TypeApplication, TypeSequence } from "../syntax/type-syntax.js";
 import { ambientType, ambientValue, missingValue, unknownName } from "./ambient-names.js";
-import { valueRole, type CoreDeclaration } from "./core.js";
+import type { CoreDeclaration } from "./core.js";
 import { nameId, spelling, type Declaration, type DeclarationId, pointed, type PointedName } from "./declaration.js";
 import { hasParts } from "./destructuring.js";
 import { distinctFields, namesFields } from "./fields.js";
@@ -77,7 +77,8 @@ export class Resolver {
         if (this.links.broken(name, false) || this.links.importedType(name) !== null) return null;
         const label = spelling(this.syntax, site);
         if (label === "undefined") return new Absence();
-        return valueRole(this.declared.heads.core.lookup(label))
+        const own = this.declared.heads.language(this.syntax, label);
+        return (own === null ? null : own.value)
             ?? ambientValue(this.syntax, this.links, this.declared.heads, site);
     }
 
@@ -291,7 +292,7 @@ export class Resolver {
         } else target = this.rows.inputs.variable(this.syntax, owner, name) ?? this.links.type(this.declared.heads, name);
         if (target === null && this.links.broken(name, false)) return true;
         if (target === null) {
-            const own = this.declared.heads.language(label);
+            const own = this.declared.heads.language(this.syntax, label);
             target = (own === null ? null : own.type) ?? ambientType(this.syntax, this.links, this.declared.heads, site);
         }
         if (target === null) {
@@ -300,9 +301,14 @@ export class Resolver {
             return true;
         }
         this.rows.inputs.types.exchange(site, target);
-        if (this.rows.indexed === null && this.declared.heads.isIndexed(target)) this.rows.indexed = site;
+        this.lead(site, target, null);
         if (!data.role.same(typeHeadName)) return true;
         return this.application(owner, new Id<Node>(site.position - 1), target);
+    }
+
+    // Notes the first name that leads to the source of the language.
+    private lead(this: mut<Resolver>, site: NodeId, type: TypeTarget | null, value: ValueBinding | null): void {
+        if (this.rows.language === null && this.declared.heads.ofLanguage(this.syntax, type, value)) this.rows.language = site;
     }
 
     private value(owner: DeclarationId, site: NodeId): ValueBinding | null {
@@ -337,6 +343,7 @@ export class Resolver {
         const value = written === null ? this.value(owner, site) : this.constructorName(site, written);
         if (this.reports.stopped()) return false;
         this.rows.values.exchange(site, value);
+        this.lead(site, null, value);
         if (is<CoreDeclaration>(value) && value.isComptimeOperation()) this.rows.required.insert(owner.position, 0, 0);
         if (role.same(constructorNameRole)) this.constructorInputs(owner, site, value);
         else if (this.arrows.count() !== 0) {
@@ -516,9 +523,9 @@ export class Resolver {
         const language = this.syntax.language();
         const count = this.syntax.count();
         const end = language === null ? count : this.syntax.file(language).start;
-        this.rows.indexed = this.links.indexed;
+        this.rows.language = this.links.language;
         if (!this.nodes(0, end)) return false;
-        const place = this.rows.indexed;
+        const place = this.rows.language;
         if (place !== null) {
             this.reports.standIn(this.syntax.span(place));
             if (!this.nodes(end, count)) return false;

@@ -15,6 +15,7 @@ import type { Syntax } from "../syntax/tree.js";
 import { Declaration, type DeclarationId, definitionName, nameId, spelling } from "./declaration.js";
 import { hasParts } from "./destructuring.js";
 import { Heads } from "./heads.js";
+import { indexedName } from "./language.js";
 import { DeclaredType, Families, Family } from "./symbol.js";
 
 export class OperatorGroup implements ImplicitlyCopyable {
@@ -196,7 +197,7 @@ export class Declarations {
         if (is<Contract>(data) || is<TypeAlias>(data)) {
             const type = new DeclaredType(id, definition);
             const prior = this.heads.declareNamedType(key, type);
-            if (syntax.fileOf(definition).parsed.unit().key().language()) this.heads.indexed = type;
+            if (syntax.fileOf(definition).parsed.unit().key().language() && spelling(syntax, name) === indexedName) this.heads.indexed = type;
             if (prior !== null) return prior.owner;
             if (!is<Contract>(data) || data.role.same(contractInterface)) return null;
         }
