@@ -168,7 +168,8 @@ an expression does not turn adjacent expressions into a new operator.
 These files show the syntax. They are not programs: names can be missing, and
 a form can have rules of its own, which the table below and the parts have.
 `test/syntax/inventory.test.ts` compares this section with the reader. It
-accepts every line here, and every kind of node that it can make is here.
+accepts every line here, and every kind of node that it can make is here. A
+line marked `proposed` has a form that is neither decided nor built yet.
 
 ```ts
 // Modules
@@ -182,6 +183,7 @@ export type { Shape } from "shapes";
 export const limit: uint32 = 1_000;
 const { low, high: top } = bounds;
 type Table<T> = Map<string, T[]>;
+type Pairs<K, V = K, N extends comptime<uint32> = 4> = Map<K, V[N]>;    // proposed
 export type Row = { name: string, sizes: int32[2][], next: Row | null };
 export declare function open(path: string): Handle;
 declare class Handle { private constructor(); static make(): Handle; readonly id: int32; close(this: owned<Handle>): void; }
@@ -209,6 +211,7 @@ export class Box<T> implements Shape, Table<T> {
 }
 
 interface Shape<T> { area(this: mut<this>, scale: float64): T; }
+interface Sized<T = float64> { size(): T; }    // proposed
 ```
 
 ```ts
@@ -306,7 +309,7 @@ type A = { };
 type A = { f(): void };
 type A = { readonly size: int32 };
 type A = { [name: string]: int32 };
-type A<T = int32> = T;
+function f<T = int32>(): void { }
 let a = 1;
 f();
 function f(): void { var a = 1; }
@@ -357,7 +360,7 @@ const a = import("./a.ts");
 | Names and literals | TypeScript identifiers (compare decoded names exactly, no case folding or Unicode normalization); boolean, string, numeric and absence literals, templates, and [regular expressions](lld/19-regular-expressions.md) with the flags `i`, `m` and `s`. |
 | Class | Named, possibly generic, explicit `implements`, declared fields, a single constructor, methods and static functions including the operator slots. Public by default; `private` is class-local. `readonly` fields are initialized once during construction and confer read-only access thereafter. A field has no value of its own: the constructor gives it. |
 | Interface | Named instance method requirements with receiver, parameter and result contracts. Use a bound for static requirements or the [interface type](GENERICS.md#interface-values) for runtime dispatch. No structural conformance. |
-| Type | Named types, applications, aliases, closed unions, parenthesized types, function types, arrays `T[N]`, lists `T[]`, [record types](lld/20-records-and-patterns.md) `{ name: string }`, `Slice<T>` where a loan is, `Map<K, V>` and `Set<K>` whose keys are texts, whole numbers or `boolean` (MAP01), static arguments, ownership and origin positions. `&` only between the requirements of a type parameter, and `\|` in a requirement only between [numeric types](GENERICS.md#bounds-of-numeric-types). |
+| Type | Named types, applications, aliases, the proposed [default types](GENERICS.md#default-types) of the last type parameters, closed unions, parenthesized types, function types, arrays `T[N]`, lists `T[]`, [record types](lld/20-records-and-patterns.md) `{ name: string }`, `Slice<T>` where a loan is, `Map<K, V>` and `Set<K>` whose keys are texts, whole numbers or `boolean` (MAP01), static arguments, ownership and origin positions. `&` only between the requirements of a type parameter, and `\|` in a requirement only between [numeric types](GENERICS.md#bounds-of-numeric-types). |
 | Function | Named functions, class methods, typed arrows, function types, generic parameters, explicit receiver of a method where applicable; fixed positional arity. An input of a function with a body can be a pattern. All parameters annotated except in contextually typed arrows. An arrow in the place of a function type may leave out the last parameters ([part 5](lld/05-generics.md#arrows-that-leave-out-inputs)). A result is written, or it is the union of the types that the reachable `return` expressions have. It has to be written for exported functions, public methods, requirements of interfaces, functions without a body, functions with several declarations, generators, `main`, and if it is a loan or holds one. |
 | Expression | Literals, names, `this`, grouping, member/index selection, `new`, `new T[N]()`, array literals `[a, b]`, records `{ name, size: 1 }`, calls with optional type/static arguments, arrows, unary and binary operations below, conditional, `??`, `await` and `yield` at their defined boundaries. |
 | Statement | Block, `let` and `const` with one name or with a pattern of names, fields and positions ([part 20](lld/20-records-and-patterns.md#7-destructuring)), scoped `using` guard, assignment, also to several places by a pattern, compound assignment, expression, `if`/`else`, `while`, classic `for`, `for (const item of source)`, whose item can be a pattern, `for await`, `switch` over the members of a union with `is<T>`, `has<{…}>` and `null` ([part 20](lld/20-records-and-patterns.md)), `break`, `continue`, `return`, `throw`, `try`/`catch`/`finally`. `async` and `*` before a function or a method, and `async` before an arrow, use the suspension contract. |
