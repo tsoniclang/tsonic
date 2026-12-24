@@ -59,7 +59,8 @@ test("no page tells how the work on it was done", () => {
     assert.deepEqual(found, []);
 });
 
-// The tables of files in parts 10, 12 and 13, and in part 12 the one of `test/projects`. The files of `src` and `command` have tests of their own.
+// The tables of files in parts 10, 12 and 13, and in part 12 the one of `test/projects`. The files of `src` and `command` have tests of their own,
+// and what is in the corpus stands in the part whose rules it shows.
 test("the design names every file of the build, the launcher and the comparisons, and no other", () => {
     const lld = join("spec", "current", "lld"), part = file => readFileSync(join(root, lld, file), "utf8");
     const named = (text, folder) => text.split("\n").filter(line => /^\| `[^`|]+\.\w+`/.test(line)).filter(line => !line.includes("` in `tsonic-js` |"))
@@ -70,7 +71,7 @@ test("the design names every file of the build, the launcher and the comparisons
     assert.deepEqual(launcher.toSorted(), readdirSync(join(root, "launcher")).map(file => "launcher/" + file).toSorted());
     const list = [...build, ...named(cases, "").filter(name => name.startsWith("test/cases/")), ...named(projects.split("###")[0], "test/projects/")];
     const files = ["bootstrap", "scripts", "test/cases", "test/projects"].flatMap(folder => readdirSync(join(root, folder), { recursive: true })
-        .map(file => folder + "/" + file.replaceAll("\\", "/"))).filter(file => /\.(mjs|mts|ts|md)$|^bootstrap\/.*\.json$/.test(file));
+        .map(file => folder + "/" + file.replaceAll("\\", "/"))).filter(file => /\.(mjs|mts|ts|md)$|^bootstrap\/.*\.json$/.test(file) && !file.startsWith("test/cases/corpus/"));
     assert.deepEqual(list.toSorted(), files.toSorted());
 });
 

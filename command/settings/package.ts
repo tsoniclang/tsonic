@@ -53,14 +53,22 @@ export class Layout implements ImplicitlyCopyable {
     }
 }
 
-// The name of a library, and the modules whose names need no import.
+// The name of a library, the modules whose names need no import, and those that no other package can import.
 export class Uses {
     readonly name: string | null;
     readonly ambient: TextValue[];
+    readonly internal: TextValue[];
 
-    constructor(name: string | null, ambient: owned<TextValue[]>) {
+    constructor(name: string | null, ambient: owned<TextValue[]>, internal: owned<TextValue[]>) {
         this.name = name;
         this.ambient = move(ambient);
+        this.internal = move(internal);
+    }
+
+    // Whether only the package itself can import a module.
+    keeps(module: string): boolean {
+        for (const row of this.internal) if (`${row.text}.ts` === module) return true;
+        return false;
     }
 }
 
@@ -173,10 +181,22 @@ function mainOf(fields: mut<Fields>, source: string): TextValue | null {
     return null;
 }
 
-function ambientOf(fields: mut<Fields>): TextValue[] {
-    const rows = fields.texts("ambient");
+// Names of modules, each once.
+function modulesIn(fields: mut<Fields>, field: string): TextValue[] {
+    const rows = fields.texts(field);
     let known = new Set<string>();
     for (const row of rows) if (!known.add(row.text)) fields.refuse(row.at, `The module ${row.text} is there twice.`);
+    return move(rows);
+}
+
+function internalOf(fields: mut<Fields>, name: string | null): TextValue[] {
+    const at = fields.place("internal");
+    const rows = modulesIn(fields, "internal");
+    if (rows.count > 0 && name === null) fields.refuse(at, "Only a package with a name has modules that others cannot import.");
+    for (const row of rows) {
+        const plain = staysInside(row.text) && cleaned(row.text) === row.text;
+        if (!plain) fields.refuse(row.at, "A module is written as its path in the folder of the sources, without .ts.");
+    }
     return move(rows);
 }
 
@@ -207,7 +227,8 @@ export function readSettings(file: owned<FileText>, target: string, own: mut<Fie
     const name = nameOf(fields);
     const layout = layoutOf(fields, own, target);
     const main = mainOf(fields, layout.source);
-    const uses = new Uses(name, ambientOf(fields));
+    const ambient = modulesIn(fields, "ambient");
+    const uses = new Uses(name, move(ambient), internalOf(fields, name));
     fields.finish();
     fields.absorb(own);
     if (!findings.fields(file, fields)) return null;

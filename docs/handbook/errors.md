@@ -61,7 +61,7 @@ See [modules and programs](modules.md).
 | `LINK04` | Following this re-export leads back to the same binding. |
 | `LINK05` | The requested type-only binding supplies only a value. |
 | `LINK06` | Import the value before using it at runtime. |
-| `LINK07` | No installed library and no library of the target has this name. The place can be an entry of `ambient` in `tsonic.json`. |
+| `LINK07` | No installed library and no library of the target has this name. The place can be an entry of `ambient` in `tsonic.json`. It is also reported for a module that [only its own package can import](modules.md#modules-that-only-the-package-can-import). |
 | `LINK08` | A module with a file for this target has to offer what its file for all targets says. Change one of the two so that names, types and values agree. |
 | `LINK09` | This module exists for one target only, and a module for all targets imports it. |
 | `LINK10` | The library has this, but it cannot be used from Tsonic, or this call could mean a form of it that cannot be used. The message has the reason. |

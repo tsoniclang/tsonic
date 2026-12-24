@@ -80,6 +80,19 @@ export function locate(owner: Package, module: string, target: string, findings:
     return new Located(own, true, present ? common : null);
 }
 
+// Each entry of `internal` has a file, for all targets or for one of them.
+export function checkInternal(owner: Package, findings: mut<Findings>): void {
+    const settings: borrow<Settings> = owner.settings;
+    for (const row of settings.uses.internal) {
+        const module = row.text + ending;
+        let present = original(settings, module) === null && isFile(join(owner.sources(), module));
+        for (const target of settings.targets.names) {
+            if (isFile(join(owner.sources(), patterned(settings.layout.patterns.files, target, row.text)) + ending)) present = true;
+        }
+        if (!present) findings.at(settings.file, "SET03", row.at, `There is no file for the module ${module}.`);
+    }
+}
+
 // All modules of a package that exist for a target.
 export function modulesOf(owner: Package, target: string): string[] {
     let known = new Set<string>();

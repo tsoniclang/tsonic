@@ -300,7 +300,8 @@ The three libraries are programs of the tests and of the handbook. None is publi
 | `test/cases/corpus/ast/arrows.json` | section 8: which arrows are taken, functions of one name, type arguments, and where the parameter can stand |
 | `test/cases/corpus/ast/arrow-code.json` | names from outside, and every form of section 3 that is refused. The rows of section 3 that are shown are in `sql.json`. |
 | `test/cases/corpus/ast/places.json` | section 7 |
-| `test/cases/corpus/ast/json.json`, `xml.json`, `sql.json` | the three libraries |
+| `test/cases/corpus/ast/json.tsonic.ts`, `test/cases/corpus/ast/xml.tsonic.ts`, `test/cases/corpus/ast/sql.tsonic.ts` | the three libraries |
+| `test/cases/corpus/ast/json.json`, `xml.json`, `sql.json` | programs that use them |
 | `test/evaluate/described.test.mjs` | the later forms |
 
 - **JSON**, writer and parser: each row of section 4 that is shown, a class with a list of itself, `int64` beyond 2^53, escapes, a quote and a control character in a text, `NaN` as an error, fields in any order, an unknown and a missing one, a union of two records, and the same names with other types. Refused by the library: a class with `missing` or `hidden`, and one with `finish` in the parser.

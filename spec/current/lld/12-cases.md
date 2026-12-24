@@ -10,7 +10,7 @@ A case is a program and what the language says about it: accepted, refused with 
 | --- | --- | --- |
 | `test/cases/corpus/<group>/<name>.json` | the cases about one subject | results that a compiler produced and nobody checked |
 | `test/cases/read.mjs` | reading a file of cases, defaults, checking that a case is well formed | running |
-| `test/cases/text.mjs` | text of a source from lines and repeated parts | |
+| `test/cases/text.mjs` | text of a source from lines, a file and repeated parts | |
 | `test/cases/compare.mjs` | differences between an expectation and an outcome, as texts | |
 | `test/cases/values.mjs` | arguments and results of calls, as a case writes them and as a JavaScript module has them | |
 | `test/cases/limits.mjs` | the check that every lower limit refuses | |
@@ -90,7 +90,7 @@ The name of a case is unique in its file. Its full name is `group/file:name`.
 | `statements` | further calls of the interface after all others, each `[function, input, …]`, for statements that are wrong | none |
 | `limits` | the limits that matter, by dimension | the limits of the command of 0.2.0, with 10000 diagnostics |
 
-A text is a string, a list of lines, or `{ "parts": [...] }`. A part is a string or `{ "repeat": text, "times": n }`; `{i}` in the repeated text is the position of the repetition from 0, `{i+1}` a later number, and `{399-i}` a number that falls. A row of `modules` can also be `{ "repeat": module, "times": n }`, with the position in its texts. Large programs are written with parts.
+A text is a string, a list of lines, `{ "file": "ast/json.tsonic.ts" }` for a file of the corpus, or `{ "parts": [...] }`. A part is a string or `{ "repeat": text, "times": n }`; `{i}` in the repeated text is the position of the repetition from 0, `{i+1}` a later number, and `{399-i}` a number that falls. A row of `modules` can also be `{ "repeat": module, "times": n }`, with the position in its texts. Large programs are written with parts.
 
 `named` lists the functions of a file that have no body, each `{ id, name, facts }`. `said` is the text for which they were written, if it is not the text of the module. An item of a library is `{ id, name, native, text, facts }`. `refers` and `passes` are lists of `[name, id]`. `omitted` is a list of `{ id, name, count, reason, inputs }`, where an input is `{ at, type or kinds, values }`.
 

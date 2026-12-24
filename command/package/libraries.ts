@@ -4,7 +4,7 @@ import { Findings } from "../output/finding";
 import { between } from "../settings/paths";
 import { noFields, readSettings, reserved, settingsName } from "../settings/package";
 import type { Target } from "../target";
-import { Located, Package, locate } from "./files";
+import { Located, Package, checkInternal, locate } from "./files";
 import { Sources, isFile } from "./sources";
 
 // A module in a package. `owner` is the position of the package.
@@ -65,7 +65,7 @@ export class Libraries {
             const module = name === null ? null : covered(name, specifier);
             if (module === null) continue;
             owners.add(library.instance);
-            const reason = refusal(library, module, target.name());
+            const reason = refusal(library, specifier, module, target.name());
             const file = reason === null ? locate(library, module, target.name(), findings) : null;
             if (file === null) result.reason = reason ?? `The library ${library.instance} has no module ${module}.`;
             else result.modules.add(new Meant(owner, module, move(file)));
@@ -108,7 +108,9 @@ function libraryIn(instance: string, folder: string, target: string, findings: m
     const settings = readSettings(move(file), target, own, findings);
     if (settings === null) return null;
     if (settings.uses.name === null) findings.at(settings.file, "SET03", settings.targets.at, "A library needs the field name.");
-    return new Package(instance, folder, true, move(settings));
+    const library = new Package(instance, folder, true, move(settings));
+    checkInternal(library, findings);
+    return move(library);
 }
 
 // The module that a name means in a library, or `null` if the library does not cover it.
@@ -118,12 +120,13 @@ function covered(name: string, specifier: string): string | null {
     return rest === null ? null : `${rest}.ts`;
 }
 
-function refusal(library: Package, module: string, target: string): string | null {
+function refusal(library: Package, specifier: string, module: string, target: string): string | null {
     if (!library.settings.isFor(target)) return `The library ${library.instance} is not made for ${target}.`;
     for (const part of module.split("/")) {
         if (part === ".ts" || part.isEmpty || part === "." || part === ".." || part === "..ts" || part === "...ts") {
             return `The library ${library.instance} has no module with such a name.`;
         }
     }
+    if (library.settings.uses.keeps(module)) return `Only the library ${library.instance} itself can import ${specifier}.`;
     return null;
 }

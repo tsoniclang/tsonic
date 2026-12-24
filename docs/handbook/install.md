@@ -90,6 +90,7 @@ All settings are in `tsonic.json`. The same package gives the same output for ev
 | `output` | The folder for the output. The default is `out/{target}`. |
 | `name` | The name under which other packages import a library. A library that is installed needs it. |
 | `ambient` | Modules of libraries whose names need no import |
+| `internal` | Modules that [only this package can import](modules.md#modules-that-only-the-package-can-import) |
 | `files` | Where the [file for one target](targets.md#a-file-for-one-target) is. The default is `{path}.{target}`, and `{target}/{path}` puts these files into a folder of their own. |
 | `native` | Where [native files](external.md) are. The default is `{path}`, beside the module. |
 

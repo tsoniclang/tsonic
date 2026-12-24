@@ -13,7 +13,7 @@ import { FileText, Findings } from "./output/finding";
 import { CopiedFile, Output } from "./output/output";
 import { checkLines, findingLines } from "./output/report";
 import { writeOutput } from "./output/write";
-import { Package, modulesOf } from "./package/files";
+import { Package, checkInternal, modulesOf } from "./package/files";
 import { Libraries } from "./package/libraries";
 import { Sources, isFile, shown } from "./package/sources";
 import { Collecting } from "./project/collect";
@@ -128,6 +128,7 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
     }
     const application = settings.main !== null;
     let collecting = new Collecting(application, new Libraries(new Package("project", folder, false, move(settings))), request.findings);
+    checkInternal(collecting.libraries.packages[0], collecting.findings);
     addRoots(collecting, plan, target);
     if (collecting.findings.none()) collecting.run(target);
     if (!collecting.findings.none()) return report(collecting.findings);
