@@ -128,6 +128,17 @@ export class Through implements ImplicitlyCopyable {
     }
 }
 
+// `replace(place, value)` whose place comes first. `type` is the written type argument, or null.
+export class Replacing implements ImplicitlyCopyable {
+    readonly invocation: Invocation;
+    readonly type: TypeId | null;
+
+    constructor(invocation: Invocation, type: TypeId | null) {
+        this.invocation = invocation;
+        this.type = type;
+    }
+}
+
 export class Then implements ImplicitlyCopyable {
     readonly yes: Request;
     readonly no: Request;
@@ -268,4 +279,4 @@ export class Gathered implements ImplicitlyCopyable {
     }
 }
 
-export type Task = Ready | Contest | Gathered | Selector | FirstElement | Elements | Settle | Require | Subscript | Then | Otherwise | Method | Through | Request | LiteralInput | SelectField | Prefix | Pair | Joined | Weave | Alternatives | Apply;
+export type Task = Ready | Contest | Gathered | Selector | FirstElement | Elements | Settle | Require | Subscript | Then | Otherwise | Replacing | Method | Through | Request | LiteralInput | SelectField | Prefix | Pair | Joined | Weave | Alternatives | Apply;

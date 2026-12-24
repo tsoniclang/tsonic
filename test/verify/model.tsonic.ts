@@ -206,6 +206,7 @@ export class Answers implements Evidence, SourceIndex {
     duty(type: TypeId): Duty { return this.shape(type).duty; }
 
     element(type: TypeId): TypeId | null { return null; }
+    inside(type: TypeId): TypeId | null { return null; }
     partial(type: TypeId): boolean { return false; }
     armCount(type: TypeId): uint32 { return 0; }
     arm(type: TypeId, position: uint32): TypeId { return type; }

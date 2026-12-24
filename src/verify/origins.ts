@@ -2,12 +2,12 @@ import { IdList } from "../base/id-list.js";
 import type { SetId } from "../base/id-sets.js";
 import { CaptureSlot, type Slot, type SlotId } from "../core/slot.js";
 import type { Region, RegionId } from "../flow/regions.js";
-import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
+import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
-import type { Ledger, Reach } from "./access.js";
+import type { Ledger } from "./access.js";
 import { Entry, type Reached, Way } from "./entries.js";
-import { type Cells, loanCells } from "./inside.js";
-import { type Lending, noSupport, type SupportId } from "./supports.js";
+import type { Cells } from "./inside.js";
+import { noSupport, type SupportId } from "./supports.js";
 
 // The declared origin of a position of the result.
 class Allowed implements ImplicitlyCopyable {
@@ -173,28 +173,4 @@ function kept(ledger: mut<Ledger>, cells: SetId<Region>, place: Reached): SetId<
         if (!gone) result.append(cell);
     }
     return ledger.supports.cells.intern(result);
-}
-
-// A write into a filled loan goes through the loan, so this one installs the first loan.
-export function fresh(ledger: mut<Ledger>, held: Lending, reach: Reach): void {
-    for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
-        const cells = loanCells(ledger.storage, rowAt(reach.ends, position).region);
-        for (let next: uint32 = 0; next < cells.count(); next += 1) {
-            const support = ledger.supportOf(held, cells.at(next));
-            if (ledger.supports.entryCount(support) !== 0) throw new Error("A loan is installed twice");
-        }
-    }
-}
-
-// The arms of a choice store different loans in one temporary.
-export function chosen(ledger: mut<Ledger>, reach: Reach, value: SlotId, loans: List<SupportId>): void {
-    const by = ledger.scopes.filler(value);
-    if (by === null || !reach.direct() || rowCount(reach.ends) !== 1) return;
-    const region = rowAt(reach.ends, 0).region;
-    if (ledger.storage.loose(region) || ledger.body.rows.slots.at(ledger.rootOf(region)).name !== null) return;
-    const cells = ledger.storage.all(region, reach.type, reach.content.owned());
-    const sources = ledger.storage.ofSlot(value);
-    for (let position: uint32 = 0; position < rowCount(loans); position += 1) {
-        ledger.makers.made(ledger.supports, cells.at(position), rowAt(loans, position), sources.at(position), by);
-    }
 }

@@ -10,7 +10,7 @@ import type { NodeId } from "../syntax/node.js";
 import type { BuiltIn } from "../types/operations.js";
 import { Quotations, type Quotes } from "../types/quotations.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
-import { ArrayValue, ArrowValue, type CapturedPlace, DirectCall, type ExpressionId, type Meaning, Required,
+import { type Arrival, ArrayValue, ArrowValue, type CapturedPlace, DirectCall, type ExpressionId, type Meaning, Required,
     Joining, type Lesson, type RecordPart, RecordValue, type SharedMember, SharedName, ResourceCall, TypedExpression, ValueCall, View } from "./expressions.js";
 import { Known } from "./known.js";
 import { Locals } from "./locals.js";
@@ -270,9 +270,9 @@ export class TypedRows {
         for (let i: uint32 = 0; i < inputs.count(); i += 1) this.arguments.append(inputs.at(i));
     }
 
-    // `given` is the type of the last input, if that is a value that the operation takes.
+    // `given` is about the last input, if that is a value that the operation takes.
     resource(this: mut<TypedRows>, operation: BuiltIn, type: TypeId, inputs: IdList<TypedExpression>,
-        given: TypeId | null): ResourceCall {
+        given: Arrival | null): ResourceCall {
         const first = this.arguments.count();
         this.append(inputs);
         return new ResourceCall(operation, type, first, inputs.count(), given);

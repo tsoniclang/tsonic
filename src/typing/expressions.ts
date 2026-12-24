@@ -522,15 +522,26 @@ export class Choice implements ImplicitlyCopyable {
     }
 }
 
-// `type` is what the operation works on, for example `Shared<Item>`. A receiver is the first input. `input` is the type that the last written input has to get.
+// The type that the last written input has to get. `view` is what is known of the type of the value that it replaces, or null.
+export class Arrival implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly view: TypeId | null;
+
+    constructor(type: TypeId, view: TypeId | null) {
+        this.type = type;
+        this.view = view;
+    }
+}
+
+// `type` is what the operation works on, for example `Shared<Item>`. A receiver is the first input.
 export class ResourceCall implements ImplicitlyCopyable {
     readonly operation: BuiltIn;
     readonly type: TypeId;
     readonly first: uint32;
     readonly count: uint32;
-    readonly input: TypeId | null;
+    readonly input: Arrival | null;
 
-    constructor(operation: BuiltIn, type: TypeId, first: uint32, count: uint32, input: TypeId | null) {
+    constructor(operation: BuiltIn, type: TypeId, first: uint32, count: uint32, input: Arrival | null) {
         this.operation = operation;
         this.type = type;
         this.first = first;

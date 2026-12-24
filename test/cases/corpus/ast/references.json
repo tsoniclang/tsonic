@@ -1,0 +1,158 @@
+{
+  "rules": [
+    {
+      "rule": "A copied reference survives the root. Independent descriptions show closed types, aliases and constructor inputs.",
+      "cases": [
+        {
+          "name": "reference-outlives-roots",
+          "library": true,
+          "source": [
+            "function ref(t:TypeAst):TypeReference{if(is<ListType>(t))return t.element;throw new Error(\"need list\");}",
+            "function name(t:TypeAst):string{if(is<BasicType>(t))return t.name;throw new Error(\"need basic\");}",
+            "type Label=string;",
+            "function both(a:TypeReference,b:TypeReference):string{return a.same(b)?name(ast(a))+name(ast(b)):\"wrong\";}",
+            "export function run():string{return comptime(both(ref(ast<Label[]>()),ref(ast<string[]>())));}"
+          ],
+          "cuts": ["evaluationBytes", "evaluationSteps", "work"],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "stringstring" }]
+        },
+        {
+          "name": "equal-and-distinct-closed-references",
+          "library": true,
+          "source": [
+            "function ref(t:TypeAst):TypeReference{if(is<ListType>(t))return t.element;throw new Error(\"need list\");}",
+            "class Key<T>{}",
+            "function same(a:TypeReference,b:TypeReference):boolean{return a.same(b);}",
+            "export function run():int32{const a=comptime(same(ref(ast<Key<int32>[]>()),ref(ast<Key<int32>[]>())));const b=comptime(same(ref(ast<Key<int32>[]>()),ref(ast<Key<string>[]>())));return (a?1:0)+(b?2:0);}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "constructor-may-transform-the-input",
+          "library": true,
+          "source": [
+            "class Pair{n:int32;items:string[];extra:int32;private state:int32;constructor(items:owned<string[]>,n:int32){this.n=n+1;this.items=move(items);this.extra=7;this.state=8;}}",
+            "function info(t:TypeAst):string{if(!is<ClassType>(t))throw new Error(\"class\");const c:borrow<ConstructorAst|null>=t.construction;if(c===null)throw new Error(\"constructor\");return `${t.hidden} ${t.fields.count} ${c.inputs[0].name} ${c.inputs[0].owned} ${c.inputs[1].name} ${c.inputs[1].owned} ${c.missing[0].name} ${c.missing[0].type.same(t.fields[2].type)}`;}",
+            "export function run():string{const p=new Pair([\"a\"],4);return comptime(info(ast<Pair>()))+\" \"+`${p.n}`;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "true 3 items true n false extra true 5" }]
+        },
+        {
+          "name": "module-declaration-wins-over-fieldast",
+          "library": true,
+          "source": ["class FieldAst{n:int32;constructor(){this.n=17;}}", "export function run():int32{return new FieldAst().n;}"],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 17 }]
+        },
+        {
+          "name": "later-type-has-no-binding",
+          "library": true,
+          "source": ["function use(t:LaterType):void{}"],
+          "refused": [{ "code": "BIND02", "at": "LaterType", "start": 15, "end": 24, "related": [] }]
+        },
+        {
+          "name": "later-expression-has-no-binding",
+          "library": true,
+          "source": ["function use(t:LaterExpression):void{}"],
+          "refused": [{ "code": "BIND02", "at": "LaterExpression", "start": 15, "end": 30, "related": [] }]
+        },
+        {
+          "name": "cannot-construct-a-reference",
+          "library": true,
+          "source": ["function fake():TypeReference{return new TypeReference();}"],
+          "refused": [{ "code": "FIELD02", "at": "TypeReference", "start": 41, "end": 54, "related": [] }]
+        },
+        {
+          "name": "cannot-return-a-reference-from-comptime",
+          "library": true,
+          "source": [
+            "function ref(t:TypeAst):TypeReference{if(is<ListType>(t))return t.element;throw new Error(\"need list\");}",
+            "export function run():int32{const x=comptime(ref(ast<int32[]>()));return 0;}"
+          ],
+          "refused": [{ "code": "CONST03", "at": "comptime(ref(ast<int32[]>()))", "start": 141, "end": 170, "related": [] }]
+        },
+        {
+          "name": "cannot-return-a-node-from-comptime",
+          "library": true,
+          "source": ["export function run():int32{const x=comptime(ast<int32>());return 0;}"],
+          "refused": [{ "code": "CONST03", "at": "comptime(ast<int32>())", "start": 36, "end": 58, "related": [] }]
+        },
+        {
+          "name": "cannot-return-a-record-of-references",
+          "library": true,
+          "source": [
+            "function ref(t:TypeAst):TypeReference{if(is<ListType>(t))return t.element;throw new Error(\"need list\");}",
+            "function hold(r:TypeReference):{r:TypeReference}{return {r:r};}",
+            "export function run():int32{const x=comptime(hold(ref(ast<int32[]>())));return 0;}"
+          ],
+          "refused": [{ "code": "CONST03", "at": "comptime(hold(ref(ast<int32[]>())))", "start": 205, "end": 240, "related": [] }]
+        },
+        {
+          "name": "switch-with-fallback",
+          "library": true,
+          "source": [
+            "function name(t:TypeAst):string{switch(t){case is<BasicType>:return t.name;default:return \"other\";}}",
+            "export function run():string{return comptime(name(ast<int32>())+name(ast<int32[]>()));}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "int32other" }]
+        },
+        {
+          "name": "a-node-is-not-needed-once-the-text-is-known",
+          "library": true,
+          "source": [
+            "function text(t:TypeAst):string{if(is<RecordType>(t))return t.fields[0].name;return \"none\";}",
+            "export function run():string{return comptime(text(ast<{z:int32,a:string}>()));}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "a" }]
+        }
+      ]
+    },
+    {
+      "rule": "A constant whose type leads to an AST does not leave the compiler, also not if its value has nothing of one.",
+      "cases": [
+        {
+          "name": "a-union-without-a-node",
+          "source": "function none(): TypeAst | null { return null; } export function run(): int32 { const x = comptime(none()); return 0; }",
+          "library": true,
+          "refused": [{ "code": "CONST03", "at": "comptime(none())", "start": 90, "end": 106, "related": [] }]
+        },
+        {
+          "name": "a-list-without-a-reference",
+          "source": "function none(): { types: TypeReference[] } { return { types: [] }; } export function run(): int32 { const x = comptime(none()); return 0; }",
+          "library": true,
+          "refused": [{ "code": "CONST03", "at": "comptime(none())", "start": 111, "end": 127, "related": [] }]
+        },
+        {
+          "name": "a-constant-of-the-module",
+          "source": "function ref(t: TypeAst): TypeReference { if (is<ListType>(t)) return t.element; throw new Error(\"no list\"); } const x = ref(ast<int32[]>()); export function run(): int32 { return 0; }",
+          "library": true,
+          "refused": [{ "code": "CONST03", "at": "x", "start": 117, "end": 118, "related": [] }]
+        },
+        {
+          "name": "a-request-inside-of-a-request",
+          "source": "function ref(t: TypeAst): TypeReference { if (is<ListType>(t)) return t.element; throw new Error(\"no list\"); } export function run(): boolean { return comptime(comptime(ref(ast<int32[]>())).same(ref(ast<int32[]>()))); }",
+          "library": true,
+          "refused": [{ "code": "CONST03", "at": "comptime(ref(ast<int32[]>()))", "start": 160, "end": 189, "related": [] }]
+        },
+        {
+          "name": "a-request-in-a-function-of-the-compiler",
+          "source": "function ref(t: TypeAst): TypeReference { if (is<ListType>(t)) return t.element; throw new Error(\"no list\"); } function g(t: TypeAst): boolean { const a = comptime(ref(ast<int32[]>())); return ref(t).same(a); } export function run(): boolean { return comptime(g(ast<int32[]>())); }",
+          "library": true,
+          "refused": [{ "code": "CONST03", "at": "comptime(ref(ast<int32[]>()))", "start": 155, "end": 184, "related": [] }]
+        },
+        {
+          "name": "what-is-worked-out-with-them-leaves",
+          "source": "function ref(t: TypeAst): TypeReference { if (is<ListType>(t)) return t.element; throw new Error(\"no list\"); } export function run(): boolean { return comptime(ref(ast<int32[]>()).same(ref(ast<int32[]>()))); }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": true }]
+        }
+      ]
+    }
+  ]
+}

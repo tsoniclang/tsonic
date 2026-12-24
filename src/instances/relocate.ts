@@ -182,7 +182,10 @@ export class Relocation {
 
     target(target: Target): Target {
         if (is<Id<InstanceKey> | Id<ExternalKey>>(target)) return this.declared(target);
-        if (is<BuiltInTarget>(target)) return new BuiltInTarget(target.operation, this.type(target.type));
+        if (is<BuiltInTarget>(target)) {
+            const view = target.view;
+            return new BuiltInTarget(target.operation, this.type(target.type), view === null ? null : this.type(view));
+        }
         if (is<ValueTarget>(target)) {
             const known = target.known;
             return new ValueTarget(this.taken(target.callee), known === null ? null : this.known(known));

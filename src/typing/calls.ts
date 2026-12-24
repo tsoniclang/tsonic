@@ -249,6 +249,21 @@ export class Invocation implements ImplicitlyCopyable {
         return this.runtimeArity(syntax, site, expected, reports) && this.noTypeArguments(syntax, site, reports);
     }
 
+    // `replace(place, value)`, whose type can be written: `replace<T>(place, value)`.
+    replacing(syntax: Syntax, site: NodeId, reports: mut<Reports>): boolean {
+        if (!this.runtimeArity(syntax, site, 2, reports)) return false;
+        const supplied = this.supplied;
+        if (supplied === null) return true;
+        const list = supplied.of(this.call);
+        const count = syntax.childCount(list);
+        if (count === 1) return true;
+        reports.report(Finding.difference(issueSIG03, syntax.span(list), syntax.span(site), 1, count));
+        return false;
+    }
+
+    // The first written type argument, or null.
+    typeArgument(syntax: Syntax): NodeId | null { return this.supplied === null ? null : syntax.child(this.supplied.of(this.call), 0); }
+
     private noTypeArguments(syntax: Syntax, site: NodeId, reports: mut<Reports>): boolean {
         const supplied = this.supplied;
         if (supplied === null) return true;

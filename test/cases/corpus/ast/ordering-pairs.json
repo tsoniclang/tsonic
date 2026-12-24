@@ -1,0 +1,386 @@
+{
+  "rules": [
+    {
+      "rule": "The first undecidable pair is the same for every permutation, also under a list in a record.",
+      "cases": [
+        {
+          "name": "nested-int32-task-string",
+          "library": true,
+          "source": [
+            "class Key<T>{n:int32;constructor(){this.n=3;}}",
+            "function count(t:TypeAst):uint32{return 1;}",
+            "export function run():uint32{return comptime(count(ast<{rows:(Key<int32> | Key<Task<int32>> | Key<string>)[]}>()));}"
+          ],
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "{rows:(Key<int32> | Key<Task<int32>> | K…",
+              "start": 146,
+              "end": 200,
+              "related": [],
+              "spelling": "Key<Task<int32>> | Key<int32> | Key<string>",
+              "reason": "Its members Key<Task<int32>> and Key<int32> have no order. They differ in the type arguments Task<int32> and int32. The way to it: field rows, element."
+            }
+          ]
+        },
+        {
+          "name": "map-int32-task-string",
+          "library": true,
+          "source": [
+            "class Key<T>{n:int32;constructor(){this.n=3;}}",
+            "function count(t:TypeAst):uint32{return 1;}",
+            "export function run():uint32{return comptime(count(ast<Map<string,Key<int32> | Key<Task<int32>> | Key<string>>>()));}"
+          ],
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "Map<string,Key<int32> | Key<Task<int32>>…",
+              "start": 146,
+              "end": 201,
+              "related": [],
+              "spelling": "Key<Task<int32>> | Key<int32> | Key<string>",
+              "reason": "Its members Key<Task<int32>> and Key<int32> have no order. They differ in the type arguments Task<int32> and int32. The way to it: value."
+            }
+          ]
+        },
+        {
+          "name": "nested-int32-string-task",
+          "library": true,
+          "source": [
+            "class Key<T>{n:int32;constructor(){this.n=3;}}",
+            "function count(t:TypeAst):uint32{return 1;}",
+            "export function run():uint32{return comptime(count(ast<{rows:(Key<int32> | Key<string> | Key<Task<int32>>)[]}>()));}"
+          ],
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "{rows:(Key<int32> | Key<string> | Key<Ta…",
+              "start": 146,
+              "end": 200,
+              "related": [],
+              "spelling": "Key<Task<int32>> | Key<int32> | Key<string>",
+              "reason": "Its members Key<Task<int32>> and Key<int32> have no order. They differ in the type arguments Task<int32> and int32. The way to it: field rows, element."
+            }
+          ]
+        },
+        {
+          "name": "map-int32-string-task",
+          "library": true,
+          "source": [
+            "class Key<T>{n:int32;constructor(){this.n=3;}}",
+            "function count(t:TypeAst):uint32{return 1;}",
+            "export function run():uint32{return comptime(count(ast<Map<string,Key<int32> | Key<string> | Key<Task<int32>>>>()));}"
+          ],
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "Map<string,Key<int32> | Key<string> | Ke…",
+              "start": 146,
+              "end": 201,
+              "related": [],
+              "spelling": "Key<Task<int32>> | Key<int32> | Key<string>",
+              "reason": "Its members Key<Task<int32>> and Key<int32> have no order. They differ in the type arguments Task<int32> and int32. The way to it: value."
+            }
+          ]
+        },
+        {
+          "name": "nested-task-int32-string",
+          "library": true,
+          "source": [
+            "class Key<T>{n:int32;constructor(){this.n=3;}}",
+            "function count(t:TypeAst):uint32{return 1;}",
+            "export function run():uint32{return comptime(count(ast<{rows:(Key<Task<int32>> | Key<int32> | Key<string>)[]}>()));}"
+          ],
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "{rows:(Key<Task<int32>> | Key<int32> | K…",
+              "start": 146,
+              "end": 200,
+              "related": [],
+              "spelling": "Key<Task<int32>> | Key<int32> | Key<string>",
+              "reason": "Its members Key<Task<int32>> and Key<int32> have no order. They differ in the type arguments Task<int32> and int32. The way to it: field rows, element."
+            }
+          ]
+        },
+        {
+          "name": "map-task-int32-string",
+          "library": true,
+          "source": [
+            "class Key<T>{n:int32;constructor(){this.n=3;}}",
+            "function count(t:TypeAst):uint32{return 1;}",
+            "export function run():uint32{return comptime(count(ast<Map<string,Key<Task<int32>> | Key<int32> | Key<string>>>()));}"
+          ],
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "Map<string,Key<Task<int32>> | Key<int32>…",
+              "start": 146,
+              "end": 201,
+              "related": [],
+              "spelling": "Key<Task<int32>> | Key<int32> | Key<string>",
+              "reason": "Its members Key<Task<int32>> and Key<int32> have no order. They differ in the type arguments Task<int32> and int32. The way to it: value."
+            }
+          ]
+        },
+        {
+          "name": "nested-task-string-int32",
+          "library": true,
+          "source": [
+            "class Key<T>{n:int32;constructor(){this.n=3;}}",
+            "function count(t:TypeAst):uint32{return 1;}",
+            "export function run():uint32{return comptime(count(ast<{rows:(Key<Task<int32>> | Key<string> | Key<int32>)[]}>()));}"
+          ],
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "{rows:(Key<Task<int32>> | Key<string> | …",
+              "start": 146,
+              "end": 200,
+              "related": [],
+              "spelling": "Key<Task<int32>> | Key<int32> | Key<string>",
+              "reason": "Its members Key<Task<int32>> and Key<int32> have no order. They differ in the type arguments Task<int32> and int32. The way to it: field rows, element."
+            }
+          ]
+        },
+        {
+          "name": "map-task-string-int32",
+          "library": true,
+          "source": [
+            "class Key<T>{n:int32;constructor(){this.n=3;}}",
+            "function count(t:TypeAst):uint32{return 1;}",
+            "export function run():uint32{return comptime(count(ast<Map<string,Key<Task<int32>> | Key<string> | Key<int32>>>()));}"
+          ],
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "Map<string,Key<Task<int32>> | Key<string…",
+              "start": 146,
+              "end": 201,
+              "related": [],
+              "spelling": "Key<Task<int32>> | Key<int32> | Key<string>",
+              "reason": "Its members Key<Task<int32>> and Key<int32> have no order. They differ in the type arguments Task<int32> and int32. The way to it: value."
+            }
+          ]
+        },
+        {
+          "name": "nested-string-int32-task",
+          "library": true,
+          "source": [
+            "class Key<T>{n:int32;constructor(){this.n=3;}}",
+            "function count(t:TypeAst):uint32{return 1;}",
+            "export function run():uint32{return comptime(count(ast<{rows:(Key<string> | Key<int32> | Key<Task<int32>>)[]}>()));}"
+          ],
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "{rows:(Key<string> | Key<int32> | Key<Ta…",
+              "start": 146,
+              "end": 200,
+              "related": [],
+              "spelling": "Key<Task<int32>> | Key<int32> | Key<string>",
+              "reason": "Its members Key<Task<int32>> and Key<int32> have no order. They differ in the type arguments Task<int32> and int32. The way to it: field rows, element."
+            }
+          ]
+        },
+        {
+          "name": "map-string-int32-task",
+          "library": true,
+          "source": [
+            "class Key<T>{n:int32;constructor(){this.n=3;}}",
+            "function count(t:TypeAst):uint32{return 1;}",
+            "export function run():uint32{return comptime(count(ast<Map<string,Key<string> | Key<int32> | Key<Task<int32>>>>()));}"
+          ],
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "Map<string,Key<string> | Key<int32> | Ke…",
+              "start": 146,
+              "end": 201,
+              "related": [],
+              "spelling": "Key<Task<int32>> | Key<int32> | Key<string>",
+              "reason": "Its members Key<Task<int32>> and Key<int32> have no order. They differ in the type arguments Task<int32> and int32. The way to it: value."
+            }
+          ]
+        },
+        {
+          "name": "nested-string-task-int32",
+          "library": true,
+          "source": [
+            "class Key<T>{n:int32;constructor(){this.n=3;}}",
+            "function count(t:TypeAst):uint32{return 1;}",
+            "export function run():uint32{return comptime(count(ast<{rows:(Key<string> | Key<Task<int32>> | Key<int32>)[]}>()));}"
+          ],
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "{rows:(Key<string> | Key<Task<int32>> | …",
+              "start": 146,
+              "end": 200,
+              "related": [],
+              "spelling": "Key<Task<int32>> | Key<int32> | Key<string>",
+              "reason": "Its members Key<Task<int32>> and Key<int32> have no order. They differ in the type arguments Task<int32> and int32. The way to it: field rows, element."
+            }
+          ]
+        },
+        {
+          "name": "map-string-task-int32",
+          "library": true,
+          "source": [
+            "class Key<T>{n:int32;constructor(){this.n=3;}}",
+            "function count(t:TypeAst):uint32{return 1;}",
+            "export function run():uint32{return comptime(count(ast<Map<string,Key<string> | Key<Task<int32>> | Key<int32>>>()));}"
+          ],
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "Map<string,Key<string> | Key<Task<int32>…",
+              "start": 146,
+              "end": 201,
+              "related": [],
+              "spelling": "Key<Task<int32>> | Key<int32> | Key<string>",
+              "reason": "Its members Key<Task<int32>> and Key<int32> have no order. They differ in the type arguments Task<int32> and int32. The way to it: value."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The order of a triple agrees with each pair in both directions. A record prefix precedes any extension before looking at field types.",
+      "cases": [
+        {
+          "name": "compare-1-2",
+          "library": true,
+          "source": [
+            "function name(t:TypeAst):string{if(is<BasicType>(t))return t.name;throw new Error(\"need basic\");}",
+            "function labels(t:TypeAst):string{if(!is<UnionType>(t))throw new Error(\"union\");let names=\"\";for(const m of t.members){const r=ast(m);if(!is<RecordType>(r))throw new Error(\"record\");names+=name(ast(r.fields[0].type))+`${r.fields.count}`;}return names;}",
+            "export function run():string{return comptime(labels(ast<{a:int32} | {a:string}>()));}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "int321string1" }]
+        },
+        {
+          "name": "compare-1-3",
+          "library": true,
+          "source": [
+            "function name(t:TypeAst):string{if(is<BasicType>(t))return t.name;throw new Error(\"need basic\");}",
+            "function labels(t:TypeAst):string{if(!is<UnionType>(t))throw new Error(\"union\");let names=\"\";for(const m of t.members){const r=ast(m);if(!is<RecordType>(r))throw new Error(\"record\");names+=name(ast(r.fields[0].type))+`${r.fields.count}`;}return names;}",
+            "export function run():string{return comptime(labels(ast<{a:int32} | {a:boolean,b:int32}>()));}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "int321boolean2" }]
+        },
+        {
+          "name": "compare-2-1",
+          "library": true,
+          "source": [
+            "function name(t:TypeAst):string{if(is<BasicType>(t))return t.name;throw new Error(\"need basic\");}",
+            "function labels(t:TypeAst):string{if(!is<UnionType>(t))throw new Error(\"union\");let names=\"\";for(const m of t.members){const r=ast(m);if(!is<RecordType>(r))throw new Error(\"record\");names+=name(ast(r.fields[0].type))+`${r.fields.count}`;}return names;}",
+            "export function run():string{return comptime(labels(ast<{a:string} | {a:int32}>()));}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "int321string1" }]
+        },
+        {
+          "name": "compare-2-3",
+          "library": true,
+          "source": [
+            "function name(t:TypeAst):string{if(is<BasicType>(t))return t.name;throw new Error(\"need basic\");}",
+            "function labels(t:TypeAst):string{if(!is<UnionType>(t))throw new Error(\"union\");let names=\"\";for(const m of t.members){const r=ast(m);if(!is<RecordType>(r))throw new Error(\"record\");names+=name(ast(r.fields[0].type))+`${r.fields.count}`;}return names;}",
+            "export function run():string{return comptime(labels(ast<{a:string} | {a:boolean,b:int32}>()));}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "string1boolean2" }]
+        },
+        {
+          "name": "compare-3-1",
+          "library": true,
+          "source": [
+            "function name(t:TypeAst):string{if(is<BasicType>(t))return t.name;throw new Error(\"need basic\");}",
+            "function labels(t:TypeAst):string{if(!is<UnionType>(t))throw new Error(\"union\");let names=\"\";for(const m of t.members){const r=ast(m);if(!is<RecordType>(r))throw new Error(\"record\");names+=name(ast(r.fields[0].type))+`${r.fields.count}`;}return names;}",
+            "export function run():string{return comptime(labels(ast<{a:boolean,b:int32} | {a:int32}>()));}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "int321boolean2" }]
+        },
+        {
+          "name": "compare-3-2",
+          "library": true,
+          "source": [
+            "function name(t:TypeAst):string{if(is<BasicType>(t))return t.name;throw new Error(\"need basic\");}",
+            "function labels(t:TypeAst):string{if(!is<UnionType>(t))throw new Error(\"union\");let names=\"\";for(const m of t.members){const r=ast(m);if(!is<RecordType>(r))throw new Error(\"record\");names+=name(ast(r.fields[0].type))+`${r.fields.count}`;}return names;}",
+            "export function run():string{return comptime(labels(ast<{a:boolean,b:int32} | {a:string}>()));}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "string1boolean2" }]
+        },
+        {
+          "name": "compare-1-2-3",
+          "library": true,
+          "source": [
+            "function name(t:TypeAst):string{if(is<BasicType>(t))return t.name;throw new Error(\"need basic\");}",
+            "function labels(t:TypeAst):string{if(!is<UnionType>(t))throw new Error(\"union\");let names=\"\";for(const m of t.members){const r=ast(m);if(!is<RecordType>(r))throw new Error(\"record\");names+=name(ast(r.fields[0].type))+`${r.fields.count}`;}return names;}",
+            "export function run():string{return comptime(labels(ast<{a:int32} | {a:string} | {a:boolean,b:int32}>()));}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "int321string1boolean2" }]
+        },
+        {
+          "name": "compare-1-3-2",
+          "library": true,
+          "source": [
+            "function name(t:TypeAst):string{if(is<BasicType>(t))return t.name;throw new Error(\"need basic\");}",
+            "function labels(t:TypeAst):string{if(!is<UnionType>(t))throw new Error(\"union\");let names=\"\";for(const m of t.members){const r=ast(m);if(!is<RecordType>(r))throw new Error(\"record\");names+=name(ast(r.fields[0].type))+`${r.fields.count}`;}return names;}",
+            "export function run():string{return comptime(labels(ast<{a:int32} | {a:boolean,b:int32} | {a:string}>()));}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "int321string1boolean2" }]
+        },
+        {
+          "name": "compare-2-1-3",
+          "library": true,
+          "source": [
+            "function name(t:TypeAst):string{if(is<BasicType>(t))return t.name;throw new Error(\"need basic\");}",
+            "function labels(t:TypeAst):string{if(!is<UnionType>(t))throw new Error(\"union\");let names=\"\";for(const m of t.members){const r=ast(m);if(!is<RecordType>(r))throw new Error(\"record\");names+=name(ast(r.fields[0].type))+`${r.fields.count}`;}return names;}",
+            "export function run():string{return comptime(labels(ast<{a:string} | {a:int32} | {a:boolean,b:int32}>()));}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "int321string1boolean2" }]
+        },
+        {
+          "name": "compare-2-3-1",
+          "library": true,
+          "source": [
+            "function name(t:TypeAst):string{if(is<BasicType>(t))return t.name;throw new Error(\"need basic\");}",
+            "function labels(t:TypeAst):string{if(!is<UnionType>(t))throw new Error(\"union\");let names=\"\";for(const m of t.members){const r=ast(m);if(!is<RecordType>(r))throw new Error(\"record\");names+=name(ast(r.fields[0].type))+`${r.fields.count}`;}return names;}",
+            "export function run():string{return comptime(labels(ast<{a:string} | {a:boolean,b:int32} | {a:int32}>()));}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "int321string1boolean2" }]
+        },
+        {
+          "name": "compare-3-1-2",
+          "library": true,
+          "source": [
+            "function name(t:TypeAst):string{if(is<BasicType>(t))return t.name;throw new Error(\"need basic\");}",
+            "function labels(t:TypeAst):string{if(!is<UnionType>(t))throw new Error(\"union\");let names=\"\";for(const m of t.members){const r=ast(m);if(!is<RecordType>(r))throw new Error(\"record\");names+=name(ast(r.fields[0].type))+`${r.fields.count}`;}return names;}",
+            "export function run():string{return comptime(labels(ast<{a:boolean,b:int32} | {a:int32} | {a:string}>()));}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "int321string1boolean2" }]
+        },
+        {
+          "name": "compare-3-2-1",
+          "library": true,
+          "source": [
+            "function name(t:TypeAst):string{if(is<BasicType>(t))return t.name;throw new Error(\"need basic\");}",
+            "function labels(t:TypeAst):string{if(!is<UnionType>(t))throw new Error(\"union\");let names=\"\";for(const m of t.members){const r=ast(m);if(!is<RecordType>(r))throw new Error(\"record\");names+=name(ast(r.fields[0].type))+`${r.fields.count}`;}return names;}",
+            "export function run():string{return comptime(labels(ast<{a:boolean,b:int32} | {a:string} | {a:int32}>()));}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "int321string1boolean2" }]
+        }
+      ]
+    }
+  ]
+}

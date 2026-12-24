@@ -12,6 +12,7 @@ A declaration or an import with the same name comes first, in the file that has 
 | `mut` `owned` `borrow` `origins` | [Passing values](ownership.md) |
 | `move(x)` | Gives a value away |
 | `copy(x)` | [Copies](copying.md) a value |
+| `replace(x, value)` | Puts a value into a place and [gives back the old one](ownership.md#putting-a-new-value-in-its-place) |
 | `is<P>(x)` | [Tests](unions.md) which member of a union a value is |
 | `has<{ … }>(x)` | [Asks](records.md#asking-for-fields) whether a value has these fields |
 | `checked(x)` | Arithmetic that [throws on overflow](numbers.md) |
@@ -28,8 +29,8 @@ A declaration or an import with the same name comes first, in the file that has 
 
 | Name | Members |
 | --- | --- |
-| [`T[N]`](arrays.md) | `[a, b]` with `N` values, or `new T[N]()`; `a[i]` |
-| [`T[]`](lists.md) | `[a, b]`, `[]`; `a[i]`, `.count`, `.add(value)`, `.pop()`, `.remove(i)`, `.clear()`, `.reserve(n)`, `.resize(n, value)` |
+| [`T[N]`](arrays.md) | `[a, b]` with `N` values, or `new T[N]()`; `a[i]`, `.exchange(i, j)` |
+| [`T[]`](lists.md) | `[a, b]`, `[]`; `a[i]`, `.count`, `.add(value)`, `.pop()`, `.remove(i)`, `.exchange(i, j)`, `.clear()`, `.reserve(n)`, `.resize(n, value)` |
 | [`Index<N>`](arrays.md) | `Index.from<N>(i)` gives `Index<N> \| null` |
 | [`Indexed<T>`](interfaces.md#indexed) | An interface: `count(): uint32`, `at(position: uint32): borrow<T, this>` |
 

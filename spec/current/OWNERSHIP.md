@@ -121,6 +121,19 @@ loans and **can** be an ordinary type argument subject to its restrictions.
   count as uses and require the corresponding backing to remain valid.
   A live loan forbids invalidation. A failed RHS does not undo earlier moves
   or effects. See [Resources](RESOURCES.md).
+- `replace(place, value)` puts the value into the place and gives back what
+  was there. It is called as `replace<T>(place: mut<T>, value: owned<T>): T`,
+  where `T` is the type of the place as it was declared: a test before the
+  call does not narrow the result. The place is prepared first, with every
+  index checked. Then the value is evaluated. The loan of the place waits
+  until the exchange: the value can read the place, as in
+  `replace(this.state, next(this.state))`, but not change, move or replace it
+  or anything in it. Then both change places in one step that cannot fail.
+  So the old value is still there, unchanged, if the place or the value fails.
+  Nothing is released. The place has to have a value. What the old value
+  holds goes into the result, and what the new one holds into the place.
+  **Reason:** behind a loan nothing can be moved out, because the place would
+  be empty between two steps.
 
 ### Writable storage and narrowed payloads
 

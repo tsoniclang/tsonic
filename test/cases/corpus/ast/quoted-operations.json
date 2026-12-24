@@ -1,0 +1,92 @@
+{
+  "rules": [
+    {
+      "rule": "Only the resolved built-in operation is available. A use with a legal type can still be outside the expression language.",
+      "cases": [
+        {
+          "name": "shadowed-number-conversion",
+          "library": true,
+          "source": [
+            "function where<T>(test:ast<(v:T)=>boolean>):int32{return 3;}",
+            "function int64(x:int32):int32{return x;}",
+            "export function run():int32{return where<int32>(x=>int64(x)>0);}"
+          ],
+          "refused": [{ "code": "AST04", "at": "int64(x)", "start": 153, "end": 161, "related": [] }]
+        },
+        {
+          "name": "user-addition",
+          "library": true,
+          "source": [
+            "function where<T>(test:ast<(v:T)=>boolean>):int32{return 3;}",
+            "class K{static [operators.add](a:K,b:K):int32{return 8;}}",
+            "export function run():int32{return where<K>(x=>x+x>0);}"
+          ],
+          "refused": [{ "code": "AST04", "at": "x+x", "start": 166, "end": 169, "related": [] }]
+        },
+        {
+          "name": "bitwise-complement",
+          "library": true,
+          "source": ["function where<T>(test:ast<(v:T)=>boolean>):int32{return 3;}", "export function run():int32{return where<int32>(x=>~x===0);}"],
+          "refused": [{ "code": "AST04", "at": "~x", "start": 112, "end": 114, "related": [] }]
+        },
+        {
+          "name": "map-entry",
+          "library": true,
+          "source": ["function where<T>(test:ast<(v:T)=>boolean>):int32{return 3;}", "export function run():int32{return where<Map<string,int32>>(x=>x[\"k\"]>0);}"],
+          "refused": [{ "code": "AST04", "at": "x[\"k\"]", "start": 124, "end": 130, "related": [] }]
+        },
+        {
+          "name": "arrow-in-an-expression",
+          "library": true,
+          "source": ["function where<T>(test:ast<(v:T)=>boolean>):int32{return 3;}", "export function run():int32{return where<int32>(x=>((y:int32)=>y)(x)>0);}"],
+          "refused": [{ "code": "AST04", "at": "((y:int32)=>y)(x)", "start": 112, "end": 129, "related": [] }]
+        },
+        {
+          "name": "text-to-upper",
+          "library": true,
+          "source": ["function where<T>(test:ast<(v:T)=>boolean>):int32{return 3;}", "export function run():int32{return where<string>(x=>x.upper()===\"A\");}"],
+          "refused": [{ "code": "AST04", "at": "x.upper()", "start": 113, "end": 122, "related": [] }]
+        },
+        {
+          "name": "text-to-lower",
+          "library": true,
+          "source": ["function where<T>(test:ast<(v:T)=>boolean>):int32{return 3;}", "export function run():int32{return where<string>(x=>x.lower()===\"a\");}"],
+          "refused": [{ "code": "AST04", "at": "x.lower()", "start": 113, "end": 122, "related": [] }]
+        },
+        {
+          "name": "has-test",
+          "library": true,
+          "source": [
+            "function where<T>(test:ast<(v:T)=>boolean>):int32{return 3;}",
+            "export function run():int32{return where<{a:int32}|{b:int32}>(x=>has<{a:int32}>(x));}"
+          ],
+          "refused": [{ "code": "AST04", "at": "has<{a:int32}>(x)", "start": 126, "end": 143, "related": [] }]
+        },
+        {
+          "name": "typed-parameter-supplies-the-key",
+          "library": true,
+          "source": ["function where<T>(test:ast<(v:T)=>boolean>):int32{return 3;}", "export function run():int32{return where((x:int32)=>x>0);}"],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "the-other-input-supplies-the-key",
+          "library": true,
+          "source": ["function test<T>(x:T,q:ast<(v:T)=>boolean>):int32{return 3;}", "export function run():int32{const s=\"k\";return test(s,x=>x.startsWith(\"k\"));}"],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "marker-requires-an-arrow-at-the-call",
+          "library": true,
+          "source": [
+            "function w(q:ast<(v:int32)=>boolean>):int32{return 1;}",
+            "function make():(x:int32)=>boolean{return (x)=>x>0;}",
+            "export function run():int32{return w(make());}"
+          ],
+          "refused": [{ "code": "AST03", "at": "make()", "start": 145, "end": 151, "related": [{ "at": "q:ast<(v:int32)=>boolean>", "start": 11, "end": 36 }] }]
+        }
+      ]
+    }
+  ]
+}

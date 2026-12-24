@@ -28,14 +28,17 @@ export class ValueTarget implements ImplicitlyCopyable {
     }
 }
 
-// `type` is the type that it works on, for example `Shared<Item>`, `int32[]` or `string`.
+// `type` is the type that it works on, for example `Shared<Item>`, `int32[]` or `string`. `view` is what is known of the value
+// that is replaced, or null. Only verify reads it.
 export class BuiltInTarget implements ImplicitlyCopyable {
     readonly operation: BuiltIn;
     readonly type: TypeId;
+    readonly view: TypeId | null;
 
-    constructor(operation: BuiltIn, type: TypeId) {
+    constructor(operation: BuiltIn, type: TypeId, view: TypeId | null) {
         this.operation = operation;
         this.type = type;
+        this.view = view;
     }
 }
 
@@ -110,9 +113,9 @@ export class Call implements ImplicitlyCopyable {
     }
 }
 
-// The operation, if it does something with the elements of a list. Its first input is the loan of the list.
+// The operation, if it does something with the elements of a list, or of an array or a slice. Its first input is their loan.
 export function elementUse(target: Target): BuiltInTarget | null {
     if (!is<BuiltInTarget>(target)) return null;
     const use = target.operation.effect.elements;
-    return use.adds || use.takes || use.releases ? target : null;
+    return use.adds || use.takes || use.releases || use.mixes ? target : null;
 }

@@ -106,6 +106,7 @@ class Answers implements Evidence {
         return this.rows.classLayout(type) === null ? dutyNothing : dutyPlain;
     }
     element(type: TypeId): TypeId | null { return null; }
+    inside(type: TypeId): TypeId | null { return null; }
     partial(type: TypeId): boolean { return false; }
     armCount(type: TypeId): uint32 { return 0; }
     arm(type: TypeId, position: uint32): TypeId { return type; }

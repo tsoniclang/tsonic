@@ -210,6 +210,33 @@ return account.balance;
        ^ LOCAL01 This binding may be uninitialized or already consumed.
 ```
 
+### Putting a new value in its place
+
+A method that only changes its object cannot move a field away, because the object stays and needs a value there. `replace(place, value)` puts a new value into the place and gives back the old one.
+
+```ts run example() = 21
+class Writer {
+    private lines: string[];
+
+    constructor() { this.lines = []; }
+
+    add(this: mut<this>, line: string): void { this.lines.add(copy(line)); }
+
+    take(this: mut<this>): string[] { return replace(this.lines, []); }
+}
+
+export function example(): uint32 {
+    let writer = new Writer();
+    writer.add("a");
+    writer.add("b");
+    const first = writer.take();
+    writer.add("c");
+    return first.count * 10 + writer.take().count;
+}
+```
+
+The place is any place that can be changed: a variable, a field, an element or the entry of a map. It is found before the value is worked out. If the value fails, the place keeps what it has.
+
 ## Giving a result back
 
 A `return` needs a value of its own, as an `owned<T>` parameter does. A local variable is given back with `move`.
