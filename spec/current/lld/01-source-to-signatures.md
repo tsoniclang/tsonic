@@ -266,7 +266,7 @@ Whether a type can be copied, holds a loan or can go to another thread is asked 
 | signatures/static | Typed static literal or a prerequisite | reading runtime values |
 | signatures/loan-contents | What a value of each class and alias can have inside: a loan, or values of its type parameters | paths of fields |
 | signatures/origin-paths | Discover loan leaves in ordered stored paths and actuals | deciding a flow origin |
-| signatures/origins | Eligible source positions, complete maps and result bindings | inferring an ambiguous source |
+| signatures/origins | Eligible source positions, which of them count, complete maps and result bindings | inferring an ambiguous source |
 | signatures/storage | Inline field dependency graph under actuals and positive extents | rejecting indirection as inline recursion |
 | signatures/growth | Classes and interfaces that need themselves with a larger type argument each time | functions, whose instances have a limit of their own |
 | signatures/capabilities | Declared capabilities, copy, drop and finish eligibility | computing cleanup |
