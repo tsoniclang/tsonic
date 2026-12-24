@@ -5,7 +5,7 @@ import type { BodyRows } from "../core/body.js";
 import { BuiltInTarget, Call, elementUse } from "../core/call.js";
 import { AggregateConstant, CallableConstant, type Constant, FilledConstant } from "../core/constant.js";
 import { Advance, Await, Yield } from "../core/control.js";
-import { type ExternalId, ExternalKey, InstanceKey, type ModuleConstantKey } from "../core/key.js";
+import { type ExternalId, ExternalKey, InstanceKey } from "../core/key.js";
 import { type ClassLayout, type Cleanup, partType } from "../core/layout.js";
 import type { Operation, OperationRow } from "../core/operation.js";
 import { Release, type ReleaseStep } from "../core/release.js";

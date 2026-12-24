@@ -25,7 +25,7 @@ function compile(text, { client = api, native = null, named = [], library = fals
     }
     client.addRoot(project, "app", "entry.ts");
     const result = client.checkSource(project);
-    assert.deepEqual([...result.diagnostics].map(row => [row.code, row.site.line, row.site.column]), []);
+    assert.deepEqual([...result.diagnostics].map(row => [row.code, row.site.line, row.site.column, row.reason]), []);
     assert.ok(result.program, JSON.stringify([result.issue, result.limit]));
     return result.program;
 }
@@ -195,7 +195,7 @@ export async function run(at: owned<uint32>): Task<int32> { return add(points()[
 
 test("an owner of a Shared crosses threads only through code outside of the program", () => {
     const native = "export declare function send(f: owned<() => int32>): void;";
-    const named = [{ id: "native#send", name: "send", facts: { ...free, inputs: [{ keeps: true, escapes: "no" }] } }];
+    const named = [{ id: "native#send", name: "send", facts: { ...free, fails: true, inputs: [{ keeps: true, escapes: "no", calls: ["later"], accepts: "native" }] } }];
     const program = compile(`
 import { send } from "./native.js";
 class Inside { n: int32; constructor() { this.n = 1; } }
