@@ -93,7 +93,7 @@
       "rule": "what a text calls knows it too",
       "cases": [
         {
-          "name": "shift-31",
+          "name": "shift-31-called",
           "library": true,
           "source": [
             "function size(): uint32 { return 31; }",
@@ -113,7 +113,7 @@
           ]
         },
         {
-          "name": "index-31",
+          "name": "index-31-called",
           "library": true,
           "source": [
             "function size(): uint32 { return 31; }",

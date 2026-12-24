@@ -237,9 +237,8 @@ The tables have each function in `names`, `signatures`, `typing` and `program` t
 
 | Function | What |
 | --- | --- |
-| `Bodies.collect` | the bodies of the program |
-| `Execution.helper`, `Execution.distribute`, `Execution.answers`, `Execution.requested` | the constants of the program |
-| `Execution.bounds`, `Sources.bounds` | shifts, indices and lengths whose number is known only when the constants have run, in every body: `x => x << k` with `k` from a function is NUM04 at 32 and right at 31 |
+| `Bodies.collect` | the bodies of the program. A body that was checked before a constant had its value is checked again here: `x => x << k` with `k` from a function is NUM04 at 32 and right at 31 |
+| `Execution.again`, `Execution.note`, `Execution.distribute`, `Execution.answers`, `Execution.requested` | the constants of the program |
 | `sites` | the places of operations; a place in a text becomes that of `code` |
 | `checkRemaining`, `Intact.names`, `Intact.after` | after a finding |
 
@@ -247,7 +246,7 @@ The tables have each function in `names`, `signatures`, `typing` and `program` t
 
 | Function | Reason |
 | --- | --- |
-| `typeOrder`, `declareContents`, `declareLayouts`, `PathRequest.descend`, `SignatureFormation.declareAggregate`, `Storage.declare`, `Storage.components`, `Frame.take`, `collect`, `HeaderTasks.inferParts`, `checkConstructors`, `Contracts.record` | only classes, interfaces, their members and aliases |
+| `typeOrder`, `declareContents`, `declareLayouts`, `PathRequest.descend`, `SignatureFormation.declareAggregate`, `Storage.declare`, `Storage.components`, `Frame.take`, `collect`, `HeaderTasks.inferParts`, `checkConstructors`, `Contracts.add` | only classes, interfaces, their members and aliases |
 | `declareCapabilities`, `checkCapabilities`, `Witnesses.check`, `provide`, `requirements`, `headersOf`, `reliedMethods`, `Derivation.project` | only what belongs to a class or an interface, or implements one |
 | `checkOverloads` | a made function has no name, so it is in no family |
 | `declareNumbers` | only the bound of a written type parameter: the names of a text have no bounds, and the parameters around it are closed |
