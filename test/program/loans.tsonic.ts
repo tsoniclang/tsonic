@@ -57,6 +57,13 @@ export function fieldNode(program: Program, flow: LoanFlow, position: uint32, fi
 
 export function replaced(flow: LoanFlow, node: uint32): boolean { return flow.replaced(node); }
 export function changed(flow: LoanFlow, node: uint32): boolean { return flow.changed(node); }
+export function owned(flow: LoanFlow, node: uint32): boolean { return flow.owned(node); }
+
+// Whether an edge from the first node to the second says that both have the same loan. Null without an edge.
+export function sameLoan(flow: LoanFlow, from: uint32, to: uint32): boolean | null {
+    for (let edge = flow.firstFrom(from); edge !== 0; edge = flow.nextFrom(edge)) if (flow.edge(edge - 1).to === to) return flow.edge(edge - 1).same;
+    return null;
+}
 
 // Whether something that comes from the node, in the same object, is compared.
 export function comparedLater(flow: LoanFlow, node: uint32): boolean {
@@ -90,8 +97,9 @@ export function sound(program: Program, flow: LoanFlow): boolean {
         const place = edge.place;
         if (edge.from >= flow.nodes.count() || edge.to >= flow.nodes.count()) return false;
         if (place === null) continue;
+        if (edge.same) return false;
         const code: borrow<Body> = bodies.code(program, place.body).body;
-        if (edge.steps > code.rows.places.at(place.place).steps.count) return false;
+        if (place.steps > code.rows.places.at(place.place).steps.count) return false;
     }
     for (let body: uint32 = 0; body < bodies.count; body += 1) {
         const code: borrow<Body> = bodies.code(program, body).body;

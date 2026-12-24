@@ -390,7 +390,17 @@ A node is one of these. An owned slot or field stands for the place itself, and 
 | `released(type)` | a value of the type while it is released |
 | `outside` | everything that external code gets or gives |
 
-An edge goes from a loan to what comes from it. If the edge is a `Borrow` or a release in a body, it names the body and the place. `steps` is the number of the last steps of the place that belong to the edge: those after the last `TargetStep`, or all of them. `crosses` is true if one of these steps goes into another object: a field of a `@reference` object, an element of a list, a value of a map, or the value in a `Shared` or in a guard. A field, an element of an array, an element of a slice and an arm stay in the same object. An operation that lends a slice is an edge without a place from the loan of the list, array or slice, and it crosses if that is a list. A target that stores an array apart from its owner adds its own edges to those that cross.
+An edge goes from a loan to what comes from it, and there are three kinds.
+
+| Edge | `same` | `place` |
+| --- | --- | --- |
+| Both nodes have the same loan: an input, a result, a capture, a move, a stored loan. | true | null |
+| A `Borrow` or a release in a body lends a place. | false | the body, the place, and `steps` |
+| An operation lends a part of a list, an array or a slice, or a release lends a part of the value. | false | null |
+
+`steps` is the number of the last steps of the place that belong to the edge: those after the last `TargetStep`, or all of them. `same` is needed because a loan of a part is another loan than that of the whole, also in the same object. A backend that passes a part in a form of its own does not give the whole the form of the part.
+
+`crosses` is true if one of these steps goes into another object: a field of a `@reference` object, an element of a list, a value of a map, or the value in a `Shared` or in a guard. A field, an element of an array, an element of a slice and an arm stay in the same object. The part of a list crosses, that of an array or a slice does not. A target that stores an array apart from its owner adds its own edges to those that cross.
 
 `towardsOrigins(marks, stops)` and `towardsUses(marks, stops)` spread marks along the edges and do not follow an edge with a mark in `stops`. `crossings()` is the usual start for `stops`.
 
@@ -399,10 +409,11 @@ An edge goes from a loan to what comes from it. If the edge is a `Borrow` or a r
 | `replaced` | a write, or a move out, concerns everything that the loan refers to. An arm counts as everything. |
 | `changed` | it concerns a part, or an operation of a list changes the list |
 | `compared` | it is compared with another object for identity |
+| `owned` | a value of the interface has the object itself. Only a `view` has this mark. Such a value has no loan and no edge, but a function of the interface gets its object like one that is lent, so a backend has to know that there is one. |
 
-Each of the three is about this node only. A backend marks the nodes for which one holds and goes towards the origins. The functions that a library exports get loans from callers that the graph does not know. They are in `rows.entries`, and a backend marks their inputs itself.
+Each of them is about this node only. A backend marks the nodes for which one holds and goes towards the origins. The functions that a library exports get loans from callers that the graph does not know. They are in `rows.entries`, and a backend marks their inputs itself.
 
-`LoanFlow` is built and tested here, and the native targets use it. `tsonic-js` still has a calculation of its own, in `layout/loan*`.
+All targets use `LoanFlow`, and none has a calculation of its own. What a backend adds is what depends on its platform: which edges it follows, and which form a loan has. The content of a slot or a field says whether its loan is for reading or for change.
 
 **Loans of a body.** `LoanSources(program, contents, code)` answers for one body:
 - `of(slot)` lists the slots to which a loan in the slot can refer. An input or a capture that holds a loan stands for what the caller has lent.

@@ -38,6 +38,8 @@ export class LoanFlow {
     changed(node: uint32): boolean { return this.table.changed.at(node) !== 0; }
     // Something asks whether it is the same object as another one.
     compared(node: uint32): boolean { return this.table.compared.at(node) !== 0; }
+    // For the view of an interface: a value of it has the object itself. Then no edge says that there is one.
+    owned(node: uint32): boolean { return this.table.owned.at(node) !== 0; }
 
     edgeCount(): uint32 { return rowCount(this.table.edges); }
     edge(position: uint32): LoanEdge { return rowAt(this.table.edges, position); }
