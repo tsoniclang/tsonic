@@ -140,7 +140,7 @@ The driver has them between the check of all headers and the program. A project 
 One round:
 
 1. **Search.** It starts from the definitions that are not generic, in the order of the path of their module and their position, and from the made functions of the last round. It follows the instances that these need, as the search for `comptime` does. Blocks that a closed type rules out are left out by the same function as in the program. Each `Made` that it meets, and that has no key yet, is waiting. The claims about threads belong to the search: a new claim of a header or of a body can ask for a method that nothing calls ([part 9](09-concurrency.md)). So the search answers the claims, follows the methods, and goes on until neither an instance nor a claim is new. Only then it decides that nothing is waiting.
-2. **Order.** The waiting applications are sorted by the path of the home, then the position of the place, then their keys (section 11).
+2. **Order.** The waiting applications are sorted by the path of the home, then the position of the place. At one place they have the order in which the search met them (section 11).
 3. **Compute.** All of them run in one private group ([part 7](07-evaluation.md)), in this order. So a `writer` is translated and verified once for each round, and not once for each type.
 4. **Append.** Each text is parsed and gets its nodes, names and header, in the same order.
 5. **Check.** The bodies of the new functions are checked and verified as definitions.
@@ -295,13 +295,14 @@ There is no new limit and no new option. A project has one account of each kind.
 - The round of an application is the smallest number of texts on a way that leads to it. It does not depend on the order of the search.
 - A library whose text for `T` needs `stringify<T[]>` never ends by itself. It ends at `depth`, at the place of `code`, with the chain of the applications that led there, if no other account ends before.
 - A limit that is reached in a text, or in the check of a made function, is reported at `code`, related to the place in the text.
-- The search of the rounds has an account of instances of its own, and what it counts is not paid again. It is one account for all rounds. The searches of the private groups between them have theirs and do not set it back. A key counts once.
+- Each search counts its instances from zero, as the search of a private group does. Nobody pays for them again: the group and the program pay for the same instances when they make them.
+- If more than one account is nearly used up, the first one that ends is the one that this order comes to first. There is no further rule for it, and no test.
 
-**Applications of one place.** Their keys are compared by the places of their `ast` arguments, by path and position, and then by their closed types from left to right, those of the class first, with the comparison of [part 22](22-ast.md#5-the-order). It can order two types if both have only kinds that it knows, in all their members and arguments; the fields of a class are not opened. Each type is looked at once for that.
+**Applications of one place.** They have the order in which the search first meets them. No types are compared. This order is the same for the same project, whatever the order is in which a caller gives the files and the roots:
 
-- If this holds for all types in the keys of a place, the order follows from the names and forms of the types alone.
-- If one type has another kind, such as `Task<int32>`, the applications of this place have the order of the ways on which the search first met them: the root, then the positions of the calls, then the closed types where one call leads to several instances. **Reason:** an order that decides only some pairs is none, and the result would depend on the pairs that the sort compares.
-- One dependence on the numbers of types is left. The release of one value can ask for the hooks of several types, as for `Box<Read> | Box<Take>` with two types of functions. These requests have one position. If the comparison does not know the types, their order is that of the members of the union, which depends on what the compiler has met first. If a limit ends there, the finding is at the same place and can name another type, and another account can be the first that ends.
+- `names/discovery` puts the files in the order of their keys before anything is checked, and the numbers of definitions follow from the files and the positions in them.
+- The search begins with all definitions that are not generic, in the order of these numbers, and not with the roots. It takes the instances in the order in which they are first asked for.
+- What asks for them is the checked source of each body, from its first operation to its last. Where one operation asks for several, as the release of a value of a union, they have the order of the types. The types have their numbers from the same work in the same order.
 
 ## 12. Files that change
 
@@ -439,7 +440,7 @@ The words and the drawing belong to the command; the diagnostic has the text, it
 | `test/cases/corpus/code/refused.json` | each code of section 14; an own function `code`; `code` reached by a text, a constant, `comptime`, a size and a static argument, directly and through three calls and a method of a bound; a branch that is not taken; one wrong text through two wrappers and two types; an unused function with an error that does not depend on the text |
 | `test/cases/corpus/code/bounds.json` | in a text: bounds of `Holder<Cat>`, also with a header elsewhere that waits, `uint8[size]` in a header, a shift and an index with a number from a function, a name that nothing has, moves, loans, a class with `@finish`, thread rules, unreachable code. Each program stands beside the same one with a written function, and both have the same finding |
 | `test/cases/corpus/code/effects.json` | a handler around a made function that can fail and one that cannot; a `@drop` method whose text fails for one type and not for another; a text whose types add an instance with a release that fails, seen in every caller |
-| `test/program/rounds.test.mjs` | the files, the imports, the roots and the applications in several orders give the same texts, findings and output; each account of section 11 with the limit that is just enough, one less and one more, with a repeated request and with two applications that do not fit; many types at one place with the files in both orders name the same type at a limit; at one place a text with many bytes and one with many nodes, each too large for one of two accounts; the growing library ends at `depth`; the source of no body is checked twice |
+| `test/program/rounds.test.mjs` | the files and the roots in several orders give the same texts, the same first finding and the same output, also with several types at one place; the growing library ends at `depth`, one round earlier with one less; the source of no body is checked twice |
 | `test/program/quotes.test.mjs` | two places with equal types, through a generic function between them, with two `ast` parameters, in the search, the group and the program in both orders; a function with an `ast` parameter and one of the compiler as exports of a library, and through a re-export |
 | `test/program/made.test.mjs` | the output has no AST, no text, no function that computes, no open target and no module more, and no made function that nothing runs; a project without `code` has no search |
 | `test/evaluate/instances.test.mjs` | the operations of section 4 |
