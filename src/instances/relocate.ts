@@ -11,6 +11,7 @@ import type { Types } from "../types/formation.js";
 import { OpenNumber } from "../types/open-numbers.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import { Witnesses } from "./witnesses.js";
+import type { Quotation, QuotationId } from "../types/quotations.js";
 
 const ofOperand: uint32 = 0;
 const ofModule: uint32 = 1;
@@ -36,6 +37,8 @@ export class Relocation {
     private arrow: ClosureId | null;
     constants: PairIndex;
     closures: PairIndex;
+    // The first row of the arrows that the call gives. Null for a function without an `ast` parameter.
+    quotes: QuotationId | null;
 
     constructor() {
         this.constants = new PairIndex();
@@ -52,6 +55,7 @@ export class Relocation {
         this.bits = createList<NumericBits>();
         this.captures = new PairIndex();
         this.arrow = null;
+        this.quotes = null;
     }
 
     prove(this: mut<Relocation>, position: uint32): void { this.safe.insert(position, 0, 0); }
@@ -61,6 +65,13 @@ export class Relocation {
         const result = this.types.lookup(id.position, 0);
         if (result === null) throw new Error("Missing type projection");
         return new Id<TypeRow>(result);
+    }
+
+    // From the position of the `ast` parameter to the row.
+    quotation(id: QuotationId): QuotationId {
+        const first = this.quotes;
+        if (first === null) throw new Error("Missing arrows of an instance");
+        return new Id<Quotation>(first.position + id.position);
     }
 
     begin(this: mut<Relocation>, arrow: ClosureId | null): void {

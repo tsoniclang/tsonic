@@ -4,7 +4,8 @@ import { PairIndex } from "../base/pair-index.js";
 import { type InstanceId, InstanceKey } from "../core/key.js";
 import { type mut, type uint32 } from "../platform/core.js";
 
-// A family is one callable declaration at one applied receiver. Zero denotes no receiver.
+// A family is one callable declaration at one applied receiver. Zero denotes no receiver. If a call gives it arrows as an AST,
+// each such call is a family of its own.
 function receiver(key: InstanceKey): uint32 {
     return key.owner === null ? 0 : key.owner.position + 1;
 }
@@ -12,11 +13,14 @@ function receiver(key: InstanceKey): uint32 {
 // Each table owns its ids. The argument domain is already interned by Types, including kind and static inputs.
 export class Keys {
     private families: PairIndex;
+    // From a family and the first arrow of a call.
+    private quoted: PairIndex;
     private instances: PairIndex;
     private order: Arena<InstanceKey>;
 
     constructor() {
         this.families = new PairIndex();
+        this.quoted = new PairIndex();
         this.instances = new PairIndex();
         this.order = new Arena<InstanceKey>();
     }
@@ -26,7 +30,9 @@ export class Keys {
     at(position: uint32): InstanceKey { return this.order.at(new Id<InstanceKey>(position)); }
 
     lookup(key: InstanceKey): InstanceId | null {
-        const family = this.families.lookup(key.declaration.position, receiver(key));
+        const quotes = key.quotes;
+        const definition = this.families.lookup(key.declaration.position, receiver(key));
+        const family = definition === null || quotes === null ? definition : this.quoted.lookup(definition, quotes.position);
         if (family === null) return null;
         const position = this.instances.lookup(family, key.actuals.domain);
         return position === null ? null : new Id<InstanceKey>(position);
@@ -35,9 +41,17 @@ export class Keys {
     // A private request has its own body but no callable key in the application index.
     fragment(this: mut<Keys>, key: InstanceKey): InstanceId { return this.order.add(key); }
 
+    private family(this: mut<Keys>, key: InstanceKey): uint32 {
+        const quotes = key.quotes;
+        const next = this.families.count() + this.quoted.count();
+        const definition = this.families.insert(key.declaration.position, receiver(key), next) ?? next;
+        if (quotes === null) return definition;
+        const inner = this.families.count() + this.quoted.count();
+        return this.quoted.insert(definition, quotes.position, inner) ?? inner;
+    }
+
     intern(this: mut<Keys>, key: InstanceKey): InstanceId {
-        const next = this.families.count();
-        const family = this.families.insert(key.declaration.position, receiver(key), next) ?? next;
+        const family = this.family(key);
         const position = this.order.count();
         const known = this.instances.insert(family, key.actuals.domain, position);
         if (known !== null) return new Id<InstanceKey>(known);

@@ -144,6 +144,7 @@ const left = [
         "code/texts:a-parameter-and-a-name-of-the-list",
         "code/requests",
         "code/later-values",
+        "code/quotes:a-text-from-an-arrow",
     ]],
     ["An `Unknown` is made only at run time.", ["unknown/values"]],
 ];

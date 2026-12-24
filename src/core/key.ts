@@ -11,11 +11,14 @@ export class InstanceKey implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
     readonly owner: TypeId | null;
     readonly actuals: TypeRange;
+    // The first arrow that the call gives to an `ast` parameter. Null for a function without one, and for its definition.
+    readonly quotes: NodeId | null;
 
-    constructor(declaration: DeclarationId, owner: TypeId | null, actuals: TypeRange) {
+    constructor(declaration: DeclarationId, owner: TypeId | null, actuals: TypeRange, quotes: NodeId | null) {
         this.declaration = declaration;
         this.owner = owner;
         this.actuals = actuals;
+        this.quotes = quotes;
     }
 }
 

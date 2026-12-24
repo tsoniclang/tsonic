@@ -151,5 +151,7 @@ export function takeQuotes(context: mut<Context>, rows: mut<TypedRows>, target: 
         const own = input === null || !alone(context, arrow, reports) ? null : checkedArrow(context, rows, new ArrowSite(arrow, node, false), input, reports);
         if (own === null || quotation(context, own, arrow, rows.quotations, reports) === null) sound = false;
     }
-    return sound && !reports.stopped() ? new Quotes(new Id<Quotation>(first), call.quoted) : null;
+    if (!sound || reports.stopped()) return null;
+    const start = new Id<Quotation>(first);
+    return new Quotes(rows.quotations.at(start).place, start, call.quoted);
 }

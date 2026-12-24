@@ -125,9 +125,21 @@ A function with `ast` parameters gets the places of its arguments into its key:
 
     InstanceKey { declaration, owner, actuals, quotes }
 
-`quotes` is 0, or the number of a list of places, one for each `ast` parameter. There is one table of these lists for the whole compilation, and equal lists have one number. So the keys of the search, of a private group and of the program can be compared. `program/applications` makes the key of a selected call and projects it into an instance; both keep the list. The types of the rows of a quotation follow from the closed `F` of the parameter, and that follows from the types of the key: an arrow has no other names than its parameters, and none of its operations names a type. So the key needs neither the caller nor the chain of callers, and it does not grow when a function calls itself.
+`quotes` is null, or the place of the first arrow that the call gives to an `ast` parameter. An arrow is written at its call, so this node belongs to one call only, and the arrows of the other `ast` parameters follow from it. It is a node of the source, so the keys of the search, of a private group and of the program can be compared. `program/applications` makes the key of a selected call and projects it into an instance; both keep the place. The definition of such a function has the key without a place.
 
-The caller's instance gives the rows with closed types at the first request. A second request with the same key would give the same ones. Two calls `where<User>(u => u.age >= 18)` at two places are two instances, always.
+**Why the key does not have the function around the call.** Everything in the rows of an arrow follows from its text and from the closed `F`, and `F` follows from the receiver and the type arguments in the key:
+
+- The types of the parameters are those of `F`. A type that the arrow writes has to be the same, or it gives the type argument, which is then in the key: `p((n: U) => true)` is `p<int32>` in one instance and `p<int64>` in another.
+- Every other type is that of a field, or the result of an operation, of such a value. `convert` names a number type of the language, and no type parameter can stand there.
+- A value is written in the arrow, as a number, a text, `true`, `false` or `null`. A name from outside is AST04, also a type parameter with a value, `this` and a constant of the module. So are `comptime(…)`, `is<U>(…)` and every call.
+
+So in
+
+    function g<U, N extends comptime<int32>>(): string { return holds(n => n > 18); }
+
+`g<int32, 3>` and `g<string, 4>` use one instance of `holds`, and `n => n > N` is refused in the definition. The same is true for a method of a class with type parameters. The key needs neither the caller nor the chain of callers, and it does not grow when a function calls itself. If an AST gets an expression that can depend on more than this, the key has to get it too.
+
+**The rows.** `Types.quoted` has the rows of all calls, by the place, the receiver and the type arguments. A call whose types are closed puts its rows there when it is found. A call in a generic function puts them there with open types, and when the key is projected into an instance, the rows are copied with the types of that instance. A second request with the same key would give the same rows, so nothing is copied then. Two calls `where<User>(u => u.age >= 18)` at two places are two instances, always. The table stays for the whole compilation: a private group computes the text of an application although the call that asked for it is not in this group. An instance takes its rows from there, and evaluation reads them.
 
 ## 7. Rounds
 
@@ -324,8 +336,8 @@ The sizes are estimates. The trial has 274 new lines in 22 files, without the pa
 | 85 | typing/callee, typing/expressions, typing/known, typing/check, typing/members | the expression, a known function, the body of a text, CODE06 for a member |
 | 30 | lowering/expressions, lowering/calls | `Made` as a required value, `known` |
 | 25 | core/call, instances/relocate, instances/substitute | the mark of an `EvaluationTarget`, `ValueTarget.known` with a place |
-| 60 | core/key, instances/keys, program/translation, program/entries | `quotes`; a function with an `ast` parameter is a template and no entry |
-| 110 | instances/relocate, instances/part, instances/substitute, instances/answers, program/applications, program/instantiate | the constant function, the rows of a quotation with closed types |
+| 90 | core/key, instances/keys, types/quotations, types/formation, program/translation, program/entries | `quotes`; a function with an `ast` parameter is a template and no entry |
+| 110 | instances/relocate, instances/substitute, instances/answers, program/applications, program/demand, program/instantiate | the constant function, the rows of a quotation with closed types |
 | 60 | evaluate/computed | new |
 | 20 | evaluate/call, evaluate/outcome | the open target of a place |
 | 80 | program/made, program/waiting | new |
@@ -356,7 +368,7 @@ About 2,000 lines. `program/prerequisites` and `verify/ownership` are near the l
 | GENERICS, "Mandatory evaluation" | a function made by `code` comes out of a computation by its text and never as a value; a `TypeReference` and the classes of an AST do not cross back; of "compiler reflection" only that of part 22 is there |
 | LANGUAGE | `code` in the list of names; the grammar of a text |
 | part 5 | the call of a made function in the table of the second solution |
-| part 0 | `ValueTarget.known`, `quotes` |
+| part 0 | `ValueTarget.known` |
 
 ## 13. Cost
 
@@ -442,7 +454,9 @@ The words and the drawing belong to the command; the diagnostic has the text, it
 | `test/cases/corpus/code/bounds.json` | in a text: bounds of `Holder<Cat>`, also with a header elsewhere that waits, `uint8[size]` in a header, a shift and an index with a number from a function, a name that nothing has, moves, loans, a class with `@finish`, thread rules, unreachable code. Each program stands beside the same one with a written function, and both have the same finding |
 | `test/cases/corpus/code/effects.json` | a handler around a made function that can fail and one that cannot; a `@drop` method whose text fails for one type and not for another; a text whose types add an instance with a release that fails, seen in every caller |
 | `test/program/rounds.test.mjs` | the files and the roots in several orders give the same texts, the same first finding and the same output, also with several types at one place; the growing library ends at `depth`, one round earlier with one less; more rounds do not check the source of a body more often |
-| `test/program/quotes.test.mjs` | two places with equal types, through a generic function between them, with two `ast` parameters, in the search, the group and the program in both orders; a function with an `ast` parameter and one of the compiler as exports of a library, and through a re-export |
+| `test/cases/corpus/code/quotes.json` | functions with `ast` parameters: two places with equal types, a generic function between the call and the arrow, two such parameters, a method, a function that calls itself, an arrow around the call, constants, a function without another parameter, a module constant, and `code` with the text of an arrow |
+| `test/cases/corpus/code/quote-contexts.json` | what an arrow cannot have of the function or the class around it; AST02 for the types of an instance |
+| `test/program/quotes.test.mjs` | which calls have an instance of their own; a function with an `ast` parameter and one of the compiler as exports of a library, and through a re-export |
 | `test/program/made.test.mjs` | the output has no AST, no text, no function that computes, no open target and no module more, and no made function that nothing runs; a project without `code` has no search |
 | `test/evaluate/instances.test.mjs` | the operations of section 4 |
 | `test/check/computed.test.mjs` | what a finding in a text shows: a long line, characters beyond ASCII and control characters before the place, a place at the first and the last character, a chain of five and of six, a record without a name, a private type of another package, a related place in the text |
