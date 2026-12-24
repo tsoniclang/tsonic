@@ -1,11 +1,12 @@
 // Rules that hold for a great number of combinations. The programs are made, not written out, and each has a twin that is right.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { programs as functionSlots } from "./function-slots.mjs";
 import { programs as givenAway } from "./given-away.mjs";
 import { withLibrary } from "./library.mjs";
 import { programs as noOwner } from "./no-owner.mjs";
 import { programs as openTypes } from "./open-types.mjs";
-import { check, compare } from "./outcomes.mjs";
+import { check, compare, cover } from "./outcomes.mjs";
 import { programs as bodies } from "./thread-bodies.mjs";
 import { programs as threads } from "./threads.mjs";
 import { programs as waysIn } from "./ways-in.mjs";
@@ -20,3 +21,4 @@ test("no method of an object for another thread does what is tied to one", () =>
 test("a place whose value was given away is not used before it has another one", () => { assert.equal(check(givenAway(8), alone), 1140); });
 test("nothing is taken from a place that does not own it", () => { assert.equal(check(noOwner(), alone), 208); });
 test("a value of an open type keeps a loan as a class in its place does", () => { assert.equal(compare(openTypes(), alone), 1800); });
+test("the first function of a slot counts, and not only the one that is stored later", () => { assert.deepEqual(cover(functionSlots(), withLibrary), [1645, 1227]); });

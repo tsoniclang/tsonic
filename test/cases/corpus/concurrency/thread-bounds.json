@@ -430,6 +430,41 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "the caller has put a function into an input before the body stores another one",
+      "cases": [
+        {
+          "name": "call-of-the-function-of-the-caller",
+          "source": [
+            "function send<T extends Sendable>(t: T): void {}",
+            "class A { go(g: owned<() => void>): void { g(); g = () => {}; } }",
+            "export function run(x: A): void { send(x); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SEND01", "at": "x", "start": 154, "end": 155, "related": [{ "at": "g()", "start": 92, "end": 95 }] }]
+        },
+        {
+          "name": "release-of-the-function-of-the-caller",
+          "source": [
+            "function send<T extends Sendable>(t: T): void {}",
+            "class A { go(g: owned<() => void>): void { g = () => {}; } }",
+            "export function run(x: A): void { send(x); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SEND01", "at": "x", "start": 149, "end": 150, "related": [{ "at": "g: owned<() => void>", "start": 62, "end": 82 }] }]
+        },
+        {
+          "name": "variable-that-gets-one-function",
+          "source": [
+            "function send<T extends Sendable>(t: T): void {}",
+            "class A { go(): void { let g: () => void; g = () => {}; g(); } }",
+            "export function run(x: A): void { send(x); }"
+          ],
+          "library": true,
+          "accepted": true
+        }
+      ]
     }
   ]
 }

@@ -42,3 +42,21 @@ export function compare(programs, project) {
     assert.deepEqual(failed.slice(0, 20), [], `${failed.length} of ${count} programs`);
     return count;
 }
+
+// Checks programs in pairs: one with a slot for two values, and one in which each value has a name. What is refused with names is refused
+// with the slot. With `exact` the slot has one value, and both programs have the same outcome. The result is the number of pairs and
+// that of the refused ones among those with names.
+export function cover(programs, project) {
+    const failed = [];
+    let count = 0, refused = 0;
+    for (const { name, exact, slot, named } of programs) {
+        count += 1;
+        const first = outcome(project(slot)), second = outcome(project(named));
+        if (typeof first === "string" && first !== "accepted" || typeof second === "string" && second !== "accepted") failed.push(`${name}: ${first} / ${second}`);
+        if (second !== "accepted") refused += 1;
+        const right = exact ? String(first) === String(second) : second === "accepted" || second.every(code => first.includes(code));
+        if (!right) failed.push(`${name}: with a slot it is ${first}, with names it is ${second}`);
+    }
+    assert.deepEqual(failed.slice(0, 20), [], `${failed.length} of ${count} programs`);
+    return [count, refused];
+}
