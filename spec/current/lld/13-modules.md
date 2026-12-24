@@ -71,6 +71,7 @@ All languages share one folder. The files of a target stand beside the files tha
 | `native` | `{path}` | where a native file is. Another choice is `{target}/{path}`. |
 | `output` | `out/{target}` | where a build writes |
 | `ambient` | none | library modules whose names need no import ([part 16](16-our-libraries.md), section 3) |
+| `internal` | none | modules that only the package itself can import |
 
     {
         "main": "src/main.ts",
@@ -188,6 +189,7 @@ This is the common mechanism, and it is in the compiler. No target has to know a
 
 - A name that ends with `:` covers everything that begins with it. Another name covers itself and what begins with it and `/`. This is the only thing that the compiler reads in a name, and it is the same for every library. An ending such as `.ts` is not taken off.
 - `node:` alone, an empty part, `.` and `..` in a name are LINK07.
+- A module in `internal` of the library is not covered: an import of it from another package is LINK07, also from another version of the same package. The entry is written like the name behind that of the library, `fs/stats` for `node:fs/stats`. Inside of the package nothing changes, and a module that can be imported can pass on what a private one declares. What it does not pass on is like a declaration without `export`: its values can be used, its name cannot.
 - A name that begins like a path is refused. `tsonic`, and everything that begins with `tsonic/` or `tsonic:`, cannot be the name of a library, so none can look like a part of the language. An import of it is LINK07 and is not passed on.
 - **Two owners.** For each package its own direct libraries count. If two of them cover the same name, that is LINK02 before the check, for example `acme` and `acme/db`, or `node:` and `node:fs`. There is no choice of the longer one. Two packages of one program can use different libraries or versions for the same name.
 - **After the owner is found, it stays.** If it does not have the module, is not made for the target or lacks the export, that is the error. The target is not asked then.
