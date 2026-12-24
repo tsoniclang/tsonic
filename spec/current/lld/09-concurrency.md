@@ -13,7 +13,7 @@ This part covers `async`, `await`, `function*`, `yield`, `Task`, `Sequence`, `Sh
 | lowering/suspension | `Start`, `Await`, `Yield` and the form of a body | Rules |
 | lowering/resources | Built-in calls, and the step into the payload of a `Shared` or a guard | Rules |
 | verify/suspension | The third walk, for bodies with a suspension: values that live across one, and a suspension while the body is being closed | Loans |
-| verify/suppliers | The one body, or external operation, that a function slot is known to hold (section 4) | |
+| verify/suppliers | The one operation that fills a slot: the body, or external operation, that a function slot is known to hold (section 4), and the place that a temporary has lent. Which loans [wait](03-ownership.md#a-loan-that-waits), and the places whose loans begin at an operation | What follows from it |
 | verify/fallible | Which releases of a body can end with an error, and at which scope and operation one does | Where the error goes |
 | verify/threads | What a body does that ties it to its thread, over all bodies, and the demands that wait for the answer | Which types have the capability |
 | verify/callers | For each row the calls of it, for the two solvers that go from a body to its callers | |

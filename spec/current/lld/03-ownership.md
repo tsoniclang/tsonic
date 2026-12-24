@@ -37,7 +37,7 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | verify/loans | The rule: what each operation does to the loans | The state of owners |
 | verify/arms | Which temporaries hold no loan in one arm of a choice, and whether two views have an arm in common | The state of owners |
 | verify/conditions | For each choice: whether an arm can be reached, and what the tests before it leave there of the value in a place | How long that lasts |
-| verify/known | What is known about a value that an operation puts into another place, also about the fields of an object | The state of the walk |
+| verify/known | What is known about a value that an operation puts into another place, also about the fields of an object, and what stays known of a place that somebody else can write | The state of the walk |
 | verify/remainder | The arms of a union that nobody has to finish, and what their release does | When a release runs |
 | verify/quiet | Which operations have nothing to do with loans | The state of the walk |
 | verify/handover | What one body does to the whole of what a caller has lent: writes, and calls that get it. DROP03 and FINISH03 | Calls of calls, which are in [verify/demands](06-closures.md) |
@@ -116,7 +116,7 @@ An `Idle` owner can be read, lent, moved and overwritten, and its end does nothi
 | What ends it | |
 | --- | --- |
 | a new value | its own knowledge |
-| a loan for change of the owner, or of an object around it | what the type says, because the other side can store another value. A loan of a part of the arm, or of the arm itself, ends nothing: it cannot change to another arm |
+| a loan for change of the owner, or of an object around it, from where the loan [begins](#a-loan-that-waits) | what the type says, because the other side can store another value. A loan of a part of the arm, or of the arm itself, ends nothing: it cannot change to another arm |
 | a join with another path | the larger answer |
 
 - This holds for a slot and for each field of an object that has a state, also while the object is under construction.
@@ -143,7 +143,7 @@ An `Idle` owner can be read, lent, moved and overwritten, and its end does nothi
 
 - Typing and verify each compute this. Typing claims which type a place has on a way, and verify proves the duty from core without asking typing. The made conditions of [part 12](12-cases.md#programs-that-are-made) compare the two.
 - Both entries hold if a way goes through two tests. A join keeps a place only if both sides have it, with the larger need.
-- An arm changes a place if it moves it, writes it, or lends it for change, or an object around it or a part of it.
+- An arm changes a place if it moves it, writes it, or if a loan for change of it [begins](#a-loan-that-waits) there, or the same for an object around it or a part of it.
 - An answer is followed only until the next operation. A slot with a name is no answer. Both are as in typing: `const q = w === null; if (q) …` narrows nothing.
 - `Forward` asks at each `Choose` which arms can be reached, for every rule. A constant is one case of that. `fail` has the result `never`: in `if (a || fail()) { return; }` nothing follows, and typing sees that as well.
 - `Ownership.enter` gives each place of the list its state in the arm.
@@ -499,6 +499,13 @@ A `Borrow` for change into a temporary **waits**, until an operation takes the l
 - An operation checks all loans that it takes together. They begin in the order of the inputs, and after each one the others must still be usable. So two inputs for overlapping places are refused, in both orders, and a loan inside of an arrow or an object is found as well. The finding is ACCESS03 at the later one of the two, with the earlier one as the related site, or LOAN02 if the refused input goes through a loan with a name.
 - A loan that was made before the `Borrow` counts as broken by it, so a later use has the same finding as if the loan had begun there. One that was made after it counts as broken by the operation.
 - If a later input fails, the loan ends without having begun.
+- **What is known about the place ends when the loan begins.** Only from there on can the other side store another value. So everything that a loan for change ends beside other loans, which members are left and what the value owes, it ends at its beginning, before each edge out of that operation. For a loan that waits this is the operation above, and for every other one its `Borrow`. While a loan waits, all of this stays as it was, also where a later input fails, and a test in a later input narrows like every test.
+
+      let x: Tx | null = null;
+      put(x, fail());                      // accepted: nothing was stored when `fail` ends
+      put(x, x === null ? 0 : other());    // FINISH02 at the end: `put` can store a `Tx` after the test
+
+  `verify/suppliers` knows which loan waits in a temporary, and says for an operation which places are lent by the loans that begin there. `verify/loans`, `verify/ownership`, `verify/conditions` and `instances/members` ask it. Typing ends its facts after it has typed all inputs of the call, which is the same moment.
 - A loan that is stored, captured, given back, moved on or chosen has been taken, and does not go on waiting. A loan that comes from something else than a `Borrow`, such as the result of a call, does not wait either, and a temporary that several operations fill does not wait: a target has it as a value and cannot make it later.
 - A suspension breaks a waiting loan like every other one ([part 9](09-concurrency.md#5-what-lives-across-a-suspension)).
 
