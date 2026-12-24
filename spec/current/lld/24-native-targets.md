@@ -10,11 +10,11 @@ Everything here is computed after the check, only if a backend asks for it. So i
 
 | File | Owns | Does not |
 | --- | --- | --- |
-| program/callers (not written yet) | which bodies and releases reach something | what a target does with the answer |
-| program/stays (not written yet) | whether what an operation makes stays in the function that makes it | tasks and their circles |
-| program/frames (not written yet) | which call made a task or a sequence, and whether its frame can lie in that of the caller | the layout of a frame |
-| program/shared-owners (not written yet) | whether an owner of a `Shared` can reach another thread | the check of `Sendable`, which is in verify |
-| program/releasing (not written yet) | which types have a release that does something or can fail, and which releases come back to the same type | the order of releases, which is in the facts |
+| program/callers | which bodies and releases reach something | what a target does with the answer |
+| program/stays | whether what an operation makes stays in the function that makes it | tasks and their circles |
+| program/frames | which call made a task or a sequence, and whether its frame can lie in that of the caller | the layout of a frame |
+| program/shared-owners | whether an owner of a `Shared` can reach another thread | the check of `Sendable`, which is in verify |
+| program/releasing | which types have a release that does something or can fail, and which releases come back to the same type | the order of releases, which is in the facts |
 
 All of them are core and no interface: a backend in this repository family imports them like `LoanFlow`, and a caller of the package cannot see them.
 
@@ -23,7 +23,7 @@ All of them are core and no interface: a backend in this repository family impor
     export class Callers {
         constructor(program: Program, bodies: BodyList);
         startsTask(): Reached;
-        reads(marked: Uint32Vector): Reached;            // one for each marked row of `program.rows.constants`
+        uses(constants: Uint32Vector, externals: Uint32Vector): Reached;    // one for each marked row of `program.rows`
     }
     export class Reached {
         body(number: uint32): boolean;                   // the number in `BodyList`
@@ -54,7 +54,9 @@ So a function value and a slot of an interface always have the additional input.
 | Question | Begins at |
 | --- | --- |
 | `startsTask` | each body with the form of an async function or of an async generator, and each call of an external function whose result contains a `Task` or an `AsyncSequence` |
-| `reads(marked)` | each operation that reads a marked constant, or a constant or a constant of a module that contains one. The backend marks the constants that its platform makes at run time. |
+| `uses(constants, externals)` | each operation that reads a marked constant, or a constant or a constant of a module that contains one, and each call of a marked external function. The backend marks the constants that its platform makes at run time, and the functions whose link asks for the object. |
+
+Something is reached by one of two questions exactly if one of the answers says so, so a backend that has one object for both asks both.
 
 **Example.**
 
@@ -63,7 +65,7 @@ So a function value and a slot of an interface always have the additional input.
     function each(list: Person[], f: (p: Person) => void): void { … f(p); … }     // yes: `f` is not known
     class Job { readonly task: Task<void>; … }                                    // its release: yes
 
-**Size:** about 150 lines. A graph with one node for each body and for each type, and one pass for each question.
+A graph with one node for each body and for each type, and one pass for each question.
 
 ## 3. What stays in its function
 
@@ -86,8 +88,6 @@ An `await` and the step of a loop take a task or a sequence and do not let it le
     return () => base;                                             // not inside
 
 In a body that waits the place is in its frame. If a target moves a frame between two steps, it must not point into the frame from there. It then uses an object of its own, which is always correct.
-
-**Size:** about 120 lines.
 
 ## 4. Tasks and sequences
 
@@ -115,13 +115,11 @@ In a body that waits the place is in its frame. If a target moves a frame betwee
     const a = signal(e); await other(e); await move(a);   // not inside: `a` has to go on during the `await`
     async function walk(n: Node): Task<int32> { … await walk(n.next); … }    // not inside: a circle
 
-**Size:** about 130 lines.
-
 ## 5. What lives across a suspension
 
 `live(operation)` in the facts names every slot that has to be in the frame. This includes the sequence of a loop and of `yield*`, the count and the index of a loop, and every temporary without a name.
 
-**One addition to verify/suspension.** The loan of a temporary can live across an `await`, as in `use(point.x, await step())`. A target that cannot keep a loan in its frame makes it again from its place. So the slot in which this place lies, and the slots with an index in it, count as used where the loan is used. `Fillers.loan(slot)` gives the place. No statement runs again for this. (Not written yet, about 20 lines.)
+**One addition to verify/suspension.** The loan of a temporary can live across an `await`, as in `use(point.x, await step())`. A target that cannot keep a loan in its frame makes it again from its place. So the slot in which this place lies, and the slots with an index in it, count as used where the loan is used. `Fillers.loan(slot)` gives the place. No statement runs again for this.
 
 The rest follows from the facts by two rules, and needs no answer:
 
@@ -150,8 +148,6 @@ No operation of the language starts a thread. So a value can only get there thro
 
 "Contained" goes through everything: fields, elements, arms, arguments, the content of a `Shared`, a `Weak`, a `Mutex` or a `Guard`, what a loan refers to, the captures of every arrow with this function type, and every class behind this interface. An external function that keeps nothing counts too: what it does with threads is not described.
 
-**Size:** about 110 lines.
-
 ## 8. Releases
 
 `program/releasing` is what `tsonic-js` has in `layout/release` today, without anything of JavaScript. It moves here, and `tsonic-js` uses it from here.
@@ -179,7 +175,7 @@ A `Weak`, a loan and a guard own nothing. A `Task`, a `Sequence` and an `AsyncSe
 
 ## 9. Interfaces of a library
 
-A class of the program can stand behind an interface that a target has described. `InterfaceLayout` gets the field `requirements`: for each function of the interface the id under which the target has described it, or null for an interface of the program. The positions are those of `Delivery.functions`. The backend compares the ids with the functions of the platform and does not depend on the order of the declarations. (Not written yet, about 20 lines in `program/layouts` and core/layout.)
+A class of the program can stand behind an interface that a target has described. `InterfaceLayout` gets the field `requirements`: for each function of the interface the id under which the target has described it, or null for an interface of the program. The positions are those of `Delivery.functions`. The backend compares the ids with the functions of the platform and does not depend on the order of the declarations.
 
 ## 10. What is not answered
 
