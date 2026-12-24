@@ -14,8 +14,8 @@ import { Origin, roleWritten } from "../../src/core/origin.js";
 import type { Operand, Taken } from "../../src/core/place.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../src/core/transfer.js";
 import { appendRow, popRow } from "../../src/platform/list.js";
-import { type NumericOperator, opAdd, opBitAnd, opBitOr, opBitXor, opComplement, opDivide, opMultiply, opNegate, opPositive, opRemainder,
-    opShiftLeft, opShiftRight, opSubtract } from "../../src/syntax/operators.js";
+import { type NumericOperator, opAdd, opBitAnd, opBitOr, opBitXor, opComplement, opDivide, opMultiply, opNegate, opPositive, opPower, opRemainder,
+    opShiftLeft, opShiftRight, opShiftRightUnsigned, opSubtract } from "../../src/syntax/operators.js";
 import { arithmeticFails, conversionFails, unaryFails } from "../../src/types/faults.js";
 import { compareIdentity, type CompareSubject, compareText, compareTruth, modeChecked, modeWrapping, NumericConversion, NumericOperation, policy,
     type Relation, relationEqual, relationGreater, relationGreaterEqual, relationLess, relationLessEqual,
@@ -101,6 +101,8 @@ function operator(name: string): NumericOperator {
     if (name === "BitXor") return opBitXor;
     if (name === "ShiftLeft") return opShiftLeft;
     if (name === "ShiftRight") return opShiftRight;
+    if (name === "ShiftRightUnsigned") return opShiftRightUnsigned;
+    if (name === "Power") return opPower;
     if (name === "Negate") return opNegate;
     if (name === "Positive") return opPositive;
     if (name === "Complement") return opComplement;

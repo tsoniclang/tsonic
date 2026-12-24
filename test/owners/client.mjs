@@ -20,7 +20,7 @@ export const {
     identifierPart, identifierStart, isLeft, isUint32, lowerText, upperText, issueSYN03, kindBoolean, kindGuard, kindInt16,
     kindInt32, kindInt8, kindNever, kindShared, kindString, kindVoid, leftValue, modeChecked, modeIEEE, modeWrapping,
     mutablePassing, newSpan, opAdd, opBitAnd, opBitOr, opBitXor, opComplement, opDivide, opGreater,
-    opGreaterEqual, opLess, opLessEqual, opMultiply, opNegate, opRemainder, opShiftLeft, opShiftRight,
+    opGreaterEqual, opLess, opLessEqual, opMultiply, opNegate, opPower, opRemainder, opShiftLeft, opShiftRight, opShiftRightUnsigned,
     opSubtract, packFloat, parseModule, policy, readLiteral, readPassing, readPattern, resolveHeaders, placeItems, prepareShape, shapeField, hasShape, membersWithShape,
     rightValue, rowCount, shift, supportsCopy, tokenName, typeName, unitRejection, unpackFloat,
     validLabel,

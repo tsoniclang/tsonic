@@ -258,8 +258,8 @@ function statements(x: Cat | Row | null): void {
         default: return;
     }
     switch (n) { case 1: case -2: return; case limit: return; default: }    // not built
-    n++; ++n; n--; --n; n **= 2; n >>>= 1;    // not built
-    a.b[f()] ??= c; ready &&= f(); ready ||= f();    // not built
+    n++; ++n; n--; --n; n **= 2; n >>>= 1;
+    a.b[f()] ??= c; ready &&= f(); ready ||= f();
     n += 1; n -= 1; n *= 2; n /= 2; n %= 2; n &= 1; n |= 1; n ^= 1; n <<= 1; n >>= 1;
     [a, b.c] = [b.c, a];
     ({ name, size: b.c } = row);
@@ -270,7 +270,7 @@ function statements(x: Cat | Row | null): void {
 // Expressions
 const values = f(1, 0xff, 0b1, 0o7, 1.5, 1e3, "text", 'text', true, false, null, undefined, this);
 const operators = (a + b - c) * d / e % f | g & ~h ^ -i << +j >> k;
-const powers = (-a) ** b ** c >>> d;    // not built
+const powers = (-a) ** b ** c >>> d;
 const tests = !(a < b) && c <= d || e > f && g >= h || i === j && k !== l;
 const choices = a ? b : c ?? d;
 const places = a.b[c].d<int32, -1, true, false, _>(e)[f];

@@ -12,7 +12,7 @@ import type { Operand, Place } from "../core/place.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../core/transfer.js";
 import type { Verified } from "../core/verified.js";
 import { Error, is, type mut } from "../platform/core.js";
-import type { Fault } from "../types/operators.js";
+import { type Fault, platformPower } from "../types/operators.js";
 import type { Account } from "./account.js";
 import { Captures, Discarding, Draining, Elements, Replacing, Steps } from "./activity.js";
 import { build, outside } from "./build.js";
@@ -71,6 +71,7 @@ function needed(machine: mut<Machine>, source: Source, code: Verified,
     if (is<OpenCompute>(operation)) throw new Error("Evaluation of a template");
     if (is<Bound>(operation)) return unready(machine, source, code, operation.index) ?? unready(machine, source, code, operation.length);
     if (is<Arithmetic>(operation)) {
+        if (platformPower(operation.operator, operation.domain)) return new Prohibited(machine.keepTrail(source), false, null);
         return unready(machine, source, code, operation.left) ?? unready(machine, source, code, operation.right);
     }
     if (is<Compare>(operation)) return unready(machine, source, code, operation.left) ?? unready(machine, source, code, operation.right);

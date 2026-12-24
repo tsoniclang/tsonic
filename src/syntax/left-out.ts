@@ -1,7 +1,8 @@
 import type { Expectation, Production } from "../platform/vocabulary.js";
+import { assignment, stepping } from "./assignment.js";
 import type { Scanner } from "./scan.js";
 import { tokenAssign, tokenBang, tokenColon, tokenComma, tokenDot, tokenInteger, tokenLBracket, tokenOther, tokenQuestion, tokenSpread,
-    tokenLParen, tokenStar, tokenString, tokenWord } from "./terminals.js";
+    tokenLParen, tokenStar, tokenString, tokenWord, tokenPower, type Terminal } from "./terminals.js";
 
 // Forms of TypeScript that the language does not have, and what to write instead. The place in the grammar and the token there
 // decide. Each sentence is true at this place, also if the author wanted something else.
@@ -11,6 +12,7 @@ const noDefault = "There is no export or import without a name. Write the name i
 const noClaim = "The type of a value is never claimed. Test it with is<T>(value) or === null, or convert a number as in int64(value).";
 const askType = "Test the type of a value with is<T>(value).";
 const onlyConstants = "An interface has only methods. In a class only a constant can be static, as in static readonly limit: uint32 = 16;";
+const noValue = "An assignment has no value. Write it as a statement of its own.";
 const inModule = "A module has only imports, functions, classes, interfaces, types and constants. Put this into a function.";
 
 // The word that begins something.
@@ -36,19 +38,19 @@ function ofOperator(scanner: Scanner): string | null {
 
 // Signs that are read as one token and have no meaning.
 function ofSign(scanner: Scanner): string | null {
-    if (scanner.wordIs("++")) return "Write += 1.";
-    if (scanner.wordIs("--")) return "Write -= 1.";
     if (scanner.wordIs("==")) return "Write ===. Both sides have the same type.";
     if (scanner.wordIs("!=")) return "Write !==. Both sides have the same type.";
-    if (scanner.wordIs("**")) return "There is no operator for powers. Multiply.";
-    if (scanner.wordIs(">>>") || scanner.wordIs(">>>=")) return "There is no >>>. With an unsigned type >> does this.";
     return scanner.wordIs("#") ? "Write private before the name." : null;
 }
+
+// An assignment in the place of a value.
+function assigns(kind: Terminal): boolean { return assignment(kind) !== null || stepping(kind) !== null; }
 
 // For a token that the grammar does not know at this place.
 export function refusedForm(scanner: Scanner, production: Production): string | null {
     const kind = scanner.kind();
     if (kind.same(tokenOther)) return ofSign(scanner);
+    if (kind.same(tokenPower)) return "Say what the sign belongs to: (-a) ** b, or -(a ** b).";
     if (production === "Declaration") {
         if (kind.same(tokenStar)) return "There is no export *. Name what the module gives, as in export { a, b } from.";
         if (scanner.wordIs("default")) return noDefault;
@@ -78,12 +80,13 @@ function ofValue(scanner: Scanner): string | null {
     const kind = scanner.kind();
     if (kind.same(tokenDot)) return "There is no ?. here. Compare the value with null first.";
     if (kind.same(tokenSpread)) return "There is no spread here. Name the parts one by one, or add them in a loop.";
-    return kind.same(tokenAssign) ? "An assignment is no value, and there is no ??=, &&= and ||=. Write name = name ?? other;" : null;
+    return assigns(kind) ? noValue : null;
 }
 
 function ofEnd(scanner: Scanner, production: Production): string | null {
     const kind = scanner.kind();
     if (kind.same(tokenBang)) return noClaim;
+    if (assigns(kind)) return noValue;
     if (kind.same(tokenComma)) return "Declare each name on its own.";
     if (kind.same(tokenColon)) return "There are no labels. Put the loops into a function and leave it with return.";
     if (production === "TypeAlias" && scanner.wordIs("extends")) return "There are no conditional types. Use overloads or a type function.";
@@ -102,7 +105,7 @@ export function otherForm(scanner: Scanner, expected: Expectation, production: P
     if (expected === "Type") return ofType(scanner);
     if (expected === "Expression") return ofValue(scanner);
     if (expected === "Semicolon") return ofEnd(scanner, production);
-    if (expected === "RParen") return production === "Parameters" ? ofInput(scanner) : ofOperator(scanner);
+    if (expected === "RParen") return production === "Parameters" ? ofInput(scanner) : assigns(scanner.kind()) ? noValue : ofOperator(scanner);
     if (expected === "Assign" && production === "Class") return "A static readonly has its value here, as in static readonly limit: uint32 = 16;";
     if (expected === "Assign") return scanner.wordIs("in") ? "There is no for…in. Write for (const item of items)." : null;
     if (expected === "LBrace" && scanner.wordIs("extends")) {

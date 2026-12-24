@@ -21,6 +21,11 @@ export const ampAssign = new AssignmentOperator("AmpAssign");
 export const pipeAssign = new AssignmentOperator("PipeAssign");
 export const shiftLeftAssign = new AssignmentOperator("ShiftLeftAssign");
 export const shiftRightAssign = new AssignmentOperator("ShiftRightAssign");
+export const shiftRightUnsignedAssign = new AssignmentOperator("ShiftRightUnsignedAssign");
+export const powerAssign = new AssignmentOperator("PowerAssign");
+export const coalesceAssign = new AssignmentOperator("CoalesceAssign");
+export const andAssign = new AssignmentOperator("AndAssign");
+export const orAssign = new AssignmentOperator("OrAssign");
 
 class LocalBinding implements ImplicitlyCopyable {
     readonly label: NodeKind;
@@ -80,11 +85,13 @@ export const binarySubtract = new BinaryOperator("Subtract");
 export const binaryMultiply = new BinaryOperator("Multiply");
 export const binaryDivide = new BinaryOperator("Divide");
 export const binaryRemainder = new BinaryOperator("Remainder");
+export const binaryPower = new BinaryOperator("Power");
 export const binaryBitAnd = new BinaryOperator("BitAnd");
 export const binaryBitOr = new BinaryOperator("BitOr");
 export const binaryBitXor = new BinaryOperator("BitXor");
 export const binaryShiftLeft = new BinaryOperator("ShiftLeft");
 export const binaryShiftRight = new BinaryOperator("ShiftRight");
+export const binaryShiftRightUnsigned = new BinaryOperator("ShiftRightUnsigned");
 export const binaryLess = new BinaryOperator("Less");
 export const binaryLessEqual = new BinaryOperator("LessEqual");
 export const binaryGreater = new BinaryOperator("Greater");

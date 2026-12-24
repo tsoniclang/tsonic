@@ -71,6 +71,34 @@ export function volume(chosen: int32 | null): int32 {
 }
 ```
 
+`a ??= b` gives the place `a` the value `b` if it is `null`. The place is evaluated once, and `b` only if it is needed.
+
+```ts run example() = 3
+export function example(): int32 {
+    let chosen: int32 | null = null;
+    chosen ??= 3;
+    chosen ??= 4;
+    return chosen;            // chosen is an int32 here
+}
+```
+
+A place that is never `null` cannot have it. For an entry of a map, write `if (!ages.has(name)) ages.set(name, 0);`.
+
+```ts fails ASSIGN01
+export function example(): int32 {
+    let chosen: int32 = 1;
+    chosen ??= 3;
+    return chosen;
+}
+```
+
+```errors
+chosen ??= 3;
+^ ASSIGN01 The place is never null, so the value would never be used. The place always has a value. Write = to replace it.
+```
+
+For a `boolean`, `a &&= b` is `if (a) a = b;`, and `a ||= b` is `if (!a) a = b;`.
+
 ## Fields
 
 A field with a type that allows `null` still has to be set in the constructor. There are no optional fields.

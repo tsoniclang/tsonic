@@ -78,6 +78,8 @@ export type { Literal };
 
 export const literalThis = new Literal("This");
 export const integerLiteral = new Literal("IntegerLiteral");
+// The 1 of `n++`. Its place is the operator.
+export const stepLiteral = new Literal("StepLiteral");
 export const floatLiteral = new Literal("FloatLiteral");
 export const trueLiteral = new Literal("TrueLiteral");
 export const falseLiteral = new Literal("FalseLiteral");

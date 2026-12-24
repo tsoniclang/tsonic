@@ -17,7 +17,7 @@ import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
 import { Building, type ExpressionId, Projection } from "./expressions.js";
 import { Branch, Break, Continue, Declaration as Local, Evaluation, Iteration, Loop, Protect, Relaying, Return, Sequence,
-    type StatementId, asks, Combine, Expecting, Splitting, Store, Throw, Extend, Unpacking, UnpackingList, type Update, Yielding } from "./statements.js";
+    type StatementId, asks, Combine, Expecting, Splitting, Settling, Store, Throw, Extend, Unpacking, UnpackingList, type Update, Yielding } from "./statements.js";
 import type { Local as Variable } from "./locals.js";
 import { Grant } from "./transfers.js";
 
@@ -217,7 +217,7 @@ class Installation {
         this.exits.closeGuard(this.facts, this.join, none, 0);
     }
 
-    private simple(this: mut<Installation>, action: Local | Store | Update | Extend | Combine | Evaluation | Return | Throw | Yielding
+    private simple(this: mut<Installation>, action: Local | Store | Settling | Update | Extend | Combine | Evaluation | Return | Throw | Yielding
         | Relaying | Unpacking | UnpackingList | Expecting | Splitting, reports: mut<Reports>): void {
         if (is<Local>(action)) {
             if (action.initializer !== null) this.evaluate(action.initializer);
@@ -243,6 +243,12 @@ class Installation {
             this.evaluate(action.target);
             this.evaluate(action.value);
             if (this.exits.active) this.store(action, reports);
+        } else if (is<Settling>(action)) {
+            this.evaluate(action.store.target);
+            const before = this.exits.active;
+            this.evaluate(action.store.value);
+            // Without the value it goes on.
+            this.exits.active = before;
         } else if (is<Combine>(action)) this.evaluate(action.call);
         else if (is<Extend>(action)) {
             this.evaluate(action.target);

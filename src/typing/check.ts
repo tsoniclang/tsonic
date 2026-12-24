@@ -12,6 +12,7 @@ import { parameters } from "../names/inputs.js";
 import { bodyOf } from "../names/locals.js";
 import type { Siblings } from "../syntax/children.js";
 import { ComputedFunction, Constructor, Routine } from "../syntax/declaration.js";
+import { settles } from "../syntax/assignment.js";
 import { Arrow } from "../syntax/expression.js";
 import { exitBreak, LoopExit } from "../syntax/leaves.js";
 import type { NodeId } from "../syntax/node.js";
@@ -43,13 +44,14 @@ import { ReturnSource } from "../signatures/results.js";
 import { conclude, type Returned, type Unresolved, Way } from "./returned.js";
 import { exits } from "./narrowing.js";
 import { Request } from "./operands.js";
+import { settle } from "./settling.js";
 import { checkExpression } from "./spine.js";
 import { Cases } from "./switches.js";
-import { holds, leaves } from "./releases.js";
+import { ended, release } from "./releases.js";
 import { refuseLocal } from "./static.js";
 import { elementType, ownInputs, refuse, suspension, YieldSite } from "./suspension.js";
-import { type Action, asks, type Combine, Branch, Evaluation, Handler, installed, Iteration, Loop, Protect, type Relaying, Return,
-    Sequence, type StatementId, type Store, type Throw, type TypedStatement, type Extend, type Update, type Yielding } from "./statements.js";
+import { type Action, asks, type Combine, Branch, Evaluation, Handler, Iteration, Loop, Protect, type Relaying, Return,
+    Sequence, type Settling, type StatementId, type Store, type Throw, type TypedStatement, type Extend, type Update, type Yielding } from "./statements.js";
 
 class Checker {
     rows: TypedRows;
@@ -72,7 +74,7 @@ class Checker {
         const first = this.rows.expressions.count();
         const id = checkExpression(context, this.rows, new Request(node, null, false,false), reports);
         if (id === null) return null;
-        this.ended(context, id, first, reports);
+        ended(context, this.rows, id, first, reports);
         condition(context, this.rows.expressions.at(id), reports);
         return id;
     }
@@ -224,7 +226,7 @@ class Checker {
         const group = parted(context, this.rows, pattern, whole, reports);
         if (group === null) return null;
         const id = this.rows.statement(pattern, group);
-        this.release(context, id, first, reports);
+        release(context, this.rows, id, first, reports);
         return id;
     }
 
@@ -389,7 +391,7 @@ class Checker {
     }
 
     private evaluate(this: mut<Checker>, context: mut<Context>, node: NodeId, data: Evaluate,
-        reports: mut<Reports>): Evaluation | Store | Update | Extend | Combine | Sequence | Throw | Yielding | Relaying | null {
+        reports: mut<Reports>): Evaluation | Store | Settling | Update | Extend | Combine | Sequence | Throw | Yielding | Relaying | null {
         if (data.role.same(evaluateThrow)) {
             const site = context.bindings.syntax().span(node);
             const result = thrown(context, this.rows, node, data, reports);
@@ -403,6 +405,7 @@ class Checker {
         const value = context.bindings.syntax().production(source);
         if (is<Assignment>(value)) {
             if (hasParts(context.bindings.syntax(), value.target.of(source))) return distribute(context, this.rows, source, value, reports);
+            if (settles(value.operator)) return settle(context, this.rows, source, value, reports);
             return assign(context, this.rows, source, value, reports);
         }
         const id = checkExpression(context, this.rows, new Request(source, null, false,false), reports);
@@ -456,7 +459,7 @@ class Checker {
             const first = this.rows.expressions.count();
             const result = this.returned(context, node, data, reports);
             const value = result === null ? null : result.value;
-            if (value !== null) this.ended(context, value, first, reports);
+            if (value !== null) ended(context, this.rows, value, first, reports);
             leave(context, routeReturn, site, reports);
             return result;
         }
@@ -470,36 +473,6 @@ class Checker {
         throw new Error("Expected a statement");
     }
 
-    // What the statement releases at its end, and what it leaves to its scope.
-    private release(this: mut<Checker>, context: mut<Context>, id: StatementId, first: uint32, reports: mut<Reports>): void {
-        const row: TypedStatement = this.rows.statements.at(id);
-        const action = row.action;
-        const root = installed(action);
-        if (is<Sequence>(action) && holds(context, this.rows, action)) {
-            this.rows.hold(id);
-            context.exits.hold();
-        }
-        if (root === null) return;
-        const taken = is<Evaluation>(action) ? null : root;
-        const temporary = leaves(context, this.rows, first, taken);
-        if (temporary) this.rows.leak(id);
-        if (temporary || this.rows.renews(id)) {
-            const site = context.bindings.syntax().span(row.node);
-            fail(context, site, reports);
-        }
-        if (!holds(context, this.rows, action)) return;
-        this.rows.hold(id);
-        context.exits.hold();
-    }
-
-    // The value of this expression goes on, but its temporaries end here.
-    private ended(this: mut<Checker>, context: mut<Context>, id: ExpressionId, first: uint32, reports: mut<Reports>): void {
-        if (!leaves(context, this.rows, first, id)) return;
-        this.rows.fail(id);
-        const site = context.bindings.syntax().span(this.rows.expressions.at(id).node);
-        fail(context, site, reports);
-    }
-
     statement(this: mut<Checker>, context: mut<Context>, node: NodeId,
         reports: mut<Reports>): StatementId | null {
         if (reports.stopped() || !reports.admitWork(chargeStatement, 1, context.bindings.syntax().span(node))) return null;
@@ -509,7 +482,7 @@ class Checker {
         if (action === null) return null;
         const id = this.rows.statement(node, action);
         this.note(id, reached);
-        this.release(context, id, first, reports);
+        release(context, this.rows, id, first, reports);
         return id;
     }
 }

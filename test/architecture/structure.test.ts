@@ -72,7 +72,7 @@ test("each syntax choice has a unique reader label", () => {
             labels.add(label);
         }
     }
-    assert.equal(labels.size, 113);
+    assert.equal(labels.size, 121);
 });
 
 test("standard spellings and their public domain labels are unique", () => {

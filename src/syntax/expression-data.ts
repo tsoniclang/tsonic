@@ -1,7 +1,7 @@
 import { Literal, integerLiteral, floatLiteral } from "./leaves.js";
 import { UnaryOperator, unaryAwait, unaryLogicalNot, BinaryOperator, binaryAdd, binarySubtract,
     binaryMultiply, binaryDivide, binaryRemainder, binaryBitAnd, binaryBitOr, binaryBitXor, binaryShiftLeft,
-    binaryShiftRight } from "./operation-roles.js";
+    binaryShiftRight, binaryShiftRightUnsigned, binaryPower } from "./operation-roles.js";
 import { is, type uint32 } from "../platform/core.js";
 import type { Children } from "./events.js";
 import { ArrayLiteral, Arrow, Binary, Call, Conditional, Construct, FieldValue, Index, Member, RecordLiteral, Template, Unary,
@@ -20,7 +20,8 @@ function arithmetic(operation: BinaryOperator): boolean {
     return operation.same(binaryAdd) || operation.same(binarySubtract) || operation.same(binaryMultiply)
         || operation.same(binaryDivide) || operation.same(binaryRemainder) || operation.same(binaryShiftLeft)
         || operation.same(binaryShiftRight) || operation.same(binaryBitAnd) || operation.same(binaryBitOr)
-        || operation.same(binaryBitXor);
+        || operation.same(binaryBitXor)
+        || operation.same(binaryShiftRightUnsigned) || operation.same(binaryPower);
 }
 
 export function member(parts: Children): Member { return new Member(parts.at(0), parts.at(1)); }

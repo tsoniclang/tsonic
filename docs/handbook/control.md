@@ -84,7 +84,7 @@ export function example(): int32 {
 
 A loop with an index can change the list, and can contain an `await`.
 
-There is no `++`, no `do` and no `for...in`.
+`i++` and `++i` are short for `i += 1`, and `--` for `-= 1`. They stand alone or in the head of a `for`, and have no value. There is no `do` and no `for...in`.
 
 ## Loops and the compiler
 

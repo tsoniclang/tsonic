@@ -43,9 +43,11 @@ test("integers of every width follow the policy and name the fault", () => {
     }
 });
 
-test("a shift has a uint32 count below the width", () => {
+test("a shift and a power have a uint32 on the right", () => {
     for (const [type, value, count, name, expected] of [["int8", -128, 7, "ShiftRight", -1], ["uint8", 128, 7, "ShiftRight", 1], ["uint8", 1, 8, "ShiftRight", "escaped: ShiftRange"],
-        ["int32", 1, 31, "ShiftLeft", "escaped: Overflow"], ["uint32", 1, 31, "ShiftLeft", 2147483648], ["int64", 1, 62, "ShiftLeft", 1n << 62n], ["int64", 1, 64, "ShiftLeft", "escaped: ShiftRange"]]) {
+        ["int32", 1, 31, "ShiftLeft", "escaped: Overflow"], ["uint32", 1, 31, "ShiftLeft", 2147483648], ["int64", 1, 62, "ShiftLeft", 1n << 62n], ["int64", 1, 64, "ShiftLeft", "escaped: ShiftRange"],
+        ["int8", -128, 7, "ShiftRightUnsigned", 1], ["int32", -1, 32, "ShiftRightUnsigned", "escaped: ShiftRange"], ["int64", -1, 1, "ShiftRightUnsigned", (1n << 63n) - 1n],
+        ["int64", -3, 39, "Power", -(3n ** 39n)], ["int64", 3, 40, "Power", "escaped: Overflow"], ["uint8", 0, 0, "Power", 1]]) {
         const program = new Program();
         assert.equal(result(program, program[type], code => code.compute(code.temporary(program[type]), name, constant(program, type, value), constant(program, "uint32", count), type)), expected);
     }
@@ -65,6 +67,11 @@ test("floating numbers never fail", () => {
         const program = new Program();
         assert.equal(result(program, program[type], code => code.compute(code.temporary(program[type]), name, constant(program, type, left), constant(program, type, right), type)), expected);
     }
+});
+
+test("the compiler does not work out the power of a float", () => {
+    const program = new Program();
+    assert.match(String(result(program, program.float64, code => code.compute(code.temporary(program.float64), "Power", constant(program, "float64", 2), constant(program, "float64", 0.5), "float64"))), /rohibited/);
 });
 
 test("conversions", () => {

@@ -14,8 +14,8 @@ import { Routine } from "../syntax/declaration.js";
 import { Literal, literalThis, typeHeadName, typeNameRole } from "../syntax/leaves.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import {
-    binaryDivide, binaryLogicalAnd, binaryLogicalOr, binaryRemainder, binaryShiftLeft, binaryShiftRight, localConst,
-    percentAssign, shiftLeftAssign, shiftRightAssign, slashAssign,
+    andAssign, orAssign, binaryDivide, binaryLogicalAnd, binaryLogicalOr, binaryRemainder, binaryShiftLeft, binaryShiftRight, binaryShiftRightUnsigned, localConst,
+    percentAssign, shiftLeftAssign, shiftRightAssign, shiftRightUnsignedAssign, slashAssign,
 } from "../syntax/operation-roles.js";
 import { Identifier } from "../syntax/production.js";
 import { Assignment, Branch, ForLoop, Local, WhileLoop } from "../syntax/statement.js";
@@ -31,6 +31,7 @@ function testOf(syntax: Syntax, node: NodeId): NodeId | null {
     if (is<WhileLoop>(data)) return data.test.of(node);
     if (is<ForLoop>(data)) return data.test === null ? null : data.test.of(node);
     if (is<Conditional>(data)) return data.test.of(node);
+    if (is<Assignment>(data)) return data.operator.same(andAssign) || data.operator.same(orAssign) ? data.target.of(node) : null;
     if (!is<Binary>(data)) return null;
     return data.operator.same(binaryLogicalAnd) || data.operator.same(binaryLogicalOr) ? data.left.of(node) : null;
 }
@@ -42,12 +43,12 @@ function measureOf(syntax: Syntax, node: NodeId): NodeId | null {
     if (is<Assignment>(data)) {
         const written = data.operator;
         const divides = written.same(slashAssign) || written.same(percentAssign);
-        return divides || written.same(shiftLeftAssign) || written.same(shiftRightAssign) ? data.value.of(node) : null;
+        return divides || written.same(shiftLeftAssign) || written.same(shiftRightAssign) || written.same(shiftRightUnsignedAssign) ? data.value.of(node) : null;
     }
     if (!is<Binary>(data)) return null;
     const operator = data.operator;
     const divides = operator.same(binaryDivide) || operator.same(binaryRemainder);
-    return divides || operator.same(binaryShiftLeft) || operator.same(binaryShiftRight) ? data.right.of(node) : null;
+    return divides || operator.same(binaryShiftLeft) || operator.same(binaryShiftRight) || operator.same(binaryShiftRightUnsigned) ? data.right.of(node) : null;
 }
 
 function requests(bindings: Bindings, call: NodeId): boolean {

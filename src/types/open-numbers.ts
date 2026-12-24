@@ -7,7 +7,7 @@ import { floating } from "./domains.js";
 import { arithmeticFails, conversionFails } from "./faults.js";
 import type { Literal } from "./literals.js";
 import { encodeLiteral, widthOf } from "./numbers.js";
-import { convertingTo, modeChecked, NumericConversion, NumericOperation, policy, Relation } from "./operators.js";
+import { convertingTo, modeChecked, NumericConversion, NumericOperation, Relation } from "./operators.js";
 import type { TypeId } from "./type-rows.js";
 import { Scalar, zeroBits } from "./value.js";
 
@@ -136,7 +136,7 @@ export class OpenOperation implements ImplicitlyCopyable {
 
     close(domain: NumericDomain): ClosedOperation {
         const form = this.form;
-        if (is<NumericOperator>(form)) return new NumericOperation(form, domain, policy(form, domain, this.checked));
+        if (is<NumericOperator>(form)) return NumericOperation.select(form, domain, this.checked);
         if (is<Relation>(form)) return new ClosedRelation(form, domain);
         return convertingTo(domain, form, this.checked);
     }
