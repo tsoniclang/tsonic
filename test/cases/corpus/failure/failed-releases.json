@@ -267,6 +267,37 @@
           "accepted": true
         }
       ]
+    },
+    {
+      "rule": "the end of an arrow releases what it owns and not what is lent to it",
+      "cases": [
+        {
+          "name": "arrow-with-a-lent-value",
+          "source": [
+            "class R { constructor() {} @finish end(this: owned<R>): void {} }",
+            "async function none(): Task<void> { }",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class K { constructor() {} look(): void {} @drop close(this: mut<K>): void { const t = start(); } }",
+            "export function run(r: owned<R>, k: K): void { { const f = () => { k.look(); }; f(); } move(r).end(); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "arrow-that-owns-the-value",
+          "source": [
+            "class R { constructor() {} @finish end(this: owned<R>): void {} }",
+            "async function none(): Task<void> { }",
+            "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
+            "class K { constructor() {} look(): void {} @drop close(this: mut<K>): void { const t = start(); } }",
+            "export function run(r: owned<R>, k: owned<K>): void { { const f = move(() => { k.look(); }); f(); } move(r).end(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 397, "end": 398, "related": [{ "at": "r: owned<R>", "start": 319, "end": 330 }] }
+          ]
+        }
+      ]
     }
   ]
 }
