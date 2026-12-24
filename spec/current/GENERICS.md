@@ -36,6 +36,63 @@ and a parameter with such a bound fit. The body can read, copy and lend these
 fields, and cannot change or move them. `has<{ age: int32 }>(x)` asks the same
 in a body, and each instance has its own answer.
 
+### Bounds of numeric types
+
+```ts
+function sum<T extends int32 | float64>(values: Slice<T>): T {
+    let total: T = 0;
+    for (const value of values) total += value;
+    return total;
+}
+```
+
+A bound can be a union of at least two different numeric types. Expand aliases
+and remove equal members first. What is a bound by shape or an interface after
+that stays one. Every other union as a bound is an error, and so is such a
+union together with another bound (KIND01).
+
+1. `T` is exactly one member, the same one everywhere in an application.
+   Another type is BOUND01, also a union of members, `never`, or a type
+   parameter whose set is not contained in this one. The bound takes no part
+   in finding `T`: `sum([1, 2])` is `sum<int32>`, whatever the bound says.
+2. A `T` can be copied without a release, sent and shared, and it holds no
+   loan. So it meets the bounds that ask for this, and a result `T` needs no
+   origin. A class or function whose parameter has such a bound does not fit
+   `typefn<1>` (KIND02).
+3. Arithmetic, bit operations, comparison and `===` are allowed on two values
+   of the same `T` if every member has the operator. The result is `T`, for
+   comparisons `boolean`. Two different parameters, or a `T` and a closed
+   type, do not fit. The count of a shift is a `uint32`, and a count that is
+   known must be valid for every member. `checked` needs an operation that can
+   be checked for every member. Each member keeps its own rule for wrapping,
+   rounding, zero and NaN.
+4. A written number where a `T` is expected, or beside a `T`, is a `T` if it
+   fits every member. So `0` is right for `int32 | float64`, and `0.5` and
+   `1.0` are not. The count of a shift is not beside a `T` in this sense: it
+   is a `uint32`. With `T extends int8 | int16`, `x << 1` is right and `x << 8`
+   is refused. A value that has a type already, such as `int32(1)`, is no `T`.
+5. `D(x)` is allowed for every numeric type `D`. `T(x)` does not exist. A `T`
+   does not become a value of the union of its members.
+6. `is<A>(x)` is answered in the instance and gives `x` no other type. In a
+   `switch` the cases cover `T` if they take all members, and a `default` is
+   then SWITCH02.
+7. The definition is checked once. The value of a `T` is not known there, also
+   if it was written as a number. An operation can fail if it can for one
+   member, and handlers, FINISH02 and DROP03 follow from that. An instance uses
+   its closed type: it can leave out ways and never adds one. A known index or
+   a `comptime` that is wrong for its type is a finding of the instance, as
+   with `N extends comptime<int32>`.
+8. A declaration is selected once, for `T`. Overloads for the single members do
+   not fit a `T`. Two functions that differ only in their bounds are the same
+   declaration twice (BIND01).
+9. The set of a method contains the set that the interface promises (IMPL02).
+   Descriptions hold the set in a fixed order, and two forms of a module have
+   the same set. A finding names the first member in that order for which
+   something is wrong. The order is `int8`, `int16`, `int32`, `int64`, `uint8`,
+   `uint16`, `uint32`, `uint64`, `float32`, `float64`.
+
+### Interfaces as bounds
+
 In a **bound**, an interface supplies requirements at check time. No
 runtime argument is added for the bound. Require all intersection members.
 The template is valid only for operations justified by its bounds or universal
@@ -230,7 +287,10 @@ recursion, stable flow and calls whose choice is independent of the
 disputed fact are not selection cycles.
 
 In a generic definition, bind ordinary calls and operators once under the
-declared bounds. Specialization substitutes the selected declaration's
+declared bounds. An operator on a value of a [bounded numeric
+type](#bounds-of-numeric-types) is chosen once as well: the operation is the
+same in every instance, and its numeric type comes with the instance.
+Specialization substitutes the selected declaration's
 arguments, not a fresh candidate set. Fill a selected requirement with its
 verified implementation or the identical slot on an interface input.
 Discharge explicit static and storage obligations. Do not reopen ordinary

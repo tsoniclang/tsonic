@@ -190,6 +190,7 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 | types/requirements | Value-position obligations, pending forwarding edges and rollback of speculative obligations | type construction |
 | types/substitution | Bind, expand, specialize and rename domains with an explicit work list | reranking a selected function |
 | types/bounds | Binder constraints and implication | collecting source claims |
+| types/open-numbers | `NumberSet`, the numeric types of a bound in their fixed order; `OpenNumber`, a written number with the bits for each member; `OpenOperation`, an operation whose numeric type is a parameter, and its closed form | forming the set from a declaration, the rules of typing |
 | types/origins | Result modes, source terms and interned result bindings | guessing a caller's place |
 | types/origin-projection | Project paths through actuals, fields and union arms | flow checks |
 | types/relations | Identity, bottom, inclusion, compatible absence and copy requirements | implicit numeric promotion |
