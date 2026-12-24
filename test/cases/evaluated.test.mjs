@@ -142,6 +142,8 @@ const left = [
         "code/texts:the-type-parameters-of-the-class-and-the-method",
         "code/texts:a-method-of-a-bound",
         "code/texts:a-parameter-and-a-name-of-the-list",
+        "code/requests",
+        "code/later-values",
     ]],
     ["An `Unknown` is made only at run time.", ["unknown/values"]],
 ];

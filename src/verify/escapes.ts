@@ -8,11 +8,13 @@ import { type borrow, is, type mut } from "../platform/core.js";
 import type { Course } from "./course.js";
 import { type Effects, Escaped } from "./effects.js";
 
-// Whether only the instance says which function runs: the types give it, or `code` makes it.
+// Whether the closed types say which function runs.
 function given(target: Target): boolean {
-    if (!is<ValueTarget>(target)) return is<RequirementTarget>(target);
-    return is<EvaluationTarget>(target.known) || is<Id<Constant>>(target.callee);
+    return is<RequirementTarget>(target) || (is<ValueTarget>(target) && is<Id<Constant>>(target.callee));
 }
+
+// Whether `code` makes the function. Only the instance knows it, and says whether a cleanup method lets its errors out.
+function computed(target: Target): boolean { return is<ValueTarget>(target) && is<EvaluationTarget>(target.known); }
 
 // Collects the errors that leave a body. The walk brings every edge here that goes out of the root scope, whatever has made it
 // and whatever led to its operation.
@@ -45,7 +47,7 @@ export class Escapes {
         // A type can bring a function here that does not fail.
         if (this.always && is<Call>(row) && given(row.target)) return;
         const called = is<Call>(row) ? bodyOfTarget(row.target) : null;
-        if (called === null) this.found = new Escaped(true, true);
+        if (called === null) this.found = new Escaped(!(is<Call>(row) && computed(row.target)), true);
         else if (this.effects.fails(called)) this.found = new Escaped(this.effects.written(called), true);
     }
 }
