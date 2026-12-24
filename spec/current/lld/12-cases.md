@@ -156,9 +156,10 @@ A made function comes after the checks of the project, so each check has to be r
 - The outcome, all findings with their places, and the results of the calls have to be those of the case.
 - An accepted case has to have the finding of a wrong text, if the added text is wrong. So it is known that the text was read.
 
+One project with two causes is not a case. Without a text only the first is found, and with one both are ([part 7](07-evaluation.md#independent-failures)). `added.test.mjs` has it as a test of its own, which states both outcomes with their places.
+
 Left out are
 
-- a case with two causes of which the text brings the second to light earlier ([part 7](07-evaluation.md#independent-failures)); the corpus has none at present,
 - the cases with `limits`, `cuts` or `limited`, because the added module counts in every account,
 - the cases that are `invalid` or have a finding of the grammar (`SYN…`), because no text is read then. The line would also belong to a construct that has no end.
 
