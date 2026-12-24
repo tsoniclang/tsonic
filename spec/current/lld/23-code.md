@@ -30,14 +30,14 @@ The function made from it is an ordinary function, and calls two other instances
 
 | File | Owns | Must not |
 | --- | --- | --- |
-| syntax/computed | one arrow from a text, with the names of its type parameters, up to the end of the text | know the types of `F` |
-| names/computed | the names in such a text, and the names that it may not use | look into the function around |
-| signatures/computed | the header of a made function from the closed `F`, and the comparison with what the text writes | check the body |
-| typing/computed | the expression `code<F>(…)` in a definition | compute the text |
-| program/rounds | which applications are waiting, the rounds, their order and their end | decide a type or an effect |
-| program/made | from an application to its made function, for the search and for the program | make one |
-| evaluate/computed | the text and the list of types out of the memory of a finished computation | make a constant of the program |
-| diagnostics/made | from a place in a text to the `code` that asked for it | choose the words of a finding |
+| syntax/computed (not written yet) | one arrow from a text, with the names of its type parameters, up to the end of the text | know the types of `F` |
+| names/computed (not written yet) | the names in such a text, and the names that it may not use | look into the function around |
+| signatures/computed (not written yet) | the header of a made function from the closed `F`, and the comparison with what the text writes | check the body |
+| typing/computed (not written yet) | the expression `code<F>(…)` in a definition | compute the text |
+| program/rounds (not written yet) | which applications are waiting, the rounds, their order and their end | decide a type or an effect |
+| program/made (not written yet) | from an application to its made function, for the search and for the program | make one |
+| evaluate/computed (not written yet) | the text and the list of types out of the memory of a finished computation | make a constant of the program |
+| diagnostics/made (not written yet) | from a place in a text to the `code` that asked for it | choose the words of a finding |
 
 Section 12 lists the files that change.
 
@@ -171,7 +171,7 @@ What does not fit is CODE07 at that part of the text, before the body is checked
 
 **Constants.** Before the body is checked, the driver gives it the values of the module constants that it names, as for every other body. `new uint8[size]()` with a constant `size` of the home works in the body and in a written type of the header.
 
-**The inner sources.** If a name of the program leads to `code`, all inner sources of the language belong to the program: that of `Indexed` and that of the AST. What nothing uses is not in the output. So a text can be the first one that names `Indexed`, and no round has to load a source.
+**The inner sources.** The source of the language has two parts, that of `Indexed` and that of the AST. If a name of the program leads to `code`, both belong to the program. What nothing uses is not in the output. So a text can be the first one that names `Indexed`, and no round has to load a source.
 
 ## 10. Checks that run once
 
@@ -248,35 +248,33 @@ There is no new limit and no new option. A project has one account of each kind.
 
 The sizes are estimates. The trial has 274 new lines in 22 files, without the parts that section 13 calls not tried.
 
-| File | Change | Lines |
-| --- | --- | ---: |
-| syntax/computed | new | 110 |
-| syntax/tree, syntax/file, syntax/production | units of a text, their home, the production `ComputedFunction` | 90 |
-| names/computed | new | 120 |
-| names/core | `code` | 5 |
-| names/language, names/discovery | all inner sources if a name leads to `code` | 25 |
-| names/heads, names/members, names/scopes, names/resolve-names, names/inputs | go on from the first new node | 90 |
-| signatures/computed | new | 150 |
-| signatures/headers, signatures/annotations, signatures/applications, signatures/origin-paths, signatures/requests, signatures/type-syntax | go on from the first new row | 90 |
-| typing/computed | new | 110 |
-| typing/callee, typing/expressions, typing/known, typing/check | the expression, a known function, the body of a text | 60 |
-| lowering/expressions, lowering/calls | `Made` as a required value, `known` | 30 |
-| core/build, core/call | `Unmade`, `ValueTarget.known` with a place | 25 |
-| core/key, instances/keys | `quotes` | 45 |
-| instances/relocate, instances/part, instances/substitute, instances/answers | the constant function, the rows of a quotation with closed types | 80 |
-| evaluate/computed | new | 60 |
-| evaluate/build, evaluate/outcome | `Unmade` | 20 |
-| program/made | new | 80 |
-| program/rounds | new | 220 |
-| program/activations, program/private, program/requests, program/prerequisites, program/fragments, program/demand, program/answers, program/compile | start and go on with kept keys, several operands in one group, answers for `Made` | 180 |
-| program/sites, program/declarations | places in a text, the module and the name of a made function | 30 |
-| verify/effects, verify/ways, verify/threads, verify/outcome | the call of a known place | 30 |
-| diagnostics/made | new | 70 |
-| diagnostics/codes, diagnostics/finding, diagnostics/diagnostics, diagnostics/reports, diagnostics/refusal | the codes, two places of a finding, a limit in a text, the piece of the text and the chain that are shown | 130 |
+| Lines | File | Change |
+| ---: | --- | --- |
+| 110 | syntax/computed | new |
+| 90 | syntax/tree, syntax/file, syntax/production | units of a text, their home, the production `ComputedFunction` |
+| 120 | names/computed | new |
+| 5 | names/core | `code` |
+| 5 | names/language | both parts of the source of the language if a file mentions `code` |
+| 90 | names/heads, names/members, names/scopes, names/resolve-names, names/inputs | go on from the first new node |
+| 150 | signatures/computed | new |
+| 90 | signatures/headers, signatures/annotations, signatures/applications, signatures/origin-paths, signatures/requests, signatures/type-syntax | go on from the first new row |
+| 110 | typing/computed | new |
+| 60 | typing/callee, typing/expressions, typing/known, typing/check | the expression, a known function, the body of a text |
+| 30 | lowering/expressions, lowering/calls | `Made` as a required value, `known` |
+| 25 | core/build, core/call | `Unmade`, `ValueTarget.known` with a place |
+| 45 | core/key, instances/keys | `quotes` |
+| 80 | instances/relocate, instances/part, instances/substitute, instances/answers | the constant function, the rows of a quotation with closed types |
+| 60 | evaluate/computed | new |
+| 20 | evaluate/build, evaluate/outcome | `Unmade` |
+| 80 | program/made | new |
+| 220 | program/rounds | new |
+| 180 | program/activations, program/private, program/requests, program/prerequisites, program/fragments, program/demand, program/answers, program/compile | start and go on with kept keys, several operands in one group, answers for `Made` |
+| 30 | program/sites, program/declarations | places in a text, the module and the name of a made function |
+| 30 | verify/effects, verify/ways, verify/threads, verify/outcome | the call of a known place |
+| 70 | diagnostics/made | new |
+| 130 | diagnostics/codes, diagnostics/finding, diagnostics/diagnostics, diagnostics/reports, diagnostics/refusal | the codes, two places of a finding, a limit in a text, the piece of the text and the chain that are shown |
 
 About 1,900 lines. `program/prerequisites` has 560 lines and `names/resolve-names` 556, so what is new there is small, and the rest goes into the new files.
-
-`Describe` and `DescribeReference` of part 22 stand in core/described, and core/quotation has the rows of a quotation and `Quoted`. Both exist without the other.
 
 **Steps.** Each can be built and tested by itself:
 
@@ -295,7 +293,6 @@ About 1,900 lines. `program/prerequisites` has 560 lines and `names/resolve-name
 | LANGUAGE | `code` in the list of names; the grammar of a text |
 | part 5 | the call of a made function in the table of the second solution |
 | part 0 | `ValueTarget.known`, `quotes` |
-| part 22 | core/described in its table of files |
 
 ## 13. Cost
 
