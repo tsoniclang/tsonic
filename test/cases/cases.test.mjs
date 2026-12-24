@@ -28,6 +28,14 @@ test("a form is the reason only where it stands, and with the code that 0.2.0 gi
     const from = at => formOf([{ instance: "app", module: "entry", text: union }], { refused: [bar(at)] }, { accepted: [] });
     assert.match(from(union.indexOf("|")), /section 9/);
     assert.equal(from(union.lastIndexOf("|")), null);
+    // A name that 0.2.0 does not know, as a type and as a value, and not a name that nobody has.
+    const named = "function f(m: Map<string, int32>, x: mut<int32>): void { replace(x, repeat(1)); }";
+    const unknown = (code, word) => formOf([{ instance: "app", module: "entry", text: named }],
+        { refused: [{ code, module: key, start: named.indexOf(word), end: named.indexOf(word) + word.length }] }, { accepted: [] });
+    assert.match(unknown("BIND02", "Map"), /`Map`/);
+    assert.match(unknown("BIND04", "replace"), /section 11/);
+    assert.equal(unknown("BIND04", "repeat"), null);
+    assert.equal(unknown("LOCAL01", "replace"), null);
     assert.equal(formOf(modules, { accepted: ["run"] }, { refused: [] }), null);
 });
 
