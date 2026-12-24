@@ -153,7 +153,8 @@ export class Solution {
             const types = context.headers.types();
             const type = types.existingPrimitive(new Kind(number.preferred()));
             const node = this.invocation.argument(context.bindings, i);
-            if (solution.literal(types, input, type, node)) continue;
+            const slot = solution.taker(context, input, node, reports);
+            if (solution.literal(slot, type, node)) continue;
             this.conflict(context, call, i, reports);
             return false;
         }

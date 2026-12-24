@@ -33,11 +33,13 @@ export function test(frame: mut<Frame>, subject: TypedExpression, check: Tested,
     const matched = deferred ? check.question.pattern : check.split.matched;
     const shape = deferred ? check.question.shape : null;
     let arms = new IdList<TypeRow>();
-    if (shape !== null) arms.truncate(0);
-    else if (frame.targets.kind(matched).same(kindUnion)) {
-        const count = frame.targets.alternativeCount(matched);
-        for (let i: uint32 = 0; i < count; i += 1) arms.append(frame.targets.alternative(matched, i));
-    } else arms.append(matched);
+    // The instance finds the arms for a shape.
+    if (shape === null) {
+        if (frame.targets.kind(matched).same(kindUnion)) {
+            const count = frame.targets.alternativeCount(matched);
+            for (let i: uint32 = 0; i < count; i += 1) arms.append(frame.targets.alternative(matched, i));
+        } else arms.append(matched);
+    }
     const matchedArms = frame.builder.rows.pool.run(arms);
     const origin = new Origin(subject.node, roleCondition);
     frame.emit(origin, new Test(result, place, matchedArms, shape === null ? null : shape.type, subject.type));

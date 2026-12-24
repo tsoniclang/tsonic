@@ -466,6 +466,67 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "a constant that never gets its value is not released",
+      "cases": [
+        {
+          "name": "const-a-shift",
+          "source": [
+            "class Box<N extends comptime<uint32>> {",
+            "    v: int32;",
+            "    constructor() { this.v = 0; }",
+            "    @drop end(this: mut<Box<N>>): void { try { const y = this.v << N; } catch {} }",
+            "}",
+            "function stop(): never { throw new Error(\"x\"); }",
+            "export function f(): void { const x: Box<32> = stop(); }"
+          ],
+          "library": true,
+          "accepted": ["f"]
+        },
+        {
+          "name": "const-a-division",
+          "source": [
+            "class Box<N extends comptime<uint32>> {",
+            "    v: int32;",
+            "    constructor() { this.v = 0; }",
+            "    @drop end(this: mut<Box<N>>): void { try { const y = comptime(int32(1) / int32(N)); } catch {} }",
+            "}",
+            "function stop(): never { throw new Error(\"x\"); }",
+            "export function f(): void { const x: Box<0> = stop(); }"
+          ],
+          "library": true,
+          "accepted": ["f"]
+        },
+        {
+          "name": "let-a-shift",
+          "source": [
+            "class Box<N extends comptime<uint32>> {",
+            "    v: int32;",
+            "    constructor() { this.v = 0; }",
+            "    @drop end(this: mut<Box<N>>): void { try { const y = this.v << N; } catch {} }",
+            "}",
+            "function stop(): never { throw new Error(\"x\"); }",
+            "export function f(): void { let x: Box<32> = stop(); }"
+          ],
+          "library": true,
+          "accepted": ["f"]
+        },
+        {
+          "name": "let-a-division",
+          "source": [
+            "class Box<N extends comptime<uint32>> {",
+            "    v: int32;",
+            "    constructor() { this.v = 0; }",
+            "    @drop end(this: mut<Box<N>>): void { try { const y = comptime(int32(1) / int32(N)); } catch {} }",
+            "}",
+            "function stop(): never { throw new Error(\"x\"); }",
+            "export function f(): void { let x: Box<0> = stop(); }"
+          ],
+          "library": true,
+          "accepted": ["f"]
+        }
+      ]
     }
   ]
 }

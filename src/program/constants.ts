@@ -1,7 +1,8 @@
+import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { AggregateConstant, type ConstantId, FilledConstant, ScalarConstant } from "../core/constant.js";
-import type { InstanceId } from "../core/key.js";
+import { type InstanceId, InstanceKey } from "../core/key.js";
 import { issueCONST03 } from "../diagnostics/codes.js";
 import { chargeDependency } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -26,13 +27,14 @@ import { kindBoolean } from "../types/domains.js";
 import type { Scalar } from "../types/value.js";
 import type { Bodies } from "./bodies.js";
 import { Demand, demandGroup } from "./demand.js";
+import { uncontained } from "./groups.js";
 import { Evaluation } from "./evaluation.js";
 import { compareValues } from "./fixed-values.js";
 import { Initializers } from "./initializers.js";
 import { type Asked, PrivateGroup, Reached, requestsIn } from "./private.js";
 import { argumentFailure, type Evaluations, failure } from "./outcomes.js";
 import { ProgramRows } from "./program.js";
-import { check, request } from "./translation.js";
+import { check, generic, request, symbolic } from "./translation.js";
 import { textField, typesField } from "../typing/computed.js";
 import { Answers } from "./answers.js";
 import { Values, Writer } from "./values.js";
@@ -70,6 +72,8 @@ export class Execution {
     private readonly bindings: borrow<Bindings, bindings>;
     private readonly requests: borrow<PrivateGroup, requests>;
     private readonly bodies: borrow<Bodies, bodies>;
+    // What the evaluation needs, in the order of the code.
+    private calls: mut<Demand, calls>;
     private rows: ProgramRows;
     private results: Values;
     private failed: PairIndex;
@@ -78,11 +82,12 @@ export class Execution {
     // The texts of `code`, each null after a finding.
     private computed: List<ComputedText | null>;
 
-    constructor(bindings: Bindings, requests: PrivateGroup, bodies: Bodies, rows: owned<ProgramRows>) {
+    constructor(bindings: Bindings, requests: PrivateGroup, bodies: Bodies, calls: mut<Demand>, rows: owned<ProgramRows>) {
         this.bodies = bodies;
         this.missing = null;
         this.sites = createList<Span>();
         this.bindings = bindings;
+        this.calls = calls;
         this.requests = requests;
         this.results = new Values(rows.constants.count());
         this.rows = move(rows);
@@ -179,18 +184,48 @@ export class Execution {
     }
 
     // What failed can be wrong with the values that are there by now. Then this stands instead of the failure.
-    private again(headers: mut<Headers>, done: Running, result: Escaped, reports: mut<Reports>): boolean {
+    private again(this: mut<Execution>, headers: mut<Headers>, done: Running, result: Escaped, reports: mut<Reports>): boolean {
         const trail = done.machine.trail(result.trail);
         if (trail.count() === 0) return true;
         const node = trail.at(0).node;
         const before = reports.findingCount();
         for (let i: uint32 = 0; i < this.bindings.count(); i += 1) {
             const id = this.bindings.declarationAt(i);
-            if (node.position < this.bindings.definition(id).position || node.position >= this.bindings.extent(id)) continue;
+            if (!this.contains(id, node)) continue;
             if (this.bodies.has(id)) check(this.bindings, headers, id, reports);
             else if (this.requests.has(id)) request(this.bindings, headers, id, reports);
         }
+        if (reports.findingCount() === before) this.applications(headers, node, reports);
+        // The code of an operand in a cleanup method is not a part of the method.
+        const calls = done.position < this.requests.count() ? trail.count() : trail.count() - 1;
+        for (let i: uint32 = 0; i < calls && reports.findingCount() === before; i += 1) this.uncontained(trail.at(i).node, reports);
         return !reports.stopped() && reports.findingCount() === before;
+    }
+
+    private contains(id: DeclarationId, node: NodeId): boolean {
+        return node.position >= this.bindings.definition(id).position && node.position < this.bindings.extent(id);
+    }
+
+    // An instance can say what is wrong where its definition cannot.
+    private applications(this: mut<Execution>, headers: mut<Headers>, node: NodeId, reports: mut<Reports>): void {
+        const count = this.calls.count();
+        for (let i: uint32 = 0; i < count; i += 1) {
+            // The operands of a function have its key.
+            if (this.calls.answers.operand(new Id<InstanceKey>(i)) !== null) continue;
+            const key = this.calls.key(i);
+            if (!this.contains(key.declaration, node) || !generic(this.bindings, headers, key.declaration)) continue;
+            if (!symbolic(this.bindings, headers, key)) this.bodies.review(headers, this.calls, i, reports);
+        }
+    }
+
+    // The error came out of this cleanup method.
+    private uncontained(node: NodeId, reports: mut<Reports>): void {
+        for (let i: uint32 = 0; i < this.calls.count(); i += 1) {
+            const id = this.calls.at(i);
+            if (!this.calls.layouts.hooked(id) || !this.contains(id, node)) continue;
+            reports.report(uncontained(this.calls, id));
+            return;
+        }
     }
 
     // A module that supplies a required generic operand is responsible for its own faults.
@@ -289,9 +324,13 @@ export class Execution {
     }
 
     // An operand of a generic function has a value for each application. Every other one has this one value.
-    private note(headers: mut<Headers>, position: uint32, value: ConstantId): void {
-        const scalar = position === this.requests.end() || this.requests.application(position) !== null ? null : this.scalar(value);
+    private note(this: mut<Execution>, headers: mut<Headers>, position: uint32, value: ConstantId): void {
+        const scalar = position === this.requests.end() ? null : this.scalar(value);
         if (scalar === null) return;
+        if (this.requests.application(position) !== null) {
+            this.calls.answers.learn(position, scalar.bits);
+            return;
+        }
         const term = headers.editTypes().constant(scalar);
         headers.learn(this.requests.site(this.bindings, position), term);
     }
@@ -442,7 +481,7 @@ export class Constants {
         const nothing: Asked | null = null;
         let group = new PrivateGroup(bindings, this.requests, reached, nothing);
         if (!group.verify(headers, bodies, demand, code, reports)) return null;
-        let execution = new Execution(bindings, group, bodies, move(code));
+        let execution = new Execution(bindings, group, bodies, demand, move(code));
         return execution.texts(headers, this.evaluations, rowCount(reached.waiting), reports) ? move(execution).takeTexts() : null;
     }
 
@@ -458,7 +497,7 @@ export class Constants {
         const nothing: Asked | null = null;
         let group = new PrivateGroup(bindings, this.requests, reached, nothing);
         if (!group.verify(headers, bodies, demand, code, reports)) return;
-        let execution = new Execution(bindings, group, bodies, move(code));
+        let execution = new Execution(bindings, group, bodies, demand, move(code));
         execution.evaluate(headers, this.evaluations, reports);
         if (left.formed && !reports.stopped()) execution.forms(headers, reports);
     }
@@ -471,8 +510,11 @@ export class Constants {
         const nothing: Asked | null = null;
         let group = new PrivateGroup(demand.bindings, this.requests, reached, nothing);
         if (!group.verify(headers, bodies, calls, code, reports)) return false;
-        if (group.end() === 0) return true;
-        let execution = new Execution(demand.bindings, group, bodies, move(code));
+        if (group.end() === 0) {
+            bodies.settle(headers, calls);
+            return true;
+        }
+        let execution = new Execution(demand.bindings, group, bodies, calls, move(code));
         if (!execution.evaluate(headers, this.evaluations, reports)) return false;
         if (!execution.forms(headers, reports)) return false;
         execution.publish(headers, rows);

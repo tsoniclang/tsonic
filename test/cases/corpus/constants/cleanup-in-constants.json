@@ -1,0 +1,353 @@
+{
+  "rules": [
+    {
+      "rule": "a cleanup method has one answer, whether a constant runs it or not",
+      "cases": [
+        {
+          "name": "a-divisor-with-a-constant-that-runs-it",
+          "source": [
+            "const j = run();",
+            "function made(): int32 { return 3; }",
+            "class A {",
+            "    v: int32;",
+            "    constructor() { this.v = 9; }",
+            "    @drop end(this: mut<A>): void { this.v = this.v / comptime(made()); }",
+            "}",
+            "export function run(): int32 {",
+            "    const a = new A();",
+            "    return a.v;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 9 }]
+        },
+        {
+          "name": "a-divisor-of-zero-with-a-constant-that-runs-it",
+          "source": [
+            "const j = run();",
+            "function made(): int32 { return 0; }",
+            "class A {",
+            "    v: int32;",
+            "    constructor() { this.v = 9; }",
+            "    @drop end(this: mut<A>): void { this.v = this.v / comptime(made()); }",
+            "}",
+            "export function run(): int32 {",
+            "    const a = new A();",
+            "    return a.v;",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ this.v = this.v / comptime(made()); }", "start": 146, "end": 185, "related": [{ "at": "@drop end(this: mut<A>): void { this.v =…", "start": 116, "end": 185 }] }
+          ]
+        },
+        {
+          "name": "a-divisor-in-a-function-with-a-constant-that-runs-it",
+          "source": [
+            "const j = run();",
+            "function made(): int32 { return 3; }",
+            "class A {",
+            "    v: int32;",
+            "    constructor() { this.v = 9; }",
+            "    @drop end(this: mut<A>): void { this.v = part(this.v); }",
+            "}",
+            "export function run(): int32 {",
+            "    const a = new A();",
+            "    return a.v;",
+            "}",
+            "function part(x: int32): int32 { return x / comptime(made()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 9 }]
+        },
+        {
+          "name": "a-divisor-of-zero-in-a-function-with-a-constant-that-runs-it",
+          "source": [
+            "const j = run();",
+            "function made(): int32 { return 0; }",
+            "class A {",
+            "    v: int32;",
+            "    constructor() { this.v = 9; }",
+            "    @drop end(this: mut<A>): void { this.v = part(this.v); }",
+            "}",
+            "export function run(): int32 {",
+            "    const a = new A();",
+            "    return a.v;",
+            "}",
+            "function part(x: int32): int32 { return x / comptime(made()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ this.v = part(this.v); }", "start": 146, "end": 172, "related": [{ "at": "@drop end(this: mut<A>): void { this.v =…", "start": 116, "end": 172 }] }
+          ]
+        },
+        {
+          "name": "an-error-with-a-constant-that-runs-it",
+          "source": [
+            "const j = run();",
+            "function made(): int32 { return 9; }",
+            "class A {",
+            "    v: int32;",
+            "    constructor() { this.v = 9; }",
+            "    @drop end(this: mut<A>): void { if (this.v === made()) throw new Error(\"x\"); }",
+            "}",
+            "export function run(): int32 {",
+            "    const a = new A();",
+            "    return a.v;",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ if (this.v === made()) throw new Error…", "start": 146, "end": 194, "related": [{ "at": "@drop end(this: mut<A>): void { if (this…", "start": 116, "end": 194 }] }
+          ]
+        },
+        {
+          "name": "an-error-that-does-not-happen-with-a-constant-that-runs-it",
+          "source": [
+            "const j = run();",
+            "function made(): int32 { return 8; }",
+            "class A {",
+            "    v: int32;",
+            "    constructor() { this.v = 9; }",
+            "    @drop end(this: mut<A>): void { if (this.v === made()) throw new Error(\"x\"); }",
+            "}",
+            "export function run(): int32 {",
+            "    const a = new A();",
+            "    return a.v;",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ if (this.v === made()) throw new Error…", "start": 146, "end": 194, "related": [{ "at": "@drop end(this: mut<A>): void { if (this…", "start": 116, "end": 194 }] }
+          ]
+        },
+        {
+          "name": "an-error-that-is-caught-with-a-constant-that-runs-it",
+          "source": [
+            "const j = run();",
+            "function made(): int32 { return 9; }",
+            "class A {",
+            "    v: int32;",
+            "    constructor() { this.v = 9; }",
+            "    @drop end(this: mut<A>): void { try { if (this.v === made()) throw new Error(\"x\"); } catch { this.v = 1; } }",
+            "}",
+            "export function run(): int32 {",
+            "    const a = new A();",
+            "    return a.v;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 9 }]
+        },
+        {
+          "name": "a-divisor-without-a-constant",
+          "source": [
+            "function made(): int32 { return 3; }",
+            "class A {",
+            "    v: int32;",
+            "    constructor() { this.v = 9; }",
+            "    @drop end(this: mut<A>): void { this.v = this.v / comptime(made()); }",
+            "}",
+            "export function run(): int32 {",
+            "    const a = new A();",
+            "    return a.v;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 9 }]
+        },
+        {
+          "name": "a-divisor-of-zero-without-a-constant",
+          "source": [
+            "function made(): int32 { return 0; }",
+            "class A {",
+            "    v: int32;",
+            "    constructor() { this.v = 9; }",
+            "    @drop end(this: mut<A>): void { this.v = this.v / comptime(made()); }",
+            "}",
+            "export function run(): int32 {",
+            "    const a = new A();",
+            "    return a.v;",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ this.v = this.v / comptime(made()); }", "start": 129, "end": 168, "related": [{ "at": "@drop end(this: mut<A>): void { this.v =…", "start": 99, "end": 168 }] }
+          ]
+        },
+        {
+          "name": "a-divisor-in-a-function-without-a-constant",
+          "source": [
+            "function made(): int32 { return 3; }",
+            "class A {",
+            "    v: int32;",
+            "    constructor() { this.v = 9; }",
+            "    @drop end(this: mut<A>): void { this.v = part(this.v); }",
+            "}",
+            "export function run(): int32 {",
+            "    const a = new A();",
+            "    return a.v;",
+            "}",
+            "function part(x: int32): int32 { return x / comptime(made()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 9 }]
+        },
+        {
+          "name": "a-divisor-of-zero-in-a-function-without-a-constant",
+          "source": [
+            "function made(): int32 { return 0; }",
+            "class A {",
+            "    v: int32;",
+            "    constructor() { this.v = 9; }",
+            "    @drop end(this: mut<A>): void { this.v = part(this.v); }",
+            "}",
+            "export function run(): int32 {",
+            "    const a = new A();",
+            "    return a.v;",
+            "}",
+            "function part(x: int32): int32 { return x / comptime(made()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ this.v = part(this.v); }", "start": 129, "end": 155, "related": [{ "at": "@drop end(this: mut<A>): void { this.v =…", "start": 99, "end": 155 }] }
+          ]
+        },
+        {
+          "name": "an-error-without-a-constant",
+          "source": [
+            "function made(): int32 { return 9; }",
+            "class A {",
+            "    v: int32;",
+            "    constructor() { this.v = 9; }",
+            "    @drop end(this: mut<A>): void { if (this.v === made()) throw new Error(\"x\"); }",
+            "}",
+            "export function run(): int32 {",
+            "    const a = new A();",
+            "    return a.v;",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ if (this.v === made()) throw new Error…", "start": 129, "end": 177, "related": [{ "at": "@drop end(this: mut<A>): void { if (this…", "start": 99, "end": 177 }] }
+          ]
+        },
+        {
+          "name": "an-error-that-does-not-happen-without-a-constant",
+          "source": [
+            "function made(): int32 { return 8; }",
+            "class A {",
+            "    v: int32;",
+            "    constructor() { this.v = 9; }",
+            "    @drop end(this: mut<A>): void { if (this.v === made()) throw new Error(\"x\"); }",
+            "}",
+            "export function run(): int32 {",
+            "    const a = new A();",
+            "    return a.v;",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ if (this.v === made()) throw new Error…", "start": 129, "end": 177, "related": [{ "at": "@drop end(this: mut<A>): void { if (this…", "start": 99, "end": 177 }] }
+          ]
+        },
+        {
+          "name": "an-error-that-is-caught-without-a-constant",
+          "source": [
+            "function made(): int32 { return 9; }",
+            "class A {",
+            "    v: int32;",
+            "    constructor() { this.v = 9; }",
+            "    @drop end(this: mut<A>): void { try { if (this.v === made()) throw new Error(\"x\"); } catch { this.v = 1; } }",
+            "}",
+            "export function run(): int32 {",
+            "    const a = new A();",
+            "    return a.v;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 9 }]
+        },
+        {
+          "name": "a-generic-class-that-only-a-constant-uses-0",
+          "source": [
+            "class A<N extends comptime<int32>> {",
+            "    v: int32;",
+            "    constructor() { this.v = 9; }",
+            "    @drop end(this: mut<A<N>>): void { if (this.v === 8) this.v = this.v / N; }",
+            "}",
+            "const j = make();",
+            "function make(): int32 {",
+            "    const a = new A<0>();",
+            "    return a.v;",
+            "}",
+            "export function run(): int32 { return j; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "DROP03", "at": "{ if (this.v === 8) this.v = this.v / N;…", "start": 122, "end": 164, "related": [{ "at": "@drop end(this: mut<A<N>>): void { if (t…", "start": 89, "end": 164 }] }
+          ]
+        },
+        {
+          "name": "a-generic-class-that-only-a-constant-uses-2",
+          "source": [
+            "class A<N extends comptime<int32>> {",
+            "    v: int32;",
+            "    constructor() { this.v = 9; }",
+            "    @drop end(this: mut<A<N>>): void { if (this.v === 8) this.v = this.v / N; }",
+            "}",
+            "const j = make();",
+            "function make(): int32 {",
+            "    const a = new A<2>();",
+            "    return a.v;",
+            "}",
+            "export function run(): int32 { return j; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 9 }]
+        }
+      ]
+    },
+    {
+      "rule": "an operand in a cleanup method has its own finding",
+      "cases": [
+        {
+          "name": "a-division-by-zero",
+          "source": [
+            "class A {",
+            "    constructor() {}",
+            "    @drop end(this: mut<A>): void { try { const answer = comptime(int32(1) / int32(0)); } catch {} }",
+            "}",
+            "export function run(): void { const a = new A(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "comptime(int32(1) / int32(0))", "start": 88, "end": 117, "related": [{ "at": "int32(1) / int32(0)", "start": 97, "end": 116 }] }
+          ]
+        },
+        {
+          "name": "a-division-by-zero-in-a-function",
+          "source": [
+            "function f(): void { try { const answer = comptime(int32(1) / int32(0)); } catch {} }",
+            "class A {",
+            "    constructor() {}",
+            "    @drop end(this: mut<A>): void { f(); }",
+            "}",
+            "export function run(): void { const a = new A(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "comptime(int32(1) / int32(0))", "start": 42, "end": 71, "related": [{ "at": "int32(1) / int32(0)", "start": 51, "end": 70 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

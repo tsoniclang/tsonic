@@ -139,10 +139,16 @@ export class Bodies {
         for (let i: uint32 = 0; i < group.count(); i += 1) {
             const key = group.key(i);
             if (!generic(group.bindings, headers, key.declaration) || symbolic(group.bindings, headers, key)) continue;
-            if (!this.has(key.declaration) || !this.source(key.declaration).rows().awaiting) continue;
+            const hook = group.layouts.hooked(key.declaration);
+            if (!hook && (!this.has(key.declaration) || !this.source(key.declaration).rows().awaiting)) continue;
             appendRow(this.evaluated, new Applied(key, group.requested(i)));
         }
         this.templates.forget();
+        this.templates.sources.settled = true;
+    }
+
+    review(headers: mut<Headers>, demand: mut<Demand>, index: uint32, reports: mut<Reports>): void {
+        this.templates.review(headers, demand, index, reports);
     }
 
     keep(this: mut<Bodies>, id: DeclarationId, source: owned<Source>): void { this.templates.sources.keep(id, move(source)); }
@@ -226,7 +232,9 @@ export class Bodies {
         }
         groups.convert(rows.constants, demands);
         this.bonds.apply(threads);
-        for (let i: uint32 = 0; i < demand.count(); i += 1) if (!contained(demand, new Id<InstanceKey>(i), effects, reports)) return;
+        // Whether a cleanup method lets an error out can depend on a value of the evaluation, so only the program says it.
+        const last = this.templates.sources.settled;
+        for (let i: uint32 = 0; i < demand.count(); i += 1) if (last && !contained(demand, new Id<InstanceKey>(i), effects, reports)) return;
         if (demands.solve(reports)) threads.solve(reports);
     }
 }

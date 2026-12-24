@@ -15,6 +15,7 @@ import type { Span } from "../source/span.js";
 import { type Conversion, GroupCode } from "../instances/template.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
+import type { DeclarationId } from "../names/declaration.js";
 import { Routine } from "../syntax/declaration.js";
 import { kindNominal } from "../types/domains.js";
 import { askWays, Course } from "../verify/course.js";
@@ -51,15 +52,19 @@ function traced(before: uint32, request: Span | null, reports: mut<Reports>): bo
     return reports.attachRequests(before, move(sites));
 }
 
-// A cleanup method lets no error out. Nobody could catch it. False if the work is refused.
-export function contained(demand: Demand, position: InstanceId, effects: Effects, reports: mut<Reports>): boolean {
-    const id = demand.at(position.position);
-    if (!demand.layouts.hooked(id) || !effects.written(position)) return true;
+// A cleanup method lets no error out. Nobody could catch it.
+export function uncontained(demand: Demand, id: DeclarationId): Finding {
     const syntax = demand.bindings.syntax();
     const node = demand.bindings.definition(id);
     const data = syntax.production(node);
     if (!is<Routine>(data) || data.body === null) throw new Error("Expected the block of a cleanup method");
-    return reports.report(Finding.plain(issueDROP03, syntax.span(data.body.of(node)), demand.layouts.definition(id)));
+    return Finding.plain(issueDROP03, syntax.span(data.body.of(node)), demand.layouts.definition(id));
+}
+
+// False if the work is refused.
+export function contained(demand: Demand, position: InstanceId, effects: Effects, reports: mut<Reports>): boolean {
+    const id = demand.at(position.position);
+    return !demand.layouts.hooked(id) || !effects.written(position) || reports.report(uncontained(demand, id));
 }
 
 // Verifies a function together with its arrows. All share one graph of demands, which is solved after the last group.

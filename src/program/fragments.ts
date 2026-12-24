@@ -53,7 +53,7 @@ export class Early {
         }
         const position = this.constant === null ? group.end() : headers.module(this.constant);
         if (position === null) throw new Error("Constant without a number");
-        let execution = new Execution(this.bindings, group, bodies, move(code));
+        let execution = new Execution(this.bindings, group, bodies, demand, move(code));
         const term = execution.ask(headers, evaluations, position, reports);
         this.missing = execution.missing;
         for (let i: uint32 = 0; i < rowCount(execution.sites); i += 1) appendRow(this.sites, rowAt(execution.sites, i));

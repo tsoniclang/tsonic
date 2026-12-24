@@ -2,13 +2,14 @@ import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { chargeCandidate } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
-import { floating, kindUnion, numeric } from "../types/domains.js";
+import { kindUnion } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import type { TypeId, TypeList, TypeRow } from "../types/type-rows.js";
 import type { Context } from "./context.js";
 import { Equations, Slots, type UnionEquation } from "./equations.js";
+import { fitNumber, Unfit } from "./literals.js";
 
 // What an equation with a union leaves for a bare parameter.
 export class Remainder {
@@ -70,6 +71,9 @@ class Built {
     private readonly equation: UnionEquation;
     private patterns: TypeList;
     private taken: PairIndex;
+    // The bare parameters among the members, and those that have taken their type away.
+    private names: TypeList;
+    private named: PairIndex;
     // The solution with what the members say so far.
     slots: Slots;
     found: boolean;
@@ -78,11 +82,26 @@ class Built {
         this.equation = equation;
         this.patterns = new IdList<TypeRow>();
         this.taken = new PairIndex();
+        this.names = new IdList<TypeRow>();
+        this.named = new PairIndex();
         this.slots = move(slots);
         this.found = false;
     }
 
-    add(this: mut<Built>, pattern: TypeId): void { this.patterns.append(pattern); }
+    add(this: mut<Built>, types: Types, pattern: TypeId): void {
+        if (this.slots.variable(types, pattern) === null) this.patterns.append(pattern);
+        else this.names.append(pattern);
+    }
+
+    // A parameter that has its type takes this type and its members, before the others are compared.
+    private known(this: mut<Built>, types: Types, rest: mut<Rest>): void {
+        for (let i: uint32 = 0; i < this.names.count(); i += 1) {
+            const position = this.slots.variable(types, this.names.at(i));
+            if (position === null || this.slots.at(position).site === null || this.named.insert(i, 0, 0) !== null) continue;
+            const known = members(types, this.slots.at(position).type);
+            for (let next: uint32 = 0; next < known.count(); next += 1) rest.takeSame(known.at(next));
+        }
+    }
 
     // The solution if this member is the other one, or null if it cannot be.
     private fit(context: Context, position: uint32, actual: TypeId, reports: mut<Reports>): Slots | null {
@@ -136,6 +155,7 @@ class Built {
     // Whether a member stays undecided.
     solve(this: mut<Built>, context: Context, rest: mut<Rest>, reports: mut<Reports>): boolean {
         while (true) {
+            this.known(context.headers.types(), rest);
             const unsure = this.step(context, rest, reports);
             if (unsure !== null || reports.stopped()) return unsure ?? true;
         }
@@ -151,7 +171,7 @@ export function remainder(context: Context, slots: Slots, equation: UnionEquatio
     for (let i: uint32 = 0; i < patterns.count(); i += 1) {
         const pattern = patterns.at(i);
         if (!types.open(pattern)) rest.takeSame(pattern);
-        else if (slots.variable(types, pattern) === null) built.add(pattern);
+        else built.add(types, pattern);
     }
     const unsure = built.solve(context, rest, reports);
     let open: uint32 | null = null;
@@ -159,14 +179,9 @@ export function remainder(context: Context, slots: Slots, equation: UnionEquatio
     for (let i: uint32 = 0; i < patterns.count(); i += 1) {
         const position = slots.variable(types, patterns.at(i));
         if (position === null) continue;
-        const slot = built.slots.at(position);
-        if (slot.site === null) {
-            open = position;
-            bare += 1;
-            continue;
-        }
-        const known = members(types, slot.type);
-        for (let next: uint32 = 0; next < known.count(); next += 1) rest.takeSame(known.at(next));
+        if (built.slots.at(position).site !== null) continue;
+        open = position;
+        bare += 1;
     }
     const only = bare === 1 && !unsure ? open : null;
     let solution: Slots | null = null;
@@ -175,7 +190,8 @@ export function remainder(context: Context, slots: Slots, equation: UnionEquatio
 }
 
 // The parameter that a written number or array goes to in this union. Null if another member takes it.
-export function free(types: Types, slots: Slots, pattern: TypeId, literal: TypeId): uint32 | null {
+export function free(context: Context, slots: Slots, pattern: TypeId, literal: NodeId, reports: mut<Reports>): uint32 | null {
+    const types = context.headers.types();
     if (!types.kind(pattern).same(kindUnion)) return null;
     let open: uint32 | null = null;
     for (let i: uint32 = 0; i < types.alternativeCount(pattern); i += 1) {
@@ -187,13 +203,15 @@ export function free(types: Types, slots: Slots, pattern: TypeId, literal: TypeI
             continue;
         }
         const known = members(types, position === null ? member : slots.at(position).type);
-        for (let next: uint32 = 0; next < known.count(); next += 1) if (takes(types, known.at(next), literal)) return null;
+        for (let next: uint32 = 0; next < known.count(); next += 1) if (takes(context, known.at(next), literal, reports)) return null;
     }
     return open;
 }
 
-function takes(types: Types, type: TypeId, literal: TypeId): boolean {
-    const set = types.numbers(type);
-    const number = numeric(types.kind(literal));
-    return set !== null && number !== null && (set.first(true) === null || !floating(number));
+// Whether the type has this number, with its sign.
+function takes(context: Context, type: TypeId, literal: NodeId, reports: mut<Reports>): boolean {
+    const types = context.headers.types();
+    if (types.numbers(type) === null) return false;
+    const value = fitNumber(context.bindings.syntax(), types, literal, type, reports);
+    return value !== null && !is<Unfit>(value);
 }
