@@ -12,7 +12,7 @@ File names are relative to `src` and omit `.ts`.
 | --- | --- | --- |
 | public/check | `Check`, made from a program, an issue, diagnostics or a limit | running a stage |
 | public/issue | `IssueRow` | checking an input |
-| public/diagnostic | `DiagnosticRow`, `SiteRow` | choosing or sorting findings |
+| public/diagnostic | `DiagnosticRow`, `SiteRow`, `TextRow`, `ApplicationRow` | choosing or sorting findings |
 | public/limit | `LimitRow`, `TrailRow` | charging |
 | public/program | `ModuleRow`, `EntryRow` | anything else about a program |
 | public/wanted | `Wanted`, `WantedRow` | collecting |
@@ -105,8 +105,10 @@ Exactly one of the four is present, where present means not empty for `diagnosti
 | Row | Fields |
 | --- | --- |
 | `IssueRow` | code, field, instance or null, module or null, path or null, item: the id for IN10, or null, native: the name in the library of the item with a finding in its text, or null |
-| `DiagnosticRow` | code, site, spelling or null, production or null, expected, actual (each text, number or null), expectedSource, actualSource: how the source writes a type or a token there, or null, reason: what to write in this case, or the text of the caller for LINK07 and LINK10, or null, related: `List<SiteRow>` |
-| `SiteRow` | instance, module, path, line, column, start, end |
+| `DiagnosticRow` | code, site, spelling or null, production or null, expected, actual (each text, number or null), expectedSource, actualSource: how the source writes a type or a token there, or null, reason: what to write in this case, or the text of the caller for LINK07 and LINK10, or null, related: `List<SiteRow>`, applications: `List<ApplicationRow>`. The last is for a finding in a text of `code`: the applications that lead to the text, the innermost first. |
+| `SiteRow` | instance, module, path, line, column, start, end, text: `TextRow` or null. For a place in a text of `code`, the others are the place of the `code` |
+| `TextRow` | text: the whole text of the `code`, start, end: the first and the last position of the place in it |
+| `ApplicationRow` | name: the function with its closed types, site: `SiteRow` of the call |
 | `LimitRow` | kind, dimension, used, requested, ceiling, operation, trail: `List<TrailRow>`. `requested` can be larger than a `uint32`. |
 | `TrailRow` | instance, module, start, end, each or null. The first one is the place where the limit was reached, the next ones are the requests that led there. |
 
