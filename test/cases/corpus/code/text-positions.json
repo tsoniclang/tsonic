@@ -1,0 +1,236 @@
+{
+  "rules": [
+    {
+      "rule": "The header of a made function names closed types in order. A binder cannot add bounds, defaults or shadow a name.",
+      "cases": [
+        {
+          "name": "a-bound-is-not-a-reference",
+          "library": true,
+          "source": [
+            "function ref(t:TypeAst):TypeReference{if(is<ListType>(t))return t.element;throw new Error(\"list\");}",
+            "export function run():int32{const f=code<(x:int32)=>int32>({text:\"<A extends int32>(x:A)=>x\",types:[ref(ast<int32[]>())]});return 1;}"
+          ],
+          "refused": [{ "code": "CODE02", "at": "code", "start": 136, "end": 140, "related": [], "text": { "at": "extends", "start": 3, "end": 10 } }]
+        },
+        {
+          "name": "a-default-is-not-a-reference",
+          "library": true,
+          "source": [
+            "function ref(t:TypeAst):TypeReference{if(is<ListType>(t))return t.element;throw new Error(\"list\");}",
+            "export function run():int32{const f=code<(x:int32)=>int32>({text:\"<A=int32>(x:A)=>x\",types:[ref(ast<int32[]>())]});return 1;}"
+          ],
+          "refused": [{ "code": "CODE02", "at": "code", "start": 136, "end": 140, "related": [], "text": { "at": "=", "start": 2, "end": 3 } }]
+        },
+        {
+          "name": "a-language-name-in-the-list",
+          "library": true,
+          "source": [
+            "function ref(t:TypeAst):TypeReference{if(is<ListType>(t))return t.element;throw new Error(\"list\");}",
+            "export function run():int32{const f=code<(x:int32)=>int32>({text:\"<int32>(x)=>x\",types:[ref(ast<int32[]>())]});return 1;}"
+          ],
+          "refused": [{ "code": "CODE05", "at": "code", "start": 136, "end": 140, "related": [], "text": { "at": "int32", "start": 1, "end": 6 } }]
+        },
+        {
+          "name": "a-language-type-as-name",
+          "library": true,
+          "source": [
+            "function ref(t:TypeAst):TypeReference{if(is<ListType>(t))return t.element;throw new Error(\"list\");}",
+            "export function run():int32{const f=code<(x:int32)=>int32>({text:\"<Index>(x)=>x\",types:[ref(ast<int32[]>())]});return 1;}"
+          ],
+          "refused": [{ "code": "CODE05", "at": "code", "start": 136, "end": 140, "related": [], "text": { "at": "Index", "start": 1, "end": 6 } }]
+        },
+        {
+          "name": "wrong-order-of-two-references",
+          "library": true,
+          "source": [
+            "function ref(t:TypeAst):TypeReference{if(is<ListType>(t))return t.element;throw new Error(\"list\");}",
+            "export function run():int32{const f=code<(x:int32)=>string>({text:\"<A,B>(x:A):B=>x\",types:[ref(ast<string[]>()),ref(ast<int32[]>())]});return 1;}"
+          ],
+          "refused": [{ "code": "CODE07", "at": "code", "start": 136, "end": 140, "related": [], "text": { "at": "A", "start": 8, "end": 9 } }]
+        },
+        {
+          "name": "no-type-arguments-after-a-reference",
+          "library": true,
+          "source": [
+            "class Box<T>{n:T;constructor(n:owned<T>){this.n=move(n);}}",
+            "function ref(t:TypeAst):TypeReference{if(is<ListType>(t))return t.element;throw new Error(\"list\");}",
+            "export function run():int32{const f=code<(x:int32)=>Box<int32>>({text:\"<A>(x)=>new A<int32>(x)\",types:[ref(ast<Box<int32>[]>())]});return 1;}"
+          ],
+          "refused": [{ "code": "SIG03", "at": "code", "start": 195, "end": 199, "related": [], "text": { "at": "A<int32>", "start": 12, "end": 20 } }]
+        },
+        {
+          "name": "closed-constructor-is-still-private",
+          "library": true,
+          "source": [
+            "class Secret{private constructor(){}}",
+            "function ref(t:TypeAst):TypeReference{if(is<ListType>(t))return t.element;throw new Error(\"list\");}",
+            "export function run():int32{const f=code<()=>Secret>({text:\"<A>()=>new A()\",types:[ref(ast<Secret[]>())]});return 1;}"
+          ],
+          "refused": [
+            {
+              "code": "FIELD02",
+              "at": "code",
+              "start": 174,
+              "end": 178,
+              "related": [{ "at": "constructor", "start": 21, "end": 32 }],
+              "text": { "at": "A", "start": 11, "end": 12 }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A text never captures an enclosing local. Its own non-ASCII characters count in UTF-16 units.",
+      "cases": [
+        {
+          "name": "enclosing-local-is-not-captured",
+          "library": true,
+          "source": [
+            "export function run():int32{const offset:int32=2;const f=code<(x:int32)=>int32>({text:\"x=>x+offset\",types:[]});return 1;}"
+          ],
+          "refused": [{ "code": "BIND04", "at": "code", "start": 57, "end": 61, "related": [], "text": { "at": "offset", "start": 5, "end": 11 } }]
+        },
+        {
+          "name": "after-an-astral-character-and-newline",
+          "library": true,
+          "source": [
+            "export function run():int32{const outside:int32=2;const f=code<(x:int32)=>int32>({text:\"x=>{\\n const s=\\\"𐀀\\\";\\n return x+outside;\\n}\",types:[]});return 1;}"
+          ],
+          "refused": [{ "code": "BIND04", "at": "code", "start": 58, "end": 62, "related": [], "text": { "at": "outside", "start": 30, "end": 37 } }]
+        },
+        {
+          "name": "await-in-a-block",
+          "library": true,
+          "source": [
+            "export function run():int32{const f=code<(x:int32)=>int32>({text:\"x=>{return await task();}\",types:[]});return 1;}"
+          ],
+          "refused": [
+            {
+              "code": "CODE02",
+              "at": "code",
+              "start": 36,
+              "end": 40,
+              "related": [],
+              "text": { "at": "await task()", "start": 11, "end": 23 }
+            }
+          ]
+        },
+        {
+          "name": "yield-in-a-block",
+          "library": true,
+          "source": [
+            "export function run():int32{const f=code<(x:int32)=>int32>({text:\"x=>{yield x;return 1;}\",types:[]});return 1;}"
+          ],
+          "refused": [{ "code": "CODE02", "at": "code", "start": 36, "end": 40, "related": [], "text": { "at": "yield x;", "start": 4, "end": 12 } }]
+        },
+        {
+          "name": "first-unsupported-form",
+          "library": true,
+          "source": [
+            "export function run():int32{const f=code<(x:int32)=>int32>({text:\"x=>{const s=\\\"𐀀\\\";const f=()=>1;return await f();}\",types:[]});return 1;}"
+          ],
+          "refused": [{ "code": "CODE02", "at": "code", "start": 36, "end": 40, "related": [], "text": { "at": "()=>1", "start": 25, "end": 30 } }]
+        },
+        {
+          "name": "the-private-member-of-the-home",
+          "library": true,
+          "source": [
+            "class Secret{private hidden:int32;constructor(){this.hidden=4;}}",
+            "export function run():int32{const f=code<(x:Secret)=>int32>({text:\"x=>x.hidden\",types:[]});return 1;}"
+          ],
+          "refused": [
+            {
+              "code": "FIELD02",
+              "at": "code",
+              "start": 101,
+              "end": 105,
+              "related": [{ "at": "hidden", "start": 21, "end": 27 }],
+              "text": { "at": "hidden", "start": 5, "end": 11 }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Owned arguments require the same finish and use rules in a made function as in an ordinary one.",
+      "cases": [
+        {
+          "name": "a-real-transaction-is-closed",
+          "library": true,
+          "source": [
+            "class Tx{n:int32;constructor(){this.n=4;}@finish close(this:owned<Tx>):void{}}",
+            "export function run():int32{const f=code<(tx:owned<Tx>)=>int32>({text:\"tx=>{const n=tx.n+0;move(tx).close();return n;}\",types:[]});return f(new Tx());}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 4 }]
+        },
+        {
+          "name": "a-transaction-is-forgotten",
+          "library": true,
+          "source": [
+            "class Tx{n:int32;constructor(){this.n=4;}@finish close(this:owned<Tx>):void{}}",
+            "export function run():int32{const f=code<(tx:owned<Tx>)=>int32>({text:\"tx=>{return 3;}\",types:[]});return 1;}"
+          ],
+          "refused": [
+            {
+              "code": "FINISH02",
+              "at": "code",
+              "start": 115,
+              "end": 119,
+              "related": [{ "at": "code", "start": 115, "end": 119, "text": { "at": "tx", "start": 0, "end": 2 } }],
+              "text": { "at": "return 3;", "start": 5, "end": 14 }
+            }
+          ]
+        },
+        {
+          "name": "a-transaction-is-used-after-close",
+          "library": true,
+          "source": [
+            "class Tx{n:int32;constructor(){this.n=4;}@finish close(this:owned<Tx>):void{}}",
+            "export function run():int32{const f=code<(tx:owned<Tx>)=>int32>({text:\"tx=>{move(tx).close();return tx.n;}\",types:[]});return 1;}"
+          ],
+          "refused": [
+            {
+              "code": "LOCAL01",
+              "at": "code",
+              "start": 115,
+              "end": 119,
+              "related": [{ "at": "code", "start": 115, "end": 119, "text": { "at": "tx", "start": 0, "end": 2 } }],
+              "text": { "at": "tx", "start": 29, "end": 31 }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "One bad text through two wrappers and two closed inputs has one report, with the first chain from the inside out.",
+      "cases": [
+        {
+          "name": "two-wrappers-behind-astral-text",
+          "library": true,
+          "source": [
+            "function make<T>(x:T):int32{return code<(x:T)=>int32>({text:\"x=>{const label=\\\"𝄞\\\";return absent;}\",types:[]})(x);}",
+            "function one<T>(x:T):int32{return make<T>(x);}",
+            "function two<T>(x:T):int32{return one<T>(x);}",
+            "export function run():int32{return two<int32>(2)+two<string>(\"b\");}"
+          ],
+          "refused": [
+            {
+              "code": "BIND04",
+              "at": "code",
+              "start": 35,
+              "end": 39,
+              "related": [],
+              "text": { "at": "absent", "start": 28, "end": 34 },
+              "applications": [
+                { "name": "make<int32>", "at": "make<T>(x)", "start": 151, "end": 161 },
+                { "name": "one<int32>", "at": "one<T>(x)", "start": 198, "end": 207 },
+                { "name": "two<int32>", "at": "two<int32>(2)", "start": 245, "end": 258 }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

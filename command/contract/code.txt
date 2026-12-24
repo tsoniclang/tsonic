@@ -1,0 +1,131 @@
+== a finding in a text shows the text with a mark, and the calls that lead to it
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+type Text = { text: string, types: TypeReference[] };
+function printer(type: TypeAst): Text {
+    if (is<BasicType>(type)) return { text: "x => \"é😀\" + x.nope", types: [] };
+    if (is<ListType>(type)) return { text: "<E>(x) => print<E>(x[0])", types: [type.element] };
+    return { text: "x => print(x.inner)", types: [] };
+}
+function print<T>(value: T): string { return code<(x: T) => string>(printer(ast<T>()))(value); }
+type Row = { inner: int32[][] };
+export function main(): void { const row: Row = { inner: [[1]] }; print<Row>(row); }
+$ check
+! src/main.ts:7:46 FIELD04 "nope" found int32 There is no member with this name.
+!   in the text of this `code`, at 15:
+!   | x => "é😀" + x.nope
+!   |               ^^^^
+!   print<int32> · src/main.ts:7:46
+!   print<int32[]> · src/main.ts:7:46
+!   print<int32[][]> · src/main.ts:7:46
+!   print<{ inner: int32[][] }> · src/main.ts:9:67
+= 1
+
+== of six calls the first three and the last two are shown, and long types are cut
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+function f<T>(x: T): string { return code<(x: T) => string>({ text: "x => 1", types: [] })(x); }
+type Long = { firstField: int32, secondField: int32, thirdField: int32, fourthField: int32, fifthField: int32 };
+function a<T>(x: T): string { return f<T[]>([]); }
+function b<T>(x: T): string { return a<T>(x); }
+function c<T>(x: T): string { return b<T>(x); }
+function d<T>(x: T): string { return c<T>(x); }
+function e<T>(x: T): string { return d<T>(x); }
+export function main(): void { e<int32>(1); }
+$ check
+! src/main.ts:1:38 BODY02 expected string found int32 The value does not have the type that this place asks for.
+!   in the text of this `code`, at 5:
+!   | x => 1
+!   |      ^
+!   related src/main.ts:1:38
+!     in the text of this `code`, at 0:
+!     | x => 1
+!     | ^^^^^^
+!   f<int32[]> · src/main.ts:3:38
+!   a<int32> · src/main.ts:4:38
+!   b<int32> · src/main.ts:5:38
+!   … and 1 more
+!   d<int32> · src/main.ts:7:38
+!   e<int32> · src/main.ts:8:32
+= 1
+-- src/main.ts
+function f<T>(x: T): string { return code<(x: T) => string>({ text: "x => 1", types: [] })(x); }
+type Long = { firstField: int32, secondField: int32, thirdField: int32, fourthField: int32, fifthField: int32 };
+function a<T>(x: T): string { return f<T[]>([]); }
+function b<T>(x: T): string { return a<T>(x); }
+function c<T>(x: T): string { return b<T>(x); }
+function d<T>(x: T): string { return c<T>(x); }
+export function main(): void { d<Long>({ firstField: 1, secondField: 2, thirdField: 3, fourthField: 4, fifthField: 5 }); }
+$ check
+! src/main.ts:1:38 BODY02 expected string found int32 The value does not have the type that this place asks for.
+!   in the text of this `code`, at 5:
+!   | x => 1
+!   |      ^
+!   related src/main.ts:1:38
+!     in the text of this `code`, at 0:
+!     | x => 1
+!     | ^^^^^^
+!   f<{ fifthField: int32, firstField: int32, fourthField: int32, secondField: int32, … · src/main.ts:3:38
+!   a<{ fifthField: int32, firstField: int32, fourthField: int32, secondField: int32, … · src/main.ts:4:38
+!   b<{ fifthField: int32, firstField: int32, fourthField: int32, secondField: int32, … · src/main.ts:5:38
+!   c<{ fifthField: int32, firstField: int32, fourthField: int32, secondField: int32, … · src/main.ts:6:38
+!   d<{ fifthField: int32, firstField: int32, fourthField: int32, secondField: int32, … · src/main.ts:7:32
+= 1
+
+== of a long line there are 120 characters around the place, and control characters are escaped
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+function text(before: string, after: string): { text: string, types: TypeReference[] } { return { text: `x => "${before}" + nope + "${after}"`, types: [] }; }
+const part = "0123456789";
+function f(x: int32): string { return code<(x: int32) => string>(text(part + part + part + part + part + part + part + part, part + part + part + part + part + part + part + part))(x); }
+function g(x: int32): string { return code<(x: int32) => string>({ text: "\t\u{7f}\r\nx =>\tnope", types: [] })(x); }
+function first(x: int32): string { return code<(x: int32) => string>({ text: "1", types: [] })(x); }
+function last(x: int32): string { return code<(x: int32) => string>({ text: "x => {", types: [] })(x); }
+function lines(x: int32): string { return code<(x: int32) => string>({ text: "x => {\n    const y = x;\n}", types: [] })(x); }
+export function main(): void { f(1); g(1); first(1); last(1); lines(1); }
+$ check
+! src/main.ts:3:39 BIND04 "nope" No value with this name is visible here.
+!   in the text of this `code`, at 90:
+!   | …678901234567890123456789012345678901234567890123456789" + nope + "012345678901234567890123456789012345678901234567890123…
+!   |                                                            ^^^^
+! src/main.ts:4:39 SYN06 in Expression found  This is not part of the language here.
+!   in the text of this `code`, at 1:
+!   | \t\u{7f}
+!   |   ^^^^^^
+! src/main.ts:5:43 CODE02 The text of this `code` is not one plain arrow. The text of `code` is one arrow, with an expression or a block. Nothing stands behind it.
+!   in the text of this `code`, at 0:
+!   | 1
+!   | ^
+! src/main.ts:6:42 SYN03 expected RBrace found End The next token does not match the required syntax.
+!   in the text of this `code`, at 6:
+!   | x => {
+!   |       ^
+! src/main.ts:7:43 BODY01 expected string found Fallthrough A reachable path ends without returning a value.
+!   in the text of this `code`, at 24:
+!   | }
+!   | ^
+!   related src/main.ts:7:43
+!     in the text of this `code`, at 0:
+!     | x => {\n    const y = x;\n}
+!     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+= 1
+
+== a related place in a text is shown in the same way
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+class Box { constructor() {} }
+export function main(): void { code<(x: owned<Box>) => void>({ text: "x => { const a = move(x); const b = move(x); }", types: [] })(new Box()); }
+$ check
+! src/main.ts:2:32 LOCAL01 This binding may be uninitialized or already consumed.
+!   in the text of this `code`, at 41:
+!   | x => { const a = move(x); const b = move(x); }
+!   |                                          ^
+!   related src/main.ts:2:32
+!     in the text of this `code`, at 0:
+!     | x => { const a = move(x); const b = move(x); }
+!     | ^
+= 1

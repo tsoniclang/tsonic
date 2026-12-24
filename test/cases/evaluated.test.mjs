@@ -151,6 +151,10 @@ const left = [
         "code/effects",
         "code/quotes:a-text-from-an-arrow",
         "code/rounds",
+        "code/closed-inputs",
+        "code/text-positions:a-real-transaction-is-closed",
+        "code/text-values:an-ordinary-helper-hides-the-intrinsic",
+        "code/reached:skip-in-a-builder",
     ]],
     ["An `Unknown` is made only at run time.", ["unknown/values"]],
 ];

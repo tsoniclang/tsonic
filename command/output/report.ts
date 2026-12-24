@@ -194,11 +194,11 @@ function shownCode(code: uint32): string {
 }
 
 function hexadecimal(value: uint32): string {
-    const digits = "0123456789abcdef".split("");
     let left = value;
     let text = "";
     while (text.isEmpty || left !== 0) {
-        text = `${digits[left % 16]}${text}`;
+        const digit = left % 16;
+        text = `${string.fromCode(digit < 10 ? digit + 48 : digit + 87) ?? ""}${text}`;
         left = (left - left % 16) / 16;
     }
     return text;

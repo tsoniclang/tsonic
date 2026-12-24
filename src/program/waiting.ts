@@ -9,7 +9,6 @@ import type { Bindings } from "../names/scopes.js";
 import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
-import { appliedText } from "../signatures/declared-text.js";
 import type { NodeId } from "../syntax/node.js";
 import type { TypedRows } from "../typing/body.js";
 import { Required, type TypedExpression } from "../typing/expressions.js";
@@ -18,6 +17,7 @@ import { Applied } from "./requests.js";
 import { Search } from "./search.js";
 import type { Templates } from "./templates.js";
 import { generic, written } from "./translation.js";
+import { appliedText } from "./type-text.js";
 
 // A place of `code` that has no function yet, with the instance of the function around it.
 export class Waiting implements ImplicitlyCopyable {

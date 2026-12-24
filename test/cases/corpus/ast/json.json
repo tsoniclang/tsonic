@@ -544,6 +544,36 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "names for types need parentheses around the inputs of the arrow",
+      "cases": [
+        {
+          "name": "missing-arrow-parentheses",
+          "source": [
+            "function malformed(t: TypeAst): { text: string, types: TypeReference[] } {",
+            "    if (!is<ListType>(t)) throw new Error(\"expected list\");",
+            "    return { text: \"<J0>x => 1\", types: [t.element] };",
+            "}",
+            "export function run(): int32 {",
+            "    const f = code<(x:int32)=>int32>(malformed(ast<int32[]>()));",
+            "    return f(0);",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "CODE02",
+              "at": "code",
+              "start": 237,
+              "end": 241,
+              "text": { "at": "x", "start": 4, "end": 5 },
+              "related": [],
+              "reason": "Behind the names in < and > the inputs of the arrow stand in parentheses: `<A>(x) => …`."
+            }
+          ]
+        }
+      ]
     }
   ]
 }
