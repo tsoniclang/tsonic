@@ -33,7 +33,7 @@ Each arrow has its own `TypedBody` with its own rows. Nothing in it refers to an
 
 A known body is a `Selected` function or the node of an arrow. `typing/known` keeps it for a `const`, next to the known value. `lowering/closures` turns the node into the position in the group.
 
-The names from outside follow the parameters in `Locals`, with the outer local that each one stands for. `this` is always among them if the outer body has a receiver. A name that the body does not use is not captured.
+The names from outside follow the parameters in `Locals`, with the outer local that each one stands for. `this` is always among them if the outer body has a receiver. A name that the body does not use is not captured. A request alone makes no capture: the operand of a `comptime(…)` runs while the compiler runs, and the arrow has only its answer ([section 5](#5-captures)).
 
 `TypedRows` gets three more tables next to `failing`, with the same `rewind`: the places that are changed, the function expressions whose call changes a capture, and the arrows. An attempt discards all of them with its rows.
 
@@ -64,10 +64,14 @@ The value of a `const` outside is known inside. An expression as the body is a `
 
 ## 5. Captures
 
-A capture is a place, not a name. For every use of an outer name the place is the longest path of fields and known elements that the expression has. It ends before an index that is not known and before an arm of a union. If the body also uses a parent of this place, the parent is captured and covers both. Captures are in the order of their first use in the source.
+A capture is a place, not a name. Only a use when the arrow runs makes one. For every such use of an outer name the place is the longest path of fields and known elements that the expression has. It ends before an index that is not known and before an arm of a union. If the body also uses a parent of this place, the parent is captured and covers both. Captures are in the order of their first use in the source.
 
     let k = (): void => { p.n = 2; };  p.m = 3;  k();              // allowed: only p.n is captured
     let k = (): void => { p.n = 2; see(p.n); };  see(p.n);  k();   // LOAN02 at k()
+    const f = (): uint32 => comptime(p(n));  take(move(n));  f();        // allowed: f has the answer, and nothing of n
+    const f = (): uint32 => comptime(p(n)) + n;  take(move(n));  f();    // LOAN02 at f(), for the second n
+
+The operand of a request is checked as everywhere: a constant local that it names must still have its value where the request stands (LOCAL01, [part 7](07-evaluation.md#ordinary-functions)), and a move, a loan or a call in it follows its rules.
 
 The access is the strongest one that the body needs:
 
