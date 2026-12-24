@@ -499,7 +499,7 @@ Both answers ignore the order of the operations. A variable that gets two loans 
 
 **Two loans of one call are separate.** No answer is needed: verify has proved for every body in the program that nothing overlaps a loan for change while a call uses it, neither another input of the call nor anything the inputs refer to. A backend relies on it for two inputs of one call. It does not rely on it for two operations of which it changes the order.
 
-**Text for people.** `textOfInstance` gives `combine<int32, Point>` or `Box<string>.get`, and `textOfType` the text of a type. An argument that is a type constructor has the name with which it is declared: `probe<Box, boolean, 3>`, or `Fixed` for an alias that fixes some of the arguments. `ProgramRows` keeps the name of every class, interface and alias that a closed type names, also if nothing has a value of it. A text has at most 64 types and then `…`. It identifies nothing: two classes of different modules can have the same text.
+**Text for people.** `textOfInstance` gives `combine<int32, Point>` or `Box<string>.get`, and `textOfType` the text of a type. An argument that is a type constructor has the name with which it is declared: `probe<Box, boolean, 3>`, or `Fixed` for an alias that fixes some of the arguments. `ProgramRows` keeps the name of every class, interface and alias that a closed type names, also if nothing has a value of it, and of every class with a constant. A text has at most 64 types and then `…`. It identifies nothing: two classes of different modules can have the same text.
 
 ### What only a native target asks
 

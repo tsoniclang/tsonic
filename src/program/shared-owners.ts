@@ -43,6 +43,9 @@ export class SharedOwners {
         }
     }
 
+    // Whether code outside of the program can have a value of this type.
+    reached(type: TypeId): boolean { return this.outside.at(type.position) !== 0; }
+
     // Whether owners of a `Shared` or a `Weak` with this payload can be on several threads.
     cross(payload: TypeId): boolean { return this.crossing.at(payload.position) !== 0; }
 
