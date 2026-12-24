@@ -5,7 +5,7 @@ import { Error, invalidRange, is, move, type borrow, type mut, type owned, type 
 import { constructorNameRole, decoratorNameRole, operatorBaseName, valueNameRole } from "../syntax/leaves.js";
 import type { ParsedFile } from "../syntax/file.js";
 import type { NameId, NodeId, NodeList } from "../syntax/node.js";
-import { ComputedFunction } from "../syntax/declaration.js";
+import { ComputedFunction, Contract, Routine } from "../syntax/declaration.js";
 import type { SlotOperator } from "../syntax/operators.js";
 import { Identifier } from "../syntax/production.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -96,6 +96,19 @@ export class Bindings {
     exportsFunction(id: DeclarationId): boolean {
         const group = this.family(nameId(this.tree, this.nameNode(id)));
         return exported(this.tree, this.definition(id)) || (group !== null && this.symbols.exportsFamily(group.first));
+    }
+
+    // Whether other packages may see the name. A member needs its class for it.
+    visible(id: DeclarationId): boolean {
+        const node = this.definition(id);
+        const parent = this.parent(id);
+        if (parent !== null) {
+            const data = this.tree.production(node);
+            return is<Contract>(this.tree.production(this.definition(parent))) && this.visible(parent)
+                && !(is<Routine>(data) && data.modifiers.restricted);
+        }
+        const type = this.exportedType(nameId(this.tree, this.nameNode(id)));
+        return this.exportsFunction(id) || (is<DeclaredType>(type) && type.owner.same(id));
     }
 
     // `Indexed` of the language, if a name of the program leads there.

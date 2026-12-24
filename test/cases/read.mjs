@@ -13,7 +13,7 @@ export const limits = {
 const kinds = ["accepted", "refused", "limited", "invalid"];
 const fields = new Set([...kinds, "name", "source", "modules", "roots", "library", "maps", "limits", "cuts", "calls",
     "libraries", "statements", "ambient"]);
-const details = new Set(["code", "module", "at", "start", "end", "related", "expected", "actual", "expectedSource", "actualSource", "spelling", "production", "reason"]);
+const details = new Set(["code", "module", "at", "start", "end", "text", "related", "applications", "expected", "actual", "expectedSource", "actualSource", "spelling", "production", "reason"]);
 
 function complain(name, text) { throw new Error(name + ": " + text); }
 
@@ -80,7 +80,7 @@ function checkCase(name, content) {
     const project = projectOf(content);
     for (const row of content.refused ?? []) {
         for (const field of Object.keys(row)) if (!details.has(field)) complain(name, "unknown detail " + field);
-        for (const place of [row, ...row.related ?? []]) checkPlace(name, project, place);
+        for (const place of [row, ...row.related ?? [], ...row.applications ?? []]) checkPlace(name, project, place);
     }
 }
 

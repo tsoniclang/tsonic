@@ -2,6 +2,8 @@
 // A finding holds the source detail. A diagnostic adds line positions and related locations.
 // Problems keeps the first refusal while the project inputs are being admitted.
 import type { Dimension } from "../platform/vocabulary.js";
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
 import { OrderedPositions } from "../base/order.js";
 import { move, Error, type int32, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -15,10 +17,13 @@ import { Diagnostic, Diagnostics } from "./diagnostics.js";
 import { Finding } from "./finding.js";
 import { LimitIssue, Usage } from "./refusal.js";
 import type { SourceIndex } from "./location.js";
+import { type MadeText, MadeTexts } from "./made.js";
 
 function compareFindings(first: Finding, second: Finding): int32 {
-    const primary = compareSpans(first.span, second.span);
+    const primary = compareSpans(first.site, second.site);
     if (primary !== 0) return primary;
+    const inside = compareSpans(first.span, second.span);
+    if (inside !== 0) return inside;
     if (first.code().priority !== second.code().priority) return first.code().priority < second.code().priority ? -1 : 1;
     const left = first.related();
     const right = second.related();
@@ -59,6 +64,7 @@ export class Reports {
     private flowDepth: uint32;
     // The place in the program that is named for one in the source of the language.
     private place: Span | null;
+    private made: MadeTexts;
 
     beginTrial(this: mut<Reports>): TrialFindings {
         const depth = this.flowDepth;
@@ -94,7 +100,7 @@ export class Reports {
             for (let index = mark; index < rowCount(this.findings); index += 1) {
                 const finding = rowAt(this.findings, index);
                 if (this.stopped()) return false;
-                this.refusal = this.diagnostics.admitDiagnostic(finding.code(), finding.span);
+                this.refusal = this.diagnostics.admitDiagnostic(finding.code(), finding.site);
                 if (this.refusal !== null) return false;
             }
         }
@@ -109,6 +115,7 @@ export class Reports {
         this.requests = null;
         this.flowDepth = 0;
         this.place = null;
+        this.made = new MadeTexts();
         this.nodes = new Counter(budgetNodes, limits.source.nodes);
         this.diagnostics = new Counter(budgetDiagnostics, limits.source.diagnostics);
         this.work = move(work);
@@ -120,6 +127,9 @@ export class Reports {
     }
 
     standIn(this: mut<Reports>, place: Span): void { this.place = place; }
+
+    // Every text is here before the first finding in it.
+    addText(this: mut<Reports>, number: uint32, text: owned<MadeText>): void { this.made.add(number, move(text)); }
 
     evaluation(): EvaluationLimits { return this.limits; }
     mostInstances(): uint32 { return this.instances.most(); }
@@ -197,8 +207,7 @@ export class Reports {
         const issue = move(this.refusal);
         this.refusal = null;
         if (issue === null) throw new Error("No reported limit");
-        const place = this.place;
-        return place === null ? move(issue) : move(issue).shown(place);
+        return move(issue).shown(this.place, this.made);
     }
 
     admitInstance(this: mut<Reports>, span: Span): boolean {
@@ -262,13 +271,24 @@ export class Reports {
     report(this: mut<Reports>, finding: owned<Finding>): boolean {
         if (this.stopped() || this.priorNodes !== null) return false;
         if (finding.span.key().language()) throw new Error("Finding in the source of the language");
+        const site = this.made.site(finding.span);
         if (this.flowDepth !== 0 && rowCount(this.findings) - this.diagnostics.used() > this.diagnostics.remaining()) return true;
         if (this.flowDepth === 0) {
-            this.refusal = this.diagnostics.admitDiagnostic(finding.code(), finding.span);
+            this.refusal = this.diagnostics.admitDiagnostic(finding.code(), site);
             if (this.refusal !== null) return false;
         }
-        appendRow(this.findings, move(finding).shown());
+        appendRow(this.findings, move(finding).shown(site));
         return true;
+    }
+
+    // Whether one of these findings says the same about the same `code`. Two texts can have the same mistake.
+    private repeated(kept: IdList<Finding>, finding: Finding): boolean {
+        for (let i = kept.count(); i > 0; i -= 1) {
+            const other = rowAt(this.findings, kept.at(i - 1).position);
+            if (compareSpans(other.site, finding.site) !== 0) return false;
+            if (other.code().priority === finding.code().priority && this.made.alike(other.span, finding.span)) return true;
+        }
+        return false;
     }
 
     rejection(lines: SourceIndex): Diagnostics {
@@ -276,13 +296,16 @@ export class Reports {
         const order = new OrderedPositions(rowCount(this.findings), (first, second) =>
             compareFindings(rowAt(this.findings, first), rowAt(this.findings, second)));
         let items = createList<Diagnostic>();
+        let kept = new IdList<Finding>();
         for (let index: uint32 = 0; index < order.count(); index += 1) {
             const finding = rowAt(this.findings, order.at(index));
+            if (this.repeated(kept, finding)) continue;
+            kept.append(new Id<Finding>(order.at(index)));
             const slot = finding.requestPosition();
-            if (slot === null) appendRow(items, new Diagnostic(finding, lines, null));
+            if (slot === null) appendRow(items, new Diagnostic(finding, lines, this.made, null));
             else {
                 if (this.requests === null) throw new Error("Missing specialization chain");
-                appendRow(items, new Diagnostic(finding, lines, rowAt(this.requests, slot)));
+                appendRow(items, new Diagnostic(finding, lines, this.made, rowAt(this.requests, slot)));
             }
         }
         return new Diagnostics(move(items));

@@ -13,6 +13,20 @@ export interface SiteRow {
     readonly column: number | null;
     readonly start: number;
     readonly end: number;
+    // For a place in a text of `code`. The others are the place of the `code`.
+    readonly text: TextRow | null;
+}
+
+export interface TextRow {
+    readonly text: string;
+    readonly start: number;
+    readonly end: number;
+}
+
+// An application of a generic function, with the call that asked for it first.
+export interface ApplicationRow {
+    readonly name: string;
+    readonly site: SiteRow;
 }
 
 export interface DiagnosticRow {
@@ -26,6 +40,8 @@ export interface DiagnosticRow {
     readonly actualSource: string | null;
     readonly reason: string | null;
     readonly related: readonly SiteRow[];
+    // For a finding in a text of `code`: what leads to the text, the innermost first.
+    readonly applications: readonly ApplicationRow[];
 }
 
 export interface IssueRow {

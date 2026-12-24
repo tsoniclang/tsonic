@@ -241,6 +241,1755 @@
               ]
             }
           ]
+        },
+        {
+          "name": "the-calls-to-the-error",
+          "library": true,
+          "source": [
+            "type Text = { text: string, types: TypeReference[] };",
+            "function inner(type: TypeAst): Text { throw new Error(\"cannot be printed\"); }",
+            "function text(type: TypeAst): Text { return inner(type); }",
+            "function print<T>(x: T): string { return code<(x: T) => string>(text(ast<T>()))(x); }",
+            "export function run(): string { return print<string>(\"a\"); }"
+          ],
+          "refused": [
+            {
+              "code": "CONST04",
+              "at": "code",
+              "start": 232,
+              "end": 236,
+              "related": [
+                {
+                  "at": "text(ast<T>())",
+                  "start": 255,
+                  "end": 269
+                },
+                {
+                  "at": "inner(type)",
+                  "start": 176,
+                  "end": 187
+                },
+                {
+                  "at": "throw new Error(\"cannot be printed\");",
+                  "start": 92,
+                  "end": 129
+                },
+                {
+                  "at": "print<string>(\"a\")",
+                  "start": 316,
+                  "end": 334
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a text of code is one plain arrow",
+      "cases": [
+        {
+          "name": "no-text",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE02",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": {
+                "at": "",
+                "start": 0,
+                "end": 0
+              },
+              "related": [],
+              "reason": "The text of `code` is one arrow, with an expression or a block. Nothing stands behind it."
+            }
+          ]
+        },
+        {
+          "name": "no-arrow",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"1 + 2\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE02",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": {
+                "at": "1 + 2",
+                "start": 0,
+                "end": 5
+              },
+              "related": [],
+              "reason": "The text of `code` is one arrow, with an expression or a block. Nothing stands behind it."
+            }
+          ]
+        },
+        {
+          "name": "a-statement",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"let y = 1;\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "SYN06",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": {
+                "at": "let",
+                "start": 0,
+                "end": 3
+              },
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "a-semicolon",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"x => x;\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE02",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": {
+                "at": ";",
+                "start": 6,
+                "end": 7
+              },
+              "related": [],
+              "reason": "The text of `code` is one arrow, with an expression or a block. Nothing stands behind it."
+            }
+          ]
+        },
+        {
+          "name": "a-second-arrow",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"x => x, x => 1\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE02",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": {
+                "at": ",",
+                "start": 6,
+                "end": 7
+              },
+              "related": [],
+              "reason": "The text of `code` is one arrow, with an expression or a block. Nothing stands behind it."
+            }
+          ]
+        },
+        {
+          "name": "a-function",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"function f(x: int32): int32 { return x; }\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "SYN06",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": {
+                "at": "function",
+                "start": 0,
+                "end": 8
+              },
+              "related": [],
+              "reason": "A function inside a function is an arrow function, as in const name = (n: int32) => n * 2;"
+            }
+          ]
+        },
+        {
+          "name": "in-parentheses",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"(x => x)\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE02",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": {
+                "at": "(x => x)",
+                "start": 0,
+                "end": 8
+              },
+              "related": [],
+              "reason": "The text of `code` is one arrow, with an expression or a block. Nothing stands behind it."
+            }
+          ]
+        },
+        {
+          "name": "an-async-arrow",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"async x => x\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE02",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": {
+                "at": "async",
+                "start": 0,
+                "end": 5
+              },
+              "related": [],
+              "reason": "The arrow of a text of `code` has no `async`, no `await` and no `yield`."
+            }
+          ]
+        },
+        {
+          "name": "names-without-parentheses",
+          "library": true,
+          "source": [
+            "type Pair = { a: int32, b: int32 };",
+            "function refer(type: TypeAst, position: uint32): TypeReference { if (!is<RecordType>(type)) throw new Error(\"no record\"); return type.fields[position].type; }",
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"<A>x => x\", types: [refer(ast<Pair>(), 0)] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE02",
+              "at": "code",
+              "start": 235,
+              "end": 239,
+              "text": {
+                "at": "x",
+                "start": 3,
+                "end": 4
+              },
+              "related": [],
+              "reason": "Behind the names in < and > the inputs of the arrow stand in parentheses: `<A>(x) => …`."
+            }
+          ]
+        },
+        {
+          "name": "an-arrow-inside",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"x => { const f = (y: int32) => y; return f(x); }\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE02",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": {
+                "at": "(y: int32) => y",
+                "start": 17,
+                "end": 32
+              },
+              "related": [],
+              "reason": "There is no other arrow in the text of `code`. Write a function in the module and call it."
+            }
+          ]
+        },
+        {
+          "name": "an-open-block",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"x => { return x;\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "SYN03",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": {
+                "at": "",
+                "start": 16,
+                "end": 16
+              },
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "an-open-string",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"x => { const s = 'a; return x; }\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "SYN09",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": {
+                "at": "'a; return x; }",
+                "start": 17,
+                "end": 32
+              },
+              "related": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a text of code asks the compiler for nothing",
+      "cases": [
+        {
+          "name": "comptime-in-a-text",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"x => comptime(3)\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE04",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": {
+                "at": "comptime",
+                "start": 5,
+                "end": 13
+              },
+              "related": [],
+              "reason": "A text of `code` cannot name this."
+            }
+          ]
+        },
+        {
+          "name": "ast-in-a-text",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"x => { const t = ast<int32>(); return x; }\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE04",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": {
+                "at": "ast",
+                "start": 17,
+                "end": 20
+              },
+              "related": [],
+              "reason": "A text of `code` cannot name this."
+            }
+          ]
+        },
+        {
+          "name": "code-in-a-text",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"x => code<() => int32>({ text: '() => 1', types: [] })()\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE04",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": {
+                "at": "code",
+                "start": 5,
+                "end": 9
+              },
+              "related": [],
+              "reason": "A text of `code` cannot name this."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a text of code has one new name for each type",
+      "cases": [
+        {
+          "name": "no-names",
+          "library": true,
+          "source": [
+            "type Pair = { a: int32, b: int32 };",
+            "function refer(type: TypeAst, position: uint32): TypeReference { if (!is<RecordType>(type)) throw new Error(\"no record\"); return type.fields[position].type; }",
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"x => x\", types: [refer(ast<Pair>(), 0)] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE05",
+              "at": "code",
+              "start": 235,
+              "end": 239,
+              "text": {
+                "at": "x => x",
+                "start": 0,
+                "end": 6
+              },
+              "related": [],
+              "reason": "Write one name in < and > for each type that `code` gets."
+            }
+          ]
+        },
+        {
+          "name": "names-without-types",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"<A>(x) => x\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE05",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": {
+                "at": "<A>",
+                "start": 0,
+                "end": 3
+              },
+              "related": [],
+              "reason": "Write one name in < and > for each type that `code` gets."
+            }
+          ]
+        },
+        {
+          "name": "too-many-names",
+          "library": true,
+          "source": [
+            "type Pair = { a: int32, b: int32 };",
+            "function refer(type: TypeAst, position: uint32): TypeReference { if (!is<RecordType>(type)) throw new Error(\"no record\"); return type.fields[position].type; }",
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"<A, B>(x) => x\", types: [refer(ast<Pair>(), 0)] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE05",
+              "at": "code",
+              "start": 235,
+              "end": 239,
+              "text": {
+                "at": "<A, B>",
+                "start": 0,
+                "end": 6
+              },
+              "related": [],
+              "reason": "Write one name in < and > for each type that `code` gets."
+            }
+          ]
+        },
+        {
+          "name": "one-name-twice",
+          "library": true,
+          "source": [
+            "type Pair = { a: int32, b: int32 };",
+            "function refer(type: TypeAst, position: uint32): TypeReference { if (!is<RecordType>(type)) throw new Error(\"no record\"); return type.fields[position].type; }",
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"<A, A>(x) => x\", types: [refer(ast<Pair>(), 0), refer(ast<Pair>(), 1)] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE05",
+              "at": "code",
+              "start": 235,
+              "end": 239,
+              "text": {
+                "at": "A",
+                "start": 4,
+                "end": 5
+              },
+              "related": [
+                {
+                  "at": "code",
+                  "start": 235,
+                  "end": 239,
+                  "text": {
+                    "at": "A",
+                    "start": 1,
+                    "end": 2
+                  }
+                }
+              ],
+              "reason": "This name stands twice."
+            }
+          ]
+        },
+        {
+          "name": "a-name-of-the-file",
+          "library": true,
+          "source": [
+            "type Pair = { a: int32, b: int32 };",
+            "function refer(type: TypeAst, position: uint32): TypeReference { if (!is<RecordType>(type)) throw new Error(\"no record\"); return type.fields[position].type; }",
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"<Pair>(x) => x\", types: [refer(ast<Pair>(), 0)] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE05",
+              "at": "code",
+              "start": 235,
+              "end": 239,
+              "text": {
+                "at": "Pair",
+                "start": 1,
+                "end": 5
+              },
+              "related": [],
+              "reason": "This name has a meaning at this place already."
+            }
+          ]
+        },
+        {
+          "name": "a-type-parameter-around",
+          "library": true,
+          "source": [
+            "type Pair = { a: int32, b: int32 };",
+            "function refer(type: TypeAst, position: uint32): TypeReference { if (!is<RecordType>(type)) throw new Error(\"no record\"); return type.fields[position].type; }",
+            "function f<A>(): int32 { return code<() => int32>({ text: \"<A>() => 1\", types: [refer(ast<Pair>(), 0)] })(); }",
+            "export function run(): int32 { return f<string>(); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE05",
+              "at": "code",
+              "start": 227,
+              "end": 231,
+              "text": {
+                "at": "A",
+                "start": 1,
+                "end": 2
+              },
+              "related": [
+                {
+                  "at": "A",
+                  "start": 206,
+                  "end": 207
+                }
+              ],
+              "applications": [
+                {
+                  "name": "f<string>",
+                  "at": "f<string>()",
+                  "start": 344,
+                  "end": 355
+                }
+              ],
+              "reason": "This name has a meaning at this place already."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a text of code names only what a source asks a package for",
+      "cases": [
+        {
+          "name": "a-member-of-a-class",
+          "library": true,
+          "source": [
+            "import { S } from \"g\";",
+            "export function run(s: S): int32 { return code<(s: S) => int32>({ text: \"s => s.other()\", types: [] })(s); }"
+          ],
+          "maps": [
+            [
+              "app",
+              "g",
+              [
+                "lib",
+                "g"
+              ]
+            ]
+          ],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "S",
+                  "name": "S",
+                  "text": "export declare class S implements ImplicitlyCopyable",
+                  "facts": {
+                    "category": "handle",
+                    "contains": [
+                      [
+                        "nothing"
+                      ]
+                    ]
+                  },
+                  "members": [
+                    {
+                      "id": "S.get",
+                      "text": "get(): int32;",
+                      "facts": {
+                        "fails": false,
+                        "thread": "any",
+                        "requires": "nothing",
+                        "inputs": [],
+                        "receiver": {
+                          "escapes": "no"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "refused": [
+            {
+              "code": "CODE06",
+              "at": "code",
+              "start": 65,
+              "end": 69,
+              "text": {
+                "at": "other",
+                "start": 7,
+                "end": 12
+              },
+              "related": [
+                {
+                  "module": [
+                    "lib",
+                    "g"
+                  ],
+                  "at": "S",
+                  "start": 21,
+                  "end": 22
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "the-same-member-in-a-source",
+          "library": true,
+          "source": [
+            "import { S } from \"g\";",
+            "class K { constructor() {} other(): int32 { return 1; } }",
+            "function own(k: K): int32 { return k.other(); }",
+            "export function run(s: S): int32 { return code<(s: S) => int32>({ text: \"s => s.other()\", types: [] })(s); }"
+          ],
+          "maps": [
+            [
+              "app",
+              "g",
+              [
+                "lib",
+                "g"
+              ]
+            ]
+          ],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "S",
+                  "name": "S",
+                  "text": "export declare class S implements ImplicitlyCopyable",
+                  "facts": {
+                    "category": "handle",
+                    "contains": [
+                      [
+                        "nothing"
+                      ]
+                    ]
+                  },
+                  "members": [
+                    {
+                      "id": "S.get",
+                      "text": "get(): int32;",
+                      "facts": {
+                        "fails": false,
+                        "thread": "any",
+                        "requires": "nothing",
+                        "inputs": [],
+                        "receiver": {
+                          "escapes": "no"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "code",
+              "start": 171,
+              "end": 175,
+              "text": {
+                "at": "other",
+                "start": 7,
+                "end": 12
+              },
+              "related": [
+                {
+                  "module": [
+                    "lib",
+                    "g"
+                  ],
+                  "at": "S",
+                  "start": 21,
+                  "end": 22
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "a-member-that-a-source-uses",
+          "library": true,
+          "source": [
+            "import { S } from \"g\";",
+            "function get(s: S): int32 { return s.get(); }",
+            "export function run(s: S): int32 { return code<(s: S) => int32>({ text: \"s => s.get()\", types: [] })(s); }"
+          ],
+          "maps": [
+            [
+              "app",
+              "g",
+              [
+                "lib",
+                "g"
+              ]
+            ]
+          ],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "S",
+                  "name": "S",
+                  "text": "export declare class S implements ImplicitlyCopyable",
+                  "facts": {
+                    "category": "handle",
+                    "contains": [
+                      [
+                        "nothing"
+                      ]
+                    ]
+                  },
+                  "members": [
+                    {
+                      "id": "S.get",
+                      "text": "get(): int32;",
+                      "facts": {
+                        "fails": false,
+                        "thread": "any",
+                        "requires": "nothing",
+                        "inputs": [],
+                        "receiver": {
+                          "escapes": "no"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "accepted": [
+            "run"
+          ]
+        },
+        {
+          "name": "a-name-of-a-module",
+          "library": true,
+          "source": [
+            "import * as n from \"g\"; import type { S } from \"g\";",
+            "export function run(s: S): int32 { return code<(s: S) => int32>({ text: \"s => n.other()\", types: [] })(s); }"
+          ],
+          "maps": [
+            [
+              "app",
+              "g",
+              [
+                "lib",
+                "g"
+              ]
+            ]
+          ],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "S",
+                  "name": "S",
+                  "text": "export declare class S implements ImplicitlyCopyable",
+                  "facts": {
+                    "category": "handle",
+                    "contains": [
+                      [
+                        "nothing"
+                      ]
+                    ]
+                  },
+                  "members": [
+                    {
+                      "id": "S.get",
+                      "text": "get(): int32;",
+                      "facts": {
+                        "fails": false,
+                        "thread": "any",
+                        "requires": "nothing",
+                        "inputs": [],
+                        "receiver": {
+                          "escapes": "no"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "refused": [
+            {
+              "code": "CODE06",
+              "at": "code",
+              "start": 94,
+              "end": 98,
+              "text": {
+                "at": "other",
+                "start": 7,
+                "end": 12
+              },
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "a-member-of-the-class-itself",
+          "library": true,
+          "source": [
+            "import { S } from \"g\";",
+            "export function run(s: S): int32 { return code<(s: S) => int32>({ text: \"s => S.make()\", types: [] })(s); }"
+          ],
+          "maps": [
+            [
+              "app",
+              "g",
+              [
+                "lib",
+                "g"
+              ]
+            ]
+          ],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "S",
+                  "name": "S",
+                  "text": "export declare class S implements ImplicitlyCopyable",
+                  "facts": {
+                    "category": "handle",
+                    "contains": [
+                      [
+                        "nothing"
+                      ]
+                    ]
+                  },
+                  "members": [
+                    {
+                      "id": "S.get",
+                      "text": "get(): int32;",
+                      "facts": {
+                        "fails": false,
+                        "thread": "any",
+                        "requires": "nothing",
+                        "inputs": [],
+                        "receiver": {
+                          "escapes": "no"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "refused": [
+            {
+              "code": "CODE06",
+              "at": "code",
+              "start": 65,
+              "end": 69,
+              "text": {
+                "at": "make",
+                "start": 7,
+                "end": 11
+              },
+              "related": [
+                {
+                  "module": [
+                    "lib",
+                    "g"
+                  ],
+                  "at": "S",
+                  "start": 21,
+                  "end": 22
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "a-member-of-a-class-of-the-program",
+          "library": true,
+          "source": [
+            "class K { constructor() {} }",
+            "export function run(k: K): int32 { return code<(k: K) => int32>({ text: \"k => k.other()\", types: [] })(k); }"
+          ],
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "code",
+              "start": 71,
+              "end": 75,
+              "text": {
+                "at": "other",
+                "start": 7,
+                "end": 12
+              },
+              "related": [
+                {
+                  "at": "K",
+                  "start": 6,
+                  "end": 7
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the arrow of a text fits the function type",
+      "cases": [
+        {
+          "name": "another-count",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"(x, y) => 1\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE07",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": {
+                "at": "y",
+                "start": 4,
+                "end": 5
+              },
+              "related": [],
+              "reason": "The arrow has another number of inputs than the function type of `code`."
+            }
+          ]
+        },
+        {
+          "name": "another-type-of-an-input",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"(x: string) => 1\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE07",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": {
+                "at": "string",
+                "start": 4,
+                "end": 10
+              },
+              "related": [],
+              "reason": "This input has another type, or is passed in another way, than in the function type of `code`. Leave the type out."
+            }
+          ]
+        },
+        {
+          "name": "another-way-of-passing",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32[]) => int32>({ text: \"(x: mut<int32[]>) => 1\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE07",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": {
+                "at": "mut<int32[]>",
+                "start": 4,
+                "end": 16
+              },
+              "related": [],
+              "reason": "This input has another type, or is passed in another way, than in the function type of `code`. Leave the type out."
+            }
+          ]
+        },
+        {
+          "name": "another-result",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"(x): string => \\\"a\\\"\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "CODE07",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": {
+                "at": "string",
+                "start": 5,
+                "end": 11
+              },
+              "related": [],
+              "reason": "This result is another one than in the function type of `code`. Leave the type out."
+            }
+          ]
+        },
+        {
+          "name": "another-value",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"x => \\\"a\\\"\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "BODY02",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": {
+                "at": "\"a\"",
+                "start": 5,
+                "end": 8
+              },
+              "related": [
+                {
+                  "at": "code",
+                  "start": 40,
+                  "end": 44,
+                  "text": {
+                    "at": "x => \"a\"",
+                    "start": 0,
+                    "end": 8
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a finding in a text has its code, its place in the text and the calls that lead there",
+      "cases": [
+        {
+          "name": "behind-a-character-of-two-units",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"x => { const s = \\\"😀é\\\"; return x.nope; }\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": {
+                "at": "nope",
+                "start": 33,
+                "end": 37
+              },
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "in-a-later-line",
+          "library": true,
+          "source": [
+            "export function run(): void { const f = code<(x: int32) => int32>({ text: \"x => {\\n    const y = x;\\n    return z;\\n}\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "BIND04",
+              "at": "code",
+              "start": 40,
+              "end": 44,
+              "text": {
+                "at": "z",
+                "start": 35,
+                "end": 36
+              },
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "a-related-place-in-the-text",
+          "library": true,
+          "source": [
+            "class Box { n: int32; constructor() { this.n = 1; } }",
+            "export function run(): void { const f = code<(x: owned<Box>) => int32>({ text: \"x => { const a = move(x); return x.n; }\", types: [] }); }"
+          ],
+          "refused": [
+            {
+              "code": "LOCAL01",
+              "at": "code",
+              "start": 94,
+              "end": 98,
+              "text": {
+                "at": "x",
+                "start": 33,
+                "end": 34
+              },
+              "related": [
+                {
+                  "at": "code",
+                  "start": 94,
+                  "end": 98,
+                  "text": {
+                    "at": "x",
+                    "start": 0,
+                    "end": 1
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "through-nested-texts",
+          "library": true,
+          "source": [
+            "type Text = { text: string, types: TypeReference[] };",
+            "function printer(type: TypeAst): Text {",
+            "    if (is<BasicType>(type)) return { text: \"x => x.nope\", types: [] };",
+            "    if (is<ListType>(type)) return { text: \"<E>(x) => { let all = ''; for (const e of x) all += print<E>(e); return all; }\", types: [type.element] };",
+            "    return { text: \"x => ''\", types: [] };",
+            "}",
+            "export function print<T>(value: T): string { return code<(x: T) => string>(printer(ast<T>()))(value); }",
+            "export function run(): string { return print<int32[][]>([[1]]); }"
+          ],
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "code",
+              "start": 413,
+              "end": 417,
+              "text": {
+                "at": "nope",
+                "start": 7,
+                "end": 11
+              },
+              "related": [],
+              "applications": [
+                {
+                  "name": "print<int32>",
+                  "at": "code",
+                  "start": 413,
+                  "end": 417,
+                  "text": {
+                    "at": "print<E>(e)",
+                    "start": 52,
+                    "end": 63
+                  }
+                },
+                {
+                  "name": "print<int32[]>",
+                  "at": "code",
+                  "start": 413,
+                  "end": 417,
+                  "text": {
+                    "at": "print<E>(e)",
+                    "start": 52,
+                    "end": 63
+                  }
+                },
+                {
+                  "name": "print<int32[][]>",
+                  "at": "print<int32[][]>([[1]])",
+                  "start": 504,
+                  "end": 527
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "through-another-function",
+          "library": true,
+          "source": [
+            "type Text = { text: string, types: TypeReference[] };",
+            "function printer(type: TypeAst): Text {",
+            "    if (is<BasicType>(type)) return { text: \"x => x.nope\", types: [] };",
+            "    if (is<ListType>(type)) return { text: \"<E>(x) => { let all = ''; for (const e of x) all += print<E>(e); return all; }\", types: [type.element] };",
+            "    return { text: \"x => ''\", types: [] };",
+            "}",
+            "export function print<T>(value: T): string { return code<(x: T) => string>(printer(ast<T>()))(value); }",
+            "function show<U>(x: U): string { return print<U>(x); }",
+            "export function run(): string { return show<int32>(1); }"
+          ],
+          "refused": [
+            {
+              "code": "FIELD04",
+              "at": "code",
+              "start": 413,
+              "end": 417,
+              "text": {
+                "at": "nope",
+                "start": 7,
+                "end": 11
+              },
+              "related": [],
+              "applications": [
+                {
+                  "name": "print<int32>",
+                  "at": "print<U>(x)",
+                  "start": 505,
+                  "end": 516
+                },
+                {
+                  "name": "show<int32>",
+                  "at": "show<int32>(1)",
+                  "start": 559,
+                  "end": 573
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "through-a-method",
+          "library": true,
+          "source": [
+            "class Box<T> { constructor() {} show(x: T): string { return code<(x: T) => string>({ text: \"x => nope\", types: [] })(x); } }",
+            "export function run(): string { const box = new Box<string>(); return box.show(\"a\"); }"
+          ],
+          "refused": [
+            {
+              "code": "BIND04",
+              "at": "code",
+              "start": 60,
+              "end": 64,
+              "text": {
+                "at": "nope",
+                "start": 5,
+                "end": 9
+              },
+              "related": [],
+              "applications": [
+                {
+                  "name": "Box<string>.show",
+                  "at": "box.show(\"a\")",
+                  "start": 195,
+                  "end": 208
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "through-a-method-of-a-bound",
+          "library": true,
+          "source": [
+            "interface Shown { show<T>(x: T): string; }",
+            "class Plain implements Shown { constructor() {} show<T>(x: T): string { return code<(x: T) => string>({ text: \"x => nope\", types: [] })(x); } }",
+            "function use<S extends Shown>(s: S): string { return s.show<int32>(1); }",
+            "export function run(): string { return use<Plain>(new Plain()); }"
+          ],
+          "refused": [
+            {
+              "code": "BIND04",
+              "at": "code",
+              "start": 122,
+              "end": 126,
+              "text": {
+                "at": "nope",
+                "start": 5,
+                "end": 9
+              },
+              "related": [],
+              "applications": [
+                {
+                  "name": "Plain.show<int32>",
+                  "at": "s.show<int32>(1)",
+                  "start": 240,
+                  "end": 256
+                },
+                {
+                  "name": "use<Plain>",
+                  "at": "use<Plain>(new Plain())",
+                  "start": 299,
+                  "end": 322
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "the-same-mistake-for-two-types-once",
+          "library": true,
+          "source": [
+            "type Text = { text: string, types: TypeReference[] };",
+            "function printer(type: TypeAst): Text {",
+            "    if (is<BasicType>(type)) return { text: \"x => nope\", types: [] };",
+            "    if (is<ListType>(type)) return { text: \"<E>(x) => { let all = ''; for (const e of x) all += print<E>(e); return all; }\", types: [type.element] };",
+            "    return { text: \"x => ''\", types: [] };",
+            "}",
+            "export function print<T>(value: T): string { return code<(x: T) => string>(printer(ast<T>()))(value); }",
+            "function other(): string { return print<string>(\"a\"); }",
+            "export function run(): string { return print<int32>(1) + print<int64>(2) + other(); }"
+          ],
+          "refused": [
+            {
+              "code": "BIND04",
+              "at": "code",
+              "start": 411,
+              "end": 415,
+              "text": {
+                "at": "nope",
+                "start": 5,
+                "end": 9
+              },
+              "related": [],
+              "applications": [
+                {
+                  "name": "print<string>",
+                  "at": "print<string>(\"a\")",
+                  "start": 497,
+                  "end": 515
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "two-mistakes-at-one-place",
+          "library": true,
+          "source": [
+            "function f<N extends comptime<int32>>(): int32 { return code<() => int32>({ text: `() => a${N}`, types: [] })(); }",
+            "export function run(): int32 { return f<1>() + f<2>(); }"
+          ],
+          "refused": [
+            {
+              "code": "BIND04",
+              "at": "code",
+              "start": 56,
+              "end": 60,
+              "text": {
+                "at": "a1",
+                "start": 6,
+                "end": 8
+              },
+              "related": [],
+              "applications": [
+                {
+                  "name": "f<1>",
+                  "at": "f<1>()",
+                  "start": 153,
+                  "end": 159
+                }
+              ]
+            },
+            {
+              "code": "BIND04",
+              "at": "code",
+              "start": 56,
+              "end": 60,
+              "text": {
+                "at": "a2",
+                "start": 6,
+                "end": 8
+              },
+              "related": [],
+              "applications": [
+                {
+                  "name": "f<2>",
+                  "at": "f<2>()",
+                  "start": 162,
+                  "end": 168
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "a-private-function-of-another-package",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { print } from \"yaml\";",
+                "export function run(): string { return print<int32>(1); }"
+              ]
+            },
+            {
+              "instance": "yaml",
+              "module": "print",
+              "logical": "print.ts",
+              "path": "yaml/src/print.ts",
+              "text": [
+                "function helper<A>(x: A): string { return code<(x: A) => string>({ text: \"x => nope\", types: [] })(x); }",
+                "export function print<A>(x: A): string { return helper<A>(x); }"
+              ]
+            }
+          ],
+          "maps": [
+            [
+              "app",
+              "yaml",
+              [
+                "yaml",
+                "print"
+              ]
+            ]
+          ],
+          "refused": [
+            {
+              "code": "BIND04",
+              "module": [
+                "yaml",
+                "print"
+              ],
+              "at": "code",
+              "start": 42,
+              "end": 46,
+              "text": {
+                "at": "nope",
+                "start": 5,
+                "end": 9
+              },
+              "related": [],
+              "applications": [
+                {
+                  "name": "a function of `yaml`<int32>",
+                  "module": [
+                    "yaml",
+                    "print"
+                  ],
+                  "at": "helper<A>(x)",
+                  "start": 153,
+                  "end": 165
+                },
+                {
+                  "name": "print<int32>",
+                  "at": "print<int32>(1)",
+                  "start": 69,
+                  "end": 84
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "a-method-of-a-private-class-of-another-package",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { print } from \"yaml\";",
+                "export function run(): string { return print<int32>(1); }"
+              ]
+            },
+            {
+              "instance": "yaml",
+              "module": "print",
+              "logical": "print.ts",
+              "path": "yaml/src/print.ts",
+              "text": [
+                "class Writer<A> { constructor() {} write<B>(x: B): string { return code<(x: B) => string>({ text: \"x => nope\", types: [] })(x); } }",
+                "export function print<A>(x: A): string { const writer = new Writer<A>(); return writer.write<A>(x); }"
+              ]
+            }
+          ],
+          "maps": [
+            [
+              "app",
+              "yaml",
+              [
+                "yaml",
+                "print"
+              ]
+            ]
+          ],
+          "refused": [
+            {
+              "code": "BIND04",
+              "module": [
+                "yaml",
+                "print"
+              ],
+              "at": "code",
+              "start": 67,
+              "end": 71,
+              "text": {
+                "at": "nope",
+                "start": 5,
+                "end": 9
+              },
+              "related": [],
+              "applications": [
+                {
+                  "name": "a function of `yaml`<int32>",
+                  "module": [
+                    "yaml",
+                    "print"
+                  ],
+                  "at": "writer.write<A>(x)",
+                  "start": 212,
+                  "end": 230
+                },
+                {
+                  "name": "print<int32>",
+                  "at": "print<int32>(1)",
+                  "start": 69,
+                  "end": 84
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "a-private-method-of-another-package",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { Printer } from \"yaml\";",
+                "export function run(): string { const printer = new Printer<boolean>(); return printer.print(1); }"
+              ]
+            },
+            {
+              "instance": "yaml",
+              "module": "print",
+              "logical": "print.ts",
+              "path": "yaml/src/print.ts",
+              "text": [
+                "export class Printer<A> { constructor() {} private write<B>(x: B): string { return code<(x: B) => string>({ text: \"x => nope\", types: [] })(x); }",
+                "print(x: int32): string { return this.write<int32>(x); } }"
+              ]
+            }
+          ],
+          "maps": [
+            [
+              "app",
+              "yaml",
+              [
+                "yaml",
+                "print"
+              ]
+            ]
+          ],
+          "refused": [
+            {
+              "code": "BIND04",
+              "module": [
+                "yaml",
+                "print"
+              ],
+              "at": "code",
+              "start": 83,
+              "end": 87,
+              "text": {
+                "at": "nope",
+                "start": 5,
+                "end": 9
+              },
+              "related": [],
+              "applications": [
+                {
+                  "name": "a function of `yaml`<int32>",
+                  "module": [
+                    "yaml",
+                    "print"
+                  ],
+                  "at": "this.write<int32>(x)",
+                  "start": 179,
+                  "end": 199
+                },
+                {
+                  "name": "Printer<boolean>.print",
+                  "at": "printer.print(1)",
+                  "start": 111,
+                  "end": 127
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "a-private-type-of-another-package",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { print } from \"yaml\";",
+                "export function run(): string { return print(1); }"
+              ]
+            },
+            {
+              "instance": "yaml",
+              "module": "print",
+              "logical": "print.ts",
+              "path": "yaml/src/print.ts",
+              "text": [
+                "class Hidden { constructor() {} }",
+                "export class Shown { constructor() {} }",
+                "export function text<A, B>(): string { return code<() => string>({ text: \"() => 1\", types: [] })(); }",
+                "export function print(x: int32): string { return text<Hidden[], Shown>(); }"
+              ]
+            }
+          ],
+          "maps": [
+            [
+              "app",
+              "yaml",
+              [
+                "yaml",
+                "print"
+              ]
+            ]
+          ],
+          "refused": [
+            {
+              "code": "BODY02",
+              "module": [
+                "yaml",
+                "print"
+              ],
+              "at": "code",
+              "start": 120,
+              "end": 124,
+              "text": {
+                "at": "1",
+                "start": 6,
+                "end": 7
+              },
+              "related": [
+                {
+                  "module": [
+                    "yaml",
+                    "print"
+                  ],
+                  "at": "code",
+                  "start": 120,
+                  "end": 124,
+                  "text": {
+                    "at": "() => 1",
+                    "start": 0,
+                    "end": 7
+                  }
+                }
+              ],
+              "applications": [
+                {
+                  "name": "text<a type of `yaml`[], Shown>",
+                  "module": [
+                    "yaml",
+                    "print"
+                  ],
+                  "at": "text<Hidden[], Shown>()",
+                  "start": 225,
+                  "end": 248
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "private-names-of-the-own-package",
+          "library": true,
+          "source": [
+            "class Hidden { constructor() {} }",
+            "function text<A>(): string { return code<() => string>({ text: \"() => nope\", types: [] })(); }",
+            "export function run(): string { return text<Hidden>(); }"
+          ],
+          "refused": [
+            {
+              "code": "BIND04",
+              "at": "code",
+              "start": 70,
+              "end": 74,
+              "text": {
+                "at": "nope",
+                "start": 6,
+                "end": 10
+              },
+              "related": [],
+              "applications": [
+                {
+                  "name": "text<Hidden>",
+                  "at": "text<Hidden>()",
+                  "start": 168,
+                  "end": 182
+                }
+              ]
+            }
+          ]
         }
       ]
     }

@@ -5,6 +5,7 @@ import type { ModuleKey } from "../source/project.js";
 import type { Span } from "../source/span.js";
 import type { Activity } from "./dimensions.js";
 import type { DiagnosticCode } from "./detail.js";
+import type { MadeTexts } from "./made.js";
 
 class Inventory {
     readonly operation: Operation;
@@ -54,6 +55,10 @@ function eventName(event: Event): Operation {
 
 function evaluationName(_event: Evaluation): Operation { return "constant"; }
 
+function shownPlace(span: Span, place: Span | null, made: MadeTexts): Span {
+    return place !== null && span.key().language() ? place : made.site(span);
+}
+
 // Keep the full request chain only on refusal. The common debit path allocates nothing.
 export class Charge {
     private readonly event: Event;
@@ -82,17 +87,17 @@ export class Charge {
     operation(): Operation { return eventName(this.event); }
 
     // The first place is where the work stopped. The requests behind it begin with the outermost one.
-    shown(place: Span): Charge {
+    shown(place: Span | null, made: MadeTexts): Charge {
         const event: borrow<Event> = this.event;
         if (is<Inventory>(event)) return Charge.inventory();
         if (is<Decode>(event)) return Charge.decode(event.key);
-        if (is<SourceEvent>(event)) return new Charge(new SourceEvent(event.span.key().language() ? place : event.span, event.operation));
+        if (is<SourceEvent>(event)) return new Charge(new SourceEvent(shownPlace(event.span, place, made), event.operation));
         let spans = createList<Span>();
         for (let position: uint32 = 0; position <= event.depth; position += 1) {
             const span = event.at(position);
-            if (!span.key().language()) appendRow(spans, span);
+            if (place === null || !span.key().language()) appendRow(spans, made.site(span));
         }
-        if (rowCount(spans) === 0) appendRow(spans, place);
+        if (place !== null && rowCount(spans) === 0) appendRow(spans, place);
         const last = popRow(spans);
         const depth = rowCount(spans);
         return Charge.evaluation(last, move(spans), depth);

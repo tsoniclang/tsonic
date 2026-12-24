@@ -39,7 +39,7 @@ The function made from it is an ordinary function, and calls two other instances
 | program/waiting | the applications that the search meets and that have no made function yet | compute one |
 | program/search | the closed instances that a set of definitions needs, for a private group and for the rounds | keep one of them |
 | evaluate/computed | the text and the list of types out of the memory of a finished computation | make a constant of the program |
-| diagnostics/made (not written yet) | from a place in a text to the `code` that asked for it | choose the words of a finding |
+| diagnostics/made | from a place in a text to the `code` that asked for it | choose the words of a finding |
 
 Section 12 lists the files that change.
 

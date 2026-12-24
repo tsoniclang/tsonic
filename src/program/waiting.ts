@@ -2,12 +2,14 @@ import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
 import { OrderedPositions } from "../base/order.js";
 import type { InstanceKey } from "../core/key.js";
+import { Application } from "../diagnostics/made.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
 import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
+import { appliedText } from "../signatures/declared-text.js";
 import type { NodeId } from "../syntax/node.js";
 import type { TypedRows } from "../typing/body.js";
 import { Required, type TypedExpression } from "../typing/expressions.js";
@@ -70,12 +72,31 @@ export class Progress {
     followed: List<Followed>;
     claimed: uint32;
     definitions: uint32;
+    // The package that is compiled. A finding does not show it the private types of other packages.
+    private readonly reader: string;
 
-    constructor() {
+    constructor(reader: string) {
+        this.reader = reader;
         this.followed = createList<Followed>();
         appendRow(this.followed, new Followed());
         this.claimed = 0;
         this.definitions = 0;
+    }
+
+    // The applications that lead to this one, from itself to the one that a function without type parameters asks for.
+    applications(bindings: Bindings, headers: Headers, application: Applied | null): List<Application> {
+        let result = createList<Application>();
+        const followed = rowAt(this.followed, 0);
+        const first = application === null ? null : followed.keys.lookup(application.key);
+        let position = first === null ? null : first.position;
+        while (position !== null) {
+            const key = followed.keys.at(position);
+            if (!generic(bindings, headers, key.declaration)) break;
+            const reason = followed.requests.at(new Id<InstanceKey>(position));
+            appendRow(result, new Application(appliedText(bindings, headers, key, this.reader), reason.place));
+            position = reason.asker;
+        }
+        return move(result);
     }
 }
 

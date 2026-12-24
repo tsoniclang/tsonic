@@ -2,6 +2,7 @@
 import * as host from "@tsonic/host";
 import { describe, nameAll, state } from "../../bootstrap/statements.mjs";
 import { callAll } from "./emitted.mjs";
+import { excerpt } from "./text.mjs";
 
 export function build(api, { modules, roots, library, maps, limits, ambients = [], libraries = [], statements = [] }) {
     const project = api.createProject(!library);
@@ -23,13 +24,17 @@ export function build(api, { modules, roots, library, maps, limits, ambients = [
     return project;
 }
 
-const place = ({ instance, module, start, end }) => ({ module: [instance, module], start, end });
+// A place in a text of `code` has what stands there too.
+const inText = ({ text, start, end }) => ({ text: { at: excerpt(text, start, end), start, end } });
+const place = ({ instance, module, start, end, text }) => ({ module: [instance, module], start, end, ...text === null ? {} : inText(text) });
 
 export function outcomeOf(api, { program, issue, diagnostics, limit }) {
     if (program !== null) return { accepted: api.programEntries(program).map(entry => entry.name) };
     if (issue !== null) return { invalid: { ...issue } };
     if (limit !== null) return { limited: { dimension: limit.dimension, used: limit.used, requested: String(limit.requested) } };
-    return { refused: diagnostics.map(({ site, related, ...details }) => ({ ...details, ...place(site), related: related.map(place) })) };
+    return { refused: diagnostics.map(({ site, related, applications, ...details }) => ({
+        ...details, ...place(site), related: related.map(place), applications: applications.map(row => ({ name: row.name, ...place(row.site) })),
+    })) };
 }
 
 // `emit` belongs to a backend, or is null without one.
