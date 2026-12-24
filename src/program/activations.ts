@@ -12,7 +12,7 @@ import type { TypedRows } from "../typing/body.js";
 import { Required } from "../typing/expressions.js";
 import { bind } from "./applications.js";
 import type { Demand } from "./demand.js";
-import { Applied, placeOf, Requests, resultOf } from "./requests.js";
+import { Applied, AppliedRequests, type Requests, resultOf } from "./requests.js";
 import { Search } from "./search.js";
 import type { Templates } from "./templates.js";
 import type { Source } from "./translation.js";
@@ -48,7 +48,7 @@ class Applying {
     next(this: mut<Applying>): NodeId | null { return this.pending.count() === 0 ? null : this.pending.pop(); }
 
     // In the order of the source, the function before its arrows.
-    reserve(headers: mut<Headers>, group: mut<Demand>, inputs: mut<Requests>, rows: TypedRows, reports: mut<Reports>): boolean {
+    reserve(headers: mut<Headers>, group: mut<Demand>, inputs: mut<AppliedRequests>, rows: TypedRows, reports: mut<Reports>): boolean {
         const application = this.application;
         for (let i: uint32 = 0; rows.hasRequests && i < rows.expressions.count(); i += 1) {
             const id = rows.expressionAt(i);
@@ -56,7 +56,7 @@ class Applying {
             if (!is<Required>(row.meaning) || this.sites.lookup(row.node.position, 0) === null) continue;
             const type = this.context.project(headers, resultOf(rows, id), application.site, reports);
             if (type === null) return false;
-            inputs.applied(group, application, row.node, id, type);
+            inputs.add(group, application, row.node, type);
         }
         for (let i: uint32 = 0; i < rowCount(rows.arrows); i += 1) {
             if (!this.reserve(headers, group, inputs, rowAt(rows.arrows, i).rows, reports)) return false;
@@ -65,52 +65,51 @@ class Applying {
     }
 }
 
-// Numbers the requests of one group. If generic functions have some too, it finds the closed applications that ask for a value.
-// For that it collects what the group and the program will need, in a set of instances that nobody keeps. Whatever it finds
-// wrong is found again by the group or the program.
+// Finds the closed applications of generic functions that ask for a value, and numbers their requests after those of the bodies.
+// For that it collects what the group and the program will need, in a set of instances that nobody keeps. Whatever it finds wrong is
+// found again by the group or the program.
 export class Activations {
-    private inputs: Requests;
-    private readonly applied: boolean;
+    private readonly inputs: borrow<Requests, inputs>;
+    private applied: AppliedRequests;
+    // The next request that this set has not followed. The sources come in the order in which their requests have numbers.
+    private next: uint32;
     private search: origins<Search, bindings>;
 
-    constructor(bindings: Bindings, first: uint32, applied: boolean, claims: boolean) {
-        this.inputs = new Requests(first, false);
-        this.applied = applied;
-        this.search = new Search(bindings, claims);
+    constructor(bindings: Bindings, inputs: Requests, first: uint32) {
+        this.inputs = inputs;
+        this.applied = new AppliedRequests(inputs.end());
+        this.next = first;
+        this.search = new Search(bindings);
     }
 
-    finish(this: owned<Activations>): Requests {
-        const empty = new Requests(0, false);
-        const inputs = move(this.inputs);
-        this.inputs = move(empty);
-        return move(inputs);
+    finish(this: owned<Activations>): AppliedRequests {
+        const empty = new AppliedRequests(0);
+        const applied = move(this.applied);
+        this.applied = move(empty);
+        return move(applied);
     }
 
-    private operands(this: mut<Activations>, headers: mut<Headers>, group: mut<Demand>, source: Source, reports: mut<Reports>): boolean {
-        const first = this.inputs.end();
-        this.inputs.collect(headers, group, source.declaration, source.rows());
-        return this.lowered(headers, first, source, reports);
-    }
-
-    // What the requests from this one on need.
-    private lowered(this: mut<Activations>, headers: mut<Headers>, first: uint32, source: Source, reports: mut<Reports>): boolean {
-        for (let i = first; this.applied && i < this.inputs.end(); i += 1) {
-            this.inputs.at(i).lower(headers, this.search.demand, source.rows(), this.search.constants, reports);
+    // What the requests of this source need.
+    private operands(this: mut<Activations>, headers: mut<Headers>, source: Source, reports: mut<Reports>): boolean {
+        while (this.next < this.inputs.end()) {
+            const origin = this.inputs.at(this.next).origin;
+            if (!origin.owner.same(source.declaration)) break;
+            this.next += 1;
+            origin.lower(headers, this.search.demand, source.rows(), this.search.constants, reports);
             if (reports.stopped()) return false;
         }
         return true;
     }
 
     // An initializer or a question. False if the work is refused, here and in the other operations.
-    fragment(this: mut<Activations>, headers: mut<Headers>, group: mut<Demand>, source: Source, reports: mut<Reports>): boolean {
-        if (!this.operands(headers, group, source, reports)) return false;
-        if (this.applied) source.translate(headers, this.search.demand, this.search.constants, reports);
+    fragment(this: mut<Activations>, headers: mut<Headers>, source: Source, reports: mut<Reports>): boolean {
+        if (!this.operands(headers, source, reports)) return false;
+        source.translate(headers, this.search.demand, this.search.constants, reports);
         return !reports.stopped();
     }
 
-    definition(this: mut<Activations>, headers: mut<Headers>, group: mut<Demand>, source: Source, reports: mut<Reports>): boolean {
-        if (!this.operands(headers, group, source, reports)) return false;
-        return !this.applied || this.search.demand.reserveDefinition(headers, source.declaration, reports) !== null;
+    definition(this: mut<Activations>, headers: mut<Headers>, source: Source, reports: mut<Reports>): boolean {
+        return this.operands(headers, source, reports) && this.search.demand.reserveDefinition(headers, source.declaration, reports) !== null;
     }
 
     // Numbers the requests of one application, with those that they need.
@@ -125,7 +124,7 @@ export class Activations {
             // What is wrong in this one is found again by the group.
             if (inner !== null) applying.ask(inner);
         }
-        return applying.reserve(headers, group, this.inputs, templates.sources.at(application.key.declaration).rows(), reports);
+        return applying.reserve(headers, group, this.applied, templates.sources.at(application.key.declaration).rows(), reports);
     }
 
     private apply(this: mut<Activations>, headers: mut<Headers>, group: mut<Demand>, templates: Templates, position: uint32,
@@ -143,20 +142,12 @@ export class Activations {
     private text(this: mut<Activations>, headers: mut<Headers>, group: mut<Demand>, templates: Templates, waiting: Waiting,
         reports: mut<Reports>): boolean {
         const applied = waiting.application;
-        if (applied === null) {
-            const first = this.inputs.end();
-            const source: borrow<Source> = templates.sources.at(waiting.owner);
-            this.inputs.computed(headers, group, waiting.owner, source.rows(), placeOf(source.rows(), waiting.place));
-            if (!this.lowered(headers, first, source, reports)) return false;
-        } else {
-            const context = bind(headers, applied.key, applied.site, reports);
-            if (context === null) return false;
-            let applying = new Applying(applied, context);
-            applying.add(waiting.place);
-            if (!this.reserve(headers, group, templates, applying, reports)) return false;
-        }
-        this.inputs.markText(group, waiting.place, waiting.key());
-        return true;
+        if (applied === null) return this.operands(headers, templates.sources.at(waiting.owner), reports);
+        const context = bind(headers, applied.key, applied.site, reports);
+        if (context === null) return false;
+        let applying = new Applying(applied, context);
+        applying.add(waiting.place);
+        return this.reserve(headers, group, templates, applying, reports);
     }
 
     // The texts of a round, in this order.
@@ -169,11 +160,17 @@ export class Activations {
     }
 
     expand(this: mut<Activations>, headers: mut<Headers>, group: mut<Demand>, templates: mut<Templates>, reports: mut<Reports>): boolean {
-        while (this.applied) {
+        while (true) {
             const position = this.search.next(headers, templates, reports);
             if (position === null) break;
             this.apply(headers, group, templates, position, reports);
         }
+        return !reports.stopped();
+    }
+
+    // Also what only a claim of a thread asks for. The program has these methods too.
+    expandAll(this: mut<Activations>, headers: mut<Headers>, group: mut<Demand>, templates: mut<Templates>, reports: mut<Reports>): boolean {
+        while (this.expand(headers, group, templates, reports)) if (!this.search.answer(headers, reports)) break;
         return !reports.stopped();
     }
 }

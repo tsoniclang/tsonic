@@ -28,7 +28,7 @@ import type { Initializers } from "./initializers.js";
 import type { Intact } from "./intact.js";
 import { decides, Needs, outlook, running } from "./needs.js";
 import type { Evaluations } from "./outcomes.js";
-import { Asked, Reached, requestsIn } from "./private.js";
+import { Asked, OnlyCalls, Reached, requestsIn } from "./private.js";
 import { ask, check, generic, request, written } from "./translation.js";
 import type { Waiting } from "./waiting.js";
 import { headersOf, unread, Walk } from "./walk.js";
@@ -285,31 +285,31 @@ export class Order {
     }
 
     // What this request has reached since it began.
-    private reached(bindings: Bindings, tasks: mut<HeaderTasks>, marks: Marks): Reached {
+    private reached(bindings: Bindings, tasks: mut<HeaderTasks>, marks: Marks, waiting: owned<List<Waiting>>): Reached {
         let constants = new IdList<Declaration>();
         for (let i = marks.found.constants; i < this.constants.count(); i += 1) constants.append(this.constants.at(i));
         let helpers = new IdList<Declaration>();
         for (let i = marks.found.helpers; i < this.helpers.count(); i += 1) helpers.append(this.helpers.at(i));
         const headers = tasks.view();
         const applied = requestsIn(bindings, headers, helpers);
-        return new Reached(move(constants), move(helpers), applied, false);
+        return new Reached(move(constants), move(helpers), applied, move(waiting), new OnlyCalls());
     }
 
     // What the texts of one round of `code` can run. Null after a finding.
-    texts(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, waiting: owned<List<Waiting>>, reports: mut<Reports>): Reached | null {
+    texts(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, waiting: List<Waiting>, reports: mut<Reports>): Reached | null {
         this.begin();
         const marks = this.marks();
+        let rows = createList<Waiting>();
         for (let i: uint32 = 0; i < rowCount(waiting); i += 1) {
             const row = rowAt(waiting, i);
+            appendRow(rows, row);
             let steps = createList<Step>();
             let headers = tasks.view();
             let code = new Walk(bindings, headers, this.inputs);
             if (!code.text(this.bodies.source(row.owner).rows(), row, steps, reports)) return null;
             while (rowCount(steps) !== 0) if (!this.run(bindings, tasks, popRow(steps), reports)) return null;
         }
-        let reached = this.reached(bindings, tasks, marks);
-        reached.waiting = move(waiting);
-        return move(reached);
+        return this.reached(bindings, tasks, marks, move(rows));
     }
 
     private begin(this: mut<Order>): void {
@@ -340,7 +340,7 @@ export class Order {
             reports.report(Finding.plain(issueKIND03, syntax.span(step.site), binder === null ? null : syntax.span(binder)));
             return false;
         }
-        const reached = this.reached(bindings, tasks, entry.marks);
+        const reached = this.reached(bindings, tasks, entry.marks, createList<Waiting>());
         const nothing: Asked | null = null;
         let early = new Early(bindings, reached, nothing, id);
         let headers = tasks.view();
@@ -404,7 +404,7 @@ export class Order {
         }
         if (rowCount(this.questions) === entry.marks.sources) return this.wording(bindings, tasks, step, reports);
         const asked = popRow(this.questions);
-        const reached = this.reached(bindings, tasks, entry.marks);
+        const reached = this.reached(bindings, tasks, entry.marks, createList<Waiting>());
         let early = new Early(bindings, reached, asked, null);
         // The ordinary request has the same findings again.
         const quiet: TrialFindings | null = step.needed ? null : reports.beginTrial();

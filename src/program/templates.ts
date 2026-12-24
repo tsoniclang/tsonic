@@ -34,7 +34,7 @@ class ProofWork {
     ranges: Arena<Range>;
 
     constructor() {
-        this.operands = new Requests(0, true);
+        this.operands = new Requests(0);
         this.pending = new Pending();
         this.roots = new IdList<InstanceKey>();
         this.ranges = new Arena<Range>();
@@ -143,9 +143,12 @@ export class Proof {
             const conversions = rowCount(group.conversions);
             const bodies = input === null
                 ? sources.translate(headers, group, id, this.shared.constants, reports)
-                : work.operands.at(input).lower(headers, group, sources.at(id).rows(), this.shared.constants, reports);
+                : work.operands.at(input).origin.lower(headers, group, sources.at(id).rows(), this.shared.constants, reports);
             if (reports.stopped()) return false;
-            if (bodies !== null && open && input === null) work.operands.collect(headers, group, id, sources.at(id).rows());
+            if (bodies !== null && open && input === null) {
+                work.operands.collect(headers, group, id, sources.at(id).rows());
+                work.operands.made(headers, group, id, sources.at(id).rows());
+            }
             const varied = open && bodies !== null && varies(headers.types(), bodies, this.shared.constants, first);
             work.pending.add(closures, move(bodies));
             if (varied) work.pending.varied.replace(i, 1);

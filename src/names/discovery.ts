@@ -1,7 +1,7 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { OrderedPositions } from "../base/order.js";
-import { Uint32Vector } from "../base/uint32-vector.js";
+import { Uint32Vector, zeros } from "../base/uint32-vector.js";
 import { issueLINK01, issueLINK07, issueLINK09 } from "../diagnostics/codes.js";
 import { Counter } from "../diagnostics/counter.js";
 import { budgetWork, chargeResolution } from "../diagnostics/dimensions.js";
@@ -219,8 +219,15 @@ export class Discovery {
             const file = new Id<SyntaxFile>(ranks.at(this.visits.at(target.position) - 1));
             closure.ambients.add(new AmbientModule(row.owner, row.specifier, row.place, file, catalog.restricted(target)));
         }
+        // The numbers of a program follow from the order of its roots, so the order in which the caller names them does not count.
+        let chosen = zeros(count);
         for (let index: uint32 = 0; index < this.roots.count(); index += 1) {
-            closure.roots.append(ranks.at(this.visits.at(this.roots.at(index).position) - 1));
+            const position = ranks.at(this.visits.at(this.roots.at(index).position) - 1);
+            const times = chosen.at(position) + 1;
+            chosen.replace(position, times);
+        }
+        for (let position: uint32 = 0; position < count; position += 1) {
+            for (let time: uint32 = 0; time < chosen.at(position); time += 1) closure.roots.append(position);
         }
         let files = ordered(this.files, order);
         const parts = mentionedParts(files);

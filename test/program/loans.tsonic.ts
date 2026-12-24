@@ -40,6 +40,8 @@ export function resultNode(program: Program, flow: LoanFlow, body: uint32): uint
 }
 export function outsideNode(flow: LoanFlow): uint32 { return flow.nodes.outside; }
 export function nodeCount(flow: LoanFlow): uint32 { return flow.nodes.count(); }
+// The arrows of `ast` parameters that the program still has.
+export function quotationCount(program: Program): uint32 { return program.types.quoted.rows.count(); }
 export function typeCount(program: Program): uint32 { return program.types.count(); }
 // Null for a type that no value of a closed program has.
 export function typeText(program: Program, type: uint32): string | null {

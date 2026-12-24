@@ -1,12 +1,11 @@
 import type { IdList } from "../base/id-list.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
 import type { Activations } from "./activations.js";
-import { Applied, type Operand } from "./requests.js";
+import { Applied, type AppliedOperand } from "./requests.js";
 import type { Body } from "../core/body.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import { generic, type Source, symbolic, written } from "./translation.js";
-import type { Made } from "./made.js";
-import { type Waiting, waitingIn } from "./waiting.js";
+import { type Progress, type Waiting, waitingIn } from "./waiting.js";
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import type { Constant } from "../core/constant.js";
@@ -102,17 +101,26 @@ export class Bodies {
         this.bonds = new Bonds();
     }
 
-    expand(this: mut<Bodies>, headers: mut<Headers>, group: mut<Demand>, search: mut<Activations>, waiting: List<Waiting>,
+    // The texts of a round, in this order. False if the work is refused, here and in the next two.
+    texts(this: mut<Bodies>, headers: mut<Headers>, group: mut<Demand>, search: mut<Activations>, waiting: List<Waiting>,
         reports: mut<Reports>): boolean {
-        return search.texts(headers, group, this.templates, waiting, reports) && search.expand(headers, group, this.templates, reports);
+        return search.texts(headers, group, this.templates, waiting, reports);
+    }
+
+    expand(this: mut<Bodies>, headers: mut<Headers>, group: mut<Demand>, search: mut<Activations>, reports: mut<Reports>): boolean {
+        return search.expand(headers, group, this.templates, reports);
+    }
+
+    expandAll(this: mut<Bodies>, headers: mut<Headers>, group: mut<Demand>, search: mut<Activations>, reports: mut<Reports>): boolean {
+        return search.expandAll(headers, group, this.templates, reports);
     }
 
     // The places of `code` without a function. The findings of this search come again from the program.
-    waiting(this: mut<Bodies>, bindings: Bindings, headers: mut<Headers>, made: Made, reports: mut<Reports>): List<Waiting> {
+    waiting(this: mut<Bodies>, bindings: Bindings, headers: mut<Headers>, progress: mut<Progress>, reports: mut<Reports>): List<Waiting> {
         this.templates.retain(true);
         reports.beginSearch();
         const quiet = reports.beginTrial();
-        const found = waitingIn(bindings, headers, this.templates, made, reports);
+        const found = waitingIn(bindings, headers, this.templates, progress, reports);
         reports.discardTrial(quiet);
         reports.endSearch();
         this.templates.retain(false);
@@ -122,10 +130,10 @@ export class Bodies {
     // A function that `code` made. It is checked, and what it calls can have requests.
     add(this: mut<Bodies>, id: DeclarationId): void { this.templates.sources.mark(id); }
 
-    appliedOperand(this: mut<Bodies>, headers: mut<Headers>, group: mut<Demand>, input: Operand,
+    appliedOperand(this: mut<Bodies>, headers: mut<Headers>, group: mut<Demand>, input: AppliedOperand,
         rows: mut<ProgramRows>, reports: mut<Reports>): boolean {
         const first = group.arrows.count();
-        const proof = this.templates.at(input.owner);
+        const proof = this.templates.at(input.application.key.declaration);
         let closed = new Expansion(proof.operand(input.site), proof.shared, group.requested(input.root.position));
         const key = group.key(input.root.position);
         const body = closed.build(headers, key, group, rows.constants, reports);

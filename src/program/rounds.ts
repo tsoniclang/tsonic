@@ -19,7 +19,7 @@ import type { Constants } from "./constants.js";
 import { type Made, MadeFunction } from "./made.js";
 import { Order } from "./prerequisites.js";
 import { formOf } from "./requests.js";
-import type { Waiting } from "./waiting.js";
+import { Progress, type Waiting } from "./waiting.js";
 
 // What a text means at its place: the types of its names, those of the list first, and the type of the function.
 class Closed {
@@ -51,20 +51,21 @@ export class Rounds {
 
     // False after a finding. The round is completed first, so that its other texts have theirs too.
     run(this: mut<Rounds>, reports: mut<Reports>): boolean {
+        let progress = new Progress();
         for (let round: uint32 = 0; ; round += 1) {
             let headers = this.tasks.view();
-            const waiting = this.bodies.waiting(this.bindings, headers, this.made, reports);
+            const waiting = this.bodies.waiting(this.bindings, headers, progress, reports);
             if (reports.stopped()) return false;
             if (rowCount(waiting) === 0) return true;
             if (!reports.checkDepth(chargeSpecialization, round, this.bindings.syntax().span(rowAt(waiting, 0).place))) return false;
-            if (!this.round(move(waiting), reports) || reports.hasErrors()) return false;
+            if (!this.round(waiting, reports) || reports.hasErrors()) return false;
         }
     }
 
     // False if the work is refused, or if nothing of the round can run.
-    private round(this: mut<Rounds>, waiting: owned<List<Waiting>>, reports: mut<Reports>): boolean {
+    private round(this: mut<Rounds>, waiting: List<Waiting>, reports: mut<Reports>): boolean {
         let order = new Order(this.constants.evaluations, this.bodies, this.constants.requests);
-        const reached = order.texts(this.bindings, this.tasks, move(waiting), reports);
+        const reached = order.texts(this.bindings, this.tasks, waiting, reports);
         if (reached === null) return false;
         let headers = this.tasks.view();
         const texts = this.constants.texts(this.bindings, headers, this.bodies, reached, reports);
@@ -72,7 +73,7 @@ export class Rounds {
         let added = new IdList<Declaration>();
         for (let i: uint32 = 0; i < rowCount(texts); i += 1) {
             const text = rowAt(texts, i);
-            const id = text === null ? null : this.add(rowAt(reached.waiting, i), text, reports);
+            const id = text === null ? null : this.add(rowAt(waiting, i), text, reports);
             if (reports.stopped()) return false;
             if (id !== null) added.append(id);
         }

@@ -103,32 +103,17 @@ function arrowPosition(rows: TypedRows, arrow: uint32): uint32 {
     return position;
 }
 
+// A request that a body asks for with its own types: a constant, a question, or a function that is not generic.
 export class Origin implements ImplicitlyCopyable {
     readonly owner: DeclarationId;
-    readonly body: uint32;
-
-    constructor(owner: DeclarationId, body: uint32) {
-        this.owner = owner;
-        this.body = body;
-    }
-}
-
-export class Operand implements ImplicitlyCopyable {
-    readonly owner: DeclarationId;
-    readonly site: NodeId;
-    readonly row: ExpressionId;
-    readonly root: InstanceId;
-    readonly application: Applied | null;
     // Which body of the function wrote it. The function is the first.
     readonly body: uint32;
+    readonly row: ExpressionId;
 
-    constructor(origin: Origin, site: NodeId, row: ExpressionId, root: InstanceId, application: Applied | null) {
-        this.application = application;
-        this.owner = origin.owner;
-        this.body = origin.body;
-        this.site = site;
+    constructor(owner: DeclarationId, body: uint32, row: ExpressionId) {
+        this.owner = owner;
+        this.body = body;
         this.row = row;
-        this.root = root;
     }
 
     lower(headers: mut<Headers>, demand: mut<Demand>, outer: TypedRows, constants: mut<Arena<Constant>>,
@@ -150,23 +135,86 @@ export class Operand implements ImplicitlyCopyable {
     }
 }
 
-// The numbers of the requests of one group. A request that needs another one waits for it, so their order decides only which
+// A request of a body, with its private root.
+export class Operand implements ImplicitlyCopyable {
+    readonly site: NodeId;
+    readonly root: InstanceId;
+    readonly origin: Origin;
+
+    constructor(site: NodeId, root: InstanceId, origin: Origin) {
+        this.site = site;
+        this.root = root;
+        this.origin = origin;
+    }
+}
+
+// A request of an application. The template of the function has the operand at this node.
+export class AppliedOperand implements ImplicitlyCopyable {
+    readonly site: NodeId;
+    readonly root: InstanceId;
+    readonly application: Applied;
+
+    constructor(site: NodeId, root: InstanceId, application: Applied) {
+        this.site = site;
+        this.root = root;
+        this.application = application;
+    }
+}
+
+// The requests of the applications of generic functions, numbered after those of the bodies.
+export class AppliedRequests {
+    private operands: List<AppliedOperand>;
+    private readonly first: uint32;
+
+    constructor(first: uint32) {
+        this.first = first;
+        this.operands = createList<AppliedOperand>();
+    }
+
+    end(): uint32 { return this.first + rowCount(this.operands); }
+    at(position: uint32): AppliedOperand { return rowAt(this.operands, position - this.first); }
+
+    add(this: mut<AppliedRequests>, group: mut<Demand>, owner: Applied, node: NodeId, type: TypeId): void {
+        if (group.answers.has(node, owner.key)) return;
+        const root = group.reserveFragment(owner.key, type, owner.site);
+        group.answers.reserve(node, this.end(), root, owner.key);
+        appendRow(this.operands, new AppliedOperand(node, root, owner));
+    }
+}
+
+// The requests that give a text of `code`, in the order of the round.
+export class Texts {
+    private positions: List<uint32>;
+    private numbers: PairIndex;
+
+    constructor() {
+        this.positions = createList<uint32>();
+        this.numbers = new PairIndex();
+    }
+
+    // The request at this place, in this application, gives the next text. The requests that it needs can stand before and behind it.
+    mark(this: mut<Texts>, group: Demand, place: NodeId, key: InstanceKey | null): void {
+        const answer = group.answers.at(place, key);
+        if (!is<Id<ModuleConstantKey>>(answer)) throw new Error("A text has its value already");
+        const position = answer.position;
+        this.numbers.insert(position, 0, rowCount(this.positions));
+        appendRow(this.positions, position);
+    }
+
+    count(): uint32 { return rowCount(this.positions); }
+    at(number: uint32): uint32 { return rowAt(this.positions, number); }
+    has(position: uint32): boolean { return this.numbers.lookup(position, 0) !== null; }
+}
+
+// The numbers of the requests that the bodies of one group have. A request that needs another one waits for it, so their order decides only which
 // finding comes first.
 export class Requests {
     private operands: List<Operand>;
     private callers: PairIndex;
-    // The requests that give a text of `code`, in the order of the round.
-    private texts: List<uint32>;
-    private numbers: PairIndex;
     private readonly first: uint32;
-    // Each `code` counts as a request. Otherwise only a round asks for its text.
-    private readonly making: boolean;
 
-    constructor(first: uint32, making: boolean) {
+    constructor(first: uint32) {
         this.first = first;
-        this.making = making;
-        this.texts = createList<uint32>();
-        this.numbers = new PairIndex();
         this.operands = createList<Operand>();
         this.callers = new PairIndex();
     }
@@ -187,31 +235,13 @@ export class Requests {
         return position === null ? null : new Id<Node>(position);
     }
 
-    applied(this: mut<Requests>, group: mut<Demand>, owner: Applied, node: NodeId, id: ExpressionId, type: TypeId): void {
-        if (group.answers.has(node, owner.key)) return;
-        const root = group.reserveFragment(owner.key, type, owner.site);
-        group.answers.reserve(node, this.end(), root, owner.key);
-        appendRow(this.operands, new Operand(new Origin(owner.key.declaration, 0), node, id, root, owner));
-    }
-
-    // The request at this place, in this application, gives the next text. The requests that it needs can stand before and behind it.
-    markText(this: mut<Requests>, group: Demand, place: NodeId, key: InstanceKey | null): void {
-        const answer = group.answers.at(place, key);
-        if (!is<Id<ModuleConstantKey>>(answer)) throw new Error("A text has its value already");
-        const position = answer.position;
-        this.numbers.insert(position, 0, rowCount(this.texts));
-        appendRow(this.texts, position);
-    }
-
-    text(number: uint32): uint32 { return rowAt(this.texts, number); }
-    isText(position: uint32): boolean { return this.numbers.lookup(position, 0) !== null; }
-
-    private add(this: mut<Requests>, headers: Headers, group: mut<Demand>, origin: Origin, rows: TypedRows, id: ExpressionId): void {
+    private add(this: mut<Requests>, headers: Headers, group: mut<Demand>, origin: Origin, rows: TypedRows): void {
+        const id = origin.row;
         const node = rows.expressions.at(id).node;
         if (headers.learned(node) !== null || group.answers.has(node, null)) return;
         const root = group.fragment(origin.owner, resultOf(rows, id));
         group.answers.reserve(node, this.end(), root, null);
-        appendRow(this.operands, new Operand(origin, node, id, root, null));
+        appendRow(this.operands, new Operand(node, root, origin));
     }
 
     // The text of a `code` in a function that is not generic, after the requests that it needs.
@@ -224,36 +254,48 @@ export class Requests {
             const row = rows.expressions.at(id);
             const operation = row.meaning;
             this.called(rows, row);
-            if (is<ArrowValue>(operation)) this.arrow(headers, group, new Origin(owner, place.body + arrowPosition(rows, operation.body)), outer);
+            if (is<ArrowValue>(operation)) this.arrow(headers, group, owner, place.body + arrowPosition(rows, operation.body), outer);
             if (is<Required>(operation) && (!operation.made || i === place.row.position)) {
-                this.add(headers, group, new Origin(owner, place.body), rows, id);
+                this.add(headers, group, new Origin(owner, place.body, id), rows);
             }
         }
     }
 
     // The arrow with this body and those inside of it.
-    private arrow(this: mut<Requests>, headers: Headers, group: mut<Demand>, first: Origin, outer: TypedRows): void {
-        const count = bodyCount(bodyAt(outer, first.body));
-        for (let i: uint32 = 0; i < count; i += 1) {
-            this.own(headers, group, new Origin(first.owner, first.body + i), bodyAt(outer, first.body + i));
+    private arrow(this: mut<Requests>, headers: Headers, group: mut<Demand>, owner: DeclarationId, first: uint32, outer: TypedRows): void {
+        const count = bodyCount(bodyAt(outer, first));
+        for (let i = first; i < first + count; i += 1) this.own(headers, group, owner, i, bodyAt(outer, i));
+    }
+
+    // The texts of all `code` in a function and its arrows. The proof of a generic function has them too, and otherwise a round
+    // asks for the ones that it computes.
+    made(this: mut<Requests>, headers: Headers, group: mut<Demand>, owner: DeclarationId, outer: TypedRows): void {
+        const count: uint32 = outer.hasRequests ? bodyCount(outer) : 0;
+        for (let body: uint32 = 0; body < count; body += 1) {
+            const rows: borrow<TypedRows> = bodyAt(outer, body);
+            for (let i: uint32 = 0; i < rows.expressions.count(); i += 1) {
+                const id = rows.expressionAt(i);
+                const operation = rows.expressions.at(id).meaning;
+                if (is<Required>(operation) && operation.made) this.add(headers, group, new Origin(owner, body, id), rows);
+            }
         }
     }
 
     // The requests of the function, then those of its arrows. A request with an answer has been checked and run.
     collect(this: mut<Requests>, headers: Headers, group: mut<Demand>, owner: DeclarationId, rows: TypedRows): void {
-        this.own(headers, group, new Origin(owner, 0), rows);
+        this.own(headers, group, owner, 0, rows);
         const count: uint32 = rowCount(rows.arrows) === 0 ? 1 : bodyCount(rows);
-        for (let i: uint32 = 1; i < count; i += 1) this.own(headers, group, new Origin(owner, i), bodyAt(rows, i));
+        for (let i: uint32 = 1; i < count; i += 1) this.own(headers, group, owner, i, bodyAt(rows, i));
     }
 
-    private own(this: mut<Requests>, headers: Headers, group: mut<Demand>, origin: Origin, rows: TypedRows): void {
+    private own(this: mut<Requests>, headers: Headers, group: mut<Demand>, owner: DeclarationId, body: uint32, rows: TypedRows): void {
         if (!rows.hasRequests) return;
         for (let i: uint32 = 0; i < rows.expressions.count(); i += 1) {
             const id = rows.expressionAt(i);
             const row = rows.expressions.at(id);
             const operation = row.meaning;
             this.called(rows, row);
-            if (is<Required>(operation) && (!operation.made || this.making)) this.add(headers, group, origin, rows, id);
+            if (is<Required>(operation) && !operation.made) this.add(headers, group, new Origin(owner, body, id), rows);
         }
     }
 

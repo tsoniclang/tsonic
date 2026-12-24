@@ -1,6 +1,6 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { Call, EvaluationTarget, type OpenTarget } from "../core/call.js";
+import { Call, EvaluationTarget, openTarget } from "../core/call.js";
 import { ClosureKey, type InstanceKey } from "../core/key.js";
 import type { OperationRow } from "../core/operation.js";
 import type { Body } from "../core/body.js";
@@ -37,8 +37,8 @@ export function formOf(bindings: Bindings, node: NodeId): BodyForm {
 export function settled(body: Body, early: boolean): void {
     for (let i: uint32 = 0; i < body.rows.operations.count(); i += 1) {
         const row = body.rows.operations.at(new Id<OperationRow>(i)).operation;
-        if (!is<Call>(row) || !is<OpenTarget>(row.target)) continue;
-        const target = row.target;
+        const target = is<Call>(row) ? openTarget(row.target) : null;
+        if (target === null) continue;
         if (!early || !is<EvaluationTarget>(target) || !target.made) throw new Error("Open target in a closed body");
     }
 }

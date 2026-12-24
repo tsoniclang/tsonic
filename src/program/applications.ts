@@ -15,8 +15,7 @@ import { noArguments, ParameterList, type TypeId, type TypeList, type TypeRange,
 import type { Selected } from "../typing/targets.js";
 import { slotOf, supplier } from "./deliveries.js";
 import { Id } from "../base/id.js";
-import { PairIndex } from "../base/pair-index.js";
-import { type Quotation, Quotations, Quotes, type TypeMap } from "../types/quotations.js";
+import { ClosedTypes, type Quotation, type Quotes } from "../types/quotations.js";
 import type { NodeId } from "../syntax/node.js";
 
 // `quotes` is the first arrow that the call gives to an `ast` parameter.
@@ -62,23 +61,8 @@ export function signature(bindings: Bindings, headers: mut<Headers>, key: Instan
     return resultContract(headers, selected, selected.receiver === null ? key.owner : null, site, reports);
 }
 
-class ClosedTypes implements TypeMap {
-    private rows: PairIndex;
-
-    constructor() { this.rows = new PairIndex(); }
-
-    has(id: TypeId): boolean { return this.rows.lookup(id.position, 0) !== null; }
-    add(this: mut<ClosedTypes>, id: TypeId, type: TypeId): void { this.rows.insert(id.position, 0, type.position); }
-
-    type(id: TypeId): TypeId {
-        const type = this.rows.lookup(id.position, 0);
-        if (type === null) throw new Error("Missing type of an arrow");
-        return new Id<TypeRow>(type);
-    }
-}
-
-// The arrows of a call with the types of the instance. Null if the work is refused.
-function closedArrows(headers: mut<Headers>, context: Specialization, quotes: Quotes, site: Span, reports: mut<Reports>): Quotations | null {
+// The types in the arrows of a call, as they are in the instance. Null if the work is refused.
+function closedTypes(headers: mut<Headers>, context: Specialization, quotes: Quotes, site: Span, reports: mut<Reports>): ClosedTypes | null {
     let types = new IdList<TypeRow>();
     for (let i: uint32 = 0; i < quotes.count; i += 1) {
         headers.types().quoted.rows.collect(new Id<Quotation>(quotes.first.position + i), types);
@@ -90,11 +74,7 @@ function closedArrows(headers: mut<Headers>, context: Specialization, quotes: Qu
         if (type === null) return null;
         map.add(types.at(i), type);
     }
-    let rows = new Quotations();
-    for (let i: uint32 = 0; i < quotes.count; i += 1) {
-        rows.close(headers.types().quoted.rows, new Id<Quotation>(quotes.first.position + i), map);
-    }
-    return move(rows);
+    return move(map);
 }
 
 // The same call in an instance of the function around it.
@@ -116,10 +96,10 @@ export function project(headers: mut<Headers>, context: Specialization, key: Ins
     const actuals = application.actuals();
     if (place !== null && headers.types().quoted.find(place, owner, actuals) === null) {
         const quotes = headers.types().quoted.at(place, receiver, key.actuals);
-        const rows = closedArrows(headers, context, quotes, site, reports);
-        if (rows === null) return null;
+        const map = closedTypes(headers, context, quotes, site, reports);
+        if (map === null) return null;
         let types = headers.editTypes();
-        types.quoted.keep(owner, actuals, rows, new Quotes(place, new Id<Quotation>(0), quotes.count));
+        types.quoted.close(owner, actuals, quotes, map);
     }
     return new InstanceKey(key.declaration, owner, actuals, place);
 }

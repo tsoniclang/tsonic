@@ -74,6 +74,17 @@ test("the design names every file of the build, the launcher and the comparisons
     assert.deepEqual(list.toSorted(), files.toSorted());
 });
 
+test("every code of the compiler has a number of its own, a row in the handbook and a sentence in the command", () => {
+    const issues = [...readFileSync("src/diagnostics/codes.ts", "utf8").matchAll(/^export const issue([A-Z]+\d+) = new [\w<>]+\("([A-Z]+\d+)", (\d+)\);$/gm)];
+    assert.ok(issues.length > 100);
+    assert.equal(issues.length, readFileSync("src/diagnostics/codes.ts", "utf8").split("export const issue").length - 1);
+    for (const [, name, code] of issues) assert.equal(name, code);
+    const twice = values => values.filter((value, position) => values.indexOf(value) !== position);
+    assert.deepEqual([twice(issues.map(([, , code]) => code)), twice(issues.map(([, , , number]) => number))], [[], []]);
+    const rows = new Set([...readFileSync("docs/handbook/errors.md", "utf8").matchAll(/^\| `([A-Z]+\d+)` \| /gm)].map(row => row[1]));
+    assert.deepEqual(issues.map(([, , code]) => code).filter(code => !rows.has(code)), []);
+});
+
 test("the command has a sentence for every code in the handbook, and no other", () => {
     const codes = [...readFileSync("docs/handbook/errors.md", "utf8").matchAll(/^\| `([A-Z]+\d+)` \| /gm)].map(row => row[1]);
     const sentences = [...readFileSync("command/output/messages.ts", "utf8").matchAll(/^    "([A-Z]+\d+)", "[^"]/gm)].map(row => row[1]);
