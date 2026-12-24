@@ -36,8 +36,9 @@ All of them are core and no interface: a backend in this repository family impor
         body(number: uint32): boolean;                   // the number in `BodyList`
         release(type: TypeId): boolean;
         value(type: TypeId): boolean;                    // calling a function value of the type
-        requirement(type: TypeId, position: uint32): boolean;    // calling the function at this position of an interface
+        requirement(id: Id<Requirement>): boolean;       // calling a function of an interface, by its row in `InterfaceLayout.requirements`
     }
+    export function requirementAt(program: Program, type: TypeId, position: uint32): Id<Requirement>;
 
 `body` says whether running the body can come to the thing, directly or through what it calls and releases. `release` says the same for the release of a value of the type.
 

@@ -43,7 +43,7 @@ function reaching(program, reached) {
     return {
         bodies: [...bodiesOf(program)].filter(([, body]) => api.bodyReaches(reached, body)).map(([name]) => name).sort(),
         value: name => api.valueReaches(reached, at(typesOf(program), name)),
-        requirement: (name, slot) => api.requirementReaches(reached, at(typesOf(program), name), slot),
+        requirement: (name, slot) => api.requirementReaches(program, reached, at(typesOf(program), name), slot),
         release: name => api.releaseReaches(reached, at(typesOf(program), name)),
     };
 }
@@ -320,6 +320,23 @@ export function main(): void { const shape: Shape = new Box(); shape.size(); }
     assert.deepEqual(range(api.requirementCount(program, row)).map(slot => api.requirement(program, row, slot)), [null, null]);
 });
 
+test("the graph has one node for each requirement, however many types there are", () => {
+    const names = range(128).map(i => "f" + i), others = range(20).map(i => `class C${i} { constructor() { } }`);
+    const program = compile(`
+interface Large { ${names.map(name => `${name}(this: this): int32;`).join(" ")} }
+interface Small { g(this: this): int32; }
+class Box implements Large, Small { constructor() { } g(this: Box): int32 { return 1; } ${names.map(name => `${name}(this: Box): int32 { return 1; }`).join(" ")} }
+${others.join("\n")}
+export function main(): void {
+    const large: Large = new Box(); large.f127(); const small: Small = new Box(); small.g();
+    ${range(20).map(i => `const c${i} = new C${i}();`).join(" ")}
+}
+`);
+    const requirements = range(api.interfaceCount(program)).reduce((sum, row) => sum + api.requirementCount(program, row), 0);
+    assert.equal(requirements, 129);
+    assert.equal(api.nodeCount(program), api.bodyCount(program) + 2 * api.typeCount(program) + api.rowCounts(program) + requirements);
+});
+
 // Every answer that differs from the second calculation. Each client has its own program of the same case.
 function differences(program, other) {
     const found = [], started = api.startsTask(api.callers(program)), frames = api.frames(program), callees = [];
@@ -345,7 +362,7 @@ function differences(program, other) {
     for (const type of range(api.typeCount(program))) {
         if (api.valueReaches(started, type) !== slow.slowValue(other, type)) found.push(`a function ${api.typeText(program, type)}`);
         for (const slot of range(api.requirementsOf(program, type))) {
-            if (api.requirementReaches(started, type, slot) !== slow.slowRequirement(other, type, slot)) found.push(`${api.typeText(program, type)} at ${slot}`);
+            if (api.requirementReaches(program, started, type, slot) !== slow.slowRequirement(other, type, slot)) found.push(`${api.typeText(program, type)} at ${slot}`);
         }
         if (api.releaseReaches(started, type) !== slow.slowRelease(other, type)) found.push(`release of ${api.typeText(program, type)}`);
     }

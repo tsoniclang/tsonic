@@ -35,7 +35,7 @@ For all other libraries, the [second condition](../HLD.md#second-condition-the-t
 
 | Name | Contents |
 | --- | --- |
-| `Math` | the functions for `float64`, with a fixed number of inputs. `sqrt`, `floor`, `abs` and the like are exact. `sin`, `exp` and the like can differ in the last digit between platforms. |
+| `Math` | the functions for `float64`. `min`, `max` and `hypot` take any number of values. `sqrt`, `floor`, `abs` and the like are exact. `sin`, `exp` and the like can differ in the last digit between platforms. |
 | `Date` | a moment that does not change, in milliseconds: now, from parts in UTC, from ISO text with a zone, or a date alone, which means UTC. A date that does not exist gives `null`. |
 | `console` | `log`, `error` for a text |
 | `encodeURIComponent`, `decodeURIComponent` | for texts. A wrong text is an ordinary error. |

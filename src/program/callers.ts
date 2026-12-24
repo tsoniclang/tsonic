@@ -7,13 +7,13 @@ import { BuiltInTarget, Call, elementUse, SlotTarget, ValueTarget } from "../cor
 import { AggregateConstant, CallableConstant, type Constant, FilledConstant } from "../core/constant.js";
 import { Advance, Await, Yield } from "../core/control.js";
 import { type DeliveryKey, type ExternalId, ExternalKey, InstanceKey } from "../core/key.js";
-import { type ClassLayout, type Cleanup, type InterfaceLayout, partType } from "../core/layout.js";
+import { type ClassLayout, type Cleanup, type InterfaceLayout, partType, type Requirement } from "../core/layout.js";
 import type { Operation, OperationRow } from "../core/operation.js";
 import type { Taken } from "../core/place.js";
 import { Release, type ReleaseStep } from "../core/release.js";
 import type { Slot } from "../core/slot.js";
 import type { Verified } from "../core/verified.js";
-import { type borrow, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { kindAsyncSequence, kindCallable, kindTask, produces } from "../types/domains.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import type { BodyList } from "./body-list.js";
@@ -23,8 +23,8 @@ import type { Program } from "./program.js";
 import { TypeContents } from "./type-contents.js";
 
 // The numbers of the nodes: first the bodies, then for each type its release and the call of a function value, then the
-// constants, the external functions and the requirements of each interface.
-class Nodes implements ImplicitlyCopyable {
+// constants, the external functions and the requirements of the interfaces.
+export class Nodes implements ImplicitlyCopyable {
     private readonly bodies: uint32;
     private readonly types: uint32;
     private readonly constants: uint32;
@@ -39,20 +39,14 @@ class Nodes implements ImplicitlyCopyable {
         this.types = bodies.count + types * 2;
         this.constants = this.types + program.rows.constants.count();
         this.externals = this.constants + program.rows.externals.count();
-        // As many for each interface as the one with the most has.
-        let most: uint32 = 0;
-        for (let position: uint32 = 0; position < program.rows.interfaces.count(); position += 1) {
-            const count = program.rows.interfaces.at(new Id<InterfaceLayout>(position)).requirements.count;
-            if (count > most) most = count;
-        }
-        this.count = this.externals + types * most;
+        this.count = this.externals + program.rows.requirements.count();
     }
 
     release(type: TypeId): uint32 { return this.bodies + type.position; }
     value(type: TypeId): uint32 { return this.bodies + this.perType + type.position; }
     constant(id: Id<Constant>): uint32 { return this.types + id.position; }
     external(id: ExternalId): uint32 { return this.constants + id.position; }
-    requirement(type: TypeId, position: uint32): uint32 { return this.externals + this.perType * position + type.position; }
+    requirement(id: Id<Requirement>): uint32 { return this.externals + id.position; }
 }
 
 // One for each body and for the release of each type that reaches something.
@@ -71,8 +65,8 @@ export class Reached {
     release(type: TypeId): boolean { return this.marks.at(this.nodes.release(type)) !== 0; }
     // Whether one of the functions can that a value of this function type can be.
     value(type: TypeId): boolean { return this.marks.at(this.nodes.value(type)) !== 0; }
-    // The same for the functions behind this position of an interface.
-    requirement(type: TypeId, position: uint32): boolean { return this.marks.at(this.nodes.requirement(type, position)) !== 0; }
+    // The same for the functions that fulfil this requirement of an interface.
+    requirement(id: Id<Requirement>): boolean { return this.marks.at(this.nodes.requirement(id)) !== 0; }
 }
 
 // Who calls and releases what in the whole program. An edge goes from what is used to who uses it.
@@ -175,7 +169,7 @@ export class Callers {
             const delivery = program.rows.deliveries.at(new Id<DeliveryKey>(position));
             this.graph.connect(this.nodes.release(delivery.concrete), this.nodes.release(delivery.seen));
             for (let slot: uint32 = 0; slot < delivery.functions.count; slot += 1) {
-                this.graph.connect(program.rows.pool.at(delivery.functions, slot).position, this.nodes.requirement(delivery.seen, slot));
+                this.graph.connect(program.rows.pool.at(delivery.functions, slot).position, this.nodes.requirement(requirementAt(program, delivery.seen, slot)));
             }
         }
     }
@@ -193,7 +187,7 @@ export class Callers {
             if (!outside.gives(layout.type)) continue;
             this.unknown.replace(this.nodes.release(layout.type), 1);
             for (let slot: uint32 = 0; slot < layout.requirements.count; slot += 1) {
-                this.unknown.replace(this.nodes.requirement(layout.type, slot), 1);
+                this.unknown.replace(this.nodes.requirement(program.rows.pool.at(layout.requirements, slot)), 1);
             }
         }
     }
@@ -247,22 +241,24 @@ export class Callers {
         const target = call.target;
         if (is<Id<InstanceKey>>(target)) this.graph.connect(target.position, body);
         else if (is<Id<ExternalKey>>(target)) this.graph.connect(this.nodes.external(target), body);
-        else if (is<ValueTarget>(target)) this.connect(valueType(program, rows, target.callee), null, body);
-        else if (is<SlotTarget>(target)) this.connect(valueType(program, rows, rows.taken.at(rows.pool.at(call.inputs, 0))), target, body);
+        else if (is<ValueTarget>(target)) this.value(valueType(program, rows, target.callee), body);
+        else if (is<SlotTarget>(target)) {
+            const type = valueType(program, rows, rows.taken.at(rows.pool.at(call.inputs, 0)));
+            if (type !== null) this.graph.connect(this.nodes.requirement(requirementAt(program, type, target.position)), body);
+        }
         else if (is<BuiltInTarget>(target)) {
             const elements = elementUse(target);
             if (elements !== null && elements.operation.effect.elements.releases) this.graph.connect(this.nodes.release(elements.type), body);
             if (target.operation.effect.calls) {
                 const last = rows.taken.at(rows.pool.at(call.inputs, call.inputs.count - 1));
-                this.connect(valueType(program, rows, last), null, body);
+                this.value(valueType(program, rows, last), body);
             }
         }
     }
 
-    // A call of a function value, or at this position of an interface.
-    private connect(this: mut<Callers>, type: TypeId | null, slot: SlotTarget | null, body: uint32): void {
-        if (type === null) return;
-        this.graph.connect(slot === null ? this.nodes.value(type) : this.nodes.requirement(type, slot.position), body);
+    // A call of a function value.
+    private value(this: mut<Callers>, type: TypeId | null, body: uint32): void {
+        if (type !== null) this.graph.connect(this.nodes.value(type), body);
     }
 
     // A library can call the functions that it gets, and release what it is given.
@@ -279,6 +275,13 @@ export class Callers {
             }
         }
     }
+}
+
+// The row of the function at this position of an interface.
+export function requirementAt(program: Program, type: TypeId, position: uint32): Id<Requirement> {
+    const layout = program.rows.interfaceLayout(type);
+    if (layout === null) throw new Error("Missing interface layout");
+    return program.rows.pool.at(layout.requirements, position);
 }
 
 // Null for a constant that is no function.

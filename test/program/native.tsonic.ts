@@ -17,7 +17,7 @@ import type { Borrow } from "../../src/core/transfer.js";
 import type { Verified } from "../../src/core/verified.js";
 import { type borrow, is, move, type uint32 } from "../../src/platform/core.js";
 import { BodyList } from "../../src/program/body-list.js";
-import { Callers, type Reached } from "../../src/program/callers.js";
+import { Callers, Nodes, type Reached, requirementAt } from "../../src/program/callers.js";
 import { Frames, makerOf } from "../../src/program/frames.js";
 import type { Program } from "../../src/program/program.js";
 import { type Refusal, siteOf, unsupported } from "../../src/program/refusal.js";
@@ -44,6 +44,8 @@ export function refused(program: Program, body: uint32): Refusal {
 }
 
 export function callers(program: Program): Callers { return new Callers(program, new BodyList(program)); }
+export function nodeCount(program: Program): uint32 { return new Nodes(program, new BodyList(program)).count; }
+export function rowCounts(program: Program): uint32 { return program.rows.constants.count() + program.rows.externals.count(); }
 export function startsTask(callers: Callers): Reached { return callers.startsTask(); }
 export function usesText(program: Program, callers: Callers, text: string): Reached {
     let marked = zeros(program.rows.constants.count());
@@ -68,7 +70,9 @@ export function requirementsOf(program: Program, type: uint32): uint32 {
     return layout === null ? 0 : layout.requirements.count;
 }
 export function valueReaches(reached: Reached, type: uint32): boolean { return reached.value(new Id<TypeRow>(type)); }
-export function requirementReaches(reached: Reached, type: uint32, slot: uint32): boolean { return reached.requirement(new Id<TypeRow>(type), slot); }
+export function requirementReaches(program: Program, reached: Reached, type: uint32, slot: uint32): boolean {
+    return reached.requirement(requirementAt(program, new Id<TypeRow>(type), slot));
+}
 
 export function frames(program: Program): Frames { return new Frames(program, new BodyList(program)); }
 export function frameInside(frames: Frames, body: uint32, call: uint32): boolean { return frames.inside(body, new Id<OperationRow>(call)); }
