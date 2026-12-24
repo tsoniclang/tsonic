@@ -377,4 +377,4 @@ export function example(): int64 {
 - A `mut` parameter must hold a complete value when the function ends, including when it throws.
 - Two arguments of one call cannot change overlapping places.
 - The type of a `mut` argument must match exactly. An `int32` variable cannot be passed as `mut<int32 | null>`, because the function could store `null` in it.
-- A function cannot return access to its own local variables. See Returning a place.
+- A function cannot return access to its own local variables. See [Returning a place](places.md).

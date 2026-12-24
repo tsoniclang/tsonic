@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Generics](05-generics.md) · [Evaluation](07-evaluation.md) · [Iteration and async](15-iteration-and-async.md) · [Records and patterns](20-records-and-patterns.md)
 
-State: designed.
+State: built. It runs in the compiler, so a target has nothing of it.
 
 `ast` gives code as data while the compiler runs. This part says what the data is, how it is made, and where a program can have it. How `code` makes a function from a text is in part 23.
 

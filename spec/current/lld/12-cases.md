@@ -241,15 +241,16 @@ The cases compare what the language says about small programs. A second command 
 | `report.mjs` | tables | |
 | `projects.test.mjs` | the test of the parts that need no compiler, and of a small project with the frontend | the comparison itself, which takes minutes and needs 0.2.0 |
 
-### Errors on the way out *(planned)*
+### Errors on the way out
 
-The rule is in [part 0](00-core-and-program.md), section 5: the last error leaves. The shared cases show it for every backend: a body throws E, and then two releases throw A and B. Each case checks the error that arrives and the order in which the releases ran.
+The rule is in [part 0](00-core-and-program.md), section 5: the last error leaves. The shared cases show it for every backend: a body throws E, and then two releases throw A and B. Each case checks the error that arrives and the order in which the releases ran. They are in `corpus/failure`:
 
-| Way | What stands on it |
+| File | Way |
 | --- | --- |
-| ordinary | a function, a scope in it, a loop that is left |
-| deep | three calls, each with a release; a value inside of another one |
-| closing | a sequence that is closed after a step, a task that is released while it waits |
+| `failed-releases`, `order` | out of a function, a scope, a loop and several calls; one value inside of another one |
+| `release-after-a-finalizer`, `several-lost-results` | through finalizers, with a result that nobody gets |
+| `releases-in-hooks`, `releases-in-tasks`, `results-and-suspensions` | out of a cleanup method, and of a task or a sequence that is closed |
+| `released-handlers`, `open-releases` | to a handler that only a release leads to, also with an open type |
 
 ### A project
 
@@ -312,7 +313,7 @@ node test/projects/run.mjs scale CURRENT [SHAPE ...]
 | not comparable | 0.2.0 failed, so there is nothing to compare with |
 | no reference | the project has a form that 0.2.0 does not have, as in section 3 |
 
-The command prints each difference, then a table by group with the five numbers. A second table has for the projects that both compiled: time of the check, time of the emission, bytes of the output, each for 0.2.0, for the new compiler, and their quotient. `--list` prints this for each project. The output is all modules and the runtime files beside them, without the files of providers. The status is 1 if a project differs.
+The command prints each difference, then a table by group with the five numbers. A second table has for the projects that both compiled: time of the check, time of the emission, bytes of the output, each for 0.2.0, for the new compiler, and their quotient. `--list` prints this for each project. The output is all modules and the runtime files beside them, without the files of providers. The status is 1 if a project differs or is not comparable, or if no project was compiled by both. The command loads 0.2.0 once before the first project, so a wrong `RELEASED` ends it at once.
 
 A project with more than 100000 bytes of source is compiled three times in a process of its own, and the smallest times count. The others share a process and are compiled once, so their times are only useful as a sum.
 

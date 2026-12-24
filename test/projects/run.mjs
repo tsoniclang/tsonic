@@ -4,6 +4,7 @@ import { catalog, chosen, read } from "./catalog.mjs";
 import { formOf } from "../cases/forms.mjs";
 import { listedHere, reasonFor } from "./intended.mjs";
 import { judge } from "./judge.mjs";
+import { released } from "./released.mjs";
 import { costTable, counts, growthTable, stageTable } from "./report.mjs";
 import { shapeNames, shapeSize } from "./shapes.mjs";
 import { results } from "./workers.mjs";
@@ -50,6 +51,8 @@ async function sized(options, names) {
 }
 
 async function compare([old, present, ...names]) {
+    // A wrong path ends here, and not as a result of every project.
+    await released(old);
     const options = { backend: resolve(present), groups: names.map(name => name.split("/")[0]) };
     const projects = await sized(options, names);
     const [was, is] = await Promise.all([compiled("released", old, projects, options), compiled("current", present, projects, options)]);
@@ -67,7 +70,8 @@ async function compare([old, present, ...names]) {
         if (result === "differ" || result === "not comparable" || result === "agree" && text !== null && listedHere(name)) console.log(result + " " + name + "\n    " + text);
     }
     console.log(counts(judged) + "\n\n" + costTable(judged, list) + "\n\nThe outputs are in " + work);
-    if (judged.some(row => row.result === "differ")) process.exitCode = 1;
+    const both = judged.some(row => row.released.output !== undefined && row.current.output !== undefined);
+    if (!both || judged.some(row => row.result === "differ" || row.result === "not comparable")) process.exitCode = 1;
 }
 
 // The largest projects that this compiler accepts now.

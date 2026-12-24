@@ -59,7 +59,7 @@ If the number is a static parameter, the count is checked for each closed use.
 - While a part is lent for reading, nobody can change the elements, and a list cannot grow, shrink or move. While a part is lent for change, the source cannot be used at all. Single elements with known, different indexes are separate places, as in an array. This also holds for the elements of an input `data: Slice<T>`. But the check of an index of a list or a slice reads the count, and this ends a loan for change of another element. So two such loans at once need an array, or `split`. Within one call both indexes are checked before the first loan begins, so `swap(a[0], a[1])` is accepted for a list too. For a part that the same body has made it does not: `part[0]` is not the first element of the source, so all elements of such a part count as one place.
 - `a.split(at)` lends both halves at once, and both can be changed. Only the two halves of one split, and parts of them, are known to be separate. Two calls of `slice` never are. How a program gets the two is in [section 9](#9-split).
 
-**Elements with an owner** can be taken out of a list with `pop` or `remove`, and not out of a fixed array. Elements that must be finished cannot be in a list.
+**Elements with an owner** can be taken out of a list with `pop` or `remove`, and not out of a fixed array. `replace(a[i], v)` gives the old one back for a new one, in both, because no hole is left. Elements that must be finished cannot be in a list.
 
 ## 3. A list has what a program needs for speed
 

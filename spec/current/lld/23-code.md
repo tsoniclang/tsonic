@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Code as data](22-ast.md) · [Generics](05-generics.md) · [Evaluation](07-evaluation.md) · [Modules](13-modules.md)
 
-State: designed. A trial by hand has run the steps of sections 5 to 9. Section 13 says what it did not try.
+State: built. It runs in the compiler, so a target gets only the functions that were made.
 
 `code<F>({ text, types })` is a function of type `F` whose source is computed while the compiler runs. This part says when the text is computed, how it becomes a function, and what stays as it is. What an AST is, and where a program can have one, is in part 22.
 
@@ -40,8 +40,6 @@ The function made from it is an ordinary function, and calls two other instances
 | program/search | the closed instances that a set of definitions needs, for a private group and for the rounds | keep one of them |
 | evaluate/computed | the text and the list of types out of the memory of a finished computation | make a constant of the program |
 | diagnostics/made | from a place in a text to the `code` that asked for it | choose the words of a finding |
-
-Section 12 lists the files that change.
 
 ## 2. Writing it
 
@@ -211,7 +209,7 @@ What does not fit is CODE07 at that part of the text, before the body is checked
 
 ## 10. Checks that run once
 
-Most checks of a project run once, over all declarations, nodes or applications of a type. For a made function each of them has to go on, or there has to be a reason why it does not. In the trial this was the source of most errors: the bound of `Holder<Cat>` in a text was not checked, and a record type written in a text had no names.
+Most checks of a project run once, over all declarations, nodes or applications of a type. For a made function each of them has to go on, or there has to be a reason why it does not. Without a row this goes wrong without a word: the bound of `Holder<Cat>` in a text would not be checked, and a record type written in a text would have no names.
 
 The tables have each function in `names`, `signatures`, `typing` and `program` that asks for the number of all declarations, nodes, names, files, modules, tasks, constants, checked bodies or applications of a type. `test/architecture/once.test.ts` finds these functions in the source and compares them with these tables. A new one without a row fails, and so does a row without a function.
 
@@ -266,7 +264,7 @@ The tables have each function in `names`, `signatures`, `typing` and `program` t
 | `Components.constructor`, `constructors`, `compareForms`, `Forms.members`, `Forms.fields`, `Counterparts.constructor`, `compareValues`, `exportedConstants`, `lines` | only files and modules, and a text is neither |
 | `Initializers.number`, `Order.types`, `Order.initializers`, `PrivateGroup.constructor`, `PrivateGroup.count` | only constants of a module |
 
-A loop over all declarations is not the only way to miss a late function. An old declaration can get a new request, as a method behind a claim about threads, and a step can use up what the next one needs. `rounds.json` and `bounds.json` in section 15 have a program for each of these.
+A loop over all declarations is not the only way to miss a late function. An old declaration can get a new request, as a method behind a claim about threads, and a step can use up what the next one needs. `rounds.json` and `bounds.json` in section 14 have a program for each of these.
 
 **Looks at the sources only:**
 
@@ -321,64 +319,9 @@ There is no new limit and no new option. A project has one account of each kind.
 - The search begins with all definitions that are not generic, in the order of these numbers, and not with the roots. It takes the instances in the order in which they are first asked for.
 - What asks for them is the checked source of each body, from its first operation to its last. Where one operation asks for several, as the release of a value of a union, they have the order of the types. The types have their numbers from the same work in the same order.
 
-## 12. Files that change
+## 12. Cost
 
-The sizes are estimates. The trial has 274 new lines in 22 files, without the parts that section 13 calls not tried.
-
-| Lines | File | Change |
-| ---: | --- | --- |
-| 110 | syntax/computed | new |
-| 40 | source/project | the key of a text: that of its home and the number of the text |
-| 120 | syntax/tree, syntax/file, syntax/declaration, syntax/builder, syntax/statements | units of a text, their home, the definition `ComputedFunction` |
-| 120 | names/computed | new |
-| 5 | names/core | `code` |
-| 60 | names/ambient-names, names/inputs, names/locals | CODE06; the inputs and the body of a `ComputedFunction` |
-| 5 | names/language | both parts of the source of the language if a file mentions `code` |
-| 90 | names/heads, names/members, names/scopes, names/resolve-names, names/inputs | go on from the first new node |
-| 80 | names/namespaces | what stood in `names/resolve-names` about names behind a module |
-| 150 | signatures/computed | new |
-| 90 | signatures/headers, signatures/annotations, signatures/applications, signatures/origin-paths, signatures/requests, signatures/type-syntax | go on from the first new row |
-| 110 | typing/computed | new |
-| 85 | typing/callee, typing/expressions, typing/known, typing/check, typing/members | the expression, a known function, the body of a text, CODE06 for a member |
-| 30 | lowering/expressions, lowering/calls | `Made` as a required value, `known` |
-| 25 | core/call, instances/relocate, instances/substitute | the mark of an `EvaluationTarget`, `ValueTarget.known` with a place |
-| 90 | core/key, instances/keys, types/quotations, types/formation, program/translation, program/entries | `quotes`; a function with an `ast` parameter is a template and no entry |
-| 110 | instances/relocate, instances/substitute, instances/answers, program/applications, program/demand, program/instantiate | the constant function, the rows of a quotation with closed types |
-| 60 | evaluate/computed | new |
-| 20 | evaluate/call, evaluate/outcome | the open target of a place |
-| 80 | program/made, program/waiting | new |
-| 220 | program/rounds | new |
-| 210 | program/activations, program/bonds, program/private, program/requests, program/prerequisites, program/fragments, program/demand, program/answers, program/compile | start and go on with kept keys, several operands in one group, answers for `Made` |
-| 30 | program/sites, program/declarations | places in a text, the module and the name of a made function |
-| 30 | verify/effects, verify/ways, verify/threads, verify/outcome, verify/suppliers | the call of a known place |
-| 10 | types/origins, signatures/requests | a trial that is given up forgets the paths of the types in it, with their annotations |
-| 70 | diagnostics/made | new |
-| 130 | diagnostics/codes, diagnostics/finding, diagnostics/diagnostics, diagnostics/reports, diagnostics/refusal | the codes, two places of a finding, a limit in a text, the piece of the text and the chain that are shown |
-
-About 2,000 lines. `program/prerequisites` and `verify/ownership` are near the limit of 600 lines for a file, so nothing is added there without a division by subject.
-
-**Steps.** Each can be built and tested by itself:
-
-1. Late nodes, names and headers, with the test of section 10. A test gives the text; there is no `code` yet.
-2. `ast` parameters and `quotes`. This needs none of the others.
-3. `code` in a definition, the operand, rounds that search again.
-4. Rounds with kept keys, limits, order.
-5. Findings.
-
-**Other documents**, together with the code:
-
-| Document | Change |
-| --- | --- |
-| HLD, section 1 | the set of modules is closed; the texts of `code` come later and are no modules. "Nothing is parsed twice" stays true. |
-| part 7 | what a group of a round computes, and that each round pays for its group |
-| GENERICS, "Mandatory evaluation" | a function made by `code` comes out of a computation by its text and never as a value; a `TypeReference` and the classes of an AST do not cross back; of "compiler reflection" only that of part 22 is there |
-| LANGUAGE | `code` in the list of names; the grammar of a text |
-| part 5 | the call of a made function in the table of the second solution |
-| part 0 | `ValueTarget.known` |
-
-## 13. Cost
-
-Measured with the trial on the front end of the compiler itself (about 7,700 instances), three times in one process, on a machine with other work. The text has a loop, two conditions and a call. It was given and not computed.
+Measured with a first version, before `code` had its own expression, on the front end of the compiler itself (about 7,700 instances), three times in one process, on a machine with other work. The text has a loop, two conditions and a call. It was given and not computed.
 
 | Applications | All rounds together, ms | Whole compilation, ms of the processor |
 | --- | --- | --- |
@@ -402,13 +345,9 @@ Measured with the trial on the front end of the compiler itself (about 7,700 ins
 
 On the machine of the measurement this was about 14 ms for each further round. The rounds follow from the depth of the types, and not from their number.
 
-In the chains this is a third of the work, more than the tenth that this section had set as the limit. It is still not shared. A group is numbered by itself. To share its work, the keys, the effects, the verified code, the waiting bodies and the execution would each have a part that stays and a part of the round, and `verify` would give its numbers in another way. This holds: a function that computes is verified once in each group, and translated at most twice: by the search, which has to read the body of a generic function to find the requests in it, and by the group, which has numbers of its own. The number of the types whose texts the group computes changes neither of them, and no search follows a known key again.
+In the chains this is a third of the work. It is not shared. A group is numbered by itself. To share its work, the keys, the effects, the verified code, the waiting bodies and the execution would each have a part that stays and a part of the round, and `verify` would give its numbers in another way. This holds: a function that computes is verified once in each group, and translated at most twice: by the search, which has to read the body of a generic function to find the requests in it, and by the group, which has numbers of its own. The number of the types whose texts the group computes changes neither of them, and no search follows a known key again.
 
-**Tried in the trial:** about 40 small programs. Among them are a computed text for `Page` with a `Menu` that contains itself, a private function and a class of the home, generic functions, `Shared`, `Atomic`, a caught error, `drop`, constants in sizes, and the findings FIELD04, MOVE01, BOUND01, BIND04, INDEX01, NUM04 and SYN03 in a text. The complete tests ran with a text appended to every project, before records, constants in a header and computed texts were added. 705 of 718 passed. Five of the others are tests of the architecture that do not know the files of the trial. Eight count modules or nodes, or compare the place of a limit.
-
-**Not tried:** `code` as an expression, the comparison with `F`, CODE03, the names `<A, B>` in the grammar, `quotes`, the places of findings, more than one text in a computed round.
-
-## 14. Findings
+## 13. Findings
 
 | Code | When | Where |
 | --- | --- | --- |
@@ -454,9 +393,9 @@ The words and the drawing belong to the command; the diagnostic has the text, it
 
 `Reports` translates each place in a text when a finding or a limit arrives, so no check knows about it. A finding with the same code, the same place of `code` and the same piece of the text is reported once, for the first application, as the findings of instances are today.
 
-**In the program that runs**, an error of a made function has the place of `code` in its trace. A text has no file, so no line of it can be shown.
+**In the program that runs**, a made function is a function of the output like every other one. A trace names it as the backend does, in JavaScript `code`. It has no place in the source, because a text has no file.
 
-## 15. Tests
+## 14. Tests
 
 | File | Contents |
 | --- | --- |

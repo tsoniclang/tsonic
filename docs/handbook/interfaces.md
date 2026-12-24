@@ -79,7 +79,7 @@ An interface type is never chosen for you. `const s = new Square(3)` is a `Squar
 
 ## A function that makes one
 
-A value of an interface type can hold a borrow, because some class that implements the interface could. So the result of a function depends on the inputs that are lent to it. With one such input the compiler fills this in, and the input counts as in use for as long as the result is. With several it asks for [`origins<Shape, …>`](origins.md).
+A value of an interface type can hold a borrow, because some class that implements the interface could. So the result of a function depends on the inputs that are lent to it. With one such input the compiler fills this in, and the input counts as in use for as long as the result is. With several it asks for [`origins<Shape, …>`](origins.md), and a string, a number or a boolean does not count beside another one.
 
 If the result has nothing to do with the inputs, take them as `owned`. Strings are copied for it, and nobody has to write more at the call.
 

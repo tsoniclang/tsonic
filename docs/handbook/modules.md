@@ -13,7 +13,7 @@ export function apply(pixel: mut<Pixel>, palette: Palette): void {
 }
 ```
 
-A path starts with `./` or `../` and names the file, with its ending `.ts`. `./pixel.js` and `./pixel` mean the same file. This handbook always writes `.ts`. A path to a folder is an error. Any other name, such as `"node:fs"`, belongs to a [library](packages.md).
+A path starts with `./` or `../` and names the file, with its ending `.ts`. `./pixel.js` and `./pixel` mean the same file. This handbook always writes `.ts`. A path to a folder is an error. Any other name, such as `"node:fs"`, belongs to a [library](packages.md). The library `acme` has all names that begin with `acme/` too, and `node:` all that begin with `node:`. If two libraries that the package uses cover the same name in this way, such as `acme` and `acme/db`, an import of it is `LINK02`. Remove one of them.
 
 - `import type` brings in a name that can only be used as a type.
 - `export { X } from` passes on a name from another module.

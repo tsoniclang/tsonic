@@ -96,7 +96,7 @@ All settings are in `tsonic.json`. The same package gives the same output for ev
 
 | Setting of `js` | Meaning |
 | --- | --- |
-| `exports` | The functions for JavaScript, for each file |
+| `exports` | The functions for JavaScript, for each file. The path is that of the [file for all targets](targets.md#a-file-for-one-target). |
 | `worker` | `true` makes output that can start threads and use a `Mutex` |
 
 The build replaces a folder of output only if the command wrote it. It does not touch another folder with this name.
