@@ -15,11 +15,18 @@ export class ModuleKey implements ImplicitlyCopyable {
     // The package, or one of several copies of it.
     readonly instance: string;
     readonly module: string;
+    // The number of a text of `code` that belongs to this module, from one on. Zero for the module itself.
+    private readonly number: uint32;
 
-    constructor(instance: string, module: string) {
+    constructor(instance: string, module: string, number: uint32) {
         this.instance = instance;
         this.module = module;
+        this.number = number;
     }
+
+    numbered(number: uint32): ModuleKey { return new ModuleKey(this.instance, this.module, number); }
+
+    text(): uint32 | null { return this.number === 0 ? null : this.number; }
 
     valid(): boolean { return validLabel(this.instance) && validLabel(this.module); }
 
@@ -30,7 +37,9 @@ export class ModuleKey implements ImplicitlyCopyable {
     compare(other: ModuleKey): int32 {
         if (this.language() !== other.language()) return this.language() ? 1 : -1;
         const order = compareText(this.instance, other.instance);
-        return order === 0 ? compareText(this.module, other.module) : order;
+        if (order !== 0) return order;
+        const second = compareText(this.module, other.module);
+        return second !== 0 ? second : this.number < other.number ? -1 : this.number > other.number ? 1 : 0;
     }
 }
 
@@ -73,6 +82,11 @@ export class UnitSource {
         this.role = move(role);
     }
 
+    // A text of `code` in this file.
+    computed(id: ModuleId, number: uint32, text: SourceText): UnitSource {
+        return new UnitSource(id, this.name.numbered(number), this.paths, text, null);
+    }
+
     id(): ModuleId {
         return this.identity;
     }
@@ -96,6 +110,12 @@ export class UnitSource {
     inForce(): ModuleId | null {
         const role: borrow<DescribedUnit | FormUnit | null> = this.role;
         return is<FormUnit>(role) ? role.module : null;
+    }
+
+    // Whether a target has described this module. It has what the sources ask for and not everything that is there.
+    described(): boolean {
+        const role: borrow<DescribedUnit | FormUnit | null> = this.role;
+        return is<DescribedUnit>(role);
     }
 
     reference(slot: uint32): ModuleId | null {

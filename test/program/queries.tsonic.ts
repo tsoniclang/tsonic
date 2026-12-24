@@ -10,7 +10,7 @@ import { allOf } from "../../src/instances/kept.js";
 import { tidy } from "../../src/instances/tidy.js";
 import { Uses } from "../../src/instances/uses.js";
 import { kindVoid } from "../../src/types/domains.js";
-import { languageModule, LanguageParts } from "../../src/names/language.js";
+import { LanguageParts, languageModule } from "../../src/names/language.js";
 import { type borrow, Error, is, move, type uint32 } from "../../src/platform/core.js";
 import { appendRow, createList, type List } from "../../src/platform/list.js";
 import { BodyList, SlotSpace } from "../../src/program/body-list.js";

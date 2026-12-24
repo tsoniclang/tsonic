@@ -1,5 +1,5 @@
 import { type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
-import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
+import { appendRow, createList, exchangeRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Span } from "../source/span.js";
 import { Child, Siblings } from "./children.js";
 import type { NameRole } from "./leaves.js";
@@ -67,6 +67,30 @@ export class Completions {
         const index = this.count();
         appendRow(this.roots, index);
         appendRow(this.events, new Completion(data, span, 1));
+    }
+
+    // Takes the last node away. Its children are roots again.
+    open(this: mut<Completions>): Completion {
+        const last = popRow(this.events);
+        popRow(this.roots);
+        const first = this.count() + 1 - last.width;
+        let ends = createList<uint32>();
+        let end = this.count();
+        while (end > first) {
+            const width = this.at(end - 1).width;
+            appendRow(ends, end - 1);
+            end -= width;
+        }
+        while (rowCount(ends) !== 0) appendRow(this.roots, popRow(ends));
+        return last;
+    }
+
+    // Another form for a root with the same children.
+    replace(this: mut<Completions>, slot: uint32, data: Production): void {
+        const index = this.root(slot);
+        const event = this.at(index);
+        const changed = new Completion(data, event.span, event.width);
+        exchangeRow(this.events, index, changed);
     }
 
     close(this: mut<Completions>, data: Production, span: Span, first: uint32): void {

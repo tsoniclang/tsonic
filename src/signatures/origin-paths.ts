@@ -2,7 +2,9 @@ import { type borrow, is, move, Error, type ImplicitlyCopyable, type mut, type u
 import { ArrayType, TypeSequence, UnionType } from "../syntax/type-syntax.js";
 import { declaredStep, type LoanStep, namedStep, type StepId, type StepList } from "../types/steps.js";
 import type { Types } from "../types/formation.js";
+import { expandOrigins } from "../types/origin-projection.js";
 import { FieldNames } from "../types/records.js";
+import type { TypeId } from "../types/type-rows.js";
 import { classRole, sequenceRecord } from "../syntax/declaration-roles.js";
 import { Contract as Aggregate, TypeAlias, Field } from "../syntax/declaration.js";
 import { LoanPath, type OriginLayouts, valueMode, commonOrigin, leafOrigin, type LoanContents, strongest,
@@ -221,6 +223,25 @@ class PathRequest {
         return scope !== null;
     }
 
+    // The paths of the closed type that the name stands for in a text of `code`. Null for an open one.
+    private closing(use: ParameterUse, node: NodeId): uint32 | null {
+        return this.layouts.closing(use.applied ? node : typeSource(use.binder).site);
+    }
+
+    // What a closed type has inside, behind this place.
+    private expand(closing: uint32, walk: Traversal, paths: mut<List<LoanPath>>, reports: mut<Reports>): boolean {
+        const layouts: borrow<OriginLayouts> = this.layouts;
+        for (let row: uint32 = 0; row < layouts.closedCount(closing); row += 1) {
+            const path = layouts.closedPath(closing, row);
+            if (!reports.admitWork(chargeHeaders, walk.depth() + path.fields.count(), this.site())) return false;
+            let fields = new IdList<LoanStep>();
+            for (let i: uint32 = 0; i < walk.depth(); i += 1) fields.append(walk.step(i));
+            for (let i: uint32 = 0; i < path.fields.count(); i += 1) fields.append(path.fields.at(i));
+            appendRow(paths, new LoanPath(move(fields), path.access, path.shape, null, false));
+        }
+        return true;
+    }
+
     // Adds what is at this place, or goes on to what is inside of it. False if the work is not admitted.
     follow(cursor: Cursor, walk: mut<Traversal>, paths: mut<List<LoanPath>>, reports: mut<Reports>): boolean {
         const bindings: borrow<Bindings> = this.bindings;
@@ -239,6 +260,8 @@ class PathRequest {
             return this.add(walk, new Leaf(meeting.access, shape, null, false), paths, reports);
         }
         if (is<ParameterUse>(meeting)) {
+            const closing = this.closing(meeting, node);
+            if (closing !== null) return this.expand(closing, walk, paths, reports);
             const actual = this.actual(meeting, actuals, walk, reports);
             if (reports.stopped()) return false;
             if (actual === null) return this.add(walk, new Leaf(valueMode, subtreeOrigin, this.slot(meeting), false), paths, reports);
@@ -279,6 +302,13 @@ class PathRequest {
             if (meeting === null) continue;
             if (is<CertainLoan>(meeting)) loan = strongest(loan ?? valueMode, meeting.access);
             else if (is<ParameterUse>(meeting)) {
+                const closing = this.closing(meeting, next.node);
+                if (closing !== null) {
+                    for (let row: uint32 = 0; row < this.layouts.closedCount(closing); row += 1) {
+                        loan = strongest(loan ?? valueMode, this.layouts.closedPath(closing, row).access);
+                    }
+                    continue;
+                }
                 const actual = this.actual(meeting, next.actuals, walk, reports);
                 if (reports.stopped()) return false;
                 const slot = this.slot(meeting);
@@ -318,6 +348,18 @@ export function loanPaths(bindings: Bindings, annotation: NodeId, constructing: 
     return collectPaths(new PathRequest(bindings, annotation, constructing, false, layouts), reports);
 }
 
+// Notes what the closed type has inside for which this node stands. A static value and a constructor are no types of a value.
+export function closeOrigins(types: mut<Types>, node: NodeId, type: TypeId, reports: mut<Reports>, site: Span): boolean {
+    if (types.staticDomain(type) !== null || types.constructorArity(type) !== 0) return true;
+    const paths = expandOrigins(types, type, true, reports, site);
+    if (paths === null) {
+        if (!reports.stopped()) throw new Error("Missing origins of a closed type");
+        return false;
+    }
+    types.layouts.close(node, move(paths));
+    return true;
+}
+
 function collectPaths(request: PathRequest, reports: mut<Reports>): List<LoanPath> | null {
     const constructing = request.constructing;
     let result = createList<LoanPath>();
@@ -332,10 +374,11 @@ function collectPaths(request: PathRequest, reports: mut<Reports>): List<LoanPat
     return move(result);
 }
 
-// The names of all record types, which the steps through them refer to. One with a name twice has a finding already.
-function declareRecords(bindings: Bindings, types: mut<Types>, reports: mut<Reports>): boolean {
+// The names of all record types from this node on, which the steps through them refer to. One with a name twice has a finding
+// already.
+export function declareRecords(bindings: Bindings, types: mut<Types>, first: uint32, reports: mut<Reports>): boolean {
     const syntax = bindings.syntax();
-    for (let position: uint32 = 0; position < syntax.count(); position += 1) {
+    for (let position = first; position < syntax.count(); position += 1) {
         const node = new Id<Node>(position);
         const data = syntax.production(node);
         if (!is<TypeSequence>(data) || !data.role.same(sequenceRecord) || bindings.originTerm(node)) continue;
@@ -355,7 +398,7 @@ function declareRecords(bindings: Bindings, types: mut<Types>, reports: mut<Repo
 // Classify the declared paths before any aliases or callable signatures
 // can be substituted. No concrete type IDs are retained across trials.
 export function declareLayouts(bindings: Bindings, types: mut<Types>, reports: mut<Reports>): boolean {
-    if (!declareRecords(bindings, types, reports)) return false;
+    if (!declareRecords(bindings, types, 0, reports)) return false;
     let layouts: mut<OriginLayouts> = types.layouts;
     const syntax = bindings.syntax();
     if (!declareContents(bindings, layouts, reports)) return false;

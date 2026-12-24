@@ -70,11 +70,13 @@ export class Applications {
         this.found = found;
     }
 
-    check(this: mut<Applications>, types: mut<Types>, formation: mut<SignatureFormation>, reports: mut<Reports>): boolean {
+    // The applications from this one on.
+    check(this: mut<Applications>, types: mut<Types>, formation: mut<SignatureFormation>, first: uint32,
+        reports: mut<Reports>): boolean {
         const syntax: borrow<Syntax> = this.syntax;
         const claims: borrow<Contracts> = this.claims;
         const total = rowCount(formation.work().kinds.applications);
-        for (let index: uint32 = 0; index < total; index += 1) {
+        for (let index = first; index < total; index += 1) {
             const application = rowAt(formation.work().kinds.applications, index);
             const target = application.target;
             const owner = application.owner;

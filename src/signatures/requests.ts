@@ -89,10 +89,10 @@ export class Requests {
     private active: Uint32Vector;
     inputs: NodeList;
 
-    constructor(nodes: uint32) {
+    constructor() {
         this.delayed = createList<BodyAnnotation>();
         this.byRoot = new PairIndex();
-        this.active = new Uint32Vector(nodes);
+        this.active = new Uint32Vector(0xffff_ffff);
         this.inputs = new IdList<Node>();
     }
 
@@ -102,8 +102,6 @@ export class Requests {
         if (this.byRoot.insert(written.root.position, 0, position) !== null) throw new Error("Duplicate delayed annotation");
         appendRow(this.delayed, new BodyAnnotation(position, written, first, count));
     }
-
-    hasDeferred(): boolean { return rowCount(this.delayed) !== 0; }
 
     deferred(root: NodeId): BodyAnnotation | null {
         const index = this.byRoot.lookup(root.position, 0);

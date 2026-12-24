@@ -3,9 +3,11 @@ import type { mut } from "../platform/core.js";
 import { appendRow, type List } from "../platform/list.js";
 import { appendText, type TextPieces } from "../platform/unicode.js";
 
+export const astName = "ast";
+
 // The names that a program can use. `LaterType` and `LaterExpression` are not exported, so no name leads to them.
 export function appendAstNames(names: mut<List<string>>): void {
-    appendRow(names, "ast");
+    appendRow(names, astName);
     appendRow(names, "TypeReference");
     appendRow(names, "TypeAst");
     appendRow(names, "BasicType");

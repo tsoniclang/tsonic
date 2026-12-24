@@ -3,11 +3,12 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { spelling } from "../names/declaration.js";
 import { hasParts } from "../names/destructuring.js";
+import { parameters } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/completed.js";
 import { CallableHeader, ClassHeader } from "../signatures/publication.js";
-import { Constructor, Contract, Parameter, Routine } from "../syntax/declaration.js";
+import { type ComputedFunction, Constructor, Contract, Parameter, Routine } from "../syntax/declaration.js";
 import { contractExternalClass } from "../syntax/declaration-roles.js";
 import type { NodeId } from "../syntax/node.js";
 import { ownedPassing, PassingMode, type TypeId } from "../types/type-rows.js";
@@ -42,7 +43,7 @@ export function enclosingType(context: Context): TypeId {
     return header.type;
 }
 
-export function bindInputs(context: Context, data: Routine | Constructor, rows: mut<TypedRows>): Output {
+export function bindInputs(context: Context, data: Routine | Constructor | ComputedFunction, rows: mut<TypedRows>): Output {
     const syntax = context.bindings.syntax();
     const definition = context.bindings.definition(context.declaration);
     const receiver = context.headers.receiverAccess(context.declaration);
@@ -54,7 +55,8 @@ export function bindInputs(context: Context, data: Routine | Constructor, rows: 
         rows.locals.receiver(new Local(site, "this", enclosingType(context), receiver, !receiver.read()));
     }
     const types = context.headers.types();
-    const inputs = is<Routine>(data) ? data.parameters.inputs : data.parameters;
+    const inputs = parameters(syntax, definition);
+    if (inputs === null) throw new Error("Missing inputs");
     for (let i: uint32 = 0; i < inputs.count; i += 1) {
         const site = syntax.child(definition, inputs.first + i);
         const parameter = syntax.production(site);

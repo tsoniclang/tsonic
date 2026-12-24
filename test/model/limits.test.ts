@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { limitsOf } from "../fixtures/project.ts";
 import { reportsFor, unitOf } from "../fixtures/unit.ts";
 
-const key = new ModuleKey("pkg", "mod");
+const key = new ModuleKey("pkg", "mod", 0);
 const zero = newSpan(key, 0, 0);
 const declaration = newSpan(key, 0, 8);
 const inventory = () => Charge.inventory();

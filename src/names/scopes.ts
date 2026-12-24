@@ -2,14 +2,17 @@ import { Id } from "../base/id.js";
 import { chargeBinding } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, invalidRange, is, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
-import { constructorNameRole, decoratorNameRole, operatorBaseName, valueNameRole } from "../syntax/leaves.js";
-import type { NameId, NodeId } from "../syntax/node.js";
+import { constructorNameRole, decoratorNameRole, operatorBaseName, typeHeadName, typeNameRole, valueNameRole } from "../syntax/leaves.js";
+import type { ParsedFile } from "../syntax/file.js";
+import type { NameId, NodeId, NodeList } from "../syntax/node.js";
+import { ComputedFunction } from "../syntax/declaration.js";
 import type { SlotOperator } from "../syntax/operators.js";
 import { Identifier } from "../syntax/production.js";
 import type { Syntax } from "../syntax/tree.js";
 import { missingValue } from "./ambient-names.js";
 import type { CaptureUse } from "./captures.js";
 import type { Closure } from "./closure.js";
+import { astName } from "./ast-source.js";
 import type { CoreDeclaration } from "./core.js";
 import { exported, nameId, type DeclarationId, type Declaration } from "./declaration.js";
 import { hasParts } from "./destructuring.js";
@@ -22,9 +25,9 @@ import { Family, type InputSource, type StaticInput, type TypeBinding, type Type
     type ValueBinding } from "./symbol.js";
 
 export class Bindings {
-    private readonly tree: Syntax;
-    private readonly declared: Declarations;
-    private readonly rows: Resolution;
+    private tree: Syntax;
+    private declared: Declarations;
+    private rows: Resolution;
     private readonly symbols: Links;
 
     constructor(syntax: owned<Syntax>, declared: owned<Declarations>, rows: owned<Resolution>, symbols: owned<Links>) {
@@ -32,6 +35,40 @@ export class Bindings {
         this.declared = move(declared);
         this.rows = move(rows);
         this.symbols = move(symbols);
+    }
+
+    // Adds a text of `code`, which sees the names of the file `home` and these type parameters. A name without a meaning has a
+    // finding.
+    append(this: mut<Bindings>, file: owned<ParsedFile>, home: uint32, binders: NodeList, reports: mut<Reports>): DeclarationId {
+        const node = this.tree.count();
+        const id = new Id<Declaration>(this.count());
+        this.tree.append(move(file), home);
+        this.declared.append(this.tree);
+        const definition = this.tree.definition(id.position);
+        const data = this.tree.production(definition);
+        if (!is<ComputedFunction>(data)) throw new Error("Expected the arrow of a text");
+        if (data.names !== null) this.rows.inputs.surround(this.tree, data.names.of(definition), data.own, binders);
+        let resolver = new Resolver(this.tree, this.declared, this.symbols, this.rows, reports);
+        resolver.late(node, id.position);
+        return id;
+    }
+
+    // Whether a name has a meaning in this file: one that it declares or imports, or one of the language.
+    knows(file: uint32, label: string): boolean {
+        const name = this.tree.file(file).findName(label);
+        const own = name !== null && (this.symbols.broken(name, false) || this.symbols.type(this.declared.heads, name) !== null
+            || this.symbols.value(this.declared.heads, name, false) !== null || this.symbols.importedType(name) !== null);
+        return own || this.declared.heads.language(this.tree, label) !== null;
+    }
+
+    // Whether the name at this node leads to the function `ast`, or the type, of the language.
+    namesAst(node: NodeId): boolean {
+        const data = this.tree.production(node);
+        if (!is<Identifier>(data) || this.tree.spelling(node, data) !== astName) return false;
+        const type = data.role.same(typeNameRole) || data.role.same(typeHeadName);
+        const target = type ? this.typeTarget(node) : null;
+        const value = type ? null : this.rows.values.at(node);
+        return this.declared.heads.ofLanguage(this.tree, target, value);
     }
 
     syntax(): borrow<Syntax> { return this.tree; }

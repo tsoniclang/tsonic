@@ -85,7 +85,7 @@ export class ProjectLimits {
     readonly evaluation: EvaluationLimits;
 }
 export class ModuleKey {
-    constructor(instance: string, module: string);
+    constructor(instance: string, module: string, number: uint32);
     readonly instance: string;
     readonly module: string;
     valid(): boolean;

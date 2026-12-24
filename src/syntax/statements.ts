@@ -451,7 +451,7 @@ export function readBlock(scanner: mut<Scanner>, events: mut<Completions>, repor
     return body.block(0);
 }
 
-function readValue(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>, depth: uint32): boolean {
+export function readValue(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>, depth: uint32): boolean {
     let body = new Body(scanner, events, reports);
     return body.expression(depth);
 }

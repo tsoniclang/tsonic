@@ -503,14 +503,7 @@ export class Order {
 
     headers(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): boolean {
         const count = tasks.taskCount();
-        this.joining = true;
-        for (let i: uint32 = 0; i < count; i += 1) {
-            const key = new Id<HeaderTask>(i);
-            const state = tasks.state(key);
-            if (is<Finished>(state)) continue;
-            if (is<Failed>(state)) return false;
-            if (!this.run(bindings, tasks, new NeedHeader(state.site(), key), reports)) return false;
-        }
+        if (!this.further(bindings, tasks, 0, reports)) return false;
         for (let i: uint32 = 0; i < tasks.argumentCount(); i += 1) {
             const need = tasks.argument(i);
             const consumer = tasks.consumer(need.site);
@@ -519,6 +512,18 @@ export class Order {
             if (consumer !== null) this.active.pop();
         }
         return count === 0 || tasks.validate(bindings, reports);
+    }
+
+    // The headers from this task on, all or those of a group of texts of `code`.
+    further(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, first: uint32, reports: mut<Reports>): boolean {
+        this.joining = true;
+        for (let i = first; i < tasks.taskCount(); i += 1) {
+            const key = new Id<HeaderTask>(i);
+            const state = tasks.state(key);
+            if (is<Finished>(state)) continue;
+            if (is<Failed>(state) || !this.run(bindings, tasks, new NeedHeader(state.site(), key), reports)) return false;
+        }
+        return true;
     }
 
     // The type of every initializer and every result. After a finding only what is still intact gets one.
@@ -580,6 +585,11 @@ export class Order {
             const id = bindings.declarationAt(i);
             if (written(bindings, headers, id) && generic(bindings, headers, id)) roots.append(id);
         }
+        return this.follow(bindings, tasks, roots, reports);
+    }
+
+    // Checks these functions, with everything that they need before.
+    follow(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, roots: IdList<Declaration>, reports: mut<Reports>): boolean {
         for (let i: uint32 = 0; i < roots.count(); i += 1) {
             if (!this.run(bindings, tasks, new Helper(null, roots.at(i)), reports)) return false;
         }

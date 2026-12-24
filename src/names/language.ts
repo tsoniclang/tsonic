@@ -75,7 +75,7 @@ export function mentionedParts(files: List<ParsedFile>): LanguageParts {
 // `position` is that of a module that the project does not have. The text is ASCII.
 export function languageModule(parts: LanguageParts, position: uint32): UnitSource {
     const text = parts.text();
-    return new UnitSource(new Id<ModuleKey>(position), new ModuleKey("", ""), new SourcePaths("", ""),
+    return new UnitSource(new Id<ModuleKey>(position), new ModuleKey("", "", 0), new SourcePaths("", ""),
         new SourceText(text, unitLength(text)), null);
 }
 
@@ -91,7 +91,7 @@ export function stateLanguage(syntax: mut<Syntax>): void {
         const data = syntax.production(node);
         if (!is<Routine>(data) || !externalOperation(data)) continue;
         if (!stated) {
-            let item = new Item("", new ModuleKey("", ""), "ast", "ast", new ItemPlace(null, itemWhole));
+            let item = new Item("", new ModuleKey("", "", 0), "ast", "ast", new ItemPlace(null, itemWhole));
             item.state(new Statement(subjectWhole, 0, new Fails(false)));
             item.state(new Statement(subjectWhole, 0, new Requires(null)));
             item.state(new Statement(subjectWhole, 0, new AnyThread()));
