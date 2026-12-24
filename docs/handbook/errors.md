@@ -139,7 +139,7 @@ See [functions](functions.md), [overloads](overloads.md) and [numbers](numbers.m
 | `ASSIGN01` | The place of a `??=` is never `null`, so the value would never be used. |
 | `SWITCH01` | A member of the union has no case. Add one for it, or `default`. |
 | `SWITCH02` | Nothing can reach this case, because the cases before it take everything that it asks for, or the value never has this type. |
-| `SWITCH03` | `break` does not end a case. Each case ends by itself. |
+| `SWITCH03` | A case ends by itself, so leave `break` out. To end a loop around the `switch`, give the loop a label and name it: `break rows;`. |
 | `SWITCH04` | A `switch` needs a variable or a field. Store the value in a `const` first. |
 | `TEXT01` | `.code` needs a text with exactly one character that is known here, as in `"a".code`. |
 | `MAP01` | A key is a string, a boolean or an integer. |

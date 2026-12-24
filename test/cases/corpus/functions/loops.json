@@ -102,7 +102,7 @@
         {
           "name": "all-eight-for-header-shapes-14",
           "source": "function run():void{for(;;)break label;}export function main(): void {}",
-          "refused": [{ "code": "SYN03", "at": "label", "start": 33, "end": 38 }]
+          "refused": [{ "code": "LOOP04", "at": "label", "start": 33, "end": 38 }]
         },
         {
           "name": "all-eight-for-header-shapes-15",

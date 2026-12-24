@@ -8,7 +8,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { Constructor, Contract, Field, OperatorKey, Routine, TypeAlias } from "../syntax/declaration.js";
-import { contractInterface, routineRequirement, routineStaticMethod } from "../syntax/declaration-roles.js";
+import { contractInterface, routineRequirement } from "../syntax/declaration-roles.js";
 import type { NameId, NodeId } from "../syntax/node.js";
 import type { SlotOperator } from "../syntax/operators.js";
 import type { Syntax } from "../syntax/tree.js";
