@@ -115,7 +115,7 @@ The compiler does not use this type for its own source positions. They stay in U
 | .NET, Rust | a block of entries and a table, because the map of the platform has no order. It is measured against that one. |
 | Mojo | `Dict` if it keeps the order after removals, else the same |
 
-**A loan for change that may be missing** does not exist. It would be a loan inside an arm of a union, with work in types, origins, cleanup and every backend, and `if (m.has(k)) change(m[k]);` does the same with a second search.
+**A loan for change that may be missing** does not exist. `mut<V | null>` is something else: through it a caller could store `null` in an entry, or a value where there is no entry. What would be needed is a loan inside an arm of a union, with work in types, origins, cleanup and every backend, and `if (m.has(k)) change(m[k]);` does the same with a second search.
 
 ## 5. How the frontend does it
 
