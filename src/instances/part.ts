@@ -5,7 +5,7 @@ import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { Body, BodyRows } from "../core/body.js";
 import { ArrayBuild, ArrayFill, Begin, InterfaceBuild, Quoted, Widen } from "../core/build.js";
-import { BuiltInTarget, Call, EvaluationTarget, RequirementTarget, ValueTarget } from "../core/call.js";
+import { BuiltInTarget, Call, EvaluationTarget, openTarget, RequirementTarget } from "../core/call.js";
 import { OpenCompute, Test } from "../core/compute.js";
 import { AbsentConstant, CallableConstant, type Constant, PatternConstant, ScalarConstant, StaticConstant, TextConstant } from "../core/constant.js";
 import { type ClosureKey, type DeliveryKey, type ExternalId, ExternalKey, InstanceKey } from "../core/key.js";
@@ -76,9 +76,9 @@ export class References {
             if (is<Id<InstanceKey>>(target)) this.calls.append(target);
             else if (is<Id<ExternalKey>>(target)) appendRow(this.externals, new ExternalUse(target, row.origin));
             else if (is<BuiltInTarget>(target)) this.type(target.type);
-            else if (is<RequirementTarget>(target)) appendRow(this.requirements, target);
-            else if (is<EvaluationTarget>(target)) appendRow(this.evaluations, target);
-            else if (is<ValueTarget>(target) && is<EvaluationTarget>(target.known)) appendRow(this.evaluations, target.known);
+            const open = openTarget(target);
+            if (is<RequirementTarget>(open)) appendRow(this.requirements, open);
+            if (is<EvaluationTarget>(open)) appendRow(this.evaluations, open);
         } else if (is<Test>(op)) {
             for (let i: uint32 = 0; i < op.arms.count; i += 1) this.asked.append(rows.pool.at(op.arms, i));
             const shape = op.shape;

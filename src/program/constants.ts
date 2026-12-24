@@ -29,13 +29,14 @@ import { Demand, demandGroup } from "./demand.js";
 import { Evaluation } from "./evaluation.js";
 import { compareValues } from "./fixed-values.js";
 import { Initializers } from "./initializers.js";
-import { type Asked, PrivateGroup, Reached, requestsIn } from "./private.js";
+import { type Asked, CallsAndClaims, OnlyCalls, PrivateGroup, Reached, requestsIn } from "./private.js";
 import { argumentFailure, type Evaluations, failure } from "./outcomes.js";
 import { ProgramRows } from "./program.js";
 import { check, request } from "./translation.js";
 import { textField, typesField } from "../typing/computed.js";
 import { Answers } from "./answers.js";
 import { Values, Writer } from "./values.js";
+import type { Waiting } from "./waiting.js";
 
 const plainData = "A constant of a module has numbers, texts, boolean, null, arrays, and classes and objects with only these. Make other values in a function.";
 
@@ -443,7 +444,7 @@ export class Constants {
         let group = new PrivateGroup(bindings, this.requests, reached, nothing);
         if (!group.verify(headers, bodies, demand, code, reports)) return null;
         let execution = new Execution(bindings, group, bodies, move(code));
-        return execution.texts(headers, this.evaluations, rowCount(reached.waiting), reports) ? move(execution).takeTexts() : null;
+        return execution.texts(headers, this.evaluations, group.textCount(), reports) ? move(execution).takeTexts() : null;
     }
 
     // What the constants of a refused project say for themselves.
@@ -454,7 +455,7 @@ export class Constants {
         let helpers = new IdList<Declaration>();
         for (let i: uint32 = 0; i < left.helpers.count(); i += 1) helpers.append(left.helpers.at(i));
         const applied = requestsIn(bindings, headers, helpers);
-        const reached = new Reached(this.requests.ready(), move(helpers), applied, false);
+        const reached = new Reached(this.requests.ready(), move(helpers), applied, createList<Waiting>(), new OnlyCalls());
         const nothing: Asked | null = null;
         let group = new PrivateGroup(bindings, this.requests, reached, nothing);
         if (!group.verify(headers, bodies, demand, code, reports)) return;
@@ -467,7 +468,7 @@ export class Constants {
         reports: mut<Reports>): boolean {
         let calls = new Demand(demand.bindings, demandGroup);
         let code = new ProgramRows();
-        const reached = new Reached(this.requests.ready(), bodies.selected(), bodies.applied(), true);
+        const reached = new Reached(this.requests.ready(), bodies.selected(), bodies.applied(), createList<Waiting>(), new CallsAndClaims());
         const nothing: Asked | null = null;
         let group = new PrivateGroup(demand.bindings, this.requests, reached, nothing);
         if (!group.verify(headers, bodies, calls, code, reports)) return false;
