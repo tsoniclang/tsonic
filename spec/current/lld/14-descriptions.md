@@ -239,12 +239,13 @@ Checked with a small library in each language and the platform's own tool: `Syst
 | event | a method that takes the function and returns a handle with `remove()` |
 | optional input, default value | overloads |
 | variable number of inputs | overloads up to a fixed number, and one with a list if the library has it |
-| `ref`, `in`, `out` | `mut<T>`, `T`, part of the result |
+| `ref`, `in` | `mut<T>`, `T` |
+| `out` | part of the result. If the function gives nothing else and has one `out`, this is the result. Otherwise the result is a [record](20-records-and-patterns.md) with a field for each `out` under its name, and `returned` for what the function gives itself, if it gives something. An `out` that no field can hold, or whose name is `returned` beside such a result, leaves the function out. |
 | missing value | `T \| null` |
 | `Result<T, E>`, `raises`, exception | the result `T`; the operation fails with an `Error` that has the text |
 | enum | a class with constants. Flags also have `with(other)` and `has(other)` and keep the exact width. |
 | enum with data | a union of one class for each case |
-| tuple | a small class with `first`, `second` or the names that the library gives |
+| tuple | a [record](20-records-and-patterns.md) with `first`, `second` and so on, or the names that the library gives. **Reason** for a record here and for `out`: the library has no name for this type, and `const { returned, result } = …` takes it apart, which a class of a library does not allow. |
 | delegate, closure, function pointer | a function type |
 | function type with several signatures | overloads |
 | `A & B` of object types | one class with the members of both |
