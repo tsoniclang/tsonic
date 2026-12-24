@@ -90,6 +90,8 @@ class Group {
     private valueSite: NodeId | null;
     // The first `export * from` that gives this name.
     private star: NodeId | null;
+    // The last one that gives another declaration.
+    private other: NodeId | null;
 
     constructor(syntax: Syntax, answer: Targets) {
         this.edges = createList<Edge>();
@@ -100,6 +102,7 @@ class Group {
         const first = firstSource(answer.value);
         this.valueSite = first === null ? null : definitionName(syntax, syntax.definition(first.position));
         this.star = null;
+        this.other = null;
     }
 
     site(): NodeId | null { return this.typeSite ?? this.valueSite; }
@@ -165,6 +168,15 @@ class Group {
         this.star = site;
         this.typeSite = place;
         return null;
+    }
+
+    // Whether the finding for this `export * from` is there already: here, or in the file behind it if that one gives both.
+    told(this: mut<Group>, site: NodeId): boolean {
+        const star = this.star;
+        const other = this.other;
+        if ((star !== null && star.same(site)) || (other !== null && other.same(site))) return true;
+        this.other = site;
+        return false;
     }
 }
 
@@ -368,6 +380,7 @@ export class Links {
                 : editRow(this.groups, position).install(asked.bound, link);
             if (prior !== null) {
                 editRow(this.groups, position).advance(asked.bound);
+                if (asked.star && editRow(this.groups, position).told(asked.bound)) continue;
                 const reason = asked.star ? twice(asked.name) : null;
                 if (!reports.report(Finding.hinted(issueBIND01, syntax.span(asked.bound), syntax.span(prior), reason))) return false;
                 continue;

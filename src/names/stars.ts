@@ -32,13 +32,14 @@ class Star implements ImplicitlyCopyable {
     }
 }
 
-// A name that a file exports. `source` exports it itself. Without a site this is the file.
+// A name that a file exports. `source` exports it itself. Without a site this is the file. `steps` is the number of files on the way.
 class Offer implements ImplicitlyCopyable {
     readonly file: uint32;
     readonly word: uint32;
     readonly source: uint32;
     readonly typeOnly: boolean;
     readonly site: uint32 | null;
+    steps: uint32;
 
     constructor(file: uint32, word: uint32, source: uint32, typeOnly: boolean, site: uint32 | null) {
         this.file = file;
@@ -46,10 +47,15 @@ class Offer implements ImplicitlyCopyable {
         this.source = source;
         this.typeOnly = typeOnly;
         this.site = site;
+        this.steps = 0;
     }
 
     // As it stands in a file with a `*` for this one.
-    through(star: Star): Offer { return new Offer(star.file, this.word, this.source, this.typeOnly || star.typeOnly, star.site); }
+    through(star: Star): Offer {
+        let offer = new Offer(star.file, this.word, this.source, this.typeOnly || star.typeOnly, star.site);
+        offer.steps = this.steps + 1;
+        return offer;
+    }
 }
 
 function compared(left: uint32, right: uint32): int32 { return left < right ? -1 : left === right ? 0 : 1; }
@@ -199,9 +205,10 @@ class Stars {
             appendRow(this.offers, offer);
             return;
         }
-        // The first statement of the file counts.
-        const site = rowAt(this.offers, prior).site;
-        if (site !== null && offer.site !== null && offer.site < site) exchangeRow(this.offers, prior, offer);
+        // The shortest way counts, and of those the first statement of the file. No way that is found later is shorter.
+        const known: Offer = rowAt(this.offers, prior);
+        const site = known.site;
+        if (known.steps === offer.steps && site !== null && offer.site !== null && offer.site < site) exchangeRow(this.offers, prior, offer);
     }
 
     // A file that passes on what a file with a finding exports has no complete list either.
