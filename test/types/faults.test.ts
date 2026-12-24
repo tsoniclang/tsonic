@@ -1,8 +1,8 @@
 import {
     arithmeticFails, Calculation, conversionFails, createFloatCodec, domainFloat32, domainFloat64, domainInt16, domainInt32, domainInt64,
     domainInt8, domainUInt16, domainUInt32, domainUInt64, domainUInt8, modeChecked, modeWrapping, NumericBits, type NumericDomain,
-    NumericConversion, NumericOperation, opAdd, opBitAnd, opBitOr, opBitXor, opComplement, opDivide, opMultiply, opNegate, opRemainder,
-    opShiftLeft, opShiftRight, opSubtract, packFloat, policy, shift, unaryFails,
+    NumericConversion, NumericOperation, opAdd, opBitAnd, opBitOr, opBitXor, opComplement, opDivide, opMultiply, opNegate, opPower,
+    opRemainder, opShiftLeft, opShiftRight, opShiftRightUnsigned, opSubtract, packFloat, policy, shift, unaryFails,
 } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -11,7 +11,7 @@ const integers: [NumericDomain, number, boolean][] = [
     [domainInt8, 8, true], [domainUInt8, 8, false], [domainInt16, 16, true], [domainUInt16, 16, false],
     [domainInt32, 32, true], [domainUInt32, 32, false], [domainInt64, 64, true], [domainUInt64, 64, false],
 ];
-const binary = [opAdd, opSubtract, opMultiply, opDivide, opRemainder, opShiftLeft, opShiftRight, opBitAnd, opBitOr, opBitXor];
+const binary = [opAdd, opSubtract, opMultiply, opDivide, opRemainder, opShiftLeft, opShiftRight, opShiftRightUnsigned, opPower, opBitAnd, opBitOr, opBitXor];
 
 function raw(input: bigint, width: number): NumericBits {
     const reduced = BigInt.asUintN(width, input);
@@ -34,7 +34,7 @@ test("an operation can fail if some value of its unknown operands makes it fail"
             for (const operator of binary) {
                 const operation = new NumericOperation(operator, domain, policy(operator, domain, checked));
                 const real = (left: NumericBits, right: NumericBits) => fails(it => it.calculate(operator, domain, policy(operator, domain, checked), left, right));
-                const rights = shift(operator) ? [0, 1, width - 1, width, 300].map(count => new NumericBits(0, count)) : values;
+                const rights = operator.same(opPower) ? [0, 1, 2, 3, width, 300].map(count => new NumericBits(0, count)) : shift(operator) ? [0, 1, width - 1, width, 300].map(count => new NumericBits(0, count)) : values;
                 const anyRight = new Set<NumericBits>();
                 let some = false;
                 for (const right of rights) {
@@ -42,7 +42,7 @@ test("an operation can fail if some value of its unknown operands makes it fail"
                     if (failing.length !== 0) some = true;
                     const answer = arithmeticFails(operation, null, right), where = [width, signed, checked, right.low].join(" ");
                     // For a sum of nothing the answer can be more careful than the truth.
-                    const exact = [opDivide, opRemainder, opShiftLeft, opShiftRight].some(other => other.same(operator));
+                    const exact = [opDivide, opRemainder, opShiftLeft, opShiftRight, opShiftRightUnsigned, opPower].some(other => other.same(operator));
                     assert.ok(exact ? answer === (failing.length !== 0) : answer || failing.length === 0, where);
                     for (const left of failing) anyRight.add(left);
                     if (width !== 8 || right.low % 16 < 3) for (const left of values) assert.equal(arithmeticFails(operation, left, right), failing.includes(left), where);
@@ -62,7 +62,7 @@ test("an operation can fail if some value of its unknown operands makes it fail"
 
 test("floating numbers do not fail", () => {
     for (const domain of [domainFloat32, domainFloat64]) {
-        for (const operator of [opAdd, opSubtract, opMultiply, opDivide, opRemainder]) {
+        for (const operator of [opAdd, opSubtract, opMultiply, opDivide, opRemainder, opPower]) {
             assert.equal(arithmeticFails(new NumericOperation(operator, domain, policy(operator, domain, true)), null, null), false);
         }
     }

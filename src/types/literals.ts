@@ -1,5 +1,5 @@
 import { base, digit } from "../base/digits.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
+import { Error, move, type mut, type uint32 } from "../platform/core.js";
 import type { SourceText } from "../platform/text.js";
 import { addWide, appendDigit, compareWide, lowWord, multiplyWide, shiftLeftWide, subtractWide,
     type Wide, wideLength, wideWord } from "../platform/wide.js";
@@ -18,6 +18,12 @@ export class Literal {
         this.numerator = wideWord(0);
         this.denominator = wideWord(1);
         this.sticky = false;
+    }
+
+    static one(): Literal {
+        let value = new Literal(false);
+        value.numerator = wideWord(1);
+        return move(value);
     }
 }
 

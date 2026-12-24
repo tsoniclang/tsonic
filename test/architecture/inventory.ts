@@ -93,7 +93,7 @@ export const portable = [
     "typing/locals.ts", "typing/members.ts", "typing/missing.ts", "typing/narrowing.ts", "typing/offers.ts", "typing/operands.ts", "typing/operators.ts",
     "typing/omissions.ts", "typing/overloads.ts", "typing/paths.ts", "typing/pattern-assignments.ts", "typing/pattern-bindings.ts",
     "typing/pattern-elements.ts", "typing/pattern-records.ts", "typing/pattern-sources.ts", "typing/pattern-steps.ts", "typing/patterns.ts", "typing/peers.ts", "typing/places.ts", "typing/quotations.ts", "typing/quoting.ts",
-    "typing/records.ts", "typing/releases.ts", "typing/requests.ts", "typing/resources.ts", "typing/return-places.ts", "typing/returned.ts", "typing/shared-fields.ts", "typing/slices.ts", "typing/solutions.ts", "typing/spine.ts", "typing/splits.ts", "typing/stack.ts",
+    "typing/records.ts", "typing/releases.ts", "typing/requests.ts", "typing/resources.ts", "typing/return-places.ts", "typing/returned.ts", "typing/settling.ts", "typing/shared-fields.ts", "typing/slices.ts", "typing/solutions.ts", "typing/spine.ts", "typing/splits.ts", "typing/stack.ts",
     "typing/statements.ts", "typing/static.ts", "typing/suspension.ts", "typing/switches.ts", "typing/targets.ts", "typing/tasks.ts",
     "typing/transfers.ts", "typing/trials.ts", "typing/unions.ts", "typing/unknowns.ts", "typing/updates.ts", "typing/waiting.ts",
     "verify/access.ts", "verify/arms.ts", "verify/arrival.ts", "verify/blame.ts", "verify/callers.ts",

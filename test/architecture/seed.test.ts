@@ -173,8 +173,8 @@ test("only the checked source contract is exported", async () => {
 
 test("the grammar and operator labels are the names of their constants", () => {
     for (const [file, prefix, value, count] of [
-        ["operators", "op", "NumericOperator", 17],
-        ["terminals", "token", "Terminal", 59],
+        ["operators", "op", "NumericOperator", 19],
+        ["terminals", "token", "Terminal", 68],
     ] as const) {
         const source = readFileSync("src/syntax/" + file + ".ts", "utf8");
         const labels = new Set<string>();

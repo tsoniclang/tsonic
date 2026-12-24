@@ -1,0 +1,29 @@
+{
+  "rules": [
+    {
+      "rule": "++ and -- are += 1 and -= 1",
+      "cases": [
+        {"name":"both-sides","library":true,"source":"export function run(): int32 { let n = 1; n++; ++n; ++n; n--; --n; return n; }","accepted":["run"],"calls":[{"call":"run","gives":2}]},
+        {"name":"for","library":true,"source":"export function run(): int32 { let sum = 0; for (let i: uint32 = 0; i < 4; i++) sum += 1; for (let i: uint8 = 9; i > 4; --i) sum++; return sum; }","accepted":["run"],"calls":[{"call":"run","gives":9}]},
+        {"name":"for-begins-with-it","library":true,"source":"export function run(): int32 { let i = 0; for (++i; i < 4; i++) {} return i; }","accepted":["run"],"calls":[{"call":"run","gives":4}]},
+        {"name":"wraps","library":true,"source":"export function run(): int32 { let n: uint8 = 255; n++; let m: int8 = -128; m--; return int32(n) * 1000 + int32(m); }","accepted":["run"],"calls":[{"call":"run","gives":127}]},
+        {"name":"float","library":true,"source":"export function run(): float64 { let x: float64 = 0.5; x++; return x; }","accepted":["run"],"calls":[{"call":"run","gives":1.5}]},
+        {"name":"place-once","library":true,"source":["function next(count: mut<int32[]>): uint32 { count.add(1); return 0; }","export function run(): int32 { let count: int32[] = []; let a: int32[] = [5, 6]; a[next(count)]++; ++a[next(count)]; return a[0] * 10 + int32(count.count); }"],"accepted":["run"],"calls":[{"call":"run","gives":72}]},
+        {"name":"operator-of-a-class","library":true,"source":["class V { readonly n: int32; constructor(n: int32) { this.n = n; } static [operators.add](a: V, b: int32): V { return new V(a.n + b); } }","export function run(): int32 { let v = new V(1); v++; return v.n; }"],"accepted":["run"],"calls":[{"call":"run","gives":2}]},
+        {"name":"new-line","library":true,"source":["export function run(): int32 {","  let a = 1","  let b = 1","  a","  ++b","  return a * 10 + b","}"],"accepted":["run"],"calls":[{"call":"run","gives":12}]},
+        {"name":"division-behind-it","library":true,"source":"export function run(): int32 { let a = 7; a++; const b = 8 / 2 / 2; return a / b; }","accepted":["run"],"calls":[{"call":"run","gives":4}]},
+        {"name":"constant","library":true,"source":"export function run(): int32 { const n = 1; n++; return n; }","refused":[{"code":"LOCAL02","at":"n","start":44,"end":45,"related":[{"at":"n","start":37,"end":38}]}]},
+        {"name":"boolean","library":true,"source":"export function run(): int32 { let b = true; b++; return 1; }","refused":[{"code":"BODY03","at":"b","start":45,"end":46}]}
+      ]
+    },
+    {
+      "rule": "an assignment has no value",
+      "cases": [
+        {"name":"behind","library":true,"source":"export function run(): int32 { let n = 1; const x = n++; return x; }","refused":[{"code":"SYN03","at":"++","start":53,"end":55,"reason":"An assignment has no value. Write it as a statement of its own."}]},
+        {"name":"before","library":true,"source":"export function run(): int32 { let n = 1; const x = ++n; return x; }","refused":[{"code":"SYN03","at":"++","start":52,"end":54,"reason":"An assignment has no value. Write it as a statement of its own."}]},
+        {"name":"input","library":true,"source":["function f(n: int32): int32 { return n; }","export function run(): int32 { let n = 1; return f(n++); }"],"refused":[{"code":"SYN03","at":"++","start":94,"end":96,"reason":"An assignment has no value. Write it as a statement of its own."}]},
+        {"name":"assignment","library":true,"source":"export function run(): int32 { let n = 1; const x = n = 2; return x; }","refused":[{"code":"SYN03","at":"=","start":54,"end":55,"reason":"An assignment has no value. Write it as a statement of its own."}]}
+      ]
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 import { Child, Siblings } from "./children.js";
 import { bindingNameRole } from "./leaves.js";
 import { arrowParameterRole } from "./declaration-roles.js";
-import { UnaryOperator, unaryGroupedExpression, BinaryOperator } from "./operation-roles.js";
+import { UnaryOperator, unaryGroupedExpression, BinaryOperator, binaryPower } from "./operation-roles.js";
 import { parameter } from "./declaration-data.js";
 import { expression, member } from "./expression-data.js";
 import { arrowBeforeAlternative, beginsArrow, beginsAsync } from "./lookahead.js";
@@ -18,7 +18,7 @@ import { TextLiteral } from "./production.js";
 import { patternLiteral } from "./pattern.js";
 import type { Scanner, TemplatePiece } from "./scan.js";
 import { type Operation, matches, ArrowHead, CallHead, openArray, openConditional, openConstruct, openField, openIndex,
-    openRecord, openTemplate, allowsArrow, binary, mixedCoalescing, prefix, priority } from "./precedence.js";
+    openRecord, openTemplate, allowsArrow, binary, mixedCoalescing, prefix, priority, signedPower } from "./precedence.js";
 import { arrowInputs, callAngles, construction, InputsAt, operand } from "./operands.js";
 import { fieldName } from "./records.js";
 import type { ReadExpression } from "./destructuring.js";
@@ -74,7 +74,7 @@ function listEnd(form: Operation): Terminal | null {
 
 function reduces(top: Operation, infix: BinaryOperator | null, token: Terminal): boolean {
     if (priority(top) === 0) return false;
-    if (infix !== null && priority(top) < priority(infix)) return false;
+    if (infix !== null && (priority(top) < priority(infix) || (infix.same(binaryPower) && is<BinaryOperator>(top) && top.same(binaryPower)))) return false;
     return !token.same(tokenQuestion) || (!matches(top, openConditional) && !is<ArrowHead>(top));
 }
 
@@ -347,7 +347,7 @@ class ExpressionParser {
             const frame = this.open();
             if (frame !== null) {
                 const top = frame.form;
-                if (infix !== null && mixedCoalescing(top, infix)) return unsupported(this.scanner, this.reports, "Expression");
+                if (infix !== null && (mixedCoalescing(top, infix) || signedPower(top, infix))) return unsupported(this.scanner, this.reports, "Expression");
                 if (listEnd(top) !== null && token.same(tokenComma)) {
                     if (!this.next()) return false;
                     blockEnd = false;

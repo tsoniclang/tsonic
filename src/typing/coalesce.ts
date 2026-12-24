@@ -2,7 +2,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import { is, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import { kindBoolean, kindNever, kindUnion, kindVoid } from "../types/domains.js";
 import { partitionAbsence } from "../types/patterns.js";
-import { Partition } from "../types/type-rows.js";
+import { Partition, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
 import { Building, Element, type ExpressionId, Faulty, Payload, Present, Projection, Question, Read, Tested, View } from "./expressions.js";
@@ -34,8 +34,20 @@ export class Coalesce implements ImplicitlyCopyable {
     }
 }
 
-export function coalesce(context: mut<Context>, rows: mut<TypedRows>, id: ExpressionId, request: Request,
-    reports: mut<Reports>): Coalesce | null {
+// Whether there is a value, and the types of both answers.
+export class Presence implements ImplicitlyCopyable {
+    readonly test: ExpressionId;
+    readonly matched: TypeId;
+    readonly known: boolean | null;
+
+    constructor(test: ExpressionId, matched: TypeId, known: boolean | null) {
+        this.test = test;
+        this.matched = matched;
+        this.known = known;
+    }
+}
+
+export function presence(context: mut<Context>, rows: mut<TypedRows>, id: ExpressionId, reports: mut<Reports>): Presence | null {
     const source = rows.expressions.at(id);
     const form = source.meaning;
     if (is<Faulty>(form)) return null;
@@ -50,12 +62,26 @@ export function coalesce(context: mut<Context>, rows: mut<TypedRows>, id: Expres
     const kind = types.kind(matched);
     const known = kind.same(kindNever) ? false : types.kind(parts.matched).same(kindNever) ? true : null;
     const split = new Partition(matched, parts.matched);
+    const node = source.node;
+    const test = rows.expression(node, types.existingPrimitive(kindBoolean), new Tested(id, split, known, new Question(parts.matched, true, null)));
+    return new Presence(test, matched, known);
+}
+
+export function coalesce(context: mut<Context>, rows: mut<TypedRows>, id: ExpressionId, request: Request,
+    reports: mut<Reports>): Coalesce | null {
+    const answer = presence(context, rows, id, reports);
+    if (answer === null) return null;
+    const known = answer.known;
+    const matched = answer.matched;
+    const source = rows.expressions.at(id);
+    const form = source.meaning;
+    const types = context.headers.types();
+    const kind = types.kind(matched);
     const payload = known === null && !kind.same(kindUnion);
     const access = rights(context, rows, source);
     const temporary = access.content.owned() && !is<Read | Building | Element | Projection | View | Payload>(form);
     const expected = types.numbers(matched) !== null ? matched : request.expected;
     const node = source.node;
-    const test = rows.expression(node, types.existingPrimitive(kindBoolean), new Tested(id, split, known, new Question(parts.matched, true, null)));
     const present = rows.expression(node, matched, new Present(id, payload, access, temporary));
-    return new Coalesce(test, present, request.arm(request.node, expected));
+    return new Coalesce(answer.test, present, request.arm(request.node, expected));
 }

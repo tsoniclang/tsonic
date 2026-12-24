@@ -50,6 +50,8 @@ export const opLessEqual: NumericOperator;
 export const opMultiply: NumericOperator;
 export const opNegate: NumericOperator;
 export const opRemainder: NumericOperator;
+export const opPower: NumericOperator;
+export const opShiftRightUnsigned: NumericOperator;
 export const opShiftLeft: NumericOperator;
 export const opShiftRight: NumericOperator;
 export const opSubtract: NumericOperator;

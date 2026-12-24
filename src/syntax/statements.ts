@@ -1,7 +1,7 @@
-import { LoopExit, exitBreak, exitContinue } from "./leaves.js";
+import { LoopExit, exitBreak, exitContinue, stepLiteral } from "./leaves.js";
 import { catchParameterRole, loopItemRole } from "./declaration-roles.js";
 import { localLet, localConst, localUsing, evaluateStatement, evaluateThrow, evaluateYield, evaluateRelay,
-    evaluateForUpdate, simpleAssignment } from "./operation-roles.js";
+    evaluateForUpdate, simpleAssignment, type AssignmentOperator } from "./operation-roles.js";
 import { parameter as catchInput } from "./declaration-data.js";
 import { Child, Siblings } from "./children.js";
 import { localBinding, write } from "./statement-data.js";
@@ -17,7 +17,7 @@ import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { rowCount } from "../platform/list.js";
-import { assignment } from "./assignment.js";
+import { assignment, stepping } from "./assignment.js";
 import { Children, type Completions } from "./events.js";
 import { Frames, readExpression } from "./expressions.js";
 import { readParts, readPlaces } from "./destructuring.js";
@@ -60,6 +60,9 @@ class Body {
     }
 
     private next(this: mut<Body>): boolean { return this.scanner.scan(this.reports); }
+
+    // Whether an expression or an assignment begins here.
+    private begins(): boolean { return stepping(this.scanner.kind()) !== null || startsExpression(this.scanner); }
 
     private start(): Start {
         return new Start(this.events.count(), this.scanner.start(), this.scanner.end());
@@ -110,13 +113,29 @@ class Body {
         return this.next();
     }
 
+    // `++n`
+    private stepped(this: mut<Body>, depth: uint32, mark: Start, operator: AssignmentOperator): boolean {
+        const site = this.scanner.span();
+        if (!this.reports.admitNodes(chargeExpression, 2, site) || !this.next() || !this.expression(depth)) return false;
+        const end = this.events.lastEnd();
+        this.events.leaf(stepLiteral, site);
+        const data = write(new Children(this.events, mark.first), operator);
+        this.events.close(data, this.scanner.range(mark.start, end), mark.first);
+        return true;
+    }
+
     private update(this: mut<Body>, depth: uint32, mark: Start): boolean {
         if (assignsParts(this.scanner)) return this.distribution(depth, mark);
+        const before = stepping(this.scanner.kind());
+        if (before !== null) return this.reports.admitNodes(chargeStatement, 1, this.scanner.span()) && this.stepped(depth, mark, before);
         if (!this.reports.admitNodes(chargeStatement, 1, this.scanner.span()) || !this.expression(depth)) return false;
-        const operator = assignment(this.scanner.kind());
+        const step = this.scanner.lineBefore() ? null : stepping(this.scanner.kind());
+        const operator = step ?? assignment(this.scanner.kind());
         if (operator === null) return true;
-        if (!this.reports.admitNodes(chargeExpression, 1, this.scanner.span()) || !this.next()) return false;
-        if (!this.expression(depth)) return false;
+        const site = this.scanner.span();
+        if (!this.reports.admitNodes(chargeExpression, step === null ? 1 : 2, site) || !this.next()) return false;
+        if (step !== null) this.events.leaf(stepLiteral, site);
+        else if (!this.expression(depth)) return false;
         const data = write(new Children(this.events, mark.first), operator);
         this.close(data, mark);
         return true;
@@ -213,7 +232,7 @@ class Body {
         }
         if (keyword(this.scanner, "return") || keyword(this.scanner, "throw") || keyword(this.scanner, "yield")
             || keyword(this.scanner, "break") || keyword(this.scanner, "continue")) return this.transfer(depth, mark);
-        if (!startsExpression(this.scanner)) {
+        if (!this.begins()) {
             if (!this.scanner.kind().same(tokenEnd)) return unsupported(this.scanner, this.reports, "Block");
             return failure(this.scanner, this.reports, "RBrace", "Block");
         }
@@ -291,7 +310,7 @@ class Body {
             if (local === null) return false;
             form = local;
         } else {
-            if (!startsExpression(this.scanner)) return failure(this.scanner, this.reports, "Expression", "For");
+            if (!this.begins()) return failure(this.scanner, this.reports, "Expression", "For");
             if (!this.update(depth, mark)) return false;
         }
         if (!this.scanner.kind().same(tokenSemicolon)) return failure(this.scanner, this.reports, "Semicolon", "For");
@@ -334,7 +353,7 @@ class Body {
         if (!this.scanner.kind().same(tokenRParen)) {
             step = this.events.nextChild(mark.first);
             const update = this.start();
-            if (!startsExpression(this.scanner)) return failure(this.scanner, this.reports, "Expression", "For");
+            if (!this.begins()) return failure(this.scanner, this.reports, "Expression", "For");
             if (!this.update(depth + 1, update)) return false;
             this.close(new Evaluation(evaluateForUpdate, new Child(1)), update);
         }

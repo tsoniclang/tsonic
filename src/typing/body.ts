@@ -15,7 +15,7 @@ import { type Arrival, ArrayValue, ArrowValue, type CapturedPlace, DirectCall, t
 import { Known } from "./known.js";
 import { Locals } from "./locals.js";
 import { Places } from "./paths.js";
-import { type Action, Combine, Sequence, Store, type StatementId, TypedStatement } from "./statements.js";
+import { type Action, Combine, Sequence, Settling, Store, type StatementId, TypedStatement } from "./statements.js";
 import type { Returned, Way } from "./returned.js";
 import type { Requirement, Selected } from "./targets.js";
 
@@ -207,6 +207,7 @@ export class TypedRows {
     renews(id: StatementId): boolean {
         const action = this.statements.at(id).action;
         if (is<Store>(action)) return this.replaces(action.target);
+        if (is<Settling>(action)) return this.replaces(action.store.target);
         return is<Combine>(action) && this.replaces(action.target);
     }
 

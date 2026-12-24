@@ -204,7 +204,7 @@ State: not built.
 | an integer type | `uint32`, as the count of a shift | wraps as `*` does. `checked(a ** n)` fails if the result does not fit. The exponent 0 gives 1. |
 | a float type | the same type | `Math.pow` of JavaScript, `Math.Pow` of .NET, `**` of Mojo. It never fails. |
 
-- A bare number on the right is a `uint32` for an integer on the left, and has the type of the left side for a float. A bare number on the left takes the type that the place expects, or that of a float on the right, and is otherwise an `int32`: `const r: float64 = 2 ** 0.5` is right, and `const r = 2 ** 0.5` is NUM01 at `0.5`, whose text proposes `2.0`. `2 ** -1` for an integer is NUM01 at `-1`. A variable of another type on the right is BODY02, whose text proposes the conversion.
+- A bare number on the right is a `uint32` for an integer on the left, and has the type of the left side for a float. A bare number on the left takes the type that the place expects, or that of a float on the right, and is otherwise an `int32`: `const r: float64 = 2 ** 0.5` is right, and `const r = 2 ** 0.5` is NUM01 at `0.5`, whose text proposes `2.0`. `2 ** -1` for an integer is NUM01 at `-1`. A variable of another type on the right is BODY03, as for a shift.
 - With a type parameter on the left, its bound has only integer types or only float types. Otherwise it is BODY03, because the type of the exponent would depend on the type argument.
 - No class can define it: the operators of a class stay `+ - * / %`.
 - For integers each target brings a small function that squares and multiplies. The number of multiplications depends on the bits of the exponent and not on its size. The interpreter does the same in `types/arithmetic`. A float power has no known value ([Values](../VALUES.md#operator-table)).
@@ -213,15 +213,15 @@ State: not built.
 
 **`**=` and `>>>=`** are compound assignments like the others.
 
-**`??=`, `&&=`, `||=`.** `Assignment` gets these operators, and typing makes one statement `Settling { target, operator, value }` from it.
+**`??=`, `&&=`, `||=`.** `Assignment` gets these operators, and typing makes one statement `Settling { test, when, store }` from it: the test, the answer that leads to the write, and the plain assignment.
 
 1. The place is resolved as for a plain assignment: receiver, calls, indexes and their checks, once. It is held like the destination of a plain assignment.
 2. The place is read: a `Test` for absence, or the `boolean`.
 3. In one arm of a `Choose` the value is evaluated and written, with the rules of a plain assignment. The other arm is empty. Core has nothing new.
 
 - So `list[next()] ??= make()` calls `next` once. `x ??= f(x)` is right, as `x = f(x)` is, because nothing is computed from the old value. `n += change(n)` stays an error.
-- The value has the type of the place, and an owner needs `move`. Afterwards the place is known to have a value if the value cannot be `null`, and if the place is one that a test can narrow ([part 4](04-unions.md)): after `a[next()] ??= 1` nothing is known about the next `a[next()]`. For `&&=` and `||=` the value is checked with what the test says, as the right side of `&&` and `||`.
-- `&&=` and `||=` take a `boolean` only (BODY02).
+- The value has the type of the place, and an owner needs `move`. Afterwards the place is known to have a value if the value cannot be `null`, and if the place is one that a test can narrow ([part 4](04-unions.md)): after `a[next()] ??= 1` nothing is known about the next `a[next()]`. 
+- `&&=` and `||=` take a `boolean` only (BODY03, as for `&&`).
 - **ASSIGN01:** the declared type of the place of a `??=` has no `null`, so the value would never be used. In a template a type parameter without this answer is accepted. For an entry of a map, `m[k] ??= v`, the text says that `m[k]` fails if there is no entry, and proposes `if (!m.has(k)) m.set(k, v);`.
 - A place that has no value yet is LOCAL01, as for `+=`.
 
@@ -241,9 +241,9 @@ State: not built.
 | `syntax/precedence`, `syntax/operators`, `syntax/operation-roles`, `syntax/assignment` | their strength and meaning. `**` binds more strongly than `*` and a sign, and to the right |
 | syntax/labels (not written yet) | the labels of the open loops, and LOOP04 |
 | `syntax/statements`, `syntax/statement`, `syntax/left-out` | the statements; the sentences for forms that exist now go away |
-| typing/settling (not written yet) | `??=`, `&&=` and `\|\|=` |
+| typing/settling | `??=`, `&&=` and `\|\|=` |
 | `typing/operators`, `typing/peers`, `typing/updates`, `types/operators`, `types/arithmetic`, `types/faults` | the two operators |
 | `typing/check`, `typing/exits`, `flow/routes`, `instances/active`, `typing/installation` | the late test, and jumps over several loops |
 | `lowering/assignment`, `lowering/loops`, `lowering/lower` | as above |
 
-**Proof.** For each operator every width, both signs, the counts and exponents 0, 1, the width and one less, `checked`, and constants against the running program. `2 ** 3 ** 2`, a sign on the left, `Map<string, Map<string, List<int32>>>`. For `??=`: a call, an index and a getter-like method in the place that count how often they run, and what is known afterwards about each of these places; a value that throws, a place that the value changes, an owner, a union with three members, a type parameter, a field of a constructor. For loops: `continue` in a `do`, a body that always leaves, a label over a `for…of` of a sequence with a release that is seen, over `try … finally`, over a `switch`, inside of an arrow, and each LOOP04.
+**Proof.** For each operator every width, both signs, the counts and exponents 0, 1, the width and one less, `checked`, and constants against the running program. `2 ** 3 ** 2`, a sign on the left, `Map<string, Map<string, Map<string, int32>>>`. For `??=`: a call, an index and a getter-like method in the place that count how often they run, and what is known afterwards about each of these places; a value that throws, a place that the value changes, an owner, a union with three members, a type parameter, a field of a constructor. For loops: `continue` in a `do`, a body that always leaves, a label over a `for…of` of a sequence with a release that is seen, over `try … finally`, over a `switch`, inside of an arrow, and each LOOP04.

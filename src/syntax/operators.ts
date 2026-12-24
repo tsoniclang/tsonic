@@ -15,11 +15,14 @@ export const opSubtract = new NumericOperator("Subtract");
 export const opMultiply = new NumericOperator("Multiply");
 export const opDivide = new NumericOperator("Divide");
 export const opRemainder = new NumericOperator("Remainder");
+export const opPower = new NumericOperator("Power");
 export const opBitAnd = new NumericOperator("BitAnd");
 export const opBitOr = new NumericOperator("BitOr");
 export const opBitXor = new NumericOperator("BitXor");
 export const opShiftLeft = new NumericOperator("ShiftLeft");
 export const opShiftRight = new NumericOperator("ShiftRight");
+// Fills with zeros. An operation has it only for a signed type.
+export const opShiftRightUnsigned = new NumericOperator("ShiftRightUnsigned");
 export const opLess = new NumericOperator("Less");
 export const opLessEqual = new NumericOperator("LessEqual");
 export const opGreater = new NumericOperator("Greater");
@@ -79,7 +82,7 @@ export function bits(operator: NumericOperator): boolean {
 }
 
 export function shift(operator: NumericOperator): boolean {
-    return operator.same(opShiftLeft) || operator.same(opShiftRight);
+    return operator.same(opShiftLeft) || operator.same(opShiftRight) || operator.same(opShiftRightUnsigned);
 }
 
 export function integerOnly(operator: NumericOperator): boolean {

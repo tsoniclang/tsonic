@@ -1,7 +1,7 @@
 import type { NumericDomain } from "../names/standard.js";
 import type { NumericBits } from "../platform/bits.js";
 import type { uint32 } from "../platform/core.js";
-import { opDivide, opRemainder, opShiftLeft, shift } from "../syntax/operators.js";
+import { opDivide, opPower, opRemainder, opShiftLeft, shift } from "../syntax/operators.js";
 import { Calculation } from "./arithmetic.js";
 import { floating } from "./domains.js";
 import { signedInteger, widthOf, within } from "./numbers.js";
@@ -55,6 +55,7 @@ export function arithmeticFails(operation: NumericOperation, left: NumericBits |
     }
     if (operator.same(opDivide)) return right === null || zero(right) || (checked && minusOne(right, domain));
     if (operator.same(opRemainder)) return right === null || zero(right);
+    if (operator.same(opPower) && right !== null && right.low <= 1) return false;
     return checked;
 }
 

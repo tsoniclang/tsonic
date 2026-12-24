@@ -91,6 +91,7 @@ const left = [
         "loops/indexed:the-order-of-the-calls",
         "loops/parts:the-order-of-release-of-new-items",
         "maps/release:the-order",
+        "ownership/filled-places:releases",
         "ownership/lent-values",
         "records/inputs:the-order-of-release",
         "records/parts:a-default-that-fails-releases-everything",
@@ -166,6 +167,7 @@ const left = [
         "constants/evaluated-applications:for-a-text-with-a-right-width",
     ]],
     ["An `Unknown` is made only at run time.", ["unknown/values"]],
+    ["The power of a float comes from the platform.", ["numbers/power:types", "numbers/power:float"]],
 ];
 
 // The findings of a program with the case and a constant for each of its calls.

@@ -2,11 +2,11 @@ import { domainFloat32, type NumericDomain } from "../names/standard.js";
 import { floating } from "./domains.js";
 import { type ArithmeticPolicy, type Fault, faultOverflow, faultConversionRange, faultShiftRange,
     faultZeroDivisor, faultBounds, modeChecked } from "./operators.js";
-import { type NumericOperator, opAdd, opSubtract, opMultiply, opDivide, opRemainder, opBitAnd, opBitOr,
-    opBitXor, opShiftLeft, opShiftRight, opLess, opLessEqual, opGreater, opGreaterEqual, opPositive, opNegate,
-    opComplement } from "../syntax/operators.js";
-import type { NumericBits } from "../platform/bits.js";
-import { Error, type float64, type mut } from "../platform/core.js";
+import { type NumericOperator, opAdd, opSubtract, opMultiply, opDivide, opRemainder, opPower, opBitAnd, opBitOr,
+    opBitXor, opShiftLeft, opShiftRightUnsigned, opLess, opLessEqual, opGreater, opGreaterEqual, opPositive, opNegate,
+    opComplement, shift } from "../syntax/operators.js";
+import { NumericBits } from "../platform/bits.js";
+import { Error, type float64, type mut, type uint32 } from "../platform/core.js";
 import { createFloatCodec, type FloatCodec, packFloat, unpackFloat } from "../platform/ieee.js";
 import { addWide, andWide, compareWide, invertWide, multiplyWide, negateWide, orWide, quotientWide,
     remainderWide, shiftLeftWide, shiftRightWide, signedWide, subtractWide, truncateWide, unsignedWide,
@@ -116,8 +116,9 @@ export class Calculation {
         if (operator.same(opNegate)) return negateWide(left);
         if (operator.same(opComplement)) return invertWide(left);
         if (second === null) throw new Error("Missing binary operand");
-        if (operator.same(opShiftLeft) || operator.same(opShiftRight)) {
+        if (shift(operator)) {
             if (second.low >= widthOf(domain)) return this.fail(faultShiftRange);
+            if (operator.same(opShiftRightUnsigned)) return shiftRightWide(wideInteger(first), second.low);
             return operator.same(opShiftLeft) ? shiftLeftWide(left, second.low) : shiftRightWide(left, second.low);
         }
         const right = integer(second, domain);
@@ -134,6 +135,27 @@ export class Calculation {
         throw new Error("Expected integer operation");
     }
 
+    // Multiplies as often as the exponent has bits. A factor that does not fit makes the result too large as well, because it is
+    // only formed if it is used.
+    private power(this: mut<Calculation>, domain: NumericDomain, base: NumericBits, exponent: uint32, checked: boolean): NumericBits | null {
+        let result: NumericBits = new NumericBits(0, 1);
+        let factor: NumericBits = base;
+        let rest = exponent;
+        while (rest !== 0) {
+            if ((rest & 1) !== 0) {
+                const product = store(multiplyWide(integer(result, domain), integer(factor, domain)), domain, checked);
+                if (product === null) return this.fail(faultOverflow);
+                result = product;
+            }
+            rest = rest >> 1;
+            if (rest === 0) break;
+            const square = store(multiplyWide(integer(factor, domain), integer(factor, domain)), domain, checked);
+            if (square === null) return this.fail(faultOverflow);
+            factor = square;
+        }
+        return result;
+    }
+
     calculate(this: mut<Calculation>, operator: NumericOperator, domain: NumericDomain, mode: ArithmeticPolicy,
         first: NumericBits, second: NumericBits | null): NumericBits | null {
         if (floating(domain)) {
@@ -142,6 +164,7 @@ export class Calculation {
             const right: float64 = second === null ? 0 : unpackFloat(this.codec, second, single);
             return packFloat(this.codec, floatOperation(operator, left, right), single);
         }
+        if (operator.same(opPower) && second !== null) return this.power(domain, first, second.low, mode.same(modeChecked));
         const result = this.integerOperation(operator, domain, first, second);
         if (result === null) return null;
         return store(result, domain, mode.same(modeChecked)) ?? this.fail(faultOverflow);

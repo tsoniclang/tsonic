@@ -1,8 +1,9 @@
 import { opAdd, opDivide, opGreater, opGreaterEqual, opLess, opLessEqual,
-    opMultiply, opNegate, opRemainder, opShiftLeft, opSubtract, type NumericOperator } from "../syntax/operators.js";
+    opMultiply, opNegate, opPower, opRemainder, opShiftLeft, opShiftRight, opShiftRightUnsigned, opSubtract, type NumericOperator } from "../syntax/operators.js";
 import { type NumericDomain } from "../names/standard.js";
 import { conversionRule, convertIntegerModulo, convertPreserve, floating } from "./domains.js";
 import { Error, is, type ImplicitlyCopyable } from "../platform/core.js";
+import { signedInteger } from "./numbers.js";
 
 import type { EvaluationFault, ArithmeticPolicy as ArithmeticName } from "../platform/vocabulary.js";
 
@@ -51,7 +52,7 @@ export const modeIEEE = new ArithmeticPolicy("IEEE");
 export function policy(operator: NumericOperator, domain: NumericDomain, checked: boolean): ArithmeticPolicy {
     if (floating(domain)) return modeIEEE;
     if (operator.same(opNegate) || operator.same(opAdd) || operator.same(opSubtract) || operator.same(opMultiply)
-        || operator.same(opDivide) || operator.same(opRemainder) || operator.same(opShiftLeft)) {
+        || operator.same(opDivide) || operator.same(opRemainder) || operator.same(opShiftLeft) || operator.same(opPower)) {
         return checked ? modeChecked : modeWrapping;
     }
     return modeExact;
@@ -67,6 +68,17 @@ export class NumericOperation implements ImplicitlyCopyable {
         this.domain = domain;
         this.policy = policy;
     }
+
+    // The operation that an operator of the source means in this domain. For an unsigned type `>>>` is `>>`.
+    static select(operator: NumericOperator, domain: NumericDomain, checked: boolean): NumericOperation {
+        const plain = operator.same(opShiftRightUnsigned) && !signedInteger(domain);
+        return new NumericOperation(plain ? opShiftRight : operator, domain, policy(operator, domain, checked));
+    }
+}
+
+// The power of a float. Each platform has its own last digits, so the compiler does not work it out.
+export function platformPower(operator: NumericOperator, domain: NumericDomain): boolean {
+    return operator.same(opPower) && floating(domain);
 }
 
 export class NumericConversion implements ImplicitlyCopyable {
