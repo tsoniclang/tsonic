@@ -29,7 +29,7 @@ export function example(): string {
 | `ListType` | `T[]` | `element` |
 | `ArrayType` | `T[N]` | `element`, `length` |
 | `MapType` | `Map<K, V>` | `key`, `value` |
-| `UnionType` | `A \| B` | `members`, and `absent`, which is `true` if `null` is one of them |
+| `UnionType` | `A \| B` | `members` without `null`, and `absent`, which is `true` if the union has `null` |
 | `RecordType` | `{ … }` | `fields`, in the order of the letters |
 | `ClassType` | a class | `fields` in the order of the class, `construction`, `hidden`, `drop`, `finish` |
 
@@ -116,7 +116,7 @@ export function example(): string {
 
 ## Classes
 
-A class shows its public fields. `construction` says how it can be built again from them: `inputs` has the inputs of the constructor in their order, and `missing` has the public fields that no input sets. It is `null` if the constructor is private, or if an input has no field with its name and type.
+A class shows its public fields. `construction` says how it can be built again from them: `inputs` has the inputs of the constructor in their order, and `missing` has the public fields for which there is no input. An input belongs to the field with the same name and type. What the constructor does with it is not looked at. `construction` is `null` if the constructor is private, if an input has no such field, or if an input is `mut`.
 
 `hidden` says that there are private fields. It does not say how many or what they are called. `drop` and `finish` say that the class has a [cleanup](cleanup.md) method or one that [has to be called](finish.md).
 
@@ -182,7 +182,7 @@ export function example(limit: int32): uint32 {
 ## Restrictions
 
 - The structure can be read only in code that the compiler runs: in `comptime`, in the value of a module constant, in the argument of [`code`](code.md), and in functions that have it as a parameter or a result. Everything else is AST01.
-- These types have no structure to read, and are AST02: functions, interfaces, classes with `@reference`, classes of a target, everything that holds a [borrow](views.md), `Task`, sequences, `Shared`, `Weak`, `Mutex`, `Atomic`, `Set`, `Error` and the types of regular expressions.
+- These types have no structure to read, and are AST02: functions, interfaces, classes with `@reference`, classes of a target, everything that holds a [borrow](views.md), `Task`, sequences, `Shared`, `Weak`, `Mutex`, `Atomic`, `Set`, `Error`, `Unknown`, `Position`, `Index`, `void`, `never` and the types of regular expressions.
 - Names of classes and aliases, private fields, type arguments and positions in a source are not shown.
 - The order of fields and of the members of a union is the same for every target. A position in it is not a stable number for a file or a network, because a new member moves the others.
 - An argument for `ast<F>` is an arrow function with one expression, written at the call. A function with such a parameter cannot be used as a value or implement a member of an interface.

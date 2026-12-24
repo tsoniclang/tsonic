@@ -41,7 +41,7 @@ The text is one arrow function, with an expression or a block. It can use
 - everything that the file with the `code` can use: its functions, its classes and its imports, also private ones,
 - the names of the language.
 
-It cannot see the parameters and variables of the function around it. Give them to the made function as inputs.
+The names of a file or of the language always mean the same as in the file. The text cannot see the parameters and variables of the function around it. Give them to the made function as inputs.
 
 ## Types without a name
 
@@ -105,7 +105,7 @@ An error in the text is shown at the `code` too, with the line of the text below
 ## Restrictions
 
 - The text contains no `comptime`, `ast` or `code`, no second arrow function, no `async`, no `await` and no `yield`.
-- `code` cannot be used in the value of a module constant, in a `comptime` or in the argument of another `code`. Something that the compiler runs cannot call a made function either (CODE03).
+- `code` cannot be used in the value of a module constant, in a `comptime` or in the argument of another `code`. Nor can a function that the compiler runs come to a `code`, even if it does not call the made function (CODE03).
 - `F` is written, and has no type parameters of its own.
 - The text can use a member of an imported package only if the source of the program uses that member somewhere (CODE06). The compiler does not ask packages for more after it has begun to check.
 - An error in a made function that runs is shown at the `code`. A text has no file, so there is no line in it to show.
