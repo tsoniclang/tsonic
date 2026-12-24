@@ -217,10 +217,12 @@ export class PrivateGroup {
     verify(this: mut<PrivateGroup>, headers: mut<Headers>, bodies: mut<Bodies>, group: mut<Demand>, rows: mut<ProgramRows>,
         reports: mut<Reports>): boolean {
         bodies.begin();
+        const before = reports.findingCount();
+        // An instance would find a type that is wrong once more.
+        if (!headers.finishRequirements(reports) || reports.findingCount() !== before) return false;
         this.reserve(headers, group);
         if (!this.collect(headers, bodies, group, reports)) return false;
         if (group.count() === 0) return true;
-        const before = reports.findingCount();
         const constants: borrow<IdList<Declaration>> = this.reached.constants;
         for (let i: uint32 = 0; i < constants.count(); i += 1) {
             if (!bodies.fragment(headers, group, this.inputs.source(constants.at(i)), rows, reports)) return false;

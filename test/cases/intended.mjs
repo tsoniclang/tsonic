@@ -512,6 +512,9 @@ export const intended = new Map([
     ["constants/later-instances:one-cleanup-method", cleanup],
     ["constants/later-instances:in-an-arrow-that-another-function-calls",
         { error: "Expired activation", reason: "The evaluation of 0.2.0 stops with an error of its own when an arrow of a generic function fails." }],
+    // The type of a call reaches a union with void in the called function.
+    ...["call-in-a-test", "call-in-a-request", "call-in-a-test-and-a-wrong-body", "call-before-the-function-and-a-wrong-body"].map(name => ["constants/values-in-a-test:" + name,
+        { error: "Void is not a value type", reason: "0.2.0 stops with an error of its own when a type argument is void and a function that the called one calls needs a value." }]),
 ]);
 
 // The reason of an entry if this outcome of 0.2.0 is the listed one, and otherwise null. `failed` is the text of its internal error.

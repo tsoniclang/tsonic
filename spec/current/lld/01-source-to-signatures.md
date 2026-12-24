@@ -87,6 +87,7 @@ The catalog keeps its key when discovery takes a unit. Two instances may use the
 | diagnostics/detail | Plain code, expected value, actual value, difference, name, decorator, unsupported syntax, missing member, fault, or advice: what to write in this case, with the expected and the actual value if the code has them. `Term` is a type or a token there: the word of its kind for programs, and how the source writes it | unrelated optional fields |
 | diagnostics/finding | `Finding(span, detail, evidence, requests)` and constructors per shape | formatting text |
 | diagnostics/reports | Charge, retain, commit and discard findings. Sort by source order, position and priority | undoing real work spent by a failed candidate |
+| diagnostics/withheld | Findings of a check that is made once and was made in a trial. Keep them there, and report them outside of one | deciding what is checked again |
 | diagnostics/location | `SourceIndex` resolves a span to path, line and column | owning a tree |
 | diagnostics/diagnostics | Public collection of detail, primary location and related sites | mutable analysis state |
 

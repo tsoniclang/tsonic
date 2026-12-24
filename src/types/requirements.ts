@@ -6,6 +6,7 @@ import { kindSlice, kindVariable, kindVoid } from "./domains.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
+import { Withheld } from "../diagnostics/withheld.js";
 import type { Span } from "../source/span.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -71,6 +72,7 @@ export class ValueRequirements {
     private waiting: List<List<Forward>>;
     private ready: TypeList;
     private pending: List<Forward>;
+    private withheld: Withheld;
 
     constructor() {
         this.serial = 0;
@@ -81,6 +83,7 @@ export class ValueRequirements {
         this.waiting = createList<List<Forward>>();
         this.ready = new IdList<TypeRow>();
         this.pending = createList<Forward>();
+        this.withheld = new Withheld();
     }
 
     get(owner: DeclarationId, slot: uint32): ValuePosition | null {
@@ -155,6 +158,7 @@ export class ValueRequirements {
     // A later header can establish the premise and enqueue its consequences.
     finishRequirements(this: mut<ValueRequirements>, types: Types, reports: mut<Reports>): boolean {
         if (rowCount(this.marks) !== 0) throw new Error("Unclosed substitution mark");
+        const before = reports.findingCount();
         for (let index: uint32 = 0; index < rowCount(this.pending); index += 1) {
             const edge: Forward = rowAt(this.pending, index);
             const reason = this.get(edge.owner, edge.slot);
@@ -187,7 +191,8 @@ export class ValueRequirements {
         }
         this.ready.clear();
         this.assertComplete();
-        return true;
+        // An edge can belong to code that a trial has nothing to do with. So the trial goes on.
+        return this.withheld.settle(before, reports);
     }
 }
 
