@@ -60,6 +60,7 @@ export class Demand {
     readonly symbolic: boolean;
     // A request has no answer yet.
     readonly asks: boolean;
+    private readonly searches: boolean;
     private receivers: PairIndex;
     private methods: PairIndex;
     answers: Answers;
@@ -75,6 +76,7 @@ export class Demand {
     constructor(bindings: Bindings, role: DemandRole) {
         this.symbolic = role.same(demandProof);
         this.asks = !role.same(demandCode);
+        this.searches = role.same(demandSearch);
         this.bindings = bindings;
         this.layouts = new Layouts(bindings);
         this.promises = new Promises();
@@ -114,9 +116,10 @@ export class Demand {
         reports: mut<Reports>): InstanceId | null {
         const owner = declaredOwner(this.bindings, headers, declaration);
         const key = new InstanceKey(declaration, owner, noArguments);
-        // Private ordinary definitions are checked once regardless of reachability.
+        // Private ordinary definitions are checked once regardless of reachability. The search has the unused ones too, and
+        // cannot tell which they are.
         const site = this.span(this.bindings.nameNode(declaration));
-        const charge = this.published === null;
+        const charge = this.published === null && !this.searches;
         return this.enter(key, site, charge, reports);
     }
 
