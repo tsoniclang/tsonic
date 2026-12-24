@@ -1,0 +1,282 @@
+{
+  "rules": [
+    {
+      "rule": "a condition is a text with places for its values",
+      "cases": [
+        {
+          "name": "conditions",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "sql.ts", "path": "src/sql.ts", "text": { "file": "ast/sql.tsonic.ts" } },
+            {
+              "instance": "app",
+              "module": "a.ts",
+              "path": "src/a.ts",
+              "text": [
+                "import { where, Query } from \"./sql.ts\";",
+                "type User = { age:int32, name:string, score:int32|null, active:boolean, rating:float64, address:{ city:string } };",
+                "function show(q:Query): string {",
+                "    let s=q.text;",
+                "    for(const v of q.values) {",
+                "        if(is<int32>(v)) s+=`|i:${v}`;",
+                "        else if(is<boolean>(v)) s+=`|b:${v}`;",
+                "        else s+=\"|s:\"+v;",
+                "    }",
+                "    return s;",
+                "}",
+                "export function equal():string { return show(where<User>(u => u.age === 18)); }",
+                "export function different():string { return show(where<User>(u => u.age !== 18)); }",
+                "export function less():string { return show(where<User>(u => u.age < 18)); }",
+                "export function lessOrEqual():string { return show(where<User>(u => u.age <= 18)); }",
+                "export function greater():string { return show(where<User>(u => u.age > 18)); }",
+                "export function greaterOrEqual():string { return show(where<User>(u => u.age >= 18)); }",
+                "export function isNull():string { return show(where<User>(u => u.score === null)); }",
+                "export function narrow():string { return show(where<User>(u => u.score !== null && u.score > 0)); }",
+                "export function nullWord():string { return show(where<User>(u => u.name === \"null\")); }",
+                "export function nested():string { return show(where<User>(u => u.address.city === \"Oslo\")); }",
+                "export function prefix():string { return show(where<User>(u => u.name.startsWith(\"A%_\"))); }",
+                "export function escaped():string { return show(where<User>(u => u.name.startsWith(\"!_\"))); }",
+                "export function group():string { return show(where<User>(u => !(u.age < 18 || u.active === false))); }",
+                "export function quotedText():string { return show(where<User>(u => u.name === \"O\\\\Neil \\\"X\\\"\\n2\")); }"
+              ]
+            }
+          ],
+          "roots": [["app", "a.ts"]],
+          "accepted": [
+            "equal",
+            "different",
+            "less",
+            "lessOrEqual",
+            "greater",
+            "greaterOrEqual",
+            "isNull",
+            "narrow",
+            "nullWord",
+            "nested",
+            "prefix",
+            "escaped",
+            "group",
+            "quotedText"
+          ],
+          "calls": [
+            { "call": "equal", "gives": "\"age\" = ?|i:18" },
+            { "call": "different", "gives": "\"age\" <> ?|i:18" },
+            { "call": "less", "gives": "\"age\" < ?|i:18" },
+            { "call": "lessOrEqual", "gives": "\"age\" <= ?|i:18" },
+            { "call": "greater", "gives": "\"age\" > ?|i:18" },
+            { "call": "greaterOrEqual", "gives": "\"age\" >= ?|i:18" },
+            { "call": "isNull", "gives": "\"score\" IS NULL" },
+            { "call": "narrow", "gives": "(\"score\" IS NOT NULL AND \"score\" > ?)|i:0" },
+            { "call": "nullWord", "gives": "\"name\" = ?|s:null" },
+            { "call": "nested", "gives": "\"address.city\" = ?|s:Oslo" },
+            { "call": "prefix", "gives": "\"name\" LIKE ? ESCAPE '!'|s:A!%!_%" },
+            { "call": "escaped", "gives": "\"name\" LIKE ? ESCAPE '!'|s:!!!_%" },
+            { "call": "group", "gives": "(NOT (\"age\" < ? OR \"active\" = ?))|i:18|b:false" },
+            { "call": "quotedText", "gives": "\"name\" = ?|s:O\\Neil \"X\"\n2" }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a condition has a second input",
+      "cases": [
+        {
+          "name": "second-input",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "sql.ts", "path": "src/sql.ts", "text": { "file": "ast/sql.tsonic.ts" } },
+            {
+              "instance": "app",
+              "module": "a.ts",
+              "path": "src/a.ts",
+              "text": [
+                "import { where, Query } from \"./sql.ts\";",
+                "type User = { age:int32, name:string, score:int32|null, active:boolean, rating:float64, address:{ city:string } };",
+                "type Filter = { limit:int32, text:string };",
+                "function show(q:Query): string {",
+                "    let s=q.text;",
+                "    for(const v of q.values) {",
+                "        if(is<int32>(v)) s+=`|i:${v}`;",
+                "        else if(is<boolean>(v)) s+=`|b:${v}`;",
+                "        else s+=\"|s:\"+v;",
+                "    }",
+                "    return s;",
+                "}",
+                "export function bound():string { return show(where<User, Filter>({limit:65,text:\"A\"}, (u,p) => u.age >= p.limit)); }",
+                "export function boundPrefix():string { return show(where<User, Filter>({limit:18,text:\"A%_\"}, (u,p) => u.age >= p.limit && u.name.startsWith(p.text))); }"
+              ]
+            }
+          ],
+          "roots": [["app", "a.ts"]],
+          "accepted": ["bound", "boundPrefix"],
+          "calls": [{ "call": "bound", "gives": "\"age\" >= ?|i:65" }, { "call": "boundPrefix", "gives": "(\"age\" >= ? AND \"name\" LIKE ? ESCAPE '!')|i:18|s:A!%!_%" }]
+        }
+      ]
+    },
+    {
+      "rule": "the library refuses an operation when the program is compiled",
+      "cases": [
+        {
+          "name": "refused-operations",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "sql.ts", "path": "src/sql.ts", "text": { "file": "ast/sql.tsonic.ts" } },
+            {
+              "instance": "app",
+              "module": "a.ts",
+              "path": "src/a.ts",
+              "text": [
+                "import { where, Query } from \"./sql.ts\";",
+                "type User = { age:int32, name:string, score:int32|null, active:boolean, rating:float64, address:{ city:string } };",
+                "function show(q:Query): string {",
+                "    let s=q.text;",
+                "    for(const v of q.values) {",
+                "        if(is<int32>(v)) s+=`|i:${v}`;",
+                "        else if(is<boolean>(v)) s+=`|b:${v}`;",
+                "        else s+=\"|s:\"+v;",
+                "    }",
+                "    return s;",
+                "}",
+                "export function arithmetic():string { return show(where<User>(u => u.age + 1 > 18)); }",
+                "export function division():string { return show(where<User>(u => u.age / 2 > 3)); }",
+                "export function unsupported():string { return show(where<User>(u => u.name.contains(\"a\"))); }",
+                "export function float():string { return show(where<User>(u => u.rating >= 0.5)); }",
+                "export function twoColumns():string { return show(where<User>(u => u.age === u.age)); }"
+              ]
+            }
+          ],
+          "roots": [["app", "a.ts"]],
+          "refused": [
+            {
+              "code": "CONST04",
+              "module": ["app", "sql.ts"],
+              "at": "code",
+              "start": 4623,
+              "end": 4627,
+              "related": [
+                { "module": ["app", "sql.ts"], "at": "query(test)", "start": 4641, "end": 4652 },
+                { "module": ["app", "sql.ts"], "at": "condition(test.result, args)", "start": 4229, "end": 4257 },
+                { "module": ["app", "sql.ts"], "at": "column(left)", "start": 3567, "end": 3579 },
+                { "module": ["app", "sql.ts"], "at": "throw new Error(\"expected column\");", "start": 1641, "end": 1676 },
+                { "module": ["app", "a.ts"], "at": "where<User>(u => u.age + 1 > 18)", "start": 420, "end": 452 }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "module": ["app", "sql.ts"],
+              "at": "code",
+              "start": 4623,
+              "end": 4627,
+              "related": [
+                { "module": ["app", "sql.ts"], "at": "query(test)", "start": 4641, "end": 4652 },
+                { "module": ["app", "sql.ts"], "at": "condition(test.result, args)", "start": 4229, "end": 4257 },
+                { "module": ["app", "sql.ts"], "at": "column(left)", "start": 3567, "end": 3579 },
+                { "module": ["app", "sql.ts"], "at": "throw new Error(\"expected column\");", "start": 1641, "end": 1676 },
+                { "module": ["app", "a.ts"], "at": "where<User>(u => u.age / 2 > 3)", "start": 505, "end": 536 }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "module": ["app", "sql.ts"],
+              "at": "code",
+              "start": 4623,
+              "end": 4627,
+              "related": [
+                { "module": ["app", "sql.ts"], "at": "query(test)", "start": 4641, "end": 4652 },
+                { "module": ["app", "sql.ts"], "at": "condition(test.result, args)", "start": 4229, "end": 4257 },
+                { "module": ["app", "sql.ts"], "at": "comparison(name)", "start": 3424, "end": 3440 },
+                { "module": ["app", "sql.ts"], "at": "throw new Error(\"unsupported SQL operati…", "start": 2867, "end": 2912 },
+                { "module": ["app", "a.ts"], "at": "where<User>(u => u.name.contains(\"a\"))", "start": 592, "end": 630 }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "module": ["app", "sql.ts"],
+              "at": "code",
+              "start": 4623,
+              "end": 4627,
+              "related": [
+                { "module": ["app", "sql.ts"], "at": "query(test)", "start": 4641, "end": 4652 },
+                { "module": ["app", "sql.ts"], "at": "condition(test.result, args)", "start": 4229, "end": 4257 },
+                { "module": ["app", "sql.ts"], "at": "kindOf(right)", "start": 3595, "end": 3608 },
+                { "module": ["app", "sql.ts"], "at": "valueKind(ast(e.type))", "start": 2096, "end": 2118 },
+                { "module": ["app", "sql.ts"], "at": "throw new Error(\"unsupported SQL type\");", "start": 1915, "end": 1955 },
+                { "module": ["app", "a.ts"], "at": "where<User>(u => u.rating >= 0.5)", "start": 680, "end": 713 }
+              ]
+            },
+            {
+              "code": "CONST04",
+              "module": ["app", "sql.ts"],
+              "at": "code",
+              "start": 4623,
+              "end": 4627,
+              "related": [
+                { "module": ["app", "sql.ts"], "at": "query(test)", "start": 4641, "end": 4652 },
+                { "module": ["app", "sql.ts"], "at": "condition(test.result, args)", "start": 4229, "end": 4257 },
+                { "module": ["app", "sql.ts"], "at": "argument(right)", "start": 3881, "end": 3896 },
+                { "module": ["app", "sql.ts"], "at": "columnPath(e, 1)", "start": 2259, "end": 2275 },
+                { "module": ["app", "sql.ts"], "at": "columnPath(e.object, input)", "start": 1478, "end": 1505 },
+                { "module": ["app", "sql.ts"], "at": "throw new Error(\"wrong input\");", "start": 1335, "end": 1366 },
+                { "module": ["app", "a.ts"], "at": "where<User>(u => u.age === u.age)", "start": 768, "end": 801 }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the compiler refuses an arrow that is no single expression of its parameters",
+      "cases": [
+        {
+          "name": "refused-arrows",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "sql.ts", "path": "src/sql.ts", "text": { "file": "ast/sql.tsonic.ts" } },
+            {
+              "instance": "app",
+              "module": "a.ts",
+              "path": "src/a.ts",
+              "text": [
+                "import { where } from \"./sql.ts\";",
+                "type User = { age:int32, name:string, score:int32|null, active:boolean, rating:float64, address:{ city:string } };",
+                "export function captured():string { const limit = 18; return where<User>(u => u.age >= limit).text; }",
+                "export function block():string { return where<User>(u => {return u.age > 18;}).text; }",
+                "export function unsupportedSyntax():string { return where<User>(u => (u.age & 1) === 1).text; }"
+              ]
+            }
+          ],
+          "roots": [["app", "a.ts"]],
+          "refused": [
+            {
+              "code": "AST04",
+              "module": ["app", "a.ts"],
+              "at": "limit",
+              "start": 236,
+              "end": 241,
+              "related": [],
+              "reason": "The code of an arrow for an ast parameter knows only the parameters of the arrow. Pass the value as an input of the function."
+            },
+            {
+              "code": "AST03",
+              "module": ["app", "a.ts"],
+              "at": "u => {return u.age > 18;}",
+              "start": 303,
+              "end": 328,
+              "related": [{ "module": ["app", "sql.ts"], "at": "test: ast<(row: Row) => boolean>", "start": 4562, "end": 4594 }],
+              "reason": "Write an arrow with one expression here, as in u => u.age >= 18."
+            },
+            {
+              "code": "AST04",
+              "module": ["app", "a.ts"],
+              "at": "u.age & 1",
+              "start": 408,
+              "end": 417,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

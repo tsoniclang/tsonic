@@ -1,7 +1,10 @@
-// The text of a source: a string, a list of lines, or parts that can repeat.
+import { readFileSync } from "node:fs";
+
+// The text of a source: a string, a list of lines, a file of the corpus, or parts that can repeat.
 export function textOf(source) {
     if (typeof source === "string") return source;
     if (Array.isArray(source)) return source.join("\n");
+    if (source.file !== undefined) return readFileSync(new URL("corpus/" + source.file, import.meta.url), "utf8");
     return source.parts.map(part => typeof part === "string" ? part : repeated(part)).join("");
 }
 
