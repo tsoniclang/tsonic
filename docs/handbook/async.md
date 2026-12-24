@@ -3,7 +3,7 @@
 An `async` function returns a `Task`. `await` waits for its result.
 
 ```ts run finished(example) = 22
-async function half(n: owned<int32>): Task<int32> {
+async function half(n: int32): Task<int32> {
     return n / 2;
 }
 
@@ -23,7 +23,7 @@ export async function example(): Task<int32> {
 To wait for a task that has a name, move it.
 
 ```ts run finished(example) = 3
-async function get(n: owned<int32>): Task<int32> { return n; }
+async function get(n: int32): Task<int32> { return n; }
 
 export async function example(): Task<int32> {
     const first = get(1);
@@ -37,7 +37,7 @@ export async function example(): Task<int32> {
 The `main` of a program can return a `Task<void>`.
 
 ```ts compiles
-async function twice(n: owned<int32>): Task<int32> { return n * 2; }
+async function twice(n: int32): Task<int32> { return n * 2; }
 
 export async function main(): Task<void> {
     const result = await twice(21);
@@ -92,12 +92,12 @@ export async function example(pixel: Pixel): Task<int32> {
 }
 ```
 
-Or let the function own the value, with `owned<Pixel>`. A `string` is borrowed like an object, so a text that is used after an `await` needs `owned<string>`.
+Or let the function own the value, with `owned<Pixel>`. A parameter whose type is [copied implicitly](copying.md#implicit-copies), such as a number or a text, needs nothing: the function has its own copy.
 
 ```ts run finished(example) = "Hello, Ada"
 async function wait(): Task<void> {}
 
-async function greet(name: owned<string>): Task<string> {
+async function greet(name: string): Task<string> {
     await wait();
     return `Hello, ${name}`;
 }
@@ -110,7 +110,7 @@ export async function example(): Task<string> {
 A loop over a list borrows the list, so its body cannot use `await`. Count with an index.
 
 ```ts run finished(example) = 3
-async function send(name: owned<string>): Task<uint32> { return name.byteCount; }
+async function send(name: string): Task<uint32> { return name.byteCount; }
 
 export async function example(): Task<uint32> {
     const names: string[] = ["a", "bc"];

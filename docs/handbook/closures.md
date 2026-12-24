@@ -62,7 +62,7 @@ While `add` is in use, `sum` belongs to it. Other code cannot read or change `su
 A function that is returned or stored cannot borrow from variables that end. `move(() => …)` gives the variables to the closure.
 
 ```ts run example() = 42
-function counter(start: owned<int32>): () => int32 {
+function counter(start: int32): () => int32 {
     return move(() => start + 1);
 }
 
@@ -83,7 +83,29 @@ return () => start + 1;
        ^ ORIGIN02 This value may outlive its backing storage or violate the declared origin.
 ```
 
-`move` takes every variable that the function uses. To keep one, make a copy first and let the function use the copy.
+A variable of a type that is [copied implicitly](copying.md#implicit-copies) is copied, and you can go on using it. `move` takes every other variable that the function uses. To keep one, make a copy first and let the function use the copy.
+
+```ts run example() = 15
+export function example(): int32 {
+    let n: int32 = 1;
+    const before = move(() => n);
+    n = 5;
+    return before() * 10 + n;
+}
+```
+
+```ts fails LOCAL01
+export function example(): uint32 {
+    const rows: int32[] = [1, 2];
+    const count = move(() => rows.count);
+    return rows.count + count();
+}
+```
+
+```errors
+return rows.count + count();
+       ^ LOCAL01 This binding may be uninitialized or already consumed.
+```
 
 The closure owns these values and cleans them up when it ends.
 
@@ -108,10 +130,10 @@ export function example(): int32 {
 }
 ```
 
-`pixel` cannot be changed while `read` is in use. A text is lent in the same way as an object. If the function should not depend on it, take it as `owned<string>` and use `move(() => …)`.
+`pixel` cannot be changed while `read` is in use. A text is lent in the same way, because the result depends on it. If the function should not depend on it, use `move(() => …)`, which copies the text.
 
 ```ts run example() = "Hello, Mira"
-function greeter(greeting: owned<string>): (name: string) => string {
+function greeter(greeting: string): (name: string) => string {
     return move((name: string): string => `${greeting}, ${name}`);
 }
 

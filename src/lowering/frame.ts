@@ -230,6 +230,9 @@ export class Frame {
         return this.locals.at(local.position < inputs ? local.position : local.position - this.outer);
     }
 
+    // From here on the name means this slot, and not the input.
+    replace(this: mut<Frame>, input: LocalId, slot: SlotId): void { this.locals.replace(input.position, slot); }
+
     // The names of the pattern belong to the scope that is open now. Everything else ends with the pattern.
     beginPattern(this: mut<Frame>): void {
         const outer = this.scope();

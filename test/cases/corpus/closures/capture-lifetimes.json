@@ -67,9 +67,7 @@
             "function f(b: boolean): void { let r = new R(1); let k = move((): void => { if (b) { eat(move(r)); } }); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "ARROW02", "at": "b", "start": 210, "end": 211, "related": [{ "at": "b: boolean", "start": 141, "end": 151 }] }
-          ]
+          "refused": [{ "code": "ARROW02", "at": "}", "start": 231, "end": 232, "related": [{ "at": "let r = new R(1);", "start": 161, "end": 178 }] }]
         },
         {
           "name": "capture-whole-after-each-call-7",
@@ -105,9 +103,16 @@
             "function f(): void { let r = new R(1); let k = (): void => { const j = move((): int32 => r.n); }; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "ARROW02", "at": "r.n", "start": 183, "end": 186, "related": [{ "at": "let r = new R(1);", "start": 115, "end": 132 }] }
-          ]
+          "accepted": true
+        },
+        {
+          "name": "closure-without-move-cannot-take-2-taken",
+          "source": [
+            "class N { v: int32; constructor(v: int32) { this.v = v; } } function look(n: N): int32 { return n.v; } class R { n: N; constructor(n: int32) { this.n = new N(n); } @drop end(this: mut<R>): void { } }",
+            "function f(): void { let r = new R(1); let k = (): void => { const j = move((): int32 => look(r.n)); }; }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "ARROW02", "at": "r.n", "start": 294, "end": 297, "related": [{ "at": "let r = new R(1);", "start": 221, "end": 238 }] }]
         }
       ]
     },
@@ -138,9 +143,15 @@
             "class Z { x: int32; constructor() { this.x = 1; } r(): void { const k = move((): int32 => this.x); } }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "ARROW02", "at": "this.x", "start": 90, "end": 96, "related": [{ "at": "r(): void { const k = move((): int32 => …", "start": 50, "end": 100 }] }
-          ]
+          "accepted": true
+        },
+        {
+          "name": "this-in-arrow-receiver-around-3-taken",
+          "source": [
+            "class N { v: int32; constructor(v: int32) { this.v = v; } } function look(n: N): int32 { return n.v; } class Z { x: N; constructor() { this.x = new N(1); } r(): void { const k = move((): int32 => look(this.x)); } }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "ARROW02", "at": "this.x", "start": 201, "end": 207, "related": [{ "at": "r(): void { const k = move((): int32 => …", "start": 156, "end": 212 }] }]
         },
         {
           "name": "this-in-arrow-receiver-around-4",

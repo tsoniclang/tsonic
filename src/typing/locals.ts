@@ -1,8 +1,9 @@
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { LocalValue, type ParameterValue } from "../names/symbol.js";
-import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { NodeId } from "../syntax/node.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
@@ -54,6 +55,8 @@ export class Locals {
     // The last inputs, which an arrow does not write.
     private omitted: uint32;
     private outsides: List<Outside>;
+    // The inputs that the body copies into a slot of its own.
+    private own: IdList<Local>;
     // For the name of an entry of a map, which is the local of its key, the local of its value.
     private entries: PairIndex;
 
@@ -64,6 +67,7 @@ export class Locals {
         this.receivers = 0;
         this.omitted = 0;
         this.outsides = createList<Outside>();
+        this.own = new IdList<Local>();
         this.entries = new PairIndex();
     }
 
@@ -97,6 +101,9 @@ export class Locals {
     }
 
     isOmitted(id: LocalId): boolean { return id.position < this.inputs && id.position >= this.inputs - this.omitted; }
+
+    keep(this: mut<Locals>, id: LocalId): void { this.own.append(id); }
+    kept(): borrow<IdList<Local>> { return this.own; }
 
     // Null stands for the receiver.
     enclose(this: mut<Locals>, value: LocalValue | ParameterValue | null, local: Local, outside: Outside): LocalId {
@@ -179,6 +186,8 @@ export class Locals {
     }
 
     parameterCount(): uint32 { return this.inputs; }
+    // The first input behind the receiver.
+    first(): uint32 { return this.receivers; }
     // The names after these belong to the body itself.
     outerCount(): uint32 { return rowCount(this.outsides); }
     count(): uint32 { return this.rows.count(); }

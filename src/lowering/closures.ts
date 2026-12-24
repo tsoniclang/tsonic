@@ -4,7 +4,7 @@ import type { ClosureId } from "../core/key.js";
 import { Origin, roleWritten } from "../core/origin.js";
 import { ElementStep, type PlaceId } from "../core/place.js";
 import type { SlotId } from "../core/slot.js";
-import { Borrow, Move } from "../core/transfer.js";
+import { Borrow, Copy, Move } from "../core/transfer.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
 import type { FunctionModifier } from "../syntax/modifier.js";
@@ -126,7 +126,7 @@ export function close(frame: mut<Frame>, rows: TypedRows, row: TypedExpression, 
         const value = frame.builder.loan(source.type, capture.access, scope);
         const origin = new Origin(arrow.arrow, roleWritten);
         const stored = frame.builder.rows.places.at(place).type;
-        if (arrow.moving) frame.emit(origin, new Move(value, place));
+        if (is<Transfer>(form)) frame.emit(origin, form.moving ? new Move(value, place) : new Copy(value, place, false));
         else frame.emit(origin, new Borrow(value, place, capture.access, stored));
         captures.append(frame.builder.rows.captures.add(new Capture(value, place, new Origin(capture.use, roleWritten))));
     }

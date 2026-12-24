@@ -259,7 +259,7 @@ class Publisher {
         return this.facts.pool.run(rows);
     }
 
-    operations(this: mut<Publisher>, survivors: Survivors): void {
+    operations(this: mut<Publisher>, survivors: Survivors, spares: Uint32Vector): void {
         const count = this.records.body.rows.operations.count();
         let previous = zeros(count);
         for (let entry: uint32 = 0; entry < this.records.journal.count(); entry += 1) {
@@ -276,6 +276,7 @@ class Publisher {
             const live = this.survivors(survivors, row);
             this.facts.operations.append(new OperationFacts(outcome.fails, outcome.completes,
                 old === 0 ? null : new Id<ReleaseList>(old - 1), live, waiting));
+            this.facts.spare.append(spares.at(row) !== 0);
         }
     }
 
@@ -317,9 +318,9 @@ function path(records: Records, subject: SubjectId): List<FieldStep> {
 }
 
 // Fills the facts, and gives the places that the body still needs.
-export function publish(records: Records, outcomes: List<Outcome>, survivors: Survivors, facts: mut<Facts>): List<NewPlace> {
+export function publish(records: Records, outcomes: List<Outcome>, survivors: Survivors, spares: Uint32Vector, facts: mut<Facts>): List<NewPlace> {
     let publisher = new Publisher(records, outcomes, facts);
-    publisher.operations(survivors);
+    publisher.operations(survivors, spares);
     publisher.scopes();
     const none = createList<NewPlace>();
     const places = move(publisher.places);

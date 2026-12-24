@@ -1,0 +1,296 @@
+{
+  "rules": [
+    {
+      "rule": "A reading input whose type is copied implicitly gets a copy, made when the argument has its turn.",
+      "cases": [
+        {
+          "name": "number",
+          "source": [
+            "function put(a: mut<int32>, v: int32): void { a = v + 1; }",
+            "export function run(): int32 { let n: int32 = 1; put(n, n); return n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
+          "name": "later-argument-changes",
+          "source": [
+            "function up(n: mut<int32>): int32 { n += 1; return n; }",
+            "function two(a: int32, b: int32): int32 { return a * 10 + b; }",
+            "export function run(): int32 { let n: int32 = 1; return two(n, up(n)); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 12 }]
+        },
+        {
+          "name": "later-argument-moves",
+          "source": [
+            "class P implements ImplicitlyCopyable { x: int32; constructor(x: int32) { this.x = x; } }",
+            "function two(a: P, b: owned<P>): int32 { return a.x * 10 + b.x; }",
+            "export function run(): int32 { let p = new P(3); return two(p, move(p)); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 33 }]
+        },
+        {
+          "name": "receiver-changes",
+          "source": [
+            "class C { n: int32; constructor() { this.n = 1; } add(this: mut<C>, k: int32): void { this.n += k; this.n += k; } }",
+            "export function run(): int32 { let c = new C(); c.add(c.n); return c.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "class",
+          "source": [
+            "class P implements ImplicitlyCopyable { x: int32; constructor(x: int32) { this.x = x; } }",
+            "function f(a: P, b: mut<P>): int32 { b.x = 50; return a.x; }",
+            "export function run(): int32 { let p = new P(3); return f(p, p) * 100 + p.x; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 350 }]
+        },
+        {
+          "name": "record",
+          "source": [
+            "function f(a: { x: int32 }, b: mut<{ x: int32 }>): int32 { b = { x: 5 }; return a.x; }",
+            "export function run(): int32 { let p = { x: int32(3) }; return f(p, p) * 10 + p.x; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 35 }]
+        },
+        {
+          "name": "text",
+          "source": [
+            "function f(a: string, b: mut<string>): string { b = \"y\"; return a; }",
+            "export function run(): string { let s = \"x\"; return f(s, s) + s; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "xy" }]
+        },
+        {
+          "name": "union",
+          "source": [
+            "function f(a: int32 | string, b: mut<int32 | string>): boolean { b = \"y\"; return is<string>(a); }",
+            "export function run(): boolean { let u: int32 | string = 1; return f(u, u); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": false }]
+        },
+        {
+          "name": "arm-of-a-union",
+          "source": [
+            "function f(a: int32 | string, b: mut<int32>): int32 { b = 9; return is<int32>(a) ? a : 0; }",
+            "export function run(): int32 { let n: int32 = 1; return f(n, n) * 10 + n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 19 }]
+        },
+        {
+          "name": "place-behind-a-result",
+          "source": [
+            "class C { n: int32; constructor() { this.n = 1; } at(this: C): borrow<int32> { return this.n; } add(this: mut<C>, k: int32): void { this.n += k; this.n += k; } }",
+            "export function run(): int32 { let c = new C(); c.add(c.at()); return c.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "chosen-place",
+          "source": [
+            "function put(a: mut<int32>, v: int32): void { a = v + 1; }",
+            "export function run(flag: boolean): int32 { let n: int32 = 1; const m: int32 = 5; put(n, flag ? n : m); return n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true], "gives": 2 }, { "call": "run", "with": [false], "gives": 6 }]
+        },
+        {
+          "name": "element",
+          "source": [
+            "function put(a: mut<int32>, v: int32): void { a = v + 1; }",
+            "export function run(): int32 { let a: int32[] = [1, 2]; put(a[0], a[0]); return a[0]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
+          "name": "constant",
+          "source": [
+            "function f(a: int32 | null, b: mut<int32>): int32 { b = 2; return a ?? 7; }",
+            "export function run(): int32 { let n: int32 = 1; return f(null, n) * 100 + f(3, n) * 10 + n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 732 }]
+        },
+        {
+          "name": "in-a-loop",
+          "source": [
+            "class P implements ImplicitlyCopyable { x: int32; constructor(x: int32) { this.x = x; } }",
+            "function see(a: P): int32 { return a.x; }",
+            "function f(a: P, b: mut<P>): int32 { b.x += 1; return a.x; }",
+            "export function run(): int32 { let p = new P(1); let all: int32 = 0; for (let i: int32 = 0; i < 3; i += 1) { all += see(p); all = all * 10 + f(p, p); } return all; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1353 }]
+        }
+      ]
+    },
+    {
+      "rule": "The type of the function that is called decides, also for a function value and a method of an interface.",
+      "cases": [
+        {
+          "name": "function-value",
+          "source": [
+            "function use(f: (a: int32, b: mut<int32>) => int32, n: mut<int32>): int32 { return f(n, n); }",
+            "export function run(): int32 { let n: int32 = 3; return use((a, b) => { b = 8; return a; }, n) * 10 + n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 38 }]
+        },
+        {
+          "name": "interface",
+          "source": [
+            "interface Adds { add(this: mut<this>, k: int32): void; }",
+            "class C implements Adds { n: int32; constructor() { this.n = 1; } add(this: mut<C>, k: int32): void { this.n += k; this.n += k; } }",
+            "function use<T extends Adds>(a: mut<T>, k: int32): void { a.add(k); }",
+            "export function run(): int32 { let c = new C(); use(c, c.n); return c.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "type-argument",
+          "source": [
+            "class Cell<T> { item: T; constructor(item: owned<T>) { this.item = move(item); } see(this: mut<Cell<T>>, k: T): boolean { return true; } }",
+            "export function run(): boolean { let c = new Cell<int32>(1); return c.see(c.item); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": true }]
+        },
+        {
+          "name": "bound",
+          "source": [
+            "function f<T extends ImplicitlyCopyable>(a: T, b: mut<T>): void { b = a; }",
+            "function g<T extends ImplicitlyCopyable>(x: mut<T>): void { f(x, x); }",
+            "export function run(): int32 { let n: int32 = 5; g(n); return n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 5 }]
+        },
+        {
+          "name": "without-a-bound",
+          "source": [
+            "function f<T>(a: T, b: mut<T>): boolean { return true; }",
+            "export function g<T>(x: mut<T>): boolean { return f(x, x); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "x", "start": 112, "end": 113, "related": [{ "at": "x", "start": 109, "end": 110 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "Every other input is lent.",
+      "cases": [
+        {
+          "name": "array",
+          "source": [
+            "function f(a: int32[], b: mut<int32[]>): void {}",
+            "export function g(): void { let a: int32[] = [1]; f(a, a); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "a", "start": 104, "end": 105, "related": [{ "at": "a", "start": 101, "end": 102 }] }]
+        },
+        {
+          "name": "plain-class",
+          "source": [
+            "class Q { x: int32; constructor(x: int32) { this.x = x; } }",
+            "function f(a: Q, b: mut<Q>): void {}",
+            "export function g(): void { let q = new Q(1); f(q, q); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "q", "start": 148, "end": 149, "related": [{ "at": "q", "start": 145, "end": 146 }] }]
+        },
+        {
+          "name": "only-copyable",
+          "source": [
+            "class C implements Copyable { x: int32; constructor() { this.x = 1; } }",
+            "function f(a: C, b: mut<C>): void {}",
+            "export function g(): void { let c = new C(); f(c, c); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "c", "start": 159, "end": 160, "related": [{ "at": "c", "start": 156, "end": 157 }] }]
+        },
+        {
+          "name": "receiver",
+          "source": [
+            "class C implements ImplicitlyCopyable { x: int32; constructor() { this.x = 1; } f(this: C, b: mut<C>): int32 { b.x = 2; return this.x; } }",
+            "export function g(): int32 { let c = new C(); return c.f(c); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "c", "start": 196, "end": 197, "related": [{ "at": "c", "start": 192, "end": 193 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "An input that the result names is lent.",
+      "cases": [
+        {
+          "name": "result-is-a-loan",
+          "source": [
+            "function pick(a: int32, b: int32): borrow<int32, a | b> { return a < b ? a : b; }",
+            "export function g(): int32 { let n: int32 = 1; const m: int32 = 4; const r: borrow<int32> = pick(n, m); n = 2; return r; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "LOAN02", "at": "r", "start": 200, "end": 201, "related": [{ "at": "const r: borrow<int32> = pick(n, m);", "start": 149, "end": 185 }] }]
+        },
+        {
+          "name": "result-keeps-it",
+          "source": [
+            "function adder(k: int32): (x: int32) => int32 { return x => x + k; }",
+            "export function g(): int32 { let n: int32 = 1; const f = adder(n); n = 2; return f(1); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "LOAN02", "at": "f", "start": 150, "end": 151, "related": [{ "at": "const f = adder(n);", "start": 116, "end": 135 }] }]
+        },
+        {
+          "name": "constructor-keeps-it",
+          "source": [
+            "class V { n: borrow<int32, x>; constructor(x: int32) { this.n = x; } }",
+            "export function g(): int32 { let n: int32 = 1; const v = new V(n); n = 2; return v.n; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "LOAN02", "at": "v.n", "start": 152, "end": 155, "related": [{ "at": "const v = new V(n);", "start": 118, "end": 137 }] }]
+        },
+        {
+          "name": "only-the-named-one",
+          "source": [
+            "function f(a: int32, b: int32): borrow<int32, a> { return a; }",
+            "export function run(): int32 { let n: int32 = 1; let m: int32 = 2; const r: borrow<int32> = f(n, m); m = 3; return r + m; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 4 }]
+        }
+      ]
+    }
+  ]
+}

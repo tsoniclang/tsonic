@@ -137,8 +137,6 @@ loans and **can** be an ordinary type argument subject to its restrictions.
 
 ### Inputs that are copied
 
-State: not built.
-
 ```ts
 class Counter {
     n: int32;

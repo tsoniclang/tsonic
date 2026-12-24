@@ -1,4 +1,4 @@
-import { roleArgument } from "../core/origin.js";
+import { roleArgument, roleImplicitCopy } from "../core/origin.js";
 import type { PrivateGroup } from "./private.js";
 import { Charge } from "../diagnostics/charge.js";
 import { issueCODE03, issueCONST02, issueCONST03 } from "../diagnostics/codes.js";
@@ -54,7 +54,7 @@ export function argumentFailure(inputs: PrivateGroup, syntax: Syntax, site: Span
     const trail = machine.trail(result.trail);
     if (trail.count() !== 1) return null;
     const place = trail.at(0);
-    if (!place.role.same(roleArgument)) return null;
+    if (!place.role.same(roleArgument) && !place.role.same(roleImplicitCopy)) return null;
     const caller = inputs.caller(place.node);
     if (caller === null) return null;
     let rest = createList<Span>();
