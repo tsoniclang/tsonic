@@ -37,7 +37,7 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 | the step of a sequence (`Advance`) | always ([part 15](15-iteration-and-async.md)) |
 | `Compare` of two positions | always, because their texts can be different |
 | `Await` | always |
-| `Bound` | When `fails` is true. Typing skips this operation for a known valid index. An open length keeps the failure edge. After substitution both operands can be known. A valid index clears the flag in the closed body, an invalid one gives INDEX01. |
+| `Bound` | if the field `fails` is true. Typing skips this operation for a known valid index. An open length keeps the failure edge. After substitution both operands can be known. A valid index clears the flag in the closed body, an invalid one gives INDEX01. |
 | `Arithmetic`, `Unary`, `Convert` | what `types/faults` says |
 | a release: of a value whose scope ends, of a temporary at the end of its statement, of a value that is replaced, of the elements that a list, a map or a set loses | if the release of its type can fail, see below |
 

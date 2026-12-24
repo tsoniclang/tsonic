@@ -153,20 +153,7 @@ The input is a finished `Body`, the output a `Verified`. Verify knows no syntax 
 - A temporary that is not ready reports nothing: the read that made it so was reported. A write of such a value leaves the destination as it is. So `let y: int32 = y; return y;` has two findings, and `y += 1; return y;` for an unset `y` as well.
 - Where two paths meet, a slot is ready only if it is ready on both.
 
-**Outcome.** An operation can fail by itself if it is:
-
-| Operation | Fails |
-| --- | --- |
-| `Arithmetic` | in a checked domain; a shift; a division or a remainder of integers |
-| `Unary` | in a checked domain |
-| `Convert` | with the checked policy or a rule that faults |
-| `OpenCompute` | if the operation can fail for one member of the bound |
-| `Bound`, `Find`, `Split` | if the field `fails` is true |
-| `Await` | always |
-| the step of a sequence | always, see [part 8](08-failure.md#2-which-operations-can-fail) |
-| `Leave` with `ThrowExit` | always. Its edge is `left`, as for every `Leave`; it has no `failed` edge. |
-| `Call` | as the target says: an instance by its effects, an external operation by its contract (from part 9 on; until then as if it can fail), a built-in operation as its row in `types/operations` says, a function value, a slot of an interface and a requirement always |
-| others | never |
+**Outcome.** [Part 8, section 2](08-failure.md#2-which-operations-can-fail) has the table of the operations that can fail. `Leave` with `ThrowExit` always fails, but its edge is `left`, as for every `Leave`; it has no `failed` edge. All operations that the table does not have never fail.
 
 Floating point arithmetic never fails. An operation completes unless it is a `Leave`, a call of a target that does not complete, an `Await` of a `Task<never>`, or a control operation whose blocks do not reach its end. An operation that is not reached neither fails nor completes, and it adds nothing to the summary.
 

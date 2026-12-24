@@ -63,7 +63,7 @@ All languages share one folder. The files of a target stand beside the files tha
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `name` | none: it cannot be imported by name | the name under which a library is imported. A library must have it. Section 6 says what a name covers. |
+| `name` | none: it cannot be imported by name | the name under which a library is imported. An installed library must have it. A library that is only checked in its own folder needs none, unless it has `internal`. Section 6 says what a name covers. |
 | `main` | none: a library | the module with the function `main` |
 | `targets` | required | a list of names, or an object with settings for each target |
 | `source` | `src` | the folder with the sources |
@@ -189,9 +189,9 @@ This is the common mechanism, and it is in the compiler. No target has to know a
 
 - A name that ends with `:` covers everything that begins with it. Another name covers itself and what begins with it and `/`. This is the only thing that the compiler reads in a name, and it is the same for every library. An ending such as `.ts` is not taken off.
 - `node:` alone, an empty part, `.` and `..` in a name are LINK07.
-- A module in `internal` of the library is not covered: an import of it from another package is LINK07, also from another version of the same package. The entry is written like the name behind that of the library, `fs/stats` for `node:fs/stats`. Inside of the package nothing changes, and a module that can be imported can pass on what a private one declares. What it does not pass on is like a declaration without `export`: its values can be used, its name cannot.
+- A module in `internal` belongs to the library, but another package cannot import it: that is LINK07, and the target is not asked, also from another version of the same package. The entry is written like the name behind that of the library, `fs/stats` for `node:fs/stats`. Inside of the package nothing changes, and a module that can be imported can pass on what a private one declares. What it does not pass on is like a declaration without `export`: its values can be used, its name cannot.
 - A name that begins like a path is refused. `tsonic`, and everything that begins with `tsonic/` or `tsonic:`, cannot be the name of a library, so none can look like a part of the language. An import of it is LINK07 and is not passed on.
-- **Two owners.** For each package its own direct libraries count. If two of them cover the same name, for example `acme` and `acme/db`, or `node:` and `node:fs`, the import is refused before the check: with LINK02 if each has the module, and otherwise with LINK07 and the names of the libraries. There is no choice of the longer one. Two packages of one program can use different libraries or versions for the same name.
+- **Two owners.** For each package its own direct libraries count. If two of them cover the same name, for example `acme` and `acme/db`, or `node:` and `node:fs`, that is LINK02 before the check, whether or not each of them has the module. There is no choice of the longer one. Two packages of one program can use different libraries or versions for the same name.
 - **After the owner is found, it stays.** If it does not have the module, is not made for the target or lacks the export, that is the error. The target is not asked then.
 - The rule is the same for all targets. The answer can differ, because the installed libraries differ. A library with the name `node:` is also taken on JavaScript, if it is installed there. Without one, `node:fs` reaches the target js, which knows it as Node's own module.
 
@@ -365,7 +365,7 @@ A target accepts every form of name that is natural on its platform (N4), so `"f
 
 The three steps of section 6 are the common mechanism, and every target accepts names such as `x:y` beside its own forms; no library mixes languages of several platforms; our libraries are ordinary ones that anybody can replace; `./a/b` without an ending.
 
-Applications can have files for one target, libraries cannot (P6).
+An application can have files for one target, and so can a library that is made for one target only. A library for several targets cannot (P6).
 
 ## 11. The first build
 

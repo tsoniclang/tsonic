@@ -311,7 +311,7 @@ There is no new limit and no new option. A project has one account of each kind.
 - The applications of a round are computed and appended in the order of step 2. So the same application is the first that does not fit, whatever was finished first, and whether something was kept from an earlier compilation or not. The time counts nowhere.
 - The round of an application is the smallest number of texts on a way that leads to it. It does not depend on the order of the search.
 - A library whose text for `T` needs `stringify<T[]>` never ends by itself. It ends at `depth`, at the place of `code`, with the chain of the applications that led there, if no other account ends before.
-- A limit that is reached in a text, or in the check of a made function, is reported at `code`. It has no place in the text, because the amount of work is too large and not one expression.
+- A limit that is reached in a text, or in the check of a made function, is reported at `code`, related to the place in the text where the work stopped. That is where it stopped, and not what took the work.
 - Each search counts its instances from zero, as the search of a private group does. Nobody pays for them again: the group and the program pay for the same instances when they make them.
 - If more than one account is nearly used up, the first one that ends is the one that this order comes to first. There is no further rule for it, and no test.
 
@@ -452,7 +452,7 @@ A related place can lie in the same text, for example the first use of a moved v
 
 The words and the drawing belong to the command; the diagnostic has the text, its positions and the chain as data.
 
-`Reports` translates each place in a text when a finding or a limit arrives, so no check knows about it. Of a limit only the place of `code` is left. A finding with the same code, the same place of `code` and the same piece of the text is reported once, for the first application, as the findings of instances are today.
+`Reports` translates each place in a text when a finding or a limit arrives, so no check knows about it. A finding with the same code, the same place of `code` and the same piece of the text is reported once, for the first application, as the findings of instances are today.
 
 **In the program that runs**, an error of a made function has the place of `code` in its trace. A text has no file, so no line of it can be shown.
 
