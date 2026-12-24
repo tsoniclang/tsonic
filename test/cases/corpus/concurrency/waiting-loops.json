@@ -324,6 +324,26 @@
           "refused": [{ "code": "SUSPEND03", "at": "await pause()", "start": 110, "end": 123, "related": [{ "at": "l", "start": 107, "end": 108 }], "reason": "Only a loop over a value that this function owns can wait. Take the source as owned<T>." }]
         },
         {
+          "name": "one-finding-for-a-loop",
+          "source": [
+            "async function wait(s: string): Task<uint32> { return s.byteCount; }",
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export async function run(l: A[]): Task<int32> { let n: int32 = 0; const own: borrow<A[]> = l; for (const a of own) { const k = await wait(\"\"); n += a.n; } return n; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SUSPEND03", "at": "await wait(\"\")", "start": 257, "end": 271, "related": [{ "at": "own", "start": 240, "end": 243 }] }]
+        },
+        {
+          "name": "one-finding-for-two-loops",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export async function run(m: A[][]): Task<int32> { let n: int32 = 0; for (const row of m) for (const a of row) { await pause(); n += a.n; } return n; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SUSPEND03", "at": "await pause()", "start": 211, "end": 224, "related": [{ "at": "m", "start": 185, "end": 186 }] }]
+        },
+        {
           "name": "a-slice",
           "source": [
             "async function pause(): Task<void> {}",

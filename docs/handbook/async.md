@@ -136,8 +136,6 @@ export async function all(names: string[]): Task<void> {
 ```errors
 for (const name of names) await send(name);
                           ^ SUSPEND03 Something that is borrowed or locked here cannot stay so while the function waits. Only a loop over a value that this function owns can wait. Take the source as owned<T>.
-for (const name of names) await send(name);
-                                     ^ SUSPEND03 Something that is borrowed or locked here cannot stay so while the function waits. Write owned<T> for this input. Then the function has the value itself while it waits.
 ```
 
 If the values are objects that the other function has to own, [take them out](lists.md#taking-the-values-out) with `pop`.
