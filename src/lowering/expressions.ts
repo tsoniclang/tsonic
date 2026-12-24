@@ -8,7 +8,7 @@ import { Place, type Step, type Taken } from "../core/place.js";
 import { Run } from "../core/run.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
-import { kindAbsence, kindNever, kindUnion, kindVoid, hasEntries } from "../types/domains.js";
+import { kindAbsence, kindNever, kindString, kindUnion, kindVoid, hasEntries } from "../types/domains.js";
 import { mutablePassing, ownedPassing, readPassing, type PassingMode } from "../types/type-rows.js";
 import { OpenNumber } from "../types/open-numbers.js";
 import { compareIdentity, PlainSubject } from "../types/operators.js";
@@ -41,6 +41,14 @@ import { Arm, Computed, ConvertInput, Finish, IndexInput, Project, scheduleIndic
 function compared(op: Comparison): PassingMode {
     const subject = op.subject;
     return is<PlainSubject>(subject) && subject.same(compareIdentity) ? readPassing : ownedPassing;
+}
+
+// The value of a constant local. The type of the local can be a union that has the type of the value as an arm.
+function given(frame: mut<Frame>, row: TypedExpression, value: Scalar | string): Taken | null {
+    const wide = frame.targets.kind(row.type).same(kindUnion);
+    const type = wide ? frame.targets.primitive(is<string>(value) ? kindString : value.kind) : row.type;
+    const id = constant(frame, type, value);
+    return widen(frame, row, type, row.type, id);
 }
 
 // A completed expression leaves one value on the stack, including a null for void or no return.
@@ -85,12 +93,16 @@ class Expressions {
         if (frame.fragment && is<Read>(op)) {
             const value = rows.known.constant(rows.expressions, visit.id);
             if (value !== null) {
-                this.put(constant(frame, row.type, value));
+                const result = given(frame, row, value);
+                this.put(deliver(frame, row.node, result, visit.mode));
                 return true;
             }
             const source = rows.known.deferred(rows.expressions, visit.id);
             if (source !== null) {
-                this.push(new Visit(source, visit.mode));
+                const same = rows.expressions.at(source).type.same(row.type);
+                const mode = same ? visit.mode : visit.mode ?? readPassing;
+                if (mode !== null && !same) this.push(new ConvertInput(source, row.type, mode));
+                this.push(new Visit(source, mode));
                 return true;
             }
         }
