@@ -7,7 +7,7 @@ The language is described in the other chapters of this folder. The design does 
 All of the low-level design is built, except for these parts:
 
 - what a description can say only for libraries of .NET, Rust and Mojo ([part 14, section 11](lld/14-descriptions.md#11-what-is-built-and-what-a-target-needs));
-- [the answers that the next backends need](lld/00-core-and-program.md#answers-that-the-next-backends-need).
+- [what a native target gets](lld/24-native-targets.md).
 
 ## First condition: native first
 

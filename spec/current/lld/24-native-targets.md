@@ -1,0 +1,185 @@
+# Part 24: what a native target gets
+
+A backend reads `Program` and nothing else of the compiler. This part has the answers about a program that .NET and Mojo need and JavaScript does not. An answer that would be the same in every backend is given here once. What depends on a platform, such as a size, a form or a type of its library, stays in the backend.
+
+Everything here is computed after the check, only if a backend asks for it. So it costs a build for JavaScript nothing, and it cannot refuse a program.
+
+**The rule of all answers.** Each has one side that is always correct and costs something, such as an object on the heap or an input that is not needed. Where something is not known, the answer is that side. No answer is a guess, and no backend makes a second calculation of its own.
+
+## 1. Files
+
+| File | Owns | Does not |
+| --- | --- | --- |
+| program/callers (not written yet) | which bodies and releases reach something | what a target does with the answer |
+| program/stays (not written yet) | whether what an operation makes stays in the function that makes it | tasks and their circles |
+| program/frames (not written yet) | which call made a task or a sequence, and whether its frame can lie in that of the caller | the layout of a frame |
+| program/shared-owners (not written yet) | whether an owner of a `Shared` can reach another thread | the check of `Sendable`, which is in verify |
+| program/releasing (not written yet) | which types have a release that does something or can fail, and which releases come back to the same type | the order of releases, which is in the facts |
+
+All of them are core and no interface: a backend in this repository family imports them like `LoanFlow`, and a caller of the package cannot see them.
+
+## 2. Who reaches what
+
+    export class Callers {
+        constructor(program: Program, bodies: BodyList);
+        startsTask(): Reached;
+        reads(marked: Uint32Vector): Reached;            // one for each marked row of `program.rows.constants`
+    }
+    export class Reached {
+        body(number: uint32): boolean;                   // the number in `BodyList`
+        release(type: TypeId): boolean;
+    }
+
+`body` says whether running the body can come to the thing, directly or through what it calls and releases. `release` says the same for the release of a value of the type.
+
+**Why.** On a native platform the loop of the thread and the constants that are made once are an object. If it is an input, only the functions that need it should have it. The one who calls and the one who is called have to agree, so the answer is given for the whole program.
+
+| Edge, from what is reached to who reaches it | |
+| --- | --- |
+| a call of a known function | the function → the body with the call |
+| a release in a list of the body that is not plain | the release of the type → the body |
+| in a body that waits: a result that nobody received, an item that nobody took | the release of its type → the body |
+| the hook of a type, and each of its parts | the hook, the release of the part → the release of the type |
+
+**Code that is not known counts as reaching everything.** This is
+
+- a call of a function value or through an interface, and the release of a type of functions or of an interface,
+- the release of a `Task`, a `Sequence` or an `AsyncSequence`, and `await`, `for…of` and `for await` of one, because they run a body,
+- a call of an external function or of a built-in operation with an input that contains a function or an interface value. The library or the operation can call it.
+
+So a function value and a slot of an interface always have the additional input. A declared function that becomes a value gets a small function of the backend in front, and its own body keeps its own answer.
+
+| Question | Begins at |
+| --- | --- |
+| `startsTask` | each body with the form of an async function or of an async generator, and each call of an external function whose result contains a `Task` or an `AsyncSequence` |
+| `reads(marked)` | each operation that reads a marked constant, or a constant or a constant of a module that contains one. The backend marks the constants that its platform makes at run time. |
+
+**Example.**
+
+    function name(p: Person): string { return p.name; }                          // no
+    async function load(p: Person): Task<string> { return await fetch(name(p)); } // yes
+    function each(list: Person[], f: (p: Person) => void): void { … f(p); … }     // yes: `f` is not known
+    class Job { readonly task: Task<void>; … }                                    // its release: yes
+
+**Size:** about 150 lines. A graph with one node for each body and for each type, and one pass for each question.
+
+## 3. What stays in its function
+
+    export class Stays {
+        constructor(program: Program, bodies: BodyList, body: uint32);
+        inside(operation: OperationId): boolean;
+    }
+
+For a `ClosureBuild`, for an `InterfaceBuild` that owns its object, and for a `Call` whose result is a task or a sequence. `inside` means that one place in the storage of the running function is enough for the environment, the object or the frame:
+
+1. **It does not outlive the function.** Its value is only in slots of this body. It gets there by the operation itself, or by a `Write`, a `Move` or a `Widen` of the whole slot. Every other operation that takes it lets it leave: a return, a capture, a field, an element, an owned input of a call. So does a `Copy`, and a loan for change of the slot, because somebody could put it elsewhere. A loan for reading does not, because it ends before the slot does.
+2. **There is no second one at the same time.** The operation can run again only in a loop. Then every slot that holds the value lies in a scope inside of the innermost loop around the operation, so each round releases it before the next one.
+
+An `await` and the step of a loop take a task or a sequence and do not let it leave.
+
+    const f = (n: int32) => n + base;  use(f);                     // inside
+    for (const n of rows) { const g = () => n; use(g); }           // inside: `g` ends with the round
+    let last = () => 0;
+    for (const n of rows) last = () => n;                          // not inside: the old one lives while the new one is made
+    return () => base;                                             // not inside
+
+In a body that waits the place is in its frame. If a target moves a frame between two steps, it must not point into the frame from there. It then uses an object of its own, which is always correct.
+
+**Size:** about 120 lines.
+
+## 4. Tasks and sequences
+
+    export class Frames {
+        constructor(program: Program, bodies: BodyList);
+        maker(body: uint32, slot: SlotId): OperationId | null;    // the only call that made what is in the slot
+        inside(body: uint32, call: OperationId): boolean;         // the frame of the callee lies in the frame of the caller
+        circle(body: uint32): uint32 | null;
+    }
+
+`maker` goes back from a slot through each `Write`, `Move` and `Widen` of a whole slot, as long as only one operation fills it. It is null for an input, a capture and a slot with two makers.
+
+`inside(call)` is true if all of this holds:
+
+1. The target is a known instance or a known arrow of this program.
+2. `Stays.inside(call)`.
+3. `maker` finds this call from every `await`, every step of a loop and every release that ends the value. So the caller always knows whose frame it is.
+4. A task does not live across another suspension than its own `await`. Otherwise it has to go on alone while the caller waits for something else. A sequence runs only when it is asked, so this does not concern it.
+5. The caller and the callee are not in the same circle.
+
+`circle` gives the group of bodies that call each other so that 1 to 4 hold, or null. Without rule 5 their frames would contain themselves.
+
+    await load(i);                                   // inside
+    const t = load(i); … await move(t);              // inside, if nothing waits in between
+    const a = signal(e); await other(e); await move(a);   // not inside: `a` has to go on during the `await`
+    async function walk(n: Node): Task<int32> { … await walk(n.next); … }    // not inside: a circle
+
+**Size:** about 130 lines.
+
+## 5. What lives across a suspension
+
+`live(operation)` in the facts names every slot that has to be in the frame. This includes the sequence of a loop and of `yield*`, the count and the index of a loop, and every temporary without a name.
+
+**One addition to verify/suspension.** The loan of a temporary can live across an `await`, as in `use(point.x, await step())`. A target that cannot keep a loan in its frame makes it again from its place. So the slot in which this place lies, and the slots with an index in it, count as used where the loan is used. `Fillers.loan(slot)` gives the place. No statement runs again for this. (Not written yet, about 20 lines.)
+
+The rest follows from the facts by two rules, and needs no answer:
+
+- **Flags.** The frame has each flag whose scope contains a suspension.
+- **A pending exit.** If a suspension lies in a finalizer, the frame also has which of the `continuations` of this `Protect` waits. The value of the exit is in a slot, which `live` names.
+
+## 6. What is filled at a way out
+
+The exits in the facts give this for every value that owns something, also for the edge `closed` of each suspension: the release stands in the list, and if it depends on the way, a flag says so. A release that only gives storage back is there too, with `plain`.
+
+**A value that is copied implicitly has no release,** for example a `string` or a record of numbers. A platform on which such a value owns storage keeps it in a form that releases itself: a local variable of the platform, and in a frame a field that is empty at first, such as an empty text or an optional value. **Reason:** nobody can see when the storage of a text ends, so no order has to be kept. A list of these values at each way out would make the facts of every program longer for something that the platform does itself.
+
+## 7. Owners of a `Shared` on other threads
+
+    export class SharedOwners {
+        constructor(program: Program, bodies: BodyList);
+        cross(payload: TypeId): boolean;                 // for `Shared<T>` and `Weak<T>` with this T
+    }
+
+If `cross` is false, all owners of every `Shared<T>` stay on the thread that made it, and a plain count is enough. The answer is for a type, because two objects of one type have the same code.
+
+No operation of the language starts a thread. So a value can only get there through code outside of the program, and `cross` is true if the type is contained in one of these:
+
+- an input or the result of an external function that the program uses, also as a loan, and its type arguments,
+- an input or the result of a function that a library exports for callers of the platform.
+
+"Contained" goes through everything: fields, elements, arms, arguments, the content of a `Shared`, a `Weak`, a `Mutex` or a `Guard`, what a loan refers to, the captures of every arrow with this function type, and every class behind this interface. An external function that keeps nothing counts too: what it does with threads is not described.
+
+**Size:** about 110 lines.
+
+## 8. Releases
+
+`program/releasing` is what `tsonic-js` has in `layout/release` today, without anything of JavaScript. It moves here, and `tsonic-js` uses it from here.
+
+    export class Releasing {
+        constructor(program: Program, bodies: BodyList, own: Uint32Vector);
+        has(type: TypeId): boolean;                      // the release does something
+        throws(type: TypeId): boolean;                   // it can end with an error
+        hookThrows(type: TypeId): boolean;               // its own hook can, without the parts
+        group(type: TypeId): uint32 | null;
+    }
+
+`own` has one for each type for which the platform itself has something to do, such as an `Atomic` where nothing collects garbage. A function type releases what any arrow of this type owns, and an interface what any class behind it owns.
+
+**`group`** names the types whose releases can come back to each other, also through a function type, an interface or a `Shared`. The release of a value of such a type can be as deep as the data. `TypeContents.group` is another answer: it is about storage and follows no function, no interface and no hook.
+
+## 9. Interfaces of a library
+
+A class of the program can stand behind an interface that a target has described. `Delivery` gets the field `requirements`: for each of its functions the id under which the target has described this function of the interface, or null for an interface of the program (not written yet, about 25 lines in `program/instantiate` and core/delivery). The backend compares it with the function of the platform and does not depend on the order of the declarations.
+
+## 10. What is not answered
+
+**Whether a position belongs to a text** ([part 18](18-text-and-maps.md#2-places-in-a-text)). The check at each use stays. It compares two references and two lengths, and the contents only if these differ. An answer would need a calculation through copies, joins of ways, loops and calls, for two comparisons that the compiler of a platform can often leave out itself after it has put the function in place.
+
+## 11. Tests
+
+All of this is tested without a native backend, in `test/program/native.test.mjs`:
+
+- **Small programs with the expected answer** for each row of the tables and each example above, and for each rule one program that breaks only this rule.
+- **All shared cases.** Each answer is compared with a second calculation in the test that is slow and simple: a search from each body along the calls for `Callers`, and from each operation along the slots for `Stays` and `Frames`. They must be equal, or differ to the side that is always correct where the tables say so.
+- **JavaScript.** `Releasing` replaces the class of `tsonic-js`. The output for the shared cases must not change by a byte.
+
+**Only a running backend can prove** that a program without the additional input, with a plain count or with an environment in place runs correctly: the backend for Mojo with the address checker and the thread checker, on the shared cases.

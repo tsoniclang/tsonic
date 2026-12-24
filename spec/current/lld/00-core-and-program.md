@@ -498,25 +498,9 @@ Both answers ignore the order of the operations. A variable that gets two loans 
 
 **Text for people.** `textOfInstance` gives `combine<int32, Point>` or `Box<string>.get`, and `textOfType` the text of a type. An argument that is a type constructor has the name with which it is declared: `probe<Box, boolean, 3>`, or `Fixed` for an alias that fixes some of the arguments. `ProgramRows` keeps the name of every class, interface and alias that a closed type names, also if nothing has a value of it. A text has at most 64 types and then `…`. It identifies nothing: two classes of different modules can have the same text.
 
-### Answers that the next backends need
+### What only a native target asks
 
-The designs of the targets .NET and Mojo ask the questions below, and none of the answers to them is built. An answer that would be the same in every backend is given once, here. What depends on a platform, such as a size or a form, stays in the backend.
-
-Each one is built before the first part of a backend that needs it. A backend does not wait with what depends on none of them, such as its tree, its printer and its runtime. It never makes an answer of its own meanwhile.
-
-| Question | Answer |
-| --- | --- |
-| What is filled at each way out, also at a close? | all slots with their flags, the pending exit and the releases that are left, for every type. A backend leaves out what costs nothing on its platform. |
-| What lives across a suspension? | `live`, and in addition the flags that are read later, the sequence of a loop or of `yield*`, and for a loan of a temporary the place from which it is made again. The slots in that place, such as an index, live across the suspension as well. |
-| Who made this task or sequence? | the one call that fills the slot, or unknown |
-| Which functions can start a task? | yes or no for each instance and for the body of each arrow, with everything that it calls and every release in it, transitively. A call or a release through a function type or an interface always counts as yes, so that both sides of it agree. This includes an ordinary body that only releases an interface value that it owns. |
-| Which functions that wait contain themselves? | the groups |
-| Does the environment of an arrow need storage outside of the frame? | yes or no for each `ClosureBuild` and each `InterfaceBuild` that owns its object. It does if it can exist after the function that made it has ended, or if a second one of the same operation can be alive beside it, as in a loop that adds an arrow to a list in each round. Yes is always correct. |
-| Which releases can come back to the same type? | the groups of types, also through a function value, an interface value and a `Shared` |
-| Which requirement does a slot of a delivery fulfil? | the id that the target gave to the requirement, for an interface of a library. One that is `provided` and has no function of the class is listed as missing. |
-| Can an owner of this `Shared` reach another thread? | yes or no for the whole program. Everything that goes to external code counts, and a `Weak` counts as an owner. |
-
-What `tsonic-js` has and what contains nothing of JavaScript moves here before another backend needs it, one part at a time: the choice of releases, the comparison of links, and the runner of the shared cases.
+Who reaches the loop of the thread or a constant that is made once, what can lie in the frame of its function, which owners can reach another thread, and the other questions of .NET and Mojo have their answers in [part 24](24-native-targets.md).
 
 **Start and end of a program.** The same for every target: an error that nobody caught writes `Error: <text>` and its place to the error output, and the exit code is 1.
 

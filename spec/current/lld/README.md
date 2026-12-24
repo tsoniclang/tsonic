@@ -4,7 +4,7 @@ The [high-level design](../HLD.md) says what the compiler consists of. These fil
 
 | Part | Contents | File | State |
 | ---: | --- | --- | --- |
-| 0 | core and `Program`: the types between all later stages and the backends | [00-core-and-program.md](00-core-and-program.md) | built, except the [answers that the next backends need](00-core-and-program.md#answers-that-the-next-backends-need) |
+| 0 | core and `Program`: the types between all later stages and the backends | [00-core-and-program.md](00-core-and-program.md) | built |
 | 1 | base, source, diagnostics, syntax, names, types, signatures | [01-source-to-signatures.md](01-source-to-signatures.md) | built |
 | 2 | functions, numbers, strings, locals, branches, loops | [02-functions.md](02-functions.md) | built |
 | 3 | classes, moves, copies, borrows, origins, releases | [03-ownership.md](03-ownership.md) | built |
@@ -28,6 +28,7 @@ The [high-level design](../HLD.md) says what the compiler consists of. These fil
 | 21 | the command line | [21-command.md](21-command.md) | built for JavaScript |
 | 22 | code as data: `ast`, its classes, where they can be | [22-ast.md](22-ast.md) | built |
 | 23 | code from a text: `code`, rounds, made functions | [23-code.md](23-code.md) | built |
+| 24 | what a native target gets: answers about a program, shared tools | [24-native-targets.md](24-native-targets.md) | not written yet |
 | | JavaScript tree, printer, runtime, project | `docs/design/output.md` in tsonic-js | |
 | | reading npm packages | `docs/design/libraries.md` in tsonic-js | built |
 
