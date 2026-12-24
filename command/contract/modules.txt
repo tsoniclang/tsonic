@@ -166,6 +166,25 @@ $ check
 ! packages/words/src/index.x.ts FILE02 The library is made for several targets and has a file for one of them.
 = 1
 
+== it is told so in its own folder too, and an application can have such a file
+-- tsonic.json
+{ "name": "acme", "targets": ["x", "y"] }
+-- src/index.x.ts
+export function one(): int32 { return 1; }
+$ check
+! src/index.x.ts FILE02 The library is made for several targets and has a file for one of them.
+= 1
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x", "y"] }
+-- src/index.ts
+export function one(): int32 { return 2; }
+-- src/main.ts
+import { one } from "./index";
+export function main(): void { one(); }
+$ check
+> Checked 2 modules
+= 0
+
 == a library for several targets has no rules for functions of one of them
 -- tsonic.json
 { "main": "src/main.ts", "targets": ["x"] }
@@ -182,6 +201,17 @@ export declare function one(): int32;
 { "one": { "fails": false, "thread": "any", "requires": "nothing" } }
 $ check
 ! packages/words/src/index.rules.json FILE02 The library is made for several targets and has rules for functions of one of them.
+= 1
+
+== its rules are refused in its own folder too
+-- tsonic.json
+{ "name": "acme", "targets": ["x", "y"] }
+-- src/index.ts
+export declare function one(): int32;
+-- src/index.rules.json
+{ "one": { "fails": false, "thread": "any", "requires": "nothing" } }
+$ check
+! src/index.rules.json FILE02 The library is made for several targets and has rules for functions of one of them.
 = 1
 
 == the settings of a library have mistakes

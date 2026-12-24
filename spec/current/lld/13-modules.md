@@ -365,7 +365,7 @@ A target accepts every form of name that is natural on its platform (N4), so `"f
 
 The three steps of section 6 are the common mechanism, and every target accepts names such as `x:y` beside its own forms; no library mixes languages of several platforms; our libraries are ordinary ones that anybody can replace; `./a/b` without an ending.
 
-Applications can have files for one target, libraries cannot (P6).
+An application can have files for one of its targets. A library for several targets cannot (P6), and this is the same in its own folder and where it is installed.
 
 ## 11. The first build
 

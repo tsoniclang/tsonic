@@ -12,12 +12,15 @@ export class Package {
     readonly instance: string;
     readonly folder: string;
     // Whether it is installed, and not the package of the command.
+    readonly installed: boolean;
+    // Whether only modules of Tsonic use it, so that nothing in it starts.
     readonly library: boolean;
     readonly settings: Settings;
 
-    constructor(instance: string, folder: string, library: boolean, settings: owned<Settings>) {
+    constructor(instance: string, folder: string, installed: boolean, library: boolean, settings: owned<Settings>) {
         this.instance = instance;
         this.folder = folder;
+        this.installed = installed;
         this.library = library;
         this.settings = move(settings);
     }
