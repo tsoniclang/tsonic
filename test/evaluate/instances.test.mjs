@@ -98,13 +98,18 @@ test("the common field of a constant is read in place", () => {
     assert.equal(program.value(code.done("constant", out)), 40);
 });
 
-test("an instance translates each type that an operation has", () => {
-    // The types of an operation: those with a layout, 99, and those that only verify compares.
+test("an instance has the closed one for each type of an operation", () => {
+    // The fields with a type, their numbers in the instance, and whether the first one gets a layout. A number 9 is a type of the template.
     const types = {
-        Begin: ["type", 1099], ArrayBuild: ["type", 1099], ArrayFill: ["type", 1099], Widen: ["from to", 101199],
-        Write: ["view", 1099], BuiltInTarget: ["type", 1099], Test: ["arms shape view", 991011], Borrow: ["view", 9910],
+        Begin: ["type", 1, true], ArrayBuild: ["type", 1, true], ArrayFill: ["type", 1, true], Widen: ["from to", 12, true],
+        Write: ["view", 1, true], BuiltInTarget: ["type", 1, true], Test: ["arms shape view", 12, false], Borrow: ["view", 1, false],
     };
-    for (const [name, [, expected]] of Object.entries(types)) assert.equal(client.translated(name), expected, name);
+    for (const [name, [, numbers, layout]] of Object.entries(types)) {
+        assert.equal(client.closedTypes(name), numbers, name);
+        assert.equal(client.hasLayout(name), layout, name);
+    }
+    // The arms are the members of the place that have the shape.
+    assert.equal(client.closedTypes("Test with a shape"), 52);
     // `instances/activations` asks for the method of a constraint, with these types.
     const known = { ...types, RequirementTarget: ["owner actuals signature"] };
     const found = ["build", "call", "compute", "control", "parts", "transfer"].flatMap(name => {
