@@ -107,6 +107,8 @@ The compiler does not use this type for its own source positions. They stay in U
 - `m.set(k, v)`, `m.replace(k, v)` and `s.add(k)` take a key that they keep, so a text is given as in every other place that stores it. `has`, `get`, `m[k]` and `remove` only read the key.
 - `Map` and `Set` are names of the language and need no import. `new Map<K, V>()` and `new Set<K>()` have no arguments and always their type arguments.
 
+## 4. The map of each platform
+
 | | Form |
 | --- | --- |
 | JavaScript | `Map`, `Set` |
@@ -166,7 +168,7 @@ An operation with a second input that can be left out, such as `find(b, from)`, 
                       a loan: entry = Find(m, k, misses); valid = Call found(entry)
                               Choose valid { a loan of m, EntryStep(entry), as V | null } { a loan of null }
 
-In typing the `get` with a loan is the operation `look`. Only typing has it, so a backend has nothing new to do. `Find.misses` says that a missing entry becomes `null`. An instance whose values can be `null` is refused by it, as by the other members.
+In typing the `get` with a loan is the operation `look`. A call of it is never in core: there it is this `Find`, and an instance uses the constant only for its check. `Find.misses` says that a missing entry becomes `null`. A backend can use the search of its platform that gives the value or nothing. An instance whose values can be `null` is refused by it, as by the other members.
 
 In typing `m[k]` is the same `Element` as `a[i]`: an element with an unknown index, whose bound is the type of the map. So a loan of a value excludes the whole map, and two values can never be shown to be separate. In verify the key and the value of an entry are two parts of the map that do not overlap.
 
@@ -247,7 +249,7 @@ Every operation is a `Call` with a `BuiltInTarget`, except `Find`, the steps and
 
 - None of them fails by itself. `builtPut` and `builtClear` have an error edge `released` if the release of a value can fail. Everything is complete then: the new value is stored, or the map is empty.
 - `Find` with `fails` fails with `faultKey`.
-- `EntryStep(entry, key)` is a place in the map. With `key` it can only be read. Without it a `Write`, a `Move` of a part and a loan for change are possible, and none of them changes which entries there are.
+- `EntryStep(entry, key)` is a place in the map. With `key` it can only be read. Without it a `Write` and a loan for change are possible, and `replace` through such a loan. A `Move` of the value or of a part of it is MOVE01, because it would leave a hole in the map. None of them changes which entries there are.
 - `for…of` is a `Loop` with an entry slot of the role `loop`. The map does not change in it, so a backend can use an iterator of its platform for the two calls.
 - The order is that of the first insertion. `builtPut` and `builtReplace` for a key that is there keep its place.
 - For a `Set`, `EntryStep` has always `key`.

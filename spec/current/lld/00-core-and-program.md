@@ -18,12 +18,12 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/origin | `Origin { node, role }`: the syntax an operation comes from | positions in text |
 | core/slot | `Slot`, `SlotRole`, `SlotName` | releases |
 | core/place | `Place`, the union `Step`, `Operand`, `Taken` | whether an access is allowed |
-| core/transfer | `Move`, `Copy`, `Borrow`, `Write` | |
+| core/transfer | `Move`, `Copy`, `Borrow`, `Write`, `Pin`, `Unpin` | |
 | core/compute | `Arithmetic`, `Unary`, `Compare`, `Not`, `Convert`, `OpenCompute`, `Bound`, `Test`, `Find` | the shared descriptors and arithmetic in `types` |
 | core/build | `Begin`, `Complete`, `ArrayBuild`, `ArrayFill`, `ClosureBuild`, `InterfaceBuild`, `Widen`, `Join`, `Quoted` | layout of a target |
 | core/call | `Call`, the union `Target` | choosing a target |
 | core/control | `Scope`, `Choose`, `Loop`, `Protect`, `Leave`, `Start`, `Await`, `Yield`, `Advance` | |
-| core/operation | the union `Operation`, and which operation can fail by itself | |
+| core/operation | the union `Operation` and its row with the origin | which operation can fail: [part 8](08-failure.md#2-which-operations-can-fail) |
 | core/block | `Block`: operations in order | |
 | core/body | `BodyRows`, which lowering fills, and `Body`, which owns them afterwards | facts found by verify |
 | core/builder | helpers of lowering that write common rows | |
@@ -115,11 +115,12 @@ An `OpenNumber(type, whole, single, double)` belongs only to a template as well.
 | `Convert` | result, from, to, rule, policy, operand, fails | | if `fails`. Typing decides it for these three from [what it knows about the operands](08-failure.md#2-which-operations-can-fail). |
 | `OpenCompute` | result, operation, left, right, fails | only in a template. The operation is an `OpenOperation`: an operator, a relation or the target of a conversion, the type parameter whose member gives the domain, and the policy. `right` is null for one operand. An instance has the `Arithmetic`, `Unary`, `Compare` or `Convert` of its closed type instead ([part 5](05-generics.md#9-bounds-of-numeric-types)). | if `fails` |
 | `Bound` | index, length, source, fails | continues only if the index is below the length. The source is the expression whose elements are counted, for the message if an instance has too few. | until proved in range |
-| `Find` | result, map, key, fails | searches a map or a set. The result says which entry it is, or that there is none. | if `fails` is set and there is none |
-| `Test` | result, place, arms, shape, view | is one of the arms active. `view` is what the checker knows of the type in the place, after the tests before this one. Only verify reads it, to know which arms are left. An instance has the closed one, and a target ignores it, as for `Borrow`. `shape` is null, or in a template the record of a `has` whose arms depend on a type parameter. In a closed body it is always null, and `arms` names the members that fit, perhaps none. In an instance the arms of a union can have become one type. The place then has this type and no arm, and the answer is whether `arms` names it. The operation cannot fail. If nothing reads its answer, an instance leaves it out ([part 5](05-generics.md)). | |
+| `Find` | result, map, key, fails, misses | searches a map or a set. The result says which entry it is, or that there is none. `misses` says that a missing entry becomes `null`: then an instance whose values can be `null` is refused. Neither `fails` nor `misses` is `m.has(k)`, `fails` is `m[k]`, `misses` is an `m.get(k)` that lends, and both together do not occur ([part 18](18-text-and-maps.md#5-how-the-frontend-does-it)). | if `fails` is set and there is none |
+| `Test` | result, place, arms, shape, view | is one of the arms active. `view` is what the checker knows of the type in the place, after the tests before this one. Only verify reads it, to know which arms are left. An instance has the closed one, and a target ignores it, as for `Borrow`. `shape` is null, or in a template the record of a `has` whose arms depend on a type parameter. In a closed body it is always null, and `arms` names the members that fit, perhaps none. In an instance the arms of a union can have become one type. The place then has this type and no arm, and the answer is whether `arms` names it. The operation cannot fail. If nothing reads its answer, it stays as a read for the verification, and a backend writes nothing for it (section 7, what nobody uses). | |
 | `Begin` | result: Slot, type | an object under construction. The first write of a field is a place with the result as root and one field step. A longer place is part of an object that is already complete. | |
 | `Complete` | slot | ends the construction of a temporary: all its fields are written and the whole object can be used | |
 | `ArrayBuild` | result, type, elements | | |
+| `Quoted` | result, type, quotation | only in a body that the compiler runs: an `ast`. A published program has none ([part 22](22-ast.md)). | |
 | `ArrayFill` | result, type | every element has the zero value of its type | |
 | `Unpack` | value: Taken, parts: Run of Slot | takes a record or an object of a class, and gives each field to a slot, in the order of the layout. No hook runs. Every part with an owner is an owner of its slot afterwards. | |
 | `UnpackList` | value: Taken, count, width, named, others | takes an array or a list and gives the elements that are there to slots. `width` is the number of positions in the pattern. `count` is the slot for the number of elements of a list, null for an array. `named` has rows `NamedElement(position, slot)` with rising positions. For a list the slot has the type with `null`, and gets `null` if there is no such element. `others.tail` is the slot of a list with the elements from `width` on. `others.skipped` is the slot of an array or a list with the elements in gaps and, without a `tail`, those from `width` on, in their order. Each is null if there is none. | |
@@ -167,7 +168,7 @@ Not in core: a load of a constant, because a constant is an operand; `while`, `f
 | `RequirementTarget` | Head of the selected bound, receiver type, requirement declaration, method arguments and projected signature. This target exists only inside a proof. |
 | `EvaluationTarget` | a compile-time request whose answer is not known in this body. Without the mark `made` it depends on open types, and only a template has it. With the mark it is a `code`, whose value is a function ([part 23](23-code.md)); a body that the compiler runs can have it too. |
 
-Built in, one constant each in `types/operations`: create `Shared`, `Atomic`, `Mutex` and `Error`; `error text`; `weaken`, `upgrade`, `load`, `store`, `lock`; for [lists](17-arrays.md#7-the-frontend) `count`, `add`, `pop`, `remove`, `clear`, `reserve` and `resize`; for lists, arrays and slices `part` and `part to change`; for lists and slices of texts `join`; for [maps and sets](18-text-and-maps.md#7-what-a-backend-does-for-maps-and-sets) the operations in the table there; for [texts and positions](18-text-and-maps.md#5-how-the-frontend-does-it) the members in the tables there, and `units`, `code at` and `width` for a loop over characters. The type of `parse` is the number that it gives. Releasing a guard or an owner is not a call but part of a release.
+Built in, one constant each in `types/operations`: create `Shared`, `Atomic`, `Mutex` and `Error`; `error text`; `weaken`, `upgrade`, `load`, `store`, `lock`; for [lists](17-arrays.md#7-the-frontend) `count`, `add`, `pop`, `remove`, `clear`, `reserve` and `resize`; for lists, arrays and slices `exchange`, `part` and `part to change`; for every place `replace value`; for lists and slices of texts `join`; for [maps and sets](18-text-and-maps.md#7-what-a-backend-does-for-maps-and-sets) the operations in the table there; for [texts and positions](18-text-and-maps.md#5-how-the-frontend-does-it) the members in the tables there, and `units`, `code at` and `width` for a loop over characters. The type of `parse` is the number that it gives. Releasing a guard or an owner is not a call but part of a release.
 
 The [template table](05-generics.md#5-from-a-template-to-an-instance) can hold a selected declaration applied to symbolic arguments. An instance substitutes those arguments and maps the id to the closed program table. An id in a published body always denotes a closed instance.
 
@@ -232,6 +233,7 @@ The `released` edge describes this. An operation has one if control continues no
 | at the end of a scope, on its `completed` edge | the scope is gone. The scopes around it have an exit for `(operation, released)`. |
 | of a `Leave` | all scopes that it leaves are gone. The scopes around its destination have an exit. If it is a return, one scope has an exit that releases only the result slot of this return, because nobody gets it. [Below](#a-result-that-nobody-gets) is which one and when. |
 | of the previous value of a `Write` | the new value is stored. The scope of the operation and those around it have an exit. |
+| of the elements that a built-in operation such as `clear` takes out | the operation is complete. The same exits ([part 17](17-arrays.md)). |
 
 If the last operation of a scope is a `Write` whose own releases can fail as well, the exit of that scope is for the first of the two points. For the scopes around it the lists are equal. A failure that is already on its way needs no edge: the lists of its `failed` edge stay valid, and the new error takes the place of the old one.
 
@@ -371,7 +373,7 @@ A type without a layout, such as a number, answers by its kind. The others are r
 
 Instances, classes, fields, module constants and externals have an `origin`: their declaration. `site(origin)` works for them as for operations.
 
-A closed instance appears once for each distinct declaration, owner type and arguments. Only what a root can reach is in the program.
+A closed instance appears once for each distinct declaration, owner type, arguments and place of an `ast` argument ([part 23](23-code.md)). Only what a root can reach is in the program.
 
 **Filled arrays.** `FilledConstant { type, changes: Run<ChangedElement> }` is an array in which every element has the zero value of its type, as after `ArrayFill`, except the ones that are listed. `ChangedElement { position, value: ConstantId }` rows are in `ProgramRows.changes`. The positions of one constant rise strictly and are below the length of the array. A listed value is not the zero value. An array of which at most half the elements are zero is an `AggregateConstant`, so each value has one form.
 

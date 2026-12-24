@@ -70,7 +70,35 @@ export function example(): int32 { return size({ width: 3, height: 4, name: "doo
 
 A mistake in the body of a generic function is found in the body, also if nobody uses it. The type arguments do not choose other functions or overloads.
 
-Some rules depend on the type that a caller chooses: whether a value [must be finished](finish.md), and whether it [borrows from something](origins.md). These rules are checked again for each type. The error appears at the place in the body, and its related places name the call that chose the type.
+Some rules depend on the type that a caller chooses: whether a value [must be finished](finish.md), whether it can be `null`, and whether it [borrows from something](origins.md). These rules are checked again for each type. The error appears at the place in the body, and its related places name the call that chose the type.
+
+```ts fails FIELD04
+class Stack<T> {
+    items: T[];
+    constructor() { this.items = []; }
+
+    push(this: mut<Stack<T>>, item: owned<T>): void { this.items.add(move(item)); }
+    pop(this: mut<Stack<T>>): T | null { return this.items.pop(); }
+}
+
+export function example(): void {
+    let numbers = new Stack<int32>();
+    numbers.push(1);
+    numbers.pop();
+    let gaps = new Stack<int32 | null>();
+    gaps.push(null);
+    gaps.pop();
+}
+```
+
+```errors
+pop(this: mut<Stack<T>>): T | null { return this.items.pop(); }
+                                                       ^ FIELD04 "pop" There is no member with this name.
+```
+
+`pop` gives `null` for an empty list, so a list whose elements can be `null` does not have it. For `int32` the same class is right.
+
+If a function keeps a value that borrows, the error is at the call, because only the caller knows how long the value lives.
 
 ```ts fails ORIGIN02
 class Stack<T> {
@@ -81,19 +109,19 @@ class Stack<T> {
 }
 
 export function example(): void {
-    let numbers = new Stack<int32>();
-    numbers.push(1);
     let steps = new Stack<() => int32>();
     steps.push(() => 1);
+    for (let i: int32 = 0; i < 3; i += 1) {
+        const step = i * 2;
+        steps.push(() => step);
+    }
 }
 ```
 
 ```errors
-push(this: mut<Stack<T>>, item: owned<T>): void { this.items.add(move(item)); }
-                                                                 ^ ORIGIN02 This value may outlive its backing storage or violate the declared origin.
+steps.push(() => step);
+           ^ ORIGIN02 This value may outlive its backing storage or violate the declared origin.
 ```
-
-A function value can borrow, and `push` would keep it longer than the call lasts. For `int32` the same class is right.
 
 ## Numbers of several types
 
