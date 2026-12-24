@@ -10,7 +10,8 @@ import { allOf } from "../../src/instances/kept.js";
 import { tidy } from "../../src/instances/tidy.js";
 import { Uses } from "../../src/instances/uses.js";
 import { kindVoid } from "../../src/types/domains.js";
-import { type borrow, is, move, type uint32 } from "../../src/platform/core.js";
+import { languageModule } from "../../src/names/language.js";
+import { type borrow, Error, is, move, type uint32 } from "../../src/platform/core.js";
 import { appendRow, createList, type List } from "../../src/platform/list.js";
 import { BodyList, SlotSpace } from "../../src/program/body-list.js";
 import type { Entry } from "../../src/program/boundary.js";
@@ -106,6 +107,24 @@ export function group(rows: TypeContents, type: uint32): uint32 | null { return 
 export function line(program: Program, module: uint32, offset: uint32): uint32 { return program.position(new Id<ModuleKey>(module), offset).line; }
 export function column(program: Program, module: uint32, offset: uint32): uint32 {
     return program.position(new Id<ModuleKey>(module), offset).column;
+}
+
+// The text of each place of an operation in the source of the language.
+export function languagePlaces(program: Program): List<string> {
+    let result = createList<string>();
+    const source = languageModule(0);
+    const bodies = new BodyList(program);
+    for (let number: uint32 = 0; number < bodies.count; number += 1) {
+        const body: borrow<Body> = bodies.code(program, number).body;
+        for (let position: uint32 = 0; position < body.rows.operations.count(); position += 1) {
+            const site = program.site(body.rows.operations.at(new Id<OperationRow>(position)).origin);
+            if (!program.rows.modules.at(site.module).language()) continue;
+            const part = source.text().slice(site.start, site.end);
+            if (part === null) throw new Error("Not a place in the source of the language");
+            appendRow(result, part);
+        }
+    }
+    return move(result);
 }
 
 // What one entry needs.

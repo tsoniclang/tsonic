@@ -4,7 +4,7 @@ import { OrderedPositions } from "../base/order.js";
 import { Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
 import type { ScopeId, ScopeMark } from "../core/marks.js";
-import { isResult, type Slot, type SlotId } from "../core/slot.js";
+import { type Slot, type SlotId } from "../core/slot.js";
 import { move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt } from "../platform/list.js";
 import { stateOf } from "./holdings.js";
@@ -119,8 +119,7 @@ export class Standing {
         if (!admitted(records, 1 + records.subjects.parts(subject), call)) return null;
         const own = given(records, subject, call.edge) ? noReleases() : contribution(records, held, subject, call);
         if (own === null) return null;
-        const varies = own.same(noReleases()) || state.same(unfinished()) || terminal(records, subject)
-            || isResult(records.body.rows.slots.at(slot));
+        const varies = own.same(noReleases()) || state.same(unfinished()) || terminal(records, subject);
         if (varies) this.ask(slot, call.scope);
         return own;
     }

@@ -36,7 +36,7 @@ import type { Node, NodeId } from "../syntax/node.js";
 import { GapPart, Part } from "../syntax/parts.js";
 import type { Syntax } from "../syntax/tree.js";
 import { kindGuard, kindNever, kindNominal, kindUnion, kindSlice, grows, insideAt } from "../types/domains.js";
-import { type Input, noArguments, readPassing, type TypeId } from "../types/type-rows.js";
+import { type Input, noArguments, ownedPassing, readPassing, type TypeId } from "../types/type-rows.js";
 import { unknownName } from "../typing/missing.js";
 import { type Duty, type Evidence, LoanPosition, OriginPromise, type Placing } from "../verify/evidence.js";
 import { Contents } from "./contents.js";
@@ -300,20 +300,28 @@ export class BodyEvidence implements Evidence {
         return row.value.bits.low;
     }
 
-    // A guard has one loan, of its mutex.
+    // A guard has one loan, of its mutex. An open type has one position, because nobody knows more about it.
     loanCount(type: TypeId): uint32 {
+        const kind = this.headers.types().kind(type);
+        if (kind.open()) return 1;
         // A number, a text or no value has no part that could be a loan.
-        if (!laidOut(this.headers.types().kind(type))) return 0;
+        if (!laidOut(kind)) return 0;
         return this.guard(type) ? 1 : this.demand.promises.loans.count(type);
     }
 
     loan(type: TypeId, position: uint32): LoanPosition {
-        if (this.guard(type)) return new LoanPosition(readPassing, true, 0);
+        if (this.guard(type)) return new LoanPosition(readPassing, true, 0, false);
+        if (this.headers.types().kind(type).open()) return new LoanPosition(ownedPassing, false, 0, true);
         return this.demand.promises.loans.at(type).at(position, this.demand.layouts);
     }
 
     loanField(type: TypeId, position: uint32, depth: uint32): uint32 {
         return this.demand.promises.loans.at(type).field(position, depth);
+    }
+
+    openLoans(type: TypeId): boolean {
+        const kind = this.headers.types().kind(type);
+        return kind.open() || (laidOut(kind) && !this.guard(type) && this.demand.promises.loans.open(type));
     }
 
     fits(place: TypeId, seen: TypeId): boolean { return fits(this.headers, place, seen); }
@@ -376,7 +384,7 @@ export class BodyEvidence implements Evidence {
     promise(target: Target | null, callee: TypeId | null, position: uint32): OriginPromise {
         if (is<BuiltInTarget>(target)) {
             const lends = target.operation.effect.lends;
-            return new OriginPromise(lends ? null : 0, 0, null, lends ? target.operation.inputs.at(0) : readPassing);
+            return new OriginPromise(0, 0, null, lends ? target.operation.inputs.at(0) : readPassing, true);
         }
         return rowAt(this.promises(target, callee), position);
     }

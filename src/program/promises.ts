@@ -39,15 +39,15 @@ class Contract implements ImplicitlyCopyable {
         for (let i: uint32 = 0; i < binding.count(); i += 1) {
             const origin = binding.at(i);
             if (!reports.admitWork(chargePublication, origin.fieldCount() + 1, site)) return null;
-            // The part of a type parameter has no position before it is applied.
-            const open = binding.access.value() && headers.types().open(this.output);
-            if (open && (origin.shape.subtree() || loans.count(this.output) === 0)) continue;
-            const result = binding.access.value() ? loans.at(this.output).result(binding, i) : null;
+            const value = binding.access.value();
+            const result: uint32 = value ? loans.at(this.output).result(binding, i) : 0;
+            // Only some instances have a loan there.
+            const open = value && loans.at(this.output).open(result);
             const access = new PassingMode(origin.access);
             const parameter = origin.parameter;
             const input: uint32 = parameter === null ? 0 : this.receiver === null ? parameter : parameter + 1;
             if (!origin.carried) {
-                appendRow(rows, new OriginPromise(result, input, null, access));
+                appendRow(rows, new OriginPromise(result, input, null, access, !open));
                 continue;
             }
             const type = this.input(headers, parameter);
@@ -55,7 +55,9 @@ class Contract implements ImplicitlyCopyable {
             if (!reports.admitWork(chargePublication, count, site)) return null;
             for (let j: uint32 = 0; j < count; j += 1) {
                 if (!reports.admitWork(chargePublication, origin.inputDepth ?? 0, site)) return null;
-                if (loans.at(type).selects(j, binding, i)) appendRow(rows, new OriginPromise(result, input, j, access));
+                if (!loans.at(type).selects(j, binding, i)) continue;
+                const certain = !open || loans.at(type).leads(j, loans.at(this.output), result);
+                appendRow(rows, new OriginPromise(result, input, j, access, certain));
             }
         }
         return move(rows);

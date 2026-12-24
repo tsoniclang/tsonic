@@ -42,7 +42,7 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | flow/regions | Places as paths from a root, whether two of them overlap, and which ones a change reaches. Also used by `typing/paths` and `instances/members` | Types and declarations |
 | flow/seeds | The changes that a visit of a loop leaves for the next one | The walk |
 
-**What `Evidence` answers in addition**: `terminal()`, whether this is the body of a `@finish` method; `duty(type)`, one of `nothing` (implicitly copyable), `plain`, `release` and `finish`; `armCount(type)` and `arm(type, position)` for the arms of a union; `fieldCount(type)` and `field(type, position)` for the fields of a class; `loanCount(type)`, `loan(type, position)` and `loanField(type, position, depth)` for the loan positions; `promiseCount` and `promise` for the origins that a call target declares, `ownPromiseCount` and `ownPromise` for those of this body; `index(constant)`, the value of a constant index; `fits(place, seen)` and `placing(outer, seen)` for places *somewhere inside*, and `lasting(type)`, whether what is in such a value can be there after every loan; `hook()`, whether this is the body of a `@drop` method; `routine()`, the whole declaration of the function; `replaces(target, input)` for a target without a body; `root(origin)` and `member(origin, depth)`, the names in the source at the root of a place and of a field below it; `declaration(name)`, the whole declaration of a slot, for FINISH02. There is one object for each body. The closing brace of a block is the span of an origin with the role `closing`.
+**What `Evidence` answers in addition**: `terminal()`, whether this is the body of a `@finish` method; `duty(type)`, one of `nothing` (implicitly copyable), `plain`, `release` and `finish`; `armCount(type)` and `arm(type, position)` for the arms of a union; `fieldCount(type)` and `field(type, position)` for the fields of a class; `loanCount(type)`, `loan(type, position)` and `loanField(type, position, depth)` for the loan positions, and `openLoans(type)`, whether only an instance knows which loans a caller has put into such a value; `promiseCount` and `promise` for the origins that a call target declares, `ownPromiseCount` and `ownPromise` for those of this body; `index(constant)`, the value of a constant index; `fits(place, seen)` and `placing(outer, seen)` for places *somewhere inside*, and `lasting(type)`, whether what is in such a value can be there after every loan; `hook()`, whether this is the body of a `@drop` method; `routine()`, the whole declaration of the function; `replaces(target, input)` for a target without a body; `root(origin)` and `member(origin, depth)`, the names in the source at the root of a place and of a field below it; `declaration(name)`, the whole declaration of a slot, for FINISH02. There is one object for each body. The closing brace of a block is the span of an origin with the role `closing`.
 
 **The rule and the walk.** `Rule` gets `end(key)`, `quit(facts, scope)` and `forget(facts, scope)` for the end of a scope (section 4), and `mark()` and `rewind(mark)` for the journal. `take`, `give`, `leave`, `quit` and `forget` receive the reports and return false if a unit of work is refused: one release list can need much work, so the charge cannot wait for its end.
 
@@ -155,7 +155,7 @@ A type that must be finished has no release. If such a slot is `Full` or `Maybe`
 
 **Only what has changed.** A scope with many owners can have many exits, and most owners have the same state on all of them. `verify/standing` keeps for each scope the owners that contribute something, with the list from each one to the end of the scope. For an edge out of the scope:
 
-1. `flow/facts` has a log of the keys that were changed, by a rule, a join or an undo. The owners in it since the last time are looked at again. So are those whose contribution depends on the edge or is a finding: a result slot, a value with a hole, an unfinished object, a type that must be finished, and the receiver of a `@finish` method.
+1. `flow/facts` has a log of the keys that were changed, by a rule, a join or an undo. The owners in it since the last time are looked at again. So are those that have a value and contribute nothing, as a result that is given to the caller, and those whose contribution depends on the edge or is a finding: a value with a hole, an unfinished object, a type that must be finished, and the receiver of a `@finish` method.
 2. They are looked at in the order of release, so the findings are the same as if all owners were looked at.
 3. The lists are made again from the last owner in the order of release whose contribution is another one, up to the first owner. The lists behind it stay.
 
@@ -275,6 +275,18 @@ Most uses find nothing broken. `verify/access` keeps a list of the cells in open
 
 A cell behind an input that nothing has written holds what the caller put there: one entry with the `target` of the cell. So nothing is listed at the start of a body.
 
+**Open types.** The definition of something generic is checked with its type parameters. A type parameter, or its application `F<T>`, has one loan position, as an interface value has, and `LoanPosition.open` says that its type is open. A record, a class, a list or a union with such a part has a position for it, or shares the one of its container. A shared position is open if no part of it is certain to hold a loan. A finding in a definition has to hold for every type argument, so two things are not said there:
+
+- What the caller has put into an open position is not known. Its cell has no entry until this body puts one there. The instance asks about the loans of the caller.
+- An origin leads into an open position of a result only if the source is open too, and each type parameter that can hold the loan there can hold it in the result. `(t: owned<T>): T[]` gives the loans on. `(key: string): T` and `(f: owned<() => T>): T` do not, because `T` can be `int32`. `OriginPromise.certain` is the answer, and `program/loans` finds it. A call leaves out what is not certain. The body itself may give back everything that its origins name, and an origin that is not certain still says that the function keeps nothing.
+
+What this body puts there is known for every type: if a function lends a place of the type `V` in a `T`, then the `T` has this place.
+
+    class V { f: () => int32; … }
+    function run<T>(t: mut<T>, g: (t: mut<T>) => mut<V, t>): void { const n = …; g(t).f = () => n.value; }    // ORIGIN02 at the arrow
+
+This is the answer for a class in place of `T`. `test/escapes/open-types.mjs` compares the two, and an instance with this class ([part 12](12-cases.md)).
+
 **The regions are finite.** A step below what a loan refers to ends at the third object of the same class on one path. What a loan refers to below it is *somewhere inside* of it (next paragraph). A place that the source writes field by field from a slot is not cut.
 
 **Somewhere inside.** A signature says from which input a loan in the result comes, and not from which place in it. So the entry of such a loan is the region of the input with the step `inside`: a place in this region, or behind a loan that is in it, at an unknown depth. The step has the depth of its region, as a half has. Such a region overlaps everything that its region overlaps, and it is never exact.
@@ -326,7 +338,7 @@ These say nothing, and are right:
 | a constant of a module | the compiler works it out, so it refers to no local |
 | the result of an `await`, and an item | the function that made it was asked when it returned or yielded it |
 | a region that has several types | the region of the input is named itself |
-| an open type in a promise of a result | the instance decides, and a call always has one |
+| what the caller has put into a value of an open type, and an origin that does not hold for every type | the instance decides |
 | a value with fewer loans than its place has positions | a call names only positions that its signature promises |
 | `program/loan-flow` and `program/loan-scan` | they describe the form of a loan for a backend and decide nothing |
 
@@ -464,6 +476,8 @@ A call uses every slot that it takes over. `Evidence` gives the promises of the 
 - for the storage of an input that is a loan, the result gets the entries of this loan,
 - for a position of an owned input, it gets the fact of this position,
 - for a position behind an input that is a loan, it gets the entries of the cell there, with this cell and the set of the loan added.
+
+The position of a result that is a loan itself is 0. An origin that is not certain in an open type gives nothing (section 3, open types).
 
 If the promise only allows reading, the entries only read. The body of the called function is never looked at. An input that is lent for change keeps its facts, because the called function can only put back what the caller had put there.
 

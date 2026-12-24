@@ -44,16 +44,6 @@ class Need implements ImplicitlyCopyable {
     }
 }
 
-class Refusal implements ImplicitlyCopyable {
-    readonly site: Span;
-    readonly reason: Span;
-
-    constructor(site: Span, reason: Span) {
-        this.site = site;
-        this.reason = reason;
-    }
-}
-
 // A place gets one finding, although a type can rely on many methods.
 class Sites {
     private rows: List<Span>;
@@ -84,7 +74,6 @@ export class Threads {
     private callees: IdList<Runner>;
     private calls: PairIndex;
     private needs: List<Need>;
-    private refusals: List<Refusal>;
 
     constructor() {
         this.known = new PairIndex();
@@ -93,7 +82,6 @@ export class Threads {
         this.callees = new IdList<Runner>();
         this.calls = new PairIndex();
         this.needs = createList<Need>();
-        this.refusals = createList<Refusal>();
     }
 
     private runner(this: mut<Threads>, owner: Owner): RunnerId {
@@ -123,9 +111,6 @@ export class Threads {
         const runner = this.runner(ownerOf(body));
         appendRow(this.needs, new Need(site, runner));
     }
-
-    // SEND01 at the site for a reason that is known already.
-    refuse(this: mut<Threads>, site: Span, reason: Span): void { appendRow(this.refusals, new Refusal(site, reason)); }
 
     // The calls by their caller. A stage that joins graphs follows them.
     outgoing(): Callers<Runner> { return new Callers<Runner>(rowCount(this.reasons), this.callers); }
@@ -171,10 +156,6 @@ export class Threads {
     solve(this: mut<Threads>, reports: mut<Reports>): boolean {
         const before = reports.findingCount();
         let sites = new Sites();
-        for (let position: uint32 = 0; position < rowCount(this.refusals); position += 1) {
-            const row: Refusal = rowAt(this.refusals, position);
-            if (!sites.report(row.site, row.reason, reports)) return false;
-        }
         this.spread();
         for (let position: uint32 = 0; position < rowCount(this.needs); position += 1) {
             const need: Need = rowAt(this.needs, position);

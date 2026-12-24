@@ -4,8 +4,8 @@ import { appendRow, createList, popRow, rowCount } from "../platform/list.js";
 import type { Bindings } from "../names/scopes.js";
 import type { Headers } from "../signatures/completed.js";
 import { ClassHeader, FieldHeader } from "../signatures/publication.js";
-import { insideAt, type Kind, kindApplication, kindArray, kindAtomic, kindCallable, kindGuard, kindInterface, kindMutex, kindNominal, kindRecord,
-    kindShared, kindUnion, kindVariable, kindWeak, produces } from "../types/domains.js";
+import { insideAt, type Kind, kindArray, kindAtomic, kindCallable, kindGuard, kindInterface, kindMutex, kindNominal, kindRecord,
+    kindShared, kindUnion, kindWeak, produces } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import type { TypeId } from "../types/type-rows.js";
 import { Placing } from "../verify/evidence.js";
@@ -16,7 +16,7 @@ export function lastingKind(kind: Kind): boolean {
 }
 
 // Any place can be behind such a loan, and any type inside of such a place. Only the object itself knows it.
-function hides(kind: Kind): boolean { return kind.same(kindInterface) || kind.same(kindVariable) || kind.same(kindApplication); }
+function hides(kind: Kind): boolean { return kind.same(kindInterface) || kind.open(); }
 
 function elementOf(types: Types, type: TypeId): TypeId | null {
     const kind = types.kind(type);
