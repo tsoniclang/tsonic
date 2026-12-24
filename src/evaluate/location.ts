@@ -183,16 +183,33 @@ function follow(machine: Machine, source: Source, code: Verified, spot: Spot, st
     return elementAt(machine, source, location, index, step.type);
 }
 
+function rooted(machine: Machine, source: Source, code: Verified, place: Place): Spot {
+    const root = place.root;
+    if (is<Id<Slot>>(root)) return new Spot(slotPlace(machine, code, root), null);
+    const constant = source.constant(root);
+    if (constant === null) throw new Error("The constant is not ready");
+    return new Spot(new ConstantPlace(constant), null);
+}
+
+// The member that a union on the way holds, if the place goes through another one.
+export function otherMember(machine: Machine, source: Source, code: Verified, id: PlaceId): TypeId | null {
+    const place = code.body.rows.places.at(id);
+    if (place.steps.count === 0) return null;
+    let spot = rooted(machine, source, code, place);
+    for (let position: uint32 = 0; position < place.steps.count; position += 1) {
+        const step = code.body.rows.steps.at(code.body.rows.pool.at(place.steps, position));
+        if (is<ArmStep>(step)) {
+            const arm = armAt(machine, source, spot);
+            if (!includes(source.types(), step.type, arm)) return arm;
+        }
+        spot = follow(machine, source, code, spot, step);
+    }
+    return null;
+}
+
 export function resolve(machine: Machine, source: Source, code: Verified, id: PlaceId): Spot {
     const place = code.body.rows.places.at(id);
-    const root = place.root;
-    let spot = new Spot(new ZeroPlace(place.type), null);
-    if (is<Id<Slot>>(root)) spot = new Spot(slotPlace(machine, code, root), null);
-    else {
-        const constant = source.constant(root);
-        if (constant === null) throw new Error("The constant is not ready");
-        spot = new Spot(new ConstantPlace(constant), null);
-    }
+    let spot = rooted(machine, source, code, place);
     for (let position: uint32 = 0; position < place.steps.count; position += 1) {
         const step = code.body.rows.steps.at(code.body.rows.pool.at(place.steps, position));
         spot = follow(machine, source, code, spot, step);

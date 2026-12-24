@@ -264,7 +264,7 @@ Whether a type can be copied, holds a loan or can go to another thread is asked 
 | signatures/requests | A written range, its context, its delayed static arguments and their active trial | classifying a named application |
 | signatures/type-syntax | Translate primitive, named, grouped, union and callable syntax | looking up raw names |
 | signatures/kinds | Constructor arity, binder sorts, shape and restrictions, and from which parameter on there are defaults | value argument inference, forming a default |
-| signatures/defaults | The default of each type parameter once, formed in its declaration, its bound and its circles | which arguments a use has written |
+| signatures/defaults (not written yet) | The default of each type parameter once, formed in its declaration, its bound and its circles | which arguments a use has written |
 | signatures/static | Typed static literal or a prerequisite | reading runtime values |
 | signatures/loan-contents | What a value of each class and alias can have inside: a loan, or values of its type parameters | paths of fields |
 | signatures/origin-paths | Discover loan leaves in ordered stored paths and actuals | deciding a flow origin |

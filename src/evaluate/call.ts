@@ -169,17 +169,17 @@ function asked(machine: mut<Machine>, source: Source, account: mut<Account>, cod
 // function without a body runs while the program is compiled.
 export function call(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,
     operation: Call): Prohibited | null {
-    if (is<EvaluationTarget>(operation.target)) return new Prohibited(machine.keepTrail(source), true);
+    if (is<EvaluationTarget>(operation.target)) return new Prohibited(machine.keepTrail(source), true, null);
     const target = targetOf(machine, source, code, operation);
     if (is<Id<ExternalKey>>(target)) {
         const row = source.descriptions().callOf(target.position);
-        if (row === null) return new Prohibited(machine.keepTrail(source), false);
+        if (row === null) return new Prohibited(machine.keepTrail(source), false, null);
         const subject = row.subject ?? asked(machine, source, account, code, operation);
         const node = subject === null ? null : describe(machine, source, account, row.result, subject);
         if (node !== null) complete(machine, source, operation, node);
         return null;
     }
-    if (!permitted(source, target)) return new Prohibited(machine.keepTrail(source), false);
+    if (!permitted(source, target)) return new Prohibited(machine.keepTrail(source), false, null);
     if (is<Id<InstanceKey>>(target)) enter(machine, source, account, operation, target);
     else if (is<Id<ClosureKey>>(target)) enter(machine, source, account, operation, target);
     else {

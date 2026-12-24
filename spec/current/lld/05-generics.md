@@ -23,7 +23,7 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | typing/updates | A compound write through an arithmetic operation or a declared operator | A plain assignment |
 | typing/attempt | One trial, its local rows, findings and changes to facts, commit or discard | Ranking |
 | typing/equations | Equations between two types, and the solution so far with the source of each | Choosing the member of a union |
-| typing/claims | What the claims of an argument, or of a type that was found for a bounded parameter, say about open parameters | Whether a claim is right, in which choice it is asked |
+| typing/claims (not written yet) | What the claims of an argument, or of a type that was found for a bounded parameter, say about open parameters | Whether a claim is right, in which choice it is asked |
 | typing/unions | What the members of a union in a parameter say about those of the argument, and what they leave | Binding a parameter to what is left |
 | typing/inference | The solution of one call: functions that wait, unions and defaults, in their order | Checking a contextual body |
 | typing/static | Read an ordinary, constructor or static argument in the current context | Evaluating a fragment |

@@ -52,10 +52,13 @@ export class Prohibited implements ImplicitlyCopyable {
     readonly trail: TrailId | null;
     // It came to a `code`.
     readonly made: boolean;
+    // The member of its union that a value is. A test around the request says that it is another one.
+    readonly member: TypeId | null;
 
-    constructor(trail: TrailId | null, made: boolean) {
+    constructor(trail: TrailId | null, made: boolean, member: TypeId | null) {
         this.trail = trail;
         this.made = made;
+        this.member = member;
     }
 }
 

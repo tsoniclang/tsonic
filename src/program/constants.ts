@@ -30,7 +30,7 @@ import { Evaluation } from "./evaluation.js";
 import { compareValues } from "./fixed-values.js";
 import { Initializers } from "./initializers.js";
 import { type Asked, CallsAndClaims, OnlyCalls, PrivateGroup, Reached, requestsIn } from "./private.js";
-import { argumentFailure, type Evaluations, failure } from "./outcomes.js";
+import { argumentFailure, type Evaluations, failure, memberFailure } from "./outcomes.js";
 import { ProgramRows } from "./program.js";
 import { check, generic, request, symbolic } from "./translation.js";
 import { textField, typesField } from "../typing/computed.js";
@@ -272,7 +272,8 @@ export class Execution {
         if (named) {
             const syntax = this.bindings.syntax();
             const site = this.place(headers, position);
-            const blocked = is<Prohibited>(result) ? argumentFailure(this.requests, syntax, site, done.machine, result) : null;
+            const blocked = is<Prohibited>(result) ? memberFailure(this.bindings, headers, site, done.machine, result)
+                ?? argumentFailure(this.requests, syntax, site, done.machine, result) : null;
             if (blocked === null) evaluations.failed(syntax, site, done.machine, result, reports);
             else reports.report(move(blocked));
         }

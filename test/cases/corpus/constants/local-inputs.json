@@ -82,12 +82,12 @@
         "function p(n: uint32): uint32 { return n; }",
         "function q<N extends comptime<uint32>>(): uint32 { return N; }",
         "export function run(): uint32 { const m: uint32 = comptime(p(m)); return q<m>(); }"
-      ], "refused": [{"code":"LOCAL01","at":"m","start":168,"end":169,"related":[{"at":"m","start":145,"end":146}]},{"code":"KIND03","at":"m","start":182,"end":183,"related":[{"at":"N extends comptime<uint32>","start":55,"end":81}]}] },
+      ], "refused": [{"code":"LOCAL01","at":"m","start":168,"end":169,"related":[{"at":"m","start":145,"end":146}]}] },
       { "name": "its-value-without-a-request", "library": true, "source": [
         "function p(n: uint32): uint32 { return n; }",
         "function q<N extends comptime<uint32>>(): uint32 { return N; }",
         "export function run(): uint32 { const m: uint32 = p(m); return q<m>(); }"
-      ], "refused": [{"code":"LOCAL01","at":"m","start":159,"end":160,"related":[{"at":"m","start":145,"end":146}]},{"code":"KIND03","at":"m","start":172,"end":173,"related":[{"at":"N extends comptime<uint32>","start":55,"end":81}]}] },
+      ], "refused": [{"code":"LOCAL01","at":"m","start":159,"end":160,"related":[{"at":"m","start":145,"end":146}]}] },
       { "name": "its-static-argument", "library": true, "source": [
         "function q<N extends comptime<uint32>>(): uint32 { return N; }",
         "export function run(): uint32 { const m: uint32 = comptime(q<m>()); return m; }"
@@ -96,11 +96,11 @@
         "function p(n: uint32): uint32 { return n; }",
         "function q<N extends comptime<uint32>>(): uint32 { return N; }",
         "export function run(): uint32 { const a: uint32 = comptime(p(b)); const b: uint32 = comptime(p(a)); return q<b>(); }"
-      ], "refused": [{"code":"LOCAL01","at":"b","start":168,"end":169,"related":[{"at":"b","start":179,"end":180}]},{"code":"KIND03","at":"b","start":216,"end":217,"related":[{"at":"N extends comptime<uint32>","start":55,"end":81}]}] },
+      ], "refused": [{"code":"LOCAL01","at":"b","start":168,"end":169,"related":[{"at":"b","start":179,"end":180}]}] },
       { "name": "two-static-arguments", "library": true, "source": [
         "function q<N extends comptime<uint32>>(): uint32 { return N; }",
         "export function run(): uint32 { const a: uint32 = comptime(q<b>()); const b: uint32 = comptime(q<a>()); return b; }"
-      ], "refused": [{"code":"KIND03","at":"b","start":124,"end":125,"related":[{"at":"N extends comptime<uint32>","start":11,"end":37}]},{"code":"KIND03","at":"a","start":160,"end":161,"related":[{"at":"N extends comptime<uint32>","start":11,"end":37}]}] }
+      ], "refused": [{"code":"KIND03","at":"b","start":124,"end":125,"related":[{"at":"N extends comptime<uint32>","start":11,"end":37}]}] }
     ] }
   ]
 }

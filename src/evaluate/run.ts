@@ -15,13 +15,14 @@ import { Error, is, type mut } from "../platform/core.js";
 import type { Fault } from "../types/operators.js";
 import type { Account } from "./account.js";
 import { Captures, Discarding, Draining, Elements, Replacing, Steps } from "./activity.js";
-import { build } from "./build.js";
+import { build, outside } from "./build.js";
 import { call, neededByCall, request } from "./call.js";
 import { compute } from "./compute.js";
 import { control, ended, fail, through } from "./control.js";
 import { codeOf } from "./frame.js";
 import { change, ofList } from "./lists.js";
 import { answer, ofText } from "./texts.js";
+import { otherMember } from "./location.js";
 import type { Machine } from "./machine.js";
 import { enter, ofMap } from "./maps.js";
 import { NeededConstant, type NeededInstance, type Outcome, Prohibited, Refused } from "./outcome.js";
@@ -39,9 +40,11 @@ function unready(machine: mut<Machine>, source: Source, code: Verified,
         return source.constant(root) === null ? new NeededConstant(root) : null;
     }
     if (is<CaptureSlot>(code.body.rows.slots.at(root).role) && machine.frame().environment === null) {
-        return new Prohibited(machine.keepTrail(source), false);
+        return new Prohibited(machine.keepTrail(source), false, null);
     }
-    return null;
+    // Only the operand of a request can stand behind a test that did not run.
+    const other = machine.depth() === 1 ? otherMember(machine, source, code, operand) : null;
+    return other === null ? null : new Prohibited(machine.keepTrail(source), false, other);
 }
 
 // Check places before any transfer or release of the previous value.
@@ -52,6 +55,10 @@ function needed(machine: mut<Machine>, source: Source, code: Verified,
     if (is<Move>(operation)) return unready(machine, source, code, operation.place);
     if (is<Copy>(operation)) return unready(machine, source, code, operation.place);
     if (is<Borrow>(operation)) return unready(machine, source, code, operation.place);
+    if (is<Widen>(operation)) {
+        const other = machine.depth() === 1 ? outside(machine, source, code, operation) : null;
+        return other === null ? null : new Prohibited(machine.keepTrail(source), false, other);
+    }
     if (is<Test>(operation)) return unready(machine, source, code, operation.place);
     if (is<Find>(operation)) return unready(machine, source, code, operation.map) ?? unready(machine, source, code, operation.key);
     if (is<Choose>(operation)) return unready(machine, source, code, operation.test);
@@ -134,7 +141,7 @@ function operate(machine: mut<Machine>, source: Source, account: mut<Account>, i
         control(machine, source, account, id, operation);
     } else if (is<Write>(operation)) write(machine, source, account, id, operation);
     else if (is<Start>(operation) || is<Await>(operation) || is<Yield>(operation) || is<Advance>(operation)) {
-        return new Prohibited(machine.keepTrail(source), false);
+        return new Prohibited(machine.keepTrail(source), false, null);
     } else {
         const fault = simple(machine, source, account, code, operation);
         if (fault === null) machine.advance(source);
