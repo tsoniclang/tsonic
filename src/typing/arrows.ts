@@ -12,6 +12,7 @@ import { kindCallable, kindUnion } from "../types/domains.js";
 import { ownedPassing, ParameterList, PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { BodyResult } from "./body.js";
 import type { Context, Expectation, Output } from "./context.js";
+import { resolve } from "./static.js";
 
 // Everything about the arrow is known except its result, which only the body can say.
 export class ResultMissing implements ImplicitlyCopyable {
@@ -59,9 +60,26 @@ export function written(context: Context, node: NodeId, position: uint32): Writt
     return new WrittenPart(type, context.headers.parameterAccess(syntax, site));
 }
 
+// Gives the types that the arrow writes their static arguments. It comes before `written`. False after a finding.
+export function resolveWritten(context: mut<Context>, node: NodeId, reports: mut<Reports>): boolean {
+    const data = arrowAt(context, node);
+    for (let slot: uint32 = 0; slot < data.parameters.count; slot += 1) {
+        const parameter = context.bindings.syntax().child(node, data.parameters.first + slot);
+        if (!resolve(context, parameter, reports)) return false;
+    }
+    return data.annotation === null || resolve(context, data.annotation.of(node), reports);
+}
+
+// Whether the source has a type for every parameter and for the result.
 export function complete(context: Context, node: NodeId): boolean {
-    const count = arrowAt(context, node).parameters.count;
-    for (let position: uint32 = 0; position <= count; position += 1) if (written(context, node, position) === null) return false;
+    const syntax = context.bindings.syntax();
+    const data = arrowAt(context, node);
+    if (data.annotation === null) return false;
+    for (let slot: uint32 = 0; slot < data.parameters.count; slot += 1) {
+        const parameter = syntax.production(syntax.child(node, data.parameters.first + slot));
+        if (!is<Parameter>(parameter)) throw new Error("Expected arrow parameter");
+        if (parameter.annotation === null) return false;
+    }
     return true;
 }
 

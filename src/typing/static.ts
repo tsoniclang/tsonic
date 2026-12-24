@@ -72,7 +72,7 @@ function value(context: Context, site: NodeId, binder: NodeId | null, reports: m
     return null;
 }
 
-// Direct arguments, constructor heads, local annotations and patterns all use the same prepared ranges.
+// Direct arguments, constructor heads, local annotations, patterns and arrows all use the same prepared ranges.
 export function resolve(context: mut<Context>, site: NodeId, reports: mut<Reports>): boolean {
     const count = context.headers.inputs(site);
     if (count === 0) return true;

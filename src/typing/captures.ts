@@ -16,7 +16,9 @@ import { outcome } from "../signatures/results.js";
 import { mutablePassing, ownedPassing, type ParameterList, PassingMode, readPassing, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { kindUnion } from "../types/domains.js";
 import { Scalar } from "../types/value.js";
-import { BodyCheck, hasLonger, leftOut, longerArm, parameterCount, ResultMissing, type Signature, signature } from "./arrows.js";
+import {
+    BodyCheck, hasLonger, leftOut, longerArm, parameterCount, resolveWritten, ResultMissing, type Signature, signature,
+} from "./arrows.js";
 import { Attempt } from "./attempt.js";
 import { emptied, startReader } from "./callables.js";
 import { BodyResult, type TypedBody, type TypedRows } from "./body.js";
@@ -359,6 +361,7 @@ export class ArrowSite implements ImplicitlyCopyable {
 
     // Null after a finding.
     expect(context: mut<Context>, rows: mut<TypedRows>, expected: Expectation, reports: mut<Reports>): TypeId | ResultMissing | null {
+        if (!resolveWritten(context, this.arrow, reports)) return null;
         const own = this.signature(context, rows, expected, reports);
         if (!is<Id<Node>>(own)) return own;
         reports.report(Finding.plain(issueARROW01, context.bindings.syntax().span(own), null));
