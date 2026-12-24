@@ -9,6 +9,18 @@ All of the low-level design is built, except for these parts:
 - what a description can say only for libraries of .NET, Rust and Mojo ([part 14, section 11](lld/14-descriptions.md#11-what-is-built-and-what-a-target-needs));
 - [the answers that the next backends need](lld/00-core-and-program.md#answers-that-the-next-backends-need).
 
+## First condition: native first
+
+Every target uses what is native to its platform: the types, the memory, the scheduling of tasks, the threads, the errors and the calls. Nothing stands above performance and correctness, and correct is what is right on the platform of the target. The behaviour of JavaScript matters only on the JavaScript target. No target imitates JavaScript, Node or another target, and no cost is accepted for that.
+
+For a new decision of the design this means:
+
+1. **Where the platforms differ, each target does what is native there.** The specification says then that a program must not rely on it. For example, an `await` of a task that has ended goes on at once on .NET, because .NET does so, and JavaScript keeps its own order.
+2. **One result for every target needs a reason in the language itself.** For example, a map gives its entries in the order in which they were added, because otherwise the same program would write different files on different platforms. That JavaScript does it so is no reason. The rule stands in this specification with its reason, and a new one is a change of the language.
+3. **A target has a form of its own only** where its platform cannot give what this specification fixes, or for a technical reason that the design of the target names.
+
+**The one exception** is a pattern `/…/`. It means what ECMAScript says on every target. JavaScript uses the engine of its platform. Every other target has an engine that is written for its platform. ([Regular expressions](lld/19-regular-expressions.md))
+
 ## 1. Stages
 
     source text
