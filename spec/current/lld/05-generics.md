@@ -482,9 +482,20 @@ Collect the origin promises of the projected signature with its receiver at inpu
 
 | Owner | Responsibility |
 | --- | --- |
-| program/activations | Follow the retained selections of ordinary sources, and what the instances of generic functions contain, to find the closed keys that request a value. The implementation of a requirement and the implementations of a delivery are selections too. A request in a branch that the instance does not have is not asked |
+| program/activations | Collect once, in an instance set of its own, what the group and the program will need, to find the closed keys that request a value |
+| program/demand | The set of instances is for bodies that run, for a proof or for this search |
+| program/instantiate | `Expansion` has two steps: what one application needs, and its bodies |
 
-When a project contains generic operands, keep the typed sources of ordinary definitions that can start an application, including unused definitions. Start from these and the module initializers. Follow the selected calls and function values, including those in arrows and nested requests. Intern the complete key before continuing the walk. Charge the edges, project actuals through the selected application, and keep the requesting site separately. This walk allocates no executable id. It uses the same selected keys as substitution. A proof alone cannot start a closed evaluation.
+The search runs if a generic function of the project has a request of its own. It is the ordinary collection of a program with a separate `Demand` that nobody keeps. The constants, the question and the ordinary definitions of the group are its roots, including unused definitions. It lowers each of them as usual, takes from each application only what it needs, and answers the claims of threads if the program will. So the calls, function values, requirements, deliveries and layouts come from the same code as in the program, and with the layouts the cleanup methods that only a release calls. A list of its own that follows calls would have to be kept equal to the collection, and each difference would be an internal error. For example, the hook of a `Box<3>` has a request with `N`, and no expression names the hook:
+
+```ts
+class Box<N extends comptime<int32>> { @drop end(this: mut<Box<N>>): void { this.note(comptime(N + 1)); } }
+function use(): void { const box = new Box<3>(); }
+```
+
+A request has no answer yet, so a lowered body has an `EvaluationTarget` there, as in a proof. For each application the search takes the requests that its part of the template contains, then those inside of their operands, and reserves them in the order of the source, an inner request before the one around it. A request in a branch that the instance does not have is not asked. A proof alone cannot start a closed evaluation.
+
+The instances of the search count against the limit while it runs, so a family without an end stops it. At its end they are given back, because the group and the program pay for the same instances again. The search never has an instance that neither of them has, so no project reaches the limit earlier. The ids of the search are not executable. It publishes nothing, and its bodies are dropped at once.
 
 Reserve the projected result types in operand order. Expand each operand from its verified template and its own range, with the owner's applied key. A private reader copies the module value from its reserved position. A public reader installs the completed constant in the original result slot. Neither reader contains a call after substitution. An evaluation result promises no origin from inputs.
 

@@ -9,7 +9,7 @@ import type { Span } from "../source/span.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { Bodies } from "./bodies.js";
 import { Execution } from "./constants.js";
-import { Demand } from "./demand.js";
+import { Demand, demandCode } from "./demand.js";
 import type { Initializers } from "./initializers.js";
 import type { Evaluations } from "./outcomes.js";
 import { type Asked, PrivateGroup, type Reached } from "./private.js";
@@ -44,7 +44,7 @@ export class Early {
     // Null if there is no scalar.
     value(this: mut<Early>, headers: mut<Headers>, bodies: mut<Bodies>, inputs: Initializers, evaluations: mut<Evaluations>,
         reports: mut<Reports>): TypeId | null {
-        let demand = new Demand(this.bindings, false);
+        let demand = new Demand(this.bindings, demandCode);
         let code = new ProgramRows();
         let group = new PrivateGroup(inputs, this.reached, this.asked);
         if (!group.verify(headers, bodies, demand, code, reports)) {

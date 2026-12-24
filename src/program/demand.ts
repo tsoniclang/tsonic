@@ -14,7 +14,7 @@ import { Keys } from "../instances/keys.js";
 import { Arrows } from "../lowering/closures.js";
 import type { DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
-import { Error, is, type borrow, type origins, type mut, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, is, type borrow, type origins, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
 import { CallableHeader } from "../signatures/publication.js";
@@ -35,6 +35,21 @@ import { Layouts } from "./layouts.js";
 import type { ProgramRows } from "./program.js";
 import { Promises } from "./promises.js";
 
+// What a set of instances is for.
+export class DemandRole implements ImplicitlyCopyable {
+    private readonly rank: uint32;
+
+    constructor(rank: uint32) { this.rank = rank; }
+    same(other: DemandRole): boolean { return this.rank === other.rank; }
+}
+
+// Bodies that run. Each of their requests has its answer.
+export const demandCode = new DemandRole(0);
+// The proof of generic definitions. Its applications can be open, and nobody pays for them.
+export const demandProof = new DemandRole(1);
+// The search for the requests of all applications. Its bodies are dropped.
+export const demandSearch = new DemandRole(2);
+
 // One instance per closed application. Reserve before checking the body, so recursion uses the same id.
 export class Demand {
     readonly bindings: borrow<Bindings, bindings>;
@@ -43,6 +58,8 @@ export class Demand {
     externals: Externals;
     deliveries: Deliveries;
     readonly symbolic: boolean;
+    // A request has no answer yet.
+    readonly asks: boolean;
     private receivers: PairIndex;
     private methods: PairIndex;
     answers: Answers;
@@ -55,8 +72,9 @@ export class Demand {
     arrows: Arrows;
     conversions: List<Conversion>;
 
-    constructor(bindings: Bindings, symbolic: boolean) {
-        this.symbolic = symbolic;
+    constructor(bindings: Bindings, role: DemandRole) {
+        this.symbolic = role.same(demandProof);
+        this.asks = !role.same(demandCode);
         this.bindings = bindings;
         this.layouts = new Layouts(bindings);
         this.promises = new Promises();

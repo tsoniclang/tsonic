@@ -9,7 +9,7 @@ import { type Bindings, bindProject } from "../../src/names/scopes.js";
 import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../../src/platform/core.js";
 import { popRow, rowCount } from "../../src/platform/list.js";
 import type { InputBytes } from "../../src/platform/input.js";
-import { Demand } from "../../src/program/demand.js";
+import { Demand, demandCode } from "../../src/program/demand.js";
 import { ResolvedTargets } from "../../src/program/targets.js";
 import { BodyEvidence } from "../../src/program/sites.js";
 import type { Progress } from "../../src/project/project.js";
@@ -82,7 +82,7 @@ function check(bindings: Bindings, reports: mut<Reports>): string {
     const body = checkBody(context, reports);
     if (reports.hasErrors()) return reports.latestCode().name;
     if (body === null || is<Unresolved>(body)) throw new Error("Stopped during typing");
-    let demand = new Demand(bindings, false);
+    let demand = new Demand(bindings, demandCode);
     if (!verified(context, body, demand, reports)) {
         if (reports.findingCount() === 2) return "two findings";
         return reports.latestCode().name;

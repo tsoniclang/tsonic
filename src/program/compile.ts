@@ -13,7 +13,7 @@ import type { Types } from "../types/formation.js";
 import { ClassType, ConstructorType, InterfaceType, type TypeRow } from "../types/type-rows.js";
 import { checkConstructors } from "../typing/construction.js";
 import { preparePrimitives } from "../typing/context.js";
-import { Demand } from "./demand.js";
+import { Demand, demandCode } from "./demand.js";
 import { application, library, type Roots } from "./entries.js";
 import { Intact } from "./intact.js";
 import { Evaluations } from "./outcomes.js";
@@ -80,7 +80,7 @@ function build(bindings: Bindings, tasks: mut<HeaderTasks>, roots: Roots, rows: 
         constants.independent(bindings, headers, bodies, true, reports);
         return null;
     }
-    let demand = new Demand(bindings, false);
+    let demand = new Demand(bindings, demandCode);
     let main: InstanceId | null = null;
     if (roots.application) {
         const file = bindings.syntax().file(roots.positions.at(0));

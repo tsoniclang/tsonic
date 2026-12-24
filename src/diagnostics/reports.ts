@@ -201,6 +201,10 @@ export class Reports {
         return this.refusal === null;
     }
 
+    instanceCount(): uint32 { return this.instances.used(); }
+    // For instances that somebody else pays for again.
+    returnInstances(this: mut<Reports>, count: uint32): void { this.instances.rewind(count); }
+
     // Pays for rows of the caller, which have no place in a source.
     refusedRows(this: mut<Reports>, count: uint32): LimitIssue | null { return this.work.admit(count, Charge.inventory()); }
 

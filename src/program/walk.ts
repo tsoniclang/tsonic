@@ -1,0 +1,214 @@
+import { Id } from "../base/id.js";
+import { PairIndex } from "../base/pair-index.js";
+import { chargeDependency } from "../diagnostics/dimensions.js";
+import type { Reports } from "../diagnostics/reports.js";
+import type { DeclarationId } from "../names/declaration.js";
+import { bodyOf } from "../names/locals.js";
+import type { Bindings } from "../names/scopes.js";
+import { type borrow, is, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
+import type { Headers } from "../signatures/completed.js";
+import type { HeaderTasks } from "../signatures/headers.js";
+import { NeedHeader } from "../signatures/inputs.js";
+import { CallableHeader, FieldHeader } from "../signatures/publication.js";
+import { Field } from "../syntax/declaration.js";
+import type { NodeId } from "../syntax/node.js";
+import { Application, ClassType, ConstructorType, InterfaceType, LibraryType, RecordType, Signature, type TypeId, type TypeRange,
+    UnionType } from "../types/type-rows.js";
+import type { TypedBody } from "../typing/body.js";
+import { DirectCall, FunctionReference, ModuleRead, Shown, type TypedExpression } from "../typing/expressions.js";
+import type { Local } from "../typing/locals.js";
+import type { Selected } from "../typing/targets.js";
+import { requirements } from "./deliveries.js";
+import { Helper, Named, NeedResult, Reach, type Step } from "./dependencies.js";
+import type { Initializers } from "./initializers.js";
+
+// The types that one body names, each once, with the place where it was first seen.
+class Names {
+    private seen: PairIndex;
+    private found: List<Named>;
+
+    constructor() {
+        this.seen = new PairIndex();
+        this.found = createList<Named>();
+    }
+
+    add(this: mut<Names>, site: NodeId, type: TypeId): void {
+        if (this.seen.insert(type.position, 0, 0) === null) appendRow(this.found, new Named(site, type));
+    }
+
+    push(work: mut<List<Step>>): void {
+        for (let i = rowCount(this.found); i > 0; i -= 1) appendRow<Step>(work, rowAt(this.found, i - 1));
+    }
+}
+
+// What has to be formed before the parts of a type are known: the fields and the cleanup method of a class, or the functions
+// of an interface.
+export function headersOf(bindings: Bindings, tasks: HeaderTasks, step: Named, work: mut<List<Step>>): void {
+    const shape = tasks.types().at(step.type).shape;
+    if (!is<ClassType | InterfaceType>(shape)) return;
+    const owner = shape.declaration;
+    for (let next = owner.position + 1; next < bindings.count(); next += 1) {
+        if (!bindings.syntax().belongsTo(next, owner.position)) return;
+        const id = bindings.declarationAt(next);
+        if (is<ClassType>(shape) && !bindings.hasDropDecorator(id) && !is<Field>(bindings.syntax().production(bindings.definition(id)))) continue;
+        if (tasks.at(id) !== null) continue;
+        const key = tasks.dependency(id);
+        if (key !== null) appendRow<Step>(work, new NeedHeader(step.site, key));
+        if (tasks.waitsForResult(id)) appendRow<Step>(work, new NeedResult(step.site, id, false));
+    }
+}
+
+// Finds the code that checked rows can run, and the types whose values they can release. The bodies of a group that runs
+// before the project is checked need nothing else.
+export class Walk {
+    private readonly bindings: borrow<Bindings, bindings>;
+    private headers: mut<Headers, headers>;
+    private readonly inputs: borrow<Initializers, inputs>;
+
+    constructor(bindings: Bindings, headers: mut<Headers>, inputs: Initializers) {
+        this.bindings = bindings;
+        this.headers = headers;
+        this.inputs = inputs;
+    }
+
+    // Whoever gets a value of the interface can call every function behind it. Nobody knows which one here.
+    private implementing(site: NodeId, head: NodeId, seen: DeclarationId, work: mut<List<Step>>, reports: mut<Reports>): boolean {
+        const members = requirements(this.bindings, seen);
+        if (!reports.admitWork(chargeDependency, members.count(), this.bindings.syntax().span(site))) return false;
+        for (let i = members.count(); i > 0; i -= 1) {
+            const method = this.headers.implementation(head, members.at(i - 1));
+            if (method !== null) appendRow<Step>(work, new Helper(site, method));
+        }
+        return true;
+    }
+
+    // A generic body can call the functions of its bounds on a type argument, or show it through them.
+    private bounded(this: mut<Walk>, site: NodeId, owner: DeclarationId, actuals: TypeRange, work: mut<List<Step>>,
+        reports: mut<Reports>): boolean {
+        for (let slot: uint32 = 0; slot < actuals.count; slot += 1) {
+            const variable = this.headers.editTypes().parameter(owner, slot);
+            const bounds = this.headers.claimCount(variable);
+            const actual = this.headers.types().argument(actuals, slot);
+            for (let i: uint32 = 0; i < bounds; i += 1) {
+                const seen = this.headers.claim(variable, i).environment.owner;
+                if (!this.claimed(new Named(site, actual), seen, work, reports)) return false;
+            }
+        }
+        return true;
+    }
+
+    // Whatever the arguments of the interface are.
+    private claimed(argument: Named, seen: DeclarationId, work: mut<List<Step>>, reports: mut<Reports>): boolean {
+        const receiver = this.headers.claimant(argument.type);
+        for (let i: uint32 = 0; i < this.headers.claimCount(receiver); i += 1) {
+            const claim = this.headers.claim(receiver, i);
+            if (!claim.environment.owner.same(seen)) continue;
+            if (!this.implementing(argument.site, claim.head, seen, work, reports)) return false;
+        }
+        return true;
+    }
+
+    private argumentsOf(names: mut<Names>, site: NodeId, actuals: TypeRange): void {
+        for (let i: uint32 = 0; i < actuals.count; i += 1) names.add(site, this.headers.types().argument(actuals, i));
+    }
+
+    private signature(names: mut<Names>, site: NodeId, type: TypeId): void {
+        const types = this.headers.types();
+        for (let i: uint32 = 0; i < types.parameterCount(type); i += 1) names.add(site, types.parameterType(type, i));
+        names.add(site, types.resultType(type));
+    }
+
+    // A requirement has no body of its own, and an external operation has none here.
+    private selected(this: mut<Walk>, names: mut<Names>, site: NodeId, target: Selected, work: mut<List<Step>>,
+        reports: mut<Reports>): boolean {
+        if (target.owner !== null) names.add(site, target.owner);
+        this.argumentsOf(names, site, target.actuals);
+        if (!this.bounded(site, target.declaration, target.actuals, work, reports)) return false;
+        if (target.header.external !== null) this.signature(names, site, target.header.signature);
+        if (target.bound !== null || target.header.external !== null) return true;
+        const syntax = this.bindings.syntax();
+        if (bodyOf(syntax, this.bindings.definition(target.declaration)) === null) return true;
+        if (!reports.admitWork(chargeDependency, 1, syntax.span(site))) return false;
+        appendRow<Step>(work, new Helper(site, target.declaration));
+        return true;
+    }
+
+    private row(this: mut<Walk>, names: mut<Names>, row: TypedExpression, work: mut<List<Step>>, reports: mut<Reports>): boolean {
+        const value = row.meaning;
+        names.add(row.node, row.type);
+        if (is<ModuleRead>(value) && value.value === null) {
+            if (!reports.admitWork(chargeDependency, 1, this.bindings.syntax().span(row.node))) return false;
+            appendRow<Step>(work, new Reach(row.node, this.bindings.whole(this.inputs.at(value.position))));
+        }
+        if (is<Shown>(value)) return this.implementing(row.node, value.head, this.headers.types().nominalOwner(row.type), work, reports);
+        if (is<DirectCall>(value)) return this.selected(names, row.node, value.target, work, reports);
+        return !is<FunctionReference>(value) || this.selected(names, row.node, value.target, work, reports);
+    }
+
+    // Only the declarations that committed calls chose, and the constants that are read.
+    private body(this: mut<Walk>, names: mut<Names>, body: TypedBody, work: mut<List<Step>>, reports: mut<Reports>): boolean {
+        const rows = body.rows;
+        for (let i = rowCount(rows.arrows); i > 0; i -= 1) {
+            if (!this.body(names, rowAt(rows.arrows, i - 1), work, reports)) return false;
+        }
+        names.add(rows.statements.at(body.root).node, body.result.type);
+        for (let i: uint32 = 0; i < rows.locals.count(); i += 1) {
+            const local = rows.locals.at(new Id<Local>(i));
+            names.add(local.site, local.type);
+        }
+        for (let i = rows.expressions.count(); i > 0; i -= 1) {
+            if (!this.row(names, rows.expressions.at(rows.expressionAt(i - 1)), work, reports)) return false;
+        }
+        return true;
+    }
+
+    // The types come after the calls, which are the more useful place in a finding.
+    follow(this: mut<Walk>, body: TypedBody, work: mut<List<Step>>, reports: mut<Reports>): boolean {
+        let names = new Names();
+        let code = createList<Step>();
+        if (!this.body(names, body, code, reports)) return false;
+        names.push(work);
+        for (let i: uint32 = 0; i < rowCount(code); i += 1) appendRow<Step>(work, rowAt(code, i));
+        return true;
+    }
+
+    private declared(names: mut<Names>, site: NodeId, owner: DeclarationId): void {
+        for (let i: uint32 = 0; i < this.bindings.fieldCount(owner); i += 1) {
+            const field = this.headers.at(this.bindings.fieldAt(owner, i));
+            if (is<FieldHeader>(field)) names.add(site, field.type);
+        }
+    }
+
+    // What a layout of the type names. The fields have their declared types, and the arguments of the class are named beside
+    // them, so a family without an end has an end here.
+    parts(this: mut<Walk>, step: Named, work: mut<List<Step>>, reports: mut<Reports>): boolean {
+        const types = this.headers.types();
+        const shape = types.at(step.type).shape;
+        const site = step.site;
+        let names = new Names();
+        if (is<UnionType>(shape)) this.argumentsOf(names, site, shape.alternatives);
+        if (is<RecordType>(shape)) this.argumentsOf(names, site, shape.fields);
+        if (is<LibraryType | Application>(shape)) this.argumentsOf(names, site, shape.actuals);
+        if (is<Signature>(shape)) this.signature(names, site, step.type);
+        if (is<ConstructorType>(shape)) names.add(site, shape.template);
+        if (is<ClassType | InterfaceType>(shape)) {
+            this.argumentsOf(names, site, shape.actuals);
+            if (!this.bounded(site, shape.declaration, shape.actuals, work, reports)) return false;
+        }
+        if (is<ClassType>(shape)) {
+            this.declared(names, site, shape.declaration);
+            const hook = this.headers.dropHook(shape.declaration);
+            if (hook !== null) appendRow<Step>(work, new Helper(site, hook));
+        }
+        if (is<InterfaceType>(shape)) {
+            const members = requirements(this.bindings, shape.declaration);
+            for (let i: uint32 = 0; i < members.count(); i += 1) {
+                const member = this.headers.at(members.at(i));
+                if (is<CallableHeader>(member)) this.signature(names, site, member.signature);
+            }
+        }
+        names.push(work);
+        return true;
+    }
+}

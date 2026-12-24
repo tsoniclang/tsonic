@@ -22,7 +22,7 @@ import type { NodeId } from "../syntax/node.js";
 import type { TypeId } from "../types/type-rows.js";
 import { kindBoolean } from "../types/domains.js";
 import type { Bodies } from "./bodies.js";
-import { Demand } from "./demand.js";
+import { Demand, demandCode } from "./demand.js";
 import { Evaluation } from "./evaluation.js";
 import { compareValues } from "./fixed-values.js";
 import { Initializers } from "./initializers.js";
@@ -411,9 +411,9 @@ export class Constants {
     // What the constants of a refused project say for themselves. `formed`: the forms of its modules were compared.
     independent(this: mut<Constants>, bindings: Bindings, headers: mut<Headers>, bodies: mut<Bodies>, formed: boolean,
         reports: mut<Reports>): void {
-        let demand = new Demand(bindings, false);
+        let demand = new Demand(bindings, demandCode);
         let code = new ProgramRows();
-        const reached = new Reached(this.requests.ready(), new IdList<Declaration>(), bodies.applied());
+        const reached = new Reached(this.requests.ready(), new IdList<Declaration>(), bodies.applied(), false);
         const nothing: Asked | null = null;
         let group = new PrivateGroup(this.requests, reached, nothing);
         if (!group.verify(headers, bodies, demand, code, reports)) return;
@@ -424,9 +424,9 @@ export class Constants {
 
     finish(this: mut<Constants>, demand: mut<Demand>, headers: mut<Headers>, bodies: mut<Bodies>, rows: mut<ProgramRows>,
         reports: mut<Reports>): boolean {
-        let calls = new Demand(demand.bindings, false);
+        let calls = new Demand(demand.bindings, demandCode);
         let code = new ProgramRows();
-        const reached = new Reached(this.requests.ready(), bodies.selected(), bodies.applied());
+        const reached = new Reached(this.requests.ready(), bodies.selected(), bodies.applied(), true);
         const nothing: Asked | null = null;
         let group = new PrivateGroup(this.requests, reached, nothing);
         if (!group.verify(headers, bodies, calls, code, reports)) return false;

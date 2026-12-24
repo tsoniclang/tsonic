@@ -8,7 +8,7 @@ import { parameters } from "../names/inputs.js";
 import { bodyOf } from "../names/locals.js";
 import type { Bindings } from "../names/scopes.js";
 import { BinderValue, ConstantValue, Family, LocalValue, ParameterValue, TypeBinder } from "../names/symbol.js";
-import { type borrow, is, type mut, type uint32 } from "../platform/core.js";
+import { is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { HeaderTasks } from "../signatures/headers.js";
 import { NeedHeader } from "../signatures/inputs.js";
@@ -22,11 +22,7 @@ import { Branch, ForLoop, Local, WhileLoop } from "../syntax/statement.js";
 import type { Syntax } from "../syntax/tree.js";
 import { kindBoolean } from "../types/domains.js";
 import type { TypeId } from "../types/type-rows.js";
-import type { TypedRows } from "../typing/body.js";
-import { DirectCall, FunctionReference, ModuleRead, Shown, type TypedExpression } from "../typing/expressions.js";
-import { requirements } from "./deliveries.js";
-import { Helper, NeedResult, NeedType, Question, Reach, type Step, Useful } from "./dependencies.js";
-import type { Initializers } from "./initializers.js";
+import { NeedResult, NeedType, Question, type Step, Useful } from "./dependencies.js";
 
 // What decides whether another part is reached.
 function testOf(syntax: Syntax, node: NodeId): NodeId | null {
@@ -174,56 +170,6 @@ export class Needs {
     // The first need is on top of the work.
     push(work: mut<List<Step>>): void {
         for (let i = rowCount(this.found); i > 0; i -= 1) appendRow<Step>(work, rowAt(this.found, i - 1));
-    }
-}
-
-// Finds the code that checked rows can run.
-export class Walk {
-    private readonly bindings: borrow<Bindings, bindings>;
-    private readonly tasks: borrow<HeaderTasks, tasks>;
-    private readonly inputs: borrow<Initializers, inputs>;
-
-    constructor(bindings: Bindings, tasks: HeaderTasks, inputs: Initializers) {
-        this.bindings = bindings;
-        this.tasks = tasks;
-        this.inputs = inputs;
-    }
-
-    // Whoever gets the interface value can call every function behind it. Nobody knows which one here.
-    private shown(row: TypedExpression, value: Shown, work: mut<List<Step>>, reports: mut<Reports>): boolean {
-        const members = requirements(this.bindings, this.tasks.types().nominalOwner(row.type));
-        if (!reports.admitWork(chargeDependency, members.count(), this.bindings.syntax().span(row.node))) return false;
-        for (let i = members.count(); i > 0; i -= 1) {
-            const method = this.tasks.implementation(value.head, members.at(i - 1));
-            if (method !== null) appendRow<Step>(work, new Helper(row.node, method));
-        }
-        return true;
-    }
-
-    // Follow only the declarations chosen by committed calls, and the constants that are read. A requirement has no body of its
-    // own, and an external operation has none here.
-    follow(rows: TypedRows, work: mut<List<Step>>, reports: mut<Reports>): boolean {
-        for (let i = rowCount(rows.arrows); i > 0; i -= 1) {
-            const inner: borrow<TypedRows> = rowAt(rows.arrows, i - 1).rows;
-            if (!this.follow(inner, work, reports)) return false;
-        }
-        const syntax = this.bindings.syntax();
-        for (let i = rows.expressions.count(); i > 0; i -= 1) {
-            const row = rows.expressions.at(rows.expressionAt(i - 1));
-            const value = row.meaning;
-            if (is<ModuleRead>(value) && value.value === null) {
-                if (!reports.admitWork(chargeDependency, 1, syntax.span(row.node))) return false;
-                appendRow<Step>(work, new Reach(row.node, this.bindings.whole(this.inputs.at(value.position))));
-            }
-            if (is<Shown>(value) && !this.shown(row, value, work, reports)) return false;
-            if (!is<DirectCall | FunctionReference>(value)) continue;
-            const target = is<DirectCall>(value) ? value.target : value.target;
-            if (target.bound !== null || target.header.external !== null) continue;
-            if (bodyOf(syntax, this.bindings.definition(target.declaration)) === null) continue;
-            if (!reports.admitWork(chargeDependency, 1, syntax.span(row.node))) return false;
-            appendRow<Step>(work, new Helper(row.node, target.declaration));
-        }
-        return true;
     }
 }
 

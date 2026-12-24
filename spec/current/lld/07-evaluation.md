@@ -247,6 +247,7 @@ The compiler owns the order of requests. A declaration may be needed before the 
 | --- | --- |
 | program/dependencies | The steps of the driver, the path of the active steps with their sites, and the locations of a cycle |
 | program/needs | What a range of source needs before its types can be checked, in source order |
+| program/walk | The code that checked rows can run, and that a release of their values can run |
 | program/prerequisites | Run the steps, submit each answer once, give up what is only useful, report a cycle and propagate the original failure |
 | typing/fragment | Check an initializer with its declared expectation or infer a result, then check its transfer to a result slot |
 | program/fragments | Verify one early request with everything that it can reach, and run it |
@@ -263,6 +264,25 @@ The compiler owns the order of requests. A declaration may be needed before the 
 Each task has a cursor in signatures. Follow the pending edge with an explicit stack, charging before following an edge. A binder domain may precede the declaration that uses it. A dependency on a header gets the finished task id. A dependency on a constant gets a term of the exact declared or inferred type. The driver keys the answer by the original declaration through imports and re-exports. Only signatures can advance or finish a cursor. A failed prerequisite supplies the same failure to its dependants. Continue with independent requests until a limit stops the run.
 
 The driver takes a view of the completed records while other records wait. The view that `HeaderTasks.view()` gives has the type `origins<Headers, this>`, so nothing can change the tasks while a view is in use. A delayed annotation can resume within a completed record in either phase. Only the global `publish` path can hand the finished program builder a view after storage closes. It must first obtain the records used by the request. A view has the lifetime of one request and never crosses an update to the headers. The global publication boundary remains closed until all headers have passed validation, domains and storage. An inferred declaration gets its type once. An answer used as a static argument must have the required domain. A use of the same constant in an ordinary expression sees its original value and type.
+
+### What an early request can run
+
+An early request runs before the project is checked. The driver checks everything that its group will collect, and the group finds nothing by itself: a body that the driver did not follow could still wait for a result, a constant or a request. `program/walk` goes from the rows of one body to these:
+
+- the functions that calls and function values select, and the constants that are read;
+- for a class that is shown through an interface, all functions of its claim;
+- for an applied type parameter with an interface as its bound, the functions of the claims of the type argument for that interface. The generic body can call them, or show the value through the interface;
+- the cleanup methods of all types that the body names, because a layout has the cleanup method of its class.
+
+Named types are those of the expressions, the declared names, the result, the type arguments and the inputs of an external operation. The step `Named` follows one type and its parts: type arguments, members of a union, fields of a record, inputs and results of a function type. For a class it goes on with the declared types of the fields, for an interface with those of its functions. It reads declarations, not applications, so it ends for a family of types without an end. A field or a cleanup method whose header still waits gets it first. If that needs the value that is asked for, this is a cycle, CONST02:
+
+```ts
+class Row { @drop end(this: mut<Row>): void { this.count = comptime(size + 1); } … }
+function made(): uint32 { const row = new Row(); return 5; }
+const size: uint32 = made();
+```
+
+The functions that the language itself supplies for `Indexed` have written results and no request, so they need no step.
 
 ### Fragments
 
