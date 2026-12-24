@@ -8,8 +8,8 @@ type User = { name: string, age: int32 };
 function printer(type: TypeAst): { text: string, types: TypeReference[] } {
     if (!is<RecordType>(type)) throw new Error("only records can be printed");
     let parts: string[] = [];
-    for (const field of type.fields) parts.add(`"${field.name}=" + x.${field.name} + ";"`);
-    return { text: `x => ${parts.join(" + ")}`, types: [] };
+    for (const field of type.fields) parts.add(field.name + "=${x." + field.name + "};");
+    return { text: "x => `" + parts.join("") + "`", types: [] };
 }
 
 function print<T>(value: T): string {
@@ -25,10 +25,10 @@ export function example(): string {
 For `User` the text is
 
 ```ts sketch
-x => "age=" + x.age + ";" + "name=" + x.name + ";"
+x => `age=${x.age};name=${x.name};`
 ```
 
-The running program contains this function and nothing else of the example: no text, no list of fields, no search. It costs what the same function costs if you write it.
+The running program contains this function, and `print` calls it. Nothing of `printer` is left: no text, no list of fields, no search. The made function costs what the same function costs if you write it.
 
 Use it for a library that needs different code for each type, such as reading and writing a format. For a value, [`comptime`](comptime.md) is enough. For a function that does the same for each type, a [generic function](generics.md) is.
 
