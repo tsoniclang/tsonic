@@ -48,7 +48,7 @@ Do not generate ceremonial adapters around already compatible declarations.
 ## Local acknowledgement
 
 ```ts
-import { abs } from "./native.js";
+import { abs } from "./native.ts";
 
 function magnitude(value: int32): int32 | null {
     if (value === -2147483648) return null;
@@ -142,10 +142,10 @@ executes arbitrary provider code to infer trust during compilation.
   that aliases cannot exist, or that a wrapper can be erased. Require
   compiler-understood native guarantees for those decisions. No package
   whitelist, trait-name optimization or compensating reflection.
-- Canonical library roles such as `Mutex`, `Shared`, arrays and
-  `Index` have source contracts specified in these pages. Only the actual
-  selected library declarations receive those semantics. Their implementations
-  are not arbitrary providers that can claim those roles in a manifest.
+- `Mutex`, `Shared`, `Index`, arrays, lists and the like are names of the
+  language. Their contracts are in these pages. No library and no provider
+  can take their place, and a declaration of a library with the same name
+  does not get their meaning.
 - A JS target requires a real supported module with exactly compatible
   observations or a verified binding. A C symbol does not imply a Node
   extension. No runtime discovery, native library downloader, marshalling

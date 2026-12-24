@@ -406,9 +406,10 @@ arbitrary implementation-language functions. Ordinary nonexecuted branches
 must still type-check. No compile-time branch that removes ill-typed syntax.
 
 Only finite, fully initialized, immutable-by-value data may cross back:
-scalars, strings, absence, fixed arrays, closed alternatives and recursively
-materializable value classes without loans, observable cleanup or required
-completion. No pointer, identity, callback, lock or guard escapes. Module
+scalars, strings, absence, fixed arrays, lists, records, regular expressions,
+closed alternatives and recursively materializable value classes without
+loans, observable cleanup or required completion. No map, pointer, identity,
+callback, lock or guard escapes (`CONST03`). Module
 constants are read-only; taking ownership requires the ordinary copy rules.
 A checked constant may be shared physically only where unobservable.
 

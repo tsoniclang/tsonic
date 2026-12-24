@@ -430,8 +430,8 @@ function* only(value: owned<int32>): Sequence<int32> {
 }
 ```
 
-`Task` and `Sequence` here are canonical library types, not aliases for
-arbitrary promise-shaped objects. Await consumes the selected task owner
+`Task` and `Sequence` are types of the language, not aliases for arbitrary
+promise-shaped objects. Await consumes the selected task owner
 once. The first function reads `pixel` synchronously and keeps only a
 scalar copy. Moving that field read after the await is invalid. A generator
 advance delivers either an owned item, completion or an error; completion

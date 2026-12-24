@@ -254,8 +254,9 @@ valid constant indices of **the same fixed storage** are disjoint. For
 nested direct storage apply the first proven divergent projection. Do not
 infer disjointness from different expressions that traverse aliases, calls,
 dictionary lookups, handles or arbitrary indices. A validated range is not
-an identity. A checked library operation such as `points.swap(i, j)` can
-own a dynamic case; do not insert speculative runtime alias tests.
+an identity, and no runtime test for an alias is inserted. A function that
+needs two elements with unknown positions takes the array or the list and
+the two positions.
 
 | Operation against a live external loan | Shared loan | Exclusive loan |
 | --- | --- | --- |
@@ -319,6 +320,23 @@ ambiguous or extra fields, duplicates and a body that swaps the left and
 right origins are errors. A single explicit input can cover an opaque
 generic carried subtree; forwarding it preserves its actual inner mapping.
 
+A type argument can be a type that holds a loan. So a value of a type
+parameter counts as loan-bearing, also if it is owned. A class that stores
+`a: owned<A>` and has a second input needs the name (`ORIGIN01` without it):
+
+```ts
+class Pair<A, B> {
+    readonly a: origins<A, a>;
+    readonly b: origins<B, b>;
+    constructor(a: owned<A>, b: owned<B>) {
+        this.a = move(a);
+        this.b = move(b);
+    }
+}
+```
+
+With one input there is only one answer, and no name is needed.
+
 Forwarding an owned `StereoView` as a `StereoView` preserves each
 corresponding field. Both may name the same input. Rebuilding its left
 field from the input's right field violates that promise, including after
@@ -366,10 +384,16 @@ function snapshot(value: owned<int32>): () => int32 {
 
 The result of `reader` cannot be registered with an unrestricted retaining API. A
 closure over an expiring local cannot be returned by borrowing it. To
-transfer captures at creation write `move(() => pixel.red)`. This form of
-the intrinsic takes a literal arrow and consumes each captured owner in
-first lexical occurrence order. It requires owned captures, folds duplicate
-uses of one capture and applies the ordinary rules for partial moves.
+transfer captures at creation write `move(() => value)`, as in `snapshot`.
+This form of the intrinsic takes a literal arrow and consumes each captured
+owner in first lexical occurrence order. It requires owned captures, folds
+duplicate uses of one capture and applies the ordinary rules for partial
+moves. So an arrow that uses only `pixel.red` takes this field out of
+`pixel`, also if it is an `int32`. `pixel` has to be a `let`, and the field
+has to be filled again, or it is `MOVE02`. For a value that is copied, put
+the field into a local first: `const red = pixel.red;` and then
+`move(() => red)`. An arrow that calls a method of `pixel` takes it as a
+whole.
 Capturing an owned view still carries its loans. A borrowed input cannot be
 turned into an owner. Make an explicit copy into a local first if needed.
 Capture mode never changes because an optimizer discovered an escape.

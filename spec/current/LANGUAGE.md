@@ -428,7 +428,8 @@ file has.
   the right side, apply the selected operator and store only on success.
   Reserve exclusive access from the old-value read through installation
   for a compound update. Read of a separate place is legal; an overlapping
-  access through another path during that operation is not. A plain
+  access during that operation is not, so `n += n` is an error (`ACCESS03`).
+  A plain
   assignment evaluates the RHS before
   replacing initialized storage. Self-read for `n = n + 1` is legal; a held
   conflicting result loan at the write is not. A computed destination
