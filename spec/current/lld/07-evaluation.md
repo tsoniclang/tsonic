@@ -434,7 +434,13 @@ function wrong(x: Missing): void {}     // BIND02, and nothing else
 
 A member that was refused is not compared again. The constants that are left run with the functions that they reach, which `program/prerequisites` has followed, so that the requests in these functions have their answers.
 
-Being intact is enough for typing: the header of a function with a finding in its body can still be used. It is not enough for running: a module initializer that is left does not run if a function that it needs has a finding in its body. The functions with explicit requests are asked only if every header and every initializer is right; among them, a refused one does not stop the others. So a refused project does not always show every cause at once. It has at least one finding, and no finding is only a consequence of another one.
+Some causes appear only after a refusal has been corrected:
+
+- Being intact is enough for typing, but not for running. A module initializer that is left cannot run through a function with a finding in its body, although the header of the function can still be used.
+- Functions that a remaining initializer needs are still followed. The pass over the functions with explicit requests starts only if the headers, the initializers and the functions that they reach have no finding. In this pass a refused function does not stop the others.
+- A body that is checked after a refusal has no finding only because nobody asked for the value of a test or of a static argument.
+
+A refused project has at least one finding, or a limit. That an answer is missing because its request failed is not a second finding.
 
 `program/remaining` then checks the types of each body that has not been checked, whose own header is published, that has no finding from the names, and that together with its header and its class mentions only intact declarations. A module initializer follows the same rule before it gets a request. A body that is not checked says nothing, also not that it was left out. For example, in
 
