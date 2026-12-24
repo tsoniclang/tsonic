@@ -268,6 +268,12 @@ The tables have each function in `names`, `signatures`, `typing` and `program` t
 
 A loop over all declarations is not the only way to miss a late function. An old declaration can get a new request, as a method behind a claim about threads, and a step can use up what the next one needs. `rounds.json` and `bounds.json` in section 15 have a program for each of these.
 
+**Looks at the sources only:**
+
+| Function | What |
+| --- | --- |
+| `asked` | whether some source has a name behind a point. A target was asked for these names, and never for one that only a text has |
+
 **Not needed**, because it is over before the first text comes:
 
 | Function | What |
