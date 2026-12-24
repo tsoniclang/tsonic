@@ -36,7 +36,7 @@ function deliver(bindings: Bindings, facts: Facts, target: Selected, code: owned
     while (rest.count() !== 0) {
         const arrow = rest.take();
         settled(arrow.body, facts.demand.early);
-        publishClosure(bindings, facts.headers, facts.demand.arrows, move(arrow), rows);
+        publishClosure(facts.headers, facts.demand.arrows, move(arrow), rows);
     }
 }
 

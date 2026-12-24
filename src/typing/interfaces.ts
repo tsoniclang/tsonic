@@ -68,7 +68,7 @@ export function requiredMembers(context: Context, receiver: Receiver, name: Node
 
 export function requiredHeader(context: Context, requirement: Requirement, header: CallableHeader): CallableHeader {
     const signature = requirement.signature;
-    return new CallableHeader(signature, header.receiver, context.headers.types().resultType(signature), null);
+    return new CallableHeader(signature, header.receiver, context.headers.types().resultType(signature), null, header.suspension);
 }
 
 // The interface that a destination shows, and what proves it.

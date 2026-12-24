@@ -275,7 +275,7 @@ class Forms {
         const data = syntax.production(bindings.definition(left));
         const other = syntax.production(bindings.definition(right));
         return is<FieldHeader>(first) && is<FieldHeader>(second) && is<Field>(data) && is<Field>(other)
-            && data.frozen === other.frozen && first.access.same(second.access)
+            && first.frozen === second.frozen && first.access.same(second.access)
             && this.same(sides, first.type, second.type, bindings.nameNode(right));
     }
 

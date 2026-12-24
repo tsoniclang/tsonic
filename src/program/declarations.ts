@@ -17,8 +17,7 @@ import type { CallableHeader } from "../signatures/publication.js";
 import type { ModuleKey } from "../source/project.js";
 import type { Arrows } from "../lowering/closures.js";
 import { ComputedFunction } from "../syntax/declaration.js";
-import { suspensionOf } from "../syntax/production.js";
-import type { NodeId } from "../syntax/node.js";
+import type { FunctionModifier } from "../syntax/modifier.js";
 import { kindTask } from "../types/domains.js";
 import { PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
 import type { Selected } from "../typing/targets.js";
@@ -28,8 +27,7 @@ import type { ProgramRows } from "./program.js";
 
 
 // The form of a function or of an arrow.
-export function formOf(bindings: Bindings, node: NodeId): BodyForm {
-    const modifier = suspensionOf(bindings.syntax().production(node));
+export function formOf(modifier: FunctionModifier | null): BodyForm {
     return modifier === null ? ordinaryForm : formWith(modifier.waits(), modifier.yields());
 }
 
@@ -78,19 +76,19 @@ function applicationOf(headers: Headers, key: InstanceKey, rows: mut<ProgramRows
 export function publish(bindings: Bindings, headers: Headers, target: Selected, code: owned<Verified>,
     rows: mut<ProgramRows>): void {
     const source = definition(bindings, target.declaration);
-    const form = formOf(bindings, bindings.definition(target.declaration));
+    const form = formOf(target.header.suspension);
     const contract = signature(headers, target.header.signature, code.body, form, rows);
     const application = applicationOf(headers, selectedKey(target, null), rows);
     rows.instances.append(new Instance(source, application, form, contract, move(code)));
 }
 
 // The captures are not inputs of the signature. They belong to the value.
-export function publishClosure(bindings: Bindings, headers: Headers, arrows: Arrows, code: owned<Verified>, rows: mut<ProgramRows>): void {
+export function publishClosure(headers: Headers, arrows: Arrows, code: owned<Verified>, rows: mut<ProgramRows>): void {
     const id = new Id<ClosureKey>(rows.closures.count());
-    const node = arrows.node(id);
-    const form = formOf(bindings, node);
-    const contract = signature(headers, arrows.type(id), code.body, form, rows);
-    rows.closures.append(new Closure(new Origin(node, roleWritten), form, contract, move(code)));
+    const row = arrows.at(id);
+    const form = formOf(row.suspension);
+    const contract = signature(headers, row.type, code.body, form, rows);
+    rows.closures.append(new Closure(new Origin(row.node, roleWritten), form, contract, move(code)));
 }
 
 export function publishExternal(bindings: Bindings, headers: Headers, key: InstanceKey, header: CallableHeader,

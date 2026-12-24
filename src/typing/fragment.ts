@@ -87,7 +87,7 @@ function initial(context: mut<Context>, node: NodeId, data: ModuleConstant, repo
     if (reports.stopped() || reports.findingCount() !== before) return null;
     const exit = rows.statement(source, result);
     const root = expressionBody(rows, source, exit);
-    return new TypedBody(move(rows), root, output, null, new BodyEnd(false, null));
+    return new TypedBody(move(rows), root, output, null, new BodyEnd(false, null, null));
 }
 
 // The value of a pattern of a module has a field for each new name.
@@ -98,7 +98,7 @@ function divided(rows: owned<TypedRows>, node: NodeId, parts: Divided): TypedBod
     children.append(rows.statement(node, new Return(parts.value)));
     const group = rows.sequence(children);
     const root = rows.statement(node, group);
-    return new TypedBody(move(rows), root, output, null, new BodyEnd(false, null));
+    return new TypedBody(move(rows), root, output, null, new BodyEnd(false, null, null));
 }
 
 // An immutable local or a request of a function, by itself. Only a scalar that running code cannot change is an answer.
@@ -124,5 +124,5 @@ function answer(context: mut<Context>, node: NodeId, reports: mut<Reports>): Typ
     if (reports.stopped()) return null;
     const exit = rows.statement(source, result);
     const root = expressionBody(rows, source, exit);
-    return new TypedBody(move(rows), root, output, null, new BodyEnd(false, null));
+    return new TypedBody(move(rows), root, output, null, new BodyEnd(false, null, null));
 }

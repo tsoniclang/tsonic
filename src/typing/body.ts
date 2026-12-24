@@ -5,6 +5,7 @@ import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import { type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
+import type { FunctionModifier } from "../syntax/modifier.js";
 import type { NodeId } from "../syntax/node.js";
 import type { BuiltIn } from "../types/operations.js";
 import { Quotations, type Quotes } from "../types/quotations.js";
@@ -333,10 +334,12 @@ export class BodyResult implements ImplicitlyCopyable {
 // How a body ends, and the declaration of a generator.
 export class BodyEnd implements ImplicitlyCopyable {
     readonly reached: boolean;
+    readonly suspension: FunctionModifier | null;
     readonly generator: NodeId | null;
 
-    constructor(reached: boolean, generator: NodeId | null) {
+    constructor(reached: boolean, suspension: FunctionModifier | null, generator: NodeId | null) {
         this.reached = reached;
+        this.suspension = suspension;
         this.generator = generator;
     }
 }
@@ -348,11 +351,14 @@ export class TypedBody {
     // How the body gives its type. Null if the source has the result.
     readonly returned: Returned | null;
     readonly fallsThrough: boolean;
+    // `async` and `*` before the function or the arrow.
+    readonly suspension: FunctionModifier | null;
     // The declaration of a generator, whose body waits before its first statement.
     readonly generator: NodeId | null;
 
     constructor(rows: owned<TypedRows>, root: StatementId, result: BodyResult, returned: owned<Returned | null>, end: BodyEnd) {
         this.returned = move(returned);
+        this.suspension = end.suspension;
         this.generator = end.generator;
         this.rows = move(rows);
         this.root = root;

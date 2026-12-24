@@ -5,54 +5,64 @@ import { Origin, roleWritten } from "../core/origin.js";
 import { ElementStep, type PlaceId } from "../core/place.js";
 import type { SlotId } from "../core/slot.js";
 import { Borrow, Move } from "../core/transfer.js";
-import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
-import { appendRow, createList, type List } from "../platform/list.js";
-import type { Node, NodeId } from "../syntax/node.js";
-import type { TypeId, TypeRow } from "../types/type-rows.js";
+import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
+import type { FunctionModifier } from "../syntax/modifier.js";
+import type { NodeId } from "../syntax/node.js";
+import type { TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "../typing/body.js";
 import { type ArrowValue, Element, type ExpressionId, Projection, Read, Transfer, type TypedExpression } from "../typing/expressions.js";
 import { unsigned } from "./arrays.js";
 import { Enclosed, type Frame, slotName } from "./frame.js";
 import { named, projected, rootOf } from "./places.js";
 
+// An arrow of a function, with the marks `async` and `*` of its checked body.
+export class ArrowRow implements ImplicitlyCopyable {
+    readonly node: NodeId;
+    readonly type: TypeId;
+    readonly suspension: FunctionModifier | null;
+
+    constructor(node: NodeId, type: TypeId, suspension: FunctionModifier | null) {
+        this.node = node;
+        this.type = type;
+        this.suspension = suspension;
+    }
+}
+
 // Arrows by the number of the closure. `first` is the number of the first one.
 export class Arrows {
     readonly first: uint32;
-    private nodes: IdList<Node>;
-    private types: IdList<TypeRow>;
+    private rows: List<ArrowRow>;
 
     constructor(first: uint32) {
         this.first = first;
-        this.nodes = new IdList<Node>();
-        this.types = new IdList<TypeRow>();
+        this.rows = createList<ArrowRow>();
     }
 
-    count(): uint32 { return this.nodes.count(); }
+    count(): uint32 { return rowCount(this.rows); }
 
-    add(this: mut<Arrows>, node: NodeId, type: TypeId): void {
-        this.nodes.append(node);
-        this.types.append(type);
+    add(this: mut<Arrows>, node: NodeId, type: TypeId, suspension: FunctionModifier | null): void {
+        appendRow(this.rows, new ArrowRow(node, type, suspension));
     }
 
     // The same in the order of the nodes. A contextual arrow can be typed after a later argument.
-    insert(this: mut<Arrows>, node: NodeId, type: TypeId): void {
-        this.add(node, type);
-        for (let at = this.nodes.count() - 1; at > 0 && this.nodes.at(at - 1).position > node.position; at -= 1) {
-            const later = this.nodes.at(at - 1);
-            const other = this.types.at(at - 1);
-            this.nodes.replace(at, later);
-            this.types.replace(at, other);
-            this.nodes.replace(at - 1, node);
-            this.types.replace(at - 1, type);
+    insert(this: mut<Arrows>, node: NodeId, type: TypeId, suspension: FunctionModifier | null): void {
+        this.add(node, type, suspension);
+        for (let at = rowCount(this.rows) - 1; at > 0; at -= 1) {
+            const later: ArrowRow = rowAt(this.rows, at - 1);
+            if (later.node.position <= node.position) break;
+            const last = exchangeRow(this.rows, at, later);
+            exchangeRow(this.rows, at - 1, last);
         }
     }
 
     append(this: mut<Arrows>, other: Arrows): void {
-        for (let i: uint32 = 0; i < other.nodes.count(); i += 1) this.add(other.nodes.at(i), other.types.at(i));
+        for (let i: uint32 = 0; i < rowCount(other.rows); i += 1) appendRow(this.rows, rowAt(other.rows, i));
     }
 
-    node(closure: ClosureId): NodeId { return this.nodes.at(closure.position - this.first); }
-    type(closure: ClosureId): TypeId { return this.types.at(closure.position - this.first); }
+    at(closure: ClosureId): ArrowRow { return rowAt(this.rows, closure.position - this.first); }
+    node(closure: ClosureId): NodeId { return this.at(closure).node; }
+    type(closure: ClosureId): TypeId { return this.at(closure).type; }
 }
 
 function base(rows: TypedRows, id: ExpressionId): ExpressionId | null {

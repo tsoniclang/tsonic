@@ -171,15 +171,14 @@ export class SelectField implements ImplicitlyCopyable {
         const bindings: borrow<Bindings> = context.bindings;
         const syntax = bindings.syntax();
         const site = bindings.nameNode(field);
-        const declaration = syntax.production(bindings.definition(field));
         const header = context.headers.at(field);
-        if (!is<FieldHeader>(header) || !is<Field>(declaration)) {
+        if (!is<FieldHeader>(header)) {
             reports.report(Finding.expected(issueBODY05, syntax.span(this.name), syntax.span(site), "Callable"));
             return null;
         }
         const type = context.headers.resolveComponent(value.type, field, syntax.span(site), reports);
         if (type === null) return null;
-        const access = around(context, rows, value).project(site, new PassingMode(header.access), declaration.frozen);
+        const access = around(context, rows, value).project(site, new PassingMode(header.access), header.frozen);
         const slot = bindings.fieldPosition(header.owner, field);
         const at = new FieldAt(field, slot, rows.places.field(written));
         return rows.expression(this.node, type, new Projection(base, at, null, access));

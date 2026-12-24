@@ -188,7 +188,7 @@ export class Demand {
         let types = headers.editTypes();
         const binding = types.ownedBinding();
         const signature = types.callable(new ParameterList(), result, binding);
-        this.signatures.append(new CallableHeader(signature, null, result, null));
+        this.signatures.append(new CallableHeader(signature, null, result, null, null));
         this.promises.fragment();
     }
 
