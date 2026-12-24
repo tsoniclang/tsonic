@@ -143,3 +143,5 @@ export const issuePATTERN03 = new DiagnosticCode("PATTERN03", 154);
 export const issuePATTERN04 = new DiagnosticCode("PATTERN04", 155);
 export const issueRESULT02 = new DiagnosticCode("RESULT02", 149);
 export const issueRESULT01 = new Code<Unavailable>("RESULT01", 151);
+export const issueAST02 = new Code<Unavailable>("AST02", 157);
+export const issueAST06 = new Code<Unavailable>("AST06", 161);

@@ -152,6 +152,8 @@ See [running code in the compiler](comptime.md).
 | `CONST02` | Evaluating this constant requires its own unfinished value. |
 | `CONST03` | This cannot be worked out while the program is compiled, or the result cannot be a constant. |
 | `CONST04` | A required compile-time evaluation failed. |
+| `AST02` | An AST cannot show this type. The message says why, and how `ast` came to it. |
+| `AST06` | The limit for types was reached while following this class for an AST. The class leads to more types than the project can have instances. |
 
 ## Fields and variables
 

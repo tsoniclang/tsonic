@@ -18,6 +18,8 @@ export class Counter {
         this.consumed = 0;
     }
 
+    most(): uint32 { return this.ceiling; }
+
     used(): uint32 {
         return this.consumed;
     }

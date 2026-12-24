@@ -18,6 +18,7 @@ import { appendRow, createList, type List, rowAt, rowCount } from "../platform/l
 import type { Lines, Position } from "../source/position.js";
 import type { ModuleId, ModuleKey } from "../source/project.js";
 import type { Node } from "../syntax/node.js";
+import { Descriptions } from "../types/described.js";
 import type { Types } from "../types/formation.js";
 import { explicitCopy, offersCopy } from "../types/relations.js";
 import { type Entry, type External, type Module, type ModuleConstant, Site } from "./boundary.js";
@@ -41,6 +42,7 @@ export class ProgramRows {
     inputs: Arena<Input>;
     entries: Arena<Entry>;
     pool: Pool;
+    descriptions: Descriptions;
     private classOf: PairIndex;
     private recordOf: PairIndex;
     private interfaceOf: PairIndex;
@@ -69,6 +71,7 @@ export class ProgramRows {
         this.inputs = new Arena<Input>();
         this.entries = new Arena<Entry>();
         this.pool = new Pool();
+        this.descriptions = new Descriptions();
         this.classOf = new PairIndex();
         this.recordOf = new PairIndex();
         this.interfaceOf = new PairIndex();
@@ -117,6 +120,12 @@ export class ProgramRows {
     classLayout(type: TypeId): ClassLayout | null {
         const position = this.classOf.lookup(type.position, 0);
         return position === null ? null : this.classes.at(new Id<ClassLayout>(position));
+    }
+
+    className(type: TypeId): string {
+        const layout = this.classLayout(type);
+        if (layout === null) throw new Error("Expected a class");
+        return layout.name;
     }
 
     // The class is `@reference`, so its values are objects with several names.

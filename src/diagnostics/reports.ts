@@ -122,6 +122,7 @@ export class Reports {
     standIn(this: mut<Reports>, place: Span): void { this.place = place; }
 
     evaluation(): EvaluationLimits { return this.limits; }
+    mostInstances(): uint32 { return this.instances.most(); }
 
     exhausted(this: mut<Reports>, issue: owned<LimitIssue>): void {
         if (!this.stopped()) this.refusal = move(issue);

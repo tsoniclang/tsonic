@@ -12,7 +12,8 @@ import { faultThrow } from "../types/operators.js";
 import type { Account } from "./account.js";
 import { Calling, Hooked, Requested } from "./activity.js";
 import { type CodeId, codeOf, requestCode } from "./frame.js";
-import { give, lentConstant, owned, slotCell, Spot, take } from "./location.js";
+import { give, inputOf, lentConstant, owned, slotCell, Spot, take } from "./location.js";
+import { describe, referenced } from "./describe.js";
 import type { Machine } from "./machine.js";
 import { NeededInstance, Prohibited } from "./outcome.js";
 import type { Source } from "./source.js";
@@ -151,11 +152,30 @@ function told(machine: Machine, code: Verified, operation: Call): Cell {
     return plainCell(new TextValue(value.text));
 }
 
+// A call of `ast`. No other operation without a body runs while the program is compiled.
+function described(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified, operation: Call,
+    target: ExternalId): Prohibited | null {
+    const row = source.descriptions().callOf(target.position);
+    if (row === null) return new Prohibited(machine.keepTrail(source));
+    let subject = row.subject;
+    if (subject === null) {
+        const cell = take(machine, source, account, code, inputOf(code, operation, 0));
+        if (cell === null) return null;
+        subject = referenced(machine, behind(machine, cell.value));
+    }
+    const node = describe(machine, source, account, row.result, subject);
+    if (node === null) return null;
+    if (operation.result !== null) give(machine, operation.result, node);
+    machine.advance(source);
+    return null;
+}
+
 // Enters the body. The operation is complete when that ends, or here for an error that is created.
 export function call(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,
     operation: Call): Prohibited | null {
     const target = targetOf(machine, source, code, operation);
-    if (is<Id<ExternalKey>>(target) || !permitted(source, target)) return new Prohibited(machine.keepTrail(source));
+    if (is<Id<ExternalKey>>(target)) return described(machine, source, account, code, operation, target);
+    if (!permitted(source, target)) return new Prohibited(machine.keepTrail(source));
     if (is<Id<InstanceKey>>(target)) enter(machine, source, account, operation, target);
     else if (is<Id<ClosureKey>>(target)) enter(machine, source, account, operation, target);
     else {

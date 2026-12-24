@@ -15,12 +15,14 @@ import { Arrows } from "../lowering/closures.js";
 import type { DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
 import { Error, type ImplicitlyCopyable, is, type borrow, type origins, type mut, type uint32 } from "../platform/core.js";
-import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
+import { appendRow, createList, editRow, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
+import { Asked, describeType } from "../signatures/described.js";
 import { CallableHeader } from "../signatures/publication.js";
 import type { Span } from "../source/span.js";
 import { Call } from "../syntax/expression.js";
 import type { Node, NodeId } from "../syntax/node.js";
+import { DescribedCall, Descriptions } from "../types/described.js";
 import { kindCallable, kindInterface, kindNominal } from "../types/domains.js";
 import { noArguments, ParameterList, type TypeId, TypeRow } from "../types/type-rows.js";
 import type { TypedBody, TypedRows } from "../typing/body.js";
@@ -60,6 +62,8 @@ export class Demand {
     readonly symbolic: boolean;
     // A request has no answer yet.
     readonly asks: boolean;
+    // Nobody keeps what it finds.
+    private readonly searches: boolean;
     private receivers: PairIndex;
     private methods: PairIndex;
     answers: Answers;
@@ -71,10 +75,13 @@ export class Demand {
     // The arrows of all bodies, and the declared functions that are used as values.
     arrows: Arrows;
     conversions: List<Conversion>;
+    // Of the types whose AST a call of `ast` gives. There is always one row, so that the program can take it.
+    private descriptions: List<Descriptions>;
 
     constructor(bindings: Bindings, role: DemandRole) {
         this.symbolic = role.same(demandProof);
         this.asks = !role.same(demandCode);
+        this.searches = role.same(demandSearch);
         this.bindings = bindings;
         this.layouts = new Layouts(bindings);
         this.promises = new Promises();
@@ -90,6 +97,8 @@ export class Demand {
         this.published = null;
         this.arrows = new Arrows(0);
         this.conversions = createList<Conversion>();
+        this.descriptions = createList<Descriptions>();
+        appendRow(this.descriptions, new Descriptions());
     }
 
     count(): uint32 { return this.keys.count(); }
@@ -192,13 +201,13 @@ export class Demand {
         this.methods.insert(callee.position, 0, method.position);
     }
 
-    private enlist(this: mut<Demand>, headers: Headers, target: Selected, site: Span, reports: mut<Reports>): InstanceId | ExternalId | null {
-        if (target.header.external !== null) return this.external(headers, target, reports);
+    private enlist(this: mut<Demand>, headers: mut<Headers>, target: Selected, site: Span, reports: mut<Reports>): InstanceId | ExternalId | null {
+        if (target.header.external !== null) return this.external(headers, target, new Asked(site, null), reports);
         return this.request(selectedKey(target), site, reports);
     }
 
     // An external operation has an id here, and a contract instead of a body.
-    external(this: mut<Demand>, headers: Headers, target: Selected, reports: mut<Reports>): ExternalId | null {
+    external(this: mut<Demand>, headers: mut<Headers>, target: Selected, asked: Asked, reports: mut<Reports>): ExternalId | null {
         const header = target.header;
         if (header.external === null) throw new Error("Missing contract of an external operation");
         const count = this.externals.count();
@@ -208,7 +217,21 @@ export class Demand {
         for (let slot: uint32 = 0; slot < target.actuals.count; slot += 1) {
             this.layouts.include(headers, headers.types().argument(target.actuals, slot));
         }
-        return this.promises.external(this.bindings, headers, target, reports) ? id : null;
+        if (!this.promises.external(this.bindings, headers, target, reports)) return null;
+        if (!this.searches && this.ofLanguage(target.declaration)) this.describe(headers, target, id, asked, reports);
+        return reports.stopped() ? null : id;
+    }
+
+    // Whether the source of the language declares it.
+    ofLanguage(declaration: DeclarationId): boolean { return this.span(this.bindings.nameNode(declaration)).key().language(); }
+
+    // Follows the type whose AST the call gives. An open one waits for the instance. The rest is collected also after a finding.
+    private describe(this: mut<Demand>, headers: mut<Headers>, target: Selected, id: ExternalId, asked: Asked, reports: mut<Reports>): void {
+        const subject = target.actuals.count === 0 ? null : headers.types().argument(target.actuals, 0);
+        if (subject !== null && headers.types().open(subject)) return;
+        let output: mut<Descriptions> = editRow(this.descriptions, 0);
+        if (subject !== null && !describeType(this.bindings, headers, subject, asked, output, reports)) return;
+        output.addCall(id.position, new DescribedCall(headers.types().resultType(target.header.signature), subject));
     }
 
     // Whoever sees the class through the interface can call every function of it. A template only lists the pair.
@@ -223,7 +246,7 @@ export class Demand {
         return id;
     }
 
-    references(this: mut<Demand>, headers: Headers, rows: TypedRows, range: Range, reports: mut<Reports>): boolean {
+    references(this: mut<Demand>, headers: mut<Headers>, rows: TypedRows, range: Range, reports: mut<Reports>): boolean {
         for (let i = range.first; i < range.end; i += 1) {
             if (rows.hasRequests) i = range.next(i);
             const row = rows.expressions.at(new Id<TypedExpression>(i));
@@ -257,7 +280,7 @@ export class Demand {
     }
 
     // The types and the targets of one body and of the arrows inside.
-    private read(this: mut<Demand>, headers: Headers, body: TypedBody, reports: mut<Reports>): boolean {
+    private read(this: mut<Demand>, headers: mut<Headers>, body: TypedBody, reports: mut<Reports>): boolean {
         this.layouts.include(headers, body.result.type);
         const rows: borrow<TypedRows> = body.rows;
         const range = new Range(rows, 0, rows.expressions.count());
@@ -334,7 +357,9 @@ export class Demand {
         return true;
     }
 
-    publish(headers: Headers, rows: mut<ProgramRows>): void {
+    // The rows of the descriptions go with the program. What only a check asks for later is not a part of it.
+    publish(this: mut<Demand>, headers: Headers, rows: mut<ProgramRows>): void {
+        rows.descriptions = exchangeRow(this.descriptions, 0, new Descriptions());
         for (let i: uint32 = 0; i < this.layouts.count(); i += 1) {
             const type = this.layouts.at(i);
             const hook = this.layouts.hook(headers, type);
