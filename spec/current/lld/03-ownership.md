@@ -493,7 +493,7 @@ A `Borrow` for change into a temporary **waits**, until an operation takes the l
     c.set(c.x + 1);          // accepted: `c` is lent, read, and the call takes the loan
     x += x;                  // accepted: the `Write` changes through the loan
     c.set(change(c.x));      // ACCESS03 at the last `c.x`: its loan has begun before
-    set(x, x);               // ACCESS03 at the last `x`, if the second input is a loan
+    set(x, x);               // ACCESS03 at the last `x`, if the second input is a loan of `x` and no copy
 
 - The loan **begins** at the operation that takes the temporary, such as a `Call`, or that writes through it. The beginning is a change of the place through the path of the loan. It breaks every other loan of it, with the exceptions that every access has for the loans that it goes through.
 - An operation checks all loans that it takes together. They begin in the order of the inputs, and after each one the others must still be usable. So two inputs for overlapping places are refused, in both orders, and a loan inside of an arrow or an object is found as well. The finding is ACCESS03 at the later one of the two, with the earlier one as the related site, or LOAN02 if the refused input goes through a loan with a name.
@@ -526,7 +526,7 @@ If this fails, one loan is the **cause**: the nearest one, from the used loan ou
 
 A temporary was filled after a use of everything it depends on. So for its use only the breaks between these two operations count. The others have a finding already. If the arms of a choice have put different loans into the used slot, the related site is the arm whose loan is broken: `x` for `two(b ? x : y, x)`. An arm that is a choice again passes on the site of its own arm, and `x ?? y` counts as a choice. After ACCESS03 the breaks are removed, so it comes once. Several uses of a named loan give several findings, as in 0.2.0. A refused operation gives its result no loans, and a refused write leaves its place as it is.
 
-    two(x, x)                    // ACCESS03: the second x breaks the first loan, and the call uses it
+    two(x, x)                    // ACCESS03 for two inputs that are lent, one of them for change
     see(mk(x).v) + x             // allowed: nothing uses the temporary view after `x` is read
     g(q.n, p.n)                  // q is mut<P> = p: LOAN02 at `q.n`, with the declaration of q
 
@@ -571,6 +571,16 @@ A call uses every slot that it takes over. `Evidence` gives the promises of the 
 The position of a result that is a loan itself is 0. An origin that is not certain in an open type gives nothing (section 5, open types).
 
 If the promise only allows reading, the entries only read. The body of the called function is never looked at. An input that is lent for change keeps its facts, because the called function brings no new loan into it: it can put back what the caller had put there, or something that depends on nothing, or an input that it [keeps](06-closures.md) and that was checked at this call. `replace` has a rule of its own.
+
+### Copies for inputs
+
+State: not built.
+
+[Ownership](../OWNERSHIP.md#inputs-that-are-copied) says which reading inputs get a copy. `typing/transfers` decides it at the completed call, from the type of the input after the type arguments are put in (`supportsCopy`) and from the origins of the result. Lowering makes a `Copy` into a temporary and lends the temporary, as it does for a computed argument. So the input is a loan for reading for every function, function type and method of an interface, whoever made the copy. No signature, claim, overload or type of a function says anything about it. An instance has the `Copy` that its template has.
+
+`Verified.spare` comes from the walk over the loans. The temporary gets an entry as if it held a loan of the place. A change, move or suspension that breaks this entry before the call has ended gives no finding, and the copy is needed. If nothing breaks it, the copy is spare. In a loop the last round decides.
+
+An async function whose input has a declared type that is copied implicitly copies it into a slot of its own before its body begins. All uses in the body mean this slot, so the rules for [suspensions](09-concurrency.md#5-what-lives-across-a-suspension) see an ordinary value. A copy that contains a loan keeps the loan and does not live across a suspension.
 
 ### Replacing the receiver
 
@@ -640,11 +650,12 @@ Resolve the callee before deciding the input modes. Each argument, including an 
 | Written `move(p)` | Check that this place can be taken and use `Move`, even for a scalar |
 | Written `replace(p, v)` | Check `p` as for an input `mut<T>` and `v` as for `owned<T>`, and call `replace value` |
 | Fresh owned value | Hand over its temporary once |
-| Read input | Lend the place for reading, pass a constant directly or lend the temporary of a computed value |
+| Read input whose type is copied implicitly, if no origin of the result names it | Copy the place when the argument has its turn, and lend the copy. Pass a constant directly or lend the temporary of a computed value |
+| Other read input | Lend the place for reading, pass a constant directly or lend the temporary of a computed value |
 | Mutable input | Lend a writable place for change |
 | Result by loan | Install the selected loan in the result slot and check its support before return |
 
-The value of an arithmetic operand is captured before later operands run. In `x + update(x)`, where `update` changes its argument, the addition uses the original value of `x`. For `pair(x, x)` with a second parameter of type `mut<int32>`, a first parameter of type `owned<int32>` gets an independent copy. A first parameter of type `int32` borrows `x` and the second argument conflicts with it. Both cases are in the reference. A copy cannot be introduced solely to make conflicting loans disappear.
+The value of an arithmetic operand is captured before later operands run. In `x + update(x)`, where `update` changes its argument, the addition uses the original value of `x`. For `pair(x, x)` with a second parameter of type `mut<int32>`, a first parameter of type `int32` or `owned<int32>` gets an independent copy. If the result names the first parameter, or if its type is not copied implicitly, it borrows `x` and the second argument conflicts with it. The signature and the type decide this alone. A copy is never made because loans conflict.
 
 ## 8. From places to operations
 

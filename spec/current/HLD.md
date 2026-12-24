@@ -168,7 +168,7 @@ The plan lists every owner that ends, also one without a cleanup method, and mar
 
 **Pending exits.** A returned or thrown value lives in a place owned by the scope outside the finalizer. While the finalizer runs, it is an ordinary owner or borrow. A new Leave in the finalizer releases it first, by the same rule as any other owner. Close is its own kind of exit and does not enter a handler. The finalizer exists once; the verified Protect lists the exits that can continue after it.
 
-**Arguments.** An argument is a temporary until Call takes it. A failure before that releases it in the caller; after that the callee owns it.
+**Arguments.** An argument is a temporary until Call takes it. A failure before that releases it in the caller; after that the callee owns it. A reading input whose type is copied implicitly is a copy in such a temporary, which is lent for the call ([Ownership](OWNERSHIP.md#inputs-that-are-copied)).
 
 Which operations can fail is a property of the operation, defined once in core. Every operation has an `Origin`: the syntax node it came from and its role, for diagnostics.
 

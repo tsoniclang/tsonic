@@ -72,7 +72,7 @@ have their actual inventoried operations, never a guessed capability.
 
 | Form | Callee receives | Caller supplies |
 | --- | --- | --- |
-| `p: T` | Shared read access; no transfer. | Readable place or temporary valid for the call. |
+| `p: T` | Shared read access; no transfer. | [A copy](#inputs-that-are-copied) if `T` is copied implicitly, otherwise a readable place or temporary valid for the call. |
 | `p: mut<T>` | Exclusive access, may modify, must leave initialized even on error. | Ordinary expression naming a writable place. No extra marker or implicit copy. |
 | `p: owned<T>` | A new mutable owner. | Fresh owned value, implicit copy when allowed, `move(place)` or `copy(place)`. |
 | Result `T` | Caller owns the result. | Callee must produce it by the same ownership rules. |
@@ -134,6 +134,52 @@ loans and **can** be an ordinary type argument subject to its restrictions.
   holds goes into the result, and what the new one holds into the place.
   **Reason:** behind a loan nothing can be moved out, because the place would
   be empty between two steps.
+
+### Inputs that are copied
+
+State: not built.
+
+```ts
+class Counter {
+    n: int32;
+    constructor() { this.n = 1; }
+    add(this: mut<Counter>, k: int32): void { this.n += k; }
+}
+
+let c = new Counter();
+c.add(c.n);      // k is a copy of c.n
+```
+
+An input `x: T` gets a copy if `T` is `ImplicitlyCopyable`: a number, a
+`boolean`, a text, a record or a union of such types, a class that declares it.
+Every other input is lent.
+
+1. The copy is made when the argument has its turn. What a later argument or
+   the call does to the place does not change it. So `pair(x, x)` is right if
+   the second input is `mut<int32>`, and `f(x, move(x))` and
+   `f(x, await step())` are too.
+2. The function can only read its input, as before. It takes an input to change
+   or to move as `owned<T>`.
+3. If an origin of the result names the input, the input is lent. The signature
+   says this, as in `pick(a: int32, b: int32): borrow<int32, a | b>`, in
+   `adder(k: int32): (x: int32) => int32`, whose result can hold `k`, and in a
+   constructor that stores a loan. **Reason:** a copy ends with the call, and
+   the result would refer to nothing. A function that keeps the value itself
+   takes `owned<int32>` and returns `move(x => x + k)`.
+4. The type of the input decides, where the call is written and with the type
+   arguments of this call. For an open type its bounds decide, also in an
+   instance. So `see(k: T)` of a `Cell<T>` gets a copy in `cell.see(cell.item)`
+   for a `Cell<int32>`, and a loan (`ACCESS03`) in a generic function for a
+   `Cell<T>` without a bound for `T`.
+5. The same holds for a call of a function value or of a method of an interface,
+   by the type that is called. The declaration behind it need not agree. In its
+   body nothing shows whether an input is a copy or a loan.
+6. A receiver is always lent.
+7. An async function can use such an input also after an `await`, if its
+   declared type is copied implicitly.
+
+A copy that nobody can notice need not be made. A target passes the place itself
+where nothing changes it before the call ends.
 
 ### Writable storage and narrowed payloads
 

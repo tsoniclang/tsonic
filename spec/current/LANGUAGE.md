@@ -451,7 +451,8 @@ file has.
   their order, and the call begins. If a later input fails, nothing is lent.
   So `items.remove(items.count - 1)` is legal and `items.add(items.pop() ?? 0)`
   is an error (`ACCESS03`). A loan of a held place that the call gets as well
-  conflicts with the call, as in `set(x, x)` with a loan as second input and
+  conflicts with the call, as in `set(x, x)` with a second input that is
+  lent, not [copied](OWNERSHIP.md#inputs-that-are-copied), and
   in `swap(a[i], a[j])` (`ACCESS03`). An input that is lent for change and is
   no place, such as the result of a call, is a loan from the moment it is
   evaluated.
