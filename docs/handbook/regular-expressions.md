@@ -12,7 +12,7 @@ export function example(text: string): string {
 }
 ```
 
-What a pattern matches is the same as in JavaScript with the flag `u`, on every platform.
+What a pattern matches is the same as in JavaScript with the flag `u`, on every platform. `\p{…}` follows Unicode 17.0. On JavaScript it follows the version that Node has, which is 16.0 in Node 22.
 
 ## Searching
 

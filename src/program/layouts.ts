@@ -142,6 +142,7 @@ export class Layouts {
     }
 
     duty(headers: Headers, type: TypeId): Duty {
+        if (laidOut(headers.types().kind(type)) && this.positions.lookup(type.position, 0) === null) throw new Error("The type has no layout yet");
         if (this.owes(headers, type) || undecided(headers, type) || this.unknown.has(type)) return dutyFinish;
         if (this.releasesValue(type) || releasable(headers, type)) return dutyRelease;
         return this.owners.lookup(type.position, 0) === null ? dutyNothing : dutyPlain;

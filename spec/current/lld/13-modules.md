@@ -189,24 +189,10 @@ This is the common mechanism, and it is in the compiler. No target has to know a
 - **After the owner is found, it stays.** If it does not have the module, is not made for the target or lacks the export, that is the error. The target is not asked then.
 - The rule is the same for all targets. The answer can differ, because the installed libraries differ. A library with the name `node:` is also taken on JavaScript, if it is installed there. Without one, `node:fs` reaches the target js, which knows it as Node's own module.
 
-**The language.** These names can be used in every file of every package on every target, without an import:
-
-| Group | Names | New |
-| --- | --- | --- |
-| numbers | `int8` to `int64`, `uint8` to `uint64`, `float32`, `float64` | |
-| ownership | `mut`, `borrow`, `owned`, `origins`, `move`, `copy` | |
-| other words | `is`, `checked`, `comptime`, `operators`, `unsafe`, `typefn` | |
-| for classes | `@reference`, `@drop`, `@finish` | |
-| abilities | `Movable`, `Copyable`, `ImplicitlyCopyable`, `Sendable`, `Shareable` | |
-| errors, async | `Error`, `Task`, `Sequence` | `AsyncSequence` |
-| sharing, threads | `Shared`, `Weak`, `Atomic`, `Mutex` | |
-| arrays | `Index<N>` | `Slice`, `Indexed` |
-| text | | `Position` |
-| maps | | `Map`, `Set` |
-| libraries | | `Unknown` |
+**The language.** Its names can be used in every file of every package on every target, without an import. [LANGUAGE.md](../LANGUAGE.md#names-of-the-language) has the list.
 
 - **What belongs here:** what a feature of the language needs, and the basic types that must have the full speed of the platform. Nothing else. `Map` and `Set` are here for the second reason.
-- **There is no module for them, and no option that chooses them.** **Reason:** nobody should have to import a part of the language, and a second way to the same names has no use. The inner source for `Indexed` ([part 15](15-iteration-and-async.md)) is not one either: no program, target or library can name, import, choose or replace it, and it adds no name that the list above does not have.
+- **There is no module for them, and no option that chooses them.** **Reason:** nobody should have to import a part of the language, and a second way to the same names has no use. The inner source for `Indexed` ([part 15](15-iteration-and-async.md)) is not one either: no program, target or library can name, import, choose or replace it, and it adds no name that the list does not have.
 - They have a low rank: a name that the file declares or imports comes first, so a class of a program can be called `Task`. A module can pass a name of the language on, also with another name: `export { Task as LanguageTask, move }`. It stays the same declaration, for types and for values. A file that needs both names imports it from there.
 - Syntax leads to the roles of the language directly, and a written name goes the ordinary way. In a file with a class `int32`, the brackets in `int32[3]` still make an array, and its elements are the class of the file. A message says "built-in `Task`" where a file has its own.
 

@@ -77,9 +77,14 @@
         },
         {
           "name": "upper-and-lower-case",
-          "source": "export function run(text: string): string { return text.upper() + text.lower(); }",
+          "source": "export function run(text: string): string { return text.upper() + \" \" + text.lower(); }",
           "library": true,
-          "accepted": ["run"]
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": ["Straße"], "gives": "STRASSE straße" },
+            { "call": "run", "with": ["ΣΑΣ, ΑΣ.Α"], "gives": "ΣΑΣ, ΑΣ.Α σας, ασ.α" },
+            { "call": "run", "with": ["\ud81b\udebb\ua7cf\ud81b\udea0\ua7ce"], "gives": "\ud81b\udea0\ua7ce\ud81b\udea0\ua7ce \ud81b\udebb\ua7cf\ud81b\udebb\ua7cf" }
+          ]
         },
         {
           "name": "bytes",
@@ -194,13 +199,13 @@
         {
           "name": "case-in-a-constant",
           "source": [
-            "const title: string = \"a\".upper();",
-            "export function run(): string { return title; }"
+            "const large: string = \"Straße ŉ \ud81b\udebb\".upper();",
+            "const small: string = \"ΟΔΟΣ İ \ud81b\udea0\".lower();",
+            "export function run(): string { return large + \" \" + small; }"
           ],
           "library": true,
-          "refused": [
-            { "code": "CONST03", "at": "title", "start": 6, "end": 11, "related": [{ "at": "\"a\".upper()", "start": 22, "end": 33 }] }
-          ]
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "STRASSE ʼN \ud81b\udea0 οδος i\u0307 \ud81b\udebb" }]
         }
       ]
     }

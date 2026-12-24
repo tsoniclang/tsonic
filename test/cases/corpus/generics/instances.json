@@ -119,6 +119,97 @@
           "accepted": true
         }
       ]
+    },
+    {
+      "rule": "an instance knows the type of the old value of a write, also if nothing else has this type",
+      "cases": [
+        {
+          "name": "after-an-early-return",
+          "source": [
+            "class K { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function f<T extends Copyable>(a: mut<T | K | null>): void { if (is<K>(a)) return; a = new K(4); }",
+            "export function run(): int32 { let a: int32 | K | null = null; f<int32>(a); return is<K>(a) ? a.n : 0; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 4 }]
+        },
+        {
+          "name": "after-the-inverted-test",
+          "source": [
+            "class K { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function f<T extends Copyable>(a: mut<T | K | null>): void { if (!is<K>(a)) a = new K(4); }",
+            "export function run(): int32 { let a: int32 | K | null = null; f<int32>(a); return is<K>(a) ? a.n : 0; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 4 }]
+        },
+        {
+          "name": "two-members",
+          "source": [
+            "class K { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function f<T>(a: mut<T | K | P | null>): void { if (is<K | P>(a)) { a = new K(4); } }",
+            "export function run(): int32 { let a: int32 | K | P | null = new P(1); f<int32>(a); return is<K>(a) ? a.n : 0; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 4 }]
+        },
+        {
+          "name": "field-of-a-generic-class",
+          "source": [
+            "class K { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Box<T> { w: T | K | P | null; constructor() { this.w = new P(1); } fill(this: mut<Box<T>>): void { if (!is<K | P>(this.w)) return; this.w = new K(4); } }",
+            "export function run(): int32 { let b = new Box<int32>(); b.fill(); const w: borrow<int32 | K | P | null> = b.w; return is<K>(w) ? w.n : 0; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 4 }]
+        },
+        {
+          "name": "value-with-a-release",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "class X { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<X>): void { this.log.value.n.store(this.log.value.n.load() + 1); } }",
+            "class K { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function f<T extends Copyable>(a: mut<T | K | null>): void { if (is<K>(a)) return; a = new K(4); }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); let a: Shared<X> | K | null = new Shared<X>(new X(log)); f<Shared<X>>(a); return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 1 }]
+        }
+      ]
+    },
+    {
+      "rule": "an instance knows the members that a test leaves",
+      "cases": [
+        {
+          "name": "a-member-with-the-type-parameter-is-released",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, n: int32): void { log.value.n.store(log.value.n.load() + n); }",
+            "class D { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<D>): void { add(this.log, 1); } }",
+            "class Tx { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @finish close(this: owned<Tx>): void { add(this.log, 100); } }",
+            "class Box<T> { item: T; constructor(item: owned<T>) { this.item = move(item); } }",
+            "function f<T extends Copyable>(x: owned<Box<T> | Tx | null>, fail: boolean): void {",
+            "    if (!is<Tx>(x)) { if (fail) throw new Error(\"x\"); return; }",
+            "    move(x).close();",
+            "}",
+            "export function run(fail: boolean): int32 {",
+            "    const log = new Shared<Log>(new Log());",
+            "    try { f<Shared<D>>(new Box<Shared<D>>(new Shared<D>(new D(log))), fail); } catch (e) { add(log, 10); }",
+            "    return log.value.n.load();",
+            "}"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "with": [true], "gives": 11 }, { "call": "run", "with": [false], "gives": 1 }]
+        }
+      ]
     }
   ]
 }

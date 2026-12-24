@@ -12,7 +12,7 @@ import { Run } from "../core/run.js";
 import { ModuleConstantKey } from "../core/key.js";
 import { Slot } from "../core/slot.js";
 import { Split } from "../core/split.js";
-import { Copy, Write } from "../core/transfer.js";
+import { Borrow, Copy, Write } from "../core/transfer.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { NumericConversion, NumericOperation } from "../types/operators.js";
 import { closed } from "./numbers.js";
@@ -46,6 +46,7 @@ function call(map: Relocation, op: Call, rows: mut<BodyRows>): Operation {
 function operation(fields: SharedFields, map: Relocation, written: Operation, rows: mut<BodyRows>, position: uint32): Operation {
     const op = is<OpenCompute>(written) ? closed(fields.types, map, written) : written;
     if (is<Write>(op)) return new Write(op.place, map.taken(op.value), op.view === null ? null : map.type(op.view));
+    if (is<Borrow>(op)) return new Borrow(op.result, op.place, op.access, map.type(op.view));
     if (is<Call>(op)) return call(map, op, rows);
     if (is<Arithmetic>(op)) {
         const pair = new NumericOperation(op.operator, op.domain, op.policy);
