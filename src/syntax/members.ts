@@ -145,7 +145,7 @@ export class Members {
         if (!this.scanner.scan(reports)) return false;
         const method = form.same(routineMethod) || form.same(routineRequirement);
         const receiver = method && keyword(this.scanner, "this") ? events.nextChild(mark.first) : null;
-        const takes = new InputForms(!this.external && !form.same(routineRequirement), !this.external && !operator);
+        const takes = new InputForms(!this.external && !form.same(routineRequirement), !operator);
         if (!this.parameters(events, receiver, takes, reports)) return false;
         const inputs = parameters(new Children(events, mark.first), mark.prefix, types, receiver);
         // Without a colon the body decides.
@@ -343,8 +343,8 @@ export class Members {
         }
         if (initializing) {
             if (!this.scanner.kind().same(tokenLParen)) return failure(this.scanner, reports, "LParen", "Class");
-            const bodied = !this.external;
-            if (!this.scanner.scan(reports) || !this.parameters(events, null, new InputForms(bodied, bodied), reports)) return false;
+            const takes = new InputForms(!this.external, true);
+            if (!this.scanner.scan(reports) || !this.parameters(events, null, takes, reports)) return false;
             return this.construction(mark, events, reports);
         }
         if (!frozen && (shared || this.scanner.kind().same(tokenLParen) || this.scanner.kind().same(tokenLess))) {

@@ -126,7 +126,7 @@ export function all(): int32 {
 
 - The type is `Slice<T>`, `T[]` or `T[N]`, or `owned<T[]>` or `owned<T[N]>` if the function keeps the values. Prefer `Slice<T>`. A `T[]` makes a list for each call.
 - With `T[N]` the call has to have `N` such arguments, or `N` is a [type parameter](static.md) and the call says it.
-- Functions, methods, static functions and constructors with a body can have it, and so can the methods of an interface. An arrow function cannot.
+- Functions, methods, static functions and constructors can have it, also [without a body](external.md), and so can the methods of an interface. An arrow function cannot.
 - The array ends with the call, so the function cannot return a part of it to its caller, except of an array that was given with `...`.
 - A function that is stored as a value takes the array itself: `const f: (values: Slice<int32>) => int32 = sum;`.
 
