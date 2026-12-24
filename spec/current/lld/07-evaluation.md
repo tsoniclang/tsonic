@@ -438,7 +438,7 @@ Some causes appear only after a refusal has been corrected:
 
 - Being intact is enough for typing, but not for running. A module initializer that is left cannot run through a function with a finding in its body, although the header of the function can still be used.
 - Functions that a remaining initializer needs are still followed. The pass over the functions with explicit requests starts only if the headers, the initializers and the functions that they reach have no finding. In this pass a refused function does not stop the others.
-- A body that is checked after a refusal has no finding only because nobody asked for the value of a test or of a static argument.
+- If nobody asked for the value of a test or of a static argument, a body that is checked after a refusal reports nothing about that.
 
 A refused project has at least one finding, or a limit. That an answer is missing because its request failed is not a second finding.
 
