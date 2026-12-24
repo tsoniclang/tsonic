@@ -11,7 +11,7 @@ import { type PointedName, spelling } from "./declaration.js";
 import type { Heads } from "./heads.js";
 import { type Links, MissingMember } from "./links.js";
 import type { Resolution } from "./resolution.js";
-import { ConstantValue, NamespaceValue, type Targets, type ValueBinding } from "./symbol.js";
+import { ConstantValue, NamespaceValue, type Targets, type TypeTarget, type ValueBinding } from "./symbol.js";
 
 // A module name is found among the names of the file. No local name can hide it in the place of a type.
 export function namespaceNamed(syntax: Syntax, links: Links, heads: Heads, site: NodeId, space: string): NamespaceValue | null {
@@ -82,6 +82,13 @@ export class BehindModule {
     type(site: NodeId, written: PointedName, reports: mut<Reports>): Targets | null {
         const space = this.space(site, written, reports);
         return space === null ? null : this.member(site, space.module, written.name, this.syntax.span(site), reports);
+    }
+
+    // What the name of a type means. Nothing is reported.
+    meaning(site: NodeId, written: PointedName): TypeTarget | null {
+        const space = namespaceNamed(this.syntax, this.links, this.heads, site, written.space);
+        const found = space === null ? null : this.links.member(this.syntax, this.heads, space.module, written.name);
+        return found === null || is<MissingMember>(found) ? null : found.type;
     }
 
     // `Grid<n.size>`: a constant behind a module.

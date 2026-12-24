@@ -253,6 +253,20 @@
               "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function."
             }
           ]
+        },
+        {
+          "name": "functions-of-the-compiler-are-no-entries",
+          "library": true,
+          "source": [
+            "class Pair { a: TypeAst; constructor(a: owned<TypeAst>) { this.a = move(a); } }",
+            "export function given(): TypeAst { return ast<int32>(); }",
+            "export function taken(type: TypeAst): uint32 { return is<BasicType>(type) ? type.name.byteCount : 0; }",
+            "export function inside(pairs: Pair[]): uint32 { return pairs.count; }",
+            "export function called(test: ast<(x: int32) => boolean>): uint32 { return 1; }",
+            "export function run(): uint32 { return comptime(taken(given())); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 5 }]
         }
       ]
     }

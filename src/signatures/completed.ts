@@ -134,6 +134,7 @@ export class Headers {
     }
 
     typeAt(node: NodeId): TypeId | null { return this.formation.annotations.get(node); }
+
     // Whether the type is one of an AST, or has one in it.
     leadsToAst(this: mut<Headers>, bindings: Bindings, type: TypeId): boolean {
         return this.members.asts.leads(bindings, this.table, this.formation.annotations, type);
