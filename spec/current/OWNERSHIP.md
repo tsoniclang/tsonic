@@ -113,8 +113,9 @@ loans and **can** be an ordinary type argument subject to its restrictions.
   and a borrow of that owner are different. A value return copies or moves
   according to its result type. A loan return checks the exact provenance
   of every returning expression including each conditional arm.
-- Assigning to a place requiring cleanup first establishes the replacement,
-  then relinquishes any still-owned old value and installs the new one.
+- Assigning to a place requiring cleanup first evaluates the replacement,
+  then relinquishes any still-owned old value. The place has the replacement
+  afterwards, also if the release of the old value fails.
   Replacing an owned view can discard its expired loans after last use.
   A write through a loan and cleanup that observes the old view both
   count as uses and require the corresponding backing to remain valid.
