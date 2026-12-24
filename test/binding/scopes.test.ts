@@ -1,4 +1,4 @@
-import { exported, resolveHeaders } from "../owners/client.mjs";
+import { Catalog, exported, resolveHeaders } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { bound, resolved } from "../fixtures/declarations.ts";
@@ -82,7 +82,7 @@ test("zero diagnostic capacity stops with BIND01 and retains none", () => {
     assert.equal(reports.stopped(), true);
     assert.equal(reports.errorCount(), 0);
     assert.throws(() => reports.rejection(syntax), /truncated rejection/);
-    const issue = reports.limit();
+    const issue = reports.limit(new Catalog());
     assert.equal(issue.reason, "budget");
     assert.equal(issue.usage.dimension.name, "diagnostics");
     assert.equal(issue.usage.used, 0);

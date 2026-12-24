@@ -1,6 +1,7 @@
 import { has, numberAt, rowOf } from "../base/scalar-rows.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { scalarAt, startsAt } from "../platform/strings.js";
+import { unitWidth } from "../platform/text.js";
 import { appendScalar, createText, finishText, type TextPieces } from "../platform/unicode.js";
 import { casedRows, ignoredRows, lowerGroups, lowerRows, upperGroups, upperRows } from "./letter-rows.js";
 
@@ -32,11 +33,10 @@ function several(output: mut<TextPieces>, groups: string, scalar: uint32): boole
 
 // Where the character before this place begins. The place is not the beginning of the text.
 export function before(text: string, offset: uint32): uint32 {
-    return scalarAt(text, offset - 1) === null ? offset - 2 : offset - 1;
+    let result = offset - 1;
+    while (scalarAt(text, result) === null) result -= 1;
+    return result;
 }
-
-// How many units of UTF-16 a character has.
-export function width(scalar: uint32): uint32 { return scalar < 0x10000 ? 1 : 2; }
 
 // Whether a letter with case stands before this place. What the property Case_Ignorable has does not count.
 function follows(text: string, start: uint32, cased: string, ignored: string): boolean {
@@ -56,7 +56,7 @@ function precedes(text: string, start: uint32, cased: string, ignored: string): 
         const scalar = scalarAt(text, offset);
         if (scalar === null) return false;
         if (!has(ignored, scalar)) return has(cased, scalar);
-        offset += width(scalar);
+        offset += unitWidth(scalar);
     }
 }
 
@@ -69,7 +69,7 @@ export function upperText(text: string): string {
         const scalar = scalarAt(text, offset);
         if (scalar === null) return finishText(output);
         if (!several(output, groups, scalar)) appendScalar(output, changed(rows, scalar));
-        offset += width(scalar);
+        offset += unitWidth(scalar);
     }
 }
 
@@ -84,9 +84,9 @@ export function lowerText(text: string): string {
         const scalar = scalarAt(text, offset);
         if (scalar === null) return finishText(output);
         if (scalar === largeSigma) {
-            const last = follows(text, offset, cased, ignored) && !precedes(text, offset + 1, cased, ignored);
+            const last = follows(text, offset, cased, ignored) && !precedes(text, offset + unitWidth(scalar), cased, ignored);
             appendScalar(output, last ? lastSigma : smallSigma);
         } else if (!several(output, groups, scalar)) appendScalar(output, changed(rows, scalar));
-        offset += width(scalar);
+        offset += unitWidth(scalar);
     }
 }

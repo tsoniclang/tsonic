@@ -9,7 +9,7 @@ export const {
     AnalysisLimits, Check, EvaluationLimits, ModuleKey, ProjectLimits, SourceLimits, addModule, addRoot, createProject, limitAnalysis, limitEvaluation, limitSource, mapModule, nameModule,
     describeModule, declareItem, declareType, declareMember, referTo, passOn, omitItem, omittedInput, omittedKind, nameItems, nameItem, stateFact, stateWrites,
     stateCalls, stateRequires, stateThread, stateText, stateNumber, stateTruth,
-    PrerequisiteAnswer, arithmeticFails, conversionFails, numericTerm, unaryFails, Calculation, Charge, Closure, Components, Counter, DeclarationId, Finding, Items, Literal, ModuleId,
+    PrerequisiteAnswer, arithmeticFails, conversionFails, numericTerm, unaryFails, Calculation, Catalog, Charge, Closure, Components, Counter, DeclarationId, Finding, Items, Literal, MadeTexts, ModuleId,
     NodeId, NumericBits, NumericConversion, NumericOperation, OrderedPositions, PairIndex, ParameterList, Problems, RecordFields, Reports, Scanner,
     SourceCursor, Substitutions, Syntax, TextIndex, TypeId, TypeList, Types, Uint32Vector, UnitSource, Admitted, admitLimits,
     appendRow, bindProject, budgetBytes, budgetDiagnostics, budgetModules, budgetNodes,

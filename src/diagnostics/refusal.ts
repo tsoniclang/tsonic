@@ -1,6 +1,7 @@
 import { move, type owned, type uint32 } from "../platform/core.js";
 import type { ByteWidth } from "../platform/input.js";
 import type { RefusalKind } from "../platform/vocabulary.js";
+import type { Catalog } from "../source/catalog.js";
 import type { Span } from "../source/span.js";
 import type { Charge } from "./charge.js";
 import type { Budget } from "./dimensions.js";
@@ -32,8 +33,8 @@ export class LimitIssue {
     }
 
     // `place` is named for one in the source of the language, and the `code` for one in its text.
-    shown(this: owned<LimitIssue>, place: Span | null, made: MadeTexts): LimitIssue {
-        const charge = this.charge.shown(place, made);
+    shown(this: owned<LimitIssue>, place: Span | null, made: MadeTexts, catalog: Catalog): LimitIssue {
+        const charge = this.charge.shown(place, made, catalog);
         return new LimitIssue(this.reason, new Usage(this.usage.dimension, this.usage.used, this.usage.ceiling), this.requested, move(charge));
     }
 

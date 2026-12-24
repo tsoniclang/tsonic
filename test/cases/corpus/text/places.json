@@ -1,0 +1,173 @@
+{
+  "rules": [
+    {
+      "rule": "the place of a finding counts units of UTF-16, whatever characters stand before it, in it and behind it",
+      "cases": [
+        {
+          "name": "two-bytes",
+          "source": [
+            "/* é */ export function run(): int32 { return \"é\"; } // é"
+          ],
+          "library": true,
+          "refused": [{ "code": "BODY02", "at": "\"é\"", "start": 46, "end": 49, "related": [{ "at": "int32", "start": 31, "end": 36 }] }]
+        },
+        {
+          "name": "three-bytes",
+          "source": [
+            "/* € */ export function run(): int32 { return \"€\"; } // €"
+          ],
+          "library": true,
+          "refused": [{ "code": "BODY02", "at": "\"€\"", "start": 46, "end": 49, "related": [{ "at": "int32", "start": 31, "end": 36 }] }]
+        },
+        {
+          "name": "four-bytes",
+          "source": [
+            "/* 😀 */ export function run(): int32 { return \"😀\"; } // 😀"
+          ],
+          "library": true,
+          "refused": [{ "code": "BODY02", "at": "\"😀\"", "start": 47, "end": 51, "related": [{ "at": "int32", "start": 32, "end": 37 }] }]
+        },
+        {
+          "name": "in-lines-before",
+          "source": [
+            "// é€😀",
+            "/* é",
+            "€ */ const text: string = \"😀\";",
+            "export function run(): int32 { return text; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "BODY02", "at": "text", "start": 83, "end": 87, "related": [{ "at": "int32", "start": 68, "end": 73 }] }]
+        },
+        {
+          "name": "ends-of-lines-of-unicode",
+          "source": [
+            "// é // € /* 😀 */ export function run(): int32 { return \"\"; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "BODY02", "at": "\"\"", "start": 57, "end": 59, "related": [{ "at": "int32", "start": 42, "end": 47 }] }]
+        },
+        {
+          "name": "in-a-name",
+          "source": [
+            "function größe(): string { return \"€\"; }",
+            "export function run(): int32 { return größe(); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "BODY02", "at": "größe()", "start": 79, "end": 86, "related": [{ "at": "int32", "start": 64, "end": 69 }] }]
+        },
+        {
+          "name": "two-places",
+          "source": [
+            "function f(é: int32): void {} /* € */ function f(é: int32): void {} // 😀"
+          ],
+          "library": true,
+          "refused": [{ "code": "BIND01", "at": "f", "start": 47, "end": 48, "related": [{ "at": "f", "start": 9, "end": 10 }] }]
+        },
+        {
+          "name": "a-member-behind-a-text",
+          "source": [
+            "export function run(): boolean { return \"é€😀\".nothing; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "FIELD04", "at": "nothing", "start": 47, "end": 54, "related": [] }]
+        },
+        {
+          "name": "a-closing-brace",
+          "source": [
+            "export function run(b: boolean): string { if (b) return \"😀\"; /* é€ */ }"
+          ],
+          "library": true,
+          "refused": [{ "code": "BODY01", "at": "}", "start": 71, "end": 72, "related": [{ "at": "string", "start": 33, "end": 39 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "the place in a pattern",
+      "cases": [
+        {
+          "name": "behind-other-characters",
+          "source": [
+            "const a = /é€😀(/;"
+          ],
+          "library": true,
+          "refused": [{ "code": "REG01", "at": "(", "start": 15, "end": 16, "related": [], "reason": "This group has no end" }]
+        },
+        {
+          "name": "in-a-set",
+          "source": [
+            "const a = /[é-€]😀[€-é]/;"
+          ],
+          "library": true,
+          "refused": [{ "code": "REG01", "at": "€-é", "start": 19, "end": 22, "related": [], "reason": "The smaller character of a range comes first" }]
+        },
+        {
+          "name": "a-flag",
+          "source": [
+            "const a = /é/g;"
+          ],
+          "library": true,
+          "refused": [{ "code": "REG02", "at": "g", "start": 13, "end": 14, "related": [], "reason": "There is no flag g. Use findAll or replaceAll" }]
+        },
+        {
+          "name": "no-ascii-flag",
+          "source": [
+            "const a = /€/ä;"
+          ],
+          "library": true,
+          "refused": [{ "code": "REG02", "at": "ä", "start": 13, "end": 14, "related": [], "reason": "The flags are i, m and s" }]
+        },
+        {
+          "name": "a-group-without-a-name",
+          "source": [
+            "const a = /(?<é>€)\\k<😀>/;"
+          ],
+          "library": true,
+          "refused": [{ "code": "REG01", "at": "😀", "start": 21, "end": 23, "related": [], "reason": "This is no name of a group" }]
+        }
+      ]
+    },
+    {
+      "rule": "the place in a text of `code`, and the one of the `code`",
+      "cases": [
+        {
+          "name": "behind-other-characters-of-the-text",
+          "source": [
+            "export function run(): int32 { const /* é */ f = code<(x: int32) => int32>({ text: \"(x) => /* é€😀 */ nope\", types: [] }); return f(1); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "BIND04", "at": "code", "start": 49, "end": 53, "text": { "at": "nope", "start": 18, "end": 22 }, "related": [] }]
+        },
+        {
+          "name": "a-text-of-other-characters",
+          "source": [
+            "export function run(): int32 { const f = code<(x: int32) => int32>({ text: \"(x) => \\\"é€😀\\\" /* é */\", types: [] }); return f(1); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "BODY02", "at": "code", "start": 41, "end": 45, "text": { "at": "\"é€😀\"", "start": 7, "end": 13 }, "related": [{ "at": "code", "start": 41, "end": 45, "text": { "at": "(x) => \"é€😀\"", "start": 0, "end": 13 } }] }]
+        }
+      ]
+    },
+    {
+      "rule": "`.code` takes a text of one character",
+      "cases": [
+        {
+          "name": "one-character",
+          "source": [
+            "const a: uint32 = \"é\".code; const b: uint32 = \"€\".code; const c: uint32 = \"😀\".code;",
+            "export function run(): uint32 { return a + b + c; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "two-characters",
+          "source": [
+            "export function run(): uint32 { return \"éa\".code + \"€a\".code + \"😀a\".code; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "TEXT01", "at": "code", "start": 44, "end": 48, "related": [] }, { "code": "TEXT01", "at": "code", "start": 56, "end": 60, "related": [] }, { "code": "TEXT01", "at": "code", "start": 69, "end": 73, "related": [] }]
+        }
+      ]
+    }
+  ]
+}

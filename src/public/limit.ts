@@ -1,3 +1,4 @@
+import type { Extent } from "../base/units.js";
 import type { Charge } from "../diagnostics/charge.js";
 import type { TextPlace } from "../diagnostics/location.js";
 import type { LimitIssue } from "../diagnostics/refusal.js";
@@ -6,7 +7,6 @@ import type { ByteWidth } from "../platform/input.js";
 import type { RefusalKind } from "../platform/vocabulary.js";
 import { appendRow, createList, type List } from "../platform/list.js";
 import type { ModuleKey } from "../source/project.js";
-import type { Span } from "../source/span.js";
 import { TextRow } from "./diagnostic.js";
 
 // A fact is null if the limit was reached before a module or a place in it was known.
@@ -18,11 +18,11 @@ export class TrailRow {
     // For a place in a text of `code`. The others are the place of the `code`.
     readonly text: TextRow | null;
 
-    constructor(key: ModuleKey | null, span: Span | null, inside: TextPlace | null) {
+    constructor(key: ModuleKey | null, extent: Extent | null, inside: TextPlace | null) {
         this.instance = key === null ? null : key.instance;
         this.module = key === null ? null : key.module;
-        this.start = span === null ? null : span.start();
-        this.end = span === null ? null : span.end();
+        this.start = extent === null ? null : extent.start;
+        this.end = extent === null ? null : extent.end;
         this.text = inside === null ? null : new TextRow(inside);
     }
 }
@@ -31,10 +31,10 @@ export class TrailRow {
 function trailRows(charge: Charge): List<TrailRow> {
     let result = createList<TrailRow>();
     let position = charge.depth();
-    appendRow(result, new TrailRow(charge.key(position), charge.span(position), charge.inside(position)));
+    appendRow(result, new TrailRow(charge.key(position), charge.extent(position), charge.inside(position)));
     while (position > 0) {
         position -= 1;
-        appendRow(result, new TrailRow(charge.key(position), charge.span(position), charge.inside(position)));
+        appendRow(result, new TrailRow(charge.key(position), charge.extent(position), charge.inside(position)));
     }
     return move(result);
 }

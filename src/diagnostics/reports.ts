@@ -7,6 +7,7 @@ import { IdList } from "../base/id-list.js";
 import { OrderedPositions } from "../base/order.js";
 import { move, Error, type int32, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
+import type { Catalog } from "../source/catalog.js";
 import { EvaluationLimits, type ProjectLimits } from "../source/limits.js";
 import { compareSpans, type Span } from "../source/span.js";
 import { Charge } from "./charge.js";
@@ -212,11 +213,12 @@ export class Reports {
 
     nodeCount(): uint32 { return this.nodes.used(); }
     errorCount(): uint32 { return this.diagnostics.used(); }
-    limit(this: owned<Reports>): LimitIssue {
+    // The catalog has the texts of the places.
+    limit(this: owned<Reports>, catalog: Catalog): LimitIssue {
         const issue = move(this.refusal);
         this.refusal = null;
         if (issue === null) throw new Error("No reported limit");
-        return move(issue).shown(this.place, this.made);
+        return move(issue).shown(this.place, this.made, catalog);
     }
 
     admitInstance(this: mut<Reports>, span: Span): boolean {

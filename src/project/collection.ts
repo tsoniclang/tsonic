@@ -45,7 +45,7 @@ export class Collection {
 
     open(this: mut<Collection>): List<WantedModule> {
         this.requests.collect(this.discovery);
-        return this.requests.open(this.discovery, this.admitted.paths);
+        return this.requests.open(this.discovery, this.admitted.paths, this.admitted.catalog);
     }
 
     spelled(this: mut<Collection>): List<string> {

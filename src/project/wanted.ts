@@ -2,6 +2,7 @@ import { Id } from "../base/id.js";
 import { OrderedPositions } from "../base/order.js";
 import { TextIndex } from "../base/text-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
+import type { Extent } from "../base/units.js";
 import type { Discovery } from "../names/discovery.js";
 import { CoreCatalog } from "../names/core.js";
 import { pointed } from "../names/declaration.js";
@@ -9,6 +10,7 @@ import type { Address, AddressId, ModulePaths } from "../names/paths.js";
 import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { compareText } from "../platform/strings.js";
+import type { Catalog } from "../source/catalog.js";
 import { ModuleKey } from "../source/project.js";
 import { compareSpans, type Span } from "../source/span.js";
 import { Contract, Link, ModuleConstant, ModuleList, Routine, TypeAlias } from "../syntax/declaration.js";
@@ -26,12 +28,15 @@ export class WantedModule {
     readonly specifier: string;
     readonly names: List<string>;
     readonly site: Span;
+    // The same place for the caller.
+    readonly extent: Extent;
 
-    constructor(address: Address, specifier: string, names: owned<List<string>>, site: Span) {
+    constructor(address: Address, specifier: string, names: owned<List<string>>, site: Span, extent: Extent) {
         this.address = address;
         this.specifier = specifier;
         this.names = move(names);
         this.site = site;
+        this.extent = extent;
     }
 }
 
@@ -280,7 +285,7 @@ export class Requests {
     }
 
     // The addresses without an answer, in the order of the first places that ask.
-    open(discovery: Discovery, paths: ModulePaths): List<WantedModule> {
+    open(discovery: Discovery, paths: ModulePaths, catalog: Catalog): List<WantedModule> {
         const count = discovery.waitingCount();
         const order = new OrderedPositions(count, (left, right) =>
             compareSpans(this.request(discovery.waitingAt(left)).site, this.request(discovery.waitingAt(right)).site));
@@ -289,7 +294,8 @@ export class Requests {
             const id = discovery.waitingAt(order.at(position));
             const request = this.request(id);
             const names = this.ambient(discovery, id) ? this.candidateNames(paths.row(id).owner, request.names) : sorted(request.names);
-            appendRow(result, new WantedModule(paths.row(id), request.specifier, move(names), request.site));
+            appendRow(result, new WantedModule(paths.row(id), request.specifier, move(names), request.site,
+                catalog.extent(request.site)));
         }
         return move(result);
     }

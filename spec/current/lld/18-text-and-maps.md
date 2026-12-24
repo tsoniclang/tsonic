@@ -75,7 +75,7 @@ In `"a😀b"` the `b` is at 3 in UTF-16, at 5 in UTF-8, and it is the third char
 
 Without `Position` a function could not take or return a place.
 
-The compiler does not use this type for its own source positions. They stay in UTF-16 on every platform (part 1).
+The compiler does not use this type for its own source positions. Its offsets count units of the platform that runs it, and units of UTF-16 where they leave it ([part 1](01-source-to-signatures.md#2-base-and-source)).
 
 ## 3. Maps and sets
 
@@ -157,7 +157,7 @@ An operation with a second input that can be left out, such as `find(b, from)`, 
 
 **`"a".code`** is a constant. The text has to be known in the checked body: a literal, or a `const` of the body with one. A constant of a module is not known there. Otherwise, and with another number of characters, the report is TEXT01.
 
-**Evaluation.** The compiler does all operations of this part. `evaluate/letters` changes the letters. It has the mapping of Unicode 17.0 itself, in `evaluate/letter-rows`: 383 rows for the letters that become one other letter, 103 for those that become several, and 622 for the two properties that decide which `Σ` is at the end of a word. So the result does not depend on the platform that runs the compiler. `scripts/letters.mjs` writes the rows. It takes them from the platform that runs it and refuses to if that one has another version of Unicode. `evaluate/digits` writes numbers. It finds the shortest digits with whole numbers of any size, so the result does not depend on the host. A position is a text and an offset in UTF-16. It cannot be a constant of a module, because its number would differ between platforms.
+**Evaluation.** The compiler does all operations of this part. `evaluate/letters` changes the letters. It has the mapping of Unicode 17.0 itself, in `evaluate/letter-rows`: 383 rows for the letters that become one other letter, 103 for those that become several, and 622 for the two properties that decide which `Σ` is at the end of a word. So the result does not depend on the platform that runs the compiler. `scripts/letters.mjs` writes the rows. It takes them from the platform that runs it and refuses to if that one has another version of Unicode. `evaluate/digits` writes numbers. It finds the shortest digits with whole numbers of any size, so the result does not depend on the host. A position is a text and an offset in units of the platform that runs the compiler. `offset16` and `at16` convert it. It cannot be a constant of a module, because its number would differ between platforms.
 
 **A map** is the kind `Map` with two type arguments, a set the kind `Set` with one. `types/domains` says which argument is the type of what a container has inside, so layouts, releases, loans and threads treat a map as a list of its values. A key never has a release, a loan or a duty. `types/keys` says which types are keys and how a key is passed: a text is lent for reading, a number and a truth value are given.
 

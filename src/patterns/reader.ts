@@ -1,5 +1,5 @@
 import { TextIndex } from "../base/text-index.js";
-import { hasScalar } from "../platform/text.js";
+import { hasScalar, unitWidth } from "../platform/text.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import { digit } from "../base/digits.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
@@ -83,8 +83,7 @@ class PatternReader {
 
     private next(this: mut<PatternReader>): uint32 | null {
         const scalar = scalarAt(this.text, this.at);
-        const width: uint32 = scalar !== null && scalar >= 0x10000 ? 2 : 1;
-        if (scalar !== null) this.at += width;
+        if (scalar !== null) this.at += unitWidth(scalar);
         return scalar;
     }
 

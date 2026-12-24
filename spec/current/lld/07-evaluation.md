@@ -208,12 +208,12 @@ An error in a release does not end the list. The rest runs, and then the departu
 | make a filled array | | 48 | |
 | give an element of it a cell | | 32 | |
 | copy a value, make it from a constant, or make a constant of it | 1 for each cell of its objects | as for making these objects | |
-| make a text; join texts, for each one with the separator before it; divide a text, for each part | 1 for every 64 units of UTF-16 | 32 + 2 for each unit | |
+| make a text; join texts, for each one with the separator before it; divide a text, for each part | 1 for every 64 units of the platform | 32 + 2 for each unit | |
 | go through a text | 1 for every 64 units that are looked at | | |
 | make the list of the bytes of a text; read a number from its digits | 1 for each byte; 1 for each unit | the list as an object | |
 | keep the trail of an error | | 32 + 8 for each origin | |
 
-An operation on a text pays for the units that it looks at, so a walk through a text grows with its length. For the common beginning of two texts, the units of UTF-16 in the whole characters that are equal are charged once, and one more if both texts go on. The amount is taken before the action; what is not known before is paid after it. Copying a number, a text or a loan costs nothing beyond the operation. A round is counted because a loop without operations would never end otherwise. The trail of an outcome is free: the evaluation is over. A frame is given back when its body ends, and all frames of a machine when it has an outcome that is not `NeededInstance` or `NeededConstant`. Steps and bytes are not given back. A machine with such an outcome does not run again. All requests of a project share one account, and the frames of machines that wait count.
+An operation on a text pays for the units that it looks at, in units of the platform that runs the compiler ([part 1](01-source-to-signatures.md#2-base-and-source)), so a walk through a text grows with its length. For the common beginning of two texts, the units of the whole characters that are equal are charged once, and one more if both texts go on. The amount is taken before the action; what is not known before is paid after it. Copying a number, a text or a loan costs nothing beyond the operation. A round is counted because a loop without operations would never end otherwise. The trail of an outcome is free: the evaluation is over. A frame is given back when its body ends, and all frames of a machine when it has an outcome that is not `NeededInstance` or `NeededConstant`. Steps and bytes are not given back. A machine with such an outcome does not run again. All requests of a project share one account, and the frames of machines that wait count.
 
 These numbers differ from version 0.2.0, which charged for syntax nodes. The limits and their names are the same.
 

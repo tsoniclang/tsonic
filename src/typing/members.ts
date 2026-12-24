@@ -10,6 +10,7 @@ import { domainUInt32 } from "../names/standard.js";
 import { NumericBits } from "../platform/bits.js";
 import { is, move, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { scalarAt, unitLength } from "../platform/strings.js";
+import { unitWidth } from "../platform/text.js";
 import { FieldHeader } from "../signatures/publication.js";
 import type { NodeId } from "../syntax/node.js";
 import { kindInterface, kindNominal, kindRecord, kindString, kindUInt32, kindVariable } from "../types/domains.js";
@@ -33,8 +34,7 @@ import { hasPayload, payload, property, ResourceMember } from "./resources.js";
 function characterOf(context: Context, rows: TypedRows, name: NodeId, base: ExpressionId, reports: mut<Reports>): Scalar | null {
     const text = rows.known.constant(rows.expressions, base);
     const code = is<string>(text) ? scalarAt(text, 0) : null;
-    const size: uint32 = code !== null && code >= 0x10000 ? 2 : 1;
-    if (is<string>(text) && code !== null && unitLength(text) === size) {
+    if (is<string>(text) && code !== null && unitLength(text) === unitWidth(code)) {
         return Scalar.number(domainUInt32, new NumericBits(0, code));
     }
     reports.report(Finding.plain(issueTEXT01, context.bindings.syntax().span(name), null));

@@ -28,6 +28,8 @@ A case is a program and what the language says about it: accepted, refused with 
 | `test/cases/order.test.mjs` | the test: the declarations, imports, modules and roots of a case can stand in another order, and the outcome is the same. `STEP=1` takes all cases. | the places of findings |
 | `test/cases/added.mjs` | the same project with a text of `code` added to it ([below](#a-case-with-a-text-added)) | what a text can have |
 | `test/cases/added.test.mjs` | the test: with the added text a case has the same outcome. `STEP=1` takes all cases. | the results of calls, which a backend compares |
+| `test/cases/bytes.mjs` | the compiler of this repository with texts in UTF-8: a copy of it whose functions of `platform/strings` count bytes | |
+| `test/cases/units.test.mjs` | the test: this compiler gives the same rows and the same program for every case with a character beyond ASCII, and with `EVERY_CASE` set for all cases ([part 1](01-source-to-signatures.md#2-base-and-source)) | |
 | `test/cases/cases.test.mjs` | the test: every file is well formed, `intended.mjs` names existing cases, and every case agrees with the current compiler. No list names the cases, so a new one cannot be left out. | |
 
 `released.mjs` and `current.mjs` make an object with the same two functions, `check(project)` and `call(project, calls)`. They are the only files that know a compiler. That of `current.mjs` also has `emit(project, calls)`, which writes the output and does not run it.

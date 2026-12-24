@@ -25,8 +25,8 @@ export class WantedRow {
         this.path = wanted.address.library ? null : wanted.address.text;
         this.names = copied(wanted.names);
         this.module = wanted.site.key().module;
-        this.start = wanted.site.start();
-        this.end = wanted.site.end();
+        this.start = wanted.extent.start;
+        this.end = wanted.extent.end;
     }
 }
 

@@ -1,4 +1,4 @@
-import { Scanner, SourceCursor, type TokenKind, tokenName, unitRejection } from "../owners/client.mjs";
+import { Catalog, Scanner, SourceCursor, type TokenKind, tokenName, unitRejection } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { reportsFor, unitOf } from "../fixtures/unit.ts";
@@ -34,7 +34,7 @@ function malformed(text: string, code: string, start = 0, end = text.length) {
     assert.equal(denied.reports.stopped(), true);
     assert.equal(denied.reports.errorCount(), 0);
     assert.equal(denied.scanner.scan(denied.reports), false);
-    assert.equal(denied.reports.limit().charge.operation(), code);
+    assert.equal(denied.reports.limit(new Catalog()).charge.operation(), code);
     assert.equal(denied.scanner.position(), text.length);
 }
 

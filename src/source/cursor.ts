@@ -1,5 +1,6 @@
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
-import type { SourceText } from "../platform/text.js";
+import { type SourceText, unitWidth, width8 } from "../platform/text.js";
+import type { Units } from "../base/units.js";
 import { BeyondScan, Lines, type LineLookup } from "./position.js";
 
 export class CursorMark implements ImplicitlyCopyable {
@@ -12,13 +13,6 @@ export class CursorMark implements ImplicitlyCopyable {
         this.bytes = bytes;
         this.lines = lines;
     }
-}
-
-function byteWidth(scalar: uint32): uint32 {
-    if (scalar < 0x80) return 1;
-    if (scalar < 0x800) return 2;
-    if (scalar < 0x10000) return 3;
-    return 4;
 }
 
 export class SourceCursor {
@@ -49,10 +43,9 @@ export class SourceCursor {
     read(this: mut<SourceCursor>): uint32 | null {
         const scalar = this.source.scalarAt(this.units);
         if (scalar === null) return null;
-        const width: uint32 = scalar < 0x10000 ? 1 : 2;
-        this.units += width;
-        this.bytes += byteWidth(scalar);
-        // Record CRLF once, after the LF. Diagnostic offsets count UTF-16 units.
+        this.units += unitWidth(scalar);
+        this.bytes += width8(scalar);
+        // Record CRLF once, after the LF.
         if (scalar === 10 || scalar === 0x2028 || scalar === 0x2029
             || (scalar === 13 && !this.source.hasScalar(this.units, 10))) {
             this.lines.begin(this.units);
@@ -65,5 +58,5 @@ export class SourceCursor {
         return this.lines.at(offset);
     }
 
-    copiedLines(): Lines { return this.lines.copied(); }
+    outsideLines(units: Units): Lines { return this.lines.outside(units); }
 }

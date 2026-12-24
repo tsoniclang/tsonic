@@ -51,21 +51,21 @@ function fault(admitted: Admitted, syntax: Syntax, reports: Reports): InputIssue
 }
 
 function checkCollected(collection: mut<Collection>, input: ProjectInput, reports: owned<Reports>): Outcome {
-    if (reports.stopped()) return move(reports).limit();
+    if (reports.stopped()) return move(reports).limit(collection.admitted.catalog);
     let closure = new Closure();
     const items = collection.admitted.take();
     let syntax = collection.discovery.close(collection.admitted.catalog, collection.admitted.paths, closure, move(items),
         reports);
-    if (syntax === null) return move(reports).limit();
+    if (syntax === null) return move(reports).limit(collection.admitted.catalog);
     const early = fault(collection.admitted, syntax, reports);
     if (early !== null) return move(early);
     const misplaced = placeItems(input, collection.admitted.catalog, syntax);
     if (misplaced !== null) return move(misplaced);
     let bindings = bindProject(move(syntax), closure, reports);
-    if (bindings === null) return move(reports).limit();
+    if (bindings === null) return move(reports).limit(collection.admitted.catalog);
     const roots = new Roots(input.application, closure.roots);
     const program = compile(bindings, roots, reports);
-    if (reports.stopped()) return move(reports).limit();
+    if (reports.stopped()) return move(reports).limit(collection.admitted.catalog);
     const late = fault(collection.admitted, bindings.syntax(), reports);
     if (late !== null) return move(late);
     if (reports.hasErrors()) return reports.rejection(new Places(bindings.syntax(), input.ambients));

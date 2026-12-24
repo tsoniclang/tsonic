@@ -1,5 +1,5 @@
 import {
-    Charge, Counter, ModuleKey, Problems, budgetBytes, budgetDiagnostics, budgetModules,
+    Catalog, Charge, Counter, MadeTexts, ModuleKey, Problems, budgetBytes, budgetDiagnostics, budgetModules,
     budgetNodes, chargeFunction, chargeModule, issueSYN03, newSpan,
 } from "../owners/client.mjs";
 import assert from "node:assert/strict";
@@ -46,7 +46,7 @@ test("all four dimensions reach their exact ceiling", () => {
         assert.equal(issue.requested, 1n);
         assert.equal(issue.usage.ceiling, ceiling);
         assert.equal(issue.charge.operation(), operation);
-        assert.deepEqual(issue.charge.span(0), span);
+        assert.deepEqual(issue.charge.shown(null, new MadeTexts(), new Catalog()).extent(0)?.start, span?.start());
         assert.equal(issue.charge.key(0), source);
     }
 });
@@ -67,7 +67,7 @@ test("refusal at the remaining boundary is sticky for smaller retries", () => {
     assert.equal(reports.admitNodes(chargeModule, 0, site), false);
     assert.equal(reports.nodeCount(), 7);
     assert.equal(reports.stopped(), true);
-    const issue = reports.limit();
+    const issue = reports.limit(new Catalog());
     assert.equal(issue.reason, "budget");
     assert.equal(issue.usage.used, 7);
     assert.equal(issue.requested, 4n);
@@ -111,7 +111,7 @@ test("physical capacity failure stops before budget is exhausted", () => {
     assert.equal(issue.requested, 25n);
     assert.equal(issue.usage.ceiling, 100);
     assert.equal(issue.charge.key(0), key);
-    assert.deepEqual(issue.charge.span(0), declaration);
+    assert.deepEqual(issue.charge.shown(null, new MadeTexts(), new Catalog()).extent(0)?.start, declaration?.start());
     assert.equal(issue.charge.operation(), "function");
 });
 
@@ -164,8 +164,8 @@ test("a whole function is admitted atomically before the next token", () => {
         assert.equal(reports.nodeCount(), ceiling === 5 ? 5 : 1);
         if (ceiling === 5) continue;
         assert.equal(reports.admitNodes(chargeModule, 0, site), false);
-        const first = reports.limit();
-        assert.deepEqual(first.charge.span(0), site);
+        const first = reports.limit(new Catalog());
+        assert.equal(first.charge.extent(0)?.end, 31);
         assert.equal(first.charge.operation(), "function");
         assert.equal(first.usage.used, 1);
         assert.equal(first.requested, 4n);

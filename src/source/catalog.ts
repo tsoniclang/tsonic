@@ -4,15 +4,19 @@ import { PairIndex } from "../base/pair-index.js";
 import { Table } from "../base/table.js";
 import { TextIndex } from "../base/text-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
+import { Extent, Units } from "../base/units.js";
 import { Error, is, move, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { SourceText } from "../platform/text.js";
 import { type DescribedUnit, FormUnit, UnitSource, type ModuleId, type ModuleKey, type SourcePaths } from "./project.js";
+import type { Span } from "./span.js";
 
 // The modules of a project in the order in which they came. Their identities survive the transfer of their text to
 // the syntax trees.
 export class Catalog {
     private keys: Arena<ModuleKey>;
     private files: Table<ModuleKey, UnitSource | null>;
+    // Also of a file that was taken.
+    private texts: Table<ModuleKey, SourceText>;
     private packages: TextIndex;
     private names: TextIndex;
     private positions: PairIndex;
@@ -25,6 +29,7 @@ export class Catalog {
     constructor() {
         this.keys = new Arena<ModuleKey>();
         this.files = new Table<ModuleKey, UnitSource | null>();
+        this.texts = new Table<ModuleKey, SourceText>();
         this.packages = new TextIndex(0xffff_ffff);
         this.names = new TextIndex(0xffff_ffff);
         this.positions = new PairIndex();
@@ -45,6 +50,7 @@ export class Catalog {
             this.modules.insert(id.position, 0, role.module.position);
         }
         this.files.append(new UnitSource(id, key, paths, text, move(role)));
+        this.texts.append(text);
         this.restrictions.append(0);
         return id;
     }
@@ -55,6 +61,14 @@ export class Catalog {
         if (owner === null || name === null) return null;
         const position = this.positions.lookup(owner, name);
         return position === null ? null : new Id<ModuleKey>(position);
+    }
+
+    // The place for the caller. One without a text here comes from the caller, or is in the source of the language.
+    extent(span: Span): Extent {
+        const id = this.find(span.key());
+        if (id === null) return new Extent(span.start(), span.end());
+        const units = new Units(this.texts.at(id).content());
+        return units.extent(span.start(), span.end());
     }
 
     // A file for all targets that is not in force is no module of the program.

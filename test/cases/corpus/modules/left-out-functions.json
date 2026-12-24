@@ -414,7 +414,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "UNSAFE01", "at": "a(true)", "start": 108, "end": 115, "related": [{ "at": "a", "start": 24, "end": 25 }] }
+            { "code": "UNSAFE01", "at": "a(true)", "start": 108, "end": 115, "related": [{ "at": "a", "start": 24, "end": 25 }], "reason": "This has to hold: x: x is true" }
           ]
         }
       ]

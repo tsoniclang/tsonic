@@ -57,7 +57,13 @@
             { "call": "run", "with": ["a😀b", 3], "gives": 3 },
             { "call": "run", "with": ["a😀b", 2], "gives": null },
             { "call": "run", "with": ["a😀b", 4], "gives": 4 },
-            { "call": "run", "with": ["a😀b", 5], "gives": null }
+            { "call": "run", "with": ["a😀b", 5], "gives": null },
+            { "call": "run", "with": ["é€😀b", 1], "gives": 1 },
+            { "call": "run", "with": ["é€😀b", 2], "gives": 2 },
+            { "call": "run", "with": ["é€😀b", 3], "gives": null },
+            { "call": "run", "with": ["é€😀b", 4], "gives": 4 },
+            { "call": "run", "with": ["é€😀b", 5], "gives": 5 },
+            { "call": "run", "with": ["é€😀b", 6], "gives": null }
           ]
         },
         {

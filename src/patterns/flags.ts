@@ -1,5 +1,6 @@
 import type { uint32 } from "../platform/core.js";
 import { scalarAt } from "../platform/strings.js";
+import { unitWidth } from "../platform/text.js";
 import { PatternFlags, PatternMistake } from "./pattern.js";
 
 function refusal(scalar: uint32): string {
@@ -24,8 +25,7 @@ export function readFlags(text: string): PatternFlags | PatternMistake {
         else if (scalar === 0x6d && !everyLine) everyLine = true;
         else if (scalar === 0x73 && !dotAll) dotAll = true;
         else {
-            const width: uint32 = scalar < 0x10000 ? 1 : 2;
-            return new PatternMistake(at, at + width, refusal(scalar));
+            return new PatternMistake(at, at + unitWidth(scalar), refusal(scalar));
         }
         at += 1;
     }

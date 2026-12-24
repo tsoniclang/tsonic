@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { limitsOf } from "../fixtures/project.ts";
 import { unitOf } from "../fixtures/unit.ts";
-import { Counter, Reports, budgetWork, parseModule } from "../owners/client.mjs";
+import { Catalog, Counter, Reports, budgetWork, parseModule } from "../owners/client.mjs";
 
 function body(statement: string) { return "function run():void{" + statement + ";}"; }
 function group(n: number, value: string) { return "(".repeat(n) + value + ")".repeat(n); }
@@ -33,9 +33,9 @@ test("written nesting is bounded even when a project requests the largest budget
                 continue;
             }
             assert.equal(file, null, name);
-            const cut = reports.limit();
+            const cut = reports.limit(new Catalog());
             assert.deepEqual([cut.usage.dimension.name, cut.usage.used, cut.requested, cut.usage.ceiling], ["depth", 128, 1n, 128], name);
-            assert.ok(cut.charge.span(0), name);
+            assert.ok(cut.charge.extent(0), name);
         }
     }
 });

@@ -1,4 +1,5 @@
 import { compareScalars } from "../base/text-order.js";
+import { Units } from "../base/units.js";
 import { Error, move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import { sliceUnits } from "../platform/strings.js";
@@ -75,7 +76,10 @@ export class MadeTexts {
     // The place in its text, or null for one in a source.
     inside(span: Span): TextPlace | null {
         const number = span.key().text();
-        return number === null ? null : new TextPlace(rowAt(this.rows, number - 1).text, span.start(), span.end());
+        if (number === null) return null;
+        const text = rowAt(this.rows, number - 1).text;
+        const units = new Units(text);
+        return new TextPlace(text, units.extent(span.start(), span.end()));
     }
 
     locate(span: Span, lines: SourceIndex): Location {

@@ -364,7 +364,7 @@ Every finding of the language can come in a text too, with its own code.
 **An error while the text is computed** is one of the program that computes: CONST04 at `code`, related to the calls down to the `throw`, as for `comptime`. There is no text then. **An error in the text** has these data:
 
 1. the place of `code` in its home. This is the primary place, and the order of all findings uses it;
-2. the text, with the start of the place in it and the first position behind it, counted in units of UTF-16, like every place;
+2. the text, with the start of the place in it and the first position behind it, counted in units of UTF-16, like every place outside of the compiler;
 3. the chain of applications, from the one that leads to the text directly to the one that the program calls. Each has the place of the call and the closed types;
 4. for a finding about a quotation, the place of its arrow.
 

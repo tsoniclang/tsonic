@@ -1,4 +1,5 @@
 import {
+    Catalog,
     Counter, ModuleId, ModuleKey, Reports, Scanner, SourceCursor, type TokenKind, UnitSource,
     budgetWork, decodeSource, leftValue, tokenName,
 } from "../owners/client.mjs";
@@ -167,13 +168,13 @@ test("scanner refuses the first diagnostic when the diagnostic cap is zero", () 
     assert.equal(nul.scanner.position(), 1);
     assert.equal(nul.reports.errorCount(), 0);
     assert.equal(nul.scanner.scan(nul.reports), false);
-    assert.equal(nul.reports.limit().charge.operation(), "SYN02");
+    assert.equal(nul.reports.limit(new Catalog()).charge.operation(), "SYN02");
     assert.equal(nul.scanner.position(), 1);
     const comment = makeScanner("/*", 0);
     assert.equal(comment.scanner.scan(comment.reports), false);
     assert.equal(comment.reports.stopped(), true);
     assert.equal(comment.scanner.position(), 2);
-    assert.equal(comment.reports.limit().charge.operation(), "SYN01");
+    assert.equal(comment.reports.limit(new Catalog()).charge.operation(), "SYN01");
 });
 
 test("scanner does not prefetch a malformed comment after a closing brace", () => {

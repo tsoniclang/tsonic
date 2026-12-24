@@ -1,4 +1,5 @@
 import { Uint32Vector } from "../base/uint32-vector.js";
+import type { Units } from "../base/units.js";
 import { type ImplicitlyCopyable, move, type mut, type uint32 } from "../platform/core.js";
 
 export class Position implements ImplicitlyCopyable {
@@ -24,22 +25,16 @@ export class Lines {
     begin(this: mut<Lines>, offset: uint32): void { this.starts.append(offset); }
     truncate(this: mut<Lines>, count: uint32): void { this.starts.truncate(count); }
 
-    copied(): Lines {
+    // For offsets outside of the compiler.
+    outside(units: Units): Lines {
         let result = new Lines();
-        for (let line: uint32 = 1; line < this.count(); line += 1) result.begin(this.starts.at(line));
+        for (let line: uint32 = 1; line < this.count(); line += 1) result.begin(units.outside(this.starts.at(line)));
         return move(result);
     }
 
     at(offset: uint32): Position {
-        let first: uint32 = 0;
-        let end = this.starts.count();
-        while (end - first > 1) {
-            const width = end - first;
-            const middle = first + (width - width % 2) / 2;
-            if (this.starts.at(middle) <= offset) first = middle;
-            else end = middle;
-        }
-        return new Position(first, offset - this.starts.at(first));
+        const line = this.starts.last(offset);
+        return new Position(line, offset - this.starts.at(line));
     }
 }
 

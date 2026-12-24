@@ -1,4 +1,4 @@
-import { parseModule } from "../owners/client.mjs";
+import { Catalog, parseModule } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { reportsFor, syntaxFor, unitOf } from "../fixtures/unit.ts";
@@ -107,12 +107,12 @@ test("refuses nodes before scanning the trailing comment", () => {
     const text = "export function main(): void {} /*";
     const blocked = refused(text, 4, 0);
     assert.deepEqual([blocked.nodeCount(), blocked.errorCount()], [1, 0]);
-    const issue = blocked.limit();
+    const issue = blocked.limit(new Catalog());
     assert.equal(issue.usage.dimension.name, "nodes");
     assert.equal(issue.charge.operation(), "function");
     const denied = refused(text, 5, 0);
     assert.deepEqual([denied.nodeCount(), denied.errorCount()], [5, 0]);
-    assert.equal(denied.limit().charge.operation(), "SYN01");
+    assert.equal(denied.limit(new Catalog()).charge.operation(), "SYN01");
     const { reports } = single(text, "SYN01", 32, 34, 5, 1);
     assert.equal(reports.nodeCount(), 5);
 });
@@ -147,7 +147,7 @@ test("a statement selection preserves the real condition, consequent extent and 
     assert.equal(syntax.subtreeEnd(branch), syntax.child(body, 1).position);
     sameSpan(syntax.span(branch), text.indexOf("if ("), text.lastIndexOf(" return;"));
     sameSpan(syntax.span(alternative), text.lastIndexOf("if ("), text.lastIndexOf(" return;"));
-    assert.equal(refused(text, syntax.count() - 1).limit().usage.dimension.name, "nodes");
+    assert.equal(refused(text, syntax.count() - 1).limit(new Catalog()).usage.dimension.name, "nodes");
     assert.equal(parsed(text, syntax.count()).syntax.count(), syntax.count());
 });
 

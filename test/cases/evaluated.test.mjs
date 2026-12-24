@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import ts from "typescript";
-import { current } from "./current.mjs";
+import { inBytes } from "./bytes.mjs";
+import { compiler, current } from "./current.mjs";
 import { projectOf, readCases } from "./read.mjs";
 import { bitsOf, halves, numberOf, shortestText } from "./shortest.mjs";
 
@@ -184,13 +185,13 @@ const left = [
 ];
 
 // The findings of a program with the case and a constant for each of its calls.
-function evaluated(content) {
+function evaluated(content, by = current) {
     const project = projectOf(content), [instance, module] = project.roots[0];
     const root = project.modules.find(row => row.instance === instance && row.module === module);
     const texts = project.modules.filter(row => row.text !== null).map(row => row.text);
     const checks = content.calls.map((row, index) => check(declared(texts, row.call), row, index));
     const bytes = Buffer.from(root.text + "\n" + checks.join(""));
-    const outcome = current.check({ ...project, modules: project.modules.map(row => row === root ? { ...row, bytes } : row) });
+    const outcome = by.check({ ...project, modules: project.modules.map(row => row === root ? { ...row, bytes } : row) });
     if (outcome.accepted === undefined && outcome.refused === undefined) throw new Error(JSON.stringify(outcome));
     return (outcome.refused ?? []).map(({ code, start, end }) => ({ code, at: bytes.toString().slice(start, end) }));
 }
@@ -225,6 +226,19 @@ test("every call of a case has the same result in the compiler, or a reason why 
     assert.deepEqual(wrong, []);
     assert.deepEqual([...reasons].filter(name => !used.has(name)), [], "entries without a call that is left out");
     assert.ok(count > 1400, count + " calls");
+});
+
+test("a call with a text beyond ASCII has the same result in a compiler with texts in UTF-8", async () => {
+    const other = compiler(await inBytes(), null), wrong = [];
+    let count = 0;
+    for (const { name, content } of await readCases()) {
+        if (content.calls === undefined || !/[^\0-\x7f]/.test(JSON.stringify([content.source ?? content.modules, content.calls]))) continue;
+        count += content.calls.length;
+        const [expected, found] = [current, other].map(by => JSON.stringify(evaluated(content, by)));
+        if (found !== expected) wrong.push(`${name} ${found} and not ${expected}`);
+    }
+    assert.deepEqual(wrong, []);
+    assert.ok(count > 100, count + " calls");
 });
 
 // Numbers that repeat from run to run.

@@ -1,5 +1,6 @@
 import type { int32, uint32 } from "../platform/core.js";
 import { scalarAt } from "../platform/strings.js";
+import { unitWidth } from "../platform/text.js";
 
 // How many units `right` and `left` from this place on have in common, in whole characters.
 export function commonUnits(left: string, start: uint32, right: string): uint32 {
@@ -8,13 +9,12 @@ export function commonUnits(left: string, start: uint32, right: string): uint32 
         const first = scalarAt(left, start + count);
         const second = scalarAt(right, count);
         if (first === null || second === null || first !== second) return count;
-        const width: uint32 = first < 0x10000 ? 1 : 2;
-        count += width;
+        count += unitWidth(first);
     }
 }
 
-// The order of two texts that are equal up to this place, by the numbers of the characters. The order of the units of a text
-// differs from it above U+FFFF.
+// The order of two texts that are equal up to this place, by the numbers of the characters. The order of the units of
+// UTF-16 differs from it above U+FFFF.
 export function orderAt(left: string, right: string, place: uint32): int32 {
     const first = scalarAt(left, place);
     const second = scalarAt(right, place);

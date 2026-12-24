@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { resolved } from "../fixtures/declarations.ts";
 import {
+    Catalog,
     type HeaderId, NumericBits, PrerequisiteAnswer, domainInt32, domainUInt32, kindBoolean, mutablePassing,
     numericTerm, typeName,
 } from "../owners/client.mjs";
@@ -150,7 +151,7 @@ test("failed admission while answering a request cannot produce an empty success
     const state = headers.complete(bindings, key, reply, reports);
     assert.equal(state.failure()?.position, pending.site().position);
     assert.throws(() => headers.publish(reports), /Incomplete/);
-    assert.equal(reports.limit().usage.dimension.name, "diagnostics");
+    assert.equal(reports.limit(new Catalog()).usage.dimension.name, "diagnostics");
 });
 
 test("a published implementation and its required signature stay specific to the claiming class", () => {

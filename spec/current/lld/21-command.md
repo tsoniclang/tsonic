@@ -127,7 +127,7 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `output/write` | writing the output, replacing the older one, and what remains after an error | what is in it |
 | `output/create` | the files of `new` | the files of the platform, which the target gives |
 
-**Imports.** `command` imports its own files with `./` and `../`, the frontend with `@folder/name` as the backends do, and `node:fs`, `node:path` and `node:process`. From the frontend these are `@index`, the rows in `@public/…`, the types `@program/program` and `@project/project`, and `@platform/list`, `@platform/input` and `@platform/vocabulary` for its lists, bytes and names. Nothing in `src` imports `command`. `settings` imports only `output/finding` from outside of its folder.
+**Imports.** `command` imports its own files with `./` and `../`, the frontend with `@folder/name` as the backends do, and `node:fs`, `node:path` and `node:process`. From the frontend these are `@index`, the rows in `@public/…`, the types `@program/program` and `@project/project`, and `@platform/list`, `@platform/input`, `@platform/vocabulary` and `width16` of `@platform/text` for its lists, bytes, names and offsets. Nothing in `src` imports `command`. `settings` imports only `output/finding` from outside of its folder.
 
 ## 4. The reader for settings
 

@@ -46,7 +46,8 @@ import type { Externals } from "./externals.js";
 import { fits, lastingKind, placingOf } from "./placement.js";
 import { Module, Site } from "./boundary.js";
 
-// A place in a text becomes that of the `code` that made it.
+// A place in a text becomes that of the `code` that made it. The offsets are those outside of the compiler, so what a target
+// writes does not depend on the platform.
 export function sites(syntax: Syntax, texts: NodeList, modules: mut<Table<ModuleKey, Module>>, reports: mut<Reports>): Table<Node, Site> | null {
     if (!syntax.admitPass(chargePublication, reports)) return null;
     let rows = new Table<Node, Site>();
@@ -59,10 +60,11 @@ export function sites(syntax: Syntax, texts: NodeList, modules: mut<Table<Module
         const module = new Id<ModuleKey>(i);
         // Nothing asks for a place in the files between.
         for (let n = rows.count(); n < file.start; n += 1) rows.append(new Site(module, 0, 0));
+        const units = file.parsed.units();
         const end = file.end();
         for (let n = file.start; n < end; n += 1) {
             const span = syntax.span(new Id<Node>(n));
-            rows.append(new Site(module, span.start(), span.end()));
+            rows.append(new Site(module, units.outside(span.start()), units.outside(span.end())));
         }
     }
     for (let i: uint32 = 0; i < texts.count(); i += 1) {
@@ -74,11 +76,17 @@ export function sites(syntax: Syntax, texts: NodeList, modules: mut<Table<Module
     return move(rows);
 }
 
+function outsideLines(syntax: Syntax, position: uint32): Lines {
+    const file = syntax.file(position);
+    const units = file.parsed.units();
+    return file.parsed.outsideLines(units);
+}
+
 export function lines(syntax: Syntax): List<Lines> {
     let result = createList<Lines>();
-    for (let position: uint32 = 0; position < syntax.modules; position += 1) appendRow(result, syntax.file(position).parsed.copiedLines());
+    for (let position: uint32 = 0; position < syntax.modules; position += 1) appendRow(result, outsideLines(syntax, position));
     const language = syntax.language();
-    if (language !== null) appendRow(result, syntax.file(language).parsed.copiedLines());
+    if (language !== null) appendRow(result, outsideLines(syntax, language));
     return move(result);
 }
 

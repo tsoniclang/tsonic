@@ -1,4 +1,4 @@
-import { Counter, Reports, budgetWork, parseModule } from "../owners/client.mjs";
+import { Catalog, Counter, Reports, budgetWork, parseModule } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { limitsOf } from "../fixtures/project.ts";
@@ -82,18 +82,18 @@ test("each bracket admission precedes its operand; only nested brackets spend si
         const success = parse(text, nodes, levels);
         assert.equal(success.stopped(), false);
         assert.equal(success.nodeCount(), nodes);
-        assert.equal(parse(text, nodes - 1, levels).limit().usage.dimension.name, "nodes");
-        assert.equal(parse(text, nodes, levels - 1).limit().usage.dimension.name, "depth");
+        assert.equal(parse(text, nodes - 1, levels).limit(new Catalog()).usage.dimension.name, "nodes");
+        assert.equal(parse(text, nodes, levels - 1).limit(new Catalog()).usage.dimension.name, "depth");
     }
     const nodes = 7 + 2 * depth;
     const oversized = "base[".repeat(10_000) + "slot" + "]".repeat(10_000) + ";";
-    const refusal = parse(oversized, 20_007, 10_000).limit();
+    const refusal = parse(oversized, 20_007, 10_000).limit(new Catalog());
     assert.deepEqual([refusal.usage.dimension.name, refusal.usage.used, refusal.usage.ceiling], ["depth", depth, depth]);
     for (const dimension of ["depth", "nodes"]) {
-        const cut = parse("base[/*", dimension === "nodes" ? 3 : nodes, dimension === "depth" ? 0 : 1).limit();
+        const cut = parse("base[/*", dimension === "nodes" ? 3 : nodes, dimension === "depth" ? 0 : 1).limit(new Catalog());
         assert.equal(cut.usage.dimension.name, dimension);
         assert.equal(cut.charge.operation(), "expression");
-        assert.equal(cut.charge.span(0)?.start(), "function test():void{base".length);
+        assert.equal(cut.charge.extent(0)?.start, "function test():void{base".length);
     }
-    assert.equal(parse("base[/*", 4, 1).limit().charge.operation(), "SYN01");
+    assert.equal(parse("base[/*", 4, 1).limit(new Catalog()).charge.operation(), "SYN01");
 });
