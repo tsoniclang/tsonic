@@ -43,7 +43,7 @@ A set has `count`, `has`, `clear` and `reserve` too. `s.add(k)` gives `true` if 
 
 `get`, `replace` and `remove` are not there for values that can be `null`, because the result would not say whether there was an entry.
 
-`m.set(k, (m.get(k) ?? 0) + 1)` is refused, because the input reads the map that the call changes. [Read the old value first](ownership.md#inside-one-statement).
+`m.set(k, (m.get(k) ?? 0) + 1)` counts. [Inside one statement](ownership.md#inside-one-statement) says when an input can read the map that the call changes.
 
 ## Values that are not copied
 

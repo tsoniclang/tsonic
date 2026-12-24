@@ -129,6 +129,48 @@
           "calls": [{ "call": "run", "gives": 19 }]
         }
       ]
+    },
+    {
+      "rule": "The other input can depend on a loan with a name that was there before.",
+      "cases": [
+        {
+          "name": "a-name-with-a-loan",
+          "source": [
+            "class P { a: int32; constructor() { this.a = 1; } }",
+            "class View { n: borrow<int32>; constructor(n: int32) { this.n = n; } }",
+            "function both(p: mut<P>, v: View): void { p.a = v.n; }",
+            "export function run(p: mut<P>): void { const v = new View(p.a); both(p, v); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "v", "start": 250, "end": 251, "related": [{ "at": "const v = new View(p.a);", "start": 217, "end": 241 }] }
+          ]
+        },
+        {
+          "name": "a-second-name-for-it",
+          "source": [
+            "class P { a: int32; constructor() { this.a = 1; } }",
+            "class View { n: borrow<int32>; constructor(n: int32) { this.n = n; } }",
+            "function both(p: mut<P>, v: View): void { p.a = v.n; }",
+            "export function run(p: mut<P>): void { const v = new View(p.a); const w: borrow<View> = v; both(p, w); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "w", "start": 277, "end": 278, "related": [{ "at": "const v = new View(p.a);", "start": 217, "end": 241 }] }
+          ]
+        },
+        {
+          "name": "a-name-with-a-loan-of-something-else",
+          "source": [
+            "class P { a: int32; constructor() { this.a = 1; } }",
+            "class View { n: borrow<int32>; constructor(n: int32) { this.n = n; } }",
+            "function both(p: mut<P>, v: View): void { p.a = v.n; }",
+            "export function run(p: mut<P>, q: P): void { const v = new View(q.a); const w: borrow<View> = v; both(p, w); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        }
+      ]
     }
   ]
 }
