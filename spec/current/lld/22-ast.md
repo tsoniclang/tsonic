@@ -123,8 +123,7 @@ The list is closed, and holds for everything that a reference can lead to. `ast<
 - Private fields are not followed, with one exception: a loan is found in them too, at any depth. The finding names the public path up to the class and says that a loan is inside of it.
 - An argument that no public field uses is not followed: `Box<Task<int32>>` with only `n: int32` is shown.
 - A class cannot contain itself as a value, also with `| null` (SIG06). A type that contains itself does so by a list or a map, as in `class Menu { title: string; children: Menu[]; … }`, and is shown. A class with `@reference` that is linked to its own kind is not shown, like every other one with `@reference`.
-- `class Grow<T> { next: Grow<T[]>[]; … }` has no end. AST06 says so at the class, with the first types of the row that grows.
-- The search through the types is paid before a node is made: each closed type once, with the number of its fields, members or arguments, and each comparison of the order. If it does not find an end within the limit, that is AST06 if a class is met again with a larger argument, and otherwise the ordinary limit.
+- The search through the types is paid before a node is made: each closed type once, with the number of its fields, members or arguments, and each comparison of the order. If the account ends, that is AST06 at the class where it ended: "the limit for types was reached while following …", with the first types of the way. The finding does not say that there is no end. `class Grow<T> { next: Grow<T[]>[]; … }` has none. `class Stable<T> { children: Stable<int32[]>[]; … }` comes once with a larger argument and then with the same one, so it is shown.
 - If several types are not shown, the finding names the first one. The search goes through a type before the next one, in the order of section 5.
 
 ## 5. The order
@@ -135,16 +134,17 @@ An order that a library sees is the same for every target, every order of files 
 - **Fields of a record:** by their names, in the order of the numbers of the characters. That is their order in the layout ([part 20](20-records-and-patterns.md)).
 - **Members of a union:** `types/unions` puts them in the order of their numbers, which depends on what the compiler has met first. The AST never shows it. `signatures/described-order` compares two types so:
 
-1. The kind: basic, array, list, map, record, class, union, and then the kinds that are not shown, in a fixed order that this file lists.
-2. Basic types: `boolean`, `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `float32`, `float64`, `string`, `null`, `void`, `never`.
+1. The kind: basic, array, list, map, record, class, union.
+2. Basic types: `boolean`, `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `float32`, `float64`, `string`, `null`.
 3. Arrays by element, then length. Lists by element. Maps by key, then value.
 4. Records by the names of their fields one after the other, a shorter list first, then by the types of the fields.
-5. Classes by the name of the package, its version, the logical path of the module, the name of the class, and then the arguments from left to right. A static argument is compared by its value, `false` before `true`. The fields of a class are never opened, so the comparison ends also for a class that contains itself. Interfaces, and type constructors as arguments, are compared as classes.
+5. Classes by the name of the package, its version, the logical path of the module, the name of the class, and then the arguments from left to right. A static argument is compared by its value, `false` before `true`. The fields of a class are never opened, so the comparison ends also for a class that contains itself.
 6. Unions by their members in this order, one after the other, a shorter list first, and then the one without `null` before the one with it. `(int32 | null)[]` stands before `(int32 | string)[]`, because `int32` alone is the shorter list. `null` decides only between equal lists.
-7. The other kinds by their arguments. Function types by the number of inputs, then each input with the way it is passed, then the result, and then everything else that makes two function types different.
-8. If a program has two instances of one package with one version, the key of the instance decides ([part 13](13-modules.md)).
+7. If a program has two instances of one package with one version, the key of the instance decides ([part 13](13-modules.md)).
 
-All arguments of a class are compared, also one that no public field has: `Key<string>` stands before `Key<Task<int32>>`, although both show only `n: int32`. That is why the order has every kind of type. A library gets the order and no reference to such an argument.
+All arguments of a class are compared, also one that no public field has: `Key<int32>` stands before `Key<string>`, although both show only `n: int32`. A library gets the order and no reference to such an argument.
+
+The comparison knows no other kind of type. If nothing before it decides, and an argument, an element or a field of one of the two members has a kind that is not in the first row, the union is AST02. The finding names both members and the argument. Two examples are `Key<Task<int32>> | Key<string>` and `Key<Read> | Key<Take>`, where `Read` and `Take` are function types that pass their input in two ways. **Reason:** an order for every difference between two types would be a lot of code that no program here needs. A later version can order them, and no program changes by it.
 
 The logical path and the name are used, and not the position in the file, because the file of another target can have another order.
 
@@ -261,7 +261,7 @@ One call in the source is one place, and the place is a part of the identity of 
 | AST03 | the argument of an `ast` parameter is not one arrow with one expression | at the argument |
 | AST04 | an expression that an AST does not have, or a name from outside | at the expression |
 | AST05 | `ast<F>` in another position, a function with such a parameter as a value or for an interface, two functions that differ only in it | at the type or the name |
-| AST06 | a type that has no end, such as `Grow<int32>` | as for AST02 |
+| AST06 | the limit for types was reached while following the public fields, members and elements of a type | at the class where it was reached, related to the first types of the way and to the call that asks for the type |
 
 ## 13. Tests
 
@@ -287,8 +287,8 @@ These cases belong to single rules:
 | --- | --- | --- |
 | an `ast<F>` parameter and the function that runs | `where` with inputs before and after the arrow, whose order is seen in marks, in a function that runs; its parameter read outside of `comptime`; a helper with a `FunctionAst` called there | places.json |
 | an arrow in a place of the compiler | an object that is changed and gets a reference, a local callback that calls `ast<User>()`, a helper that takes a callback, and a callback as the result of `comptime`, alone and in a record | places.json |
-| the order | `(int32 \| null)[] \| (int32 \| string)[]`, `Key<Task<int32>> \| Key<string>`, records whose names begin alike, two classes of one name in two modules | types.json, described-order.test.mjs |
+| the order | `(int32 \| null)[] \| (int32 \| string)[]`, `Key<int32> \| Key<string>`, records whose names begin alike, two classes of one name in two modules. Refused: `Key<Task<int32>> \| Key<string>`, and `Key` of two function types that pass their input in two ways | types.json, described-order.test.mjs |
 | owners | two trees of one type of which one ends first, and a field in `fields` and in `missing` | types.json |
 | later forms | a class and an operation that the libraries do not know. A test of the frontend gives them to all three, and each has to throw | `test/evaluate/described.test.mjs` |
 | names and numbers | an own function `int64`, `-0.0`, a written number in a place of each number type | arrows.json |
-| the account and the first finding | a type that grows, many fields and deep types against the account, long texts, two fields that are not shown, with the files in both orders | types.json |
+| the account and the first finding | `Grow`, `Stable` with and without enough in the account, many fields and deep types, long texts, two fields that are not shown, with the files in both orders | types.json |
