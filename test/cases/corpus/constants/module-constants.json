@@ -369,7 +369,7 @@
           "name": "faults-required-only-on-executed-1",
           "source": "const first=second;const second=third;const third=7/0;const other=checked(2147483647+1);const unknownName=missing;const bad=int32(1.0/0.0);const more=third;export function main(): void {}",
           "refused": [
-            { "code": "CONST04", "at": "first", "start": 6, "end": 11, "actual": "ZeroDivisor", "related": [{ "at": "second", "start": 12, "end": 18 }, { "at": "third", "start": 32, "end": 37 }, { "at": "7/0", "start": 50, "end": 53 }] },
+            { "code": "CONST04", "at": "third", "start": 44, "end": 49, "actual": "ZeroDivisor", "related": [{ "at": "7/0", "start": 50, "end": 53 }] },
             { "code": "CONST04", "at": "other", "start": 60, "end": 65, "actual": "Overflow", "related": [{ "at": "2147483647+1", "start": 74, "end": 86 }] },
             { "code": "BIND04", "at": "missing", "start": 106, "end": 113 },
             { "code": "CONST04", "at": "bad", "start": 120, "end": 123, "actual": "ConversionRange", "related": [{ "at": "int32(1.0/0.0)", "start": 124, "end": 138 }] }

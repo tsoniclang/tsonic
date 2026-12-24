@@ -446,13 +446,18 @@ export const intended = new Map([
         "two-failed-locals", "no-constant-beside-a-failed-local", "no-constant-in-another-function", "a-right-local-after-a-refused-function",
         "a-right-local-before-a-refused-function", "two-refused-functions", "a-refused-function-that-two-others-call",
         "one-application-in-two-functions", "one-application-with-an-operand-in-two-functions"].map(name => ["constants/failed-questions:" + name, unasked]),
-    ...["function-for-two", "function-for-three", "function-in-a-test-first", "two-functions", "an-operand-of-one-application-for-two"]
+    ...["function-for-two", "function-for-three", "function-in-a-test-first", "two-functions", "an-operand-of-one-application-for-two",
+        "an-error-for-two", "a-constant-for-one", "a-constant-for-two", "a-constant-that-a-function-reads", "an-operand-for-one", "an-operand-for-two",
+        "an-operand-for-a-test-and-a-local", "two-constants", "the-same-operand-of-two-applications"]
         .map(name => ["constants/repeated-causes:" + name, unasked]),
     ...["cleanup-that-divides-for-two", "cleanup-that-divides-for-three", "cleanup-that-divides-in-a-test-first", "cleanup-that-throws-for-two",
         "cleanup-that-throws-for-three", "cleanup-that-throws-in-a-test-first", "two-cleanup-methods"]
         .map(name => ["constants/repeated-causes:" + name, cleanup.replace("the constant", "the request and the local that needs it")]),
-    ["constants/repeated-causes:an-error-for-two",
-        "0.2.0 names the request, and also refuses the local. The value of the local is asked for before the body, so the local is named (part 7, \"Values before bodies\")."],
+    ["constants/repeated-causes:two-operands-of-one-function",
+        "0.2.0 names only the first request that failed in the function, and refuses both locals. Each request has its own finding (part 7, \"Independent failures\")."],
+    ...["module-constants:faults-required-only-on-executed-1", "order:test-without-value-1", "repeated-causes:a-constant-behind-a-constant"]
+        .map(name => ["constants/" + name,
+            "0.2.0 names the constant that reads the failed one. The finding is at the one that failed (part 7, \"Independent failures\")."]),
     ["constants/failed-questions:one-application-in-a-test-and-in-another-function",
         "0.2.0 also refuses the local whose request failed, and relates the application in the test. The first request outside of a trial is related."],
     ["constants/text-costs:walk-with-next", texts],

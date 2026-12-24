@@ -138,6 +138,180 @@
       ]
     },
     {
+      "rule": "A constant or a request in a function that failed has one finding, at itself, whatever reads it.",
+      "cases": [
+        {
+          "name": "a-constant-for-one",
+          "source": [
+            "function zero(): uint32 { return 0; }",
+            "const k = 1 / zero();",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function run(): uint32 { const m = comptime(k); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "k", "start": 44, "end": 45, "related": [{ "at": "1 / zero()", "start": 48, "end": 58 }] }
+          ]
+        },
+        {
+          "name": "a-constant-for-two",
+          "source": [
+            "function zero(): uint32 { return 0; }",
+            "const k = 1 / zero();",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function run(): uint32 { const m = comptime(k); return q<m>(); }",
+            "export function next(): uint32 { const m = comptime(k); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "k", "start": 44, "end": 45, "related": [{ "at": "1 / zero()", "start": 48, "end": 58 }] }
+          ]
+        },
+        {
+          "name": "a-constant-for-a-function-without-a-written-result",
+          "source": [
+            "function zero(): uint32 { return 0; }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "const k = 1 / zero();",
+            "function local() { const m = comptime(k); return q<m>(); }",
+            "export function run(): uint32 { return local(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "k", "start": 107, "end": 108, "related": [{ "at": "1 / zero()", "start": 111, "end": 121 }] }
+          ]
+        },
+        {
+          "name": "a-constant-that-a-function-reads",
+          "source": [
+            "function zero(): uint32 { return 0; }",
+            "const k = 1 / zero();",
+            "function t(): uint32 { return k; }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function run(): uint32 { const m = comptime(t()); return q<m>(); }",
+            "export function next(): uint32 { const m = comptime(t()); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "k", "start": 44, "end": 45, "related": [{ "at": "1 / zero()", "start": 48, "end": 58 }] }
+          ]
+        },
+        {
+          "name": "a-constant-behind-a-constant",
+          "source": [
+            "function zero(): uint32 { return 0; }",
+            "const c = k + 2;",
+            "const b = k + 1;",
+            "const k = 1 / zero();",
+            "export function run(): uint32 { return b + c; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "k", "start": 78, "end": 79, "related": [{ "at": "1 / zero()", "start": 82, "end": 92 }] }
+          ]
+        },
+        {
+          "name": "an-operand-for-one",
+          "source": [
+            "function zero(): uint32 { return 0; }",
+            "function t(): uint32 { return comptime(1 / zero()); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function run(): uint32 { const m = comptime(t()); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "comptime(1 / zero())", "start": 68, "end": 88, "related": [{ "at": "1 / zero()", "start": 77, "end": 87 }] }
+          ]
+        },
+        {
+          "name": "an-operand-for-two",
+          "source": [
+            "function zero(): uint32 { return 0; }",
+            "function t(): uint32 { return comptime(1 / zero()); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function run(): uint32 { const m = comptime(t()); return q<m>(); }",
+            "export function next(): uint32 { const m = comptime(t()); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "comptime(1 / zero())", "start": 68, "end": 88, "related": [{ "at": "1 / zero()", "start": 77, "end": 87 }] }
+          ]
+        },
+        {
+          "name": "an-operand-for-two-plain-requests",
+          "source": [
+            "function zero(): uint32 { return 0; }",
+            "export function run(): uint32 { return comptime(t()); }",
+            "export function next(): uint32 { return comptime(t()); }",
+            "function t(): uint32 { return comptime(1 / zero()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "comptime(1 / zero())", "start": 181, "end": 201, "related": [{ "at": "1 / zero()", "start": 190, "end": 200 }] }
+          ]
+        },
+        {
+          "name": "an-operand-for-a-test-and-a-local",
+          "source": [
+            "function zero(): uint32 { return 0; }",
+            "function t(): uint32 { return comptime(1 / zero()); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function first(): uint32 { return comptime(t()) === 3 ? 1 : 2; }",
+            "export function next(): uint32 { const m = comptime(t()); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "comptime(1 / zero())", "start": 68, "end": 88, "related": [{ "at": "1 / zero()", "start": 77, "end": 87 }] }
+          ]
+        },
+        {
+          "name": "two-constants",
+          "source": [
+            "function zero(): uint32 { return 0; }",
+            "const k = 1 / zero();",
+            "const l = 2 / zero();",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function run(): uint32 { const m = comptime(k); return q<m>(); }",
+            "export function next(): uint32 { const m = comptime(l); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "k", "start": 44, "end": 45, "related": [{ "at": "1 / zero()", "start": 48, "end": 58 }] },
+            { "code": "CONST04", "at": "l", "start": 66, "end": 67, "related": [{ "at": "2 / zero()", "start": 70, "end": 80 }] }
+          ]
+        },
+        {
+          "name": "two-operands-of-one-function",
+          "source": [
+            "function zero(): uint32 { return 0; }",
+            "function t(b: boolean): uint32 { return b ? comptime(1 / zero()) : comptime(2 / zero()); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function run(): uint32 { const m = comptime(t(true)); return q<m>(); }",
+            "export function next(): uint32 { const m = comptime(t(false)); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "comptime(1 / zero())", "start": 82, "end": 102, "related": [{ "at": "1 / zero()", "start": 91, "end": 101 }] },
+            { "code": "CONST04", "at": "comptime(2 / zero())", "start": 105, "end": 125, "related": [{ "at": "2 / zero()", "start": 114, "end": 124 }] }
+          ]
+        },
+        {
+          "name": "the-same-operand-of-two-applications",
+          "source": [
+            "function u<N extends comptime<uint32>>(d: uint32): uint32 { return comptime((N + 1) / (N - N)); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function run(): uint32 { const m = comptime(u<3>(1)); return q<m>(); }",
+            "export function next(): uint32 { const m = comptime(u<4>(1)); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "comptime((N + 1) / (N - N))", "start": 67, "end": 94, "related": [{ "at": "(N + 1) / (N - N)", "start": 76, "end": 93 }, { "at": "u<3>(1)", "start": 212, "end": 219 }] },
+            { "code": "CONST04", "at": "comptime((N + 1) / (N - N))", "start": 67, "end": 94, "related": [{ "at": "(N + 1) / (N - N)", "start": 76, "end": 93 }, { "at": "u<4>(1)", "start": 291, "end": 298 }] }
+          ]
+        }
+      ]
+    },
+    {
       "rule": "Different causes have a finding each, and a failure without a cause in a declaration belongs to its request.",
       "cases": [
         {
@@ -183,8 +357,8 @@
           ],
           "library": true,
           "refused": [
-            { "code": "CONST04", "at": "const m = comptime(t());", "start": 143, "end": 167, "related": [{ "at": "t()", "start": 162, "end": 165 }, { "at": "throw new Error(\"no\");", "start": 23, "end": 45 }] },
-            { "code": "CONST04", "at": "const m = comptime(t());", "start": 218, "end": 242, "related": [{ "at": "t()", "start": 237, "end": 240 }, { "at": "throw new Error(\"no\");", "start": 23, "end": 45 }] }
+            { "code": "CONST04", "at": "comptime(t())", "start": 153, "end": 166, "related": [{ "at": "t()", "start": 162, "end": 165 }, { "at": "throw new Error(\"no\");", "start": 23, "end": 45 }] },
+            { "code": "CONST04", "at": "comptime(t())", "start": 228, "end": 241, "related": [{ "at": "t()", "start": 237, "end": 240 }, { "at": "throw new Error(\"no\");", "start": 23, "end": 45 }] }
           ]
         },
         {

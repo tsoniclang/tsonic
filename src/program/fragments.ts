@@ -60,7 +60,7 @@ export class Early {
         for (let i: uint32 = 0; i < this.reached.constants.count(); i += 1) {
             const id = this.reached.constants.at(i);
             const number = headers.module(id);
-            if (number !== null && execution.refused(number)) this.failed.append(id);
+            if (number !== null && execution.refused(headers, number)) this.failed.append(id);
         }
         return term;
     }

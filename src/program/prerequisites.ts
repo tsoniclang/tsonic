@@ -413,6 +413,7 @@ export class Order {
         const term = early.value(headers, this.bodies, this.inputs, this.evaluations, reports);
         if (quiet !== null) reports.discardTrial(quiet);
         if (reports.stopped() || (step.needed && !early.sound)) return false;
+        if (step.needed) for (let i: uint32 = 0; i < early.failed.count(); i += 1) this.inputs.fail(early.failed.at(i));
         this.answered.insert(node.position, 0, 0);
         const missing = early.missing;
         if (term === null && step.needed) {

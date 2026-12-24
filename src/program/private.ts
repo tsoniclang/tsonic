@@ -99,6 +99,8 @@ export class PrivateGroup {
     has(id: DeclarationId): boolean { return this.inputs.has(id); }
     // The request whose code gives the value of this one.
     whole(position: uint32): uint32 { return position < this.count() ? this.inputs.whole(position) : position; }
+    // Whether this is a `comptime` that has one value, whoever asks: in an initializer or in a function that is not generic.
+    single(position: uint32): boolean { return position >= this.count() && position < this.operands.end() && !this.isText(position); }
     caller(site: NodeId): NodeId | null { return this.operands.caller(site); }
 
     application(position: uint32): Applied | null {

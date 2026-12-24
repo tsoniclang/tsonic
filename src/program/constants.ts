@@ -111,7 +111,11 @@ export class Execution {
         return true;
     }
 
-    refused(position: uint32): boolean { return this.failed.lookup(this.requests.whole(position), 0) !== null; }
+    // Also what failed for another group. That one has the finding.
+    refused(headers: Headers, position: uint32): boolean {
+        if (this.failed.lookup(this.requests.whole(position), 0) !== null) return true;
+        return this.requests.single(position) && headers.unanswered(this.requests.site(this.bindings, position));
+    }
 
     private name(position: uint32): Span {
         const syntax = this.bindings.syntax();
@@ -140,7 +144,7 @@ export class Execution {
     }
 
     private start(this: mut<Execution>, headers: Headers, position: uint32, site: NodeId, reports: mut<Reports>): boolean {
-        if (this.refused(position)) return false;
+        if (this.refused(headers, position)) return false;
         if (this.supply(headers, position)) return true;
         const whole = this.requests.whole(position);
         if (whole !== position) return this.start(headers, whole, site, reports);
@@ -242,15 +246,6 @@ export class Execution {
         return false;
     }
 
-    // A module that supplies a required generic operand is responsible for its own faults.
-    private boundary(position: uint32): uint32 {
-        if (this.requests.application(position) !== null) return rowCount(this.work);
-        for (let i = rowCount(this.work); i > 0; i -= 1) {
-            if (this.requests.application(rowAt(this.work, i - 1).position) !== null) return i;
-        }
-        return 0;
-    }
-
     private stopped(this: mut<Execution>, headers: mut<Headers>, evaluations: Evaluations, done: Running,
         result: Prohibited | Escaped | Refused, reports: mut<Reports>): boolean {
         const position = done.position;
@@ -258,27 +253,18 @@ export class Execution {
         if (is<Escaped>(result) && !this.again(headers, done, result, reports)) return false;
         const application = this.requests.application(position);
         const before = reports.findingCount();
-        const first = this.boundary(position);
-        if (is<Escaped>(result) && first < rowCount(this.work)) {
-            const primary = this.name(rowAt(this.work, first).position);
-            let trail = new Trail();
-            const here = done.machine.trail(result.trail);
-            for (let i: uint32 = 0; i < here.count(); i += 1) trail.add(here.at(i));
-            if (!this.trace(headers, first, position, trail, reports)) return false;
-            reports.report(failure(this.bindings.syntax(), primary, trail, result));
-        } else {
-            const syntax = this.bindings.syntax();
-            const owner = this.requests.at(position);
-            const demanded = rowCount(this.work) !== 0 && headers.module(owner) !== null;
-            const site = demanded ? syntax.span(this.bindings.nameNode(owner)) : this.name(position);
-            const blocked = is<Prohibited>(result) ? argumentFailure(this.requests, syntax, site, done.machine, result) : null;
-            if (blocked === null) evaluations.failed(syntax, site, done.machine, result, reports);
-            else reports.report(move(blocked));
-        }
+        const syntax = this.bindings.syntax();
+        const owner = this.requests.at(position);
+        const demanded = rowCount(this.work) !== 0 && headers.module(owner) !== null;
+        const site = demanded ? syntax.span(this.bindings.nameNode(owner)) : this.name(position);
+        const blocked = is<Prohibited>(result) ? argumentFailure(this.requests, syntax, site, done.machine, result) : null;
+        if (blocked === null) evaluations.failed(syntax, site, done.machine, result, reports);
+        else reports.report(move(blocked));
         if (application !== null) {
             application.attach(before, reports);
             this.bodies.blame(application.key, before, reports);
         }
+        if (this.requests.single(position) && !reports.trying()) headers.refuseAnswer(this.requests.site(this.bindings, position));
         return false;
     }
 
@@ -385,7 +371,7 @@ export class Execution {
     // Runs one request, and everything that it reads.
     private request(this: mut<Execution>, headers: mut<Headers>, evaluations: mut<Evaluations>, position: uint32,
         reports: mut<Reports>): boolean {
-        if (this.results.ready.lookup(position, 0) !== null || this.refused(position)) return true;
+        if (this.results.ready.lookup(position, 0) !== null || this.refused(headers, position)) return true;
         const name = this.requests.site(this.bindings, position);
         if (!this.start(headers, position, name, reports)) return false;
         while (rowCount(this.work) !== 0) {
@@ -417,7 +403,7 @@ export class Execution {
     // The scalar of one request. Null if it has none, was refused, or reached a constant that is missing here.
     ask(this: mut<Execution>, headers: mut<Headers>, evaluations: mut<Evaluations>, position: uint32,
         reports: mut<Reports>): TypeId | null {
-        if (!this.request(headers, evaluations, position, reports) || this.refused(position)) return null;
+        if (!this.request(headers, evaluations, position, reports) || this.refused(headers, position)) return null;
         const scalar = this.scalar(this.results.value(position));
         return scalar === null ? null : headers.editTypes().constant(scalar);
     }

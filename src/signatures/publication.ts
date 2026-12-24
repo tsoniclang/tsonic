@@ -281,7 +281,7 @@ export class Declarations {
         return position === null ? null : new Id<TypeRow>(position);
     }
 
-    // The question about the node has no answer, because the project was refused before.
+    // The request or question at the node has no value: it failed, or the project was refused before.
     refuseAnswer(this: mut<Declarations>, node: NodeId): void { this.answers.insert(node.position, 1, 0); }
     unanswered(node: NodeId): boolean { return this.answers.lookup(node.position, 1) !== null; }
 
