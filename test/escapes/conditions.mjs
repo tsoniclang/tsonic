@@ -98,7 +98,7 @@ const places = [
         make: lent(text => `function f(w: mut<U[1]>, ${inputs}): void { ${text} }`) },
     // The condition of a loop, and the way out of it.
     { id: "loop", x: "w", call: `f(make(log, w), ${given});`, make: (x, test, taken) => {
-        const around = asked => `function f(w0: owned<U>, ${inputs}): void { let w = move(w0); while (${taken ? `!(${test})` : test}) { settle(move(w)); w = null; } ${asked} }`;
+        const around = asked => `function f(w0: owned<U>, ${inputs}): void { let w = move(w0); let round: int32 = 0; while (${taken ? `!(${test})` : test}) { settle(move(w)); w = null; round += 1; if (round > 2) return; } ${asked} }`;
         return { typed: around("view(w); settle(move(w));"), duty: around("") };
     } },
 ];
