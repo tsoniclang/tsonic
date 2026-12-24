@@ -33,10 +33,12 @@ The function made from it is an ordinary function, and calls two other instances
 | syntax/computed | one arrow from a text, with the names of its type parameters, up to the end of the text | know the types of `F` |
 | names/computed | the names in such a text, and the names that it may not use | look into the function around |
 | signatures/computed | the header of a made function from the closed `F`, and the comparison with what the text writes | check the body |
-| typing/computed (not written yet) | the expression `code<F>(…)` in a definition | compute the text |
-| program/rounds (not written yet) | which applications are waiting, the rounds, their order and their end | decide a type or an effect |
-| program/made (not written yet) | from an application to its made function, for the search and for the program | make one |
-| evaluate/computed (not written yet) | the text and the list of types out of the memory of a finished computation | make a constant of the program |
+| typing/computed | the expression `code<F>(…)` in a definition | compute the text |
+| program/rounds | which applications are waiting, the rounds, their order and their end | decide a type or an effect |
+| program/made | from an application to its made function, for the search and for the program | make one |
+| program/waiting | the applications that the search meets and that have no made function yet | compute one |
+| program/search | the closed instances that a set of definitions needs, for a private group and for the rounds | keep one of them |
+| evaluate/computed | the text and the list of types out of the memory of a finished computation | make a constant of the program |
 | diagnostics/made (not written yet) | from a place in a text to the `code` that asked for it | choose the words of a finding |
 
 Section 12 lists the files that change.
@@ -55,7 +57,7 @@ Section 12 lists the files that change.
     text    := [ "<" name { "," name } ">" ] arrow end
     arrow   := the arrow of the language, with an expression or a block. Behind names its inputs stand in parentheses.
 
-- The names in `<…>` stand for the types of the list, in its order. There are as many as types, and no `<…>` if the list is empty. They are names of closed types, and the made function is not generic. So `new A(…)`, `is<A>(x)` and `new T(…)` can stand in a text, with the rules that they have for the type itself. Type parameters at an arrow exist only in a text.
+- The names in `<…>` stand for the types of the list, in its order. There are as many as types, and no `<…>` if the list is empty. They are names of closed types, and the made function is not generic. So `new A(…)`, `is<A>(x)` and `new T(…)` can stand in a text, with the rules that they have for the type itself. The names give the class of `new` its type arguments, so none can stand behind them. Type parameters at an arrow exist only in a text.
 - `<A>(x) => x` and `x => x` are texts, and `<A>x => x` is CODE02 at `x`. **Reason:** every form of the language is valid TypeScript, and TypeScript reads `<A>x` as an assertion.
 - A bound, a default, an `async` arrow, an `await`, a `yield`, a second arrow at any depth, and anything behind the end is CODE02. Spaces and comments can stand behind the arrow.
 - The arrow has no captures. `this` of the function around, its parameters and its locals are not visible.
@@ -80,17 +82,17 @@ A private function or class of the home can be named, because the text belongs t
 
 ## 4. The function in a definition and in an instance
 
-`typing/computed` gives the expression `Made { operand, type }`. It lowers like the operand of an explicit evaluation ([part 7](07-evaluation.md)): a call without inputs with an `EvaluationTarget` that names the place. So a template has nothing new in core.
+In a definition `code<F>(…)` is the expression of an explicit evaluation ([part 7](07-evaluation.md)) with a mark: the operand has the type of the record, and the whole has the type `F`. It lowers in the same way, to a call without inputs with an `EvaluationTarget` that names the place and has the mark. So a template has nothing new in core.
 
 | Where | What stands there |
 | --- | --- |
 | a template | the open target |
 | an instance of the program | the constant function (`CallableConstant`) with the `InstanceId` of the made function |
-| a body that runs while compiling | the operation `Unmade { site }`. Only `evaluate` takes it, and it ends the computation with CODE03. |
+| a body that runs while compiling | the open target, because no answer is there. `evaluate` ends the computation at it with CODE03. |
 
-A backend sees the constant function, as for a function whose name is used as a value. It has no new operation to write, no text and no AST. The check of a finished program refuses an `Unmade`.
+A backend sees the constant function, as for a function whose name is used as a value. It has no new operation to write, no text and no AST. The check of a finished program refuses an open target, as before. So `demandGroup` in `program/demand` is a role of its own: the bodies of a private group may keep the place of a `code`, and those of the program may not.
 
-**The call.** `const write = code<F>(…); write(x)` calls a function value that is known. `ValueTarget.known` names the place in a template and the made function in an instance. So the instance takes the real effects of the made function, and a backend can write a direct call.
+**The call.** `const write = code<F>(…); write(x)` calls a function value that is known. `ValueTarget.known` names the place in a template and the made function in an instance. So the instance takes the real effects of the made function, and a backend can write a direct call. The function has captured nothing, so nothing is released with its value: `verify/suppliers` answers with the place, as with the constant of a function.
 
 **What the definition assumes, and what stays.** The template takes the call as one that can fail. A handler around it is kept, as for the call of a required method ([part 5](05-generics.md#what-an-instance-takes-from-its-template)). The instance decides with the closed effects. In the second solution for cleanup methods ([part 5](05-generics.md#what-a-definition-lets-out)) the call does not count, because the instance knows the function. If the made function of one instance lets an error out of such a method, the finding comes in that instance.
 
@@ -164,7 +166,7 @@ If step 1 finds nothing, the rounds are over. After a finding the round is compl
 There are two rules:
 
 1. `code` may not be written in an initializer of a module constant, in the operand of `comptime` or in that of another `code` (section 2). The definition says so.
-2. No computation while compiling may reach a `code` in a function that it calls: not the text of another application, not a module constant, not `comptime(…)`, not the size of an array or another static argument, and not the question of a header. The machine meets `Unmade` and ends with CODE03, related to the calls that led there. It does not matter whether the made function would be called. A branch that is not taken is no finding, as for `comptime`.
+2. No computation while compiling may reach a `code` in a function that it calls: not the text of another application, not a module constant, not `comptime(…)`, not the size of an array or another static argument, and not the question of a header. The machine meets the open target of the place and ends with CODE03, related to the calls that led there. It does not matter whether the made function would be called. A branch that is not taken is no finding, as for `comptime`.
 
 **Reason:** so a text depends only on its key, and the order of the applications cannot change it. A library that wants to share work between two texts writes a function that gives a text, and calls it in both.
 
@@ -217,6 +219,7 @@ The tables have each function in `names`, `signatures`, `typing` and `program` t
 
 | Function | What |
 | --- | --- |
+| `Rounds.add` | the text of one place |
 | `Surroundings.append`, `Bindings.append`, `Declarations.append`, `Resolver.late`, `allowed` | the nodes, the declaration and the names of one text |
 | `HeaderTasks.append`, `SignatureFormation.append`, `Order.further` | its header |
 
@@ -247,6 +250,7 @@ The tables have each function in `names`, `signatures`, `typing` and `program` t
 | `typeOrder`, `declareContents`, `declareLayouts`, `PathRequest.descend`, `SignatureFormation.declareAggregate`, `Storage.declare`, `Storage.components`, `Frame.take`, `collect`, `HeaderTasks.inferParts`, `checkConstructors`, `Contracts.record` | only classes, interfaces, their members and aliases |
 | `declareCapabilities`, `checkCapabilities`, `Witnesses.check`, `provide`, `requirements`, `headersOf`, `reliedMethods`, `Derivation.project` | only what belongs to a class or an interface, or implements one |
 | `checkOverloads` | a made function has no name, so it is in no family |
+| `declareNumbers` | only the bound of a written type parameter: the names of a text have no bounds, and the parameters around it are closed |
 | `checkValues`, `checkCallbacks` | only external declarations, and a text can name only those that are there |
 | `Components.constructor`, `constructors`, `compareForms`, `Forms.members`, `Counterparts.constructor`, `compareValues`, `exportedConstants`, `lines` | only files and modules, and a text is neither |
 | `Initializers.number`, `Order.types`, `Order.initializers`, `PrivateGroup.constructor`, `PrivateGroup.count` | only constants of a module |
@@ -267,6 +271,12 @@ A loop over all declarations is not the only way to miss a late function. An old
 | `bindProject`, `HeaderTasks.constructor`, `HeaderTasks.taskCount`, `HeaderTasks.argumentCount`, `HeaderTasks.applicationCount` |
 
 Tables with a row for each type are not in the list. Types are made at all times, also after all headers are there, so each of these tables has to grow already. The layout, the origins and the hook of a type are asked for when an instance needs it, for a text as for every other body.
+
+**Runs again in every round**, over everything:
+
+| Function | What |
+| --- | --- |
+| `waitingIn` | the places of `code` without a function |
 
 ## 11. Limits
 
@@ -307,31 +317,33 @@ The sizes are estimates. The trial has 274 new lines in 22 files, without the pa
 | 60 | names/ambient-names, names/results, names/locals | CODE06; the inputs and the body of a `ComputedFunction` |
 | 5 | names/language | both parts of the source of the language if a file mentions `code` |
 | 90 | names/heads, names/members, names/scopes, names/resolve-names, names/inputs | go on from the first new node |
+| 80 | names/namespaces | what stood in `names/resolve-names` about names behind a module |
 | 150 | signatures/computed | new |
 | 90 | signatures/headers, signatures/annotations, signatures/applications, signatures/origin-paths, signatures/requests, signatures/type-syntax | go on from the first new row |
 | 110 | typing/computed | new |
 | 85 | typing/callee, typing/expressions, typing/known, typing/check, typing/members | the expression, a known function, the body of a text, CODE06 for a member |
 | 30 | lowering/expressions, lowering/calls | `Made` as a required value, `known` |
-| 25 | core/build, core/call | `Unmade`, `ValueTarget.known` with a place |
+| 25 | core/call, instances/relocate, instances/substitute | the mark of an `EvaluationTarget`, `ValueTarget.known` with a place |
 | 60 | core/key, instances/keys, program/translation, program/entries | `quotes`; a function with an `ast` parameter is a template and no entry |
 | 110 | instances/relocate, instances/part, instances/substitute, instances/answers, program/applications, program/instantiate | the constant function, the rows of a quotation with closed types |
 | 60 | evaluate/computed | new |
-| 20 | evaluate/build, evaluate/outcome | `Unmade` |
-| 80 | program/made | new |
+| 20 | evaluate/call, evaluate/outcome | the open target of a place |
+| 80 | program/made, program/waiting | new |
 | 220 | program/rounds | new |
 | 210 | program/activations, program/bonds, program/private, program/requests, program/prerequisites, program/fragments, program/demand, program/answers, program/compile | start and go on with kept keys, several operands in one group, answers for `Made` |
 | 30 | program/sites, program/declarations | places in a text, the module and the name of a made function |
-| 30 | verify/effects, verify/ways, verify/threads, verify/outcome | the call of a known place |
+| 30 | verify/effects, verify/ways, verify/threads, verify/outcome, verify/suppliers | the call of a known place |
+| 10 | types/origins, signatures/requests | a trial that is given up forgets the paths of the types in it, with their annotations |
 | 70 | diagnostics/made | new |
 | 130 | diagnostics/codes, diagnostics/finding, diagnostics/diagnostics, diagnostics/reports, diagnostics/refusal | the codes, two places of a finding, a limit in a text, the piece of the text and the chain that are shown |
 
-About 2,000 lines. `program/prerequisites` has 560 lines and `names/resolve-names` 556, so what is new there is small, and the rest goes into the new files.
+About 2,000 lines. `program/prerequisites` and `verify/ownership` are near the limit of 600 lines for a file, so nothing is added there without a division by subject.
 
 **Steps.** Each can be built and tested by itself:
 
 1. Late nodes, names and headers, with the test of section 10. A test gives the text; there is no `code` yet.
 2. `ast` parameters and `quotes`. This needs none of the others.
-3. `code` in a definition, the operand, `Unmade`, one round.
+3. `code` in a definition, the operand, rounds that search again.
 4. Rounds with kept keys, limits, order.
 5. Findings.
 
@@ -429,7 +441,7 @@ The words and the drawing belong to the command; the diagnostic has the text, it
 | `test/cases/corpus/code/effects.json` | a handler around a made function that can fail and one that cannot; a `@drop` method whose text fails for one type and not for another; a text whose types add an instance with a release that fails, seen in every caller |
 | `test/program/rounds.test.mjs` | the files, the imports, the roots and the applications in several orders give the same texts, findings and output; each account of section 11 with the limit that is just enough, one less and one more, with a repeated request and with two applications that do not fit; many types at one place with the files in both orders name the same type at a limit; at one place a text with many bytes and one with many nodes, each too large for one of two accounts; the growing library ends at `depth`; the source of no body is checked twice |
 | `test/program/quotes.test.mjs` | two places with equal types, through a generic function between them, with two `ast` parameters, in the search, the group and the program in both orders; a function with an `ast` parameter and one of the compiler as exports of a library, and through a re-export |
-| `test/program/made.test.mjs` | the output has no AST, no text, no function that computes, no `Unmade` and no module more, and no made function that nothing runs; a project without `code` has no search |
+| `test/program/made.test.mjs` | the output has no AST, no text, no function that computes, no open target and no module more, and no made function that nothing runs; a project without `code` has no search |
 | `test/evaluate/instances.test.mjs` | the operations of section 4 |
 | `test/check/computed.test.mjs` | what a finding in a text shows: a long line, characters beyond ASCII and control characters before the place, a place at the first and the last character, a chain of five and of six, a record without a name, a private type of another package, a related place in the text |
 

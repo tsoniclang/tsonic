@@ -20,7 +20,6 @@ Three programs decide what is in it: JSON, XML, and conditions for SQL. What non
 | typing/compiling (not written yet) | which expressions and types stand only where the compiler runs code | ask what is reached |
 | typing/quotations (not written yet) | the arrow of an `ast` parameter, from the typed expression to rows | run or lower the arrow |
 | types/quotations | the rows of such an arrow, and the same rows with the types of an instance | hold an arrow that somebody can call |
-| core/build | `Quoted`, the operation that reads an `ast` parameter | reach a backend |
 
 ## 2. The classes
 

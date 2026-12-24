@@ -69,7 +69,7 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | choice | one of two values, for the result of `utf8` |
 | utf8 | decoding a source, or the reason why it cannot be decoded |
 
-`src/platform` has four files. `catalog` has the declarations of the modules above. `bits` is for the two halves of a 64-bit number, `text` for a source text, and `vocabulary` for the names of the texts in a result.
+`src/platform` has four files. `platform/catalog` has the declarations of the modules above. `platform/bits` owns `NumericBits`, the two `uint32` halves of a 64-bit number: `platform/ieee` gives the bits of a float in it, and a scalar keeps its value in it. `platform/text` is for a source text, and `platform/vocabulary` for the names of the texts in a result.
 
 The catalog keeps its key when discovery takes a unit. Two instances may use the same module name. A logical path resolves imports and the diagnostic path is displayed to the user. Neither substitutes for the key.
 
