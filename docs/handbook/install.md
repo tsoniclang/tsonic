@@ -1,6 +1,6 @@
 # Installing and running
 
-The compiler for JavaScript is an npm package. It needs Node 22.18, 24.24 or 26.13, or a later release of one of these versions.
+The compiler for JavaScript is an npm package. It needs Node 22 from 22.18 on, Node 24 from 24.24 on, or Node 26.13.1 or later.
 
 ```sh
 npm install --save-dev @tsonic/javascript
@@ -10,7 +10,8 @@ The command is `tsonic-js`. It works on the package in the current folder.
 
 | Command | Does |
 | --- | --- |
-| `tsonic-js new` | Makes a package, or adds the files for JavaScript to one. It never changes a file. |
+| `tsonic-js new` | Makes a program, or adds the files for JavaScript to a package. It never changes a file. |
+| `tsonic-js new --library NAME` | Makes [a library](#a-library) |
 | `tsonic-js check` | Finds all errors and writes nothing |
 | `tsonic-js build` | Checks the package and writes the output |
 
@@ -42,6 +43,8 @@ node out/js/start.mjs
 ```
 
 The compiler begins with the file in `main` and reads every file that this one imports. No list of files is needed.
+
+Some libraries, such as `@tsonic/globals-js`, contain functions in JavaScript. The output imports these from `node_modules`, so the packages in `dependencies` have to be installed where the program runs.
 
 The language itself has no way to print or to read a file. These operations come from [libraries](packages.md) such as `node:fs`, or from [external functions](external.md).
 
@@ -77,6 +80,29 @@ console.log(library[name](40, 2));   // 42
 ```
 
 [Calling Tsonic from JavaScript](embedding.md) says how each kind of value is passed.
+
+## A library
+
+A library is a package for other programs in Tsonic. It is installed with its sources, so it is checked and not built.
+
+```sh
+npm install --save-dev @tsonic/javascript
+npx tsonic-js new --library acme
+npm pkg set name=acme version=0.1.0
+npx tsonic-js check
+```
+
+`new` writes the name into `tsonic.json` and makes `src/index.ts`. npm needs a name and a version in `package.json` too, and cannot install the library without them. Libraries that this one uses belong in its `dependencies`.
+
+A program installs it like any other package, from npm or from a folder:
+
+```sh
+npm install ../acme
+```
+
+The module `src/index.ts` is imported as `acme`, and `src/net/http.ts` as `acme/net/http`. For these names the `name` in `tsonic.json` counts, not the one in `package.json`.
+
+The archive of a library needs only its sources and `tsonic.json`. With `"files": ["src", "tsonic.json"]` in `package.json`, `npm pack` and `npm publish` take nothing else.
 
 ## Settings
 
