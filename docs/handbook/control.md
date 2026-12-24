@@ -14,7 +14,35 @@ export function size(n: int32 | null): int32 {
 
 `a ? b : c` chooses between two values. Both must have the type that is expected, and only the chosen one is evaluated.
 
-A `switch` asks which member of a union a value is. It has no cases for numbers or texts: a chain of `if` does that. See [Unions and narrowing](unions.md).
+A `switch` chooses by the value of a number or a text. Each case ends by itself, without `break`, and several cases can share a body. A `default` at the end is needed. The value of a case is a literal, a constant, or a calculation with them.
+
+```ts run [answer(200), answer(204), answer(404), answer(500)] = ["done", "done", "nothing", "error"]
+const notFound: int32 = 404;
+
+export function answer(code: int32): string {
+    switch (code) {
+        case 200:
+        case 204: return "done";
+        case notFound: return "nothing";
+        default: return "error";
+    }
+}
+```
+
+The value of the `switch` can be any expression. It is evaluated once.
+
+```ts run [suffix(1), suffix(22), suffix(35)] = ["st", "nd", "th"]
+export function suffix(n: int32): string {
+    switch (n % 10) {
+        case 1: return "st";
+        case 2: return "nd";
+        case 3: return "rd";
+        default: return "th";
+    }
+}
+```
+
+A `switch` can also ask which member of a union a value is. See [Unions and narrowing](unions.md#all-cases).
 
 ## while and for
 

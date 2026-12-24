@@ -118,6 +118,7 @@ const left = [
         "loans/kept-inputs:sequence-independent",
     ]],
     ["A task runs only at run time.", [
+        "unions/value-cases:in-an-async-function",
         "failure/open-releases",
         "failure/replaced-values:the-first-value-of-a-local",
         "failure/replaced-values:the-old-value-has-its-error-caught",

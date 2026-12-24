@@ -1,4 +1,4 @@
-import { LoopExit, stepLiteral } from "./leaves.js";
+import { caseAbsent, caseOther, LoopExit, stepLiteral } from "./leaves.js";
 import { catchParameterRole, loopItemRole } from "./declaration-roles.js";
 import { localLet, localConst, localUsing, evaluateStatement, evaluateThrow, evaluateYield, evaluateRelay,
     evaluateForUpdate, simpleAssignment, type AssignmentOperator } from "./operation-roles.js";
@@ -23,7 +23,7 @@ import { Frames, readExpression } from "./expressions.js";
 import { readParts, readPlaces } from "./destructuring.js";
 import { assignsParts, beginsLabel, beginsParts, beginsVisit } from "./lookahead.js";
 import { Label, Labels, noLabel, noLoop, secondLabel } from "./labels.js";
-import { beginsCase, readCase } from "./switches.js";
+import { beginsCase, beginsTest, readTest } from "./switches.js";
 import { startsExpression } from "./operands.js";
 import { binding, failure, reserved, unsupported, keyword, word } from "./grammar.js";
 import type { Scanner } from "./scan.js";
@@ -421,6 +421,23 @@ class Body {
         return true;
     }
 
+    // `case is<T>:`, `case null:`, `case 1:` or `default:`.
+    private caseLabel(this: mut<Body>, depth: uint32): boolean {
+        const other = keyword(this.scanner, "default");
+        if (!this.reports.admitNodes(chargeStatement, 1, this.scanner.span())) return false;
+        if (other) this.events.leaf(caseOther, this.scanner.span());
+        if (!this.next() || (!other && !this.asked(depth))) return false;
+        if (!this.scanner.kind().same(tokenColon)) return failure(this.scanner, this.reports, "Colon", "Switch");
+        return this.next();
+    }
+
+    private asked(this: mut<Body>, depth: uint32): boolean {
+        if (beginsTest(this.scanner)) return readTest(this.scanner, this.events, this.reports, depth);
+        if (!keyword(this.scanner, "null") && !keyword(this.scanner, "undefined")) return this.expression(depth);
+        this.events.leaf(caseAbsent, this.scanner.span());
+        return this.next();
+    }
+
     // The cases in a row and their body. Whether `default` is the last of them, or null after a finding.
     private clause(this: mut<Body>, depth: uint32): boolean | null {
         const mark = this.start();
@@ -428,7 +445,7 @@ class Body {
         let last = false;
         while (beginsCase(this.scanner) && !last) {
             last = keyword(this.scanner, "default");
-            if (!readCase(this.scanner, this.events, this.reports, depth + 1)) return null;
+            if (!this.caseLabel(depth + 1)) return null;
         }
         const body = this.start();
         if (this.scanner.kind().same(tokenRBrace) || beginsCase(this.scanner)) {

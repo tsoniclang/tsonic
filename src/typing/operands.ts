@@ -227,7 +227,7 @@ export class Operands implements ImplicitlyCopyable {
     }
 
     // `===` and `!==`.
-    private compared(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, equal: boolean, reports: mut<Reports>): ExpressionId {
+    compared(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, equal: boolean, reports: mut<Reports>): ExpressionId {
         const first: TypedExpression = rows.expressions.at(this.left);
         const second: TypedExpression = rows.expressions.at(this.right);
         const types = context.headers.types();

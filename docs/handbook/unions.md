@@ -117,7 +117,19 @@ export function example(n: int32): string {
 }
 ```
 
-A `default` at the end takes what is left. The value of a `switch` is a variable or a field.
+A `default` at the end takes what is left. With a case that asks for a type or for `null`, the value of the `switch` is a variable or a field.
+
+When only a number or a text is left, a case can have a [value](control.md#if).
+
+```ts run [port("a"), port("local"), port(null)] = [0, 80, 443]
+export function port(name: string | null): int32 {
+    switch (name) {
+        case null: return 443;
+        case "local": return 80;
+        default: return 0;
+    }
+}
+```
 
 ## Fields in common
 

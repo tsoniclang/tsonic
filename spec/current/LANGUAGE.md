@@ -257,7 +257,7 @@ function statements(x: Cat | Row | null): void {
         case null: return;
         default: return;
     }
-    switch (n) { case 1: case -2: return; case limit: return; default: }    // not built
+    switch (n) { case 1: case -2: return; case limit: return; default: }
     n++; ++n; n--; --n; n **= 2; n >>>= 1;
     a.b[f()] ??= c; ready &&= f(); ready ||= f();
     n += 1; n -= 1; n *= 2; n /= 2; n %= 2; n &= 1; n |= 1; n ^= 1; n <<= 1; n >>= 1;

@@ -2,7 +2,7 @@
 
 [Index](README.md) · [High-level design](../HLD.md) · [Unions](04-unions.md) · [Generics](05-generics.md) · [Iteration and async](15-iteration-and-async.md)
 
-State: built for JavaScript. Not built: [fields of another value](#fields-of-another-value), [cases with a value](#cases-with-a-value), and the form of a record on other targets ([section 10](#10-targets)). Three rules narrow what the forms can do. They are marked **Limit 1** to **Limit 3**, and [section 15](#15-reasons-for-the-limits) has their reasons.
+State: built for JavaScript. Not built: [fields of another value](#fields-of-another-value), and the form of a record on other targets ([section 10](#10-targets)). Three rules narrow what the forms can do. They are marked **Limit 1** to **Limit 3**, and [section 15](#15-reasons-for-the-limits) has their reasons.
 
 Every form is valid syntax of TypeScript. A **shape** `{ name: string }` has two meanings. As a type it is a record with exactly these fields. In `has` and in a bound it means: has at least these public fields, with exactly these types.
 
@@ -91,8 +91,6 @@ It is a pattern and a literal in one: typing makes the parts of the source as fo
 - If every case returns or throws, the end of the `switch` is not reached.
 
 ### Cases with a value
-
-State: not built.
 
     switch (code) {
         case 200:
@@ -380,7 +378,7 @@ Each file has one subject. The files of the ordinary forms call them, and [part 
 | --- | --- | --- |
 | typing/records | record literals, and the choice of a member of an expected union | the identity of a record |
 | typing/shared-fields | `has`, the fact of a shape, and a field that all remaining members have | which fields a type has |
-| typing/value-cases (not written yet) | the value of a case, SWITCH05, values that stand twice, the local for the operand | members of a union |
+| typing/value-cases | the value of a case, SWITCH05, values that stand twice, the local for the operand | members of a union |
 | typing/record-parts (not written yet) | the fields that `...` gives to a literal, and which of them are replaced | the literal itself |
 | typing/switches | the members left for each case, missing and dead cases, facts of each body | ways out of a body |
 | typing/pattern-sources | whether a pattern has a place or a new value, which types have such parts, and which can be taken apart | order |
@@ -435,7 +433,7 @@ Who else knows of these forms:
 | SWITCH02 | a case or `default` that nothing can reach, related to the case that took the members |
 | SWITCH03 | `break` directly in a case |
 | SWITCH04 | the operand is no place that a test can say something about, and a case is no value |
-| SWITCH05 | a case is no `is`, no `has`, no `null` and no known number or text (not built) |
+| SWITCH05 | a case is no `is`, no `has`, no `null` and no known number or text |
 | PATTERN01 | the value has no such parts: a union, a type without a bound by shape, a pattern of names for an array |
 | PATTERN02 | a default that is never used, a rest without a field, or a pattern of a module that gives no name |
 | PATTERN03 | the value cannot be taken apart: a class of the platform, a hook, `@reference`, a field with a loan, a type parameter, a rest of something that is lent, or a written type `mut<…>` for the whole |
