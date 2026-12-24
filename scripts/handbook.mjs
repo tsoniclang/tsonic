@@ -5,14 +5,16 @@
 //   ```js file NAME             written to a folder of the chapter
 //   ```sh run                   run in that folder, in the order of the chapter
 //   ```ts sketch                shown only
+// test/handbook/CHAPTER has packages that stand in for those of npm. No downloaded code runs.
 // Lines above "// ---" belong to the sample. The website does not show them.
 //
-//   TSONIC_JS=../tsonic-javascript/dist/driver.js node scripts/handbook.mjs [--write] [FOLDER]
+//   TSONIC_JS=PROGRAM node scripts/handbook.mjs [--write] [FOLDER]
 //
+// PROGRAM is the file start.mjs of a built tsonic-js. Each sample is a package of its own.
 // --write puts the errors of the compiler into the text. FOLDER is docs/handbook
 // unless another one is given.
 import { execFile } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,7 +22,8 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const folder = process.argv.slice(2).find(argument => !argument.startsWith("--"));
 const book = folder === undefined ? join(root, "docs/handbook") : resolve(folder);
-const driver = resolve(process.env.TSONIC_JS ?? join(root, "../tsonic-javascript/dist/driver.js"));
+if (process.env.TSONIC_JS === undefined) throw new Error("TSONIC_JS has to name the file start.mjs of a built tsonic-js.");
+const command = resolve(process.env.TSONIC_JS);
 const write = process.argv.includes("--write");
 mkdirSync(join(root, ".temp"), { recursive: true });
 const work = mkdtempSync(join(root, ".temp/handbook-"));
@@ -44,7 +47,7 @@ const textOf = part => part.info === undefined ? part.text : "```" + part.info +
 function described(source, output) {
     const lines = source.split("\n"), codes = [], shown = [];
     for (const line of output.split("\n")) {
-        const found = /^main\.ts:(\d+):(\d+) (\w+) (.*)$/.exec(line);
+        const found = /^src\/main\.ts:(\d+):(\d+) (\w+) (.*)$/.exec(line);
         if (found === null) continue;
         const [, row, column, code, message] = found;
         const text = lines[row - 1], start = text.length - text.trimStart().length;
@@ -56,7 +59,7 @@ function described(source, output) {
 
 const caller = `import { readFileSync } from "node:fs";
 const library = { finished: start => new Promise((done, fail) => start().take(({ ok, value }) => ok ? done(value) : fail(value))) };
-for (const { module, name } of JSON.parse(readFileSync("out/manifest.json", "utf8")).entries) library[name] = (await import(process.cwd() + "/out/" + module))[name];
+for (const { module, name } of JSON.parse(readFileSync("out/js/manifest.json", "utf8")).entries) library[name] = (await import(process.cwd() + "/out/js/" + module))[name];
 export const result = await new Function(...Object.keys(library), "return EXPRESSION")(...Object.values(library));
 export const wanted = await new Function("return WANTED")();
 `;
@@ -65,11 +68,12 @@ async function check(sample) {
     const { chapter, info, code, place } = sample;
     const [, mode, rest] = /^ts (\w+) ?(.*)$/.exec(info);
     const fail = why => failures.push(`${chapter}: ${info}\n${why}\n${code}`);
-    mkdirSync(place);
-    writeFileSync(join(place, "main.ts"), code);
+    mkdirSync(join(place, "src"), { recursive: true });
+    writeFileSync(join(place, "src/main.ts"), code);
     const names = [...code.matchAll(/^export (?:async )?function\*? ?(\w+)/gm)].map(match => match[1]);
-    if (names.length === 0) names.push("none");
-    const made = await run([driver, ...rest === "worker" ? ["--worker"] : [], "--out", "out", "--library", "main.ts", ...names.flatMap(name => ["--export", name])], place);
+    const own = names.length === 0 ? {} : { exports: { "src/main.ts": names }, worker: mode === "compiles" && rest === "worker" };
+    writeFileSync(join(place, "tsonic.json"), JSON.stringify({ targets: { js: own } }));
+    const made = await run([command, mode === "run" ? "build" : "check"], place);
     if (mode === "fails") {
         const said = described(code, made.text);
         if (made.ok || said.codes !== rest) fail(made.text);
@@ -78,7 +82,7 @@ async function check(sample) {
     }
     if (!made.ok) return fail(made.text);
     if (mode === "compiles") return;
-    const [expression, wanted] = rest.split(" = ");
+    const cut = rest.lastIndexOf(" = "), expression = rest.slice(0, cut), wanted = rest.slice(cut + 3);
     writeFileSync(join(place, "call.mjs"), caller.replace("EXPRESSION", () => expression.replaceAll("\\", "\\\\").replaceAll('"', '\\"'))
         .replace("WANTED", () => wanted.replaceAll("\\", "\\\\").replaceAll('"', '\\"')) + `import { isDeepStrictEqual, inspect } from "node:util";\nif (!isDeepStrictEqual(result, wanted)) { console.error("is", inspect(result)); process.exitCode = 1; }\n`);
     const ran = await run(["call.mjs"], place);
@@ -91,6 +95,8 @@ let commands = 0;
 for (const { name, parts } of chapters) {
     const project = join(work, name.slice(0, -3));
     mkdirSync(project);
+    const packages = join(root, "test/handbook", name.slice(0, -3));
+    if (existsSync(packages)) cpSync(packages, join(project, "node_modules"), { recursive: true });
     for (const part of parts) {
         const { info, code } = part;
         if (info === undefined || info === "ts sketch") continue;
@@ -101,7 +107,7 @@ for (const { name, parts } of chapters) {
         } else if (info === "sh run") {
             for (const line of code.trimEnd().split("\n")) {
                 const [program, ...words] = line.split(" ");
-                const ran = await run(program === "npx" ? [driver, ...words.slice(1)] : words, project);
+                const ran = await run(program === "npx" ? [command, ...words.slice(1)] : words, project);
                 commands += 1;
                 if (!ran.ok) failures.push(`${name}: ${line}\n${ran.text}`);
             }

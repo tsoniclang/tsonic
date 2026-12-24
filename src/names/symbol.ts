@@ -2,10 +2,10 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { Error, invalidRange, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
+import type { SyntaxFile } from "../syntax/file.js";
 import type { NodeId } from "../syntax/node.js";
 import type { DeclarationId, DeclarationList, Declaration } from "./declaration.js";
-import type { CoreDeclaration } from "./core.js";
-import type { Destination } from "./closure.js";
+import { CoreDeclaration } from "./core.js";
 
 export class DeclaredType implements ImplicitlyCopyable {
     readonly owner: DeclarationId;
@@ -105,14 +105,42 @@ export class BinderValue implements ImplicitlyCopyable {
 
 export class Absence implements ImplicitlyCopyable {}
 
+// `import * as n`: a name for a module, not a value.
+export class NamespaceValue implements ImplicitlyCopyable {
+    readonly site: NodeId;
+    readonly module: Id<SyntaxFile>;
+    readonly typeOnly: boolean;
+
+    constructor(site: NodeId, module: Id<SyntaxFile>, typeOnly: boolean) {
+        this.site = site;
+        this.module = module;
+        this.typeOnly = typeOnly;
+    }
+}
+
 export type SourceValue = Family | ClassValue | ConstantValue;
-export type ValueBinding = SourceValue | CoreDeclaration | Absence | LocalValue | ParameterValue | BinderValue;
+export type ValueBinding = SourceValue | CoreDeclaration | Absence | LocalValue | ParameterValue | BinderValue
+    | NamespaceValue;
 
 export function firstSource(value: ValueBinding | null): DeclarationId | null {
     if (is<Family>(value)) return value.first;
     if (is<ClassValue>(value)) return value.owner;
     if (is<ConstantValue>(value)) return value.owner;
     return null;
+}
+
+// Whether two names that are exported mean the same declaration.
+export function sameType(left: TypeTarget | null, right: TypeTarget | null): boolean {
+    if (is<DeclaredType>(left)) return is<DeclaredType>(right) && left.site.same(right.site);
+    return is<CoreDeclaration>(left) && is<CoreDeclaration>(right) && left.id.same(right.id);
+}
+
+export function sameValue(left: ValueBinding | null, right: ValueBinding | null): boolean {
+    if (is<CoreDeclaration>(left)) return is<CoreDeclaration>(right) && left.id.same(right.id);
+    if (is<Family>(left) && is<Family>(right) && left.count() !== right.count()) return false;
+    const first = firstSource(left);
+    const second = firstSource(right);
+    return first !== null && second !== null && first.same(second);
 }
 
 export class Targets implements ImplicitlyCopyable {
@@ -126,13 +154,11 @@ export class Targets implements ImplicitlyCopyable {
 }
 
 export class NamedLink implements ImplicitlyCopyable {
-    readonly module: Destination;
     readonly type: TypeTarget | null;
     readonly value: ValueBinding | null;
 
-    constructor(module: Destination, type: TypeTarget | null, value: ValueBinding | null) {
+    constructor(type: TypeTarget | null, value: ValueBinding | null) {
         if (type === null && value === null) throw new Error("Empty named binding");
-        this.module = module;
         this.type = type;
         this.value = value;
     }

@@ -15,9 +15,10 @@ The samples are complete programs. Those with a result are compiled and run, and
 ### Basics
 
 - [Modules and programs](modules.md)
-- [Variables](variables.md)
+- [Variables](variables.md), also several names from one value
 - [Numbers](numbers.md)
 - [Strings and booleans](text.md)
+- [Regular expressions](regular-expressions.md)
 - [null and undefined](absence.md)
 - [Functions](functions.md)
 - [Control flow](control.md)
@@ -25,6 +26,7 @@ The samples are complete programs. Those with a result are compiled and run, and
 
 ### Types
 
+- [Objects without a class](records.md)
 - [Unions and narrowing](unions.md)
 - [Type patterns](patterns.md)
 - [Interfaces](interfaces.md)
@@ -38,6 +40,9 @@ The samples are complete programs. Those with a result are compiled and run, and
 - [Running code in the compiler](comptime.md)
 - [Values as type parameters](static.md)
 - [Fixed arrays and checked indexes](arrays.md)
+- [Lists](lists.md)
+- [Parts of arrays and lists](slices.md)
+- [Maps and sets](maps.md)
 
 ### Ownership
 
@@ -65,12 +70,13 @@ The samples are complete programs. Those with a result are compiled and run, and
 
 ### Outside code
 
+- [Packages from npm](packages.md)
 - [External functions and unsafe](external.md)
 - [Calling Tsonic from JavaScript](embedding.md)
 
 ### Reference
 
 - [List of types](types.md)
-- [Standard modules](library.md)
+- [Names of the language](library.md)
 - [Compiler errors](errors.md)
 - [Targets](targets.md)

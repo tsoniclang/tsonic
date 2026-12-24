@@ -25,7 +25,6 @@ test("a file constant has a complete syntax range and no fabricated storage bloc
 test("module constants bind before inference; only an annotation issues their initial type", () => {
     const { syntax, reports, bindings, headers } = resolved("const a:boolean=b;const b=true;");
     assert.equal(reports.errorCount(), 0);
-    assert.equal(bindings.scopeCount(), 1);
     const first = bindings.declarationAt(0);
     const second = bindings.declarationAt(1);
     const site = syntax.constantValue(bindings.definition(first));

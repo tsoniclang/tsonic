@@ -1,0 +1,93 @@
+{
+  "rules": [
+    {
+      "rule": "the finding says how a value can be handed over from this place",
+      "cases": [
+        {
+          "name": "local",
+          "library": true,
+          "source": "export function f(): int32[] { const list: int32[] = [1]; return list; }",
+          "refused": [
+            {
+              "code": "BODY04",
+              "at": "list",
+              "start": 65,
+              "end": 69,
+              "related": [
+                {
+                  "start": 37,
+                  "end": 41,
+                  "at": "list"
+                }
+              ],
+              "reason": "Write move(…) to give it away. A return does not do that by itself either."
+            }
+          ]
+        },
+        {
+          "name": "shared-local",
+          "library": true,
+          "source": "export function f(): Shared<int32[]> { const list: int32[] = [1]; const all = new Shared<int32[]>(move(list)); return all; }",
+          "refused": [
+            {
+              "code": "BODY04",
+              "at": "all",
+              "start": 118,
+              "end": 121,
+              "related": [
+                {
+                  "start": 72,
+                  "end": 75,
+                  "at": "all"
+                }
+              ],
+              "reason": "Write move(…) to give it away, or copy(…) to keep it. A return does not do that by itself either."
+            }
+          ]
+        },
+        {
+          "name": "shared-field",
+          "library": true,
+          "source": "class C { all: Shared<int32[]>; constructor(all: owned<Shared<int32[]>>) { this.all = move(all); } } export function f(c: C): Shared<int32[]> { return c.all; }",
+          "refused": [
+            {
+              "code": "BODY04",
+              "at": "c.all",
+              "start": 151,
+              "end": 156,
+              "related": [
+                {
+                  "start": 10,
+                  "end": 13,
+                  "at": "all"
+                }
+              ],
+              "reason": "It cannot be given away from here. Write copy(…)."
+            }
+          ]
+        },
+        {
+          "name": "field",
+          "library": true,
+          "source": "class C { all: int32[]; constructor() { this.all = []; } } export function f(c: C): int32[] { return c.all; }",
+          "refused": [
+            {
+              "code": "BODY04",
+              "at": "c.all",
+              "start": 101,
+              "end": 106,
+              "related": [
+                {
+                  "start": 10,
+                  "end": 13,
+                  "at": "all"
+                }
+              ],
+              "reason": "It can neither be given away from here nor copied. Lend it with borrow<T>, or make a new value."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

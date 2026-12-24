@@ -1,14 +1,10 @@
 import { Arena } from "../../src/base/arena.js";
 import type { Constant } from "../../src/core/constant.js";
 import type { InstanceKey } from "../../src/core/key.js";
-import { Uint32Vector } from "../../src/base/uint32-vector.js";
-import { Problems } from "../../src/diagnostics/admission.js";
 import { Reports } from "../../src/diagnostics/reports.js";
 import { addModule, addRoot, createProject, limitAnalysis, limitEvaluation, limitSource } from "../../src/index.js";
 import { arrowsOf, lower } from "../../src/lowering/lower.js";
 import { Closure } from "../../src/names/closure.js";
-import { selectRoots } from "../../src/names/modules.js";
-import { ModulePaths } from "../../src/names/paths.js";
 import { type Bindings, bindProject } from "../../src/names/scopes.js";
 import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../../src/platform/core.js";
 import { popRow, rowCount } from "../../src/platform/list.js";
@@ -16,12 +12,13 @@ import type { InputBytes } from "../../src/platform/input.js";
 import { Demand } from "../../src/program/demand.js";
 import { ResolvedTargets } from "../../src/program/targets.js";
 import { BodyEvidence } from "../../src/program/sites.js";
-import { admit } from "../../src/project/input.js";
+import type { Progress } from "../../src/project/project.js";
 import { resolveHeaders } from "../../src/signatures/headers.js";
 import { kindNever } from "../../src/types/domains.js";
 import { typeName } from "../../src/types/type-names.js";
 import type { TypedBody, TypedRows } from "../../src/typing/body.js";
 import { ArrowBodies, checkBody } from "../../src/typing/check.js";
+import { Unresolved } from "../../src/typing/returned.js";
 import { Context, preparePrimitives, Unit } from "../../src/typing/context.js";
 import { Trials } from "../../src/typing/trials.js";
 import { DirectCall, Read } from "../../src/typing/expressions.js";
@@ -69,7 +66,7 @@ function check(bindings: Bindings, reports: mut<Reports>): string {
     if (tasks === null || reports.stopped()) throw new Error("Stopped at signatures");
     if (reports.hasErrors()) return reports.latestCode().name;
     preparePrimitives(tasks.editTypes());
-    if (!tasks.finishDomains(syntax, reports) || !tasks.finishStorage(bindings, reports)) {
+    if (!tasks.finishDomains(bindings, reports) || !tasks.finishStorage(bindings, reports)) {
         throw new Error("Header publication failed");
     }
     let headers = tasks.publish(reports);
@@ -81,7 +78,7 @@ function check(bindings: Bindings, reports: mut<Reports>): string {
     let context = new Context(bindings, headers, arrows, trials, new Unit(declaration, null, result));
     const body = checkBody(context, reports);
     if (reports.hasErrors()) return reports.latestCode().name;
-    if (body === null) throw new Error("Stopped during typing");
+    if (body === null || is<Unresolved>(body)) throw new Error("Stopped during typing");
     let demand = new Demand(bindings, false);
     if (!verified(context, body, demand, reports)) {
         if (reports.findingCount() === 2) return "two findings";
@@ -110,25 +107,27 @@ class Input {
 }
 
 export function readSource(bytes: owned<InputBytes>): Input {
-    let project = createProject(false, true);
+    let project = createProject(false);
     limitSource(project, 1, 0xffff_ffff, 1000000, 1000);
     limitAnalysis(project, 128, 100000000, 1000);
     limitEvaluation(project, 10000, 128, 100000);
     addModule(project, "app", "entry.ts", move(bytes));
     addRoot(project, "app", "entry.ts");
-    let issues = new Problems();
-    const input = admit(project, issues);
-    if (input === null) throw new Error("Admission failed");
-    const roots = selectRoots(input, issues);
-    if (roots === null) throw new Error("Root selection failed");
-    const paths = ModulePaths.create(input, issues);
-    if (paths === null) throw new Error("Module paths failed");
-    let reports = new Reports(input.limits(), move(issues).takeWork());
-    let positions = new Uint32Vector(input.rootCount());
+    const progress = project.finish();
+    if (progress === null) throw new Error("Finished project");
+    return bindInput(move(progress));
+}
+
+function bindInput(progress: owned<Progress>): Input {
+    let reports = move(progress.reports);
+    progress.reports = null;
+    if (reports === null) throw new Error("Admission failed");
     let closure = new Closure();
-    const syntax = closure.discover(move(input), roots, paths, positions, reports);
+    const items = progress.collection.admitted.take();
+    const syntax = progress.collection.discovery.close(progress.collection.admitted.catalog,
+        progress.collection.admitted.paths, closure, move(items), reports);
     if (syntax === null) throw new Error("Discovery failed");
-    const bindings = bindProject(move(syntax), closure, true, reports);
+    const bindings = bindProject(move(syntax), closure, reports);
     if (bindings === null) throw new Error("Binding failed");
     return new Input(move(bindings), move(reports));
 }

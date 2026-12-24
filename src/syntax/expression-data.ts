@@ -4,8 +4,9 @@ import { UnaryOperator, unaryAwait, unaryLogicalNot, BinaryOperator, binaryAdd, 
     binaryShiftRight } from "./operation-roles.js";
 import { is, type uint32 } from "../platform/core.js";
 import type { Children } from "./events.js";
-import { Arrow, Binary, Call, Conditional, Construct, Index, Member, Unary, type Expression } from "./expression.js";
-import { matches, ArrowHead, CallHead, openConstruct, openIndex, type Operation } from "./precedence.js";
+import { ArrayLiteral, Arrow, Binary, Call, Conditional, Construct, FieldValue, Index, Member, RecordLiteral, Template, Unary,
+    type Expression } from "./expression.js";
+import { matches, ArrowHead, CallHead, openArray, openConstruct, openField, openIndex, openRecord, openTemplate, type Operation } from "./precedence.js";
 
 function literal(parts: Children, slot: uint32): boolean {
     const data = parts.data(slot);
@@ -24,6 +25,8 @@ function arithmetic(operation: BinaryOperator): boolean {
 
 export function member(parts: Children): Member { return new Member(parts.at(0), parts.at(1)); }
 
+export function fieldValue(parts: Children): FieldValue { return new FieldValue(parts.at(0), parts.at(1)); }
+
 export function expression(operation: Operation, parts: Children): Expression {
     if (is<BinaryOperator>(operation)) {
         const constant = arithmetic(operation) && literal(parts, 0) && literal(parts, 1);
@@ -37,8 +40,12 @@ export function expression(operation: Operation, parts: Children): Expression {
         const types = operation.types;
         return new Call(parts.at(0), types, parts.from(types === null ? 1 : 2));
     }
-    if (is<ArrowHead>(operation)) return new Arrow(operation.parameters, operation.annotation, parts.last());
+    if (is<ArrowHead>(operation)) return new Arrow(operation.parameters, operation.annotation, parts.last(), operation.suspension);
     if (matches(operation, openConstruct)) return new Construct(parts.at(0), parts.from(1));
+    if (matches(operation, openArray)) return new ArrayLiteral(parts.from(0));
+    if (matches(operation, openRecord)) return new RecordLiteral(parts.from(0));
+    if (matches(operation, openField)) return fieldValue(parts);
+    if (matches(operation, openTemplate)) return new Template(parts.from(0));
     if (matches(operation, openIndex)) return new Index(parts.at(0), parts.at(1));
     return new Conditional(parts.at(0), parts.at(1), parts.at(2));
 }

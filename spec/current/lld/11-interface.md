@@ -15,13 +15,14 @@ File names are relative to `src` and omit `.ts`.
 | public/diagnostic | `DiagnosticRow`, `SiteRow` | choosing or sorting findings |
 | public/limit | `LimitRow`, `TrailRow` | charging |
 | public/program | `ModuleRow`, `EntryRow` | anything else about a program |
+| public/wanted | `Wanted`, `WantedRow` | collecting |
 
 `index.ts` holds all functions that JavaScript can call. Their inputs and results are numbers, texts, truth values, bytes, and objects of the functions before.
 
 These files of [part 1](01-source-to-signatures.md) belong to the interface:
-- `project/input-data` holds `SourceProject`, `SourceInput`, `ModuleContract` and `ContractOperation`: what the caller wrote, not checked.
-- `project/input` and `project/contracts` admit it.
-- `source/project`, `source/limits`, `source/parameter`, `source/external`, `source/provider-effects`, `diagnostics/diagnostics`, `diagnostics/input`, `diagnostics/location` and `diagnostics/refusal` hold records with readonly fields.
+- `project/input-data` holds `ProjectInput` and its rows: what the caller wrote, not checked.
+- `project/input` and `project/descriptions` admit it.
+- `source/project`, `source/limits`, `source/facts`, `diagnostics/diagnostics`, `diagnostics/input`, `diagnostics/location` and `diagnostics/refusal` hold records with readonly fields.
 
 `public` comes after `project` in the order of folders. Only `index.ts` imports it.
 
@@ -31,42 +32,43 @@ An object of the interface is an ordinary class with readonly fields. No object 
 
 | Wrong | Reported |
 | --- | --- |
-| no project: `null` | IN01 `project` |
 | no limits, or one group missing | IN01 `limits` or `evaluation`. A project starts without limits. |
 | no root, or more than one for an application | IN01 `root` |
 | a flag that is not a truth value, a number that is not a `uint32`, a text that is empty, a list that is not bytes | the code and the field of the wrong input |
-| a contract for another module, another text, offsets out of order, an unknown name of an effect | IN09 with the key of the module |
+| a description that is double, contradicts itself or names something unknown, and a text that differs from the file | IN10 with the key of the module, the id and the rule |
 
-A number from outside is checked once, in `project/input` and `project/contracts`, before anything uses it. These are the ten limits and the position of an operation. The functions of the platform return only numbers that fit their declared type. So no other file asks whether a `uint32` is one ([high-level design](../HLD.md), code rule 4). A test of a range stays where the type does not give it, such as a position below the length of a list.
+A number from outside is checked once, in `project/input` and `project/descriptions`, before anything uses it. These are the ten limits and the positions of inputs. The functions of the platform return only numbers that fit their declared type. So no other file asks whether a `uint32` is one ([high-level design](../HLD.md), code rule 4). A test of a range stays where the type does not give it, such as a position below the length of a list.
 
 **Differences from 0.2.0.** The cases stay in the inventory of the comparison and are marked as intended:
-1. An object that no function of `index.ts` returned is outside the contract. A copy with the same fields, such as `{ ...project }`, is the same data and gives the same result. 0.2.0 reports IN01. Absence is `null`. A missing argument, `undefined`, or an object without these fields is an error in the calling program, and JavaScript throws a `TypeError`. `host.d.ts` does not accept it. 0.2.0 reports IN01 here as well.
+1. An object that no function of `index.ts` returned is outside the contract. A copy with the same fields, such as `{ ...project }`, is the same data and gives the same result. 0.2.0 reports IN01. A missing project, `null` or an object without these fields is an error in the calling program, and JavaScript throws a `TypeError`. `host.d.ts` does not accept it. 0.2.0 reports IN01 here as well.
 2. A row that is not a row (IN03 `row`), and an object of another kind as key or mapping, cannot be written, because the functions take texts.
 
 ## 3. Input
 
-    export class SourceProject {
+    export class ProjectInput {
         readonly application: boolean;
-        readonly prelude: boolean;
         limits: InputLimits;
         inputs: List<SourceInput>;
         roots: List<ModuleKey>;
         mappings: List<Route>;
+        restrictions: List<ModuleKey>;   // modules for this target only
+        refusals: List<Refusal>;         // answerMissing and answerUnknown
+        descriptions: List<DescribedInput>;  // a described module, or a file whose functions get ids
+        omitted: List<OmittedRow>;       // what is known of inputs that were left out
+        statements: List<StatementInput>;
     }
 
-The lists grow while the caller describes the project. `checkSource` only reads them.
+The lists grow while the caller describes the project. `SourceProject` holds them together with the state of collecting ([part 13](13-modules.md), section 7). Each question and the check read the rows that were added since the last time.
 
 | Class | Fields |
 | --- | --- |
 | `ModuleKey` | instance, module. Two keys are equal if both texts are equal. |
-| `SourceInput` | key, paths: `SourcePaths(logical, diagnostic)`, bytes: InputBytes, contract: `ModuleContract` or null |
-| `ModuleContract` | key, revision, text, operations |
-| `ContractOperation` | start, mayFail, independent, reentrant, obligation, parameters: `List<ParameterRule \| null>` |
+| `SourceInput` | key, paths: `SourcePaths(logical, diagnostic)`, bytes: InputBytes |
+| `DescribedInput` | key, native name or null for a file, content, and its items, references and omissions in the order of the caller |
+| `StatementInput` | id, name of the fact, and the `Statement` or null if the caller wrote something unknown |
 | `InputLimits` | source, analysis, evaluation: each a group with its limits as fields, or null. Admission makes `ProjectLimits` from it, which has no null. |
 
-`Route` is the class of the catalog. A null in `parameters` is a parameter whose description was not valid. Admission reports it as IN09 when it gets to this operation, so the order of errors does not depend on the caller.
-
-A parameter has levels with three values. `Write` and `Callback` in `source/provider-effects` know their names, and `writeNamed(name)` and `callbackNamed(name)` find the value for a name, or null. No other file compares these names. `parameterNamed(normal, failure, retained, callback)` in `source/parameter` makes a rule of them. `conditioned(rule, name, obligation)` in `source/parameter` returns the rule with the condition of that name, or null.
+`Route` is the class of the catalog. A statement that is null is reported as IN10 when admission gets to it, so the order of errors does not depend on the caller. `source/facts` knows the names of all facts and values, and no other file compares them.
 
 Keys of roots and mappings are texts, not positions, because a root that is missing (IN06) and a mapping to nothing (IN08) are errors that admission reports.
 
@@ -74,25 +76,22 @@ Keys of roots and mappings are texts, not positions, because a root that is miss
 
 | Function | Does |
 | --- | --- |
-| `createProject(application, prelude)` | a project without modules and limits |
+| `createProject(application)` | a project without modules and limits |
 | `limitSource(project, modules, bytes, nodes, diagnostics)`, `limitAnalysis(project, depth, work, instances)`, `limitEvaluation(project, steps, frames, bytes)` | sets one group of limits |
 | `addModule(project, instance, module, bytes)` | adds a module. Both paths are the name of the module. |
 | `nameModule(project, logical, diagnostic)` | other paths for the last module |
 | `addRoot(project, instance, module)` | adds a root. An application has exactly one. |
 | `mapModule(project, owner, specifier, instance, module)` | adds a mapping |
-| `addContract(project, instance, module, revision, text)` | the contract of the last module. The key says for which module it was written. |
-| `addOperation(project, start, mayFail, independent, reentrant)` | adds an operation to the last contract |
-| `addParameter(project, normal, failure, retained, callback)` | adds a parameter to the last operation |
-| `requireCondition(project, condition, obligation)` | the condition of the last parameter |
-| `requireObligation(project, obligation)` | the obligation of the last operation |
 
-"The last" keeps every function below six inputs and lets a caller write a project from top to bottom. A call without such a row, for example `addOperation` before `addContract`, is an error of the caller and throws.
+The functions that describe a library are in the section on parts 13 and 14.
+
+"The last" lets a caller write a project from top to bottom. A call without such a row, for example `declareItem` before `describeModule`, is an error of the caller and throws. A function of `index` is one row of data and has an input for each column, at most eight. Every other function of the compiler has at most five.
 
 Bytes are viewed, not copied, until admission decodes them. A caller must not change them before `checkSource` returns.
 
 ## 4. Result
 
-`checkProject(project): Outcome` in `project/check` runs the compiler (LLD 02). `checkSource(project: SourceProject | null): Check` calls it and makes rows. The rows contain only texts, numbers, truth values, null and lists of rows. A caller reads fields and needs no function for each of them.
+`checkProject(project): Outcome` in `project/check` runs the compiler (LLD 02). `checkSource(project: mut<SourceProject>): Check` calls it and makes rows. The rows contain only texts, numbers, truth values, null and lists of rows. A caller reads fields and needs no function for each of them.
 
     export class Check {
         readonly program: Program | null;
@@ -105,8 +104,8 @@ Exactly one of the four is present, where present means not empty for `diagnosti
 
 | Row | Fields |
 | --- | --- |
-| `IssueRow` | code, field, instance or null, module or null, path or null |
-| `DiagnosticRow` | code, site, spelling or null, production or null, expected, actual (each text, number or null), related: `List<SiteRow>` |
+| `IssueRow` | code, field, instance or null, module or null, path or null, item: the id for IN10, or null, native: the name in the library of the item with a finding in its text, or null |
+| `DiagnosticRow` | code, site, spelling or null, production or null, expected, actual (each text, number or null), expectedSource, actualSource: how the source writes a type or a token there, or null, reason: what to write in this case, or the text of the caller for LINK07 and LINK10, or null, related: `List<SiteRow>` |
 | `SiteRow` | instance, module, path, line, column, start, end |
 | `LimitRow` | kind, dimension, used, requested, ceiling, operation, trail: `List<TrailRow>`. `requested` can be larger than a `uint32`. |
 | `TrailRow` | instance, module, start, end, each or null. The first one is the place where the limit was reached, the next ones are the requests that led there. |
@@ -124,7 +123,7 @@ The entries of a library are the exported functions of its roots that have a bod
 
 ## 5. Tests
 
-- `test/project/input`: every case of section 2 and of IN01 to IN09, their order, budgets, and byte views. They run on `admit`, without the driver.
+- `test/project/input`: every case of section 2 and of IN01 to IN10, their order, budgets, and byte views. They run on `admit`, without the driver.
 - `test/public/rows`: each `Detail`, each issue and each limit becomes a row with the right fields.
 - `test/public/declarations`: `host.d.ts` declares the functions of `index.ts` with the same names and inputs, and the rows with the same fields. It refuses a program as a project, a missing argument, an object without a program, and a path into the package.
 - `test/public/check`: the four results, through the driver (from part 2).
@@ -132,3 +131,134 @@ The entries of a library are the exported functions of its roots that have a bod
 - `test/public/isolated`: a project is checked in a context that has only the language and `TextDecoder`. `isolated.mjs` is the client, and it runs in its own process.
 
 Whole programs with their outcome are [cases](12-cases.md).
+
+## With parts 13 and 14
+
+Not built: `stateCondition`, `stateRelease`, `stateUses`, `stateSupplies` and `stateNote`. No library for JavaScript needs them. The first target that does adds them ([part 14, section 11](14-descriptions.md#11-what-is-built-and-what-a-target-needs)).
+
+The functions with which a caller answers the collecting stage and describes a library. There is no second way to give a contract: a function of the platform list, one in a native file and one of a library all state facts about an id.
+
+**Identity**
+
+- `instance` is one installed copy of a package or a library. Two copies of the same version in different places are two instances. The caller makes the text and chooses what a copy is, and the compiler only compares it. On .NET it is the whole selection of NuGet, because a program can load only one version of an assembly.
+- An **id** is unique in the whole project and names one declaration of one instance. The caller makes it from the instance and the native identity. A second declaration with the same id is IN10.
+- Every key of an external declaration in the compiler contains the id. The name of a module is never enough.
+- The examples below shorten `node@26.13.1#fs.Stats` to `fs.Stats`.
+
+**Modules**
+
+| Function | Meaning |
+| --- | --- |
+| `createProject`, `addModule`, `nameModule`, `addRoot`, `mapModule` | as in section 3. The compiler does not get the name of the target: only the caller writes messages, and it knows the name. |
+| `addForm(project, instance, module, bytes)` | the file for all targets, when the file of the target is in force. Only its headers are used (part 13, section 4). It has a key of its own, like every file. `nameModule` gives its paths. Its logical path is that of the file in force, which has to be added before or in the same round. |
+| `restrictModule(project, instance, module)` | the module exists for this target only (LINK09) |
+| `useAmbient(project, instance, specifier, path, start, end)` | one entry of `ambient` of a package, a name of a library. `path`, `start` and `end` say where it stands in `tsonic.json`, for messages. No module of the package has the name `path`. |
+
+A finding can be at such a place. Its `module` and its `path` are `path`, and its `line` and `column` are null, because the compiler does not have the text of the settings.
+
+**Collecting**
+
+    interface WantedRow {
+        readonly instance: string;          // the package that asks
+        readonly specifier: string;         // as it is written at the first place
+        readonly path: string | null;       // the logical path in the package, or null for a library name
+        readonly names: readonly string[];  // sorted; the exports that are used
+        readonly module: string;            // the first place that asks
+        readonly start: number;
+        readonly end: number;
+    }
+    interface Wanted {
+        readonly state: "open" | "complete" | "stopped";
+        readonly rows: readonly WantedRow[];
+    }
+    wantedModules(project): Wanted
+    spelledMembers(project): readonly string[]
+    answerMissing(project, instance, path)
+    answerUnknown(project, instance, specifier, reason)
+
+- **Key.** A path is wanted once for its package and its logical path. So `"./x"` in two folders is two rows, and `"./x"` and `"../a/x.ts"` for the same file are one. A library name is wanted once for its package and its text.
+- **Answer.** A row is there until it is answered, by `addModule` for a path, by `mapModule` for a library name, by `answerMissing` (LINK01) or by `answerUnknown` (LINK07). An answer is final: after the next question a second one is IN10. Two modules for one address without a question between them are two owners (LINK02).
+- **State.** `open`: rows are left. `complete`: nothing is left and nothing has failed so far. `stopped`: a source has a finding, an input is wrong or a limit is reached. There are no rows then, and `checkSource` gives the findings. So an empty list alone never means that all is well.
+- **Independent of the number of calls.** Each file is parsed once, and its work is counted once. The findings and the limits of a project do not depend on how often the caller has asked.
+- `checkSource` on an open project reports the open rows as LINK01 or LINK07. If a source has a finding, it reports that and not the open rows. `checkSource` ends the project; it cannot be used again.
+
+**Order.** The caller first answers everything that adds sources: paths, installed Tsonic libraries, forms. A source that is added can want more names of a library, also through a re-export, and can spell more members. When every row that is left belongs to the target, the set is saturated:
+
+1. `useAmbient` modules are among the rows. Their `names` are all names of the package that nothing else explains. They are all sent, before one of them is chosen.
+2. The caller asks the target once, with all rows and `spelledMembers`.
+3. The target describes everything in one batch, with all types that a signature refers to, in whichever module they are.
+
+A description brings no source, so it opens no row. A name of a described module that was wanted and that the batch neither declares nor omits is LINK03 at the import. An id that a declaration refers to and that nothing declares is IN10. The first `describeModule` closes the request: from then on a root, `addModule`, `addForm`, `useAmbient`, `restrictModule` and `mapModule` to a file are IN10, and so is a path that is still open. Descriptions can name ids that come later; unknown ids are looked for when the answer is complete.
+
+**Descriptions.** A described module is a module like the others. `mapModule` connects a name with it.
+
+| Function | Meaning |
+| --- | --- |
+| `describeModule(project, instance, module, native, content)` | begins a module without a file. `native` is its name for messages, `content` the state of the library. |
+| `declareItem(project, id, name, native, text)` | one function without a body, constant or alias. `name` is the name that `text` declares, `native` the one in the library. |
+| `declareType(project, id, name, native, head)` | a class or an interface. `head` is its text without the braces. It is a function of its own, so that a class without a described member is known as one and nobody has to read the text. |
+| `declareMember(project, id, native, text)` | a member of the type that was declared last |
+| `referTo(project, name, id)` | in this module, `name` is the type with this id, which can be in another module |
+| `passOn(project, name, id)` | this module exports the declaration with this id under `name` |
+| `omitItem(project, id, owner, name, count, reason)` | what was left out. `owner` is the id of the class or `null`. `count` is the number of inputs, or `null` for something that is no function or whose number is not known. |
+| `omittedInput(project, id, position, type)` | what is known of an input of something omitted: a type in Tsonic. An input without a row of this or the next function is unknown. |
+| `omittedKind(project, id, position, name)` | the same for an input that has no type in Tsonic: one kind that it can take. Several rows mean one of them. The kinds are `"text"`, `"number"`, `"truth"`, `"list"`, `"function"`, `"object"` and `"null"`. |
+| `nameItems(project, instance, module, text)` | the following names belong to the declarations of this file, in exactly this content |
+| `nameItem(project, name, id)` | gives an id to a declaration without a body in this file. `name` is `f`, `f(int32, string)` or `Class.member`. |
+
+- **`referTo`** is a type-only import that is bound to the id. All ids of the project are collected first, so two modules can refer to each other, in either order. The name is an ordinary name of the module: it can collide (BIND01), and the declaration behind it has to be exported by its module. Nothing is searched, no ambient name is tried and nothing is loaded at run time. So it cannot reach another copy of the library.
+- **Omitted overloads.** A call that no given overload and no omitted one fits is an ordinary error. An omitted overload is ruled out by the number of inputs, or by one input whose known type, with its `values`, cannot take the argument. If it is not ruled out, the call is LINK10 with the reason, also if a given overload fits. An unknown input rules nothing out. The omission stands in the module that declares the given overloads.
+- **Kinds** are about arguments that a program can write, with every conversion of the language: a fixed array or a list for a slice is `"list"`, a class or a handle `"object"`. They only rule out, and only if no arm of the argument's type can have one of the kinds. An open type parameter and `Unknown` can have every kind. They never choose or rank an overload.
+    - A target describes only what is left after it has split a function by the number of inputs and by the forms that it gives. `readFileSync(path, "utf8")` with a text or a `URL` as path is two: the first is given, the second is omitted with `"object"` for the path.
+    - Alternatives that belong together are separate omissions, each with an id of its own. An input has a type or kinds: both, or the same kind twice, is IN10.
+    - Three cases differ. An input without a row is unknown and rules nothing out. The type `never` rules out every argument, for example for a `ref struct` of .NET. The kind `"null"` is a `null` that is written; an input that is left out is a matter of `count`.
+- **`nameItems`** compares `text` with the content of the module. A difference is IN10, so facts for yesterday's file are never used for today's. Each `name` has to fit exactly one declaration; none and several are IN10. This is for a native file and for the platform list.
+
+**Facts.** Each function states one fact about a subject of an id. A subject is `"whole"`, `"receiver"`, `"result"`, `"input"` or `"type"`. `position` counts inputs and type parameters, and for `"result"` the inputs of the functions that the operation gives ([part 14](14-descriptions.md), section 9). It is 0 for the first two. A function without a subject below is about the input at `position`.
+
+| Function | Facts of part 14, section 4 |
+| --- | --- |
+| `stateFact(project, id, subject, position, fact, value)` | those with one closed value: `fails`, `ends`, `keeps`, `accepts`, `reenters`, `category`, `identity`, `escapes`, `provided`, `open`, and `sendable` and `shareable` with `no`, `yes` or `if` |
+| `stateCondition(project, id, fact, parameter)` | one type parameter on which `sendable` or `shareable` with `if` depends |
+| `stateWrites(project, id, subject, position, success, error)` | `writes` |
+| `stateCalls(project, id, subject, position, during, later, repeated, foreign, overlapping)` | `calls`, for an input or a place of the result |
+| `stateRequires(project, id, subject, position, condition, text)` | `requires`: nothing, a condition that the compiler knows, or a text. The whole operation and each input can have one. |
+| `stateThread(project, id, place, position)` | `thread`: `"any"`, `"program"` for the thread on which the program runs, or `"input"` with its position |
+| `stateContains(project, id, kind, name, access)` | `contains`: `"nothing"`; `"parameter"` with its name; or `"loan"` with the name of its origin and `"read"` or `"mut"`. One row for each part. |
+| `stateRelease(project, id, fails, reachesLoan, required)` | `release` |
+| `stateUses(project, id, position, releases, keeps, calls)` | `uses` |
+| `stateText`, `stateNumber`, `stateTruth` `(project, id, position, value)` | one more value of `values`, also for an omitted function |
+| `stateSupplies(project, id, requirement, supplier)` | `satisfies`: in the class `id`, the function `supplier` supplies `requirement`. All three are ids. Every requirement of an interface in the head of the class needs one, unless it is `provided`. |
+| `stateNote(project, id, text)` | `note`: documentation for messages. It decides nothing. |
+
+In the compiler each of them is one class of the union `Fact`. A name that is not known, a fact that does not fit its subject, a double row and an impossible combination are IN10, reported by `checkSource`.
+
+- A fact that the checker does not use yet leaves the declaration out with "not supported yet". It is never dropped.
+- **`protocol` has no function yet.** On JavaScript every result arrives on the thread of the program, so an asynchronous function needs no statement about it. The function is added with the first target whose libraries settle on other threads, and changes none of these rows.
+
+**Links stay with the caller.** The compiler has no use for them. `Program` names by id: the external operation of each call and each function value, with its closed receiver, type and static arguments; the supplier of each requirement of an interface; the operation that releases a value; each conversion that can fail or copies; and the modules that are loaded because a value is imported from them, also if no call of them is left.
+
+Before it writes anything, the backend compares these ids with its own table: every id has exactly one link of the same instance, and the link supports the closed types. The target also compares the content that it described with the one that it links, both of which it has itself. A link that is missing, double, old or does not fit refuses the program. **Reason:** the compiler could only carry links from one side of the backend to the other.
+
+**Example.** `import { statSync } from "node:fs"` and `.size` in an application for JavaScript, without an installed library `node:`:
+
+    wantedModules  ->  { state: "open", rows: [{ instance: "app", specifier: "node:fs", path: null, names: ["statSync"], module: "main.ts", … }] }
+    spelledMembers ->  ["size"]
+
+    describeModule(p, "node@26.13.1", "fs", "node:fs", "sha256:…")
+    declareItem(p, "fs.statSync(string)", "statSync", "statSync", "export declare function statSync(path: string): Stats;")
+    stateRequires(p, "fs.statSync(string)", "whole", 0, "nothing", null)
+    stateThread(p, "fs.statSync(string)", "program", 0)
+    declareType(p, "fs.Stats", "Stats", "Stats", "export declare class Stats implements ImplicitlyCopyable")
+    stateFact(p, "fs.Stats", "whole", 0, "category", "handle")
+    stateContains(p, "fs.Stats", "nothing", null, null)
+    declareMember(p, "fs.Stats.size", "size", "size(): float64;")
+    stateRequires(p, "fs.Stats.size", "whole", 0, "nothing", null)
+    stateThread(p, "fs.Stats.size", "program", 0)
+    omitItem(p, "fs.statSync(string,StatOptions)", null, "statSync", 2, "the options decide between two results")
+    omittedInput(p, "fs.statSync(string,StatOptions)", 0, "string")
+    mapModule(p, "app", "node:fs", "node@26.13.1", "fs")
+
+Nothing says whether `statSync` can fail, so it can. A call with a text and a second input is LINK10 with the reason. If `node:fs/promises` is described too and gives the same `Stats`, that module has `referTo(p, "Stats", "fs.Stats")` and no class of its own.
+
+**Tests** on the invented target, beside those of part 14: the same version installed twice, with `referTo`, `passOn` and facts on both; two versions with the same spelling under two local names; two modules that refer to each other; a row for a file whose text has changed; `f(string)` given and `f(int32)` omitted, called with each, and with an omitted `f` whose input is unknown; a re-export in a later source that wants one more name; `"./x"` missing in one of two folders; a source with an error and an exhausted limit while collecting, with one and with five calls of `wantedModules`; a backend table with a missing, a double and an old link.

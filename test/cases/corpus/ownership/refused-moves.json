@@ -5,61 +5,75 @@
       "cases": [
         {
           "name": "invalid-move-calls-match-copy-1",
-          "source": "import { move, copy } from \"tsonic/core\";@reference class File{}function bad(owner:File):void{move();}export function main(): void {}",
-          "refused": [{ "code": "CALL02", "at": "move()", "start": 94, "end": 100, "related": [{ "at": "move", "start": 94, "end": 98 }] }]
+          "source": "@reference class File{}function bad(owner:File):void{move();}export function main(): void {}",
+          "refused": [
+            { "code": "CALL02", "at": "move()", "start": 53, "end": 59, "related": [{ "at": "move", "start": 53, "end": 57 }] }
+          ]
         },
         {
           "name": "invalid-move-calls-match-copy-2",
-          "source": "import { move, copy } from \"tsonic/core\";@reference class File{}function bad(owner:File):void{copy();}export function main(): void {}",
-          "refused": [{ "code": "CALL02", "at": "copy()", "start": 94, "end": 100, "related": [{ "at": "copy", "start": 94, "end": 98 }] }]
+          "source": "@reference class File{}function bad(owner:File):void{copy();}export function main(): void {}",
+          "refused": [
+            { "code": "CALL02", "at": "copy()", "start": 53, "end": 59, "related": [{ "at": "copy", "start": 53, "end": 57 }] }
+          ]
         },
         {
           "name": "invalid-move-calls-match-copy-3",
-          "source": "import { move, copy } from \"tsonic/core\";@reference class File{}function bad(owner:File):void{copy<int32>(owner);}export function main(): void {}",
-          "refused": [{ "code": "SIG03", "at": "<int32>", "start": 98, "end": 105, "related": [{ "at": "copy", "start": 94, "end": 98 }] }]
+          "source": "@reference class File{}function bad(owner:File):void{copy<int32>(owner);}export function main(): void {}",
+          "refused": [
+            { "code": "SIG03", "at": "<int32>", "start": 57, "end": 64, "related": [{ "at": "copy", "start": 53, "end": 57 }] }
+          ]
         },
         {
           "name": "invalid-move-calls-match-copy-4",
-          "source": "import { move, copy } from \"tsonic/core\";@reference class File{}function bad(owner:File):void{move<int32>(owner);}export function main(): void {}",
-          "refused": [{ "code": "SIG03", "at": "<int32>", "start": 98, "end": 105, "related": [{ "at": "move", "start": 94, "end": 98 }] }]
+          "source": "@reference class File{}function bad(owner:File):void{move<int32>(owner);}export function main(): void {}",
+          "refused": [
+            { "code": "SIG03", "at": "<int32>", "start": 57, "end": 64, "related": [{ "at": "move", "start": 53, "end": 57 }] }
+          ]
         },
         {
           "name": "invalid-move-calls-match-copy-5",
-          "source": "import { copy } from \"tsonic/core\";function bad():void{const value=copy;}export function main(): void {}",
-          "refused": [{ "code": "BODY05", "at": "copy", "start": 67, "end": 71 }]
+          "source": "function bad():void{const value=copy;}export function main(): void {}",
+          "refused": [{ "code": "BODY05", "at": "copy", "start": 32, "end": 36 }]
         },
         {
           "name": "invalid-move-calls-match-copy-6",
-          "source": "import { move } from \"tsonic/core\";function bad():void{const value=move;}export function main(): void {}",
-          "refused": [{ "code": "BODY05", "at": "move", "start": 67, "end": 71 }]
+          "source": "function bad():void{const value=move;}export function main(): void {}",
+          "refused": [{ "code": "BODY05", "at": "move", "start": 32, "end": 36 }]
         },
         {
           "name": "invalid-move-calls-match-copy-7",
-          "source": "import { move } from \"tsonic/core\";@reference class File{}function bad(owner:mut<File>):void{move(owner);}export function main(): void {}",
-          "refused": [{ "code": "MOVE01", "at": "owner", "start": 98, "end": 103, "related": [{ "at": "move", "start": 93, "end": 97 }] }]
+          "source": "@reference class File{}function bad(owner:mut<File>):void{move(owner);}export function main(): void {}",
+          "refused": [
+            { "code": "MOVE01", "at": "owner", "start": 63, "end": 68, "related": [{ "at": "move", "start": 58, "end": 62 }] }
+          ]
         },
         {
           "name": "invalid-move-calls-match-copy-8",
-          "source": "import { move } from \"tsonic/core\";function bad():void{move(1);}export function main(): void {}",
-          "refused": [{ "code": "MOVE01", "at": "1", "start": 60, "end": 61, "related": [{ "at": "move", "start": 55, "end": 59 }] }]
+          "source": "function bad():void{move(1);}export function main(): void {}",
+          "refused": [
+            { "code": "MOVE01", "at": "1", "start": 25, "end": 26, "related": [{ "at": "move", "start": 20, "end": 24 }] }
+          ]
         },
         {
           "name": "invalid-move-calls-match-copy-9",
-          "source": "import { move } from \"tsonic/core\";const value:int32=1;function bad():void{move(value);}export function main(): void {}",
-          "refused": [{ "code": "MOVE01", "at": "value", "start": 80, "end": 85, "related": [{ "at": "move", "start": 75, "end": 79 }] }]
+          "source": "const value:int32=1;function bad():void{move(value);}export function main(): void {}",
+          "refused": [
+            { "code": "MOVE01", "at": "value", "start": 45, "end": 50, "related": [{ "at": "move", "start": 40, "end": 44 }] }
+          ]
         },
         {
           "name": "invalid-move-calls-match-copy-10",
-          "source": "import { copy, move } from \"tsonic/core\";class File implements Copyable{}function bad(owner:File):void{move(copy(owner));}export function main(): void {}",
+          "source": "class File implements Copyable{}function bad(owner:File):void{move(copy(owner));}export function main(): void {}",
           "refused": [
-            { "code": "MOVE01", "at": "copy(owner)", "start": 108, "end": 119, "related": [{ "at": "move", "start": 103, "end": 107 }] }
+            { "code": "MOVE01", "at": "copy(owner)", "start": 67, "end": 78, "related": [{ "at": "move", "start": 62, "end": 66 }] }
           ]
         },
         {
           "name": "invalid-move-calls-match-copy-11",
-          "source": "import { move } from \"tsonic/core\";@reference class File{}function bad():void{let owner=new File();move(move(owner));}export function main(): void {}",
+          "source": "@reference class File{}function bad():void{let owner=new File();move(move(owner));}export function main(): void {}",
           "refused": [
-            { "code": "MOVE01", "at": "move(owner)", "start": 104, "end": 115, "related": [{ "at": "move", "start": 99, "end": 103 }] }
+            { "code": "MOVE01", "at": "move(owner)", "start": 69, "end": 80, "related": [{ "at": "move", "start": 64, "end": 68 }] }
           ]
         }
       ]
@@ -69,9 +83,9 @@
       "cases": [
         {
           "name": "moving-consumed-local-reports-second",
-          "source": "import { move } from \"tsonic/core\";@reference class File{}function bad():void{let owner=new File();move(owner);move(owner);}export function main(): void {}",
+          "source": "@reference class File{}function bad():void{let owner=new File();move(owner);move(owner);}export function main(): void {}",
           "refused": [
-            { "code": "LOCAL01", "at": "owner", "start": 116, "end": 121, "related": [{ "at": "owner", "start": 82, "end": 87 }] }
+            { "code": "LOCAL01", "at": "owner", "start": 81, "end": 86, "related": [{ "at": "owner", "start": 47, "end": 52 }] }
           ]
         }
       ]

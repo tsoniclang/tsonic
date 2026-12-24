@@ -3,7 +3,7 @@ import { IdList } from "../base/id-list.js";
 import { chargeFlow } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Facts } from "../flow/facts.js";
-import { type Merge, Paths } from "../flow/paths.js";
+import { Fork as Forked, type Merge, Paths } from "../flow/paths.js";
 import type { Passage } from "../flow/routes.js";
 import type { Region, RegionId } from "../flow/regions.js";
 import { is, move, type mut, type owned, type uint32 } from "../platform/core.js";
@@ -15,6 +15,9 @@ import { kindNever } from "../types/domains.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import { type ExpressionId, Negation, Read, Tested, View } from "./expressions.js";
+
+// The place of the fact that nobody knows whether control gets here. No local has this number.
+const doubtRoot: uint32 = 0xffff_fffe;
 
 type States = Facts<Region, TypeRow>;
 export type Exits = Paths<Region, TypeRow>;
@@ -49,23 +52,9 @@ export class Union implements Merge<Region, TypeRow>, Passage<Region, TypeRow> {
     }
 }
 
-export class Fork {
-    yes: Exits;
-    no: Exits;
-    private inverted: boolean;
+export type Fork = Forked<Region, TypeRow>;
 
-    constructor(mark: uint32) {
-        this.yes = exits(mark);
-        this.no = exits(mark);
-        this.inverted = false;
-    }
-
-    reverse(this: mut<Fork>): void { this.inverted = !this.inverted; }
-
-    enter(facts: mut<States>, positive: boolean): boolean {
-        return positive !== this.inverted ? this.yes.resume(facts) : this.no.resume(facts);
-    }
-}
+export function forked(mark: uint32): Fork { return new Forked<Region, TypeRow>(mark); }
 
 class Answer {
     readonly id: ExpressionId;
@@ -113,6 +102,15 @@ export class Narrowing {
         return place === null ? null : this.facts.get(place);
     }
 
+    // Control goes on only if the function that was called gives something back, and its name has no meaning. This is a fact, so it
+    // holds where ways meet only if it holds on all of them.
+    doubt(this: mut<Narrowing>, rows: mut<TypedRows>, never: TypeId): void { this.facts.set(rows.places.regions.root(doubtRoot), never); }
+
+    doubted(rows: TypedRows): boolean {
+        const place = rows.places.regions.rootAt(doubtRoot);
+        return place !== null && this.facts.get(place) !== null;
+    }
+
     // A fact with the declared type of a local is about a function. Nobody can store another kind of function there.
     exclusive(this: mut<Narrowing>, rows: mut<TypedRows>, id: ExpressionId, site: Span, reports: mut<Reports>): void {
         rows.write(id);
@@ -147,23 +145,12 @@ export class Narrowing {
         const place = rows.places.at(id);
         const watching = rowCount(this.watches) !== 0;
         if (place === null || (this.facts.mark() === 0 && !watching)) return;
-        const destination = rows.places.regions.at(place);
-        let pending = new IdList<Region>();
-        pending.append(rows.places.anchor(place));
-        while (pending.count() !== 0) {
-            const current = pending.pop();
-            if (!reports.admitWork(chargeFlow, destination.uncertain ? destination.depth + 1 : 1, site)) return;
-            if (destination.uncertain && !rows.places.regions.overlaps(place, current)) continue;
-            const inside = rows.places.regions.at(current).depth >= destination.depth;
-            if (inside && !(payload && current.same(place))) {
-                this.facts.set(current, null);
-                if (watching) this.written.append(current);
-            }
-            let child = rows.places.regions.firstBelow(current);
-            while (child !== null) {
-                pending.append(child);
-                child = rows.places.regions.next(child);
-            }
+        const reach = rows.places.regions.changed(place, payload);
+        if (!reports.admitWork(chargeFlow, reach.work, site)) return;
+        for (let i: uint32 = 0; i < reach.places.count(); i += 1) {
+            const current = reach.places.at(i);
+            this.facts.set(current, null);
+            if (watching) this.written.append(current);
         }
     }
 
@@ -181,6 +168,13 @@ export class Narrowing {
         if (is<Tested>(meaning)) {
             const path = rows.places.stable(meaning.subject);
             if (path !== null) this.facts.set(path, answer ? meaning.split.matched : meaning.split.remaining);
+            const shape = meaning.question.shape;
+            if (answer && shape !== null) {
+                for (let position: uint32 = 0; position < shape.count; position += 1) {
+                    const lesson = rowAt(rows.lessons, shape.first + position);
+                    this.facts.set(lesson.place, lesson.type);
+                }
+            }
         }
         edge.collect(this.facts, join);
         this.facts.undo(edge.mark);
@@ -201,13 +195,13 @@ export class Narrowing {
             let last = popRow(this.latest);
             if (last.id.same(id)) {
                 if (inverted) last.fork.reverse();
-                const empty = new Fork(0);
+                const empty = forked(0);
                 const fork = move(last.fork);
                 last.fork = move(empty);
                 return move(fork);
             }
         }
-        let fork = new Fork(this.facts.mark());
+        let fork = forked(this.facts.mark());
         let join = new Union(types, reports, site);
         this.edge(rows, id, !inverted, fork.yes, join);
         this.edge(rows, id, inverted, fork.no, join);

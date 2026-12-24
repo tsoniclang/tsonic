@@ -1,17 +1,20 @@
+import { IdList } from "../base/id-list.js";
 import { Id } from "../base/id.js";
+import { Join } from "../core/build.js";
 import { Arithmetic } from "../core/compute.js";
 import { Origin, roleWritten } from "../core/origin.js";
-import type { PlaceId } from "../core/place.js";
+import type { PlaceId, Taken } from "../core/place.js";
 import { Slot } from "../core/slot.js";
 import { Write } from "../core/transfer.js";
-import { Error, is, type mut } from "../platform/core.js";
+import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import { mutablePassing, ownedPassing } from "../types/type-rows.js";
 import type { TypedRows } from "../typing/body.js";
 import { DirectCall, type ExpressionId, Projection } from "../typing/expressions.js";
-import { type Combine, Declaration, Store, Update } from "../typing/statements.js";
+import { type Combine, Declaration, Extend, Store, Update } from "../typing/statements.js";
 import { destinationRoot, expression, granted, supplied } from "./expressions.js";
 import type { Frame } from "./frame.js";
+import { partsOf } from "./joining.js";
 import { pinParent, unpin } from "./pins.js";
 import { projected, through } from "./places.js";
 import { widen } from "./unions.js";
@@ -34,7 +37,7 @@ function store(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Store
     if (place === null) return;
     const mode = cell && is<Projection>(target) ? target.rights.content : ownedPassing;
     const source = rows.expressions.at(action.value);
-    const hold = pinParent(frame, rows, action.target, place, action.value);
+    const hold = pinParent(frame, rows, origin.node, place, action.value);
     const input = granted(frame, rows, action.value, mode);
     const value = widen(frame, source, source.type, destinationRow.type, input);
     unpin(frame, destinationRow.node, hold);
@@ -57,6 +60,28 @@ function update(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Upda
     frame.emit(origin, new Write(held, result));
 }
 
+// The old text and all parts of the new one are joined at once.
+function extend(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Extend): void {
+    const place = destination(frame, rows, action.target, false);
+    if (place === null) return;
+    const target = rows.expressions.at(action.target);
+    const loan = read(frame, target.node, place, mutablePassing);
+    const held = through(frame, loan);
+    let inputs = new IdList<Taken>();
+    const previous = read(frame, target.node, held, ownedPassing);
+    inputs.append(frame.builder.rows.taken.add(previous));
+    const parts = partsOf(rows, action.value);
+    for (let position: uint32 = 0; position < parts.count(); position += 1) {
+        const value = expression(frame, rows, parts.at(position));
+        if (value === null) return;
+        inputs.append(frame.builder.rows.taken.add(value));
+    }
+    const result = frame.temporary(target.type);
+    const all = frame.builder.rows.pool.run(inputs);
+    frame.emit(origin, new Join(result, all));
+    frame.emit(origin, new Write(held, result));
+}
+
 // The old value is held from its reading until the result is installed.
 function combine(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Combine): void {
     const place = destination(frame, rows, action.target, false);
@@ -74,7 +99,7 @@ function combine(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Com
     if (value !== null) frame.emit(origin, new Write(held, value));
 }
 
-export function assign(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Declaration | Store | Update | Combine): void {
+export function assign(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Declaration | Store | Update | Extend | Combine): void {
     const origin = new Origin(node, roleWritten);
     if (is<Declaration>(action)) {
         frame.declare(action.local, rows.locals.at(action.local));
@@ -95,6 +120,7 @@ export function assign(frame: mut<Frame>, rows: TypedRows, node: NodeId, action:
         }
     } else if (is<Store>(action)) store(frame, rows, origin, action);
     else if (is<Update>(action)) update(frame, rows, origin, action);
+    else if (is<Extend>(action)) extend(frame, rows, origin, action);
     else combine(frame, rows, origin, action);
     if (!frame.stopped()) frame.endExpression(origin);
 }

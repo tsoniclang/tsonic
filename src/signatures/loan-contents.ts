@@ -1,0 +1,217 @@
+import { IdList } from "../base/id-list.js";
+import { PairIndex } from "../base/pair-index.js";
+import { type Uint32Vector, zeros } from "../base/uint32-vector.js";
+import { chargeHeaders } from "../diagnostics/dimensions.js";
+import type { Reports } from "../diagnostics/reports.js";
+import type { Declaration, DeclarationId } from "../names/declaration.js";
+import type { Bindings } from "../names/scopes.js";
+import { TypeBinder, typeSource } from "../names/symbol.js";
+import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
+import { classRole, contractInterface } from "../syntax/declaration-roles.js";
+import { Contract as Aggregate, Field, TypeAlias } from "../syntax/declaration.js";
+import type { Node, NodeId } from "../syntax/node.js";
+import type { Syntax } from "../syntax/tree.js";
+import { ArrayType, FunctionType, GroupedType, TypeApplication, TypeSequence, UnionType } from "../syntax/type-syntax.js";
+import { insideAt, libraryKind } from "../types/domains.js";
+import { mutableMode, type OriginLayouts, readMode, type ResultMode, valueMode } from "../types/origins.js";
+
+// A loan that every value of the type can have.
+export class CertainLoan implements ImplicitlyCopyable {
+    readonly access: ResultMode;
+
+    constructor(access: ResultMode) { this.access = access; }
+}
+
+// A type parameter, or its application as in `F<T>`.
+export class ParameterUse implements ImplicitlyCopyable {
+    readonly binder: TypeBinder;
+    readonly applied: boolean;
+
+    constructor(binder: TypeBinder, applied: boolean) {
+        this.binder = binder;
+        this.applied = applied;
+    }
+}
+
+// A class or an alias, with the node that has the arguments.
+export class DeclaredUse implements ImplicitlyCopyable {
+    readonly owner: DeclarationId;
+    readonly node: NodeId;
+
+    constructor(owner: DeclarationId, node: NodeId) {
+        this.owner = owner;
+        this.node = node;
+    }
+}
+
+export type Meeting = CertainLoan | ParameterUse | DeclaredUse;
+
+// What stands at this node of a type below a container. Adds the types inside of it to `parts`.
+export function meet(bindings: Bindings, layouts: OriginLayouts, node: NodeId, parts: mut<IdList<Node>>): Meeting | null {
+    const syntax = bindings.syntax();
+    const data = syntax.production(node);
+    if (is<FunctionType>(data)) return new CertainLoan(valueMode);
+    if (is<GroupedType>(data)) parts.append(syntax.child(node, 0));
+    else if (is<ArrayType>(data)) parts.append(data.element.of(node));
+    else if (is<UnionType>(data)) {
+        for (let position: uint32 = 0; position < syntax.childCount(node); position += 1) parts.append(syntax.child(node, position));
+    } else if (is<TypeSequence>(data)) {
+        // Without names it is not a record, or one that has a finding.
+        if (layouts.sites.at(node) === null) return null;
+        for (let position: uint32 = 0; position < syntax.childCount(node); position += 1) {
+            parts.append(syntax.child(syntax.child(node, position), 1));
+        }
+    } else return named(bindings, node, parts);
+    return null;
+}
+
+function named(bindings: Bindings, node: NodeId, parts: mut<IdList<Node>>): Meeting | null {
+    const syntax = bindings.syntax();
+    const data = syntax.production(node);
+    const applied = is<TypeApplication>(data);
+    const head = is<TypeApplication>(data) ? data.head.of(node) : node;
+    const target = bindings.sourceType(head);
+    if (target !== null) {
+        if (is<TypeBinder>(target)) return new ParameterUse(target, applied);
+        const source = typeSource(target);
+        const declaration = syntax.production(source.site);
+        if (is<Aggregate>(declaration) && declaration.role.same(contractInterface)) return new CertainLoan(valueMode);
+        return new DeclaredUse(source.owner, node);
+    }
+    const role = bindings.coreType(head);
+    if (role === null) return null;
+    if (role.isBorrowAccess()) return new CertainLoan(readMode);
+    if (role.isMutableAccess()) return new CertainLoan(mutableMode);
+    const inside = insideOf(bindings, node);
+    if (inside !== null) parts.append(inside);
+    else if ((role.isOriginContract() || role.isOwnedAccess()) && syntax.childCount(node) > 1) parts.append(syntax.child(node, 1));
+    return null;
+}
+
+// The written type of the values in a map, a set or another library type that has values inside.
+export function insideOf(bindings: Bindings, node: NodeId): NodeId | null {
+    const syntax = bindings.syntax();
+    const data = syntax.production(node);
+    if (!is<TypeApplication>(data)) return null;
+    const role = bindings.coreType(data.head.of(node));
+    if (role === null || !role.isLibrary()) return null;
+    const at = insideAt(libraryKind(role));
+    return at === null || syntax.childCount(node) <= at + 1 ? null : syntax.child(node, at + 1);
+}
+
+// A type that stands in a class or an alias.
+class Site implements ImplicitlyCopyable {
+    readonly owner: DeclarationId;
+    readonly node: NodeId;
+
+    constructor(owner: DeclarationId, node: NodeId) {
+        this.owner = owner;
+        this.node = node;
+    }
+}
+
+// One of the places that name a declaration. They are a chain, in which zero is the end.
+class Naming implements ImplicitlyCopyable {
+    readonly site: Site;
+    readonly next: uint32;
+
+    constructor(site: Site, next: uint32) {
+        this.site = site;
+        this.next = next;
+    }
+}
+
+class Discovery {
+    private pending: List<Site>;
+    private seen: PairIndex;
+    private namings: List<Naming>;
+    private firsts: Uint32Vector;
+    // The declarations with a new answer, for those that name them.
+    private changed: IdList<Declaration>;
+
+    constructor(declarations: uint32) {
+        this.pending = createList<Site>();
+        this.seen = new PairIndex();
+        this.namings = createList<Naming>();
+        this.firsts = zeros(declarations);
+        this.changed = new IdList<Declaration>();
+    }
+
+    visit(this: mut<Discovery>, owner: DeclarationId, node: NodeId): void {
+        if (this.seen.insert(node.position, 0, 0) === null) appendRow(this.pending, new Site(owner, node));
+    }
+
+    private note(this: mut<Discovery>, owner: DeclarationId, grown: boolean): void {
+        if (grown) this.changed.append(owner);
+    }
+
+    // False if the work is not admitted.
+    finish(this: mut<Discovery>, bindings: Bindings, layouts: mut<OriginLayouts>, reports: mut<Reports>): boolean {
+        const syntax = bindings.syntax();
+        let parts = new IdList<Node>();
+        while (true) {
+            if (rowCount(this.pending) !== 0) {
+                const site = popRow(this.pending);
+                if (!reports.admitWork(chargeHeaders, 1, syntax.span(site.node))) return false;
+                parts.clear();
+                const meeting = meet(bindings, layouts, site.node, parts);
+                for (let position: uint32 = 0; position < parts.count(); position += 1) this.visit(site.owner, parts.at(position));
+                if (meeting !== null) this.meeting(syntax, layouts, site, meeting);
+            } else if (this.changed.count() !== 0) {
+                const owner = this.changed.pop();
+                let next = this.firsts.at(owner.position);
+                while (next !== 0) {
+                    const naming: Naming = rowAt(this.namings, next - 1);
+                    if (!reports.admitWork(chargeHeaders, 1, syntax.span(naming.site.node))) return false;
+                    this.pass(syntax, layouts, owner, naming.site);
+                    next = naming.next;
+                }
+            } else return true;
+        }
+    }
+
+    private meeting(this: mut<Discovery>, syntax: Syntax, layouts: mut<OriginLayouts>, site: Site, meeting: Meeting): void {
+        const owner = site.owner;
+        if (is<CertainLoan>(meeting)) this.note(owner, layouts.contents.addLoan(owner, meeting.access));
+        else if (is<ParameterUse>(meeting)) {
+            const binder = meeting.binder;
+            const known = !meeting.applied && typeSource(binder).owner.same(owner);
+            this.note(owner, known ? layouts.contents.addParameter(owner, binder.position) : layouts.contents.addApplied(owner));
+        } else {
+            const target = meeting.owner;
+            appendRow(this.namings, new Naming(site, this.firsts.at(target.position)));
+            this.firsts.replace(target.position, rowCount(this.namings));
+            this.pass(syntax, layouts, target, site);
+        }
+    }
+
+    // What the declaration has inside is inside of the one that names it here, with the arguments filled in.
+    private pass(this: mut<Discovery>, syntax: Syntax, layouts: mut<OriginLayouts>, target: DeclarationId, site: Site): void {
+        const owner = site.owner;
+        const loan = layouts.contents.loan(target);
+        if (loan !== null) this.note(owner, layouts.contents.addLoan(owner, loan));
+        if (layouts.contents.applied(target)) this.note(owner, layouts.contents.addApplied(owner));
+        for (let position: uint32 = 1; position < syntax.childCount(site.node); position += 1) {
+            if (layouts.contents.parameter(target, position - 1)) this.visit(owner, syntax.child(site.node, position));
+        }
+    }
+}
+
+// Finds the contents of all classes and aliases. False if the work is not admitted.
+export function declareContents(bindings: Bindings, layouts: mut<OriginLayouts>, reports: mut<Reports>): boolean {
+    const syntax = bindings.syntax();
+    let discovery = new Discovery(bindings.count());
+    for (let position: uint32 = 0; position < bindings.count(); position += 1) {
+        const id = bindings.declarationAt(position);
+        const node = bindings.definition(id);
+        const data = syntax.production(node);
+        if (is<TypeAlias>(data)) discovery.visit(id, data.target.of(node));
+        if (!is<Field>(data)) continue;
+        const owner = bindings.parent(id);
+        if (owner === null || bindings.hasReferenceDecorator(owner)) continue;
+        const parent = syntax.production(bindings.definition(owner));
+        if (is<Aggregate>(parent) && classRole(parent.role)) discovery.visit(owner, data.annotation.of(node));
+    }
+    return discovery.finish(bindings, layouts, reports);
+}

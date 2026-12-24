@@ -2,11 +2,12 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import { AbsentConstant, AggregateConstant, ChangedElement, type Constant, type ConstantId, FilledConstant,
-    ScalarConstant, TextConstant } from "../core/constant.js";
-import type { ClassLayout } from "../core/layout.js";
+    ScalarConstant, TextConstant, PatternConstant } from "../core/constant.js";
+import type { Field } from "../core/layout.js";
+import type { Run } from "../core/run.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
-import { kindAbsence, kindFixedArray } from "../types/domains.js";
+import { kindAbsence, kindArray, kindList, hasEntries } from "../types/domains.js";
 import { sameTypeId, type TypeId } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
 import type { Account } from "./account.js";
@@ -14,7 +15,7 @@ import { isUnion, zeroOf } from "./constants.js";
 import type { Memory } from "./memory.js";
 import { type Produced, Prohibited, Refused } from "./outcome.js";
 import type { ConstantRows } from "./source.js";
-import { type Cell, type ObjectId, ObjectMark, plainCell, TextValue } from "./value.js";
+import { type Cell, type ObjectId, ObjectMark, plainCell, TextValue, PatternValue } from "./value.js";
 
 class Visit implements ImplicitlyCopyable {
     readonly cell: Cell;
@@ -111,7 +112,7 @@ class Storing {
             if (zero === null || !same(memory.read(object, position), zero)) others.append(position);
         }
         const count = others.count();
-        const sparse = length - count > count;
+        const sparse = length - count > count && rows.types().kind(type).same(kindArray);
         if (sparse) appendRow<Visit | Join | Change>(this.work, new Change(type, count));
         else appendRow<Visit | Join | Change>(this.work, new Join(type, length));
         for (let index = sparse ? count : length; index > 0; index -= 1) {
@@ -123,11 +124,11 @@ class Storing {
     }
 
     private fields<R extends ConstantRows>(this: mut<Storing>, rows: R, memory: Memory, object: ObjectId,
-        layout: ClassLayout): void {
-        const count = layout.fields.count;
-        appendRow<Visit | Join | Change>(this.work, new Join(layout.type, count));
+        type: TypeId, fields: Run<Field>): void {
+        const count = fields.count;
+        appendRow<Visit | Join | Change>(this.work, new Join(type, count));
         for (let position = count; position > 0; position -= 1) {
-            const field = rows.field(layout.fields, position - 1);
+            const field = rows.field(fields, position - 1);
             this.begin(memory.read(object, position - 1), field.type);
         }
     }
@@ -135,15 +136,16 @@ class Storing {
     // False if the object cannot be a constant.
     private object<R extends ConstantRows>(this: mut<Storing>, rows: R, memory: Memory, object: ObjectId,
         type: TypeId): boolean {
-        if (rows.types().kind(type).same(kindFixedArray)) {
+        if (rows.types().kind(type).same(kindArray) || rows.types().kind(type).same(kindList)) {
             this.array(rows, memory, object, type);
             return true;
         }
-        const layout = rows.layout(type);
-        if (layout === null) throw new Error("An object without a class");
+        if (hasEntries(rows.types().kind(type))) return false;
+        const fields = rows.fieldsOf(type);
+        if (fields === null) throw new Error("An object without fields");
         const cleanup = rows.cleanup(type);
-        if (layout.reference || (cleanup !== null && cleanup.hook !== null)) return false;
-        this.fields(rows, memory, object, layout);
+        if (rows.shared(type) || (cleanup !== null && cleanup.hook !== null)) return false;
+        this.fields(rows, memory, object, type, fields);
         return true;
     }
 
@@ -165,6 +167,10 @@ class Storing {
         }
         if (is<TextValue>(value)) {
             this.done.append(rows.addConstant(new TextConstant(value.text)));
+            return true;
+        }
+        if (is<PatternValue>(value)) {
+            this.done.append(rows.addConstant(new PatternConstant(visit.type, value.pattern)));
             return true;
         }
         return is<Id<ObjectMark>>(value) && this.object(rows, memory, value, visit.type);

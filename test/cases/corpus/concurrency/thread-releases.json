@@ -1,0 +1,573 @@
+{
+  "rules": [
+    {
+      "rule": "Operations of a list and a map that release elements run the hooks of these",
+      "cases": [
+        {
+          "name": "cleared-list",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { tied } from \"native\";",
+                "function send<T extends Sendable>(t: T): void {}",
+                "class K { @drop close(this: mut<K>): void { tied(); } }",
+                "class A { go(l: mut<K[]>): void { l.clear(); } }",
+                "export function run(): void { send(new A()); }"
+              ]
+            }
+          ],
+          "maps": [
+            [
+              "app",
+              "native",
+              [
+                "sys",
+                "native"
+              ]
+            ]
+          ],
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "native",
+              "native": "Native",
+              "content": "1",
+              "items": [
+                {"id":"tied","name":"tied","text":"export declare function tied(): void;","facts":{"fails":false,"thread":"program","requires":"nothing","inputs":[]}}
+              ]
+            }
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "SEND01",
+              "at": "new A()",
+              "start": 220,
+              "end": 227,
+              "related": [
+                {"at":"tied()","start":124,"end":130}
+              ]
+            }
+          ]
+        },
+        {
+          "name": "cleared-list-free",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { free } from \"native\";",
+                "function send<T extends Sendable>(t: T): void {}",
+                "class K { @drop close(this: mut<K>): void { free(); } }",
+                "class A { go(l: mut<K[]>): void { l.clear(); } }",
+                "export function run(): void { send(new A()); }"
+              ]
+            }
+          ],
+          "maps": [
+            [
+              "app",
+              "native",
+              [
+                "sys",
+                "native"
+              ]
+            ]
+          ],
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "native",
+              "native": "Native",
+              "content": "1",
+              "items": [
+                {"id":"free","name":"free","text":"export declare function free(): void;","facts":{"fails":false,"thread":"any","requires":"nothing","inputs":[]}}
+              ]
+            }
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "set-of-a-map",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { tied } from \"native\";",
+                "function send<T extends Sendable>(t: T): void {}",
+                "class K { @drop close(this: mut<K>): void { tied(); } }",
+                "class A { go(m: mut<Map<int32, Shared<K>>>, k: owned<Shared<K>>): void { m.set(1, move(k)); } }",
+                "export function run(): void { send(new A()); }"
+              ]
+            }
+          ],
+          "maps": [
+            [
+              "app",
+              "native",
+              [
+                "sys",
+                "native"
+              ]
+            ]
+          ],
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "native",
+              "native": "Native",
+              "content": "1",
+              "items": [
+                {"id":"tied","name":"tied","text":"export declare function tied(): void;","facts":{"fails":false,"thread":"program","requires":"nothing","inputs":[]}}
+              ]
+            }
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "SEND01",
+              "at": "new A()",
+              "start": 267,
+              "end": 274,
+              "related": [
+                {"at":"tied()","start":124,"end":130}
+              ]
+            }
+          ]
+        },
+        {
+          "name": "cleared-functions",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { free } from \"native\";",
+                "function send<T extends Sendable>(t: T): void {}",
+                "class A { go(l: mut<(() => void)[]>): void { free(); l.clear(); } }",
+                "export function run(): void { send(new A()); }"
+              ]
+            }
+          ],
+          "maps": [
+            [
+              "app",
+              "native",
+              [
+                "sys",
+                "native"
+              ]
+            ]
+          ],
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "native",
+              "native": "Native",
+              "content": "1",
+              "items": [
+                {"id":"free","name":"free","text":"export declare function free(): void;","facts":{"fails":false,"thread":"any","requires":"nothing","inputs":[]}}
+              ]
+            }
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "SEND01",
+              "at": "new A()",
+              "start": 183,
+              "end": 190,
+              "related": [
+                {"at":"l.clear()","start":133,"end":142}
+              ]
+            }
+          ]
+        },
+        {
+          "name": "cleared-numbers",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { free } from \"native\";",
+                "function send<T extends Sendable>(t: T): void {}",
+                "class A { go(l: mut<int32[]>): void { free(); l.clear(); } }",
+                "export function run(): void { send(new A()); }"
+              ]
+            }
+          ],
+          "maps": [
+            [
+              "app",
+              "native",
+              [
+                "sys",
+                "native"
+              ]
+            ]
+          ],
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "native",
+              "native": "Native",
+              "content": "1",
+              "items": [
+                {"id":"free","name":"free","text":"export declare function free(): void;","facts":{"fails":false,"thread":"any","requires":"nothing","inputs":[]}}
+              ]
+            }
+          ],
+          "library": true,
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "A library calls the functions that it gets on the same thread, also if any thread can call the library",
+      "cases": [
+        {
+          "name": "arrow",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { apply, tied } from \"native\";",
+                "function send<T extends Sendable>(t: T): void {}",
+                "class A { go(): void { apply(() => { tied(); }); } }",
+                "export function run(): void { send(new A()); }"
+              ]
+            }
+          ],
+          "maps": [
+            [
+              "app",
+              "native",
+              [
+                "sys",
+                "native"
+              ]
+            ]
+          ],
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "native",
+              "native": "Native",
+              "content": "1",
+              "items": [
+                {"id":"tied","name":"tied","text":"export declare function tied(): void;","facts":{"fails":false,"thread":"program","requires":"nothing","inputs":[]}},
+                {"id":"apply","name":"apply","text":"export declare function apply(run: () => void): void;","facts":{"fails":false,"thread":"any","requires":"nothing","inputs":[{"escapes":"no","calls":["during"],"accepts":"native"}]}}
+              ]
+            }
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "SEND01",
+              "at": "new A()",
+              "start": 175,
+              "end": 182,
+              "related": [
+                {"at":"tied()","start":124,"end":130}
+              ]
+            }
+          ]
+        },
+        {
+          "name": "arrow-free",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { apply, free } from \"native\";",
+                "function send<T extends Sendable>(t: T): void {}",
+                "class A { go(): void { apply(() => { free(); }); } }",
+                "export function run(): void { send(new A()); }"
+              ]
+            }
+          ],
+          "maps": [
+            [
+              "app",
+              "native",
+              [
+                "sys",
+                "native"
+              ]
+            ]
+          ],
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "native",
+              "native": "Native",
+              "content": "1",
+              "items": [
+                {"id":"free","name":"free","text":"export declare function free(): void;","facts":{"fails":false,"thread":"any","requires":"nothing","inputs":[]}},
+                {"id":"apply","name":"apply","text":"export declare function apply(run: () => void): void;","facts":{"fails":false,"thread":"any","requires":"nothing","inputs":[{"escapes":"no","calls":["during"],"accepts":"native"}]}}
+              ]
+            }
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "arrow-in-a-variable",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { apply, free } from \"native\";",
+                "function send<T extends Sendable>(t: T): void {}",
+                "class A { go(): void { const f = () => { free(); }; apply(f); } }",
+                "export function run(): void { send(new A()); }"
+              ]
+            }
+          ],
+          "maps": [
+            [
+              "app",
+              "native",
+              [
+                "sys",
+                "native"
+              ]
+            ]
+          ],
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "native",
+              "native": "Native",
+              "content": "1",
+              "items": [
+                {"id":"free","name":"free","text":"export declare function free(): void;","facts":{"fails":false,"thread":"any","requires":"nothing","inputs":[]}},
+                {"id":"apply","name":"apply","text":"export declare function apply(run: () => void): void;","facts":{"fails":false,"thread":"any","requires":"nothing","inputs":[{"escapes":"no","calls":["during"],"accepts":"native"}]}}
+              ]
+            }
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "function",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { apply, tied } from \"native\";",
+                "function send<T extends Sendable>(t: T): void {}",
+                "class A { go(): void { apply(tied); } }",
+                "export function run(): void { send(new A()); }"
+              ]
+            }
+          ],
+          "maps": [
+            [
+              "app",
+              "native",
+              [
+                "sys",
+                "native"
+              ]
+            ]
+          ],
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "native",
+              "native": "Native",
+              "content": "1",
+              "items": [
+                {"id":"tied","name":"tied","text":"export declare function tied(): void;","facts":{"fails":false,"thread":"program","requires":"nothing","inputs":[]}},
+                {"id":"apply","name":"apply","text":"export declare function apply(run: () => void): void;","facts":{"fails":false,"thread":"any","requires":"nothing","inputs":[{"escapes":"no","calls":["during"],"accepts":"native"}]}}
+              ]
+            }
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "SEND01",
+              "at": "new A()",
+              "start": 162,
+              "end": 169,
+              "related": [
+                {"at":"apply(tied)","start":110,"end":121}
+              ]
+            }
+          ]
+        },
+        {
+          "name": "library-in-a-variable",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { apply, tied } from \"native\";",
+                "function send<T extends Sendable>(t: T): void {}",
+                "class A { go(): void { const f = apply; f(() => { tied(); }); } }",
+                "export function run(): void { send(new A()); }"
+              ]
+            }
+          ],
+          "maps": [
+            [
+              "app",
+              "native",
+              [
+                "sys",
+                "native"
+              ]
+            ]
+          ],
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "native",
+              "native": "Native",
+              "content": "1",
+              "items": [
+                {"id":"tied","name":"tied","text":"export declare function tied(): void;","facts":{"fails":false,"thread":"program","requires":"nothing","inputs":[]}},
+                {"id":"apply","name":"apply","text":"export declare function apply(run: () => void): void;","facts":{"fails":false,"thread":"any","requires":"nothing","inputs":[{"escapes":"no","calls":["during"],"accepts":"native"}]}}
+              ]
+            }
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "SEND01",
+              "at": "new A()",
+              "start": 188,
+              "end": 195,
+              "related": [
+                {"at":"tied()","start":137,"end":143}
+              ]
+            }
+          ]
+        },
+        {
+          "name": "library-in-a-variable-free",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { apply, free } from \"native\";",
+                "function send<T extends Sendable>(t: T): void {}",
+                "class A { go(): void { const f = apply; f(() => { free(); }); } }",
+                "export function run(): void { send(new A()); }"
+              ]
+            }
+          ],
+          "maps": [
+            [
+              "app",
+              "native",
+              [
+                "sys",
+                "native"
+              ]
+            ]
+          ],
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "native",
+              "native": "Native",
+              "content": "1",
+              "items": [
+                {"id":"free","name":"free","text":"export declare function free(): void;","facts":{"fails":false,"thread":"any","requires":"nothing","inputs":[]}},
+                {"id":"apply","name":"apply","text":"export declare function apply(run: () => void): void;","facts":{"fails":false,"thread":"any","requires":"nothing","inputs":[{"escapes":"no","calls":["during"],"accepts":"native"}]}}
+              ]
+            }
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "not-known",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { apply } from \"native\";",
+                "function send<T extends Sendable>(t: T): void {}",
+                "class A { go(f: () => void): void { apply(f); } }",
+                "export function run(): void { send(new A()); }"
+              ]
+            }
+          ],
+          "maps": [
+            [
+              "app",
+              "native",
+              [
+                "sys",
+                "native"
+              ]
+            ]
+          ],
+          "libraries": [
+            {
+              "instance": "sys",
+              "module": "native",
+              "native": "Native",
+              "content": "1",
+              "items": [
+                {"id":"apply","name":"apply","text":"export declare function apply(run: () => void): void;","facts":{"fails":false,"thread":"any","requires":"nothing","inputs":[{"escapes":"no","calls":["during"],"accepts":"native"}]}}
+              ]
+            }
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "SEND01",
+              "at": "new A()",
+              "start": 166,
+              "end": 173,
+              "related": [
+                {"at":"apply(f)","start":117,"end":125}
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

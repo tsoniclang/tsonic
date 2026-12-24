@@ -7,23 +7,21 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { Constructor, Contract, Field, OperatorKey, Routine, TypeAlias } from "../syntax/declaration.js";
-import { contractClass, routineStaticMethod } from "../syntax/declaration-roles.js";
+import { Constructor, Contract, externalOperation, Field, OperatorKey, Routine, TypeAlias } from "../syntax/declaration.js";
+import { contractInterface, routineStaticMethod } from "../syntax/declaration-roles.js";
 import type { NodeId } from "../syntax/node.js";
 import type { SlotOperator } from "../syntax/operators.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { CoreId } from "./core.js";
 import { Declaration, type DeclarationId, definitionName, nameId, spelling } from "./declaration.js";
+import { hasParts } from "./destructuring.js";
 import { Heads } from "./heads.js";
-import { DeclaredType, Family } from "./symbol.js";
+import { DeclaredType, Families, Family } from "./symbol.js";
 
 export class OperatorGroup implements ImplicitlyCopyable {
-    readonly table: CoreId;
     readonly slot: SlotOperator;
     readonly family: Family;
 
-    constructor(table: CoreId, slot: SlotOperator, family: Family) {
-        this.table = table;
+    constructor(slot: SlotOperator, family: Family) {
         this.slot = slot;
         this.family = family;
     }
@@ -41,13 +39,13 @@ export class Operators {
     }
 
     register(this: mut<Operators>, heads: mut<Heads>, owner: DeclarationId, method: DeclarationId,
-        slot: SlotOperator, table: CoreId): void {
+        slot: SlotOperator): void {
         const next = rowCount(this.groups);
         const known = this.byOwner.insert(owner.position, slot.position, next);
-        if (known === null) appendRow(this.groups, new OperatorGroup(table, slot, Family.single(method)));
+        if (known === null) appendRow(this.groups, new OperatorGroup(slot, Family.single(method)));
         else {
             const family = heads.families.extend(rowAt(this.groups, known).family, method);
-            replaceRow(this.groups, known, new OperatorGroup(table, slot, family));
+            replaceRow(this.groups, known, new OperatorGroup(slot, family));
         }
         this.byMethod.insert(method.position, 0, known ?? next);
     }
@@ -63,6 +61,11 @@ export class Operators {
     }
 }
 
+function overloadable(syntax: Syntax, position: uint32): boolean {
+    const data = syntax.production(syntax.definition(position));
+    return (is<Routine>(data) || is<Constructor>(data)) && externalOperation(data);
+}
+
 // Field positions are relative to the declaring class. Methods and
 // constructors never occupy storage and cannot change a field's position.
 export class Members {
@@ -72,6 +75,9 @@ export class Members {
     private fields: PairIndex;
     private counts: Uint32Vector;
     private slots: PairIndex;
+    // The members without a body that share a name, by each of them.
+    private groups: PairIndex;
+    private families: List<Family>;
 
     constructor(count: uint32) {
         this.constructors = new PairIndex();
@@ -80,9 +86,34 @@ export class Members {
         this.fields = new PairIndex();
         this.counts = new Uint32Vector(count);
         this.slots = new PairIndex();
+        this.groups = new PairIndex();
+        this.families = createList<Family>();
     }
 
-    declare(this: mut<Members>, syntax: Syntax, id: DeclarationId, row: Declaration): DeclarationId | null {
+    family(id: DeclarationId): Family {
+        const group = this.groups.lookup(id.position, 0);
+        return group === null ? Family.single(id) : rowAt(this.families, group);
+    }
+
+    // The first member of the name if the two cannot stand together.
+    private join(this: mut<Members>, syntax: Syntax, first: uint32, id: DeclarationId, store: mut<Families>): DeclarationId | null {
+        const prior = new Id<Declaration>(first);
+        if (!overloadable(syntax, first) || !overloadable(syntax, id.position)) return prior;
+        const next = rowCount(this.families);
+        const known = this.groups.insert(first, 0, next);
+        if (known === null) {
+            const pair = store.extend(Family.single(prior), id);
+            appendRow(this.families, pair);
+            this.groups.insert(id.position, 0, next);
+        } else {
+            const longer = store.extend(rowAt(this.families, known), id);
+            replaceRow(this.families, known, longer);
+            this.groups.insert(id.position, 0, known);
+        }
+        return null;
+    }
+
+    declare(this: mut<Members>, syntax: Syntax, id: DeclarationId, row: Declaration, store: mut<Families>): DeclarationId | null {
         this.counts.append(0);
         const owner = row.parent;
         if (owner === null) return null;
@@ -95,16 +126,16 @@ export class Members {
         }
         if (is<Constructor>(data)) {
             const prior = this.constructors.insert(owner.position, 0, id.position);
-            return prior === null ? null : new Id<Declaration>(prior);
+            return prior === null ? null : this.join(syntax, prior, id, store);
         }
         const key = nameId(syntax, row.name);
         if (is<Routine>(data) && data.modifiers.role.same(routineStaticMethod)) {
             if (is<OperatorKey>(syntax.production(data.name.of(row.definition)))) return null;
             const prior = this.statics.insert(owner.position, key.position, id.position);
-            return prior === null ? null : new Id<Declaration>(prior);
+            return prior === null ? null : this.join(syntax, prior, id, store);
         }
         const prior = this.instances.insert(owner.position, key.position, id.position);
-        return prior === null ? null : new Id<Declaration>(prior);
+        return prior === null ? null : this.join(syntax, prior, id, store);
     }
 
     fieldCount(owner: DeclarationId): uint32 { return this.counts.at(owner.position); }
@@ -143,10 +174,10 @@ export class Declarations {
     members: Members;
     heads: Heads;
 
-    constructor(syntax: Syntax, prelude: boolean) {
+    constructor(syntax: Syntax) {
         this.rows = new Arena<Declaration>();
         this.members = new Members(syntax.definitionCount());
-        this.heads = new Heads(syntax, prelude);
+        this.heads = new Heads(syntax);
     }
 
     private insert(this: mut<Declarations>, syntax: Syntax, position: uint32): DeclarationId | null {
@@ -156,16 +187,26 @@ export class Declarations {
         const owner = parent === null ? null : new Id<Declaration>(parent);
         const row = new Declaration(definition, name, owner, syntax.definitionEnd(position));
         const id = this.rows.add(row);
-        const conflict = this.members.declare(syntax, id, row);
+        const conflict = this.members.declare(syntax, id, row, this.heads.families);
         if (owner !== null) return conflict;
         const data = syntax.production(definition);
+        // The names of a pattern are declarations of their own.
+        if (hasParts(syntax, name)) return null;
         const key = nameId(syntax, name);
         if (is<Contract>(data) || is<TypeAlias>(data)) {
-            const prior = this.heads.declareNamedType(key, new DeclaredType(id, definition));
+            const type = new DeclaredType(id, definition);
+            const prior = this.heads.declareNamedType(key, type);
+            if (syntax.fileOf(definition).parsed.unit().key().language()) this.heads.indexed = type;
             if (prior !== null) return prior.owner;
-            if (!is<Contract>(data) || !data.role.same(contractClass)) return null;
+            if (!is<Contract>(data) || data.role.same(contractInterface)) return null;
         }
         return this.heads.declare(syntax, key, id);
+    }
+
+    // Takes the declarations of the source of the language away. No key of an index can lead there afterwards.
+    withdraw(this: mut<Declarations>, count: uint32): void {
+        while (this.rows.count() > count) this.rows.pop();
+        this.heads.indexed = null;
     }
 
     collect(this: mut<Declarations>, syntax: Syntax, reports: mut<Reports>): boolean {

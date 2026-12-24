@@ -1,13 +1,13 @@
 import type { Bindings } from "../names/scopes.js";
-import { sendable } from "../names/standard.js";
+import { sendable, type ThreadCapability } from "../names/standard.js";
 import { type List, popRow, rowCount } from "../platform/list.js";
 import { Id } from "../base/id.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { IdList } from "../base/id-list.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
-import { Error, is, type borrow, type mut, type uint32 } from "../platform/core.js";
+import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
-import type { ExternalSlot } from "../syntax/external-slot.js";
+import type { ExternalRules, RulesId } from "../source/external.js";
 import type { NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
 import { kindNominal } from "../types/domains.js";
@@ -15,16 +15,17 @@ import type { Environment } from "../types/environments.js";
 import type { Types } from "../types/formation.js";
 import type { ResultMode } from "../types/origins.js";
 import { inputPosition, type SubstitutionMark, type ValuePosition } from "../types/requirements.js";
-import { ClassType, type ParameterList, type PassingMode, type TypeId, type TypeList, type TypeRow, type Variable } from "../types/type-rows.js";
+import { ClassType, Input, type ParameterList, type PassingMode, type TypeId, type TypeList, type TypeRow, type Variable } from "../types/type-rows.js";
 
-import { CallableHeader, ClassHeader, FieldHeader, type Header, type Declarations } from "./publication.js";
+import { CallableHeader, ClassHeader, FieldHeader, type Header, type Declarations, type Place } from "./publication.js";
 import { type Contract, Contracts, ClaimSearch } from "./contracts.js";
 import { Conformance } from "./interfaces.js";
 import type { SignatureFormation } from "./annotations.js";
 import { CallableOrigins, resultBinding } from "./origins.js";
+import { inferredSignature, outcome, type ReturnSource } from "./results.js";
 import { Storage } from "./storage.js";
 import { permitsThreads, type ThreadInput } from "./applications.js";
-import { ThreadBounds, ThreadClaim } from "./threads.js";
+import { ThreadBounds, ThreadClaim, type ThreadNeeds } from "./threads.js";
 
 export class Members {
     contracts: Contracts;
@@ -56,6 +57,7 @@ export class Headers {
     }
 
     substitutionMark(this: mut<Headers>): SubstitutionMark { return this.formation.substitutions.mark(); }
+    keepSubstitutions(this: mut<Headers>, mark: SubstitutionMark): void { this.formation.substitutions.requirements().keep(mark); }
     rewindSubstitutions(this: mut<Headers>, mark: SubstitutionMark): void {
         this.formation.substitutions.rewind(mark);
     }
@@ -97,6 +99,10 @@ export class Headers {
         return this.formation.substitutions.bind(this.table, declaration, argumentsList, reports, site);
     }
 
+    answers(this: mut<Headers>, declaration: DeclarationId, argumentsList: TypeList, reports: mut<Reports>, site: Span): Environment | null {
+        return this.formation.substitutions.answers(this.table, declaration, argumentsList, reports, site);
+    }
+
     receiver(this: mut<Headers>, type: TypeId, reports: mut<Reports>, site: Span): Environment | null {
         return this.formation.substitutions.receiver(this.table, type, reports, site);
     }
@@ -127,6 +133,13 @@ export class Headers {
         return binding === null ? null : this.table.callable(parameters, result, binding);
     }
 
+    // An arrow whose body gives this result. A result that is a loan or holds one is refused, because it has to be written.
+    inferredArrow(this: mut<Headers>, bindings: Bindings, node: NodeId, parameters: ParameterList, result: TypeId,
+        reports: mut<Reports>): TypeId | null {
+        const origins = new CallableOrigins(node, null, null, parameters, outcome(bindings.syntax(), node, result, this.table));
+        return inferredSignature(bindings, origins, this.table, reports);
+    }
+
     // What the methods of the type do is not asked here.
     sendable(syntax: Syntax, type: TypeId, reports: mut<Reports>, site: Span): boolean {
         const bounds = new ThreadBounds(syntax, this.table, this.formation.annotations);
@@ -136,6 +149,11 @@ export class Headers {
     permitsThreads(this: mut<Headers>, syntax: Syntax, parameter: Variable, input: ThreadInput, reports: mut<Reports>): boolean {
         const bounds = new ThreadBounds(syntax, this.table, this.formation.annotations);
         return permitsThreads(bounds, parameter, input, this.claims, reports);
+    }
+
+    threadNeeds(syntax: Syntax, type: TypeId, capability: ThreadCapability, reports: mut<Reports>, site: Span): ThreadNeeds {
+        const bounds = new ThreadBounds(syntax, this.table, this.formation.annotations);
+        return bounds.needs(new ThreadClaim(site, type, capability), reports);
     }
 
     claimMark(): uint32 { return rowCount(this.claims); }
@@ -151,6 +169,12 @@ export class Headers {
 
     dropHook(id: DeclarationId): DeclarationId | null { return this.declarations.dropHook(id); }
     requiresFinish(id: DeclarationId): boolean { return this.declarations.requiresFinish(id); }
+
+    // The type whose claims an application of a class has.
+    private claimant(type: TypeId): TypeId {
+        const header = this.table.kind(type).same(kindNominal) ? this.at(this.table.nominalOwner(type)) : null;
+        return is<ClassHeader>(header) ? header.type : type;
+    }
 
     claimCount(type: TypeId): uint32 {
         const group = this.members.contracts.groupIndex(type);
@@ -172,8 +196,7 @@ export class Headers {
         const index = claims.groupIndex(variable);
         if (index === null) return null;
         const actual = this.table.argument(scope.actuals, slot);
-        const header = this.table.kind(actual).same(kindNominal) ? this.at(this.table.nominalOwner(actual)) : null;
-        const receiver: TypeId = is<ClassHeader>(header) ? header.type : actual;
+        const receiver = this.claimant(actual);
         const group = claims.group(index);
         for (let i: uint32 = 0; i < group.count(); i += 1) {
             const bound = claims.inGroup(group, i);
@@ -185,17 +208,14 @@ export class Headers {
 
     witness(this: mut<Headers>, actual: TypeId, owner: DeclarationId, inputs: TypeList,
         site: Span, reports: mut<Reports>): NodeId | null {
-        const header = this.at(this.table.nominalOwner(actual));
-        if (!is<ClassHeader>(header)) throw new Error("Expected a concrete implementation");
-        const receiver: TypeId = header.type;
+        const receiver = this.claimant(actual);
         let search = new ClaimSearch(this.table, this.formation.substitutions, this.members.contracts, reports, site);
         return search.matching(receiver, actual, owner, inputs, false);
     }
 
     // The claim of a class or the bound of a type parameter for exactly this applied interface.
     shows(this: mut<Headers>, type: TypeId, seen: TypeId, site: Span, reports: mut<Reports>): NodeId | null {
-        const header = this.table.kind(type).same(kindNominal) ? this.at(this.table.nominalOwner(type)) : null;
-        const receiver: TypeId = is<ClassHeader>(header) ? header.type : type;
+        const receiver = this.claimant(type);
         const owner = this.table.nominalOwner(seen);
         let inputs = new IdList<TypeRow>();
         for (let slot: uint32 = 0; slot < this.table.argumentCount(seen); slot += 1) inputs.append(this.table.argument(seen, slot));
@@ -213,7 +233,22 @@ export class Headers {
 
     receiverAccess(id: DeclarationId): PassingMode | null {
         const header = this.at(id);
-        return is<CallableHeader>(header) ? header.receiver : null;
+        if (is<CallableHeader>(header)) return header.receiver;
+        return this.openResult(id) ? this.declarations.opening(id).receiver : null;
+    }
+
+    // Whether the function has no result yet, because its body was not checked. It has no type, but its inputs are known.
+    openResult(id: DeclarationId): boolean { return this.declarations.unfinished(id); }
+
+    // The `return` expressions that gave the result, each with its own type. None if the result is written.
+    returnCount(id: DeclarationId): uint32 { return this.declarations.returnCount(id); }
+    returnAt(id: DeclarationId, position: uint32): ReturnSource { return this.declarations.returnAt(id, position); }
+
+    parameter(id: DeclarationId, position: uint32): Input {
+        const header = this.at(id);
+        if (is<CallableHeader>(header)) return this.table.input(header.signature, position);
+        const open = this.declarations.opening(id);
+        return new Input(open.inputs.types().at(position), open.inputs.access(position));
     }
 
     bodyResult(id: DeclarationId): TypeId | null {
@@ -221,14 +256,18 @@ export class Headers {
         return is<CallableHeader>(header) ? header.bodyResult : null;
     }
 
-    external(id: DeclarationId): ExternalSlot | null {
-        const header = this.at(id);
-        return is<CallableHeader>(header) ? header.external : null;
-    }
+    // The contract of a function without a body.
+    rules(id: owned<RulesId>): borrow<ExternalRules> { return this.declarations.rules(id); }
+    refuse(this: mut<Headers>, id: RulesId, reason: string): void { this.declarations.refuse(id, reason); }
 
-    domain(id: DeclarationId): uint32 | null {
-        const header = this.at(id);
-        return is<CallableHeader>(header) ? this.table.domain(header.signature) : null;
+    split(this: mut<Headers>, id: RulesId, places: owned<List<Place>>): void { this.declarations.split(id, move(places)); }
+    placeCount(id: RulesId): uint32 { return this.declarations.placeCount(id); }
+    place(id: RulesId, index: uint32): Place { return this.declarations.place(id, index); }
+
+    // The contract of an application, if it was asked for before.
+    applied(rules: RulesId, owner: uint32, actuals: uint32): RulesId | null { return this.declarations.application(rules, owner, actuals); }
+    apply(this: mut<Headers>, rules: RulesId, owner: uint32, actuals: uint32, closed: owned<ExternalRules>): RulesId {
+        return this.declarations.apply(rules, owner, actuals, move(closed));
     }
 
     // Applications formed in bodies arrive after the initial storage walk.

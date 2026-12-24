@@ -1,0 +1,312 @@
+{
+  "rules": [
+    {
+      "rule": "an arm without a value owes nothing",
+      "cases": [
+        {
+          "name": "a-value-of-an-unknown-type",
+          "source": [
+            "function use<T>(row: owned<T | null>, then: (value: owned<T>) => void): void { if (row === null) return; then(move(row)); }",
+            "export function run(): void { use<int32>(3, value => {}); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "the-other-way-still-owes-it",
+          "source": "export function run<T>(row: owned<T | null>): void { if (row === null) return; }",
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 79, "end": 80, "related": [{ "at": "row: owned<T | null>", "start": 23, "end": 43 }] }
+          ]
+        },
+        {
+          "name": "a-class-that-has-to-be-finished",
+          "source": [
+            "class Work { n: int32; constructor() { this.n = 1; } @finish end(this: owned<Work>): void {} }",
+            "function open(b: boolean): Work | null { return b ? new Work() : null; }",
+            "export function run(b: boolean): int32 { const w = open(b); if (w === null) return 0; const n = w.n; move(w).end(); return n; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "after-the-choice",
+          "source": [
+            "class Work { constructor() {} @finish end(this: owned<Work>): void {} }",
+            "export function run(w: owned<Work | null>): int32 { if (w !== null) move(w).end(); return 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "after-the-choice-with-a-way-that-keeps-it",
+          "source": [
+            "class Work { constructor() {} @finish end(this: owned<Work>): void {} }",
+            "export function run(w: owned<Work | null>, b: boolean): int32 { if (w !== null) { if (b) move(w).end(); } return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "return 1;", "start": 178, "end": 187, "related": [{ "at": "w: owned<Work | null>", "start": 92, "end": 113 }] }
+          ]
+        },
+        {
+          "name": "the-place-can-still-be-read",
+          "source": "export function run<T>(row: owned<T | null>, more: (value: owned<T>) => void): boolean { if (row === null) return row === null; more(move(row)); return true; }",
+          "library": true,
+          "accepted": []
+        },
+        {
+          "name": "the-negation-of-a-test",
+          "source": [
+            "class Work { constructor() {} @finish end(this: owned<Work>): void {} }",
+            "export function run(w: owned<Work | null>): void { if (!(w === null)) move(w).end(); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "the-second-of-two-tests",
+          "source": [
+            "class Work { constructor() {} @finish end(this: owned<Work>): void {} }",
+            "export function run(w: owned<Work | null>, b: boolean): void { if (b) { if (w === null) return; } else if (w === null) return; move(w).end(); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-loop-that-ends-without-a-value",
+          "source": [
+            "class Work { constructor() {} @finish end(this: owned<Work>): void {} }",
+            "function next(n: mut<int32>): Work | null { n -= 1; return n > 0 ? new Work() : null; }",
+            "export function run(): void { let n = 3; while (true) { const w = next(n); if (w === null) break; move(w).end(); } }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-temporary",
+          "source": [
+            "class Work { constructor() {} @finish end(this: owned<Work>): void {} }",
+            "function next(): Work | null { return null; }",
+            "export function run(): void { if (next() === null) return; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "next()", "start": 152, "end": 158, "related": [{ "at": "next()", "start": 152, "end": 158 }] }
+          ]
+        },
+        {
+          "name": "a-number-beside-the-class",
+          "source": [
+            "class Work { constructor() {} @finish end(this: owned<Work>): void {} }",
+            "export function run(w: owned<Work | int32 | null>): int32 { if (is<Work>(w)) { move(w).end(); return 0; } return is<int32>(w) ? w : 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "an-arm-with-a-release",
+          "source": [
+            "class Work { constructor() {} @finish end(this: owned<Work>): void {} }",
+            "class File { constructor() {} @drop close(this: mut<File>): void {} }",
+            "export function run(w: owned<Work | File | null>): void { if (is<Work>(w)) move(w).end(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 232, "end": 233, "related": [{ "at": "w: owned<Work | File | null>", "start": 162, "end": 190 }] }
+          ]
+        },
+        {
+          "name": "two-classes-that-have-to-be-finished",
+          "source": [
+            "class A { constructor() {} @finish end(this: owned<A>): void {} }",
+            "class B { constructor() {} @finish end(this: owned<B>): void {} }",
+            "export function run(w: owned<A | B | null>): void { if (is<A>(w)) { move(w).end(); return; } }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 225, "end": 226, "related": [{ "at": "w: owned<A | B | null>", "start": 152, "end": 174 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a field",
+      "cases": [
+        {
+          "name": "a-field-of-the-receiver-that-ends",
+          "source": [
+            "class Work { constructor() {} @finish end(this: owned<Work>): void {} }",
+            "class Holder { w: Work | null; constructor() { this.w = null; } @finish end(this: owned<Holder>): void { if (this.w !== null) move(this.w).end(); } }",
+            "export function run(): void { new Holder().end(); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-field-does-not-discharge-its-object",
+          "source": [
+            "class Work { constructor() {} @finish end(this: owned<Work>): void {} }",
+            "class Holder { w: Work | null; constructor() { this.w = null; } }",
+            "export function run(h: owned<Holder>): void { if (h.w === null) return; h.w = null; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "return;", "start": 202, "end": 209, "related": [{ "at": "h: owned<Holder>", "start": 158, "end": 174 }] },
+            { "code": "FINISH02", "at": "h.w = null", "start": 210, "end": 220, "related": [{ "at": "w", "start": 87, "end": 88 }] },
+            { "code": "FINISH02", "at": "}", "start": 222, "end": 223, "related": [{ "at": "h: owned<Holder>", "start": 158, "end": 174 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "what ends it",
+      "cases": [
+        {
+          "name": "a-new-value",
+          "source": [
+            "class Work { constructor() {} @finish end(this: owned<Work>): void {} }",
+            "export function run(): void { let w: Work | null = new Work(); if (w === null) { w = new Work(); } move(w).end(); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-new-value-that-stays",
+          "source": [
+            "class Work { constructor() {} @finish end(this: owned<Work>): void {} }",
+            "export function run(w: owned<Work | null>): void { if (w === null) { w = new Work(); return; } move(w).end(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "return;", "start": 157, "end": 164, "related": [{ "at": "w: owned<Work | null>", "start": 92, "end": 113 }] }
+          ]
+        },
+        {
+          "name": "a-call-that-can-change-it",
+          "source": [
+            "class Work { constructor() {} @finish end(this: owned<Work>): void {} }",
+            "function fill(w: mut<Work | null>): void {}",
+            "export function run(w: owned<Work | null>): void { if (w === null) { fill(w); return; } move(w).end(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "return;", "start": 194, "end": 201, "related": [{ "at": "w: owned<Work | null>", "start": 136, "end": 157 }] }
+          ]
+        },
+        {
+          "name": "a-method-that-can-change-the-object-around-it",
+          "source": [
+            "class Work { constructor() {} @finish end(this: owned<Work>): void {} }",
+            "class Holder { w: Work | null; constructor() { this.w = null; } fill(this: mut<Holder>): void {} @finish end(this: owned<Holder>): void { if (this.w === null) { this.fill(); return; } move(this.w).end(); } }",
+            "export function run(): void { new Holder().end(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "return;", "start": 246, "end": 253, "related": [{ "at": "w", "start": 87, "end": 88 }] }
+          ]
+        },
+        {
+          "name": "an-arrow-that-can-change-it",
+          "source": [
+            "class Work { constructor() {} @finish end(this: owned<Work>): void {} }",
+            "export function run(w: owned<Work | null>): void { if (w === null) { const fill = () => { w = new Work(); }; fill(); return; } move(w).end(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ARROW02", "at": "() => { w = new Work(); }", "start": 154, "end": 179, "related": [{ "at": "() => { w = new Work(); }", "start": 154, "end": 179 }] }
+          ]
+        },
+        {
+          "name": "a-test-that-is-kept",
+          "source": [
+            "class Work { constructor() {} @finish end(this: owned<Work>): void {} }",
+            "export function run(w: owned<Work | null>): void { const none = w === null; if (none) return; if (w !== null) move(w).end(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "return;", "start": 158, "end": 165, "related": [{ "at": "w: owned<Work | null>", "start": 92, "end": 113 }] }
+          ]
+        },
+        {
+          "name": "one-side-of-and",
+          "source": [
+            "class Work { constructor() {} @finish end(this: owned<Work>): void {} }",
+            "export function run(w: owned<Work | null>, b: boolean): void { if (w === null && b) return; if (w !== null) move(w).end(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "return;", "start": 156, "end": 163, "related": [{ "at": "w: owned<Work | null>", "start": 92, "end": 113 }] }
+          ]
+        },
+        {
+          "name": "overwritten-while-empty",
+          "source": "export function run<T>(row: owned<T | null>, make: () => T, use: (value: owned<T>) => void): void { if (row === null) row = make(); use(move(row)); }",
+          "library": true,
+          "accepted": []
+        }
+      ]
+    },
+    {
+      "rule": "a value that can be copied never has to be finished",
+      "cases": [
+        {
+          "name": "dropped",
+          "source": "export function run<T extends Copyable>(value: owned<T>): void {}",
+          "library": true,
+          "accepted": []
+        },
+        {
+          "name": "overwritten",
+          "source": "export function run<T extends ImplicitlyCopyable>(a: mut<T>, b: T): void { a = b; }",
+          "library": true,
+          "accepted": []
+        },
+        {
+          "name": "a-copy-that-nobody-uses",
+          "source": "export function run<T extends Copyable>(a: T): void { const b = copy(a); }",
+          "library": true,
+          "accepted": []
+        },
+        {
+          "name": "inside-of-an-object",
+          "source": [
+            "class Box<T extends Copyable> { value: T; constructor(value: owned<T>) { this.value = move(value); } }",
+            "export function run<T extends Copyable>(a: T): void { const b = new Box<T>(copy(a)); }"
+          ],
+          "library": true,
+          "accepted": []
+        },
+        {
+          "name": "other-bounds",
+          "source": "export function run<T extends Movable & Sendable>(value: owned<T>): void {}",
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 74, "end": 75, "related": [{ "at": "value: owned<T>", "start": 50, "end": 65 }] }
+          ]
+        },
+        {
+          "name": "an-unknown-class-with-a-type-that-can-be-copied",
+          "source": "export function run<F extends typefn<1>, T extends Copyable>(value: owned<F<T>>): void {}",
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 88, "end": 89, "related": [{ "at": "value: owned<F<T>>", "start": 61, "end": 79 }] }
+          ]
+        },
+        {
+          "name": "its-release-is-still-a-use-of-a-loan",
+          "source": [
+            "class View implements Copyable { n: borrow<int32, n>; constructor(n: int32) { this.n = n; } }",
+            "function hold<T extends Copyable>(value: owned<T>, n: mut<int32>): void { n += 1; }",
+            "export function run(): void { let n = 1; hold(new View(n), n); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS03", "at": "n", "start": 237, "end": 238, "related": [{ "at": "new View(n)", "start": 224, "end": 235 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

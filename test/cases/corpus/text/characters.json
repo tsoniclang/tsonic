@@ -1,0 +1,134 @@
+{
+  "rules": [
+    {
+      "rule": "A loop goes over the characters",
+      "cases": [
+        {
+          "name": "their-numbers",
+          "source": "export function run(text: string): string { let all = \"\"; for (const c of text) all += `${c} `; return all; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["aé😀"], "gives": "97 233 128512 " }, { "call": "run", "with": [""], "gives": "" }]
+        },
+        {
+          "name": "continue-and-break",
+          "source": "export function run(text: string): uint32 { let count: uint32 = 0; for (const c of text) { if (c === \" \".code) continue; if (c === \".\".code) break; count += 1; } return count; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["a b c. d"], "gives": 3 }]
+        },
+        {
+          "name": "a-text-that-is-made-for-the-loop",
+          "source": "export function run(a: string): uint32 { let last: uint32 = 0; for (const c of a + \"z\") last = c; return last; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["a"], "gives": 122 }]
+        },
+        {
+          "name": "loops-in-each-other",
+          "source": "export function run(a: string, b: string): uint32 { let same: uint32 = 0; for (const c of a) for (const d of b) if (c === d) same += 1; return same; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["abca", "ca"], "gives": 3 }]
+        },
+        {
+          "name": "the-variable-cannot-change-inside",
+          "source": "export function run(): void { let text = \"abc\"; for (const c of text) text += \"d\"; }",
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "text", "start": 70, "end": 74, "related": [{ "at": "text", "start": 64, "end": 68 }] }
+          ]
+        },
+        {
+          "name": "the-character-is-a-number",
+          "source": "export function run(text: string): string { let all = \"\"; for (const c of text) all += c; return all; }",
+          "library": true,
+          "refused": [
+            { "code": "BODY03", "at": "c", "start": 87, "end": 88, "related": [{ "at": "all", "start": 80, "end": 83 }], "expected": "String", "actual": "UInt32" }
+          ]
+        },
+        {
+          "name": "the-character-is-a-constant",
+          "source": "export function run(text: string): void { for (const c of text) c = 1; }",
+          "library": true,
+          "refused": [
+            { "code": "LOCAL02", "at": "c", "start": 64, "end": 65, "related": [{ "at": "c", "start": 53, "end": 54 }] }
+          ]
+        },
+        {
+          "name": "in-a-constant",
+          "source": [
+            "function sum(text: string): uint32 { let all: uint32 = 0; for (const c of text) all += c; return all; }",
+            "const total: uint32 = sum(\"ab😀\");",
+            "export function run(): uint32 { return total; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 128707 }]
+        }
+      ]
+    },
+    {
+      "rule": "The number of one character",
+      "cases": [
+        {
+          "name": "known-characters",
+          "source": "export function run(): string { const quote = \"'\"; const local = \"😀\"; return `${\"a\".code} ${quote.code} ${local.code} ${\"\\n\".code}`; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": "97 39 128512 10" }]
+        },
+        {
+          "name": "a-constant-of-a-module",
+          "source": [
+            "const quote = \"'\";",
+            "export function run(): uint32 { return quote.code; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "TEXT01", "at": "code", "start": 64, "end": 68 }]
+        },
+        {
+          "name": "two-characters",
+          "source": "export function run(): uint32 { return \"ab\".code; }",
+          "library": true,
+          "refused": [{ "code": "TEXT01", "at": "code", "start": 44, "end": 48 }]
+        },
+        {
+          "name": "no-character",
+          "source": "export function run(): uint32 { return \"\".code; }",
+          "library": true,
+          "refused": [{ "code": "TEXT01", "at": "code", "start": 42, "end": 46 }]
+        },
+        {
+          "name": "a-text-that-is-not-known",
+          "source": "export function run(text: string): uint32 { return text.code; }",
+          "library": true,
+          "refused": [{ "code": "TEXT01", "at": "code", "start": 56, "end": 60 }]
+        },
+        {
+          "name": "a-text-from-a-number",
+          "source": "export function run(code: uint32): string | null { return string.fromCode(code); }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [128512], "gives": "😀" },
+            { "call": "run", "with": [55357], "gives": null },
+            { "call": "run", "with": [1114112], "gives": null }
+          ]
+        },
+        {
+          "name": "an-unknown-member-of-the-name",
+          "source": "export function run(): string { return string.make(1); }",
+          "library": true,
+          "refused": [{ "code": "FIELD04", "at": "make", "start": 46, "end": 50 }]
+        },
+        {
+          "name": "the-name-alone",
+          "source": "export function run(): string { return string; }",
+          "library": true,
+          "refused": [{ "code": "BODY05", "at": "string", "start": 39, "end": 45, "expected": "Callable" }]
+        }
+      ]
+    }
+  ]
+}

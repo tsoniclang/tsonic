@@ -4,10 +4,25 @@ import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
+import { ConstantValue } from "../names/symbol.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { HeaderTasks } from "../signatures/headers.js";
 import { ModuleConstant } from "../syntax/declaration.js";
 import type { Source } from "./translation.js";
+
+// Of the files for all targets that are not in force.
+function exportedConstants(bindings: Bindings): PairIndex {
+    let result = new PairIndex();
+    const syntax = bindings.syntax();
+    for (let form = syntax.modules; form < syntax.formEnd(); form += 1) {
+        const file = syntax.file(form);
+        for (let word: uint32 = 0; word < file.parsed.rows.words.count(); word += 1) {
+            const value = bindings.exportedValue(new Id<string>(file.nameBase + word));
+            if (is<ConstantValue>(value)) result.insert(value.owner.position, 0, 0);
+        }
+    }
+    return move(result);
+}
 
 // The module constants of a project in declaration order, with their checked initializers.
 export class Initializers {
@@ -15,48 +30,86 @@ export class Initializers {
     private sources: Arena<Source>;
     private positions: PairIndex;
     private failed: PairIndex;
+    // The constants of a file for all targets that it does not export. Only what needs them asks for them.
+    private passive: PairIndex;
+    // The pattern of each name that is taken from one, and the number of each pattern.
+    private wholes: PairIndex;
+    private patterns: PairIndex;
 
     constructor() {
         this.declarations = new IdList<Declaration>();
         this.sources = new Arena<Source>();
         this.positions = new PairIndex();
         this.failed = new PairIndex();
+        this.passive = new PairIndex();
+        this.wholes = new PairIndex();
+        this.patterns = new PairIndex();
     }
 
+    // The patterns have the last numbers, because the program has only their names.
     number(this: mut<Initializers>, bindings: Bindings, tasks: mut<HeaderTasks>): void {
         const syntax = bindings.syntax();
+        const offered = exportedConstants(bindings);
+        let patterns = new IdList<Declaration>();
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);
-            if (!is<ModuleConstant>(syntax.production(bindings.definition(id)))) continue;
-            tasks.number(id, this.count());
-            this.declarations.append(id);
+            const node = bindings.definition(id);
+            const whole = bindings.whole(id);
+            const part = !whole.same(id);
+            if (!part && !is<ModuleConstant>(syntax.production(node))) continue;
+            if (syntax.outlined(node) && offered.lookup(i, 0) === null) this.passive.insert(i, 0, 0);
+            if (part) this.wholes.insert(i, 0, whole.position);
+            if (bindings.isPattern(id)) patterns.append(id);
+            else this.add(tasks, id);
+        }
+        for (let i: uint32 = 0; i < patterns.count(); i += 1) {
+            const number = this.count();
+            this.patterns.insert(patterns.at(i).position, 0, number);
+            this.add(tasks, patterns.at(i));
         }
     }
+
+    private add(this: mut<Initializers>, tasks: mut<HeaderTasks>, id: DeclarationId): void {
+        tasks.number(id, this.count());
+        this.declarations.append(id);
+    }
+
+    // The declaration that has the initializer.
+    private key(id: DeclarationId): uint32 { return this.wholes.lookup(id.position, 0) ?? id.position; }
 
     count(): uint32 { return this.declarations.count(); }
     at(position: uint32): DeclarationId { return this.declarations.at(position); }
 
-    has(id: DeclarationId): boolean { return this.positions.lookup(id.position, 0) !== null; }
+    // The number of the constant whose initializer gives the value of this one.
+    whole(position: uint32): uint32 { return this.patterns.lookup(this.key(this.at(position)), 0) ?? position; }
 
-    add(this: mut<Initializers>, id: DeclarationId, source: owned<Source>): void {
-        this.positions.insert(id.position, 0, this.sources.add(move(source)).position);
+    asked(id: DeclarationId): boolean { return this.passive.lookup(id.position, 0) === null; }
+
+    has(id: DeclarationId): boolean { return this.positions.lookup(this.key(id), 0) !== null; }
+
+    keep(this: mut<Initializers>, id: DeclarationId, source: owned<Source>): void {
+        const key = this.key(id);
+        this.positions.insert(key, 0, this.sources.add(move(source)).position);
     }
 
     source(id: DeclarationId): borrow<Source, this> {
-        const position = this.positions.lookup(id.position, 0);
+        const position = this.positions.lookup(this.key(id), 0);
         if (position === null) throw new Error("Missing checked initializer");
         return this.sources.at(new Id<Source>(position));
     }
 
-    refused(id: DeclarationId): boolean { return this.failed.lookup(id.position, 0) !== null; }
-    fail(this: mut<Initializers>, id: DeclarationId): void { this.failed.insert(id.position, 0, 0); }
+    refused(id: DeclarationId): boolean { return this.failed.lookup(this.key(id), 0) !== null; }
+    fail(this: mut<Initializers>, id: DeclarationId): void {
+        const key = this.key(id);
+        this.failed.insert(key, 0, 0);
+    }
 
     // Everything that can have a value. The requests in it run, also if it has one already.
     ready(): IdList<Declaration> {
         let result = new IdList<Declaration>();
         for (let i: uint32 = 0; i < this.count(); i += 1) {
             const id = this.at(i);
-            if (this.has(id) && !this.refused(id)) result.append(id);
+            if (this.whole(i) === i && this.has(id) && !this.refused(id)) result.append(id);
         }
         return move(result);
     }

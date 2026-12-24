@@ -49,13 +49,13 @@ test("explicit callable arguments can contain nested and separated field origin 
     const result = syntax.child(callable, 2);
     assert.ok(syntax.isTypeApplication(result));
     const map = syntax.child(result, 2);
-    assert.equal(syntax.role(map), "OriginMap");
+    assert.equal(syntax.role(map), "RecordType");
     assert.equal(syntax.childCount(map), 2);
     const right = syntax.child(map, 1);
-    assert.equal(syntax.role(right), "OriginField");
+    assert.equal(syntax.role(right), "RecordField");
     assert.equal(syntax.spelling(syntax.child(right, 0)), "right");
     const nested = syntax.child(right, 1);
-    assert.equal(syntax.role(nested), "OriginMap");
+    assert.equal(syntax.role(nested), "RecordType");
     assert.equal(syntax.spelling(syntax.child(syntax.child(nested, 0), 1)), "b");
     assert.equal(syntax.spelling(syntax.argument(root, 0)), "pair");
 });

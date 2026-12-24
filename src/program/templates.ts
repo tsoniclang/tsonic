@@ -26,7 +26,6 @@ import { Expansion, Shared } from "./instantiate.js";
 import { Facts, Pending } from "./pending.js";
 import { generic, written } from "./translation.js";
 
-
 class ProofWork {
     operands: Requests;
     pending: Pending;
@@ -113,11 +112,7 @@ export class Proof {
     private collect(this: mut<Proof>, headers: mut<Headers>, group: mut<Demand>,
         work: mut<ProofWork>, sources: mut<Sources>, reports: mut<Reports>): boolean {
         while (true) {
-            if (work.pending.count() === group.count()) {
-                // The methods that the types behind a suspension rely on.
-                if (!group.rely(headers, reports)) return false;
-                if (work.pending.count() === group.count()) break;
-            }
+            if (work.pending.count() === group.count()) break;
             const i = work.pending.count();
             const id = group.at(i);
             this.shared.applications.append(group.key(i));
@@ -157,7 +152,7 @@ export class Proof {
         this.shared.arrows.append(group.arrows);
         for (let i: uint32 = 0; i < group.externals.count(); i += 1) {
             const id = new Id<ExternalKey>(i);
-            this.shared.externals.intern(group.externals.at(id), group.externals.slot(id));
+            this.shared.externals.intern(group.externals.at(id), group.externals.header(id), group.externals.rules(id));
         }
         for (let i: uint32 = 0; i < group.deliveries.count(); i += 1) {
             const id = new Id<DeliveryKey>(i);
@@ -188,7 +183,9 @@ export class Proof {
             if (reports.stopped()) return false;
             if (code === null || reports.findingCount() !== before) continue;
             const range = work.ranges.at(new Id<Range>(i));
-            const position = this.bodies.add(new Template(move(code), constants, range));
+            const template = Template.of(headers.types(), move(code), constants, range, reports);
+            if (template === null) return false;
+            const position = this.bodies.add(move(template));
             if (!position.same(new Id<Template>(i))) throw new Error("Missing verified template");
         }
         groups.convert(constants, demands);
@@ -240,7 +237,6 @@ export class Templates {
             && !reports.hasErrors();
     }
 
-    count(): uint32 { return this.groups.count(); }
     proof(position: uint32): borrow<Proof, this> { return this.groups.at(new Id<Proof>(position)); }
 
     at(id: DeclarationId): borrow<Proof, this> {

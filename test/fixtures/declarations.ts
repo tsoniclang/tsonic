@@ -1,6 +1,5 @@
 import {
-    Closure, ModulePaths, Problems, Reports, type SourceProject, Uint32Vector, admit,
-    bindProject, parseModule, resolveHeaders, selectRoots,
+    Closure, type SourceProject, bindProject, parseModule, placeItems, resolveHeaders,
 } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { projectOf, root } from "./project.ts";
@@ -20,25 +19,19 @@ export function entry(text: string) {
 }
 
 export function discovered(project: SourceProject) {
-    const issues = new Problems();
-    const input = admit(project, issues);
-    assert.ok(input);
-    const roots = selectRoots(input, issues);
-    assert.ok(roots);
-    const paths = ModulePaths.create(input, issues);
-    assert.ok(paths);
-    const reports = new Reports(input.limits(), issues.takeWork());
-    const prelude = input.prelude;
-    const positions = new Uint32Vector(input.rootCount());
+    const progress = project.finish();
+    if (progress === null || progress.reports === null) assert.fail("The input is not valid");
+    const { collection: { admitted, discovery }, reports } = progress;
     const closure = new Closure();
-    const syntax = closure.discover(input, roots, paths, positions, reports);
+    const syntax = discovery.close(admitted.catalog, admitted.paths, closure, admitted.take(), reports);
     assert.ok(syntax);
-    return { closure, syntax, positions, prelude, reports };
+    assert.equal(placeItems(project.input, admitted.catalog, syntax), null);
+    return { closure, syntax, reports };
 }
 
 export function bound(text: string, diagnostics = 0xffff_ffff) {
     const discovery = discovered(projectOf(root(), [entry(text)], { modules: 1, diagnostics }));
-    const bindings = bindProject(discovery.syntax, discovery.closure, discovery.prelude, discovery.reports);
+    const bindings = bindProject(discovery.syntax, discovery.closure, discovery.reports);
     if (bindings === null) assert.fail("Unexpected stop during binding");
     return { ...discovery, syntax: bindings.syntax(), bindings };
 }

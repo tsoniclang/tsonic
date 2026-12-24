@@ -18,7 +18,7 @@ The files and options given to the compiler.
 | `IN06` | The requested root has no matching source input. |
 | `IN07` | A library root was supplied more than once. |
 | `IN08` | Check the module mapping, its package and its destination. |
-| `IN09` | The external contract does not match this source input. |
+| `IN10` | This was added after its time, or the description of a library or native file contradicts itself or the file. |
 
 ## Syntax
 
@@ -31,13 +31,16 @@ See [everything Tsonic leaves out](restrictions.md).
 | `SYN03` | The next token does not match the required syntax. |
 | `SYN04` | Provide a body for this function. |
 | `SYN05` | Choose a binding name that is not reserved. |
-| `SYN06` | This syntax is unsupported in this position. |
+| `SYN06` | This is not part of the language here. |
 | `SYN07` | Check the Unicode escape and its position in the identifier. |
 | `SYN08` | Check the digits and separators in this numeric literal. |
-| `SYN09` | Close the string literal before the end of the line. |
+| `SYN09` | Close the string literal. Only a template can go over the end of a line. |
 | `SYN10` | Use a valid escape sequence in this string. |
 | `SYN11` | Unknown string escape. Use the character directly or double the backslash. |
 | `SYN12` | Start the return value on the same line as return, or write return; for a bare return. |
+| `SYN13` | Write the closing `/` of the pattern on the same line. |
+| `REG01` | The reason says what is wrong with the pattern. |
+| `REG02` | Use only the flags `i`, `m` and `s`, each once. `u` is always on. |
 
 Version 0.2.0 does not have `SYN11` and `SYN12` yet. It accepts an unknown escape such as `"\d"`, and reports a value below `return` as `BODY02`.
 
@@ -47,19 +50,23 @@ See [modules and programs](modules.md).
 
 | Code | Meaning |
 | --- | --- |
-| `BIND01` | This name is already declared in the same scope. |
+| `BIND01` | This name is already declared in the same scope, or one assignment writes this place twice. |
 | `BIND02` | No type with this name is visible here. |
 | `BIND03` | Expanding this type alias leads back to its own definition. |
 | `BIND04` | No value with this name is visible here. |
 | `BIND05` | Check the decorator identity and where it is allowed. |
 | `LINK01` | The module path does not resolve to an available source. |
-| `LINK02` | More than one source matches this module path. |
+| `LINK02` | More than one source matches this module path, or this name in the ambient modules. Import the name from the module that you want. In `tsonic.json`: an ambient module cannot have a name of the language. |
 | `LINK03` | The selected module does not export this name. |
 | `LINK04` | Following this re-export leads back to the same binding. |
 | `LINK05` | The requested type-only binding supplies only a value. |
 | `LINK06` | Import the value before using it at runtime. |
+| `LINK07` | No installed library and no library of the target has this name. The place can be an entry of `ambient` in `tsonic.json`. |
+| `LINK08` | A module with a file for this target has to offer what its file for all targets says. Change one of the two so that names, types and values agree. |
+| `LINK09` | This module exists for one target only, and a module for all targets imports it. |
+| `LINK10` | The library has this, but it cannot be used from Tsonic, or this call could mean a form of it that cannot be used. The message has the reason. |
 | `ENTRY01` | Export a main function from the application root. |
-| `ENTRY02` | The application entry must return void. |
+| `ENTRY02` | The application entry must return `void` or `Task<void>`. |
 | `ENTRY03` | The application entry cannot take parameters. |
 | `ENTRY04` | The application needs a single unambiguous main function. |
 | `ENTRY05` | The application entry cannot have type parameters. |
@@ -80,6 +87,8 @@ See [generics](generics.md), [interfaces](interfaces.md) and [operators](operato
 | `SIG08` | This access convention is invalid in this position. |
 | `SIG09` | The self type is unavailable in this context. |
 | `SIG10` | Check the placement and expansion of the wildcard type. |
+| `SIG11` | This type has no size, so it can only be lent. |
+| `SIG12` | This type needs itself with a larger type argument each time, so it has no end. |
 | `KIND01` | Use a valid generic parameter kind and compatible bounds. |
 | `KIND02` | The type constructor does not match the required kind or arity. |
 | `KIND03` | Supply a compile-time value of the required type. |
@@ -97,16 +106,16 @@ See [functions](functions.md), [overloads](overloads.md) and [numbers](numbers.m
 | Code | Meaning |
 | --- | --- |
 | `BODY01` | A reachable path ends without returning a value. |
-| `BODY02` | The return value does not match the declared result. |
+| `BODY02` | The value does not have the type that this place asks for. |
 | `BODY03` | An operand has an incompatible type for this operation. |
-| `BODY04` | This use requires an implicit copy that the value does not support. |
-| `BODY05` | Select a concrete callable before using it as a value. |
+| `BODY04` | This place needs a value of its own, and a value of this type is not copied by itself. |
+| `BODY05` | This name cannot be a value here. Call the function, write new for a class, or name what the module contains. |
 | `CALL01` | This expression cannot be called. |
-| `CALL02` | No signature accepts this number of arguments. |
+| `CALL02` | No signature accepts this number of arguments, or an array has another number of elements. |
 | `CALL03` | The argument does not match its parameter. |
 | `CALL04` | No single overload is a better match than all the others. |
 | `CALL05` | This value cannot be used as a constructor. |
-| `CALL06` | Generic arguments could not be determined consistently. |
+| `CALL06` | The type arguments cannot be worked out from this call, or two inputs contradict each other. |
 | `NUM01` | The numeric literal does not fit the required type. |
 | `NUM02` | More than one numeric type fits this literal equally well. |
 | `NUM03` | This arithmetic scope has no applicable operation. |
@@ -115,6 +124,23 @@ See [functions](functions.md), [overloads](overloads.md) and [numbers](numbers.m
 | `INDEX02` | Use an index type valid for this collection and length. |
 | `LOOP01` | This jump has no enclosing loop in the current function. |
 | `LOOP02` | Loop-dependent choices do not converge on a consistent operation. |
+| `LOOP03` | Only an array, a list, a map, a set, a text, a sequence or a value with exactly one `Indexed<T>` can stand after `of`. After `for await` it is an `AsyncSequence`. |
+| `RECORD01` | The fields of a literal are not those of the expected record. The finding names the field that is missing or too much. |
+| `RECORD02` | No member of the expected union fits the literal, or more than one does. If several fit, give a value its type, as in `{ n: int32(1) }`. |
+| `PATTERN01` | The value has no such parts. Test a union first, use names for a record or a class and positions for an array or a list, and write as many names as there are values. |
+| `PATTERN02` | This default is never used, no field is left for the rest, or the pattern of a module gives no name. Leave it out. |
+| `PATTERN03` | This value cannot be taken apart, because its parts belong together or to something else. |
+| `PATTERN04` | `split` makes two parts that need names at once: `const [head, tail] = list.split(at);`. One name can be left out. |
+| `RESULT02` | Some ways through the function give a value and others end without one. Write the result, or give a value on every way. |
+| `SHAPE01` | The answer of this `has` is known: no member of the value has these fields, or every member has them. |
+| `SHAPE02` | `has` asks for the fields of a record type, as in `has<{ age: int32 }>(x)`. For another type use `is`. |
+| `RESULT01` | The result of this function has to be written. The reason says why. |
+| `SWITCH01` | A member of the union has no case. Add one for it, or `default`. |
+| `SWITCH02` | Nothing can reach this case, because the cases before it take everything that it asks for, or the value never has this type. |
+| `SWITCH03` | `break` does not end a case. Each case ends by itself. |
+| `SWITCH04` | A `switch` needs a variable or a field. Store the value in a `const` first. |
+| `MAP01` | A key is a string, a boolean or an integer. |
+| `MAP02` | Write `.key` or `.value` after the name of an entry. |
 
 ## Compile time
 
@@ -124,7 +150,7 @@ See [running code in the compiler](comptime.md).
 | --- | --- |
 | `CONST01` | Constant type inference depends on itself. |
 | `CONST02` | Evaluating this constant requires its own unfinished value. |
-| `CONST03` | This operation or result is unavailable during compile-time evaluation. |
+| `CONST03` | This cannot be worked out while the program is compiled, or the result cannot be a constant. |
 | `CONST04` | A required compile-time evaluation failed. |
 
 ## Fields and variables
@@ -136,11 +162,11 @@ See [classes](classes.md) and [variables](variables.md).
 | `FIELD01` | Initialize every field on each successful constructor path. |
 | `FIELD02` | This member or constructor is inaccessible here. |
 | `FIELD03` | The receiver is unavailable or would escape before initialization. |
-| `FIELD04` | This receiver has no such member. |
+| `FIELD04` | There is no member with this name. |
 | `FIELD05` | Initialize the field before reading it. |
-| `FIELD06` | The field does not allow this write. |
+| `FIELD06` | The field cannot be changed here. The variable needs `let`, or the input `mut<T>`, and nothing on the way may be read-only. |
 | `LOCAL01` | This binding may be uninitialized or already consumed. |
-| `LOCAL02` | This binding cannot be assigned here. |
+| `LOCAL02` | This name cannot be assigned. A variable that changes needs `let`. |
 | `LOCAL03` | The initializer must produce a value. |
 
 ## Ownership
@@ -149,9 +175,9 @@ See [owning, reading and changing](ownership.md), [copying](copying.md), [origin
 
 | Code | Meaning |
 | --- | --- |
-| `ACCESS01` | This operation needs a writable location. |
+| `ACCESS01` | This operation changes its value. The variable needs `let`, or the input `mut<T>`, and nothing on the way may be read-only. |
 | `ACCESS02` | A mutable argument must match the storage type exactly. |
-| `ACCESS03` | Overlapping accesses require incompatible permissions. |
+| `ACCESS03` | Two parts of this statement use the same value, and one of them changes it or takes it away. |
 | `CAP01` | This capability cannot be used or claimed here. |
 | `CAP02` | This declaration cannot supply the claimed capability. |
 | `CAP03` | The stored fields do not support the claimed capability. |
@@ -160,25 +186,26 @@ See [owning, reading and changing](ownership.md), [copying](copying.md), [origin
 | `MOVE02` | Restore the moved part before using the containing value or leaving it for cleanup. |
 | `ARROW01` | Provide a compatible callable type for this arrow function. |
 | `ARROW02` | The captured value cannot be used with this closure lifetime or access. |
-| `ORIGIN01` | The result needs a valid, unambiguous origin declaration. |
+| `ORIGIN01` | It has to be clear from which input something borrowed comes. |
 | `ORIGIN02` | This value may outlive its backing storage or violate the declared origin. |
-| `LOAN01` | The location does not grant the required loan or implicit copy. |
+| `LOAN01` | This cannot be lent here, or the loan does not allow what is done with it. |
 | `LOAN02` | This access conflicts with a loan that is still live. |
 
 ## Resources
 
-See [cleanup](cleanup.md), [values that must be finished](finish.md) and [locks](locks.md).
+See [cleanup](cleanup.md), [values that must be finished](finish.md), [locks](locks.md) and [values without a known type](external.md#values-without-a-known-type).
 
 | Code | Meaning |
 | --- | --- |
 | `RESOURCE01` | Check the resource type, payload and construction arguments. |
+| `UNKNOWN01` | Only a text, a truth value, a number, `null` or a handle of a library that is `Shareable` can become an `Unknown`. Test a value that can be `null` first. |
 | `LOCK01` | Acquire and release this guard through its scoped using binding. |
 | `LOCK02` | The same mutex is already held in this scope. |
 | `DROP01` | Check the drop method declaration and receiver. |
 | `DROP02` | A drop method is invoked by cleanup and cannot be called directly. |
 | `DROP03` | A drop method must keep its receiver intact and prevent errors from escaping. |
 | `FINISH01` | Check the finish method declaration and consuming receiver. |
-| `FINISH02` | Consume the required owner on every path, including failure and cancellation. |
+| `FINISH02` | A value that somebody has to finish is lost here. Finish it or hand it on, on every path, also after an error or a cancellation. |
 | `FINISH03` | This use violates the consuming finish contract. |
 
 ## Suspension and threads
@@ -188,9 +215,9 @@ See [async functions](async.md), [sequences](sequences.md) and [threads](threads
 | Code | Meaning |
 | --- | --- |
 | `CLOSE01` | Cleanup reached while closing a sequence cannot suspend again. |
-| `SUSPEND01` | Check the suspended function's result type and input ownership. |
+| `SUSPEND01` | The result or an input does not fit a function that waits or yields. |
 | `SUSPEND02` | This suspension operation is invalid in the enclosing function. |
-| `SUSPEND03` | A live loan or guard cannot cross this suspension point. |
+| `SUSPEND03` | Something that is borrowed or locked here cannot stay so while the function waits. |
 | `SEND01` | The value or its cleanup cannot cross this transfer boundary. |
 
 ## External functions
@@ -199,8 +226,9 @@ See [external functions and unsafe](external.md).
 
 | Code | Meaning |
 | --- | --- |
-| `EXTERNAL01` | Match the external declaration with its supplied contract. |
-| `EXTERNAL02` | The external operation requires a stronger grant or longer lifetime. |
+| `EXTERNAL01` | Nothing is stated about this function without a body. |
+| `EXTERNAL02` | What is stated about this function does not fit its type, or something that has to be stated is missing. |
+| `EXTERNAL03` | The function takes only certain constants here, and this is none of them. |
 | `UNSAFE01` | Acknowledge this unsafe operation at the call site. |
 | `UNSAFE02` | The unsafe acknowledgement must cover an eligible operation directly. |
 | `UNSAFE03` | A known argument violates the unsafe operation's precondition. |

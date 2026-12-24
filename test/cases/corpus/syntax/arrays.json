@@ -1,0 +1,156 @@
+{
+  "rules": [
+    {
+      "rule": "an extent follows its element",
+      "cases": [
+        {
+          "name": "every-kind-of-element",
+          "source": [
+            "class Box<T> { n: T; constructor(n: owned<T>) { this.n = move(n); } }",
+            "export function run(a: int32[1], b: string[2], c: Box<int32>[3], d: (int32 | null)[4], e: (() => int32)[1]): void {}"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "rows-and-columns",
+          "source": [
+            "type Row = int32[3];",
+            "function rows(a: int32[2][3]): void {}",
+            "function pairs(a: (int32[2])[3]): void {}",
+            "export function run(a: Row[2], b: int32[2][3], c: (int32[2])[3], d: int32[3][2]): void { rows(a); rows(b); pairs(c); pairs(d); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "rows-are-no-pairs",
+          "source": [
+            "function rows(a: int32[2][3]): void {}",
+            "export function run(a: (int32[2])[3]): void { rows(a); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL03", "at": "a", "start": 90, "end": 91, "related": [{ "at": "a: int32[2][3]", "start": 14, "end": 28 }], "expected": "Array", "actual": "Array" }
+          ]
+        },
+        {
+          "name": "an-extent-that-is-calculated",
+          "source": [
+            "const width: uint32 = 4;",
+            "export function run<N extends comptime<uint32>>(a: int32[width], b: int32[N], c: int32[2][width]): void {}"
+          ],
+          "library": true,
+          "accepted": []
+        },
+        {
+          "name": "a-union-takes-the-extent-of-its-last-arm",
+          "source": "export function run(a: string | int32[2]): boolean { return is<string>(a); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "an-extent-on-the-next-line",
+          "source": [
+            "type A = int32",
+            "[2];"
+          ],
+          "library": true,
+          "refused": [{ "code": "SYN06", "at": "[", "start": 15, "end": 16, "actual": "LBracket", "production": "Declaration" }]
+        },
+        {
+          "name": "two-in-one-bracket",
+          "source": "export function run(a: int32[2, 3]): void {}",
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": ",", "start": 30, "end": 31, "expected": "RBracket", "actual": "Comma" }]
+        },
+        {
+          "name": "a-negative-extent",
+          "source": "export function run(a: int32[-1]): void {}",
+          "library": true,
+          "refused": [{ "code": "KIND03", "at": "-1", "start": 29, "end": 31 }]
+        },
+        {
+          "name": "a-type-as-extent",
+          "source": "export function run(a: int32[boolean]): void {}",
+          "library": true,
+          "refused": [{ "code": "KIND03", "at": "boolean", "start": 29, "end": 36 }]
+        },
+        {
+          "name": "nothing-as-element",
+          "source": "export function run(a: void[2]): void {}",
+          "library": true,
+          "refused": [{ "code": "SIG01", "at": "void", "start": 23, "end": 27 }]
+        }
+      ]
+    },
+    {
+      "rule": "a literal is an operand",
+      "cases": [
+        {
+          "name": "a-comma-at-the-end",
+          "source": "export function run(): int32 { const a = [1, 2, ]; return a[1]; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-hole",
+          "source": "export function run(): void { const a = [1, , 2]; }",
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": ",", "start": 44, "end": 45, "expected": "Expression", "actual": "Comma" }]
+        },
+        {
+          "name": "no-end",
+          "source": "export function run(): void { const a = [1, 2; }",
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": ";", "start": 45, "end": 46, "expected": "RBracket", "actual": "Semicolon" }]
+        },
+        {
+          "name": "read-directly",
+          "source": "export function run(i: Index<3>): int32 { return [10, 20, 30][i]; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "an-index-on-the-next-line",
+          "source": [
+            "export function run(a: int32[2]): int32 {",
+            "    const n = a",
+            "        [0];",
+            "    return n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-statement",
+          "source": "export function run(): void { [1, 2]; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "spread",
+          "source": "export function run(a: int32[2]): void { const b = [...a]; }",
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": "...", "start": 52, "end": 55, "expected": "Expression", "actual": "Spread" }]
+        },
+        {
+          "name": "new-with-type-arguments-and-an-extent",
+          "source": [
+            "class Box<T> { n: T | null; constructor() { this.n = null; } }",
+            "export function run(): void { const a = new (Box<int32> | null)[2](); const b = new Box<int32>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "new-without-parentheses",
+          "source": "export function run(): void { new int32[2]; }",
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": ";", "start": 42, "end": 43, "expected": "LParen", "actual": "Semicolon" }]
+        }
+      ]
+    }
+  ]
+}

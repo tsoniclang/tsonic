@@ -1,14 +1,16 @@
-import { type borrow, is, type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
+import { type borrow, is, type ImplicitlyCopyable, move, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List } from "../platform/list.js";
 import type { Block } from "./block.js";
 import type { Body } from "./body.js";
 import type { Build } from "./build.js";
 import type { Call } from "./call.js";
 import type { Compute } from "./compute.js";
-import { type Await, BreakExit, Choose, ContinueExit, type Exit, Leave, Loop, Protect, Scope, type Start,
-    type Yield } from "./control.js";
+import { Advance, Await, BreakExit, Choose, ContinueExit, type Exit, Leave, Loop, Protect, Scope, Start,
+    Yield } from "./control.js";
 import { Edge, wayReleased } from "./edge.js";
 import type { ScopeId } from "./marks.js";
 import type { Operation, OperationId } from "./operation.js";
+import type { Parts } from "./parts.js";
 import type { ScopeExit } from "./release.js";
 import type { Transfer } from "./transfer.js";
 import type { Facts, Verified } from "./verified.js";
@@ -43,17 +45,44 @@ class Sequential implements ImplicitlyCopyable {
 export type { Sequential };
 const sequential = new Sequential();
 
-function ordinary(_operation: Transfer | Compute | Build | Call | Start | Await | Yield): Sequential {
+function ordinary(_operation: Transfer | Compute | Build | Parts | Call | Start | Await | Yield): Sequential {
     return sequential;
 }
 
-export function control(operation: Operation): Scope | Choose | Loop | Protect | Leave | Sequential {
+export function control(operation: Operation): Scope | Choose | Loop | Protect | Leave | Advance | Sequential {
     if (is<Scope>(operation)) return operation;
     if (is<Choose>(operation)) return operation;
     if (is<Loop>(operation)) return operation;
     if (is<Protect>(operation)) return operation;
     if (is<Leave>(operation)) return operation;
+    if (is<Advance>(operation)) return operation;
     return ordinary(operation);
+}
+
+// Whether the body can wait in this operation, and can be closed while it waits.
+export function suspends(operation: Operation): boolean {
+    return is<Advance>(operation) ? operation.waits : is<Start | Await | Yield>(operation);
+}
+
+// The blocks of an operation as they are written.
+export function blocksOf(operation: Operation): List<Block> {
+    let result = createList<Block>();
+    if (is<Scope>(operation)) appendRow(result, operation.body);
+    else if (is<Choose>(operation)) {
+        appendRow(result, operation.yes);
+        appendRow(result, operation.no);
+    } else if (is<Advance>(operation)) appendRow(result, operation.end);
+    else if (is<Loop>(operation)) {
+        appendRow(result, operation.body);
+        appendRow(result, operation.step);
+    } else if (is<Protect>(operation)) {
+        appendRow(result, operation.body);
+        const handler = operation.handler;
+        if (handler !== null) appendRow(result, handler.body);
+        const finalizer = operation.finalizer;
+        if (finalizer !== null) appendRow(result, finalizer.body);
+    }
+    return move(result);
 }
 
 class LoopPart implements ImplicitlyCopyable {

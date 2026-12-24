@@ -6,8 +6,6 @@
         {
           "name": "waiting-result-inner-leaves-1",
           "source": [
-            "import { type int32, type mut, type owned, copy, move } from \"tsonic/core\";",
-            "import { Atomic, Error, Shared } from \"tsonic/resources\";",
             "type Log = Shared<Atomic<int32>>;",
             "function note(log: Log, digit: int32): void { log.value.store(log.value.load() * 10 + digit); }",
             "class Mark { log: Log; digit: int32; constructor(log: Log, digit: int32) { if (digit === 0) throw new Error(\"zero\"); this.log = copy(log); this.digit = digit; } @drop end(this: mut<Mark>): void { note(this.log, this.digit); } }",
@@ -17,16 +15,11 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [
-            {"call":"run","with":[1],"gives":1},
-            {"call":"run","with":[0],"gives":9}
-          ]
+          "calls": [{ "call": "run", "with": [1], "gives": 1 }, { "call": "run", "with": [0], "gives": 9 }]
         },
         {
           "name": "waiting-result-inner-leaves-2",
           "source": [
-            "import { type int32, type mut, type owned, copy, move } from \"tsonic/core\";",
-            "import { Atomic, Error, Shared } from \"tsonic/resources\";",
             "type Log = Shared<Atomic<int32>>;",
             "function note(log: Log, digit: int32): void { log.value.store(log.value.load() * 10 + digit); }",
             "class Mark { log: Log; digit: int32; constructor(log: Log, digit: int32) { if (digit === 0) throw new Error(\"zero\"); this.log = copy(log); this.digit = digit; } @drop end(this: mut<Mark>): void { note(this.log, this.digit); } }",
@@ -36,9 +29,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [
-            {"call":"run","with":[1],"gives":21}
-          ]
+          "calls": [{ "call": "run", "with": [1], "gives": 21 }]
         },
         {
           "name": "waiting-result-inner-leaves-3",
@@ -65,8 +56,6 @@
         {
           "name": "waiting-result-inner-leaves-5",
           "source": [
-            "import { type int32, type mut, type owned, copy, move } from \"tsonic/core\";",
-            "import { Atomic, Error, Shared } from \"tsonic/resources\";",
             "type Log = Shared<Atomic<int32>>;",
             "function note(log: Log, digit: int32): void { log.value.store(log.value.load() * 10 + digit); }",
             "class Mark { log: Log; digit: int32; constructor(log: Log, digit: int32) { if (digit === 0) throw new Error(\"zero\"); this.log = copy(log); this.digit = digit; } @drop end(this: mut<Mark>): void { note(this.log, this.digit); } }",
@@ -76,9 +65,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [
-            {"call":"run","with":[1],"gives":321}
-          ]
+          "calls": [{ "call": "run", "with": [1], "gives": 321 }]
         },
         {
           "name": "waiting-result-inner-leaves-6",
@@ -94,8 +81,6 @@
         {
           "name": "waiting-result-inner-leaves-7",
           "source": [
-            "import { type int32, type mut, type owned, copy, move } from \"tsonic/core\";",
-            "import { Atomic, Error, Shared } from \"tsonic/resources\";",
             "type Log = Shared<Atomic<int32>>;",
             "function note(log: Log, digit: int32): void { log.value.store(log.value.load() * 10 + digit); }",
             "class Mark { log: Log; digit: int32; constructor(log: Log, digit: int32) { if (digit === 0) throw new Error(\"zero\"); this.log = copy(log); this.digit = digit; } @drop end(this: mut<Mark>): void { note(this.log, this.digit); } }",
@@ -105,10 +90,18 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [
-            {"call":"run","with":[1],"gives":219},
-            {"call":"run","with":[4],"gives":324}
-          ]
+          "calls": [{ "call": "run", "with": [1], "gives": 219 }, { "call": "run", "with": [4], "gives": 324 }]
+        },
+        {
+          "name": "return-in-an-inner-handler",
+          "source": [
+            "class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish commit(this: owned<Tx>): void {} }",
+            "function fails(): void { throw new Error(\"a\"); }",
+            "function note(): void {}",
+            "export function run(): void { const t = new Tx(1); try { try { fails(); } catch { return; } } finally { note(); } move(t).commit(); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "FINISH02", "at": "return;", "start": 258, "end": 265, "related": [{ "at": "const t = new Tx(1);", "start": 206, "end": 226 }] }]
         }
       ]
     },
@@ -118,8 +111,6 @@
         {
           "name": "finalizer-gives-owner-away-1",
           "source": [
-            "import { type int32, type mut, type owned, copy, move } from \"tsonic/core\";",
-            "import { Atomic, Error, Shared } from \"tsonic/resources\";",
             "type Log = Shared<Atomic<int32>>;",
             "function note(log: Log, digit: int32): void { log.value.store(log.value.load() * 10 + digit); }",
             "class Mark { log: Log; digit: int32; constructor(log: Log, digit: int32) { if (digit === 0) throw new Error(\"zero\"); this.log = copy(log); this.digit = digit; } @drop end(this: mut<Mark>): void { note(this.log, this.digit); } }",
@@ -129,16 +120,11 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [
-            {"call":"run","with":[2],"gives":2413},
-            {"call":"run","with":[0],"gives":419}
-          ]
+          "calls": [{ "call": "run", "with": [2], "gives": 2413 }, { "call": "run", "with": [0], "gives": 419 }]
         },
         {
           "name": "finalizer-gives-owner-away-2",
           "source": [
-            "import { type int32, type mut, type owned, copy, move } from \"tsonic/core\";",
-            "import { Atomic, Error, Shared } from \"tsonic/resources\";",
             "type Log = Shared<Atomic<int32>>;",
             "function note(log: Log, digit: int32): void { log.value.store(log.value.load() * 10 + digit); }",
             "class Mark { log: Log; digit: int32; constructor(log: Log, digit: int32) { if (digit === 0) throw new Error(\"zero\"); this.log = copy(log); this.digit = digit; } @drop end(this: mut<Mark>): void { note(this.log, this.digit); } }",
@@ -149,10 +135,10 @@
           "library": true,
           "accepted": ["run"],
           "calls": [
-            {"call":"run","with":[3],"gives":134163},
-            {"call":"run","with":[0],"gives":4169},
-            {"call":"run","with":[2],"gives":24169},
-            {"call":"run","with":[5],"gives":54165}
+            { "call": "run", "with": [3], "gives": 134163 },
+            { "call": "run", "with": [0], "gives": 4169 },
+            { "call": "run", "with": [2], "gives": 24169 },
+            { "call": "run", "with": [5], "gives": 54165 }
           ]
         }
       ]

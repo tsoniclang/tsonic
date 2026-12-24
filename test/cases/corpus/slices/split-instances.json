@@ -1,0 +1,175 @@
+{
+  "rules": [
+    {
+      "rule": "An instance has a split only where it can run",
+      "cases": [
+        {
+          "name": "branch-around-the-split",
+          "source": [
+            "type Key = { v: int32 }; function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "function swap<T>(key: T, xs: mut<int32[]>): int32 { if (has<Key>(key)) { let [low, high]: mut<Slice<int32>> = xs.split(1); low[0] = high[0]; high[0] = key.v; } return total(xs); }",
+            "export function whole(): int32 { let xs: int32[] = [1, 2, 3]; return swap({ v: 7 }, xs); }",
+            "export function text(): int32 { let xs: int32[] = [1, 2, 3]; return swap(1, xs); }"
+          ],
+          "library": true,
+          "accepted": [
+            "whole",
+            "text"
+          ],
+          "calls": [
+            {
+              "call": "whole",
+              "with": [],
+              "gives": 273
+            },
+            {
+              "call": "text",
+              "with": [],
+              "gives": 123
+            }
+          ]
+        },
+        {
+          "name": "one-half-in-each-instance",
+          "source": [
+            "type Key = { v: int32 }; function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "function pick<T>(key: T, xs: int32[]): int32 { const [low, high] = xs.split(1); if (has<Key>(key)) return total(low) * 100 + key.v; return total(high); }",
+            "export function whole(): int32 { const xs: int32[] = [4, 5, 6]; return pick({ v: 7 }, xs); }",
+            "export function text(): int32 { const xs: int32[] = [4, 5, 6]; return pick(1, xs); }"
+          ],
+          "library": true,
+          "accepted": [
+            "whole",
+            "text"
+          ],
+          "calls": [
+            {
+              "call": "whole",
+              "with": [],
+              "gives": 407
+            },
+            {
+              "call": "text",
+              "with": [],
+              "gives": 56
+            }
+          ]
+        },
+        {
+          "name": "loop-with-a-test-behind-the-split",
+          "source": [
+            "type Key = { v: int32 }; function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "function paint<T>(key: T, part: mut<Slice<int32>>): void { for (let at: uint32 = 0; at + 1 < part.count; at += 2) { let [low, rest]: mut<Slice<int32>> = part.slice(at).split(1); if (has<Key>(key)) { rest[0] = key.v; continue; } low[0] = 9; } }",
+            "export function whole(): int32 { let xs: int32[5] = [1, 2, 3, 4, 5]; paint({ v: 7 }, xs); return total(xs); }",
+            "export function text(): int32 { let xs: int32[5] = [1, 2, 3, 4, 5]; paint(1, xs); return total(xs); }"
+          ],
+          "library": true,
+          "accepted": [
+            "whole",
+            "text"
+          ],
+          "calls": [
+            {
+              "call": "whole",
+              "with": [],
+              "gives": 17375
+            },
+            {
+              "call": "text",
+              "with": [],
+              "gives": 92945
+            }
+          ]
+        },
+        {
+          "name": "loop-with-a-test-around-the-split",
+          "source": [
+            "type Key = { v: int32 }; function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "function turns<T>(key: T, part: mut<Slice<int32>>): void { let left: uint32 = part.count; while (left > 1) { if (has<Key>(key)) { let [, high]: mut<Slice<int32>> = part.split(left - 1); high[0] = key.v; } left -= 1; } part[0] = 1; }",
+            "export function whole(): int32 { let xs: int32[4] = [5, 2, 3, 4]; turns({ v: 7 }, xs); return total(xs); }",
+            "export function text(): int32 { let xs: int32[4] = [5, 2, 3, 4]; turns(1, xs); return total(xs); }"
+          ],
+          "library": true,
+          "accepted": [
+            "whole",
+            "text"
+          ],
+          "calls": [
+            {
+              "call": "whole",
+              "with": [],
+              "gives": 1777
+            },
+            {
+              "call": "text",
+              "with": [],
+              "gives": 1234
+            }
+          ]
+        },
+        {
+          "name": "position-in-the-size-of-the-instance",
+          "source": [
+            "type Key = { v: int32 }; function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "function parts<N extends comptime<uint32>, T>(key: T, xs: int32[N]): int32 { if (has<Key>(key)) { const [low, high] = xs.split(3); return total(high) * 1000 + total(low); } return total(xs); }",
+            "export function whole(): int32 { const xs: int32[4] = [1, 2, 3, 4]; return parts({ v: 7 }, xs); }",
+            "export function all(): int32 { const xs: int32[3] = [1, 2, 3]; return parts({ v: 7 }, xs); }",
+            "export function text(): int32 { const xs: int32[2] = [1, 2]; return parts(1, xs); }"
+          ],
+          "library": true,
+          "accepted": [
+            "whole",
+            "all",
+            "text"
+          ],
+          "calls": [
+            {
+              "call": "whole",
+              "with": [],
+              "gives": 4123
+            },
+            {
+              "call": "all",
+              "with": [],
+              "gives": 123
+            },
+            {
+              "call": "text",
+              "with": [],
+              "gives": 12
+            }
+          ]
+        },
+        {
+          "name": "position-outside-of-the-instance",
+          "source": [
+            "type Key = { v: int32 }; function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "function parts<N extends comptime<uint32>, T>(key: T, xs: int32[N]): int32 { if (has<Key>(key)) { const [low, high] = xs.split(3); return total(high) * 1000 + total(low); } return total(xs); }",
+            "export function run(): int32 { const xs: int32[2] = [1, 2]; return parts({ v: 7 }, xs); }"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "INDEX01",
+              "at": "3",
+              "start": 257,
+              "end": 258,
+              "related": [
+                {
+                  "at": "xs.split(3)",
+                  "start": 248,
+                  "end": 259
+                },
+                {
+                  "at": "parts({ v: 7 }, xs)",
+                  "start": 390,
+                  "end": 409
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

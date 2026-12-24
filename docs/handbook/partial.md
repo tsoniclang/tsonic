@@ -85,8 +85,6 @@ return move(sheet.front);
 If something throws while there is a hole, the object cannot be cleaned up. The compiler sees every call that can throw. Prepare the new value first, and open the hole afterwards.
 
 ```ts fails MOVE02
-import { Error } from "tsonic/resources";
-
 class Page {
     number: int32;
     constructor(number: int32) { this.number = number; }

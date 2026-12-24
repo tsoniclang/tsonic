@@ -1,9 +1,9 @@
 import { Id } from "../base/id.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
-import type { Block } from "../core/block.js";
+import { Block } from "../core/block.js";
 import type { Body } from "../core/body.js";
 import type { Constant } from "../core/constant.js";
-import { BreakExit, Choose, ContinueExit, Leave, Loop, Protect, ReturnExit, Scope, ThrowExit } from "../core/control.js";
+import { Advance, BreakExit, Choose, ContinueExit, Leave, Loop, Protect, ReturnExit, Scope, ThrowExit } from "../core/control.js";
 import { Edge, wayClosed, wayCompleted, wayFailed, wayLeft } from "../core/edge.js";
 import { rootScope, type ScopeId } from "../core/marks.js";
 import type { OperationId } from "../core/operation.js";
@@ -19,7 +19,7 @@ import { appendRow, createList, editRow, exchangeRow, type List, popRow, rowAt, 
 import type { Course } from "./course.js";
 import { ChooseFrame, Entry, type Frame, guardBody, guardFinalizer, GuardFrame, guardHandler, LoopFrame, Position, Purpose,
     ScopeFrame } from "./frames.js";
-import { nowhere, Outcome, outcomeOf } from "./outcome.js";
+import { entered, nowhere, Outcome, outcomeOf } from "./outcome.js";
 import { everything, nothing } from "./recording.js";
 import type { Rule } from "./rule.js";
 import { Departing, gather, type Passage, passage, released, Wait } from "./waiting.js";
@@ -129,6 +129,7 @@ export class Forward<K, V> {
             return true;
         }
         if (!rule.take(this.facts, id, reports)) return false;
+        exchangeRow(this.outcomes, id.position, entered);
         const form = control(row.operation);
         if (is<Leave>(form)) return this.jump(course, id, is<ThrowExit>(form.exit), rule, reports);
         if (is<Scope>(form)) {
@@ -155,7 +156,7 @@ export class Forward<K, V> {
             this.at = new Cursor(form.body, 0);
             return true;
         }
-        return this.pass(course, id, rule, reports);
+        return is<Advance>(form) ? this.advance(course, id, form, rule, reports) : this.pass(course, id, rule, reports);
     }
 
     private enter<R extends Rule<K, V> & Merge<K, V>>(this: mut<Forward<K, V>>, id: OperationId, loop: Loop, rule: mut<R>): void {
@@ -182,6 +183,18 @@ export class Forward<K, V> {
             this.at = this.at.next();
         } else this.reached = false;
         return true;
+    }
+
+    // The way with an item is the first arm, and has no operations of its own.
+    private advance<R extends Rule<K, V> & Merge<K, V>>(this: mut<Forward<K, V>>, course: Course, id: OperationId, form: Advance,
+        rule: mut<R>, reports: mut<Reports>): boolean {
+        const outcome = outcomeOf(course, form);
+        exchangeRow(this.outcomes, id.position, outcome);
+        if (!this.branch(course, new Edge(id, wayFailed), rule, reports)) return false;
+        if (outcome.closes && !this.branch(course, new Edge(id, wayClosed), rule, reports)) return false;
+        appendRow<Frame<K, V>>(this.frames, new ChooseFrame<K, V>(id, this.at.next(), form.end, this.facts.mark()));
+        this.at = new Cursor(new Block(0, 0), 0);
+        return rule.give(this.facts, id, reports);
     }
 
     // An edge that goes out from here, while control also goes on.
@@ -211,7 +224,7 @@ export class Forward<K, V> {
 
     private jump<R extends Rule<K, V> & Merge<K, V>>(this: mut<Forward<K, V>>, course: Course, id: OperationId, fails: boolean,
         rule: mut<R>, reports: mut<Reports>): boolean {
-        exchangeRow(this.outcomes, id.position, new Outcome(fails, false, false));
+        exchangeRow(this.outcomes, id.position, new Outcome(true, fails, false, false));
         this.reached = false;
         const depth = rowCount(this.frames);
         return this.depart(course, passage(course.body, new Edge(id, wayLeft), false), depth, rule, reports);
@@ -344,7 +357,10 @@ export class Forward<K, V> {
     }
 
     private resume(this: mut<Forward<K, V>>, operation: OperationId, next: Cursor): void {
-        exchangeRow(this.outcomes, operation.position, new Outcome(false, this.reached, false));
+        // Only an `Advance` can fail or be closed by itself.
+        const own = rowAt(this.outcomes, operation.position);
+        const outcome = new Outcome(true, own.fails, this.reached, own.closes);
+        exchangeRow(this.outcomes, operation.position, outcome);
         this.at = next;
     }
 

@@ -3,6 +3,7 @@ import { typeHeadName, typeNameRole } from "../syntax/leaves.js";
 import { Call } from "../syntax/expression.js";
 import { Identifier } from "../syntax/production.js";
 import { TypeAlias, ModuleConstant } from "../syntax/declaration.js";
+import { evaluated } from "../names/destructuring.js";
 import { bodyOf } from "../names/locals.js";
 import { parameters, typeParameters } from "../names/inputs.js";
 import { is, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
@@ -272,23 +273,24 @@ export class HeaderInputs {
         const definition = bindings.definition(id);
         const kind = syntax.production(definition);
         const consumer = is<ModuleConstant>(kind) ? id : null;
-        const expression = is<ModuleConstant>(kind) ? kind.value.of(definition) : bodyOf(syntax, definition);
-        const body = expression === null ? end : expression.position;
+        const block = bodyOf(syntax, definition);
+        const body = block === null ? end : block.position;
         for (let position = first; position < end; position += 1) {
             const site = new Id<Node>(position);
             const form = syntax.production(site);
+            const runs = position >= body || (is<ModuleConstant>(kind) && evaluated(syntax, definition, kind, position));
             if (is<DeclarationHeader>(subject) && is<TypeParameter>(form) && bindings.staticBound(site) !== null) {
                 position = syntax.subtreeEnd(site) - 1;
                 continue;
             }
-            if (position >= body && is<Call>(form) && !this.choices(bindings, site, form, consumer, reports)) return false;
+            if (runs && is<Call>(form) && !this.choices(bindings, site, form, consumer, reports)) return false;
             if (!is<Identifier>(form) || (!form.role.same(typeNameRole) && !form.role.same(typeHeadName))) continue;
             if (bindings.staticInput(site) !== null) {
                 const source = bindings.inputSource(site);
                 if (is<ConstantValue>(source)) {
                     const need = new NeedConstant(site, source.owner);
-                    if (position < body) this.add(subject, need);
-                    else this.request(need, consumer);
+                    if (runs) this.request(need, consumer);
+                    else this.add(subject, need);
                 }
                 continue;
             }

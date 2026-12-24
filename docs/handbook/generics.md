@@ -22,7 +22,7 @@ export function example(): int32 {
 
 The compiler makes a version of the code for each set of types. An `int32` in a `Pair` is stored as an `int32`.
 
-`origins<A, first>` says that the value in this field came from the parameter `first`. A type argument can be a type that holds a [borrow](views.md), and then the compiler has to know which of the two parameters the borrow came from. A class that stores only one such value does not need this, because there is only one answer.
+`origins<A, first>` says that the value in this field came from the parameter `first`. A type argument can be a type that holds a [borrow](views.md), and then the compiler has to know which of the two parameters the borrow came from. A class whose constructor has only one input does not need this, because there is only one answer. Every other input that is lent counts, also a `name: string` or a `right: boolean`. The field then says where its value comes from, or the other input is taken as `owned<string>`.
 
 ## What the body may do
 
@@ -32,13 +32,13 @@ The body is checked once, before it is used. It can do with a `T` only what is a
 function area<T>(shape: T): int32 {
     return shape.area();
 }
-// ---
+
 export function example(): int32 { return area(3); }
 ```
 
 ```errors
 return shape.area();
-             ^ FIELD04 This receiver has no such member.
+             ^ FIELD04 "area" found T There is no member with this name.
 ```
 
 ```ts run example() = 4
@@ -56,7 +56,44 @@ function area<T extends Shape>(shape: T): int32 {
 export function example(): int32 { return area(new Square()); }
 ```
 
-A mistake is found where it was made. An error never appears inside a generic function because of the types a caller has chosen.
+A bound can also ask for fields. A record or a class fits if it has them as public fields with these types. The body can read them, and cannot change them.
+
+```ts run example() = 7
+function size<T extends { width: int32, height: int32 }>(shape: T): int32 {
+    return shape.width + shape.height;
+}
+
+export function example(): int32 { return size({ width: 3, height: 4, name: "door" }); }
+```
+
+`has<{ width: int32 }>(shape)` asks the same for a type parameter without such a bound. Each type that a caller chooses has its own answer.
+
+A mistake in the body of a generic function is found in the body, also if nobody uses it. The type arguments do not choose other functions or overloads.
+
+Some rules depend on the type that a caller chooses: whether a value [must be finished](finish.md), and whether it [borrows from something](origins.md). These rules are checked again for each type. The error appears at the place in the body, and its related places name the call that chose the type.
+
+```ts fails ORIGIN02
+class Stack<T> {
+    items: T[];
+    constructor() { this.items = []; }
+
+    push(this: mut<Stack<T>>, item: owned<T>): void { this.items.add(move(item)); }
+}
+
+export function example(): void {
+    let numbers = new Stack<int32>();
+    numbers.push(1);
+    let steps = new Stack<() => int32>();
+    steps.push(() => 1);
+}
+```
+
+```errors
+push(this: mut<Stack<T>>, item: owned<T>): void { this.items.add(move(item)); }
+                                                                 ^ ORIGIN02 This value may outlive its backing storage or violate the declared origin.
+```
+
+A function value can borrow, and `push` would keep it longer than the call lasts. For `int32` the same class is right.
 
 ## Values of an unknown type
 
@@ -99,14 +136,89 @@ export function example(): void {
 
 ```errors
 this.item = move(next);    // what happens to the old item?
-^ FINISH02 Consume the required owner on every path, including failure and cancellation.
+^ FINISH02 A value that somebody has to finish is lost here. Finish it or hand it on, on every path, also after an error or a cancellation. A value of a type parameter can have a @finish method, so it is neither dropped nor overwritten. Hand it on with move, or write <T extends Copyable>.
 ```
 
-This is refused for every bound, also for `Copyable`. For a class such as `Numbers` that is not generic, the same method is fine.
+A value that can be copied never has to be finished. So the same method is allowed with the bound `Copyable` or `ImplicitlyCopyable`.
+
+```ts run example() = 2
+class Box<T extends Copyable> {
+    item: T;
+    constructor(item: owned<T>) { this.item = move(item); }
+
+    replace(this: mut<Box<T>>, next: owned<T>): void { this.item = move(next); }
+}
+
+export function example(): int32 {
+    let box = new Box<int32>(1);
+    box.replace(2);
+    return box.item;
+}
+```
+
+Without the bound, a list or a map can take the values: `items.add(move(next))` puts a value there, and nothing is thrown away. In a class that is not generic the type is known, and the bound is not needed.
 
 ## Type arguments
 
-A call finds the type arguments from its arguments. The expected result is not used.
+A call finds the type arguments from its arguments. In an array literal the elements say the type.
+
+```ts run example() = 13
+function each<T>(items: T[], use: (item: T) => int32): int32 {
+    let sum: int32 = 0;
+    for (const item of items) sum += use(item);
+    return sum;
+}
+
+export function example(): int32 {
+    return each([1, 2, 3], x => x * 2) + each(["a"], text => 1);
+}
+```
+
+From a union a parameter gets what the other members leave.
+
+```ts run example(4) = 5
+function orElse<T extends Copyable>(value: T | null, other: T): origins<T, value | other> {
+    return value === null ? copy(other) : copy(value);
+}
+
+export function example(n: int32): int32 {
+    const found: int32 | null = n > 3 ? n : null;
+    return orElse(found, 0) + orElse(null, 1);    // T is int32 in both calls
+}
+```
+
+A call such as `orElse(null, null)` says nothing about `T` and is refused.
+
+## Results that come from a function
+
+A function with the result `R` can give a value that holds a borrow, because `R` can be such a type. So a generic function that collects results says where they come from: from the items, or from the function itself.
+
+```ts run example() = "2, 4, 6"
+function map<T, R>(items: Slice<T>, change: (item: T) => R): origins<R[], items | change> {
+    let results: R[] = [];
+    for (const item of items) results.add(change(item));
+    return move(results);
+}
+
+function reduce<T, A>(items: Slice<T>, start: owned<A>, join: (total: owned<A>, item: T) => origins<A, total | item>): origins<A, items | start | join> {
+    let total = move(start);
+    for (const item of items) total = join(move(total), item);
+    return move(total);
+}
+
+export function example(): string {
+    const doubled = map([1, 2, 3], n => n * 2);
+    return reduce(doubled, "", (text, n) => text === "" ? `${n}` : `${text}, ${n}`);
+}
+```
+
+`origins<A, total | item>` in the type of `join` is needed for the same reason: the new total can hold what was in the old one or in the item.
+
+If the result is always a type without a borrow, such as `int32` or `string`, nothing has to be written.
+
+## The expected result
+
+The expected result is not used.
 
 ```ts fails CALL06
 class Box<T> {
@@ -124,7 +236,7 @@ export function example(): void {
 
 ```errors
 const box: Box<int32> = empty();
-                        ^ CALL06 Generic arguments could not be determined consistently.
+                        ^ CALL06 The type arguments cannot be worked out from this call, or two inputs contradict each other. Nothing here says what the type parameter is. Write it in the call, as in make<int32>() or new Box<int32>().
 ```
 
 Write `empty<int32>()`. `new` always needs its type arguments: `new Box<int32>()`.

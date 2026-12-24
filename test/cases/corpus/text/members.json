@@ -1,0 +1,208 @@
+{
+  "rules": [
+    {
+      "rule": "Questions about a text",
+      "cases": [
+        {
+          "name": "counts",
+          "source": "export function run(text: string): string { return `${text.isEmpty} ${text.byteCount} ${text.characterCount}`; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [""], "gives": "true 0 0" },
+            { "call": "run", "with": ["aé€😀"], "gives": "false 10 4" }
+          ]
+        },
+        {
+          "name": "order-by-the-numbers-of-the-characters",
+          "source": "export function run(a: string, b: string): int32 { return a.compare(b); }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": ["a", "b"], "gives": -1 },
+            { "call": "run", "with": ["b", "a"], "gives": 1 },
+            { "call": "run", "with": ["a", "a"], "gives": 0 },
+            { "call": "run", "with": ["a", "aa"], "gives": -1 },
+            { "call": "run", "with": ["￿", "😀"], "gives": -1 }
+          ]
+        },
+        {
+          "name": "contents",
+          "source": "export function run(a: string, b: string): string { return `${a.contains(b)} ${a.startsWith(b)} ${a.endsWith(b)}`; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": ["abcab", "ab"], "gives": "true true true" },
+            { "call": "run", "with": ["abc", "b"], "gives": "true false false" },
+            { "call": "run", "with": ["a", ""], "gives": "true true true" },
+            { "call": "run", "with": ["a", "abc"], "gives": "false false false" }
+          ]
+        },
+        {
+          "name": "the-same-characters",
+          "source": "export function run(a: string, b: string): boolean { return a + \"b\" === \"a\" + b; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["a", "b"], "gives": true }]
+        }
+      ]
+    },
+    {
+      "rule": "New texts from a text",
+      "cases": [
+        {
+          "name": "parts-and-back",
+          "source": "export function run(text: string): string { const parts = text.split(\", \"); return `${parts.count}:` + parts.join(\"|\"); }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["a, b, , c"], "gives": "4:a|b||c" }, { "call": "run", "with": [""], "gives": "1:" }]
+        },
+        {
+          "name": "joining-no-parts",
+          "source": "export function run(): string { const parts: string[] = []; const one: string[] = [\"a\"]; return parts.join(\", \") + one.join(\", \"); }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": "a" }]
+        },
+        {
+          "name": "without-the-white-space-at-the-ends",
+          "source": "export function run(text: string): string { return \"[\" + text.trim() + \"]\"; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [" \t a b　\r\n"], "gives": "[a b]" },
+            { "call": "run", "with": ["  "], "gives": "[]" },
+            { "call": "run", "with": ["﻿a"], "gives": "[﻿a]" }
+          ]
+        },
+        {
+          "name": "upper-and-lower-case",
+          "source": "export function run(text: string): string { return text.upper() + text.lower(); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "bytes",
+          "source": "export function run(text: string): string | null { const bytes = text.toBytes(); return bytes.count === text.byteCount ? string.fromBytes(bytes) : null; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["aé€😀"], "gives": "aé€😀" }]
+        },
+        {
+          "name": "bytes-that-are-no-text",
+          "source": "export function run(first: uint8, second: uint8): string | null { return string.fromBytes([first, second]); }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [97, 98], "gives": "ab" },
+            { "call": "run", "with": [195, 169], "gives": "é" },
+            { "call": "run", "with": [192, 128], "gives": null },
+            { "call": "run", "with": [97, 195], "gives": null },
+            { "call": "run", "with": [128, 97], "gives": null }
+          ]
+        },
+        {
+          "name": "the-result-of-a-split-is-a-list",
+          "source": "export function run(): string { let parts = \"a b\".split(\" \"); parts.add(\"c\"); parts[0] = \"x\"; return parts.join(\"\"); }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": "xbc" }]
+        }
+      ]
+    },
+    {
+      "rule": "A separator is not empty",
+      "cases": [
+        {
+          "name": "splitting-at-nothing",
+          "source": "export function run(text: string, at: string): uint32 { return text.split(at).count; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": ["ab", "a"], "gives": 2 },
+            { "call": "run", "with": ["ab", ""], "throws": "The separator is empty" }
+          ]
+        },
+        {
+          "name": "splitting-at-nothing-in-a-constant",
+          "source": [
+            "const parts: string = \"ab\".split(\"\").join(\"\");",
+            "export function run(): string { return parts; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "parts", "start": 6, "end": 11, "related": [{ "at": "\"ab\".split(\"\")", "start": 22, "end": 36 }], "actual": "Separator" }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Names that a text does not have",
+      "cases": [
+        {
+          "name": "a-length",
+          "source": "export function run(text: string): uint32 { return text.length; }",
+          "library": true,
+          "refused": [{ "code": "FIELD04", "at": "length", "start": 56, "end": 62 }]
+        },
+        {
+          "name": "an-index",
+          "source": "export function run(text: string): uint32 { return text[0]; }",
+          "library": true,
+          "refused": [{ "code": "INDEX02", "at": "text", "start": 51, "end": 55, "expected": "Array", "actual": "String" }]
+        },
+        {
+          "name": "a-property-that-is-called",
+          "source": "export function run(text: string): uint32 { return text.byteCount(); }",
+          "library": true,
+          "refused": [
+            { "code": "CALL01", "at": "text.byteCount", "start": 51, "end": 65, "expected": "Callable", "actual": "UInt32" }
+          ]
+        },
+        {
+          "name": "a-method-that-is-not-called",
+          "source": "export function run(text: string): string { const trim = text.trim; return \"a\"; }",
+          "library": true,
+          "refused": [{ "code": "BODY05", "at": "trim", "start": 62, "end": 66, "expected": "Callable" }]
+        },
+        {
+          "name": "too-many-inputs",
+          "source": "export function run(text: string): string { return text.trim(\"a\"); }",
+          "library": true,
+          "refused": [
+            { "code": "CALL02", "at": "text.trim(\"a\")", "start": 51, "end": 65, "related": [{ "at": "text.trim", "start": 51, "end": 60 }], "expected": 0, "actual": 1 }
+          ]
+        },
+        {
+          "name": "an-input-of-another-type",
+          "source": "export function run(text: string): boolean { return text.contains(1); }",
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "1", "start": 66, "end": 67, "expected": "String", "actual": "Integer" }]
+        },
+        {
+          "name": "joining-numbers",
+          "source": "export function run(items: int32[]): string { return items.join(\",\"); }",
+          "library": true,
+          "refused": [{ "code": "FIELD04", "at": "join", "start": 59, "end": 63 }]
+        },
+        {
+          "name": "a-member-is-not-written",
+          "source": "export function run(text: string): void { let own = text; own.byteCount = 1; }",
+          "library": true,
+          "refused": [{ "code": "FIELD06", "at": "own.byteCount", "start": 58, "end": 71 }]
+        },
+        {
+          "name": "case-in-a-constant",
+          "source": [
+            "const title: string = \"a\".upper();",
+            "export function run(): string { return title; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST03", "at": "title", "start": 6, "end": 11, "related": [{ "at": "\"a\".upper()", "start": 22, "end": 33 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

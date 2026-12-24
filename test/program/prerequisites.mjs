@@ -22,8 +22,7 @@ export function checkPrerequisites(client, check, accepted) {
 
     test("a checked call supplies an extent and its initializer stays private", () => {
         const program = accepted(check({ "entry.ts": `
-            import { FixedArray } from "tsonic/collections";
-            type Row = FixedArray<int32, size>;
+            type Row = int32[size];
             const size: uint32 = width(2);
             function width(n: uint32): uint32 { return n * 2; }
             export function run(row: Row): int32 { return row[3]; }

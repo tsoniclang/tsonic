@@ -1,4 +1,4 @@
-import type { ActualText, EvaluationFault, SourceCode, ExpectedText, Production, TokenKind } from "../platform/vocabulary.js";
+import type { ActualText, EvaluationFault, SourceCode, ExpectedText, Production } from "../platform/vocabulary.js";
 import { is, type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
 // Priority is the public tie-breaker for findings with the same primary span.
 // It is independent of spelling and never decides which data a finding carries.
@@ -21,8 +21,19 @@ export class Code<Data> implements ImplicitlyCopyable {
     }
 }
 
-export type Actual = ActualText | uint32;
-export type Expected = ExpectedText | uint32;
+// A type or a token in a finding: the word that programs compare, and how the source writes it.
+export class Term implements ImplicitlyCopyable {
+    readonly word: string;
+    readonly text: string;
+
+    constructor(word: string, text: string) {
+        this.word = word;
+        this.text = text;
+    }
+}
+
+export type Actual = ActualText | uint32 | Term;
+export type Expected = ExpectedText | uint32 | Term;
 
 export class Reference implements ImplicitlyCopyable {
     readonly code: DiagnosticCode;
@@ -88,19 +99,65 @@ export class Decorator implements ImplicitlyCopyable {
     }
 }
 
-export class Unsupported implements ImplicitlyCopyable {
+// A name that nothing supplies, with the reason of the caller if there is one.
+export class Unavailable implements ImplicitlyCopyable {
     readonly code: DiagnosticCode;
-    readonly production: Production;
-    readonly actual: TokenKind;
+    readonly spelling: string;
+    readonly reason: string | null;
 
-    constructor(code: DiagnosticCode, production: Production, actual: TokenKind) {
+    constructor(code: DiagnosticCode, spelling: string, reason: string | null) {
         this.code = code;
-        this.production = production;
-        this.actual = actual;
+        this.spelling = spelling;
+        this.reason = reason;
     }
 }
 
-export type Detail = DiagnosticCode | Reference | ExpectedName | Wanted | Difference | FaultReport | Decorator | Unsupported;
+// What to write in this case. The code alone does not say it.
+export class Advice implements ImplicitlyCopyable {
+    readonly code: DiagnosticCode;
+    readonly expected: Expected | null;
+    readonly actual: Actual | null;
+    readonly reason: string;
+
+    constructor(code: DiagnosticCode, expected: Expected | null, actual: Actual | null, reason: string) {
+        this.code = code;
+        this.expected = expected;
+        this.actual = actual;
+        this.reason = reason;
+    }
+}
+
+export class Unsupported implements ImplicitlyCopyable {
+    readonly code: DiagnosticCode;
+    readonly production: Production;
+    readonly actual: Actual;
+    readonly reason: string | null;
+
+    constructor(code: DiagnosticCode, production: Production, actual: Actual, reason: string | null) {
+        this.code = code;
+        this.production = production;
+        this.actual = actual;
+        this.reason = reason;
+    }
+}
+
+// A member that a value of this type does not have. Without a type the name stands behind a name.
+export class Missing implements ImplicitlyCopyable {
+    readonly code: DiagnosticCode;
+    readonly spelling: string;
+    readonly receiver: Term | null;
+    readonly reason: string | null;
+
+    constructor(code: DiagnosticCode, spelling: string, receiver: Term | null, reason: string | null) {
+        this.code = code;
+        this.spelling = spelling;
+        this.receiver = receiver;
+        this.reason = reason;
+    }
+}
+
+export type Detail = DiagnosticCode | Reference | ExpectedName | Wanted | Difference | FaultReport | Decorator | Unavailable | Advice
+    | Unsupported | Missing;
 
 function unsupportedCode(failure: Unsupported): DiagnosticCode { return failure.code; }
 
@@ -112,21 +169,48 @@ export function diagnosticCode(detail: Detail): DiagnosticCode {
     if (is<Difference>(detail)) return detail.code;
     if (is<FaultReport>(detail)) return detail.code;
     if (is<Decorator>(detail)) return detail.code;
+    if (is<Unavailable>(detail)) return detail.code;
+    if (is<Advice>(detail)) return detail.code;
+    if (is<Missing>(detail)) return detail.code;
     return unsupportedCode(detail);
 }
 
-export function expectedValue(detail: Detail): Expected | null {
+function expectation(detail: Detail): Expected | null {
     if (is<Wanted>(detail)) return detail.expected;
     if (is<ExpectedName>(detail)) return detail.expected;
     if (is<Difference>(detail)) return detail.expected;
+    if (is<Advice>(detail)) return detail.expected;
     return null;
 }
 
-export function actualValue(detail: Detail): Actual | null {
+function finding(detail: Detail): Actual | null {
+    if (is<Missing>(detail)) return detail.receiver;
     if (is<Difference>(detail)) return detail.actual;
+    if (is<Advice>(detail)) return detail.actual;
     if (is<Unsupported>(detail)) return detail.actual;
     if (is<FaultReport>(detail)) return detail.fault;
     return null;
+}
+
+export function expectedValue(detail: Detail): ExpectedText | uint32 | null {
+    const value = expectation(detail);
+    return is<Term>(value) ? value.word : value;
+}
+
+export function actualValue(detail: Detail): ActualText | uint32 | null {
+    const value = finding(detail);
+    return is<Term>(value) ? value.word : value;
+}
+
+// How the source writes the values. Null for a value that is not in it.
+export function expectedSource(detail: Detail): string | null {
+    const value = expectation(detail);
+    return is<Term>(value) ? value.text : null;
+}
+
+export function actualSource(detail: Detail): string | null {
+    const value = finding(detail);
+    return is<Term>(value) ? value.text : null;
 }
 
 export function productionName(detail: Detail): Production | null {
@@ -135,9 +219,18 @@ export function productionName(detail: Detail): Production | null {
     return null;
 }
 
+export function suppliedReason(detail: Detail): string | null {
+    if (is<Advice>(detail)) return detail.reason;
+    if (is<Unsupported>(detail)) return detail.reason;
+    if (is<Missing>(detail)) return detail.reason;
+    return is<Unavailable>(detail) ? detail.reason : null;
+}
+
 export function writtenName(detail: Detail): string | null {
     if (is<Reference>(detail)) return detail.spelling;
+    if (is<Unavailable>(detail)) return detail.spelling;
     if (is<ExpectedName>(detail)) return detail.spelling;
+    if (is<Missing>(detail)) return detail.spelling;
     if (is<Decorator>(detail)) return detail.spelling;
     return null;
 }

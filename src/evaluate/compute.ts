@@ -1,21 +1,19 @@
-import { Arithmetic, Bound, Compare, type Compute, Convert, Test, Unary } from "../core/compute.js";
+import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Test, Unary } from "../core/compute.js";
 import type { Operand } from "../core/place.js";
 import type { SlotId } from "../core/slot.js";
 import type { Verified } from "../core/verified.js";
 import { Id } from "../base/id.js";
-import type { NumericDomain } from "../names/standard.js";
+import { domainUInt32, type NumericDomain } from "../names/standard.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
-import type { NumericBits } from "../platform/bits.js";
-import { type NumericOperator, opGreater, opGreaterEqual, opLess, opLessEqual } from "../syntax/operators.js";
-import { compareIdentity, compareText, type Fault, faultBounds, PlainSubject, type Relation, relationEqual,
-    relationGreater, relationGreaterEqual, relationLess, relationLessEqual,
-    relationNotEqual } from "../types/operators.js";
+import { NumericBits } from "../platform/bits.js";
+import { orderOf, compareIdentity, compareText, type Fault, faultBounds, faultForeign, faultKey, PlainSubject,
+    positions, relationEqual, relationNotEqual } from "../types/operators.js";
 import { Scalar, truth } from "../types/value.js";
 import { isUnion } from "./constants.js";
-import { armAt, give, resolve, scalarAt, valueAt } from "./location.js";
+import { armAt, give, owned, resolve, scalarAt, valueAt } from "./location.js";
 import type { Machine } from "./machine.js";
 import type { Source } from "./source.js";
-import { CellPlace, type ObjectId, ObjectMark, plainCell, ShownValue, TextValue, type Value } from "./value.js";
+import { CellPlace, EntryValue, type ObjectId, ObjectMark, plainCell, PositionValue, ShownValue, TextValue, type Value } from "./value.js";
 
 // `fails` is what the body says about the operation. A fault that it excludes is a mistake of the compiler.
 function number(machine: mut<Machine>, slot: SlotId, domain: NumericDomain, bits: NumericBits | null, fails: boolean): Fault | null {
@@ -46,14 +44,6 @@ function convert(machine: mut<Machine>, source: Source, code: Verified, operatio
     return number(machine, operation.result, operation.to, bits, operation.fails);
 }
 
-function order(relation: Relation): NumericOperator {
-    if (relation.same(relationLess)) return opLess;
-    if (relation.same(relationLessEqual)) return opLessEqual;
-    if (relation.same(relationGreater)) return opGreater;
-    if (relation.same(relationGreaterEqual)) return opGreaterEqual;
-    throw new Error("Expected an order");
-}
-
 // The object that a place holds, lends or shows.
 function objectOf(machine: Machine, value: Value): ObjectId {
     let current = value;
@@ -70,6 +60,21 @@ function objectOf(machine: Machine, value: Value): ObjectId {
 function text(value: Value): string {
     if (!is<TextValue>(value)) throw new Error("Expected a text");
     return value.text;
+}
+
+// The texts have to be equal. Then the offsets say everything.
+function places(machine: mut<Machine>, source: Source, code: Verified, operation: Compare): Fault | null {
+    const left = valueAt(machine, source, code, operation.left);
+    const right = valueAt(machine, source, code, operation.right);
+    if (!is<PositionValue>(left) || !is<PositionValue>(right)) throw new Error("Expected two positions");
+    if (left.text !== right.text) return faultForeign;
+    const relation = operation.relation;
+    if (relation.same(relationEqual)) return answer(machine, operation.result, left.offset === right.offset);
+    if (relation.same(relationNotEqual)) return answer(machine, operation.result, left.offset !== right.offset);
+    const first = new NumericBits(0, left.offset);
+    const second = new NumericBits(0, right.offset);
+    const holds = machine.calculation.compare(orderOf(relation), domainUInt32, first, second);
+    return answer(machine, operation.result, holds);
 }
 
 function equal(machine: Machine, source: Source, code: Verified, subject: PlainSubject, operation: Compare): boolean {
@@ -93,7 +98,7 @@ function compare(machine: mut<Machine>, source: Source, code: Verified, operatio
     const left = scalarAt(machine, source, code, operation.left).bits;
     const right = scalarAt(machine, source, code, operation.right).bits;
     if (equality) return machine.calculation.equal(left, right, subject) === relation.same(relationEqual);
-    return machine.calculation.compare(order(relation), subject, left, right);
+    return machine.calculation.compare(orderOf(relation), subject, left, right);
 }
 
 function bound(machine: Machine, source: Source, code: Verified, index: Operand, length: Operand): Fault | null {
@@ -121,15 +126,27 @@ function answer(machine: mut<Machine>, slot: SlotId, value: boolean): null {
     return null;
 }
 
+function find(machine: mut<Machine>, source: Source, code: Verified, operation: Find): Fault | null {
+    const place = owned(resolve(machine, source, code, operation.map));
+    const map = objectOf(machine, place);
+    const key = valueAt(machine, source, code, operation.key);
+    const position = machine.memory.entries.find(map, key);
+    if (position === null && operation.fails) return faultKey;
+    give(machine, operation.result, plainCell(new EntryValue(position)));
+    return null;
+}
+
 export function compute(machine: mut<Machine>, source: Source, code: Verified, operation: Compute): Fault | null {
     if (is<Arithmetic>(operation)) return arithmetic(machine, source, code, operation);
     if (is<Unary>(operation)) return unary(machine, source, code, operation);
     if (is<Convert>(operation)) return convert(machine, source, code, operation);
     if (is<Bound>(operation)) return bound(machine, source, code, operation.index, operation.length);
     if (is<Compare>(operation)) {
+        if (positions(operation.subject)) return places(machine, source, code, operation);
         const same = compare(machine, source, code, operation);
         return answer(machine, operation.result, same);
     }
+    if (is<Find>(operation)) return find(machine, source, code, operation);
     if (is<Test>(operation)) {
         const active = test(machine, source, code, operation);
         return answer(machine, operation.result, active);

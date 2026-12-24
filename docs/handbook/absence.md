@@ -20,7 +20,7 @@ export function half(n: int32): int32 {
 
 ```errors
 if (n % 2 !== 0) return null;
-                        ^ BODY02 expected Int32 found Absence The return value does not match the declared result.
+                        ^ BODY02 expected int32 found null The value does not have the type that this place asks for.
 ```
 
 ## Testing
@@ -44,7 +44,7 @@ export function next(last: int32 | null): int32 {
 
 ```errors
 return last + 1;
-       ^ BODY03 expected Numeric found Union An operand has an incompatible type for this operation.
+       ^ BODY03 expected Numeric found int32 | null An operand has an incompatible type for this operation. The value can be null. Test it with === null first, or say with ?? what counts instead.
 ```
 
 There is no `!` to skip the test and no optional chaining with `?.`.
@@ -64,8 +64,6 @@ export function volume(chosen: int32 | null): int32 {
 The right side can also be a call of a function that never comes back.
 
 ```ts run [volume(7), 0] = [7, 0]
-import { Error } from "tsonic/resources";
-
 function fail(text: string): never { throw new Error(text); }
 
 export function volume(chosen: int32 | null): int32 {
@@ -112,8 +110,12 @@ export function example(slot: mut<Slot>): int32 {
 
 ```errors
 return slot.value + 1;    // clear may have removed it
-       ^ BODY03 expected Numeric found Union An operand has an incompatible type for this operation.
+       ^ BODY03 expected Numeric found int32 | null An operand has an incompatible type for this operation. The value can be null. Test it with === null first, or say with ?? what counts instead.
 ```
+
+## Lent values are never missing
+
+`borrow<T>` and `mut<T>` cannot be part of a union, so a function cannot lend something or `null`. See [A place that may be missing](places.md#a-place-that-may-be-missing).
 
 ## Missing is not the same as empty or moved
 

@@ -1,10 +1,16 @@
+import { Id } from "../base/id.js";
 import { Constants } from "./constants.js";
 import { Bodies } from "./bodies.js";
 import { type InstanceId } from "../core/key.js";
 import type { Reports } from "../diagnostics/reports.js";
+import { type DeclarationId, spelling } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
-import { type ImplicitlyCopyable, move, type mut } from "../platform/core.js";
+import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
+import { Counterparts } from "../signatures/counterpart.js";
+import { compareForms } from "../signatures/form.js";
 import { type HeaderTasks, resolveHeaders } from "../signatures/headers.js";
+import type { Types } from "../types/formation.js";
+import { ClassType, ConstructorType, InterfaceType, type TypeRow } from "../types/type-rows.js";
 import { checkConstructors } from "../typing/construction.js";
 import { preparePrimitives } from "../typing/context.js";
 import { Demand } from "./demand.js";
@@ -14,7 +20,7 @@ import { Evaluations } from "./outcomes.js";
 import { Order } from "./prerequisites.js";
 import { Program, ProgramRows } from "./program.js";
 import { checkRemaining } from "./remaining.js";
-import { sites } from "./sites.js";
+import { lines, sites } from "./sites.js";
 
 // Every value that a declaration needs, and the types of all initializers. False after a finding.
 function declarations(bindings: Bindings, tasks: mut<HeaderTasks>, bodies: mut<Bodies>, constants: mut<Constants>,
@@ -40,6 +46,11 @@ function reachable(bindings: Bindings, tasks: mut<HeaderTasks>, bodies: mut<Bodi
 
 function constructors(bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): boolean {
     let headers = tasks.publish(reports);
+    const syntax = bindings.syntax();
+    if (syntax.modules !== syntax.formEnd()) {
+        const counterparts = new Counterparts(bindings);
+        if (!compareForms(bindings, headers, counterparts, reports)) return false;
+    }
     return checkConstructors(bindings, headers, reports);
 }
 
@@ -58,13 +69,17 @@ function build(bindings: Bindings, tasks: mut<HeaderTasks>, roots: Roots, rows: 
     if (reports.hasErrors()) {
         if (!reachable(bindings, tasks, bodies, constants, reports)) return null;
         let headers = tasks.view();
-        constants.independent(bindings, headers, bodies, reports);
+        constants.independent(bindings, headers, bodies, false, reports);
         return null;
     }
-    if (!tasks.finishDomains(bindings.syntax(), reports) || !tasks.finishStorage(bindings, reports)) return null;
+    if (!tasks.finishDomains(bindings, reports) || !tasks.finishStorage(bindings, reports)) return null;
     if (reports.hasErrors()) return null;
     if (!constructors(bindings, tasks, reports) || !reachable(bindings, tasks, bodies, constants, reports)) return null;
     let headers = tasks.view();
+    if (reports.hasErrors()) {
+        constants.independent(bindings, headers, bodies, true, reports);
+        return null;
+    }
     let demand = new Demand(bindings, false);
     let main: InstanceId | null = null;
     if (roots.application) {
@@ -82,6 +97,24 @@ function build(bindings: Bindings, tasks: mut<HeaderTasks>, roots: Roots, rows: 
     return reports.hasErrors() || reports.stopped() ? null : new Start(main);
 }
 
+function name(bindings: Bindings, id: DeclarationId, rows: mut<ProgramRows>): void {
+    const syntax = bindings.syntax();
+    rows.addName(id, spelling(syntax, bindings.nameNode(id)));
+}
+
+// The name of everything that a closed type names, also if nothing has a value of that type, as with the types of a file for
+// all targets that is not in force.
+function names(bindings: Bindings, types: Types, rows: mut<ProgramRows>): void {
+    for (let position: uint32 = 0; position < types.count(); position += 1) {
+        const row = types.at(new Id<TypeRow>(position));
+        const shape = row.shape;
+        if (row.open) continue;
+        if (is<ClassType>(shape)) name(bindings, shape.declaration, rows);
+        if (is<InterfaceType>(shape)) name(bindings, shape.declaration, rows);
+        if (is<ConstructorType>(shape)) name(bindings, shape.declaration, rows);
+    }
+}
+
 export function compile(bindings: Bindings, roots: Roots, reports: mut<Reports>): Program | null {
     const resolved = resolveHeaders(bindings, reports);
     if (resolved === null || reports.stopped()) return null;
@@ -96,5 +129,6 @@ export function compile(bindings: Bindings, roots: Roots, reports: mut<Reports>)
     const locations = sites(bindings.syntax(), rows.modules, reports);
     if (locations === null) return null;
     const types = move(tasks).intoTypes();
-    return new Program(move(types), move(rows), move(locations), start.main);
+    names(bindings, types, rows);
+    return new Program(move(types), move(rows), move(locations), lines(bindings.syntax()), start.main);
 }

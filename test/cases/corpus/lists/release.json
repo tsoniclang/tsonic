@@ -1,0 +1,121 @@
+{
+  "rules": [
+    {
+      "rule": "The release of the elements",
+      "cases": [
+        {
+          "name": "the-last-one-comes-first",
+          "source": [
+            "class Item { log: Shared<Atomic<int32>>; k: int32; constructor(log: owned<Shared<Atomic<int32>>>, k: int32) { this.log = move(log); this.k = k; } @drop close(this: mut<Item>): void { this.log.value.store(this.log.value.load() * 10 + this.k); } }",
+            "function three(log: Shared<Atomic<int32>>): Item[] { let all: Item[] = [new Item(copy(log), 1), new Item(copy(log), 2)]; all.add(new Item(copy(log), 3)); return move(all); }",
+            "export function end(): int32 { const log = new Shared<Atomic<int32>>(new Atomic<int32>(0)); { const all = three(log); } return log.value.load(); }",
+            "export function clear(): int32 { const log = new Shared<Atomic<int32>>(new Atomic<int32>(0)); let all = three(log); all.clear(); const n = log.value.load(); return n * 10 + int32(all.count); }",
+            "export function assign(): int32 { const log = new Shared<Atomic<int32>>(new Atomic<int32>(0)); let all = three(log); all[1] = new Item(copy(log), 4); all.clear(); return log.value.load(); }",
+            "export function take(): int32 { const log = new Shared<Atomic<int32>>(new Atomic<int32>(0)); let all = three(log); const first = all.remove(0); all.clear(); return log.value.load() * 10 + first.k; }",
+            "export function replace(): int32 { const log = new Shared<Atomic<int32>>(new Atomic<int32>(0)); let all = three(log); all = []; return log.value.load(); }"
+          ],
+          "library": true,
+          "accepted": ["end", "clear", "assign", "take", "replace"],
+          "calls": [
+            { "call": "end", "gives": 321 },
+            { "call": "clear", "gives": 3210 },
+            { "call": "assign", "gives": 2341 },
+            { "call": "take", "gives": 321 },
+            { "call": "replace", "gives": 321 }
+          ]
+        },
+        {
+          "name": "elements-with-a-cleanup",
+          "source": [
+            "class Item { constructor() {} @drop close(this: mut<Item>): void {} }",
+            "export function run(): uint32 { let all: Item[] = [new Item()]; all.add(new Item()); all[0] = new Item(); const last = all.pop(); all.remove(0); all.clear(); return all.count; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "resize-needs-a-copy",
+          "source": [
+            "class Item { constructor() {} @drop close(this: mut<Item>): void {} }",
+            "export function run(): void { let all: Item[] = []; all.resize(1, new Item()); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CAP04", "at": "all", "start": 122, "end": 125 }]
+        },
+        {
+          "name": "clear-uses-the-loans-of-a-cleanup",
+          "source": [
+            "class View { text: borrow<string, text>; constructor(text: string) { this.text = text; } @drop close(this: mut<View>): void { const empty = this.text === \"\"; } }",
+            "export function run(): void { let s = \"x\"; let all: View[] = [new View(s)]; s = \"y\"; all.clear(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "all", "start": 247, "end": 250, "related": [{ "at": "let all: View[] = [new View(s)];", "start": 205, "end": 237 }] },
+            { "code": "LOAN02", "at": "}", "start": 260, "end": 261, "related": [{ "at": "let all: View[] = [new View(s)];", "start": 205, "end": 237 }] }
+          ]
+        },
+        {
+          "name": "clear-with-tasks-can-fail",
+          "source": [
+            "async function work(): Task<void> {}",
+            "export async function run(): Task<void> { let all: Task<void>[] = [work()]; const s = \"x\"; try { all.clear(); } catch (error) { await work(); } }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        }
+      ]
+    },
+    {
+      "rule": "A value that must be finished cannot be in a list",
+      "cases": [
+        {
+          "name": "in-a-literal",
+          "source": [
+            "class File { constructor() {} @finish close(this: owned<File>): void {} }",
+            "export function run(): void { const all: File[] = [new File()]; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "[new File()]", "start": 124, "end": 136, "related": [{ "at": "File", "start": 6, "end": 10 }] }
+          ]
+        },
+        {
+          "name": "in-an-added-value",
+          "source": [
+            "class File { constructor() {} @finish close(this: owned<File>): void {} }",
+            "export function run(all: mut<File[]>): void { all.add(new File()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "all.add(new File())", "start": 120, "end": 139, "related": [{ "at": "File", "start": 6, "end": 10 }] }
+          ]
+        },
+        {
+          "name": "inside-of-another-value",
+          "source": [
+            "class File { constructor() {} @finish close(this: owned<File>): void {} }",
+            "class Holder { file: File | null; constructor() { this.file = null; } @finish close(this: owned<Holder>): void { const file = move(this.file); if (file !== null) move(file).close(); } }",
+            "export function run(all: mut<Holder[]>): void { all.add(new Holder()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "all.add(new Holder())", "start": 308, "end": 329, "related": [{ "at": "Holder", "start": 80, "end": 86 }] }
+          ]
+        },
+        {
+          "name": "in-generic-code",
+          "source": [
+            "class File { constructor() {} @finish close(this: owned<File>): void {} }",
+            "class Stack<T> { items: T[]; constructor() { this.items = []; } push(this: mut<Stack<T>>, value: owned<T>): void { this.items.add(move(value)); } }",
+            "export function run(): void { let all = new Stack<File>(); all.push(new File()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "[]", "start": 132, "end": 134, "related": [{ "at": "File", "start": 6, "end": 10 }, { "at": "new Stack<File>()", "start": 262, "end": 279 }] },
+            { "code": "FINISH02", "at": "this.items.add(move(value))", "start": 189, "end": 216, "related": [{ "at": "File", "start": 6, "end": 10 }, { "at": "all.push(new File())", "start": 281, "end": 301 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

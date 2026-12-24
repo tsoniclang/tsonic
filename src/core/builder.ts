@@ -7,7 +7,7 @@ import { type Operation, type OperationId, OperationRow } from "./operation.js";
 import type { Origin } from "./origin.js";
 import { Place, type PlaceId, type Step } from "./place.js";
 import { Run } from "./run.js";
-import { CaptureSlot, InputSlot, localSlot, resultSlot, Slot, type SlotId, type SlotName, temporarySlot } from "./slot.js";
+import { CaptureSlot, InputSlot, localSlot, loopSlot, resultSlot, Slot, type SlotId, type SlotName, temporarySlot } from "./slot.js";
 import { ownedPassing, type PassingMode, type TypeId } from "../types/type-rows.js";
 
 // Input order and block order are independent of when lowering needs a new slot.
@@ -60,6 +60,10 @@ export class Builder {
 
     loan(this: mut<Builder>, type: TypeId, access: PassingMode, scope: ScopeId): SlotId {
         return this.rows.slots.add(new Slot(temporarySlot, type, access, null, scope));
+    }
+
+    kept(this: mut<Builder>, type: TypeId, content: PassingMode, scope: ScopeId): SlotId {
+        return this.rows.slots.add(new Slot(loopSlot, type, content, null, scope));
     }
 
     place(this: mut<Builder>, slot: SlotId): PlaceId {

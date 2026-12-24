@@ -15,7 +15,7 @@ export function choose(a: Camera, b: Camera): borrow<Camera> {
 
 ```errors
 export function choose(a: Camera, b: Camera): borrow<Camera> {
-                                              ^ ORIGIN01 The result needs a valid, unambiguous origin declaration.
+                                              ^ ORIGIN01 It has to be clear from which input something borrowed comes. It can come from more than one input. Write origins<T, a | b>, or borrow<T, a> and mut<T, a>, with the names of the inputs that it comes from.
 ```
 
 ```ts run example() = true
@@ -36,6 +36,8 @@ export function example(): boolean {
 ```
 
 `borrow<Camera, a | b>` means: a camera to read, which is `a` or `b`. The names are those of the parameters.
+
+The same is asked of a field that borrows, if the constructor has several inputs, and of the type of a function. A string or a number that is not `owned` is lent as well and counts as an input.
 
 ## Why it is written down
 

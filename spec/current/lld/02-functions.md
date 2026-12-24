@@ -11,7 +11,7 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | File | Owns | Excludes |
 | --- | --- | --- |
 | flow/facts | Sparse facts, undo marks, changes since a mark, and a log of all changes, also of those that were undone. For each key the operation after which nobody asks for it, if a walk has set one | Meaning of a fact |
-| flow/paths | Fork, join of continuing paths, collection of exits and loop rounds. A path after the first one costs what has changed in the log since the last one, or the changes in force and the known keys if these are fewer. A join after an operation leaves out the keys that end inside it | Core operations |
+| flow/paths | Fork, the two answers of a condition, join of continuing paths, collection of exits and loop rounds. A path after the first one costs what has changed in the log since the last one, or the changes in force and the known keys if these are fewer. A join after an operation leaves out the keys that end inside it | Core operations |
 | typing/expressions | Typed values, places and selected operations | Syntax productions |
 | typing/statements | Typed actions, branches, jumps and loop phases | Core blocks |
 | typing/body | Body arenas, lists, parameters and locals | Program storage |
@@ -25,10 +25,16 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | typing/conditions | Boolean contexts, conditional arms and short circuit facts | Ownership validity |
 | typing/assignment | Destination, compound operation and result check | Write order |
 | typing/exits | The ways out of a statement with the narrowed types of places | Which destination takes a way out |
-| typing/findings | Body diagnostic details and related sites | Sorting |
+| typing/findings | Body diagnostic details and related sites, and the written form of a type in them | Sorting |
+| typing/indexed | The one `Indexed<T>` of a source, and the calls of its two functions | Rounds of a loop |
+| typing/iteration | The source and the item of a loop over values, and the operand of `yield*` | Rounds of a loop |
+| typing/joining | The parts of a text that is joined, by `+`, `+=` or a template | Opening one inside another |
+| lowering/joining | One `Join` from all parts of nested ones | Which values are parts |
 | typing/known | Closed scalar facts for tests, shifts and immutable locals | Executing a user function |
 | typing/operands | Complete a typed expression from its checked children | Traversal of syntax |
-| typing/spine | Iterative descent and return along expression chains | A second type decision |
+| typing/stack | The tasks of one expression that wait, and the results that they take | What a task does |
+| typing/calling | The steps of a call and of an array literal: what is called, and which inputs wait for it | Selection of a declaration, operators |
+| typing/spine | Iterative descent and return along expression chains | A second type decision, the steps of a call |
 | typing/check | Traversal of a single callable in context | Lowering |
 | lowering/frame | Local slots, current scopes and target loop identities | Source lookup |
 | lowering/values | Scalar constants, reads, taken inputs and results | Type inference |
@@ -38,11 +44,13 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | lowering/expressions | Explicit expression stack, ordered inputs and suspended arms | Statement nesting |
 | lowering/assignment | First store and compound read, compute and write | Deciding releases |
 | lowering/loops | Initializer, guarded body, step and targeted exits | Loop analysis |
+| lowering/iteration | The source, the count, the index and the item of a [loop over values](15-iteration-and-async.md#how-the-frontend-does-it), and `yield*` | Whether the source can be used |
 | lowering/lower | Typed body traversal, scopes, returns and body construction | Syntax |
 | verify/evidence | `Evidence`: what verify asks about the source and about constants | Reports |
-| verify/effects | The summary for each instance, and how a failure gets from callee to caller | Target code |
+| verify/effects | The summary for each instance, and how a failure, or in a template the doubt about one, gets from callee to caller | Target code |
 | verify/outcome | Whether one operation can fail and whether it can complete, given the effects | Reachability |
-| verify/scan | Notes the own failures and the calls of one body | Propagation |
+| verify/scan | Notes the own failures and the calls of one body, and in a template what it can release | Propagation |
+| verify/ways | [How control can leave](05-generics.md#what-an-instance-takes-from-its-template) each operation of a template for some type | Which type an instance has |
 | verify/rule | What a rule does when an operation takes its inputs, gives its result, or control leaves a scope | Order of operations |
 | verify/forward | One walk along control: joins, rounds of loops, ends of scopes, and [protected regions](08-failure.md#6-the-walk-through-a-protected-region) | Decisions of a rule |
 | verify/verify | Run the walk, complete the facts and make the `Verified` | Publishing a program |
@@ -117,7 +125,7 @@ The input is a finished `Body`, the output a `Verified`. Verify knows no syntax 
 **What lowering promises.** Verify relies on these and does not test them again. A broken promise is a fault of the compiler, not a finding.
 
 - `Builder.root` is the scope of the root block. No `Scope` operation has this mark. It owns the inputs and the result slots. Locals and temporaries can be in it as well.
-- Control leaves the root block only through a `Leave`. With a result, `Leave(ReturnExit(slot))` follows the write of its result slot. Without a result, a body whose end can be reached has a `Leave(ReturnExit(null))` as its last operation, with the closing brace as origin. So each way out of the root scope is an edge of an operation, also in `function eat(r: owned<R>): void {}`, which has to release `r`. A body with a result does not reach its end: typing has reported BODY01 for a source that does, together with the other errors of that body, because it follows reachability for narrowing already.
+- Control leaves the root block only through a `Leave`. With a result, `Leave(ReturnExit(slot))` follows the write of its result slot. Without a result, a body whose end can be reached has a `Leave(ReturnExit(null))` as its last operation, with the closing brace as origin. So each way out of the root scope is an edge of an operation, also in `function eat(r: owned<R>): void {}`, which has to release `r`. A body with a result does not reach its end: typing has reported BODY01 for a source that does, together with the other errors of that body, because it follows reachability for narrowing already. After a call of a name without a meaning, such as one from a module that is missing, nobody knows whether control goes on: `exit(1);` can be the call that ends the body. Such a way is in doubt. Where ways meet, a way that is reached for certain wins over one in doubt, and this one over a way that has ended. BODY01 and RESULT02 are reported only for an end that is reached for certain. The doubt is a fact of the way like those of narrowing, so branches, loops and handlers join it by the same rule. The inputs of such a call are not checked, because nobody knows which types they need. So an input that can fail, such as `exit(xs[0])`, gives no way to a handler until the name has a meaning.
 - If typing knows the value of a test, the test is a constant operand. What the test reads or does otherwise runs once before the `Choose`. For verify, only one arm of such a `Choose` is reachable. Typing and verify therefore agree on what can be reached: `if (true) return 1;` returns on every path.
 - Each read of a named place in the source is an operation with the origin of that read: a `Copy`, `Move` or `Borrow` into a temporary, or a `Test`. The operands of computations are temporaries and constants. `y + y` contains two reads with two positions.
 - A scope is entered again only through a loop. The state at the start of a loop is joined with the entry, where the slots of the scopes inside hold nothing. So a scope starts empty each time, and nothing has to clear its slots.

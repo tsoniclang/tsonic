@@ -20,6 +20,7 @@ import type { Node, NodeId } from "../syntax/node.js";
 import type { TypedRows } from "../typing/body.js";
 import { DirectCall, type ExpressionId, Required, type TypedExpression, ValueCall } from "../typing/expressions.js";
 import type { Demand } from "./demand.js";
+import { stored } from "./translation.js";
 
 export class Applied implements ImplicitlyCopyable {
     readonly key: InstanceKey;
@@ -103,7 +104,7 @@ export class Operand implements ImplicitlyCopyable {
         const fragment = new Fragment(rows, range, form.operand);
         const code = operand(fragment, arrows, new ResolvedTargets(headers, demand), constants, reports);
         demand.arrows.append(arrows);
-        return move(code);
+        return code === null ? null : stored(headers, demand, this.owner, move(code), reports);
     }
 }
 

@@ -37,7 +37,7 @@ fixture with the named definitions in scope, not ambient globals.
 ## Project and names
 
 1. An application names its entry module; that module exports exactly one
-   nongeneric `main(): void` with a body. A library lists exported root
+   nongeneric `main(): void` or `main(): Task<void>` with a body. A library lists exported root
    modules, without an implicit call. A host selects the root, never scans for
    a file which happens to define `main`. A library and a concrete application
    use the same declaration and body rules.
@@ -80,19 +80,26 @@ fixture with the named definitions in scope, not ambient globals.
    not a language validity rule. Missing modules and invalid ordinary code
    cannot be hidden by an unused import.
 
-## Prelude and compiler vocabulary
+## Names of the language
 
-Project option `prelude: true` is the default. It supplies a lowest-priority
-scope of the canonical compiler declarations. `prelude: false` removes exactly
-that scope. Import individual declarations from the core module
-`"tsonic/core"` instead. Both paths end at the **same** declarations.
-Ordinary libraries are imported explicitly. A renamed import works; a local
-or explicit import shadows the prelude in its namespace. A local type called
-`uint32` does not gain arithmetic. A local function called `unsafe` does not
-grant permission. A noncanonical decorator is not executed.
+The names in the table below, and the library types after it, belong to the
+language. They need no import, no module declares them, and no option removes
+them. A name is looked up in its lexical scopes and in the declarations and
+imports of its file first, then among the names of the language. So a
+declaration or an import with the same name shadows the name of the language
+in that file and namespace, and nowhere else. A local type called `uint32`
+does not gain arithmetic. A local function called `unsafe` does not grant
+permission. A noncanonical decorator is not executed.
+
+A file can pass a name of the language on, also under another name. The
+importer gets the **same** declaration. This is the only way to rename one.
 
 ```ts
-import { int32 as Word, mut, owned, move } from "tsonic/core";
+// words.ts
+export { int32 as Word };
+
+// main.ts
+import { Word } from "./words.ts";
 
 function take(value: owned<Word>): Word {
     return move(value);
@@ -103,10 +110,10 @@ function clear(value: mut<Word>): void {
 }
 ```
 
-The core catalog is closed by the compilation input. Each compiler role is
+There is one list of these names, and it is closed. Each compiler role is
 bound once by declaration identity, valid positions, kind/arity and signature.
-Re-export chains preserve identity. Duplicate, missing or contradictory core
-entries invalidate that input. A source package cannot nominate itself core.
+Re-export chains preserve identity. A source package cannot add a name to the
+list or claim one of its roles.
 
 | Kind | Canonical spelling and meaning |
 | --- | --- |
@@ -122,9 +129,14 @@ not a universal local discard convention. Compiler-defined convention names
 are lowercase with no separators. Ordinary class, trait and library type
 names use PascalCase. Preserve user names and actual native import names;
 do not normalize them to detect compiler meanings. Examples of ordinary
-library types: `FixedArray`, `Fin`, `Shared`, `Weak`, `Mutex`, `Atomic`,
-`Error`, `Task`, `Sequence`. Their operations require the corresponding
-library definitions and contracts, not spelling recognition.
+library types: `Index`, `Shared`, `Weak`, `Mutex`, `Atomic`,
+`Error`, `Task`, `Sequence`, `AsyncSequence`, `Indexed`, `Unknown`. Their operations require the corresponding
+definitions and contracts of the language, not spelling recognition. The
+type of a held lock has no name (`BIND02`): a guard is a local that `using`
+introduces.
+
+The types `T[N]` and `T[]`, their literal and `new T[N]()` are syntax and lead to
+their role directly. They do not depend on what a name in the file means.
 
 Use modern TypeScript decorator positions only, one bare canonical value per
 annotation. Aliasing the binding does not create a second decorator. No
@@ -144,21 +156,27 @@ an expression does not turn adjacent expressions into a new operator.
 
 | Position | Forms and restrictions |
 | --- | --- |
-| Files | The module forms above. Named exports only. External declarations require a resolved contract, never an ambient assumption. |
-| Names and literals | TypeScript identifiers (compare decoded names exactly, no case folding or Unicode normalization); boolean, string, numeric and absence literals. No regex, tagged templates or raw JS values. |
+| Files | The module forms above. Named exports only. External declarations, which are functions without a body and `declare class` ([part 14](lld/14-descriptions.md), section 7), require a resolved contract, never an ambient assumption. |
+| Names and literals | TypeScript identifiers (compare decoded names exactly, no case folding or Unicode normalization); boolean, string, numeric, absence and array literals, templates, and [regular expressions](lld/19-regular-expressions.md). No tagged templates or raw JS values. |
 | Class | Named, possibly generic, explicit `implements`, declared fields, a single constructor, methods and static functions including the operator slots. Public by default; `private` is class-local. `readonly` fields are initialized once during construction and confer read-only access thereafter. No prototype, class inheritance, dynamic extension, getters exposing fake storage or property decorators. |
 | Interface | Named instance method requirements with receiver, parameter and result contracts. Use a bound for static requirements or the [interface type](GENERICS.md#interface-values) for runtime dispatch. No structural conformance or class inheritance. |
-| Type | Named types, applications, qualified constraints, aliases, closed unions, parenthesized types, function types, static arguments, ownership and origin positions. Intersection only for requirements. Object type notation only for field-origin maps. |
-| Function | Named functions, class methods, typed arrows, function types, generic parameters, explicit receiver where applicable; fixed positional arity. All parameters and results annotated except contextually typed arrows and constructors. No optional/rest/default arguments or implicit `this` binding to a detached method. |
-| Expression | Literals, names, `this`, grouping, member/index selection, `new`, calls with optional type/static arguments, arrows, assignment and compound assignment, unary and binary operations below, conditional, `??`, `await` and `yield` at their defined boundaries. |
-| Statement | Block, `let`, `const`, scoped `using` guard, expression, `if`/`else`, `while`, classic `for`, `break`, `continue`, `return`, `throw`, `try`/`catch`/`finally`. `async function` and `function*` use the suspension contract. |
+| Type | Named types, applications, qualified constraints, aliases, closed unions, parenthesized types, function types, arrays `T[N]`, lists `T[]`, `Slice<T>` where a loan is, `Map<K, V>` and `Set<K>` whose keys are texts, whole numbers or `boolean` (MAP01), static arguments, ownership and origin positions. Intersection only for requirements. Object type notation only for field-origin maps. |
+| Function | Named functions, class methods, typed arrows, function types, generic parameters, explicit receiver where applicable; fixed positional arity. An input of a function with a body can be a pattern. All parameters annotated except in contextually typed arrows. An arrow in the place of a function type may leave out the last parameters ([part 5](lld/05-generics.md#arrows-that-leave-out-inputs)). A result is written, or it is the union of the types that the reachable `return` expressions have. It has to be written for exported functions, public methods, requirements of interfaces, functions without a body, functions with several declarations, generators, `main`, and if it is a loan or holds one. No optional/rest/default arguments or implicit `this` binding to a detached method. |
+| Expression | Literals, names, `this`, grouping, member/index selection, `new`, `new T[N]()`, array literals `[a, b]`, calls with optional type/static arguments, arrows, assignment, also to several places by a pattern, compound assignment, unary and binary operations below, conditional, `??`, `await` and `yield` at their defined boundaries. |
+| Statement | Block, `let` and `const` with one name or with a pattern of names, fields and positions ([part 20](lld/20-records-and-patterns.md#7-destructuring)), scoped `using` guard, expression, `if`/`else`, `while`, classic `for`, `for (const item of source)`, whose item can be a pattern, `break`, `continue`, `return`, `throw`, `try`/`catch`/`finally`. `for await (const item of source)`. `async` and `*` before a function or a method, and `async` before an arrow, use the suspension contract. |
 | Operators | Arithmetic `+ - * / %`, unary `+ - ! ~`, bitwise `& \| ^ << >>`, comparisons `=== !== < <= > >=`, short-circuit `&& \|\|`, conditional and coalescing. No coercive equality, truthiness, forced non-null, unchecked `as` conversions or custom precedence. |
 
 Use a constructor with an explicit body for field initialization. A class with
 no fields and no constructor has an empty constructor. `new Point(...)` is
 the one construction spelling for both value and identity-bearing classes.
-No initializer lists, object spread, implicit record literals or constructor
-destructuring. A declaration-only example of an operation presupposes a typed
+A literal in brackets makes a fixed array, or a list where the place asks for
+one. It has no holes and no spread. `T[]` has the operations of
+[Resources](RESOURCES.md#values-with-many-elements) and no others.
+`{ name: value }` makes a record: a value with exactly these fields, whose type
+is `{ name: string }`. The order of the fields is not a part of the type
+([part 20](lld/20-records-and-patterns.md)). `switch` chooses by the member of a
+union with `is<T>`, `has<{…}>` and `null`. No initializer lists and no object
+spread. A declaration-only example of an operation presupposes a typed
 contract or is a signature excerpt, not an additional ambient feature.
 
 This is **not** a promise of every TypeScript form. Reject other forms at
@@ -173,8 +191,8 @@ A return value must start on the same line as `return`. A line terminator
 followed by an expression starter is an error (`SYN12`) at that token.
 The decision uses tokens alone, even in a `void` function.
 
-Expression starters are names, string and numeric literals, `true`, `false`,
-`null`, `this`, `new`, `await`, `(`, `!`, `~`, `+` and `-`. Apply the usual
+Expression starters are names, string and numeric literals, templates, `true`, `false`,
+`null`, `this`, `new`, `await`, `(`, `[`, `{`, `!`, `~`, `+` and `-`. Apply the usual
 contextual declaration rule first. Plain `using` followed on the same line
 by a binding name begins a declaration, while `using(` starts an expression.
 
@@ -205,6 +223,11 @@ decimal escapes other than the allowed zero, and octal escapes are errors
 (`SYN11`) spanning the backslash and the following character.
 Use `/` directly or `\\` for a literal backslash.
 
+A template is written between backquotes. It accepts the same escapes, and
+also `` \` `` and `\$`. `${` begins an expression and `}` ends it.
+A line break belongs to the text and is one line feed, whatever the
+file has.
+
 ## Execution
 
 - Evaluate in source order, once, including receiver, each argument and each
@@ -228,6 +251,36 @@ Use `/` directly or `\\` for a literal backslash.
   Every read requires initialization on **all** incoming paths. An owned
   value not moved remains subject to cleanup. `var` is illegal. No implicit
   mutable variable for a borrowed argument.
+- `for (const item of source)` evaluates the source once. It is an array, a
+  list, a slice, a `string`, a `Map`, a `Set`, an owned `Sequence<T>`, or a
+  value of a class, an interface type or a type parameter with exactly one
+  `Indexed<T>`; anything else is LOOP03. All but a sequence are lent for reading until the
+  loop is left, so a change inside is LOAN02 and an `await` or `yield` inside
+  is SUSPEND03. Each item is a loan of the element or of the key of a set, a
+  character of a text as a `uint32`, or an entry of a map: `item.key` and
+  `item.value` are loans, and `item` alone is no value (MAP02). A map and a
+  set give their entries in the order in which the keys were added. The items
+  of a sequence are owned, and leaving the loop early closes the sequence once. The item is a new `const` in each
+  round. For `Indexed<T>` the loop calls `count()` once before the first
+  round and `at(position)` in each round, for the positions from 0. Both can
+  fail like every call. `yield* source` passes on every item of a sequence with the same
+  item type.
+- `interface Indexed<T> { count(): uint32; at(position: uint32): borrow<T, this>; }`
+  is an interface of the language. Arrays, lists and slices implement it for
+  their element type, and a class does with `implements`. As a name it has the
+  low rank of every name of the language. The members of an array, a list and
+  a slice stay what they are: `count()` and `at` are found only through the
+  interface or a bound.
+- `Unknown` is a value of a library whose type the library does not say. It is held, copied and
+  passed, and has only `asString()`, `asBoolean()`, `asNumber<N>()`, which give the value or
+  `null`, and `isAbsent()`. `asNumber` does not convert and gives only a number that `N` has
+  exactly. `Unknown.from(x)` makes one from a text, a truth value, a number, `null` or a handle
+  whose class is `Shareable`; anything else is UNKNOWN01. Nothing becomes `Unknown` by itself. It
+  is never `Sendable` or `Shareable`, is not compared (BODY03) and is no constant (CONST03).
+- `for await (const item of source)` stands only in a function with `async`, else SUSPEND02.
+  The source is an owned `AsyncSequence<T>`, which `for` without `await` does not take (LOOP03).
+  Each round asks for one item, and each request is a suspension. In all else it is the loop over a
+  `Sequence`. `yield*` in an async generator takes a `Sequence` or an `AsyncSequence`.
 - Classic loops have initializer, boolean test (omitted means true), body,
   and step. Continue goes to step, break leaves the loop. Block locals are
   fresh per entry. A return first prepares the result, then leaves scopes;

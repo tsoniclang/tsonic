@@ -66,6 +66,8 @@ export class PrivateGroup {
     end(): uint32 { return this.operands.end(); }
     position(node: NodeId, group: uint32): uint32 | null { return this.sites.lookup(node.position, group); }
     refused(id: DeclarationId): boolean { return this.inputs.refused(id); }
+    // The request whose code gives the value of this one.
+    whole(position: uint32): uint32 { return position < this.count() ? this.inputs.whole(position) : position; }
     caller(site: NodeId): NodeId | null { return this.operands.caller(site); }
 
     application(position: uint32): Applied | null {
@@ -86,6 +88,9 @@ export class PrivateGroup {
         return this.operands.at(position).site;
     }
 
+    // Nothing has asked for this constant.
+    idle(position: uint32): boolean { return position < this.count() && !this.inputs.has(this.at(position)); }
+
     // Null for a constant that is not in this group.
     root(position: uint32): InstanceId | null {
         if (position >= this.count() && position < this.end()) return this.operands.at(position).root;
@@ -94,7 +99,7 @@ export class PrivateGroup {
     }
 
     checked(position: uint32, bounds: Bounds, reports: mut<Reports>): boolean {
-        if (position >= this.count()) return true;
+        if (position >= this.count() || this.inputs.whole(position) !== position) return true;
         const id = this.at(position);
         return !this.inputs.has(id) || bounds.check(this.inputs.source(id).rows(), reports);
     }
@@ -126,12 +131,12 @@ export class PrivateGroup {
             const id = constants.at(i);
             const source: borrow<Source> = this.inputs.source(id);
             operands.collect(headers, group, id, source.rows());
-            if (applied && !keys.read(headers, source.rows(), null, group.bindings, reports)) return false;
+            if (applied && !keys.read(headers, source.rows(), group.bindings, reports)) return false;
         }
         const asked: borrow<Asked | null> = this.asked;
         if (asked !== null) {
             operands.collect(headers, group, asked.owner, asked.source.rows());
-            if (applied && !keys.read(headers, asked.source.rows(), null, group.bindings, reports)) return false;
+            if (applied && !keys.read(headers, asked.source.rows(), group.bindings, reports)) return false;
         }
         const helpers: borrow<IdList<Declaration>> = this.reached.helpers;
         for (let i: uint32 = 0; i < helpers.count(); i += 1) {
@@ -140,7 +145,7 @@ export class PrivateGroup {
             if (generic(group.bindings, headers, id)) continue;
             const source: borrow<Source> = bodies.source(id);
             operands.collect(headers, group, id, source.rows());
-            if (applied && !keys.read(headers, source.rows(), null, group.bindings, reports)) return false;
+            if (applied && !keys.read(headers, source.rows(), group.bindings, reports)) return false;
         }
         if (!bodies.expand(headers, group, operands, keys, reports)) return false;
         this.operands = move(operands);

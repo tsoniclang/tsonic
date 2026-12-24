@@ -3,7 +3,7 @@
 [Documentation](../README.md) / [Checking](verification.md)
 
 A released Tsonic compiler builds this one. The frontend builds on its own. The JavaScript package adds its own sources
-and publishes one compiler.
+and publishes one compiler with the command `tsonic-js`.
 
 ## Starting compiler
 
@@ -14,8 +14,9 @@ requires no rebuild.
 In the frontend checkout, run `node scripts/build.mjs`. With
 `TSONIC_BOOTSTRAP` unset the builder downloads the
 [0.2.0 tarball](https://registry.npmjs.org/@tsonic/javascript/-/javascript-0.2.0.tgz)
-directly from npm. The frontend build needs no npm install or target
-checkout. The [lock](../../bootstrap/lock.json) pins its 437,603 bytes,
+directly from npm. It keeps the file in `.temp/bootstrap` and checks it each
+time, so a second build and the tests do not download it again. The
+frontend build needs no npm install or target checkout. The [lock](../../bootstrap/lock.json) pins its 437,603 bytes,
 SHA-512 integrity, source revisions and host. To build offline, save the
 same tarball outside `dist` and select it explicitly.
 
@@ -51,14 +52,15 @@ to the absolute path of the second pair's frontend directory. Keep the
 current JavaScript checkout next to `current`.
 
 1. The [historical frontend](https://github.com/tsoniclang/tsonic/tree/6d8543d7278b5901400040101dc6cdf2eec25a52)
-   and [historical target](https://github.com/tsoniclang/tsonic-javascript/tree/ef5b8df65345deaf6440e1c672035b8addc502e4)
+   and [historical target](https://github.com/tsoniclang/tsonic-js/tree/ef5b8df65345deaf6440e1c672035b8addc502e4)
    build the original compiler with TypeScript and their original npm locks.
 2. The [release frontend](https://github.com/tsoniclang/tsonic/tree/e516cbedfe41079f86e44dccb8473f5392f4ded5)
-   and [release target](https://github.com/tsoniclang/tsonic-javascript/tree/2d2cfb5fad10942e4f2091e89132cffcbf380807)
+   and [release target](https://github.com/tsoniclang/tsonic-js/tree/2d2cfb5fad10942e4f2091e89132cffcbf380807)
    use that compiler to produce the 0.2.0 files. This pair also contains
    the historical archive writer.
 
-Start in the historical frontend directory. Stop at the first failed command.
+The repository of the JavaScript compiler was called `tsonic-javascript` then, and the scripts of these commits look for a folder with
+this name. Start in the historical frontend directory. Stop at the first failed command.
 
 ```sh
 npm ci --ignore-scripts
@@ -79,7 +81,7 @@ echo "ba96237abfe7fb048567e10c7e2e931439a250bd04e47c6390f42e44230370e5  $TSONIC_
 
 The historical run reproduced the 421,446-byte archive exactly. Only
 the release checkout reads that format. Build the second pair and stage
-the npm release with the [two original metadata files](https://github.com/tsoniclang/tsonic-javascript/tree/main/docs/recovery/0.2.0).
+the npm release with the [two original metadata files](https://github.com/tsoniclang/tsonic-js/tree/main/docs/recovery/0.2.0).
 The private source package has different metadata.
 
 ```sh
@@ -124,11 +126,13 @@ expression, and with nothing else.
 ## Build the compiler with itself
 
 The [low-level design](../../spec/current/lld/10-self-build.md) says which generations there are and which must be equal.
-Put `tsonic` and `tsonic-javascript` side by side and start in `tsonic`.
+Put `tsonic`, `tsonic-js` and [`node-js`](https://github.com/tsoniclang/node-js), the library that the command uses, side by side and start in `tsonic`.
 
 ```sh
 node scripts/build.mjs
-cd ../tsonic-javascript
+cd ../node-js
+npm ci --ignore-scripts
+cd ../tsonic-js
 npm ci --ignore-scripts
 npm run build
 mkdir -p .temp
@@ -141,8 +145,12 @@ diff -qr .temp/first .temp/second
 diff -qr .temp/second .temp/third
 ```
 
+`npm run build` in `tsonic-js` also builds the command: the frontend, [`command`](../../command) and the backend as one
+program in `dist/command`. The command can build itself from the same sources. The
+[guide of the backend](https://github.com/tsoniclang/tsonic-js/blob/main/docs/rebuild.md#the-command) has the commands.
+
 The [exporter](../../scripts/frontend-project.mjs) writes the sources of the frontend and the declarations of its external
-functions. Use new folders for each run. The backend has a [list of the files](https://github.com/tsoniclang/tsonic-javascript/blob/main/docs/rebuild.md#without-a-checkout)
+functions. Use new folders for each run. The backend has a [list of the files](https://github.com/tsoniclang/tsonic-js/blob/main/docs/rebuild.md#without-a-checkout)
 for a rebuild without the repositories and without any installed package.
 
 To build without a network, set `TSONIC_BOOTSTRAP` as described above for both builds.

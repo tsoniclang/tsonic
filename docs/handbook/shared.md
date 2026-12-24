@@ -3,8 +3,6 @@
 A value has one owner. If several parts of a program need to keep the same object alive, and none of them is the obvious owner, use `Shared<T>`.
 
 ```ts run example() = 7
-import { Shared } from "tsonic/resources";
-
 class Font {
     readonly size: int32;
     constructor(size: int32) { this.size = size; }
@@ -34,8 +32,6 @@ The object is cleaned up when the last owner ends. A copy of a handle is always 
 Through a `Shared`, the object cannot be changed. Otherwise a change could surprise the other owners.
 
 ```ts fails ACCESS01
-import { Shared } from "tsonic/resources";
-
 class Font {
     size: int32;
     constructor(size: int32) { this.size = size; }
@@ -52,7 +48,7 @@ export function example(): void {
 
 ```errors
 enlarge(font.value);
-        ^ ACCESS01 This operation needs a writable location.
+        ^ ACCESS01 This operation changes its value. The variable needs let, or the input mut<T>, and nothing on the way may be read-only.
 ```
 
 If the owners have to change something, put it into an [`Atomic` or a `Mutex`](locks.md). Often it is simpler to have one owner and to pass `mut<T>` to those who change it.
@@ -62,8 +58,6 @@ If the owners have to change something, put it into an [`Atomic` or a `Mutex`](l
 A `Weak<T>` refers to an object without keeping it alive.
 
 ```ts run [example(false), example(true)] = [7, -1]
-import { Shared, Weak, Atomic } from "tsonic/resources";
-
 function read(source: Weak<Atomic<int32>>): int32 {
     const live = source.upgrade();
     if (live === null) return -1;

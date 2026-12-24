@@ -17,6 +17,21 @@ export class Access implements ImplicitlyCopyable {
     }
 }
 
+// What an operation does with a place.
+export class Touch implements ImplicitlyCopyable {
+    readonly changes: boolean;
+    // Whether it concerns a loan that was made through the place. That is not so for a place on the way.
+    readonly whole: boolean;
+    // It reads which place this is, and nothing inside.
+    readonly shallow: boolean;
+
+    constructor(changes: boolean, whole: boolean, shallow: boolean) {
+        this.changes = changes;
+        this.whole = whole;
+        this.shallow = shallow;
+    }
+}
+
 // How a place was reached.
 export class Way implements ImplicitlyCopyable {
     // The cells of all loans on the way.

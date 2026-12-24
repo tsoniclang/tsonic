@@ -8,10 +8,10 @@ A project can contain files that no root reaches. Check the inventory first. The
 
 | Operation | Input | Result |
 | --- | --- | --- |
-| Admission | Source records, roots, package routes, provider contracts and limits | An `AdmittedProject`, an input issue or the first refusal |
-| `Closure.discover` | Admitted project, selected roots, module paths and reports | Ordered `Syntax` and the edges in the closure, or refusal |
+| Admission | Source records, roots, package routes, descriptions, statements and limits | The admitted rows (`Admitted`), an input issue or the first refusal |
+| `Discovery.close` | Admitted project, selected roots, module paths and reports | Ordered `Syntax` and the edges in the closure, or refusal |
 | `parseModule` | One owned `UnitSource` and reports | A `ParsedFile` with its cursor and completeness bit, or refusal |
-| `bindProject` | Owned syntax, closure, prelude selection and reports | `Bindings` with declarations, scopes, links and resolved references |
+| `bindProject` | Owned syntax, closure and reports | `Bindings` with declarations and resolved references |
 | `resolveHeaders` | Bindings and reports | `Headers` with interned types, header tasks, claims and checked signatures |
 | Finish pending headers | Ready prerequisite and its typed constant value, or a failed prerequisite | Completed header or a recorded failure, with dependants made ready |
 
@@ -24,8 +24,7 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | File | Data and work | Excludes |
 | --- | --- | --- |
 | project/input-data | Guarded source, root, mapping and project records at the host boundary | trusting unvalidated fields |
-| project/input | `admit(SourceProject, mut Problems)` validates inventory, debits bytes, decodes, snapshots and builds `AdmittedProject` | following imports |
-| project/contracts | Validate module and operation identity, effects and parameter records, returning ordered external rules | signature compatibility |
+| project/input | `admitLimits` checks what is known before the first module. `Admitted.admit` reads the new rows of the caller: it checks them, charges bytes, decodes, and fills the catalog, the paths and the answers | following imports |
 
 ## 2. Base and source
 
@@ -37,28 +36,28 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | base/id-list | `IdList<Row>` stores an ordered run of positions | mixing domains |
 | base/uint32-vector | `Uint32Vector`: a bounded `List<uint32>` with append, replace, truncate and `extend`, which appends zeros. `zeros(count)` is one row for each identity of a domain. | semantic sentinels |
 | base/id-sets | `IdSets<Row>`: sorted sets of ids, each stored once, so equal sets have the same id | changing a set |
+| base/circles | `Circles`: the groups of nodes of a graph that reach each other | what a node or an edge means |
 | base/graph | `Graph`: edges between numbered nodes, and `spread`, which marks everything that marked nodes reach. The backends use it. | what a node or a mark means |
 | base/pair-index | Exact ordered pairs. Up to 8 rows are searched from the first one. More rows have a table of buckets with collision chains, which doubles when it is full. | interpreting a key |
 | base/text-index | Spelling interning and reverse lookup | case or Unicode normalization |
+| base/text-order | Compare two texts by the numbers of their characters | an order for people |
 | base/order | Stable index merge, ties retain input order | moving input rows |
 | base/range | Check a slice without overflowing its end | allocation |
-| base/digits | Digit and radix recognition | choosing a numeric type |
+| base/digits | Digit and radix recognition, and the decimal text of a number | choosing a numeric type |
 | base/stack | Mutable access to the last element | owning the stack |
-| source/project | `ModuleKey(instance, module)`, paths, `UnitSource(identity, key, paths, text, contracts)` | module lookup |
-| source/catalog | Key arena, transferable unit table, roots, routes and limits | parsing unreachable files |
+| source/project | `ModuleKey(instance, module)`, paths, `UnitSource(identity, key, paths, text, references)`, with the references of a described module | module lookup |
+| source/catalog | Modules in the order in which they came, found by their key; transferable units; which modules are for one target only | parsing unreachable files |
 | source/span | Module key and half-open UTF-16 interval, comparison | line lookup |
 | source/cursor | Byte and UTF-16 offsets and line starts. Restore all three from a mark | token classification |
 | source/position | `Position(line, column)` or `BeyondScan(limit)` | rescanning missing text |
 | source/limits | Source bounds, analysis bounds and evaluation bounds in the public record | spending a limit |
-| source/external | Revision, operation start, ordered rules and effects | choosing a host provider |
-| source/parameter | Normal and failure writes, retention, callback and condition, with obligation only on a residual condition | accepting unchecked parameter text as evidence |
-| source/provider-effects | Write, callback and operation effects including failure, affinity and reentry | deriving effects of source bodies |
+| source/external | The one contract of an external operation: `ExternalRules(id, effects, parameters)` | who stated it |
 
 **Modules of the platform.** Text, bytes, exact arithmetic and growing lists come from `platform`. A module in this table has no file in `src`. `bootstrap/declarations.mjs` declares it, and a backend supplies its functions. So it declares only what the source uses.
 
 | Module | Functions |
 | --- | --- |
-| core | the types and operations of `tsonic/core` and `Error`, the test of a `uint32` that JavaScript supplied, and the refusal of a wrong position |
+| core | the names of the language that the sources use, the test of a `uint32` that JavaScript supplied, and the refusal of a wrong position |
 | list | a growing list: count, read, edit, append, replace, exchange, swap, remove the last row |
 | names | texts with dense positions |
 | words | the hash of a pair of positions |
@@ -70,7 +69,7 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | choice | one of two values, for the result of `utf8` |
 | utf8 | decoding a source, or the reason why it cannot be decoded |
 
-`platform` also has three files in `src`: `bits` for the two halves of a 64-bit number, `text` for a source text, and `vocabulary` for the names of the texts in a result.
+`src/platform` has four files. `catalog` has the declarations of the modules above. `bits` is for the two halves of a 64-bit number, `text` for a source text, and `vocabulary` for the names of the texts in a result.
 
 The catalog keeps its key when discovery takes a unit. Two instances may use the same module name. A logical path resolves imports and the diagnostic path is displayed to the user. Neither substitutes for the key.
 
@@ -85,7 +84,7 @@ The catalog keeps its key when discovery takes a unit. Two instances may use the
 | diagnostics/charge | Inventory, decode, source or evaluation site with its request chain | rendering |
 | diagnostics/refusal | Usage, reason, requested amount and charge of the first refusal | subsequent failures |
 | diagnostics/codes | Unique codes, ordering priority and required payload | allocating a finding |
-| diagnostics/detail | Plain code, expected value, actual value, difference, name, decorator, unsupported syntax or fault | unrelated optional fields |
+| diagnostics/detail | Plain code, expected value, actual value, difference, name, decorator, unsupported syntax, missing member, fault, or advice: what to write in this case, with the expected and the actual value if the code has them. `Term` is a type or a token there: the word of its kind for programs, and how the source writes it | unrelated optional fields |
 | diagnostics/finding | `Finding(span, detail, evidence, requests)` and constructors per shape | formatting text |
 | diagnostics/reports | Charge, retain, commit and discard findings. Sort by source order, position and priority | undoing real work spent by a failed candidate |
 | diagnostics/location | `SourceIndex` resolves a span to path, line and column | owning a tree |
@@ -99,27 +98,27 @@ Speculative angle parsing restores the scanner, event suffix, provisional findin
 | --- | --- | --- |
 | syntax/terminals | Unique terminal labels for token tests and diagnostics | decoded text |
 | syntax/token | Terminal, escaped name or quoted string, with token position | interning |
-| syntax/characters | Character and identifier predicates | advancing the scanner |
 | syntax/escapes | Escape decoding and first invalid range | accepting an invalid name |
 | syntax/numbers | Radix digits, separators, fractions and exponents | rounding |
 | syntax/punctuation | Punctuation and contextual angle splitting | expression precedence |
-| syntax/scan | `Scanner` with current token, trivia line break and restorable cursor | grammar recovery |
+| syntax/scan | `Scanner` with current token, trivia line break, the number of open braces and restorable cursor | grammar recovery |
 | syntax/grammar | Keyword, reserved name, binding and member rules, expected and unsupported diagnostics | selecting a declaration |
-| syntax/arrow-lookahead | Parenthesized head and conditional-colon preview | keeping speculative events |
+| syntax/left-out | What to write instead of a form of TypeScript that the language does not have. The expected token, the production and the token there decide | what follows, and names |
+| syntax/lookahead | Preview of a parenthesized head, of `async` before an arrow, of a conditional colon, of an extent after `new`, of an assignment to parts, and of a loop over items | keeping speculative events |
 | syntax/precedence | Prefix and binary choices, open delimiters, reduction and coalescing restrictions | value semantics |
 | syntax/assignment | Assignment token to assignment operator | desugaring |
 | syntax/operators | Numeric operation vocabulary and the overloadable subset | resolving overloads |
-| syntax/modifier | Generator or asynchronous marker with its span | validating the result type |
-| syntax/leaves | Name roles, primitives, static atoms, modifiers, literals and loop exits | universal form tags |
+| syntax/modifier | The places of `async` and `*` | validating the result type |
+| syntax/leaves | Name roles, primitives, static atoms, modifiers, literals, loop exits, and the cases `null` and `default` | universal form tags |
 | syntax/declaration-roles | Routine, contract, parameter, list, link and sequence choices | type lookup |
 | syntax/operation-roles | Separate unary, binary, assignment, evaluation and local choices | precedence or checking |
 | syntax/children | `Child(offset).of(parent)` and `Siblings(first, count)` | absolute file placement |
 | syntax/node | Node and name identities | storing a row, type or binding |
-| syntax/production | `Production` union, module, identifier with name id, quoted text and path | reverse projection to a tag |
+| syntax/production | `Production` union, module, identifier with name id, quoted text and path, and the modifier of a function | reverse projection to a tag |
 | syntax/declaration | Routines, fields, constructors, classes, interfaces, aliases, module constants, parameters, links and decorators | inferred declarations |
-| syntax/type-syntax | Application, signature, union, group, sequence, binder and negative argument | normalization |
-| syntax/expression | Operand edges for unary, binary, conditional, member, index, call, construction and arrow | selected operations |
-| syntax/statement | Local, assignment, branch, loop, protection, handler, exit and block edges | control-flow facts |
+| syntax/type-syntax | Application, array, signature, union, group, sequence, binder and negative argument | normalization |
+| syntax/expression | Operand edges for unary, binary, conditional, member, index, call, construction, array literal, record literal and arrow | selected operations |
+| syntax/statement | Local, assignment, branch, `switch`, loop, protection, handler, exit and block edges | control-flow facts |
 | syntax/events | Postorder `Completion(data, span, width)`, pending roots and child view | translating a tag to a production |
 | syntax/declaration-data | Place declaration edges using slots supplied by the grammar | recovering roles from child cases |
 | syntax/type-data | Place type edges and ordered argument runs | interpreting children or binding |
@@ -128,14 +127,13 @@ Speculative angle parsing restores the scanner, event suffix, provisional findin
 | syntax/modules | Import and export lists, aliases, type markers and paths | forwarding |
 | syntax/declarations | Top-level grammar and brace-aware recovery | following imports |
 | syntax/members | Callable headers, bodies, decorators and class members | validating conformance |
-| syntax/types | Type grammar, constraints, origin maps and static arguments | deciding whether a type is permitted |
+| syntax/types | Type grammar, constraints, record types, which are also the maps of origins, and static arguments | deciding whether a type is permitted |
 | syntax/operands | Primary values, arrow inputs, call-angle trials and constructor targets | ranking candidates |
 | syntax/expressions | Iterate pending operators and questions. Resume after a block arrow | recursive descent along a flat chain |
-| syntax/statements | Statement grammar, line breaks and unmatched brace depth | reachability |
+| syntax/statements | Statement grammar, line breaks, and the reader for a complete expression | reachability |
 | syntax/builder | Commit complete items in preorder, intern spellings, record child offsets | guessing a production from its children |
 | syntax/file-tree | File-local columns of the nodes, keyed production table, path offsets and spellings | assigning global ids |
 | syntax/file | Parsed file and its placement with node and name bases | resolution |
-| syntax/external-slot | Declaration site and provider operation position | choosing a provider |
 | syntax/tree | Global traversal, spans, definitions and typed production lookup | projecting a form for new consumers |
 
 A node has no object of its own. `FileTree` keeps the start and end of its text, the width of its subtree, its first child and its number of children in five columns of `uint32`. All nodes of a file have the same module, so `span(index)` makes a `Span` from the module of the file and two columns. The tree lives until the program is complete, because every later finding needs its spans. With one object for each node and one for its span, it was the largest part of the front end's memory after the bodies.
@@ -146,21 +144,23 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 
 | File | Data and work | Excludes |
 | --- | --- | --- |
-| names/modules | Select roots and look up a composite module key | parsing |
-| names/paths | Sorted source and package directories, route lookup and ambiguity | filesystem probing |
+| names/paths | An address for each path and library name, its answer, and what a missing answer reports | filesystem probing |
 | names/relative | Logical segments and relative source suffix | crossing a package root |
-| names/standard | Recognize the standard module specifiers and their vocabulary | type interning |
-| names/core | Index standard declarations by module, namespace and spelling | inferring a standard operation from a user name |
-| names/closure | Work queue, reached files and edges to a source file or standard module | recursive discovery |
+| names/language | The text of the inner source with `Indexed`, and its module | which programs have it |
+| names/standard | The number types, library types and capabilities of the language | type interning |
+| names/core | Index the names of the language by spelling, with their roles as type and as value | inferring a standard operation from a user name |
+| names/discovery | Reached modules, parsed files, their requests, and the order of the files at the end | reading rows of the caller |
+| names/closure | The files of the roots, and the file behind each import | finding it |
 | names/components | Iterative visit, low links, component order and limits | resolving symbols |
 | names/declaration | Declaration and scope rows, ids and declaration lists | type information |
 | names/symbol | Closed type and value targets, families and static input alternatives | candidate choice |
 | names/heads | Record declaration names, namespace heads and overload membership | comparing signature domains |
 | names/members | Fields and slots, instance and static members, constructors and operator groups | receiver typing |
 | names/links | Collect requests and resolve forwarding groups by component | per-use lexical shadowing |
-| names/locals | Visible heads, shadow log and scope exit | flow liveness |
+| names/locals | Visible heads, shadow log, scope exit, and names that are declared twice in one region | flow liveness |
 | names/captures | Ordered uses through intervening arrows and lexical receivers | deciding copy, borrow or escape |
 | names/inputs | Bind type parameters, static inputs, origin names and wildcard sites | evaluating an extent |
+| names/resolution | The answers of the resolver for each occurrence, and the expression inside its parentheses | finding them |
 | names/resolve-names | Walk occurrences in source order and record type and value answers | skipping unreachable code |
 | names/type-order | Iterative dependency order for aliases and constraints | rejecting a recursive function |
 | names/scopes | `bindProject`, immutable queries over the finished tables | modifying a declaration in a later stage |
@@ -168,7 +168,7 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 - `DeclarationId = Id<Declaration>`. A row identifies its definition, name, optional parent and extent. A field's slot belongs to its containing class. `ScopeId = Id<Scope>` identifies a lexical root and its parent. An occurrence indexes a table with its owner and scope.
 - A value symbol is a function family, class value, module constant, standard declaration, absence, local site, parameter slot or static binder. Each case carries just its target. A family retains source order and a distinct exported subset. A type target denotes a declaration, a binder with owner and slot, or a standard declaration. A name can have both targets. Unresolved, failed and resolved forwarding groups are distinct.
 - A core declaration has an identity, spelling and meaning. A numeric name carries its domain. A library constructor names its family. A capability carries its requirement. Operations, decorators and access words have their own choices. Standard lookup decides identity. Types decides what is legal for that identity.
-- Resolve edges before walking bodies. A type-only edge drops the value and retains the site for a later value-use error. An unresolved cycle keeps its ordered evidence. Do not retry a broken edge as a prelude lookup.
+- Resolve edges before walking bodies. A type-only edge drops the value and retains the site for a later value-use error. An unresolved cycle keeps its ordered evidence. Do not look for a broken edge among the names of the language. An export list without a path passes a name of the language on, if the file neither declares nor imports it.
 - A possible static input keeps both the type answer and a value source when available. The value source is a binder, a local site or a constant declaration. Each capture records the occurrence, root and intervening arrow if present.
 
 ## 6. Types
@@ -176,11 +176,15 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 | File | Data and work | Excludes |
 | --- | --- | --- |
 | types/domains | Numeric and primitive domains, library arity, atomics and conversions | resolving a spelling |
-| types/operators | Arithmetic policy, scalar faults and selected numeric and comparison descriptors | syntax lookup |
+| types/keys | which types are keys of a map, how a key is passed, and whether an operation exists for a type | reporting a wrong key |
+| types/operators | Arithmetic policy, scalar faults and selected numeric and comparison descriptors, and the operator behind an order | syntax lookup |
+| types/operations | One constant for each operation of a type of the library: how inputs are passed, whether it fails, what it does with elements | names of members |
 | types/type-names | Display names for types and scalar domains | equality by display name |
+| types/type-text | the text of a whole type for people, also of an open one; it asks for the names of declarations | identity |
+| signatures/declared-text | the text of a type before there is a program, for a finding | identity |
 | types/type-rows | Type cases, interned row, typed ids, argument ranges, access and partition | constructing a second identity from an ordinal |
 | types/sequences | Intern ordered runs of type ids and parameter modes | sorting callable inputs |
-| types/formation | `Types` owns the arena, canonical keys and primitive identities | interpreting annotations |
+| types/formation | `Types` owns the arena, canonical keys and primitive identities, and gives the members of a union | interpreting annotations |
 | types/unions | Flatten, remove bottom, order and deduplicate arms | permitting void in a written union |
 | types/environments | Substitution environments keyed by owner, self and ordered actuals | lexical scopes |
 | types/requirements | Value-position obligations, pending forwarding edges and rollback of speculative obligations | type construction |
@@ -207,10 +211,36 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 | Open application | Head and ordered actuals |
 | Callable | Ordered input type and passing-mode pairs, result type and result binding |
 | Union | Ordered distinct non-bottom alternatives |
+| Record | The set of the names of its fields, and the types of the fields in the order of the names |
 
 `Types` returns an existing id on an equal key. Exact pair indices and interned prefixes are implementation details. A storage index never selects a type case. A singleton union returns its member. Reject invalid written constituents before simplifying. Substituting two variables to one type can collapse two arms. Keep the original occurrence and its source span for checks in part 5.
 
-`types/origin-projection` expands the paths of a closed type. Below an array or a union the path is opaque: all loans there share one path. So an opaque part expands each type once, and a second time would add nothing. That is also why the expansion ends. A class that contains itself by value is SIG06, and a `@reference` class has no paths. A class can still contain itself through an array of length 0, as `Tree<None>` does with `type None<T> = FixedArray<T, 0>` and a field `F<Tree<F>>`. Such a way back goes through the array, so it is opaque.
+`signatures/origin-paths` lists for each class the paths at which a value of it can hold a loan. It reads the written types of the fields. A path ends in one of two ways:
+
+- *At a loan*: a borrow, a function or an interface value. Every value of the class can have one there, whatever its type arguments are.
+- *At a type parameter.* Then the actual type answers. `Box<T>` with a field `T` holds a loan if `T` does.
+
+Below a list, an array, a map or a union the path is **opaque**: no step says which element or arm it is, so everything there shares the path of the container. `types/domains.insideAt` says for both readers, this one and the one for closed types, which library types have values inside and where their type stands. An opaque path keeps what is below it apart by these two ends. If there is a loan, the path ends at a loan. If there are only type parameters, the class has one row with this path for each parameter, and each row names its parameter. So `Stack<T>` with a field `T[]` holds a loan as `Stack<() => int32>`, and `Stack<int32>` holds none. For `(T | (() => int32))[]` there is always one.
+
+```ts
+class Stack<T> { items: T[]; constructor() { this.items = []; } }
+function same(s: owned<Stack<int32>>): Stack<int32> { return move(s); }                    // no loan in it
+function late(s: owned<Stack<() => int32>>): Stack<() => int32> { return move(s); }        // the result has the loans of s
+```
+
+A field of type `F<T>` has a row without the name of a parameter, because only the applied field type answers ([part 5](05-generics.md#2-bindings-and-identity)).
+
+Below a container the walk does not enter the classes that it meets. It asks `signatures/loan-contents`, which knows for each class and each alias what a value can have inside, at whatever depth: a loan, a value of which type parameters, or a value of a type like `F<T>`. These answers depend on each other, because a class can contain itself through a container, also with other type arguments. So they are found together, before the layouts, and grow until nothing changes. A type that is used with arguments passes on the arguments whose parameters it has inside.
+
+```ts
+class Tree<T> { value: T; kids: Tree<T>[]; }                    // has a T inside, so `kids` has one too
+class Mixed<T> { value: T; next: Mixed<() => int32>[]; }        // has a loan inside, even as Mixed<int32>
+class Turn<T, U> { value: T | null; next: Turn<U, T>[]; }       // has a T and a U inside
+```
+
+A class whose answer is nothing has no paths at all.
+
+`types/origin-projection` expands the paths of a closed type. The fields of a record have a step each, as those of a class. An opaque part expands each type once, and a second time would add nothing. That is also why the expansion ends. A class that contains itself by value is SIG06, and a `@reference` class has no paths. A class can still contain itself through an array of length 0, as `Tree<None>` does with `type None<T> = T[0]` and a field `F<Tree<F>>`. Such a way back goes through the array, so it is opaque.
 
 `ResultBinding` records result access and ordered origins. Each origin names receiver or parameter, access, path extent, and any carried projection. Substitution projects both type and binding. An environment is scoped by its owner, receiver and ordered arguments. Failed speculative obligations rewind to their mark without deleting canonical types used by other headers.
 
@@ -233,16 +263,19 @@ Whether a type can be copied, holds a loan or can go to another thread is asked 
 | signatures/type-syntax | Translate primitive, named, grouped, union and callable syntax | looking up raw names |
 | signatures/kinds | Constructor arity, binder sorts, shape and restrictions | value argument inference |
 | signatures/static | Typed static literal or a prerequisite | reading runtime values |
+| signatures/loan-contents | What a value of each class and alias can have inside: a loan, or values of its type parameters | paths of fields |
 | signatures/origin-paths | Discover loan leaves in ordered stored paths and actuals | deciding a flow origin |
 | signatures/origins | Eligible source positions, complete maps and result bindings | inferring an ambiguous source |
 | signatures/storage | Inline field dependency graph under actuals and positive extents | rejecting indirection as inline recursion |
+| signatures/growth | Classes and interfaces that need themselves with a larger type argument each time | functions, whose instances have a limit of their own |
 | signatures/capabilities | Declared capabilities, copy, drop and finish eligibility | computing cleanup |
 | signatures/contracts | Claims, groups and bound entailment | implicit structural opt-in |
+| signatures/provided | The claims of arrays, lists and slices for `Indexed` | the search for a claim |
 | signatures/applications | Validate applications under the required claims and thread bounds | collecting claims or selecting an overload |
 | signatures/interfaces | Required and supplied member pairs, receiver convention, inputs and result after substitution | overload selection at a call |
 | signatures/overloads | Rename binder domains, detect duplicates and validate operator slots | ranking candidates |
 | signatures/threads | Collect declaration requirements and propagate demands through fields | a second closed-type transfer algorithm |
-| signatures/external | Match operation offsets and validate modes, writes, callbacks, retention and conditions | loading providers |
+| signatures/external | Match operation offsets and validate modes, writes, retention and conditions | loading providers |
 
 ### Construction and queries
 
@@ -340,16 +373,23 @@ These are the read interfaces. Grouped names share the stated input or result. A
 | Expressions and statements, SYN03, SYN06 and SYN12 | Ambiguous arrows, discarded type arguments, line breaks after return, throw and yield, all eight optional for-header combinations, deep and flat inputs |
 | Reachability, components and forwarding, LINK01–06 | Package escape, conflicting routes, cycles, concealed exports and type-only value use |
 | Names, BIND01–05 | Shadowing, receiver and arrow captures, overload heads, alias cycles, unresolved sites and core identity |
-| Type equality, substitution and partitions, SIG01, SIG02, SIG05 and SIG10 | Ordered modes, context-renamed binders, union normalization, absence, wildcard and storage restrictions |
+| Type equality, substitution and partitions, SIG01, SIG02, SIG05, SIG10, SIG11 and SIG12 | Ordered modes, context-renamed binders, union normalization, absence, wildcard and storage restrictions |
 | Numeric semantics | Signed minima, exact rounding, checked and wrapping arithmetic, conversion and comparison |
 | Binder sorts, arity and storage, KIND01–03, SIG03–04, SIG06–10, RESOURCE01 and BIND01 | Wrong atomic domain, forbidden wrappers, invalid self, recursive fields and equal overload domains |
 | Origins, claims and operators, ORIGIN01, CAP01–03, BOUND01, BIND01, IMPL01–02 and OP01–03 | Nested origins, exclusive views, forwarded constraints, member matching and operand ownership |
-| Hooks, suspension, providers and storage, DROP01, FINISH01, SUSPEND01, EXTERNAL01–02 and SIG06 | Invalid hook shapes, generator inputs, provider modes, zero extents and substituted conventions |
-| Project boundary, IN01–09 | Existing admission checks, especially contract identity, ordered offsets, conditions and parameter records |
+| Hooks, suspension, providers and storage, DROP01, FINISH01, SUSPEND01, EXTERNAL01–03 and SIG06 | Invalid hook shapes, generator inputs, provider modes, zero extents and substituted conventions |
+| Project boundary, IN01–08 and IN10 | Admission checks, and every double, unknown or contradicting row of a description |
 
 ## 10. Limits of depth
 
 The written nesting ceiling is 128. A smaller project depth wins. On default Node and with a 1 MiB process stack and a 512 KiB V8 stack, type applications, grouped types, function types, both arrow bodies, controls, groups, blocks, indices and mixed paths accepted 128 and refused 129 at the inducing token. The refusal reports depth, used 128 and ceiling 128 even when the project requests a larger budget. Flat lists and long left spines do not consume a level per item. Repeat this measurement with each new target.
+
+**Types without an end.** `class Node<T> { next: Shared<Node<T[]>> | null }` needs `Node<T[]>`, then `Node<T[][]>`, and so on. A closed `Node<int32>` never has all its types. Every step costs work and some memory, so the limit `work` came after many gigabytes. `signatures/growth` refuses the declaration with SIG12 at the member, before a type is closed, also if nobody uses it.
+
+- A closed class needs the types of its fields, also those behind a `Shared`, in a list or in a function type. A closed interface needs the signatures of its methods. A method of a class is needed only where it is called, so `parts(): Seq<T[]>` in `class Seq<T>` is allowed.
+- Each type parameter of a class or an interface is a node. If one of these types is `G<A>`, every type parameter in `A` has an edge to the parameter of `G` for which `A` stands. The edge grows if the type parameter stands in `A` below something that is not a union. A union has each member once, so `Node<T | null>` gives `Node<int32 | null>` and then the same type again. In `T | T[]` the parameter has both edges. A circle with a growing edge has no end. Without one, only finitely many types can arise.
+- A type made by applying a type parameter, such as `F<T>`, gives edges for its parts only. What a chosen `F` adds is not seen, and `work` ends it.
+- A generic function that calls itself with a larger type argument is no type. The limit `instances` ends it, at the call. One instance of a small function costs about 14 KB.
 
 ## 11. Origins and restrictions after substitution
 

@@ -5,10 +5,21 @@ import { partitionAbsence } from "../types/patterns.js";
 import { Partition } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
-import { Building, Element, type ExpressionId, Faulty, Payload, Present, Projection, Read, Tested, View } from "./expressions.js";
+import { Building, Element, type ExpressionId, Faulty, Payload, Present, Projection, Question, Read, Tested, View } from "./expressions.js";
 import { invalidOperand } from "./findings.js";
 import { Request } from "./operands.js";
 import { rights } from "./places.js";
+
+// The value that stands for an absent one. `request` is for the whole expression.
+export class Fallback implements ImplicitlyCopyable {
+    readonly choice: Coalesce;
+    readonly request: Request;
+
+    constructor(choice: Coalesce, request: Request) {
+        this.choice = choice;
+        this.request = request;
+    }
+}
 
 // The left value supplies the test and the first arm. The other arm has its own flow state.
 export class Coalesce implements ImplicitlyCopyable {
@@ -44,7 +55,7 @@ export function coalesce(context: mut<Context>, rows: mut<TypedRows>, id: Expres
     const temporary = access.content.owned() && !is<Read | Building | Element | Projection | View | Payload>(form);
     const expected = kind.numeric() ? matched : request.expected;
     const node = source.node;
-    const test = rows.expression(node, types.existingPrimitive(kindBoolean), new Tested(id, split, known, true, parts.matched));
+    const test = rows.expression(node, types.existingPrimitive(kindBoolean), new Tested(id, split, known, new Question(parts.matched, true, null)));
     const present = rows.expression(node, matched, new Present(id, payload, access, temporary));
     return new Coalesce(test, present, request.arm(request.node, expected));
 }

@@ -1,10 +1,13 @@
 import { Id } from "../base/id.js";
+import type { IdList } from "../base/id-list.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
+import { ordinaryForm } from "../core/function.js";
 import { type Build, ClosureBuild } from "../core/build.js";
 import type { Compute } from "../core/compute.js";
-import { Inputs, resultOf } from "../core/inputs.js";
+import { Inputs, resultOf, partSlots } from "../core/inputs.js";
 import type { Operation, OperationId, OperationRow } from "../core/operation.js";
+import type { Parts } from "../core/parts.js";
 import type { PlaceId } from "../core/place.js";
 import { CaptureSlot, InputSlot, type Slot } from "../core/slot.js";
 import { Borrow, type Copy, type Move, Pin, type Write } from "../core/transfer.js";
@@ -17,7 +20,7 @@ import { computeFails } from "./outcome.js";
 function silent(slot: Slot, evidence: Evidence): boolean {
     if (evidence.loanCount(slot.type) !== 0) return false;
     if (slot.content.owned()) return true;
-    return is<InputSlot | CaptureSlot>(slot.role) && !slot.content.mutable() && !evidence.suspends();
+    return is<InputSlot | CaptureSlot>(slot.role) && !slot.content.mutable() && evidence.form().same(ordinaryForm);
 }
 
 // Whether the rule for loans has anything to do. The receiver of a `@finish` method has to stay whole.
@@ -66,14 +69,22 @@ export class Quiet {
         if (is<Id<Slot>>(root)) this.slots.replace(root.position, 0);
     }
 
+    private plain(slots: IdList<Slot>): boolean {
+        for (let position: uint32 = 0; position < slots.count(); position += 1) {
+            if (this.slots.at(slots.at(position).position) === 0) return false;
+        }
+        return true;
+    }
+
     private apart(body: Body, operation: Operation, inputs: mut<Inputs>): boolean {
-        if (is<ClosureBuild>(operation) || !is<Copy | Move | Write | Compute | Build>(operation)) return false;
+        if (is<ClosureBuild>(operation) || !is<Copy | Move | Write | Compute | Build | Parts>(operation)) return false;
         const result = resultOf(operation);
         if (result !== null && this.slots.at(result.position) === 0) return false;
         inputs.read(body.rows, operation);
         for (let position: uint32 = 0; position < inputs.count(); position += 1) {
             if (this.slots.at(inputs.at(position).slot.position) === 0) return false;
         }
+        if (is<Parts>(operation)) return this.plain(partSlots(body.rows, operation));
         if (!is<Write>(operation)) return true;
         const root = body.rows.places.at(operation.place).root;
         return !is<Id<Slot>>(root) || this.slots.at(root.position) !== 0;

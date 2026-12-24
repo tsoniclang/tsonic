@@ -8,8 +8,9 @@ export interface SiteRow {
     readonly instance: string;
     readonly module: string;
     readonly path: string;
-    readonly line: number;
-    readonly column: number;
+    // Null for a place in the settings of a package.
+    readonly line: number | null;
+    readonly column: number | null;
     readonly start: number;
     readonly end: number;
 }
@@ -20,7 +21,10 @@ export interface DiagnosticRow {
     readonly spelling: string | null;
     readonly production: string | null;
     readonly expected: string | number | null;
+    readonly expectedSource: string | null;
     readonly actual: string | number | null;
+    readonly actualSource: string | null;
+    readonly reason: string | null;
     readonly related: readonly SiteRow[];
 }
 
@@ -30,6 +34,8 @@ export interface IssueRow {
     readonly instance: string | null;
     readonly module: string | null;
     readonly path: string | null;
+    readonly item: string | null;
+    readonly native: string | null;
 }
 
 export interface TrailRow {
@@ -66,19 +72,56 @@ export type Check =
     | { readonly program: null; readonly issue: null; readonly diagnostics: readonly [DiagnosticRow, ...DiagnosticRow[]]; readonly limit: null }
     | { readonly program: null; readonly issue: null; readonly diagnostics: readonly []; readonly limit: LimitRow };
 
-export function createProject(application: boolean, prelude: boolean): SourceProject;
+export interface WantedRow {
+    readonly instance: string;
+    readonly specifier: string;
+    readonly path: string | null;
+    readonly names: readonly string[];
+    readonly module: string;
+    readonly start: number;
+    readonly end: number;
+}
+
+export interface Wanted {
+    readonly state: "open" | "complete" | "stopped";
+    readonly rows: readonly WantedRow[];
+}
+
+export function createProject(application: boolean): SourceProject;
 export function limitSource(project: SourceProject, modules: number, bytes: number, nodes: number, diagnostics: number): void;
 export function limitAnalysis(project: SourceProject, depth: number, work: number, instances: number): void;
 export function limitEvaluation(project: SourceProject, steps: number, frames: number, bytes: number): void;
 export function addModule(project: SourceProject, instance: string, module: string, bytes: Uint8Array): void;
+export function addForm(project: SourceProject, instance: string, module: string, bytes: Uint8Array): void;
 export function nameModule(project: SourceProject, logical: string, diagnostic: string): void;
 export function addRoot(project: SourceProject, instance: string, module: string): void;
 export function mapModule(project: SourceProject, owner: string, specifier: string, instance: string, module: string): void;
-export function addContract(project: SourceProject, instance: string, module: string, revision: string, text: string): void;
-export function addOperation(project: SourceProject, start: number, mayFail: boolean, independent: boolean, reentrant: boolean): void;
-export function addParameter(project: SourceProject, normal: string, failure: string, retained: boolean, callback: string): void;
-export function requireCondition(project: SourceProject, condition: string, obligation: string | null): void;
-export function requireObligation(project: SourceProject, obligation: string): void;
-export function checkSource(project: SourceProject | null): Check;
+export function useAmbient(project: SourceProject, instance: string, specifier: string, path: string, start: number, end: number): void;
+export function restrictModule(project: SourceProject, instance: string, module: string): void;
+export function wantedModules(project: SourceProject): Wanted;
+export function spelledMembers(project: SourceProject): readonly string[];
+export function answerMissing(project: SourceProject, instance: string, path: string): void;
+export function answerUnknown(project: SourceProject, instance: string, specifier: string, reason: string): void;
+export function describeModule(project: SourceProject, instance: string, module: string, native: string, content: string): void;
+export function declareItem(project: SourceProject, id: string, name: string, native: string, text: string): void;
+export function declareType(project: SourceProject, id: string, name: string, native: string, head: string): void;
+export function declareMember(project: SourceProject, id: string, native: string, text: string): void;
+export function referTo(project: SourceProject, name: string, id: string): void;
+export function passOn(project: SourceProject, name: string, id: string): void;
+export function omitItem(project: SourceProject, id: string, owner: string | null, name: string, count: number | null, reason: string): void;
+export function omittedInput(project: SourceProject, id: string, position: number, type: string): void;
+export function omittedKind(project: SourceProject, id: string, position: number, name: string): void;
+export function nameItems(project: SourceProject, instance: string, module: string, text: string): void;
+export function nameItem(project: SourceProject, name: string, id: string): void;
+export function stateFact(project: SourceProject, id: string, subject: string, position: number, fact: string, value: string): void;
+export function stateWrites(project: SourceProject, id: string, subject: string, position: number, success: string, error: string): void;
+export function stateCalls(project: SourceProject, id: string, subject: string, position: number, during: boolean, later: boolean, repeated: boolean, foreign: boolean, overlapping: boolean): void;
+export function stateRequires(project: SourceProject, id: string, subject: string, position: number, condition: string, text: string | null): void;
+export function stateThread(project: SourceProject, id: string, place: string, position: number): void;
+export function stateContains(project: SourceProject, id: string, part: string, name: string | null, access: string | null): void;
+export function stateText(project: SourceProject, id: string, position: number, value: string): void;
+export function stateNumber(project: SourceProject, id: string, position: number, value: number): void;
+export function stateTruth(project: SourceProject, id: string, position: number, value: boolean): void;
+export function checkSource(project: SourceProject): Check;
 export function programModules(program: Program): readonly ModuleRow[];
 export function programEntries(program: Program): readonly EntryRow[];

@@ -25,20 +25,28 @@ The compiler is the npm package [`@tsonic/javascript`](https://www.npmjs.com/pac
 
 ```sh
 npm install --save-dev @tsonic/javascript
-npx tsonic-js --out out/lib --library lib.ts --export example
+npx tsonic-js new
+npx tsonic-js build
 ```
 
 The chapter [Installing and running](docs/handbook/install.md) continues from here.
 
 ## This repository
 
-This is the frontend: it reads a program, checks it and gives the result to a target. It is written in Tsonic. Targets are in repositories of their own.
+This is the frontend: it reads a program, checks it and gives the result to a target. It is written in Tsonic. Targets and libraries are in repositories of their own.
 
-| Target | Repository | State |
-| --- | --- | --- |
-| JavaScript for Node | [`tsonic-javascript`](https://github.com/tsoniclang/tsonic-javascript) | works |
-| .NET | | coming later |
-| Mojo | | coming later |
+| Repository | Contents |
+| --- | --- |
+| [`tsonic-js`](https://github.com/tsoniclang/tsonic-js) | the target JavaScript, with the command `tsonic-js` |
+| [`node-js`](https://github.com/tsoniclang/node-js) | a library with modules of Node, such as `node:fs` |
+| [`globals-js`](https://github.com/tsoniclang/globals-js) | a library with `console`, `Math` and `Date` |
+| [`tsumo`](https://github.com/tsoniclang/tsumo) | a generator for websites, written in Tsonic |
+| [`tsonic.org`](https://github.com/tsoniclang/tsonic.org) | the website |
+| [`tools`](https://github.com/tsoniclang/tools) | scripts to clone and clean all repositories |
+
+Targets for .NET and Mojo come later.
+
+This repository has these folders:
 
 | Folder | Contents |
 | --- | --- |
@@ -46,6 +54,8 @@ This is the frontend: it reads a program, checks it and gives the result to a ta
 | [`docs/guide`](docs/README.md) | working on the compiler and calling it from a program |
 | [`spec/current`](spec/current/README.md) | the specification and its decisions |
 | [`src`](src/) | the source |
+| [`command`](command/) | the command line of every target |
+| [`launcher`](launcher/README.md) | the npm package `tsonic`, which starts the command of a target |
 | [`bootstrap`](bootstrap/) | the compiler that builds the first version of this one |
 | [`test`](test/) | the tests |
 
@@ -63,7 +73,7 @@ npm test
 The samples of the handbook are tests too. With the JavaScript target built beside this repository:
 
 ```sh
-node scripts/handbook.mjs
+TSONIC_JS=../tsonic-js/dist/command/start.mjs node scripts/handbook.mjs
 ```
 
 ## License

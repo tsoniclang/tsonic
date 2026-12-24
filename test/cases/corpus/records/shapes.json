@@ -1,0 +1,186 @@
+{
+  "rules": [
+    {
+      "rule": "`has` and the fields that all members have",
+      "cases": [
+        {
+          "name": "members-with-the-fields",
+          "source": [
+            "class Cat { private a: int32; age: int32; constructor(age: int32) { this.a = 0; this.age = age; } }",
+            "class Dog { b: int32; c: int32; age: int32; constructor(age: int32) { this.b = 0; this.c = 1; this.age = age; } }",
+            "class Tree { h: int32; constructor(h: int32) { this.h = h; } }",
+            "function f(x: Cat | Dog | Tree | { age: int32, z: int32 }): int32 { if (has<{ age: int32 }>(x)) return x.age; return x.h; }",
+            "export function run(n: int32): int32 { if (n === 0) return f(new Cat(5)); if (n === 1) return f(new Dog(6)); if (n === 2) return f({ age: 7, z: 1 }); return f(new Tree(8)); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0], "gives": 5 }, { "call": "run", "with": [1], "gives": 6 }, { "call": "run", "with": [2], "gives": 7 }, { "call": "run", "with": [3], "gives": 8 }]
+        },
+        {
+          "name": "a-field-of-all-members",
+          "source": [
+            "type U = { n: int32, a: int32 } | { n: int32, b: string };",
+            "function f(x: U): int32 { return x.n; }",
+            "export function run(b: boolean): int32 { const u: U = { n: 4, a: 1 }; const v: U = { n: 5, b: \"x\" }; return b ? f(u) : f(v); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true], "gives": 4 }, { "call": "run", "with": [false], "gives": 5 }]
+        },
+        {
+          "name": "such-a-field-is-not-changed",
+          "source": [
+            "type U = { n: int32, a: int32 } | { n: int32, b: string };",
+            "export function run(x: mut<U>): void { x.n = 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD06", "at": "x.n", "start": 98, "end": 101, "related": [{ "at": "n", "start": 100, "end": 101 }] }
+          ]
+        },
+        {
+          "name": "another-type-in-one-member",
+          "source": [
+            "type U = { n: int32 } | { n: int64 };",
+            "export function run(x: U): void { const y = x.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "n", "start": 84, "end": 85, "related": [] }
+          ]
+        },
+        {
+          "name": "no-member-has-it",
+          "source": [
+            "type U = { n: int32 } | { n: int64 };",
+            "export function run(x: U): boolean { return has<{ m: int32 }>(x); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SHAPE01", "at": "{ m: int32 }", "start": 86, "end": 98, "related": [] }
+          ]
+        },
+        {
+          "name": "every-member-has-it",
+          "source": [
+            "type U = { n: int32, a: int32 } | { n: int32 };",
+            "export function run(x: U): boolean { return has<{ n: int32 }>(x); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SHAPE01", "at": "{ n: int32 }", "start": 96, "end": 108, "related": [] }
+          ]
+        },
+        {
+          "name": "no-record-type",
+          "source": [
+            "export function run(x: int32 | string): boolean { return has<int32>(x); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SHAPE02", "at": "int32", "start": 61, "end": 66, "related": [] }
+          ]
+        },
+        {
+          "name": "each-instance-has-its-answer",
+          "source": [
+            "function f<T>(x: T): int32 { if (has<{ age: int32 }>(x)) return x.age; return 0; }",
+            "export function run(): int32 { return f<{ age: int32 }>({ age: 3 }) * 10 + f<int32>(2) + f<{ age: int32, b: int32 } | { q: int32 }>({ age: 4, b: 1 }); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 34 }]
+        },
+        {
+          "name": "the-fact-ends-with-the-branch",
+          "source": [
+            "function f<T>(x: T): int32 { if (has<{ age: int32 }>(x)) {} return x.age; }",
+            "export function run(): int32 { return f<int32>(2); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "age", "start": 69, "end": 72, "related": [] }
+          ]
+        },
+        {
+          "name": "only-the-fields-of-the-shape",
+          "source": [
+            "function f<T>(x: T): int32 { if (has<{ age: int32 }>(x)) return x.name; return 0; }",
+            "export function run(): int32 { return f<int32>(2); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "name", "start": 66, "end": 70, "related": [] }
+          ]
+        },
+        {
+          "name": "a-case-for-a-shape",
+          "source": [
+            "type U = { n: int32, a: int32 } | { n: int32, b: int32 } | { c: int32 } | null;",
+            "function f(x: U): int32 { switch (x) { case has<{ n: int32 }>: return x.n; case null: return 0; default: return x.c; } }",
+            "export function run(n: int32): int32 { if (n === 0) return f({ n: 1, a: 2 }); if (n === 1) return f({ b: 1, n: 3 }); if (n === 2) return f({ c: 4 }); return f(null); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0], "gives": 1 }, { "call": "run", "with": [1], "gives": 3 }, { "call": "run", "with": [2], "gives": 4 }, { "call": "run", "with": [3], "gives": 0 }]
+        },
+        {
+          "name": "inside-of-an-arrow",
+          "source": [
+            "type U = { n: int32, a: int32 } | { n: int32, b: int32 };",
+            "export function run(): int32 { const u: U = { n: 4, a: 1 }; const f = (): int32 => u.n; return f(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 4 }]
+        }
+      ]
+    },
+    {
+      "rule": "what stands behind a test that fails is not in the instance",
+      "cases": [
+        {
+          "name": "one-side-of-a-value",
+          "source": [
+            "function f<T extends { name: int32 }>(x: T): int32 { return has<{ age: int32 }>(x) ? x.age : x.name; }",
+            "export function run(): int32 { return f({ name: 1 }) * 10 + f({ name: 1, age: 2 }); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 12 }]
+        },
+        {
+          "name": "the-side-that-returns",
+          "source": [
+            "function f<T extends { name: int32 }>(x: T): int32 { if (has<{ age: int32 }>(x)) return x.age + x.name; return x.name; }",
+            "export function run(): int32 { return f({ name: 1 }) * 10 + f({ name: 1, age: 2 }); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 13 }]
+        },
+        {
+          "name": "only-a-type-without-the-field",
+          "source": [
+            "function f<T>(x: T): int32 { if (has<{ v: int32 | null }>(x)) { if (x.v !== null) return x.v; return 1; } return 0; }",
+            "export function run(): int32 { return f(1) + 5; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 5 }]
+        },
+        {
+          "name": "blocks-and-an-arrow-behind-the-field",
+          "source": [
+            "function twice(value: int32): int32 { return value * 2; }",
+            "function f<T>(x: T): int32 { let sum: int32 = 1; if (has<{ age: int32 }>(x)) { sum = x.age; for (let i: int32 = 0; i < 3; i += 1) { if (i > 1) sum += twice(i); else sum -= 1; } const add = (n: int32): int32 => n + sum; sum = add(1); } return sum; }",
+            "export function run(): int32 { return f(1) * 100 + f({ age: 4 }); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 107 }]
+        }
+      ]
+    }
+  ]
+}

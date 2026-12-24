@@ -1,6 +1,7 @@
 // A project from the arguments and the files of the command of a backend.
+import { namesOf } from "../../bootstrap/statements.mjs";
 import { limits } from "../cases/read.mjs";
-import { contractOf, providerOf } from "./providers.mjs";
+import { providerOf } from "./providers.mjs";
 
 const instance = "project";
 const bytesOf = content => typeof content === "string" ? Buffer.from(content) : Buffer.from(content.base64, "base64");
@@ -24,10 +25,10 @@ export function projectOfCommand(words, files) {
     const { worker, diagnostics, contracts, providers, library, exports, paths } = parse(words);
     if (paths.some(path => files[path] === undefined)) return null;
     const rows = name => name === null ? {} : JSON.parse(bytesOf(files[name]).toString());
-    const declared = new Map((rows(contracts).modules ?? []).map(row => [row.source, contractOf(instance, row)]));
+    const declared = new Map((rows(contracts).modules ?? []).map(row => [row.source, namesOf(row)]));
     return {
-        modules: paths.map(path => ({ instance, module: path, logical: path, path, bytes: bytesOf(files[path]), contract: declared.get(path) ?? null })),
-        roots: [[instance, paths[0]]], library, maps: [], prelude: true, limits: { ...limits, diagnostics: Number(diagnostics) },
+        modules: paths.map(path => ({ instance, module: path, logical: path, path, bytes: bytesOf(files[path]), ...declared.get(path) })),
+        roots: [[instance, paths[0]]], library, maps: [], limits: { ...limits, diagnostics: Number(diagnostics) },
         exports, worker, providers: (rows(providers).bindings ?? []).map(providerOf),
     };
 }

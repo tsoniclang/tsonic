@@ -12,6 +12,7 @@ import { type borrow, is, move, type mut, type owned, type uint32 } from "../pla
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";
 import { Course } from "./course.js";
+import { bodyOf } from "./demands.js";
 import type { Effects } from "./effects.js";
 import type { Evidence } from "./evidence.js";
 import { Forward } from "./forward.js";
@@ -21,13 +22,13 @@ import { Loans } from "./loans.js";
 import { Ownership } from "./ownership.js";
 import { type NewPlace, publish } from "./publish.js";
 import { lends } from "./quiet.js";
+import { crossed } from "./retention.js";
 import type { State } from "./state.js";
 import type { Subject } from "./subjects.js";
 import { Suppliers } from "./suppliers.js";
 import type { Support } from "./supports.js";
 import { type Mark, Survivors, Suspension, waits } from "./suspension.js";
 import { Reading, relate } from "./threads.js";
-import { Transport } from "./transport.js";
 
 function sameSpan(left: Span | null, right: Span | null): boolean {
     if (left === null || right === null) return left === null && right === null;
@@ -73,7 +74,7 @@ function clean(journal: Journal, reports: mut<Reports>): boolean {
         if (!is<Misuse>(entry)) continue;
         result = false;
         if (!told.add(entry)) continue;
-        if (!reports.report(Finding.plain(entry.code, entry.site, entry.related))) return false;
+        if (!reports.report(Finding.hinted(entry.code, entry.site, entry.related, entry.advice))) return false;
     }
     return result;
 }
@@ -87,13 +88,12 @@ function checkLoans(course: Course, owners: Ownership, suppliers: Suppliers, han
 }
 
 // What lives across each suspension. Null if there is a finding or if the work is refused.
-function checkSuspensions(course: Course, owners: Ownership, transport: mut<Transport>, reports: mut<Reports>): Survivors | null {
+function checkSuspensions(course: Course, owners: Ownership, reports: mut<Reports>): Survivors | null {
     if (!waits(course.body)) return new Survivors(course.body);
-    let rule = new Suspension(course, owners.records, owners.fallible, transport);
+    let rule = new Suspension(course, owners.records, owners.fallible);
     let walk = new Forward<Slot, Mark>(course.body);
     rule.begin(walk.facts);
     if (!walk.run(course, rule, reports)) return null;
-    rule.finish();
     if (!clean(rule.journal, reports)) return null;
     const none = new Survivors(course.body);
     const survivors = move(rule.survivors);
@@ -110,9 +110,9 @@ function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, rep
     if (!walk.run(course, rule, reports)) return null;
     const owned = clean(rule.records.journal, reports);
     if (!checkLoans(course, rule, suppliers, handover, reports) || !owned) return null;
-    let transport = new Transport(course, rule.records, suppliers, handover.threads);
-    const survivors = checkSuspensions(course, rule, transport, reports);
+    const survivors = checkSuspensions(course, rule, reports);
     if (survivors === null) return null;
+    crossed(handover, rule.records, survivors);
     relate(handover.threads, handover.owner, rule.records, walk.outcomes, new Reading(course, suppliers));
     return publish(rule.records, walk.outcomes, survivors, facts);
 }
@@ -133,7 +133,9 @@ function addPlaces(body: mut<Body>, places: List<NewPlace>): void {
 // the demands that the handovers have recorded.
 export function verify(body: owned<Body>, effects: Effects, evidence: Evidence, handover: mut<Handover>, reports: mut<Reports>): Verified | null {
     let facts = new Facts();
-    const places = analyse(new Course(body, effects, evidence), handover, facts, reports);
+    const owner = bodyOf(handover.owner);
+    facts.fails = effects.fails(owner);
+    const places = analyse(new Course(body, effects, evidence, false), handover, facts, reports);
     if (places === null) return null;
     addPlaces(body, places);
     return new Verified(move(body), move(facts));

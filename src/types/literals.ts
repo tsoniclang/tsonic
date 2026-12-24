@@ -1,5 +1,4 @@
 import { base, digit } from "../base/digits.js";
-import type { Span } from "../source/span.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
 import type { SourceText } from "../platform/text.js";
 import { addWide, appendDigit, compareWide, lowWord, multiplyWide, shiftLeftWide, subtractWide,
@@ -28,12 +27,12 @@ function readDigit(scalar: uint32): uint32 {
     return value;
 }
 
-function integer(value: mut<Literal>, source: SourceText, span: Span): boolean {
-    let start = span.start();
-    const radix: uint32 = source.hasScalar(start, 0x30) && start + 1 < span.end() ? base(source.scalarAt(start + 1)) : 10;
+function integer(value: mut<Literal>, source: SourceText, begin: uint32, end: uint32): boolean {
+    let start = begin;
+    const radix: uint32 = source.hasScalar(start, 0x30) && start + 1 < end ? base(source.scalarAt(start + 1)) : 10;
     if (radix !== 10) start += 2;
     const maximum = shiftLeftWide(wideWord(1), 1024);
-    for (let offset = start; offset < span.end(); offset += 1) {
+    for (let offset = start; offset < end; offset += 1) {
         const scalar = source.scalarAt(offset);
         if (scalar === null) throw new Error("Missing integer digit");
         if (scalar === 0x5f) continue;
@@ -43,7 +42,7 @@ function integer(value: mut<Literal>, source: SourceText, span: Span): boolean {
     return true;
 }
 
-function powerOfTen(power: uint32): Wide {
+export function powerOfTen(power: uint32): Wide {
     if (power === 0) return wideWord(1);
     let exponent = power;
     let factor = wideWord(10);
@@ -56,14 +55,14 @@ function powerOfTen(power: uint32): Wide {
     return multiplyWide(result, factor);
 }
 
-export function readLiteral(value: mut<Literal>, source: SourceText, span: Span): boolean {
-    if (!value.floating) return integer(value, source, span);
+export function readLiteral(value: mut<Literal>, source: SourceText, begin: uint32, end: uint32): boolean {
+    if (!value.floating) return integer(value, source, begin, end);
     let precision: uint32 = 0;
     let discarded: uint32 = 0;
     let fraction: uint32 = 0;
     let point = false;
-    let position = span.start();
-    while (position < span.end()) {
+    let position = begin;
+    while (position < end) {
         const scalar = source.scalarAt(position);
         if (scalar === null) throw new Error("Missing decimal digit");
         position += 1;
@@ -87,13 +86,13 @@ export function readLiteral(value: mut<Literal>, source: SourceText, span: Span)
     if (precision === 0) return true;
     let up = wideWord(discarded);
     let down = wideWord(fraction);
-    if (position < span.end()) {
+    if (position < end) {
         const sign = source.scalarAt(position);
         if (sign === null) throw new Error("Missing exponent");
         if (sign === 0x2b || sign === 0x2d) position += 1;
         let exponent = wideWord(0);
         const saturation = shiftLeftWide(wideWord(1), 33);
-        while (position < span.end() && compareWide(exponent, saturation) < 0) {
+        while (position < end && compareWide(exponent, saturation) < 0) {
             const scalar = source.scalarAt(position);
             if (scalar === null) throw new Error("Missing exponent digit");
             if (scalar !== 0x5f) appendDigit(exponent, 10, readDigit(scalar));

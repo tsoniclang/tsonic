@@ -20,6 +20,7 @@ The size is the size in memory where the platform lets the compiler choose. The 
 | Written | Meaning | Chapter |
 | --- | --- | --- |
 | `A \| B` | One of several types | [Unions](unions.md) |
+| `{ a: A, b: B }` | An object with exactly these fields | [Objects without a class](records.md) |
 | `(n: A) => B` | A function | [Functions](functions.md) |
 | `Box<A>` | A generic class with its argument | [Generics](generics.md) |
 | `A & B` | Both interfaces, only in a bound | [Interfaces](interfaces.md) |
@@ -53,10 +54,10 @@ After `extends` in a list of type parameters:
 
 A class can claim `Copyable` and `ImplicitlyCopyable` with `implements`. The compiler decides about the others.
 
-## In the standard modules
+## Types of the language
 
-`FixedArray`, `Fin`, `Shared`, `Weak`, `Atomic`, `Mutex`, `Error`, `Task` and `Sequence`. See [Standard modules](library.md).
+`T[N]`, `T[]`, `Index`, `Shared`, `Weak`, `Atomic`, `Mutex`, `RegExp`, `Error`, `Task` and `Sequence`. See [Names of the language](library.md).
 
-## Classes, not structures
+## Classes and records
 
-Two types are the same if they are the same declaration with the same arguments. Two classes with equal fields are different. A type alias is only another name for its type.
+Two classes are the same if they are the same declaration with the same arguments. Two classes with equal fields are different. The type of an [object without a class](records.md) is its fields, so two of these are the same if their fields are. A type alias is only another name for its type.

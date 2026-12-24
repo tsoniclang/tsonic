@@ -13,10 +13,8 @@ export function example(): uint32 {
 The function is an ordinary one. It can have loops, variables and calls, and it can also be used when the program runs.
 
 ```ts run example(5) = 32
-import { FixedArray } from "tsonic/collections";
-
-function powers(): FixedArray<uint32, 8> {
-    let table = new FixedArray<uint32, 8>();
+function powers(): uint32[8] {
+    let table = new uint32[8]();
     let value: uint32 = 1;
     for (let i: uint32 = 0; i < 8; i += 1) {
         table[i] = value;
@@ -25,7 +23,7 @@ function powers(): FixedArray<uint32, 8> {
     return move(table);
 }
 
-const table: FixedArray<uint32, 8> = powers();
+const table: uint32[8] = powers();
 
 export function example(i: uint32): uint32 {
     return table[i];
@@ -41,8 +39,6 @@ The value of a module constant is always worked out by the compiler, so `comptim
 - Checks. A `throw` that is reached is an error of the compiler.
 
 ```ts fails CONST04
-import { Error } from "tsonic/resources";
-
 function channels(count: uint32): uint32 {
     if (count > 8) throw new Error("at most 8 channels");
     return count;
@@ -77,13 +73,13 @@ export function example(n: int32): int32 {
 
 ```errors
 return comptime(read(n));    // n is known only when the program runs
-       ^ CONST03 This operation or result is unavailable during compile-time evaluation.
+       ^ CONST03 This cannot be worked out while the program is compiled, or the result cannot be a constant. It uses a value that is known only when the program runs.
 ```
 
 - It cannot use parameters of the function around it, or variables that can change.
 - It cannot call external functions: no files, no clock, no network.
 - It cannot use `await` or `yield`.
-- The result must be plain data: numbers, booleans, strings, `null`, fixed arrays, and classes made of these. A closure, a borrow, a `@reference` object or a value with `@drop` cannot be a result.
+- The result must be plain data: numbers, booleans, strings, `null`, arrays, lists, and classes made of these. A closure, a borrow, a `@reference` object or a value with `@drop` cannot be a result.
 
 The work is limited. A loop without an end is reported as an error instead of stopping the compiler.
 
@@ -92,9 +88,7 @@ The work is limited. A loop without an end is reported as an error instead of st
 The compiler also follows simple constants by itself, without `comptime`: literals, constants made from them, and arithmetic on these. That is why a wrong constant index is found at once.
 
 ```ts fails INDEX01
-import { FixedArray } from "tsonic/collections";
-
-export function example(row: FixedArray<int32, 4>): int32 {
+export function example(row: int32[4]): int32 {
     const last: uint32 = 2 + 2;
     return row[last];
 }

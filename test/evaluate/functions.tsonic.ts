@@ -5,12 +5,14 @@ import type { InstanceKey } from "../../src/core/key.js";
 import { type Continuation, type LivePlace, ScopeExit } from "../../src/core/release.js";
 import { Facts, OperationFacts, Verified } from "../../src/core/verified.js";
 import { Delivery } from "../../src/core/delivery.js";
-import { type BodyForm, Closure, Instance, ordinaryForm, sequenceForm, taskForm } from "../../src/core/function.js";
+import { Application, asyncSequenceForm, type BodyForm, Closure, Instance, ordinaryForm, sequenceForm, taskForm } from "../../src/core/function.js";
 import { ProgramRows } from "../../src/program/program.js";
+import { Run } from "../../src/core/run.js";
 import { CallSignature, Input } from "../../src/core/signature.js";
 import { checked } from "./checked.tsonic.js";
 import { move, type mut, type owned, type uint32 } from "../../src/platform/core.js";
 import { type Builder, definition, origin, passing, slotAt, typeAt } from "./builder.tsonic.js";
+import type { TypeRow } from "../../src/types/type-rows.js";
 import type { Draft } from "./bodies.tsonic.js";
 import { listAt } from "./releases.tsonic.js";
 
@@ -22,7 +24,7 @@ function signature(builder: mut<Builder>, draft: Draft, type: uint32, mode: uint
         inputs.append(builder.rows.inputs.add(new Input(slot.type, slot.content)));
     }
     const run = builder.rows.pool.run(inputs);
-    return new CallSignature(run, typeAt(type), passing(mode), builder.types.ownedBinding());
+    return new CallSignature(run, false, typeAt(type), passing(mode), builder.types.ownedBinding());
 }
 
 // The facts of the operations that have none yet: nothing waits, nothing is released, and the operation completes.
@@ -32,17 +34,22 @@ export function plainFacts(facts: mut<Facts>, count: uint32): void {
     while (facts.operations.count() < count) facts.operations.append(new OperationFacts(true, true, null, live, continuations));
 }
 
+// The rows that the test has written, as a body. They are no longer in the draft.
+export function written(code: owned<BodyRows>, draft: Draft, result: uint32): Body {
+    const root = code.block(draft.operations);
+    const inputs = code.pool.run(draft.inputSlots);
+    const captures = code.pool.run(draft.captureSlots);
+    const slot = result === 0 ? null : code.slots.at(slotAt(result - 1));
+    const given = slot === null ? null : new Result(slot.type, slot.content);
+    return new Body(move(code), inputs, captures, given, root);
+}
+
 function finish(draft: owned<Draft>, result: uint32, rows: ProgramRows): Verified {
-    const root = draft.code.block(draft.operations);
-    const inputs = draft.code.pool.run(draft.inputSlots);
-    const captures = draft.code.pool.run(draft.captureSlots);
     const empty = new BodyRows();
     const code = move(draft.code);
     draft.code = move(empty);
-    const slot = result === 0 ? null : code.slots.at(slotAt(result - 1));
-    const given = slot === null ? null : new Result(slot.type, slot.content);
-    const body = new Body(move(code), inputs, captures, given, root);
-    if (!draft.byHand) return checked(move(body), rows);
+    const body = written(move(code), draft, result);
+    if (!draft.byHand) return checked(move(body), rows, null);
     const none = new Facts();
     let facts = move(draft.facts);
     draft.facts = move(none);
@@ -59,7 +66,8 @@ function finish(draft: owned<Draft>, result: uint32, rows: ProgramRows): Verifie
 
 function bodyForm(number: uint32): BodyForm {
     if (number === 0) return ordinaryForm;
-    return number === 1 ? taskForm : sequenceForm;
+    if (number === 1) return taskForm;
+    return number === 2 ? sequenceForm : asyncSequenceForm;
 }
 
 export function instance(builder: mut<Builder>, draft: owned<Draft>, name: string, result: uint32, type: uint32, mode: uint32): uint32 {
@@ -68,7 +76,7 @@ export function instance(builder: mut<Builder>, draft: owned<Draft>, name: strin
     const position = builder.rows.instances.count();
     const named = definition(builder, name);
     const code = finish(move(draft), result, builder.rows);
-    builder.rows.instances.append(new Instance(named, form, header, move(code)));
+    builder.rows.instances.append(new Instance(named, new Application(null, new Run<TypeRow>(0, 0)), form, header, move(code)));
     return position;
 }
 

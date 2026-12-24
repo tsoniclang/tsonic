@@ -68,6 +68,32 @@ When a closure owns a view whose hook may read its backing, releasing
 the environment also needs that backing. Preserve this requirement through
 later moves of the closure and replacement of the owning slot.
 
+### Values with many elements
+
+This section is the only definition of the order in which arrays, lists and
+maps release what they own.
+
+| What happens | What is released, and in which order |
+| --- | --- |
+| an array, a list or a map ends, or is replaced as a whole | every element, from the last to the first |
+| `list.clear()`, `map.clear()` | the same |
+| `list.resize(count, value)` with a smaller count | the elements from the last one down to position `count`. The others are not touched. |
+| `list[i] = value`, `map.set(key, value)` for a key that is there | the old element or value, before the new one is installed. The place in the order stays. |
+| `list.pop()`, `list.remove(i)`, `map.remove(key)` | nothing. The caller owns the value that comes out. The later elements of a list move down by one place and keep their order. |
+| `list.add(value)`, `list.reserve(count)`, growing with `resize` | nothing. Existing elements can get another address. That is not an end of their life and runs no hook. |
+
+The order of a map is the order of insertion. A key that is removed and
+inserted again comes last. For an entry the value is released before the key.
+
+An element is no longer part of the list at the moment when its release
+begins. If a release fails, because the element owns a task or a sequence,
+the remaining elements of the same operation are still released, in the
+same order, and then the error goes on as after any other release.
+
+Getting no more memory for a list, a text or a map ends the program, as
+for every other object. It is not an error of the language. So `add`,
+`reserve` and `resize` have no error exit, and no list is left half grown.
+
 ## Failure and control flow
 
 Use ordinary `throw` with an owned library `Error`, `try`, optional `catch`
@@ -75,6 +101,25 @@ and optional `finally` (at least one). The catch binding owns the error.
 Language faults such as bounds failure and lock reentry enter the same
 error path with a defined category and originating operation. No arbitrary
 foreign object or string throw. A provider must define its error translation.
+
+`error.message` is the text of an error, a `string` of its own. Reading it
+lends nothing and runs no code of a library. Nobody can change it, and an
+error has no other field. `new Error(text)` has the text that it was given.
+A language fault has a fixed text, the same on every target:
+
+| Fault | Text |
+| --- | --- |
+| an index is outside | `The index is out of range` |
+| `m[k]` finds no entry | `The key is not in the map` |
+| division by zero, or its remainder | `Division by zero` |
+| a conversion that does not fit | `The value does not fit the type` |
+| a shift by the width of the type or more | `The shift count is out of range` |
+| `checked` arithmetic that does not fit | `The result does not fit the type` |
+| a lock that its owner takes again | `The lock is already held` |
+
+The text stays the same through `catch`, a new `throw`, `finally` and an
+evaluation in the compiler. An `Error` itself cannot be a constant.
+
 Process termination, host resource exhaustion and corrupted foreign state
 are not ordinary language exits. No guarantee of recovery from those events.
 
@@ -288,6 +333,7 @@ and operations. Unknown native guarantees do not qualify.
 | `Shared<T>` or `Weak<T>` crossing threads | Both properties for T, thread-safe ownership operations | Same: another thread can become the last owner |
 | `Mutex<T>` | T transferable and the primitive supports transfer | T transferable, exclusion and owner checks hold; T need not independently allow concurrent reads |
 | Scoped guard | No | No |
+| `Task<T>`, `Sequence<T>`, `AsyncSequence<T>` | No: they stay on the thread that started them | No |
 | Borrow/view | No detached escape. For a scoped transfer of read access require shareable referent, for exclusive access transferable referent, and a join within the loan. | Shared use requires a valid, shareable referent and a live grant. No duplicate exclusive access. |
 
 A primitive whose placement cannot move (for example an initialized native
@@ -295,15 +341,27 @@ lock) cannot be relocated just because T is transferable. Keep stable native
 storage or reject that representation. No implicit spawn syntax, scheduler,
 thread service or device memory model follows from these capabilities.
 
-`async function` returns library `Task<T>`. A `function*` produces
-`Sequence<T>`. Only ordinary owned results/items; no yielded loans.
+A function, method or arrow with `async` returns library `Task<T>`. A function or
+method with `*` produces `Sequence<T>`, and one with both `AsyncSequence<T>`. An arrow
+cannot be a generator, and a constructor, a `@drop` and a `@finish` method cannot be
+asynchronous. Only ordinary owned results/items; no yielded loans.
+
+What an arrow has captured belongs to the arrow and not to the task. A capture and a
+borrowed receiver or input can be used up to the first suspension (`SUSPEND03`). Each call
+of the arrow leaves its captures whole, so several of its tasks can run at the same time.
+
+An `AsyncSequence` is asked for one item at a time and prepares none early. While it
+waits it holds a task, and after a `yield` it holds an item until somebody takes it.
+Closing ends the waiting, or releases the item, and then runs the cleanup of the body. A result
+that arrives later is ignored. Nobody could finish an item that is left behind, so an item
+that has to be finished is refused (`FINISH02`).
 Await a task for its completion result or error; yield transfers an item
 and resumes at the following continuation. Starting an async body executes
 to its first suspension or terminal exit; a generator body begins at first
 advance. Check deferred bodies even if not advanced. Distinguish entry
 preparation failure from failure delivered through a task or a later advance.
 A deferred invocation cannot borrow a caller stack frame up to first entry:
-generator inputs must be owned and independently storable. A task may use
+the inputs and the receiver of a generator must be owned and independently storable. A task may use
 synchronous borrowed inputs only in its nonsuspending prefix.
 
 ```ts
@@ -340,9 +398,11 @@ At every possible suspension, including an await that may complete immediately:
    identity comparison needs the observed object to remain live.
    A return value or error pending through a suspending finally must
    also survive the suspension, even after its original owner moved.
-2. Owned state crossing a possible thread transfer must be transferable.
-   Completion and cancellation may also run on that thread. Never silently
-   copy a borrowed input to save it in a frame.
+2. A task, a sequence and an async sequence stay on the thread that started
+   them, so owned state that crosses need not be transferable. Completion and
+   closing run on that thread. An owned input whose hidden loans are needed
+   later is kept, and the caller must not pass a loan of its own in it. Never
+   silently copy a borrowed input to save it in a frame.
 3. Early termination/close unwinds the live owned state through the actual
    finally and release paths once. No forgotten explicit obligation, including
    before first advance. Closing is terminal, not a catchable resumption;

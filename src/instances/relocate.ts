@@ -1,16 +1,15 @@
 import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
 import { BuiltInTarget, EvaluationTarget, RequirementTarget, type Target, ValueTarget } from "../core/call.js";
-import { AbsentConstant, CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant, TextConstant } from "../core/constant.js";
+import { AbsentConstant, CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant, TextConstant, PatternConstant } from "../core/constant.js";
 import { type BodyId, type ClosureId, ClosureKey, type DeliveryId, DeliveryKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey, type ModuleConstantId, ModuleConstantKey } from "../core/key.js";
 import type { Operand, Taken } from "../core/place.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import type { Types } from "../types/formation.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import { Witnesses } from "./witnesses.js";
-import type { Range } from "./template.js";
 
-// A body uses contiguous constants. Only their offset changes. Calls and types may coalesce.
+// From the ids of a template to those of an instance. Calls and types may coalesce.
 export class Relocation {
     types: PairIndex;
     targets: PairIndex;
@@ -20,15 +19,12 @@ export class Relocation {
     matches: PairIndex;
     private answers: PairIndex;
     private safe: PairIndex;
-    private readonly source: Range;
-    private readonly first: uint32;
-    private readonly closures: uint32;
+    constants: PairIndex;
+    closures: PairIndex;
 
-    // The instance gets constants from `first` and closures from `closures`.
-    constructor(source: Range, first: uint32, closures: uint32) {
-        this.source = source;
-        this.first = first;
-        this.closures = closures;
+    constructor() {
+        this.constants = new PairIndex();
+        this.closures = new PairIndex();
         this.types = new PairIndex();
         this.targets = new PairIndex();
         this.witnesses = new Witnesses();
@@ -89,11 +85,9 @@ export class Relocation {
     }
 
     private constant(id: ConstantId): ConstantId {
-        const source = this.source.constants;
-        if (id.position < source.first || id.position - source.first >= source.count) {
-            throw new Error("Constant outside template");
-        }
-        return new Id<Constant>(this.first + (id.position - source.first));
+        const result = this.constants.lookup(id.position, 0);
+        if (result === null) throw new Error("Constant outside of the instance");
+        return new Id<Constant>(result);
     }
 
     private known(id: BodyId | ExternalId): BodyId | ExternalId {
@@ -101,8 +95,11 @@ export class Relocation {
         return this.declared(id);
     }
 
-    // The closures of a group stay together.
-    closure(id: ClosureId): ClosureId { return new Id<ClosureKey>(this.closures + (id.position - this.source.closures)); }
+    closure(id: ClosureId): ClosureId {
+        const result = this.closures.lookup(id.position, 0);
+        if (result === null) throw new Error("Arrow outside of the instance");
+        return new Id<ClosureKey>(result);
+    }
 
     taken(value: Taken): Taken { return is<Id<Constant>>(value) ? this.constant(value) : value; }
     operand(value: Operand): Operand { return is<Id<Constant>>(value) ? this.constant(value) : value; }
@@ -128,6 +125,7 @@ export class Relocation {
             return new ScalarConstant(type, types.staticValue(term));
         }
         if (is<TextConstant>(row)) return row;
+        if (is<PatternConstant>(row)) return new PatternConstant(this.type(row.type), row.value);
         if (is<ScalarConstant>(row)) return new ScalarConstant(this.type(row.type), row.value);
         if (is<AbsentConstant>(row)) return new AbsentConstant(this.type(row.type));
         if (is<CallableConstant>(row)) {

@@ -2,8 +2,9 @@ import { Error, is, type ImplicitlyCopyable, type uint32 } from "../platform/cor
 import type { ConversionRule as ConversionName, TypeKind } from "../platform/vocabulary.js";
 import type { CoreDeclaration } from "../names/core.js";
 import { domainInt8, domainInt16, domainInt32, domainInt64, domainUInt8, domainUInt16, domainUInt32,
-    domainUInt64, domainFloat32, domainFloat64, libraryFixedArray, libraryFin, libraryShared, libraryWeak,
-    libraryAtomic, libraryMutex, libraryGuard, libraryTask, librarySequence, libraryError, NumericDomain,
+    domainUInt64, domainFloat32, domainFloat64, libraryArray, libraryIndex, libraryList, librarySlice, libraryShared, libraryWeak,
+    libraryAtomic, libraryMutex, libraryGuard, libraryTask, librarySequence, libraryAsyncSequence,
+    libraryError, libraryPosition, libraryRegExp, libraryMatch, libraryUnknown, libraryMap, librarySet, NumericDomain,
     Library } from "../names/standard.js";
 
 class Builtin implements ImplicitlyCopyable {
@@ -48,8 +49,10 @@ export const kindString = new Kind(new Builtin("String"));
 export const kindNever = new Kind(new Builtin("Never"));
 export const kindAbsence = new Kind(new Builtin("Absence"));
 export const kindVoid = new Kind(new Builtin("Void"));
-export const kindFixedArray = new Kind(libraryFixedArray);
-export const kindFin = new Kind(libraryFin);
+export const kindArray = new Kind(libraryArray);
+export const kindList = new Kind(libraryList);
+export const kindSlice = new Kind(librarySlice);
+export const kindIndex = new Kind(libraryIndex);
 export const kindShared = new Kind(libraryShared);
 export const kindWeak = new Kind(libraryWeak);
 export const kindAtomic = new Kind(libraryAtomic);
@@ -57,13 +60,23 @@ export const kindMutex = new Kind(libraryMutex);
 export const kindGuard = new Kind(libraryGuard);
 export const kindTask = new Kind(libraryTask);
 export const kindSequence = new Kind(librarySequence);
+export const kindAsyncSequence = new Kind(libraryAsyncSequence);
 export const kindError = new Kind(libraryError);
+export const kindPosition = new Kind(libraryPosition);
+export const kindRegExp = new Kind(libraryRegExp);
+export const kindMatch = new Kind(libraryMatch);
+export const kindUnknown = new Kind(libraryUnknown);
+export const kindMap = new Kind(libraryMap);
+export const kindSet = new Kind(librarySet);
+// One entry of a map or a set, or none. Only the compiler has values of this type.
+export const kindEntry = new Kind(new Builtin("Entry"));
 export const kindSelf = new Kind(new Builtin("Self"));
 export const kindTypeConstructor = new Kind(new Builtin("TypeConstructor"));
 export const kindStaticValue = new Kind(new Builtin("StaticValue"));
 export const kindCallable = new Kind(new Builtin("Callable"));
 export const kindVariable = new Kind(new Builtin("Variable"));
 export const kindUnion = new Kind(new Builtin("Union"));
+export const kindRecord = new Kind(new Builtin("Record"));
 export const kindNominal = new Kind(new Builtin("Nominal"));
 export const kindInterface = new Kind(new Builtin("Interface"));
 export const kindApplication = new Kind(new Builtin("Application"));
@@ -72,6 +85,25 @@ export const kindWildcard = new Kind(new Builtin("Wildcard"));
 export function numeric(kind: Kind): NumericDomain | null {
     const value = kind.subject;
     return is<NumericDomain>(value) ? value : null;
+}
+
+// The number of elements is known only when the program runs.
+export function lengthVaries(kind: Kind): boolean { return kind.same(kindList) || kind.same(kindSlice); }
+export function hasElements(kind: Kind): boolean { return kind.same(kindArray) || lengthVaries(kind); }
+export function hasEntries(kind: Kind): boolean { return kind.same(kindMap) || kind.same(kindSet); }
+// It owns any number of values.
+export function grows(kind: Kind): boolean { return kind.same(kindList) || hasEntries(kind); }
+
+// Its values are given one after another.
+export function steps(kind: Kind): boolean { return kind.same(kindSequence) || kind.same(kindAsyncSequence); }
+// It has a body that can still run, and hands out what that gives.
+export function produces(kind: Kind): boolean { return kind.same(kindTask) || steps(kind); }
+
+// Which type argument is the type of what is inside: an element, the value of an entry, or the key in a set.
+export function insideAt(kind: Kind): uint32 | null {
+    if (kind.same(kindMap)) return 1;
+    if (hasElements(kind) || kind.same(kindSet)) return 0;
+    return null;
 }
 
 export function scalarDomain(declaration: CoreDeclaration): NumericDomain {

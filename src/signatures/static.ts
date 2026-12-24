@@ -1,6 +1,6 @@
 import { is, type mut } from "../platform/core.js";
 import { NegativeArgument } from "../syntax/type-syntax.js";
-import { type StaticAtom, staticTrueArgument, staticFalseArgument, staticMagnitude } from "../syntax/leaves.js";
+import { openExtent, type StaticAtom, staticTrueArgument, staticFalseArgument, staticMagnitude } from "../syntax/leaves.js";
 import { chargeLiteral } from "../diagnostics/dimensions.js";
 import { domainFloat32, domainFloat64 } from "../names/standard.js";
 import { kindBoolean, numeric } from "../types/domains.js";
@@ -15,7 +15,7 @@ import { Scalar, truth } from "../types/value.js";
 
 export function isStaticLiteral(syntax: Syntax, site: NodeId): boolean {
     const value = syntax.production(site);
-    return is<NegativeArgument>(value) || (is<StaticAtom>(value) && !value.same(staticMagnitude));
+    return is<NegativeArgument>(value) || (is<StaticAtom>(value) && !value.same(staticMagnitude) && !value.same(openExtent));
 }
 
 export function staticLiteral(syntax: Syntax, types: mut<Types>, node: NodeId, domain: TypeId,
@@ -31,7 +31,7 @@ export function staticLiteral(syntax: Syntax, types: mut<Types>, node: NodeId, d
     const span = syntax.span(text);
     if (!reports.admitWork(chargeLiteral, span.end() - span.start(), span)) return null;
     let literal = new Literal(false);
-    if (!readLiteral(literal, syntax.fileOf(text).parsed.unit().text(), span)) return null;
+    if (!readLiteral(literal, syntax.fileOf(text).parsed.unit().text(), span.start(), span.end())) return null;
     const bits = encodeLiteral(literal, negative, kind);
     return bits === null ? null : types.constant(Scalar.number(kind, bits));
 }

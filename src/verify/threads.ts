@@ -1,3 +1,4 @@
+import { inputOf } from "./course.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
@@ -147,10 +148,6 @@ export class Threads {
 
     private body(runner: RunnerId): BodyId { return bodyOf(new Owner(this.known.leftAt(runner.position))); }
 
-    needCount(): uint32 { return rowCount(this.needs); }
-    needSite(position: uint32): Span { return rowAt(this.needs, position).site; }
-    needBody(position: uint32): BodyId { return this.body(rowAt(this.needs, position).runner); }
-
     // From the bodies with a reason of their own to their callers, so each gets the reason with the fewest calls between.
     private spread(this: mut<Threads>): void {
         const uses = new Callers<Runner>(rowCount(this.reasons), this.callees);
@@ -204,38 +201,76 @@ class Reader {
         this.released = new PairIndex();
     }
 
-    private runs(this: mut<Reader>, target: BodyId | ExternalId, site: Span): void {
-        if (!is<Id<ExternalKey>>(target)) this.threads.call(this.owner, target);
-        else if (!this.course.evidence.independent(target)) this.threads.tie(this.owner, site);
+    // Whether it is an external operation.
+    private runs(this: mut<Reader>, target: BodyId | ExternalId, site: Span): boolean {
+        if (!is<Id<ExternalKey>>(target)) {
+            this.threads.call(this.owner, target);
+            return false;
+        }
+        if (!this.course.evidence.independent(target)) this.threads.tie(this.owner, site);
+        return true;
     }
 
-    // A value that is called.
-    private value(this: mut<Reader>, callee: Taken, site: Span): void {
+    // A value that is called. Whether it is known to be an external operation.
+    private value(this: mut<Reader>, callee: Taken, site: Span): boolean {
         const source = is<Id<Slot>>(callee) ? this.suppliers.of(callee) : callee;
         if (is<ClosureBuild>(source)) {
             this.threads.call(this.owner, source.body);
-            return;
+            return false;
         }
         const body = source === null ? null : this.course.evidence.supplied(source);
-        if (body === null) this.threads.tie(this.owner, site);
-        else this.runs(body, site);
+        if (body !== null) return this.runs(body, site);
+        this.threads.tie(this.owner, site);
+        return false;
     }
 
-    call(this: mut<Reader>, row: Call, site: Span): void {
+    // The functions that an external operation gets. It calls them on this thread, and releases those that it owns.
+    private deliver(this: mut<Reader>, records: Records, row: Call, site: Span): void {
+        for (let position: uint32 = 0; position < row.inputs.count; position += 1) {
+            const input = inputOf(this.course.body, row, position);
+            if (!is<Id<Slot>>(input)) {
+                const body = this.course.evidence.supplied(input);
+                if (body !== null) this.runs(body, site);
+                continue;
+            }
+            if (!this.course.evidence.conceals(this.course.body.rows.slots.at(input).type)) continue;
+            this.value(input, site);
+            this.slot(records, input);
+        }
+    }
+
+    call(this: mut<Reader>, records: Records, row: Call, site: Span): void {
         const target = row.target;
-        if (is<BuiltInTarget | EvaluationTarget>(target)) return;
-        if (is<Id<InstanceKey> | Id<ExternalKey>>(target)) this.runs(target, site);
+        if (is<EvaluationTarget>(target)) return;
+        if (is<BuiltInTarget>(target)) {
+            const element = target.operation.effect.elements.releases ? this.course.evidence.element(target.type) : null;
+            if (element !== null) {
+                if (this.course.evidence.conceals(element)) this.threads.tie(this.owner, site);
+                this.clean(element);
+            }
+            if (!target.operation.effect.calls) return;
+            const called = inputOf(this.course.body, row, row.inputs.count - 1);
+            this.value(called, site);
+            return;
+        }
+        let external = false;
+        if (is<Id<InstanceKey> | Id<ExternalKey>>(target)) external = this.runs(target, site);
         else if (is<ValueTarget>(target)) {
-            if (target.known === null) this.value(target.callee, site);
-            else this.runs(target.known, site);
+            external = target.known === null ? this.value(target.callee, site) : this.runs(target.known, site);
         } else this.threads.tie(this.owner, site);
+        if (external) this.deliver(records, row, site);
+    }
+
+    // The hooks that the release of a value runs.
+    private clean(this: mut<Reader>, type: TypeId): void {
+        const hooks = this.course.evidence.hooks(type);
+        for (let position: uint32 = 0; position < hooks.count(); position += 1) this.threads.call(this.owner, hooks.at(position));
     }
 
     // The release of something in the slot: all of it, a part, or a value that is replaced.
     type(this: mut<Reader>, records: Records, type: TypeId, root: SlotId): void {
         if (this.course.evidence.conceals(type)) this.threads.tie(this.owner, declaration(records, root));
-        const hooks = this.course.evidence.hooks(type);
-        for (let position: uint32 = 0; position < hooks.count(); position += 1) this.threads.call(this.owner, hooks.at(position));
+        this.clean(type);
     }
 
     // A function that is known releases what it owns.
@@ -269,7 +304,7 @@ export function relate(threads: mut<Threads>, owner: Owner, records: Records, ou
     for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
         const id = new Id<OperationRow>(position);
         const operation = rows.operations.at(id).operation;
-        if (is<Call>(operation) && rowAt(outcomes, position).reached()) reader.call(operation, records.span(id));
+        if (is<Call>(operation) && rowAt(outcomes, position).reached) reader.call(records, operation, records.span(id));
     }
     for (let position: uint32 = 0; position < records.lists.steps(); position += 1) {
         const step: ListStep = records.lists.step(new Id<ListStep>(position));

@@ -1,0 +1,200 @@
+// Makes a project from the roots and from everything that they import, in rounds of questions and answers.
+import { addForm, addModule, addRoot, answerMissing, answerUnknown, createProject, limitAnalysis, limitEvaluation, limitSource, mapModule,
+    nameModule, restrictModule, spelledMembers, useAmbient, wantedModules } from "@index";
+import { List, rowAt, rowCount } from "@platform/list";
+import type { SourceProject } from "@project/project";
+import type { WantedRow } from "@public/wanted";
+import { join } from "node:path";
+import { Findings } from "../output/finding";
+import { Located, Package, locate, withoutEnding } from "../package/files";
+import { Libraries, Meaning } from "../package/libraries";
+import { Sources, isFile, mostBytes, shown } from "../package/sources";
+import { Settings, settingsName } from "../settings/package";
+import { Span } from "../settings/value";
+import type { Target } from "../target";
+import { Answer, Reply } from "./answer";
+import { Question, Use } from "./question";
+import { Ruled, RulesFile, stateRules } from "./rules";
+
+const mostModules: uint32 = 4096;
+
+export class Collecting {
+    project: SourceProject;
+    libraries: Libraries;
+    findings: Findings;
+    rulesFiles: RulesFile[];
+    private sources: Sources;
+    // The modules that the project has, and the packages with their ambient modules.
+    private added: Set<string>;
+    private opened: Set<uint32>;
+
+    constructor(application: boolean, libraries: owned<Libraries>, findings: uint32) {
+        this.project = createProject(application);
+        this.libraries = move(libraries);
+        this.findings = new Findings();
+        this.rulesFiles = [];
+        this.sources = new Sources();
+        this.added = new Set<string>();
+        this.opened = new Set<uint32>();
+        limitSource(this.project, mostModules, mostBytes, 4_000_000, findings);
+        limitAnalysis(this.project, 512, 500_000_000, 100_000);
+        limitEvaluation(this.project, 10_000_000, 256, 33_554_432);
+    }
+
+    // Adds a module of the package of the command as a root. The result is false if there is no such file.
+    root<T extends Target>(this: mut<Collecting>, module: string, target: T): boolean {
+        if (!this.found(0, module, target)) return false;
+        addRoot(this.project, this.libraries.packages[0].instance, module);
+        return true;
+    }
+
+    // A mistake in the settings of the package of the command.
+    refuse(this: mut<Collecting>, at: Span, sentence: string): void {
+        this.findings.at(this.libraries.packages[0].settings.file, "SET03", at, sentence);
+    }
+
+    // The files that were read: sources, rules, and the settings of each package.
+    files(): string[] {
+        let files: string[] = [];
+        for (const path of this.sources.files) files.add(path);
+        for (const row of this.libraries.packages) files.add(join(row.folder, settingsName));
+        return move(files);
+    }
+
+    // The number of modules with a source.
+    modules(): uint32 { return this.added.count; }
+
+    // Answers until nothing is open.
+    run<T extends Target>(this: mut<Collecting>, target: mut<T>): void {
+        while (this.findings.none()) {
+            const wanted = wantedModules(this.project);
+            if (wanted.state === "stopped") return;
+            let left: uint32[] = [];
+            for (let position: uint32 = 0; position < rowCount(wanted.rows); position += 1) {
+                // Every row is answered before the next question.
+                if (!this.answer(rowAt(wanted.rows, position), target)) left.add(position);
+            }
+            if (left.count < rowCount(wanted.rows)) continue;
+            if (this.findings.none()) this.describe(wanted.rows, target);
+            return;
+        }
+    }
+
+    // The result is false for a name that no Tsonic library covers.
+    private answer<T extends Target>(this: mut<Collecting>, row: WantedRow, target: T): boolean {
+        const owner = this.libraries.position(row.instance) ?? 0;
+        const path = row.path;
+        if (path !== null) {
+            if (!this.found(owner, path, target)) answerMissing(this.project, row.instance, path);
+            return true;
+        }
+        const meaning = this.libraries.find(owner, row.specifier, target, this.findings);
+        if (meaning === null) return false;
+        this.mean(row, meaning, target);
+        return true;
+    }
+
+    private mean<T extends Target>(this: mut<Collecting>, row: WantedRow, meaning: Meaning, target: T): void {
+        const reason = meaning.reason;
+        if (reason !== null) {
+            answerUnknown(this.project, row.instance, row.specifier, reason);
+            return;
+        }
+        for (const meant of meaning.modules) {
+            this.add(meant.owner, meant.module, meant.file, target);
+            mapModule(this.project, row.instance, row.specifier, this.libraries.packages[meant.owner].instance, meant.module);
+        }
+    }
+
+    private found<T extends Target>(this: mut<Collecting>, owner: uint32, module: string, target: T): boolean {
+        const file = locate(this.libraries.packages[owner], module, target.name(), this.findings);
+        if (file === null) return false;
+        this.add(owner, module, file, target);
+        return true;
+    }
+
+    private add<T extends Target>(this: mut<Collecting>, owner: uint32, module: string, file: Located, target: T): void {
+        const instance = this.libraries.packages[owner].instance;
+        if (!this.added.add(`${instance} ${module}`)) return;
+        this.open(owner, instance);
+        const content = this.sources.bytes(file.path, this.findings);
+        if (content === null) return;
+        const text = string.fromBytes(content);
+        addModule(this.project, instance, module, target.input(move(content)));
+        nameModule(this.project, module, shown(file.path));
+        if (text !== null) this.rules(owner, new Ruled(instance, module, text), file.path);
+        const form = file.form;
+        if (form === null) {
+            if (file.own) restrictModule(this.project, instance, module);
+            return;
+        }
+        const common = this.sources.bytes(form, this.findings);
+        if (common === null) return;
+        // No module of a package has a path like this key.
+        addForm(this.project, instance, `/${module}`, target.input(move(common)));
+        nameModule(this.project, module, shown(form));
+    }
+
+    // The ambient modules of a package come with its first module.
+    private open(this: mut<Collecting>, owner: uint32, instance: string): void {
+        if (!this.opened.add(owner)) return;
+        const settings: borrow<Settings> = this.libraries.packages[owner].settings;
+        for (const row of settings.uses.ambient) useAmbient(this.project, instance, row.text, settings.file.path, row.at.start, row.at.end);
+    }
+
+    private rules(this: mut<Collecting>, owner: uint32, ruled: owned<Ruled>, path: string): void {
+        const beside = `${withoutEnding(path)}.rules.json`;
+        if (!isFile(beside)) return;
+        if (this.libraries.packages[owner].isCommon()) {
+            this.findings.add(shown(beside), "FILE02", "The library is made for several targets and has rules for functions of one of them.");
+        }
+        const file = this.sources.text(beside, this.findings);
+        if (file === null) return;
+        stateRules(this.project, ruled, file, this.findings);
+        this.rulesFiles.add(new RulesFile(move(ruled), move(file)));
+    }
+
+    // Asks the target for all names that are left. It is asked once also if there are none, because it can have to read something for `emit`.
+    private describe<T extends Target>(this: mut<Collecting>, rows: List<WantedRow>, target: mut<T>): void {
+        let uses: Use[] = [];
+        for (let position: uint32 = 0; position < rowCount(rows); position += 1) {
+            const row: borrow<WantedRow> = rowAt(rows, position);
+            const owner = this.libraries.position(row.instance) ?? 0;
+            uses.add(new Use(row.instance, this.libraries.packages[owner].folder, row.specifier, listOf(row.names)));
+        }
+        const members = listOf(spelledMembers(this.project));
+        const question = new Question(this.libraries.packages[0].folder, move(uses), move(members));
+        const replies = asked(this.project, question, target);
+        for (let position: uint32 = 0; position < question.uses.count; position += 1) {
+            const use: borrow<Use> = question.uses[position];
+            const reply: borrow<Reply> = replies[replyFor(replies, position)];
+            const reason = reply.reason;
+            if (reason === null) mapModule(this.project, use.instance, use.specifier, reply.instance, reply.module);
+            else answerUnknown(this.project, use.instance, use.specifier, reason);
+        }
+    }
+}
+
+function asked<T extends Target>(project: mut<SourceProject>, question: Question, target: mut<T>): Reply[] {
+    let answer = new Answer(project);
+    target.describe(question, answer);
+    return answer.taken();
+}
+
+// The one reply for a row of the question.
+function replyFor(replies: Reply[], row: uint32): uint32 {
+    let found: uint32 | null = null;
+    for (let position: uint32 = 0; position < replies.count; position += 1) {
+        if (replies[position].row !== row) continue;
+        if (found !== null) throw new Error(`The target answered the name ${row} twice`);
+        found = position;
+    }
+    if (found === null) throw new Error(`The target did not answer the name ${row}`);
+    return found;
+}
+
+function listOf(rows: List<string>): string[] {
+    let result: string[] = [];
+    for (let position: uint32 = 0; position < rowCount(rows); position += 1) result.add(rowAt(rows, position));
+    return move(result);
+}

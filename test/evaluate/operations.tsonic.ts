@@ -1,8 +1,8 @@
 import { Id } from "../../src/base/id.js";
 import { IdList } from "../../src/base/id-list.js";
 import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, Complete, InterfaceBuild, Widen } from "../../src/core/build.js";
-import { builtAtomic, builtError, type BuiltIn, BuiltInTarget, builtLoad, builtLock, builtMutex, builtShared, builtStore, builtUpgrade, builtWeaken,
-    Call, SlotTarget, type Target, ValueTarget } from "../../src/core/call.js";
+import { BuiltInTarget, Call, SlotTarget, type Target, ValueTarget } from "../../src/core/call.js";
+import { builtAtomic, builtError, type BuiltIn, builtLoad, builtLock, builtMutex, builtShared, builtStore, builtUpgrade, builtWeaken } from "../../src/types/operations.js";
 import { Arithmetic, Bound, Compare, Convert, Not, Test, Unary } from "../../src/core/compute.js";
 import type { Constant } from "../../src/core/constant.js";
 import { Await, BreakExit, Choose, ContinueExit, Leave, Loop, ReturnExit, Start, Yield } from "../../src/core/control.js";
@@ -141,7 +141,7 @@ export function converts(draft: mut<Draft>, result: uint32, from: string, to: st
 export function bounds(draft: mut<Draft>): void {
     const length = popRow(draft.operands);
     const index = popRow(draft.operands);
-    add(draft, new Bound(index, length, true));
+    add(draft, new Bound(index, length, new Id<Node>(0), true));
 }
 export function compares(draft: mut<Draft>, result: uint32, name: string, type: string): void {
     const right = popRow(draft.operands);
@@ -156,7 +156,7 @@ export function testedArm(draft: mut<Draft>, arm: uint32): void { draft.arms.app
 export function testsArms(draft: mut<Draft>, result: uint32, source: uint32): void {
     const run = draft.code.pool.run(draft.arms);
     draft.arms.clear();
-    add(draft, new Test(slotAt(result), placeAt(source), run));
+    add(draft, new Test(slotAt(result), placeAt(source), run, null));
 }
 
 export function take(draft: mut<Draft>, value: uint32): void { draft.taken.append(draft.code.taken.add(slotAt(value))); }

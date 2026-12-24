@@ -14,12 +14,13 @@ import { kindVoid } from "../types/domains.js";
 import { ownedPassing, type TypeId } from "../types/type-rows.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
-import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
+import { appendRow, createList, exchangeRow, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { NodeId } from "../syntax/node.js";
 import { BodyResult, type TypedBody, type TypedRows } from "../typing/body.js";
 import { ArrowValue, type ExpressionId, type TypedExpression } from "../typing/expressions.js";
-import { Branch, Break, Combine, Continue, Declaration, Evaluation, type Handler, Loop, Protect, Return, Sequence, type StatementId,
-    Store, Throw, Update, Yielding } from "../typing/statements.js";
+import { Branch, Break, Combine, Continue, Declaration, Evaluation, Expecting, type Handler, Iteration, Loop, Protect, Relaying, Return, Sequence,
+    type StatementId, Store, Throw, Extend, Splitting, Unpacking, UnpackingList, Update, Yielding } from "../typing/statements.js";
+import { expect, unpack } from "./patterns.js";
 import { Arrows, enclosed } from "./closures.js";
 import { begin } from "./construction.js";
 import { assign } from "./assignment.js";
@@ -27,7 +28,9 @@ import { predicate } from "./conditions.js";
 import { discard, expression, granted } from "./expressions.js";
 import { caught, thrown } from "./failure.js";
 import { type Enclosed, Frame, Numbers, Surroundings, type Targets } from "./frame.js";
+import { relay, Walk } from "./iteration.js";
 import { guard, jump } from "./loops.js";
+import { split } from "./splits.js";
 import { give, start } from "./suspension.js";
 import { widen } from "./unions.js";
 import { install } from "./values.js";
@@ -57,20 +60,50 @@ function condition(frame: mut<Frame>, rows: TypedRows, id: ExpressionId): Operan
     return test;
 }
 
-function branch(frame: mut<Frame>, rows: TypedRows, action: Branch): void {
-    const test = condition(frame, rows, action.test);
-    if (frame.stopped()) return;
-    frame.arm();
-    statement(frame, rows, action.yes);
-    if (frame.stopped()) return;
-    const yes = frame.end();
-    frame.arm();
-    if (action.no !== null) statement(frame, rows, action.no);
-    if (frame.stopped()) return;
-    const no = frame.end();
-    if (test === null) return;
-    const origin = new Origin(rows.expressions.at(action.test).node, roleCondition);
-    frame.emit(origin, new Choose(test, yes, no));
+// One test of a chain, with the block for the answer yes.
+class Decision {
+    readonly node: NodeId;
+    // Null if control does not get past the test.
+    readonly test: Operand | null;
+    readonly yes: Block;
+
+    constructor(node: NodeId, test: Operand | null, yes: Block) {
+        this.node = node;
+        this.test = test;
+        this.yes = yes;
+    }
+}
+
+// A chain of branches can have as many as a union has members, so it is followed in a loop.
+function branch(frame: mut<Frame>, rows: TypedRows, first: Branch): void {
+    let chain = createList<Decision>();
+    let current = first;
+    while (true) {
+        const test = condition(frame, rows, current.test);
+        if (frame.stopped()) return;
+        frame.arm();
+        statement(frame, rows, current.yes);
+        if (frame.stopped()) return;
+        const yes = frame.end();
+        appendRow(chain, new Decision(rows.expressions.at(current.test).node, test, yes));
+        frame.arm();
+        const no = current.no;
+        if (no === null) break;
+        const row = rows.statements.at(no);
+        const next = row.action;
+        if (!is<Branch>(next)) {
+            statement(frame, rows, no);
+            if (frame.stopped()) return;
+            break;
+        }
+        if (!frame.admit(row.node)) return;
+        current = next;
+    }
+    while (rowCount(chain) !== 0) {
+        const decision = popRow(chain);
+        const no = frame.end();
+        if (decision.test !== null) frame.emit(new Origin(decision.node, roleCondition), new Choose(decision.test, decision.yes, no));
+    }
 }
 
 function iteration(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Loop): void {
@@ -94,6 +127,14 @@ function iteration(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Loo
     frame.emit(origin, new Repeat(loop, body, step));
     const block = frame.end();
     frame.emit(origin, new Scope(scope, block));
+}
+
+function visited(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Iteration): void {
+    const walk = Walk.open(frame, rows, node, action.source, action.bound);
+    if (walk === null) return;
+    walk.item(frame, rows, action);
+    statement(frame, rows, action.body);
+    if (!frame.stopped()) walk.close(frame);
 }
 
 // A part of a protected region is one scope.
@@ -145,6 +186,28 @@ function guarded(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Prote
     frame.endExpression(origin);
 }
 
+// The value of a `return` that a finalizer replaces, or that is never reached. It waits in a slot of its own type.
+function abandoned(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Return): void {
+    const origin = new Origin(node, roleResult);
+    let slot: SlotId | null = null;
+    frame.beginExpression();
+    if (action.value !== null) {
+        const mode = frame.output.access;
+        const type = rows.expressions.at(action.value).type;
+        const value = granted(frame, rows, action.value, mode);
+        if (frame.stopped()) return;
+        if (value !== null) {
+            slot = frame.builder.result(type, mode);
+            install(frame, origin, slot, value);
+        } else if (!frame.targets.kind(type).same(kindVoid)) {
+            frame.endExpression(origin);
+            return;
+        }
+    }
+    frame.emit(origin, new Leave(new ReturnExit(slot)));
+    frame.endExpression(origin);
+}
+
 function returned(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Return): void {
     const origin = new Origin(node, roleResult);
     let result: SlotId | null = null;
@@ -173,7 +236,14 @@ function statement(frame: mut<Frame>, rows: TypedRows, id: StatementId): void {
     const row = rows.statements.at(id);
     if (!frame.admit(row.node)) return;
     const action = row.action;
-    if (is<Sequence>(action)) {
+    if (is<Sequence>(action) && action.open) {
+        frame.beginPattern();
+        sequence(frame, rows, action);
+        if (!frame.stopped()) frame.endPattern(new Origin(row.node, roleWritten));
+    } else if (is<Unpacking | UnpackingList>(action)) unpack(frame, rows, row.node, action);
+    else if (is<Splitting>(action)) split(frame, rows, row.node, action);
+    else if (is<Expecting>(action)) expect(frame, row.node, action);
+    else if (is<Sequence>(action)) {
         const scope = frame.builder.scope();
         const loop = frame.loop();
         frame.begin(scope, loop);
@@ -181,15 +251,20 @@ function statement(frame: mut<Frame>, rows: TypedRows, id: StatementId): void {
         if (frame.stopped()) return;
         const block = frame.end();
         frame.emit(new Origin(row.node, roleWritten), new Scope(scope, block));
-    } else if (is<Declaration | Store | Update | Combine>(action)) assign(frame, rows, row.node, action);
+    } else if (is<Declaration | Store | Update | Extend | Combine>(action)) assign(frame, rows, row.node, action);
     else if (is<Evaluation>(action)) {
         frame.beginExpression();
         discard(frame, rows, action.expression);
         if (!frame.stopped()) frame.endExpression(new Origin(row.node, roleWritten));
     }
-    else if (is<Return>(action)) returned(frame, rows, row.node, action);
+    else if (is<Return>(action)) {
+        if (rows.abandons(id)) abandoned(frame, rows, row.node, action);
+        else returned(frame, rows, row.node, action);
+    }
     else if (is<Branch>(action)) branch(frame, rows, action);
     else if (is<Loop>(action)) iteration(frame, rows, row.node, action);
+    else if (is<Iteration>(action)) visited(frame, rows, row.node, action);
+    else if (is<Relaying>(action)) relay(frame, rows, row.node, action);
     else if (is<Throw>(action)) thrown(frame, rows, row.node, action);
     else if (is<Yielding>(action)) {
         frame.beginExpression();

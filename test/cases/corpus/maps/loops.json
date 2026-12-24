@@ -1,0 +1,165 @@
+{
+  "rules": [
+    {
+      "rule": "A loop goes through the entries in the order in which they came",
+      "cases": [
+        {
+          "name": "the-entries-of-a-map",
+          "source": [
+            "export function run(): string {",
+            "    let ages = new Map<string, int32>();",
+            "    ages.set(\"c\", 3);",
+            "    ages.set(\"a\", 1);",
+            "    ages.set(\"b\", 2);",
+            "    ages.set(\"c\", 4);",
+            "    ages.remove(\"a\");",
+            "    ages.set(\"a\", 5);",
+            "    let text = \"\";",
+            "    for (const entry of ages) text += `${entry.key}${entry.value} `;",
+            "    return text;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": "c4 b2 a5 " }]
+        },
+        {
+          "name": "the-keys-of-a-set",
+          "source": "export function run(): int32 { let seen = new Set<int32>(); seen.add(3); seen.add(1); seen.add(2); seen.remove(3); seen.add(3); let all: int32 = 0; for (const n of seen) all = all * 10 + n; return all; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 123 }]
+        },
+        {
+          "name": "an-empty-one",
+          "source": "export function run(): int32 { let ages = new Map<string, int32>(); for (const entry of ages) return entry.value; ages.set(\"a\", 1); ages.clear(); for (const entry of ages) return entry.value; return 9; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 9 }]
+        },
+        {
+          "name": "after-clearing-it-is-like-new",
+          "source": "export function run(): int32 { let seen = new Set<int32>(); seen.add(1); seen.add(2); seen.clear(); seen.add(2); seen.add(1); let all: int32 = 0; for (const n of seen) all = all * 10 + n; return all; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 21 }]
+        },
+        {
+          "name": "break-and-continue",
+          "source": "export function run(): int32 { let ages = new Map<int32, int32>(); for (let i: int32 = 0; i < 6; i += 1) ages.set(i, i * i); let all: int32 = 0; for (const entry of ages) { if (entry.key === 1) continue; if (entry.key === 4) break; all += entry.value; } return all; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 13 }]
+        },
+        {
+          "name": "one-loop-in-another",
+          "source": "export function run(): int32 { let all = new Map<string, int32[]>(); all.set(\"a\", [1, 2]); all.set(\"b\", [3]); let sum: int32 = 0; for (const entry of all) for (const n of entry.value) sum = sum * 10 + n; return sum; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 123 }]
+        }
+      ]
+    },
+    {
+      "rule": "The name of an entry stands only in front of its key or its value",
+      "cases": [
+        {
+          "name": "alone",
+          "source": "export function run(ages: Map<string, int32>): void { for (const entry of ages) { const other = entry; } }",
+          "library": true,
+          "refused": [
+            { "code": "MAP02", "at": "entry", "start": 96, "end": 101, "related": [{ "at": "entry", "start": 65, "end": 70 }] }
+          ]
+        },
+        {
+          "name": "as-an-argument",
+          "source": [
+            "function show(n: int32): void {}",
+            "export function run(ages: Map<string, int32>): void { for (const entry of ages) show(entry); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "MAP02", "at": "entry", "start": 118, "end": 123, "related": [{ "at": "entry", "start": 98, "end": 103 }] }
+          ]
+        },
+        {
+          "name": "another-member",
+          "source": "export function run(ages: Map<string, int32>): void { for (const entry of ages) { const n = entry.name; } }",
+          "library": true,
+          "refused": [{ "code": "FIELD04", "at": "name", "start": 98, "end": 102 }]
+        },
+        {
+          "name": "in-parentheses",
+          "source": "export function run(ages: Map<string, int32>): int32 { for (const entry of ages) return (entry).value; return 0; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "in-an-arrow",
+          "source": "export function run(): int32 { let ages = new Map<string, int32>(); ages.set(\"abc\", 4); for (const entry of ages) { const get = (): int32 => entry.value * 10 + int32(entry.key.byteCount); return get(); } return 0; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 43 }]
+        },
+        {
+          "name": "alone-in-an-arrow",
+          "source": "export function run(ages: Map<string, int32>): void { for (const entry of ages) { const get = (): int32 => entry; } }",
+          "library": true,
+          "refused": [
+            { "code": "MAP02", "at": "entry", "start": 107, "end": 112, "related": [{ "at": "entry", "start": 65, "end": 70 }] }
+          ]
+        },
+        {
+          "name": "an-item-of-a-set-is-the-key",
+          "source": "export function run(names: Set<string>): string { for (const name of names) return name; return \"\"; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-pattern-for-the-two-parts",
+          "source": "export function run(ages: Map<string, int32>): void { for (const { key, value } of ages) {} }",
+          "library": true,
+          "accepted": ["run"]
+        }
+      ]
+    },
+    {
+      "rule": "The values are lent for reading and the map does not change",
+      "cases": [
+        {
+          "name": "a-value-is-not-changed",
+          "source": "export function run(ages: mut<Map<string, int32>>): void { for (const entry of ages) entry.value = 1; }",
+          "library": true,
+          "refused": [
+            { "code": "ACCESS01", "at": "entry.value", "start": 85, "end": 96, "related": [{ "at": "entry", "start": 70, "end": 75 }] }
+          ]
+        },
+        {
+          "name": "the-map-is-not-changed",
+          "source": "export function run(ages: mut<Map<string, int32>>): void { for (const entry of ages) ages.remove(\"a\"); }",
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "ages", "start": 85, "end": 89, "related": [{ "at": "ages", "start": 79, "end": 83 }] }
+          ]
+        },
+        {
+          "name": "a-key-that-is-kept",
+          "source": "export function run(ages: Map<string, int32>): string[] { let keys: string[] = []; for (const entry of ages) keys.add(entry.key); return move(keys); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-value-that-cannot-be-copied-stays",
+          "source": [
+            "class Item { n: int32; constructor() { this.n = 0; } }",
+            "export function run(items: Map<string, Item>): Item[] { let all: Item[] = []; for (const entry of items) all.add(entry.value); return move(all); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY04", "at": "entry.value", "start": 168, "end": 179, "related": [{ "at": "entry", "start": 144, "end": 149 }], "expected": "ImplicitlyCopyable", "actual": "Nominal" }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,17 +1,19 @@
+import { catalog } from "./catalog.mjs";
 import { readFile } from "node:fs/promises";
 import { sources } from "./sources.mjs";
 import { declarations } from "./declarations.mjs";
+import { namesOf } from "./statements.mjs";
 
 // All semantic inputs are ordinary library roots. The adapter only supplies
 // paths, bytes, bindings and the caller's limits, in stable root order.
-export function inventory() {
-    const modules = declarations();
+function inventory(modules) {
     const paths = [...sources, ...modules.map(m => m.source)];
-    return { packageInstance: "@tsonic/host", prelude: false, sources: paths, roots: paths, modules };
+    return { packageInstance: "@tsonic/host", sources: paths, roots: paths, modules };
 }
 
-export async function frontend(read = path => readFile(new URL("../src/" + path, import.meta.url))) {
-    const spec = inventory();
+// `seed` is false for the compiler of this repository, which knows the names of the language.
+export async function frontend(read = path => readFile(new URL("../src/" + path, import.meta.url)), platform, seed = true) {
+    const spec = inventory(declarations(platform ?? await catalog(), seed));
     const contracts = new Map(spec.modules.map(m => [m.source, m]));
     const files = [];
     for (const path of spec.sources) {
@@ -19,6 +21,14 @@ export async function frontend(read = path => readFile(new URL("../src/" + path,
         files.push({ path, bytes: external ? Buffer.from(external.text) : await read(path), external });
     }
     return { spec, files };
+}
+
+// The frontend for a compiler that knows the names of the language. Each module with functions without a body has its text and
+// the rules of its functions by their names, as in a `<name>.rules.json`.
+export async function portable() {
+    const { files, spec } = await frontend(undefined, undefined, false);
+    const modules = spec.modules.map(row => ({ source: row.source, text: row.text, rules: Object.fromEntries(namesOf(row).named.map(({ name, facts }) => [name, facts])) }));
+    return { files, spec: { ...spec, modules } };
 }
 
 export function contract(api, key, external) {

@@ -1,7 +1,8 @@
 import { Id } from "../base/id.js";
+import type { Call } from "../core/call.js";
 import type { Verified } from "../core/verified.js";
 import { AggregateConstant, type ConstantId, FilledConstant, type Constant } from "../core/constant.js";
-import { ArmStep, ElementStep, FieldStep, type Operand, type Place, type PlaceId, type Step, type Taken,
+import { ArmStep, ElementStep, EntryStep, FieldStep, type Operand, type Place, type PlaceId, SharedStep, type Step, type Taken,
     TargetStep } from "../core/place.js";
 import { CaptureSlot, type Slot, type SlotId } from "../core/slot.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
@@ -12,8 +13,8 @@ import type { Account } from "./account.js";
 import { armOf, flat, isUnion, valueOf, zeroOf } from "./constants.js";
 import type { Machine } from "./machine.js";
 import type { Source } from "./source.js";
-import { Cell, CellPlace, ConstantPlace, emptyCell, type Location, type ObjectId, ObjectMark, plainCell, ShownValue,
-    type Value, ZeroPlace } from "./value.js";
+import { Cell, CellPlace, ConstantPlace, emptyCell, EntryValue, type Location, type ObjectId, ObjectMark, plainCell, ShownValue, type Value,
+    ZeroPlace, placeOf, SlicePlace } from "./value.js";
 
 // Where a place is. `arm` is set if a loan on the way shows a value as this arm of a union.
 export class Spot implements ImplicitlyCopyable {
@@ -44,6 +45,17 @@ export function slotCell(machine: Machine, code: Verified, slot: SlotId): Cell {
 export function give(machine: mut<Machine>, slot: SlotId, cell: Cell): void {
     const slots = machine.frame().slots;
     machine.memory.write(slots, slot.position, cell);
+}
+
+// The slot of a call whose operation gives a value.
+export function resultOf(call: Call): SlotId {
+    const slot = call.result;
+    if (slot === null) throw new Error("The operation has no result");
+    return slot;
+}
+
+export function inputOf(code: Verified, call: Call, position: uint32): Taken {
+    return code.body.rows.taken.at(code.body.rows.pool.at(call.inputs, position));
 }
 
 function scalar(value: Value | null): Scalar {
@@ -117,28 +129,58 @@ function referent(machine: Machine, spot: Spot): Spot {
     if (!is<CellPlace>(place)) throw new Error("A constant holds no loan");
     const cell = machine.memory.read(place.object, place.position);
     const value = cell.value;
-    if (is<CellPlace>(value)) return new Spot(value, cell.arm);
-    if (is<ConstantPlace>(value)) return new Spot(value, cell.arm);
-    if (is<ZeroPlace>(value)) return new Spot(value, cell.arm);
+    const target = placeOf(value);
+    if (target !== null) return new Spot(target, cell.arm);
     if (is<ShownValue>(value)) return spot;
     throw new Error("Expected a loan");
+}
+
+// An element of an array, a list or a slice. `type` is the type of the element.
+export function elementAt(machine: Machine, source: Source, location: Location, index: uint32, type: TypeId): Spot {
+    const place = is<SlicePlace>(location) ? location.whole : location;
+    const position = is<SlicePlace>(location) ? location.start + index : index;
+    if (is<CellPlace>(place)) return new Spot(new CellPlace(objectAt(machine, place), position), null);
+    if (!is<ConstantPlace>(place)) throw new Error("A zero has no elements");
+    return new Spot(element(source, source.value(place.constant), position, type), null);
+}
+
+function entryAt(machine: Machine, code: Verified, location: Location, step: EntryStep): CellPlace {
+    const entry = slotCell(machine, code, step.entry).value;
+    if (!is<CellPlace>(location) || !is<EntryValue>(entry) || entry.position === null) throw new Error("Expected an entry");
+    const map = objectAt(machine, location);
+    return new CellPlace(step.key ? machine.memory.keysOf(map) : map, entry.position);
+}
+
+function fieldAt(machine: Machine, source: Source, location: Location, position: uint32): Spot {
+    if (is<CellPlace>(location)) return new Spot(new CellPlace(objectAt(machine, location), position), null);
+    if (!is<ConstantPlace>(location)) throw new Error("A zero has no fields");
+    return new Spot(new ConstantPlace(component(source, source.value(location.constant), position)), null);
+}
+
+// The field in the member that is active.
+function common(machine: Machine, source: Source, code: Verified, spot: Spot, step: SharedStep): Spot {
+    const arm = armAt(machine, source, spot);
+    for (let position: uint32 = 0; position < step.fields.count; position += 1) {
+        const row = code.body.rows.members.at(code.body.rows.pool.at(step.fields, position));
+        const field = row.position;
+        if (field === null || !row.member.same(arm)) continue;
+        const inside = payload(machine, source, spot, new ArmStep(arm));
+        return fieldAt(machine, source, inside.location, field);
+    }
+    throw new Error("The active member has no such field");
 }
 
 function follow(machine: Machine, source: Source, code: Verified, spot: Spot, step: Step): Spot {
     if (is<ArmStep>(step)) return payload(machine, source, spot, step);
     if (is<TargetStep>(step)) return referent(machine, spot);
     const location = spot.location;
-    if (is<FieldStep>(step)) {
-        if (is<CellPlace>(location)) return new Spot(new CellPlace(objectAt(machine, location), step.position), null);
-        if (!is<ConstantPlace>(location)) throw new Error("A zero has no fields");
-        return new Spot(new ConstantPlace(component(source, source.value(location.constant), step.position)), null);
-    }
+    if (is<FieldStep>(step)) return fieldAt(machine, source, location, step.position);
+    if (is<SharedStep>(step)) return common(machine, source, code, spot, step);
+    if (is<EntryStep>(step)) return new Spot(entryAt(machine, code, location, step), null);
     if (!is<ElementStep>(step)) throw new Error("No shared value exists in the compiler");
     const at = step.index;
     const index = scalar(is<Id<Slot>>(at) ? slotCell(machine, code, at).value : flat(source.value(at))).bits.low;
-    if (is<CellPlace>(location)) return new Spot(new CellPlace(objectAt(machine, location), index), null);
-    if (!is<ConstantPlace>(location)) throw new Error("A zero has no elements");
-    return new Spot(element(source, source.value(location.constant), index, step.type), null);
+    return elementAt(machine, source, location, index, step.type);
 }
 
 export function resolve(machine: Machine, source: Source, code: Verified, id: PlaceId): Spot {
@@ -169,7 +211,7 @@ export function owned(spot: Spot): CellPlace {
 function seen(types: Types, type: TypeId, spot: Spot, cell: Cell): Cell {
     const value = cell.value;
     if (value === null) throw new Error("The place is empty");
-    if (is<CellPlace>(value) || is<ConstantPlace>(value) || is<ZeroPlace>(value)) return cell;
+    if (placeOf(value) !== null) return cell;
     if (!isUnion(types, type)) return plainCell(value);
     const arm = spot.arm ?? cell.arm;
     if (arm === null) throw new Error("A union without an arm");
@@ -187,6 +229,7 @@ export function present(machine: Machine, source: Source, spot: Spot, type: Type
         if (zero === null) throw new Error("The type has no zero value");
         return seen(source.types(), type, spot, zero);
     }
+    if (!is<ConstantPlace>(location)) throw new Error("A slice is no value");
     const constant = source.value(location.constant);
     const inside = is<AggregateConstant>(constant) && isUnion(source.types(), constant.type);
     const arm = inside ? armAt(machine, source, spot) : null;

@@ -14,7 +14,7 @@ export function size(n: int32 | null): int32 {
 
 `a ? b : c` chooses between two values. Both must have the type that is expected, and only the chosen one is evaluated.
 
-There is no `switch`. A chain of `if` with a `return` in each branch does the same, and for a union the compiler knows at the end which case is left. See [Unions and narrowing](unions.md).
+A `switch` asks which member of a union a value is. It has no cases for numbers or texts: a chain of `if` does that. See [Unions and narrowing](unions.md).
 
 ## while and for
 
@@ -43,7 +43,48 @@ export function example(limit: int32): int32 {
 
 `break` leaves the loop and `continue` goes on with the next round. Both belong to the innermost loop; there are no labels.
 
-There is no `++`, no `do`, and no `for...of` yet.
+## for...of
+
+`for (const item of source)` goes through the values of an [array](arrays.md), a [list](lists.md), a [map or a set](maps.md), a [string](text.md), a [sequence](sequences.md) or a value of a class that implements [`Indexed`](interfaces.md#indexed). `for await` goes through a [sequence that waits](async.md#values-that-arrive-one-after-another).
+
+```ts run example() = 60
+export function example(): int32 {
+    let sum = 0;
+    const row: int32[] = [10, 20, 30];
+    for (const item of row) sum += item;
+    return sum;
+}
+```
+
+The item is always `const` and has no written type. It is a borrow of the element, so nothing is copied. An array, a list, a map or a set cannot change until the loop has ended.
+
+```ts fails LOAN02
+export function example(row: mut<int32[]>): void {
+    for (const item of row) {
+        if (item === 0) row.pop();
+    }
+}
+```
+
+```errors
+if (item === 0) row.pop();
+                ^ LOAN02 This access conflicts with a loan that is still live.
+```
+
+The item can be a [pattern](variables.md#several-names-from-one-value) that gives names to its parts.
+
+```ts run example() = 37
+export function example(): int32 {
+    const rows = [{ x: 1, y: 2 }, { x: 3, y: 7 }];
+    let last = 0;
+    for (const { x, y } of rows) last = x * 10 + y;
+    return last;    // 37
+}
+```
+
+A loop with an index can change the list, and can contain an `await`.
+
+There is no `++`, no `do` and no `for...in`.
 
 ## Loops and the compiler
 

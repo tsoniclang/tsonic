@@ -6,7 +6,7 @@ import { compileClient } from "@tsonic/host/build";
 process.chdir(fileURLToPath(new URL("../../", import.meta.url)));
 const api = await compileClient("docs/examples/inspect.ts", { roots: ["src/index.ts"] });
 
-const project = api.createProject(true, true);
+const project = api.createProject(true);
 api.limitSource(project, 8, 65536, 10000, 20);
 api.limitAnalysis(project, 256, 1000000, 256);
 api.limitEvaluation(project, 10000, 64, 1000000);

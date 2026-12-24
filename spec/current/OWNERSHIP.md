@@ -99,6 +99,9 @@ loans and **can** be an ordinary type argument subject to its restrictions.
   temporaries until the last access in that expression; an escaping loan
   cannot extend a temporary's storage.
 - An inferred binding of a borrowed **result** binds the loan, not a copy.
+- A pattern on a place gives each name a loan of its own part, or a copy if
+  that is implicit. A new value is taken apart as a whole: each name owns its
+  part, and what has no name is released at the end of the declaration.
   A `const` binding to an exclusive result permits only read use through
   that name; it does not duplicate or downgrade the underlying exclusivity.
   Use `let` for mutable access. Explicit `copy(...)` makes an owned value if
@@ -323,7 +326,7 @@ without changing which loan supports each side. Where a result cannot
 identify a corresponding input path, keep all possible supports.
 
 A value containing a loan is lifetime-bound transitively through fields,
-union arms, fixed arrays, generic storage and closure environments. It can
+union arms, fixed arrays, lists, slices, the values of maps, generic storage and closure environments. It can
 be moved and returned by value while its supporting origins live. It cannot
 enter unrestricted storage (including a `Shared` payload, a reference
 object's persistent fields or suspended frame). `Slot<ImageView>` cannot

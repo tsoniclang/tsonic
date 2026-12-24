@@ -1,4 +1,4 @@
-import type { TypeRow } from "../types/type-rows.js";
+import type { TypeId, TypeRow } from "../types/type-rows.js";
 import type { ImplicitlyCopyable } from "../platform/core.js";
 import { conversionRule, type ConversionRule } from "../types/domains.js";
 import type { ArithmeticPolicy, CompareSubject, NumericConversion, NumericOperation, Relation } from "../types/operators.js";
@@ -7,6 +7,7 @@ import type { NumericOperator } from "../syntax/operators.js";
 import type { Operand, PlaceId } from "./place.js";
 import type { Run } from "./run.js";
 import type { SlotId } from "./slot.js";
+import type { NodeId } from "../syntax/node.js";
 
 // `fails` says whether the operation can fail with what is known about its operands. The decision is in types/faults.
 // The count of a shift is a uint32. Every other pair of operands has the domain of the result.
@@ -98,27 +99,49 @@ export class Convert implements ImplicitlyCopyable {
 export class Bound implements ImplicitlyCopyable {
     readonly index: Operand;
     readonly length: Operand;
+    // The expression whose elements are counted, for a message about an instance.
+    readonly source: NodeId;
 
     readonly fails: boolean;
 
-    constructor(index: Operand, length: Operand, fails: boolean) {
+    constructor(index: Operand, length: Operand, source: NodeId, fails: boolean) {
         this.fails = fails;
         this.index = index;
         this.length = length;
+        this.source = source;
     }
 }
 
-// Is one of these arms of the union active?
+// Is one of these arms of the union active? With a `shape`, which only a template has, an arm that depends on a type parameter
+// also counts if it has all fields of that record type.
 export class Test implements ImplicitlyCopyable {
     readonly result: SlotId;
     readonly place: PlaceId;
     readonly arms: Run<TypeRow>;
+    readonly shape: TypeId | null;
 
-    constructor(result: SlotId, place: PlaceId, arms: Run<TypeRow>) {
+    constructor(result: SlotId, place: PlaceId, arms: Run<TypeRow>, shape: TypeId | null) {
+        this.shape = shape;
         this.result = result;
         this.place = place;
         this.arms = arms;
     }
 }
 
-export type Compute = Arithmetic | Unary | Compare | Not | Convert | Bound | Test;
+// Searches a map or a set. The result is the entry, or none.
+export class Find implements ImplicitlyCopyable {
+    readonly result: SlotId;
+    readonly map: PlaceId;
+    readonly key: Operand;
+    // It fails if there is none.
+    readonly fails: boolean;
+
+    constructor(result: SlotId, map: PlaceId, key: Operand, fails: boolean) {
+        this.result = result;
+        this.map = map;
+        this.key = key;
+        this.fails = fails;
+    }
+}
+
+export type Compute = Arithmetic | Unary | Compare | Not | Convert | Bound | Test | Find;

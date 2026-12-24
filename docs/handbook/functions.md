@@ -1,6 +1,6 @@
 # Functions
 
-Every parameter and the result of a function have a written type.
+Every parameter of a function has a written type. So has the result of an exported function.
 
 ```ts run clamp(12, 0, 10) = 10
 export function clamp(n: int32, low: int32, high: int32): int32 {
@@ -11,6 +11,20 @@ export function clamp(n: int32, low: int32, high: int32): int32 {
 ```
 
 A function without a result returns `void`. A function that never comes back returns `never`.
+
+An input can be a [pattern](variables.md#several-names-from-one-value). It keeps its type, and the names are those of its parts.
+
+```ts run example() = 12
+function area({ width, height = 1 }: { width: int32, height: int32 | null }): int32 {
+    return width * height;
+}
+
+export function example(): int32 {
+    return area({ width: 3, height: 4 });
+}
+```
+
+In an interface and in a function type an input has a name.
 
 Every path has to return a value.
 
@@ -23,8 +37,49 @@ export function sign(n: int32): int32 {
 
 ```errors
 }
-^ BODY01 expected Int32 found Fallthrough A reachable path ends without returning a value.
+^ BODY01 expected int32 found Fallthrough A reachable path ends without returning a value.
 ```
+
+A list, a map or an object in a local variable is given back with `return move(list);`. See [Giving a result back](ownership.md#giving-a-result-back).
+
+## The type of the result
+
+A function that is not exported can leave out the type of its result. It is then the type of the values that the function returns. If they have different types, it is the union of them.
+
+```ts run example() = 56
+function load(full: boolean) {
+    if (full) return { name: "jeswin", age: 55 };
+    return null;
+}
+
+export function example(): int32 {
+    const person = load(true);          // { name: string, age: int32 } | null
+    return person === null ? 0 : person.age + 1;
+}
+```
+
+Either every way through the function gives a value, or none does.
+
+```ts fails RESULT02
+function sign(n: int32) {
+    if (n < 0) return -1;
+    if (n > 0) return 1;
+}
+
+export function example(): void { sign(3); }
+```
+
+```errors
+}
+^ RESULT02 Some ways through the function give a value and others end without one. Write the result, or give a value on every way.
+```
+
+The result has to be written for
+
+- exported functions, public methods, the methods of an interface and `main`,
+- functions that share a name with another one, and generators,
+- functions that call themselves, unless they give no value,
+- a result that is [borrowed](origins.md) or holds something borrowed.
 
 ## Parameters
 
@@ -43,7 +98,7 @@ Every call gives every argument. There are no optional, default or rest paramete
 ```ts run [area(3), area(3, 4)] = [9, 9]
 function rectangle(width: int32, height: int32): int32 { return width * height; }
 function rectangle(side: int32): int32 { return rectangle(side, side); }
-// ---
+
 export function area(side: int32): int32 { return rectangle(side); }
 ```
 
@@ -66,7 +121,7 @@ export function example(): int32 {
 }
 ```
 
-The types of `n => n * 3` come from the place where it is used. If there is no such place, write them.
+The types of `n => n * 3` come from the place where it is used. If there is no such place, write the type of the parameter. The type of the result comes from the body.
 
 ```ts fails ARROW01
 export function example(): void {
@@ -79,6 +134,22 @@ const triple = n => n * 3;
                ^ ARROW01 Provide a compatible callable type for this arrow function.
 ```
 
+An arrow function can leave out the last inputs that its place gives it.
+
+```ts run example() = 33
+function sum(numbers: int32[], value: (n: int32, index: uint32) => int32): int32 {
+    let total = 0;
+    for (let i: uint32 = 0; i < numbers.count; i += 1) total += value(numbers[i], i);
+    return total;
+}
+
+export function example(): int32 {
+    return sum([4, 5, 6], n => n) + sum([4, 5, 6], (n, i) => n + int32(i));
+}
+```
+
+A value that is left out is released at the end of the function, as if it had a name. Only an arrow function that stands there can do this. A function that is passed by its name needs the same inputs as its place: write `n => parse(n)` instead of `parse`.
+
 An arrow function can use the variables around it. What it may do with them is described in [Closures](closures.md).
 
 A function can be passed by its name.
@@ -89,7 +160,7 @@ function square(n: int32): int32 { return n * n; }
 function twice(n: int32, change: (n: int32) => int32): int32 {
     return change(change(n));
 }
-// ---
+
 export function example(): int32 {
     return twice(2, square);
 }
@@ -116,4 +187,4 @@ export function example(): int32 {
 - Functions are declared at the top of a module. Inside a function, use an arrow function.
 - An arrow function has no type parameters of its own.
 - `function` cannot be used as an expression.
-- The type of a parameter or result is never guessed from the body.
+- The type of a parameter is never guessed from the body.

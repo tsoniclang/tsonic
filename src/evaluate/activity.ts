@@ -10,7 +10,7 @@ import type { Write } from "../core/transfer.js";
 import type { Cursor, LoopPart } from "../core/walk.js";
 import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
 import type { TypeId } from "../types/type-rows.js";
-import type { CellPlace, ErrorValue, ObjectId } from "./value.js";
+import type { Cell, CellPlace, ErrorValue, ObjectId } from "./value.js";
 
 class ScopeEnd implements ImplicitlyCopyable {
     constructor() {}
@@ -110,12 +110,41 @@ export class Replacing implements ImplicitlyCopyable {
     }
 }
 
+// The new value of a map is stored after the release of the one that had the same key.
+export class Installing implements ImplicitlyCopyable {
+    readonly operation: OperationId;
+    readonly place: CellPlace;
+    readonly value: Cell;
+
+    constructor(operation: OperationId, place: CellPlace, value: Cell) {
+        this.operation = operation;
+        this.place = place;
+        this.value = value;
+    }
+}
+
+// The elements of a list from `left` on are released, and the last one comes first. Then the operation is complete.
+export class Shrinking implements ImplicitlyCopyable {
+    readonly operation: OperationId;
+    readonly list: ObjectId;
+    // The type of an element.
+    readonly type: TypeId;
+    readonly left: uint32;
+
+    constructor(operation: OperationId, list: ObjectId, type: TypeId, left: uint32) {
+        this.operation = operation;
+        this.list = list;
+        this.type = type;
+        this.left = left;
+    }
+}
+
 // The list of an `Either`. The list around it goes on.
 export class Selected implements ImplicitlyCopyable {
     constructor() {}
 }
 
-export type Continuing = Departure | Replacing | Selected;
+export type Continuing = Departure | Replacing | Installing | Shrinking | Selected;
 
 export class Draining implements ImplicitlyCopyable {
     // What is still to be released.

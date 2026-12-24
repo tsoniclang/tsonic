@@ -23,6 +23,21 @@ export function example(): int32 {
 }
 ```
 
+A pattern takes public fields out of an object by their names. See [Several names from one value](variables.md#several-names-from-one-value).
+
+```ts run example() = 34
+class Rectangle {
+    readonly width: int32;
+    readonly height: int32;
+    constructor(width: int32, height: int32) { this.width = width; this.height = height; }
+}
+
+export function example(): int32 {
+    const { width, height: rows } = new Rectangle(3, 4);
+    return width * 10 + rows;
+}
+```
+
 ## The constructor sets every field
 
 Each path through the constructor must give every field a value.
@@ -116,7 +131,7 @@ A method always belongs to an object. `const f = counter.value` is an error; wri
 
 ## Access
 
-Members are public. `private` limits a member to the class, including other objects of the same class. `readonly` allows a field to be set only in the constructor.
+Members are public. `private` limits a member to the class, including other objects of the same class. `readonly` allows a field to be set only in the constructor. What is in the field cannot be changed later either: a method can read a `readonly` list or map, and cannot add to it. Leave `readonly` out for such a field.
 
 ```ts fails FIELD06
 class Point {
@@ -133,7 +148,7 @@ export function example(): int32 {
 
 ```errors
 point.x = 2;
-^ FIELD06 The field does not allow this write.
+^ FIELD06 The field cannot be changed here. The variable needs let, or the input mut<T>, and nothing on the way may be read-only.
 ```
 
 A `private constructor` means that only the static functions of the class can make objects. This is a way to guarantee that every object is valid.

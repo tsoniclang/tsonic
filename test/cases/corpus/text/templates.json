@@ -1,0 +1,155 @@
+{
+  "rules": [
+    {
+      "rule": "A template joins texts, numbers and truth values",
+      "cases": [
+        {
+          "name": "every-kind-of-value",
+          "source": "export function run(name: string, n: int32, x: float64, y: float32, b: boolean, big: uint64): string { return `${name}: ${n} ${x} ${y} ${b} ${big}`; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": ["a", -5, 0.1, 0.10000000149011612, true, { "integer": "18446744073709551615" }], "gives": "a: -5 0.1 0.1 true 18446744073709551615" }
+          ]
+        },
+        {
+          "name": "no-value-and-no-text",
+          "source": "export function run(): string { return `plain` + `` + `${\"only\"}` + `${\"\"}${\"\"}`; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": "plainonly" }]
+        },
+        {
+          "name": "inside-of-each-other",
+          "source": "export function run(n: int32): string { return `a${n === 0 ? `none${`!`}` : `{${n}}`}b`; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0], "gives": "anone!b" }, { "call": "run", "with": [7], "gives": "a{7}b" }]
+        },
+        {
+          "name": "braces-in-a-value",
+          "source": "export function run(): string { return `${((): int32 => { if (true) { return 1; } return 2; })()}`; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": "1" }]
+        },
+        {
+          "name": "escapes",
+          "source": "export function run(): string { return `\\`\\${x}\\\\ $ {} $x \\u{1F600}\\n`; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": "`${x}\\ $ {} $x 😀\n" }]
+        },
+        {
+          "name": "lines",
+          "source": [
+            "export function run(): string {",
+            "    return `one",
+            "  two",
+            "`;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": "one\n  two\n" }]
+        },
+        {
+          "name": "a-comment-and-a-string-with-braces",
+          "source": "export function run(): string { return `${/* } ` */ \"}`\"}`; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": "}`" }]
+        },
+        {
+          "name": "a-value-that-may-be-of-two-types",
+          "source": "export function run(value: string): string { return `${value.trim()}|${value.byteCount + 1}`; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [" é "], "gives": "é|5" }]
+        }
+      ]
+    },
+    {
+      "rule": "Other values and forms are refused",
+      "cases": [
+        {
+          "name": "a-class",
+          "source": [
+            "class Row { constructor() {} }",
+            "export function run(row: Row): string { return `${row}`; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "BODY03", "at": "row", "start": 81, "end": 84, "expected": "Scalar", "actual": "Nominal" }]
+        },
+        {
+          "name": "a-value-that-may-be-missing",
+          "source": "export function run(name: string | null): string { return `${name}`; }",
+          "library": true,
+          "refused": [{ "code": "BODY03", "at": "name", "start": 61, "end": 65, "expected": "Scalar", "actual": "Union" }]
+        },
+        {
+          "name": "a-list",
+          "source": "export function run(names: string[]): string { return `${names}`; }",
+          "library": true,
+          "refused": [{ "code": "BODY03", "at": "names", "start": 57, "end": 62, "expected": "Scalar", "actual": "List" }]
+        },
+        {
+          "name": "adding-a-variable-to-itself",
+          "source": "export function run(): string { let text = \"a\"; text += text; return text; }",
+          "library": true,
+          "refused": [
+            { "code": "ACCESS03", "at": "text", "start": 56, "end": 60, "related": [{ "at": "text", "start": 48, "end": 52 }] }
+          ]
+        },
+        {
+          "name": "an-empty-value",
+          "source": "export function run(): string { return `a${}b`; }",
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": "}", "start": 43, "end": 44, "expected": "Expression", "actual": "RBrace" }]
+        },
+        {
+          "name": "two-values-in-one-place",
+          "source": "export function run(): string { return `${1 2}`; }",
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": "2", "start": 44, "end": 45, "expected": "RBrace", "actual": "Integer" }]
+        },
+        {
+          "name": "a-function-in-front",
+          "source": "export function run(tag: (text: string) => string): string { return tag`a`; }",
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": "`", "start": 71, "end": 72, "expected": "Semicolon", "actual": "Template" }]
+        },
+        {
+          "name": "a-template-without-an-end",
+          "source": "export function run(): string { return `a${1}; }",
+          "library": true,
+          "refused": [{ "code": "SYN09", "at": "`a${1}; }", "start": 39, "end": 48 }]
+        },
+        {
+          "name": "a-value-without-an-end",
+          "source": "export function run(): string { return `a${1`; }",
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": "`", "start": 44, "end": 45, "expected": "RBrace", "actual": "Template" }]
+        },
+        {
+          "name": "an-unknown-escape",
+          "source": "export function run(): string { return `a\\d`; }",
+          "library": true,
+          "refused": [{ "code": "SYN11", "at": "\\d", "start": 41, "end": 43 }]
+        },
+        {
+          "name": "half-of-a-pair",
+          "source": "export function run(): string { return `\\ud83d`; }",
+          "library": true,
+          "refused": [{ "code": "SYN10", "at": "`\\ud83d`", "start": 39, "end": 47 }]
+        },
+        {
+          "name": "a-type",
+          "source": "export type Name = `a`;",
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": "`", "start": 19, "end": 20, "expected": "Type", "actual": "Template" }]
+        }
+      ]
+    }
+  ]
+}

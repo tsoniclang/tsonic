@@ -1,34 +1,38 @@
 import type { IdList } from "../base/id-list.js";
-import { issueUNSAFE01, issueUNSAFE02, issueUNSAFE03 } from "../diagnostics/codes.js";
+import { ungroup } from "../names/resolution.js";
+import { issueEXTERNAL03, issueLINK10, issueUNSAFE01, issueUNSAFE02, issueUNSAFE03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
+import { libraryName } from "../names/declaration.js";
 import { parameters } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
 import { Family } from "../names/symbol.js";
 import { type borrow, Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
-import type { ExternalRules } from "../source/external.js";
+import type { ExternalRules, ParameterRule } from "../source/external.js";
+import { AllowedText, AllowedTruth } from "../source/facts.js";
 import type { Span } from "../source/span.js";
-import { Arrow, Call } from "../syntax/expression.js";
+import { Arrow, Call, Construct } from "../syntax/expression.js";
 import type { NodeId } from "../syntax/node.js";
-import { Identifier } from "../syntax/production.js";
 import type { Syntax } from "../syntax/tree.js";
 import { numeric } from "../types/domains.js";
 import { isMinimum } from "../types/faults.js";
+import { Scalar } from "../types/value.js";
 import type { TypedRows } from "./body.js";
-import { Invocation, ungroup } from "./calls.js";
+import { Invocation } from "./calls.js";
 import type { Context } from "./context.js";
 import { fail } from "./exits.js";
-import type { DirectCall, TypedExpression } from "./expressions.js";
+import type { DirectCall, ExpressionId, TypedExpression } from "./expressions.js";
+import { leftOut } from "./overloads.js";
 import type { Selected } from "./targets.js";
 
-// The call in `unsafe(() => call)`.
+// The call or the construction in `unsafe(() => call)`.
 function written(syntax: Syntax, whole: Invocation): NodeId | null {
     if (whole.supplied !== null || whole.count() !== 1) return null;
     const arrow = ungroup(syntax, whole.argument(syntax, 0));
     const data = syntax.production(arrow);
     if (!is<Arrow>(data) || data.parameters.count !== 0 || data.annotation !== null) return null;
     const body = ungroup(syntax, data.body.of(arrow));
-    return is<Call>(syntax.production(body)) ? body : null;
+    return is<Call | Construct>(syntax.production(body)) ? body : null;
 }
 
 // The call that is acknowledged. It gives its result to the whole `unsafe(…)`, and there is no function.
@@ -37,12 +41,14 @@ export function acknowledged(context: Context, whole: Invocation, reports: mut<R
     const site = syntax.span(whole.node);
     const call = written(syntax, whole);
     const data = call === null ? null : syntax.production(call);
-    if (call === null || !is<Call>(data)) {
+    if (call === null || !is<Call | Construct>(data)) {
         reports.report(Finding.plain(issueUNSAFE02, site, null));
         return null;
     }
+    const inner = new Invocation(whole.node, call, data, whole.checked, whole.expected);
+    if (is<Construct>(data)) return inner;
     const name = ungroup(syntax, data.callee.of(call));
-    if (is<Identifier>(syntax.production(name))) {
+    if (context.bindings.named(name)) {
         const value = context.bindings.requireValue(name, reports);
         if (value === null) return null;
         if (!is<Family>(value)) {
@@ -50,17 +56,44 @@ export function acknowledged(context: Context, whole: Invocation, reports: mut<R
             return null;
         }
     }
-    return new Invocation(whole.node, call, data, whole.checked, whole.expected);
+    return inner;
 }
 
-// Only a declared function can be an external operation.
+// Only a declared function, method or constructor can be an external operation.
 export function refused(syntax: Syntax, call: NodeId, whole: Span): Finding {
     return Finding.plain(issueUNSAFE02, syntax.span(call), whole);
 }
-// Whether the operation has a condition, so that its name alone cannot be a value.
-export function conditional(context: Context, target: Selected): boolean {
+// Why the name of a function cannot be a value: a function type has no place for a condition or a list of values.
+export function refusedValue(context: Context, target: Selected, site: Span): Finding | null {
+    const bindings: borrow<Bindings> = context.bindings;
+    const missing = leftOut(bindings, target.declaration);
+    if (missing !== null) {
+        const omission = bindings.syntax().items.omission(missing);
+        return Finding.unavailable(issueLINK10, site, omission.name, omission.reason);
+    }
     const slot = target.header.external;
-    return slot !== null && context.bindings.syntax().external(slot).effects.unsafe;
+    if (slot === null) return null;
+    const rules = context.headers.rules(slot);
+    const name = bindings.nameNode(target.declaration);
+    const reason = rules.effects.unsupported;
+    if (reason !== null) {
+        const shown = libraryName(bindings.syntax(), bindings.definition(target.declaration), name);
+        return Finding.unavailable(issueLINK10, site, shown, reason);
+    }
+    if (rules.unsafe) return Finding.plain(issueUNSAFE01, site, bindings.syntax().span(name));
+    return rules.limited() ? Finding.plain(issueEXTERNAL03, site, bindings.syntax().span(name)) : null;
+}
+
+// Whether the argument is a constant of the list.
+function listed(rows: TypedRows, rule: ParameterRule, id: ExpressionId): boolean {
+    const value = rows.known.constant(rows.expressions, id);
+    for (let slot: uint32 = 0; slot < rule.valueCount(); slot += 1) {
+        const allowed = rule.value(slot);
+        if (is<AllowedText>(allowed) && is<string>(value) && value === allowed.text) return true;
+        const truth = is<Scalar>(value) ? value.booleanValue() : null;
+        if (is<AllowedTruth>(allowed) && truth !== null && truth === allowed.value) return true;
+    }
+    return false;
 }
 
 export class ExternalUse implements ImplicitlyCopyable {
@@ -78,11 +111,17 @@ export class ExternalUse implements ImplicitlyCopyable {
         const definition = context.bindings.definition(this.target.declaration);
         const list = parameters(syntax, definition);
         if (slot === null || list === null) throw new Error("Missing contract of an external operation");
-        const rules: borrow<ExternalRules> = syntax.external(slot);
+        const rules: borrow<ExternalRules> = context.headers.rules(slot);
         let valid = true;
         for (let i: uint32 = 0; i < inputs.count(); i += 1) {
-            if (!rules.parameter(i).excludesMinimum()) continue;
+            const rule = rules.parameter(i);
             const value = rows.expressions.at(inputs.at(i));
+            if (rule.limited() && !listed(rows, rule, inputs.at(i))) {
+                const input = syntax.child(definition, list.first + i);
+                reports.report(Finding.plain(issueEXTERNAL03, syntax.span(value.node), syntax.span(input)));
+                valid = false;
+            }
+            if (!rule.excludesMinimum()) continue;
             const domain = numeric(context.headers.types().kind(value.type));
             const bits = rows.known.bits(rows.expressions, inputs.at(i));
             if (domain === null || bits === null || !isMinimum(domain, bits)) continue;
@@ -104,8 +143,16 @@ export class ExternalUse implements ImplicitlyCopyable {
             reports.report(refused(syntax, this.invocation.call, syntax.span(this.invocation.node)));
             return false;
         }
-        if (syntax.external(slot).effects.unsafe !== unsafe) {
-            const name = syntax.span(context.bindings.nameNode(this.target.declaration));
+        const rules = context.headers.rules(slot);
+        const node = context.bindings.nameNode(this.target.declaration);
+        const reason = rules.effects.unsupported;
+        if (reason !== null) {
+            const name = libraryName(syntax, context.bindings.definition(this.target.declaration), node);
+            reports.report(Finding.unavailable(issueLINK10, site, name, reason));
+            return false;
+        }
+        if (rules.unsafe !== unsafe) {
+            const name = syntax.span(node);
             reports.report(Finding.plain(unsafe ? issueUNSAFE02 : issueUNSAFE01, site, name));
             return false;
         }
@@ -119,12 +166,16 @@ function change(context: mut<Context>, rows: mut<TypedRows>, call: DirectCall, f
     if (slot === null) throw new Error("Missing contract of an external operation");
     const bindings: borrow<Bindings> = context.bindings;
     const syntax = bindings.syntax();
-    const rules: borrow<ExternalRules> = syntax.external(slot);
+    const rules: borrow<ExternalRules> = context.headers.rules(slot);
+    const receiver = call.target.header.receiver;
+    const before: uint32 = receiver === null ? 0 : 1;
     for (let i: uint32 = 0; i < call.count; i += 1) {
-        if (!context.headers.types().parameterAccess(call.target.header.signature, i).mutable()) continue;
+        const access = receiver !== null && i === 0 ? receiver
+            : context.headers.types().parameterAccess(call.target.header.signature, i - before);
+        if (!access.mutable()) continue;
         const id = rows.argument(call.first, i);
         const site = syntax.span(rows.expressions.at(id).node);
-        const write = failing ? rules.parameter(i).failure : rules.parameter(i).normal;
+        const write = failing ? rules.input(i).failure : rules.input(i).normal;
         if (write.whole()) context.flow.exclusive(rows, id, site, reports);
         else if (write.changes()) context.flow.contents(rows, id, site, reports);
     }
@@ -134,7 +185,7 @@ function change(context: mut<Context>, rows: mut<TypedRows>, call: DirectCall, f
 export function performed(context: mut<Context>, rows: mut<TypedRows>, call: DirectCall, site: Span, reports: mut<Reports>): boolean {
     const slot = call.target.header.external;
     if (slot === null) return false;
-    const fails = context.bindings.syntax().external(slot).effects.mayFail && context.exits.active;
+    const fails = context.headers.rules(slot).effects.mayFail && context.exits.active;
     if (fails) {
         const mark = context.flow.facts.mark();
         const removed = context.flow.written.count();

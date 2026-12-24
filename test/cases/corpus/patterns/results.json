@@ -1,0 +1,486 @@
+{
+  "rules": [
+    {
+      "rule": "A repetition and its groups follow the rules of JavaScript",
+      "cases": [
+        {
+          "name": "a-counted-one-that-can-be-empty",
+          "source": "export function run(t: string): string { const m = /^(a?){2}b$/.find(t); if (m === null) return \"none\"; const g = m.group(1); return g === null ? \"null\" : \"<\" + g + \">\"; }",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "b"
+              ],
+              "gives": "<>"
+            },
+            {
+              "call": "run",
+              "with": [
+                "ab"
+              ],
+              "gives": "<>"
+            },
+            {
+              "call": "run",
+              "with": [
+                "aab"
+              ],
+              "gives": "<a>"
+            },
+            {
+              "call": "run",
+              "with": [
+                "aaab"
+              ],
+              "gives": "none"
+            }
+          ]
+        },
+        {
+          "name": "each-round-forgets-the-groups",
+          "source": "export function run(t: string): string { const m = /(a(b)?)+/.find(t); if (m === null) return \"none\"; const g = m.group(2); return g === null ? \"null\" : \"<\" + g + \">\"; }",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "aba"
+              ],
+              "gives": "null"
+            },
+            {
+              "call": "run",
+              "with": [
+                "abab"
+              ],
+              "gives": "<b>"
+            },
+            {
+              "call": "run",
+              "with": [
+                "c"
+              ],
+              "gives": "none"
+            }
+          ]
+        },
+        {
+          "name": "an-empty-round-ends-it",
+          "source": "export function run(t: string): string { const m = /^(?:|a)*$/.find(t); if (m === null) return \"none\"; const g = m.group(0); return g === null ? \"null\" : \"<\" + g + \">\"; }",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                ""
+              ],
+              "gives": "<>"
+            },
+            {
+              "call": "run",
+              "with": [
+                "aa"
+              ],
+              "gives": "<aa>"
+            },
+            {
+              "call": "run",
+              "with": [
+                "b"
+              ],
+              "gives": "none"
+            }
+          ]
+        },
+        {
+          "name": "behind",
+          "source": "export function run(t: string): string { const m = /(?<=(\\d+)(\\d+))$/.find(t); if (m === null) return \"none\"; const g = m.group(1); return g === null ? \"null\" : \"<\" + g + \">\"; }",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "1053"
+              ],
+              "gives": "<1>"
+            }
+          ]
+        },
+        {
+          "name": "to-a-group-that-took-no-part",
+          "source": "export function run(t: string): string { const m = /(?:(a)|b)\\1c/.find(t); if (m === null) return \"none\"; const g = m.group(0); return g === null ? \"null\" : \"<\" + g + \">\"; }",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "bc"
+              ],
+              "gives": "<bc>"
+            },
+            {
+              "call": "run",
+              "with": [
+                "aac"
+              ],
+              "gives": "<aac>"
+            },
+            {
+              "call": "run",
+              "with": [
+                "ac"
+              ],
+              "gives": "none"
+            }
+          ]
+        },
+        {
+          "name": "without-case-outside-of-ascii",
+          "source": "export function run(t: string): string { const m = /^[äσ]+$/i.find(t); if (m === null) return \"none\"; const g = m.group(0); return g === null ? \"null\" : \"<\" + g + \">\"; }",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "ÄΣς"
+              ],
+              "gives": "<ÄΣς>"
+            },
+            {
+              "call": "run",
+              "with": [
+                "AS"
+              ],
+              "gives": "none"
+            }
+          ]
+        },
+        {
+          "name": "the-end-of-each-line",
+          "source": "export function run(t: string): string { let r = \"\"; for (const m of /^.*$/m.findAll(t)) r += `${t.offset16(m.start)}-${t.offset16(m.end)}:${m.text};`; return r; }",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "a\nbc\n"
+              ],
+              "gives": "0-1:a;2-4:bc;5-5:;"
+            },
+            {
+              "call": "run",
+              "with": [
+                ""
+              ],
+              "gives": "0-0:;"
+            }
+          ]
+        },
+        {
+          "name": "a-point-for-every-character",
+          "source": "export function run(t: string): string { let r = \"\"; for (const m of /a.b/s.findAll(t)) r += `${t.offset16(m.start)}-${t.offset16(m.end)}:${m.text};`; return r; }",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "a\nb a😀b"
+              ],
+              "gives": "0-3:a\nb;4-8:a😀b;"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A search for all goes on by characters",
+      "cases": [
+        {
+          "name": "empty-matches",
+          "source": "export function run(t: string): string { let r = \"\"; for (const m of /(?:)/.findAll(t)) r += `${t.offset16(m.start)}-${t.offset16(m.end)}:${m.text};`; return r; }",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "😀"
+              ],
+              "gives": "0-0:;2-2:;"
+            },
+            {
+              "call": "run",
+              "with": [
+                "ab"
+              ],
+              "gives": "0-0:;1-1:;2-2:;"
+            },
+            {
+              "call": "run",
+              "with": [
+                ""
+              ],
+              "gives": "0-0:;"
+            }
+          ]
+        },
+        {
+          "name": "empty-or-not",
+          "source": "export function run(t: string): string { let r = \"\"; for (const m of /x*/.findAll(t)) r += `${t.offset16(m.start)}-${t.offset16(m.end)}:${m.text};`; return r; }",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "axxb"
+              ],
+              "gives": "0-0:;1-3:xx;3-3:;4-4:;"
+            },
+            {
+              "call": "run",
+              "with": [
+                "😀x"
+              ],
+              "gives": "0-0:;2-3:x;3-3:;"
+            }
+          ]
+        },
+        {
+          "name": "beside-each-other",
+          "source": "export function run(t: string): string { let r = \"\"; for (const m of /\\d/.findAll(t)) r += `${t.offset16(m.start)}-${t.offset16(m.end)}:${m.text};`; return r; }",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "12 3"
+              ],
+              "gives": "0-1:1;1-2:2;3-4:3;"
+            }
+          ]
+        },
+        {
+          "name": "twice-with-one-pattern",
+          "source": "const p = /\\d/;\nexport function run(t: string): string { const a = p.find(t); const b = p.find(t); return a === null || b === null ? \"none\" : a.text + b.text; }",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "x12"
+              ],
+              "gives": "11"
+            },
+            {
+              "call": "run",
+              "with": [
+                "x"
+              ],
+              "gives": "none"
+            }
+          ]
+        },
+        {
+          "name": "two-loops-in-turns",
+          "source": "const p = /\\d/;\nexport function run(t: string, u: string): string { let r = \"\"; for (const a of p.findAll(t)) for (const b of p.findAll(u)) r += a.text + b.text + \" \"; return r; }",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "12",
+                "34"
+              ],
+              "gives": "13 14 23 24 "
+            }
+          ]
+        },
+        {
+          "name": "from-a-position",
+          "source": "export function run(t: string): string { const p = /a/; const m = p.find(t); if (m === null) return \"none\"; const n = p.find(t, m.end); return n === null ? \"one\" : `${t.offset16(n.start)}`; }",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "ba😀a"
+              ],
+              "gives": "4"
+            },
+            {
+              "call": "run",
+              "with": [
+                "a"
+              ],
+              "gives": "one"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A replacement is put in as it is",
+      "cases": [
+        {
+          "name": "a-text",
+          "source": "export function run(t: string): string { return t.replace(/b+/, \"-\") + \"|\" + t.replaceAll(/b+/, \"-\"); }",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "abbcb"
+              ],
+              "gives": "a-cb|a-c-"
+            },
+            {
+              "call": "run",
+              "with": [
+                "x"
+              ],
+              "gives": "x|x"
+            }
+          ]
+        },
+        {
+          "name": "the-signs-of-javascript",
+          "source": "export function run(t: string): string { return t.replace(/(b)/, \"$&$1\") + \"|\" + t.replaceAll(/(b)/, \"$&$1\"); }",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "abc"
+              ],
+              "gives": "a$&$1c|a$&$1c"
+            }
+          ]
+        },
+        {
+          "name": "empty-matches-in-a-replacement",
+          "source": "export function run(t: string): string { return t.replace(/(?:)/, \"-\") + \"|\" + t.replaceAll(/(?:)/, \"-\"); }",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "😀"
+              ],
+              "gives": "-😀|-😀-"
+            },
+            {
+              "call": "run",
+              "with": [
+                ""
+              ],
+              "gives": "-|-"
+            }
+          ]
+        },
+        {
+          "name": "a-function",
+          "source": "export function run(t: string): string { return t.replaceAll(/(?<n>\\d)(x)?/, (m: Match): string => { const x = m.group(2); return \"<\" + (m.group(\"n\") ?? \"\") + (x === null ? \"\" : \"!\") + \">\"; }); }",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "1x2 3"
+              ],
+              "gives": "<1!><2> <3>"
+            }
+          ]
+        },
+        {
+          "name": "the-same-pattern-in-its-function",
+          "source": "const p = /\\d/;\nexport function run(t: string): string { return t.replaceAll(p, (m: Match): string => m.text + \"45\".replaceAll(p, \"z\")); }",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "1 2"
+              ],
+              "gives": "1zz 2zz"
+            }
+          ]
+        },
+        {
+          "name": "after-a-function-that-threw",
+          "source": "const p = /\\d/;\nfunction stop(): string { throw new Error(\"own\"); }\nexport function run(t: string): string { let r = \"\"; try { r = t.replaceAll(p, (m: Match): string => stop()); } catch { r = \"caught \"; } return r + t.replaceAll(p, \"z\"); }",
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                "1 2"
+              ],
+              "gives": "caught z z"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

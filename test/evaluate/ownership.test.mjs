@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
-import { compileClient } from "../../bootstrap/client.mjs";
-import { build, describe, generate, repair, types } from "../verify/bodies.mjs";
+import { build, compileChecker, describe, generate, repair, types } from "../verify/bodies.mjs";
 import { load } from "./build.mjs";
 import { Model, Tape, TooLong } from "./owners.mjs";
 
@@ -9,7 +8,7 @@ const seeds = { first: Number(process.env.EVALUATE_SEED ?? 1), count: Number(pro
 let client, known;
 before(async () => {
     await load();
-    client = await compileClient("test/verify/client.tsonic.ts");
+    client = await compileChecker();
     known = describe(client);
 });
 
@@ -79,7 +78,7 @@ test("an owned input that one branch moves away is released by flag at the end",
 function several(guarded) {
     const seen = { bodies: 0, refused: 0, runs: 0, long: 0, owners: 0, partial: 0, failures: 0 };
     for (let seed = seeds.first; seed < seeds.first + seeds.count; seed += 1) {
-        const body = generate(seed, true, guarded);
+        const body = generate(seed, true, guarded, false, false);
         let finds = findings(body);
         while (finds.length !== 0 && repair(body, finds)) finds = findings(body);
         if (finds.length !== 0) { seen.refused += 1; continue; }

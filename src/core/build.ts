@@ -102,4 +102,15 @@ export class Widen implements ImplicitlyCopyable {
     }
 }
 
-export type Build = Begin | Complete | ArrayBuild | ArrayFill | ClosureBuild | InterfaceBuild | Widen;
+// One text. A part is a text, a number or a truth value.
+export class Join implements ImplicitlyCopyable {
+    readonly result: SlotId;
+    readonly parts: Run<Taken>;
+
+    constructor(result: SlotId, parts: Run<Taken>) {
+        this.result = result;
+        this.parts = parts;
+    }
+}
+
+export type Build = Begin | Complete | ArrayBuild | ArrayFill | ClosureBuild | InterfaceBuild | Widen | Join;

@@ -1,0 +1,11 @@
+{
+  "rules": [
+    { "rule": "a constant says what it can hold", "cases": [
+      {"name":"map","library":true,"source":"export const names = new Map<string, int32>();","refused":[{"code":"CONST03","at":"names","start":13,"end":18,"related":[{"start":21,"end":45,"at":"new Map<string, int32>()"}],"reason":"A constant of a module has numbers, texts, boolean, null, arrays, and classes and objects with only these. Make other values in a function."}]},
+      {"name":"function","library":true,"source":"export const f = (n: int32) => n;","refused":[{"code":"CONST03","at":"f","start":13,"end":14,"related":[{"start":17,"end":32,"at":"(n: int32) => n"}],"reason":"A constant of a module has numbers, texts, boolean, null, arrays, and classes and objects with only these. Make other values in a function."}]},
+      {"name":"running-value","library":true,"source":"function g(n: int32): int32 { return n; } export function f(n: int32): int32 { return comptime(g(n)); }","refused":[{"code":"CONST03","at":"comptime(g(n))","start":86,"end":100,"related":[{"start":95,"end":99,"at":"g(n)"},{"start":97,"end":98,"at":"n"}],"reason":"It uses a value that is known only when the program runs."}]},
+      {"name":"running-name","library":true,"source":"function g(n: int32): int32 { return n; } export function f(n: int32): int32 { const m = n; return comptime(g(m)); }","refused":[{"code":"CONST03","at":"comptime(g(m))","start":99,"end":113,"related":[{"start":89,"end":90,"at":"n"}],"reason":"It uses a value that is known only when the program runs."}]},
+      {"name":"map-result","library":true,"source":"function g(): Map<int32, int32> { return new Map<int32, int32>(); } export function f(): void { const a = comptime(g()); }","refused":[{"code":"CONST03","at":"comptime(g())","start":106,"end":119,"reason":null}]}
+    ] }
+  ]
+}

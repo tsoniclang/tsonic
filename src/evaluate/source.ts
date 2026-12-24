@@ -4,7 +4,7 @@ import type { ChangedElement, Constant, ConstantId } from "../core/constant.js";
 import type { Delivery } from "../core/delivery.js";
 import type { Closure, Instance } from "../core/function.js";
 import type { ClosureId, DeliveryId, InstanceId, ModuleConstantId } from "../core/key.js";
-import type { ClassLayout, Cleanup, CleanupPart, Field } from "../core/layout.js";
+import type { Cleanup, CleanupPart, Field } from "../core/layout.js";
 import type { Run } from "../core/run.js";
 import type { Verified } from "../core/verified.js";
 import type { borrow, mut, uint32 } from "../platform/core.js";
@@ -21,7 +21,8 @@ export interface Source {
     // Null if the constant is not evaluated yet.
     constant(id: ModuleConstantId): ConstantId | null;
     value(id: ConstantId): Constant;
-    layout(type: TypeId): ClassLayout | null;
+    // The fields of a class or a record. Null for other types.
+    fieldsOf(type: TypeId): Run<Field> | null;
     cleanup(type: TypeId): Cleanup | null;
     delivery(id: DeliveryId): Delivery;
     field(run: Run<Field>, position: uint32): Field;
@@ -36,7 +37,9 @@ export interface Source {
 // because the same rows cannot be read through `Source` while they change.
 export interface ConstantRows {
     types(): borrow<Types, this>;
-    layout(type: TypeId): ClassLayout | null;
+    fieldsOf(type: TypeId): Run<Field> | null;
+    // The values of the class are objects with several names.
+    shared(type: TypeId): boolean;
     cleanup(type: TypeId): Cleanup | null;
     field(run: Run<Field>, position: uint32): Field;
     addConstant(this: mut<this>, row: Constant): ConstantId;

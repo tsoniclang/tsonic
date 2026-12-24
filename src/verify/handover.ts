@@ -9,16 +9,18 @@ import { CaptureSlot, InputSlot, Slot, type SlotId } from "../core/slot.js";
 import type { DiagnosticCode } from "../diagnostics/detail.js";
 import { issueDROP03, issueFINISH03 } from "../diagnostics/codes.js";
 import type { RegionId } from "../flow/regions.js";
-import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";
-import type { Ledger, Lending, Reach } from "./access.js";
-import { dutyFinish } from "./evidence.js";
+import type { Ledger, Reach } from "./access.js";
+import { Crossings } from "./crossings.js";
+import { dutyFinish, type Evidence } from "./evidence.js";
 import { captureNumber, closureOwner, type DemandId, type Demands, type Owner, ownerOf, partBehind, partFirst,
-    partLoan } from "./demands.js";
+    partKept, partLoan } from "./demands.js";
 import { Misuse } from "./journal.js";
-import type { SupportId } from "./supports.js";
+import type { Lending, SupportId } from "./supports.js";
 import type { Threads } from "./threads.js";
+import type { TypeId } from "../types/type-rows.js";
 
 // A region that a function gets, and which part of its input that is.
 class Exposed implements ImplicitlyCopyable {
@@ -52,7 +54,16 @@ class Exposure {
         }
     }
 
-    private positions(this: mut<Exposure>, ledger: mut<Ledger>, held: Lending, region: RegionId, first: uint32 | null): void {
+    // The loan in the slot itself. The type says which places inside of something it can refer to.
+    private lent(this: mut<Exposure>, ledger: mut<Ledger>, support: SupportId, type: TypeId): void {
+        for (let position: uint32 = 0; position < ledger.supports.entryCount(support); position += 1) {
+            const entry = ledger.supports.entryAt(support, position);
+            if (entry.access.changes) this.add(partLoan, ledger.storage.typed(entry.region, type));
+        }
+    }
+
+    private positions(this: mut<Exposure>, ledger: mut<Ledger>, held: Lending, place: RegionId, first: uint32 | null): void {
+        const region = ledger.storage.regions.base(place);
         const type = ledger.storage.typeOf(region);
         if (type === null) {
             // Loans of several types are behind it.
@@ -82,7 +93,8 @@ class Exposure {
         else if (content.mutable()) {
             const cell = ledger.storage.cell(region);
             const support = ledger.supportOf(held, cell);
-            this.entries(ledger, support, partLoan);
+            const type = ledger.body.rows.slots.at(slot).type;
+            this.lent(ledger, support, type);
         }
         for (let position: uint32 = 0; position < rowCount(this.rows); position += 1) {
             const next = rowAt(this.rows, position).region;
@@ -101,6 +113,7 @@ export class Handover {
     private refused: PairIndex;
     private kept: PairIndex;
     private readonly request: Span | null;
+    crossings: Crossings;
     // False in a walk that only gives facts.
     active: boolean;
 
@@ -111,12 +124,24 @@ export class Handover {
         this.threads = threads;
         this.refused = new PairIndex();
         this.kept = new PairIndex();
+        this.crossings = new Crossings();
         this.active = true;
     }
 
     // False if the operation was here in an earlier round.
     first(this: mut<Handover>, operation: OperationId): boolean {
         return this.kept.insert(0xffff_ffff, operation.position, 0) === null;
+    }
+
+    // The body keeps the loans inside of this input, and its callers have to know it. Only they know what is inside of a
+    // function, of an interface value or of a type argument. False if the declaration of the function shows a loan there.
+    keepsInput(this: mut<Handover>, evidence: Evidence, input: uint32, type: TypeId): boolean {
+        for (let next: uint32 = 0; next < evidence.loanCount(type); next += 1) {
+            if (!evidence.loan(type, next).access.owned() && this.request === null) return false;
+            const own = this.demands.node(this.owner, input, partKept);
+            this.demands.mark(own);
+        }
+        return true;
     }
 
     // Somebody keeps a loan that `by` has put into an input: this body, or `callee` if it does.
@@ -126,13 +151,14 @@ export class Handover {
     }
 
     // The function does it by itself, or `callee` does it if it replaces its share.
-    private record(this: mut<Handover>, ledger: mut<Ledger>, region: RegionId, callee: DemandId | null, by: OperationId): void {
-        if (!this.active) return;
+    private record(this: mut<Handover>, ledger: mut<Ledger>, place: RegionId, callee: DemandId | null, by: OperationId): void {
+        const region = wholeOf(ledger, place);
+        if (!this.active || region === null) return;
         const code = receiver(ledger, region);
         if (code !== null) {
             const key: uint32 = callee === null ? 0 : callee.position + 1;
             if (this.refused.insert(key, by.position, 0) === null) {
-                this.demands.refuse(callee, new Misuse(code, siteOf(ledger, by), ledger.evidence.routine()), null);
+                this.demands.refuse(callee, Misuse.plain(code, siteOf(ledger, by), ledger.evidence.routine()), null);
             }
         }
         const share = this.share(ledger, region);
@@ -197,13 +223,22 @@ export class Handover {
         let exposure = new Exposure();
         exposure.read(ledger, held, slot);
         const filler = ledger.scopes.filler(slot);
-        if (filler === null) return;
+        if (filler === null) throw new Error("A value that nobody has made is given away");
         for (let position: uint32 = 0; position < rowCount(exposure.rows); position += 1) {
             const row = rowAt(exposure.rows, position);
             const callee = owner === null ? null : this.demands.node(owner, input, row.part);
             this.record(ledger, row.region, callee, filler);
         }
     }
+}
+
+// A place somewhere inside of a region can be the whole region, but only if the types say so.
+function wholeOf(ledger: Ledger, region: RegionId): RegionId | null {
+    if (!ledger.storage.loose(region)) return region;
+    const base = ledger.storage.regions.base(region);
+    const type = ledger.storage.typeOf(base);
+    const seen = ledger.storage.typeOf(region);
+    return type === null || seen === null || ledger.evidence.fits(type, seen) ? base : null;
 }
 
 // What a hook gets with `this`, and the value that a finish method owns.

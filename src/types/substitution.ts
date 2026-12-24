@@ -1,4 +1,4 @@
-import { Application, ClassType, InterfaceType, LibraryType, SelfType, Signature, UnionType, Variable,
+import { Application, ClassType, InterfaceType, LibraryType, RecordType, SelfType, Signature, UnionType, Variable,
     type Type, type TypeRange, sameTypeId, type TypeId, type TypeRow, ParameterList, type TypeList } from "./type-rows.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
@@ -15,7 +15,7 @@ import { appendRow, createList, popRow, rowCount, type List } from "../platform/
 import { PairIndex } from "../base/pair-index.js";
 import { type Environment } from "./environments.js";
 import type { Types } from "./formation.js";
-import type { SubstitutionMark, ValuePosition, ValueRequirements } from "./requirements.js";
+import { sized, type SubstitutionMark, type ValuePosition, type ValueRequirements } from "./requirements.js";
 
 export class Renaming implements ImplicitlyCopyable {
     readonly owner: DeclarationId;
@@ -77,13 +77,15 @@ function mapped(cache: PairIndex, scope: uint32, type: TypeId): TypeId {
     return new Id<TypeRow>(row);
 }
 
-function children(shape: Type): TypeRange | null {
+// The types that a type is made of. The result of a function type is not one of them.
+export function children(shape: Type): TypeRange | null {
     if (is<Signature>(shape)) return shape.inputs;
     if (is<UnionType>(shape)) return shape.alternatives;
     if (is<Application>(shape)) return shape.actuals;
     if (is<LibraryType>(shape)) return shape.actuals;
     if (is<InterfaceType>(shape)) return shape.actuals;
     if (is<ClassType>(shape)) return shape.actuals;
+    if (is<RecordType>(shape)) return shape.fields;
     return null;
 }
 
@@ -165,6 +167,7 @@ export class Substitutions {
         if (types.constructorArity(actual) !== types.bounds.binderArity(owner, slot)
             || !sameTypeId(types.staticDomain(actual), types.bounds.binderDomain(owner, slot))) return false;
         if (this.obligations === null) return true;
+        if (!sized(types, actual, reports, site)) return false;
         const reason = this.obligations.get(owner, slot);
         if (reason === null) this.obligations.forward(types, owner, slot, actual, site);
         else if (!this.obligations.value(types, actual, reason, reports, site)) return false;
@@ -175,7 +178,7 @@ export class Substitutions {
         reports: mut<Reports>, site: Span): boolean {
         if (!reports.admitWork(chargeSubstitution, actuals.count(), site)) return false;
         for (let slot: uint32 = 0; slot < actuals.count(); slot += 1) {
-            if (!this.accepts(types, new Variable(owner, slot), actuals.at(slot), reports, site)) return false;
+            if (!this.accepts(types, new Variable(owner, slot, false), actuals.at(slot), reports, site)) return false;
         }
         return true;
     }
@@ -185,6 +188,13 @@ export class Substitutions {
         const owner = types.selfOwner(match.contract);
         if (!this.validate(types, owner, argumentsList, reports, site)) return null;
         return types.environment(owner, argumentsList, match.receiver);
+    }
+
+    // For the types of a call that it has found so far.
+    answers(this: mut<Substitutions>, types: mut<Types>, owner: DeclarationId, actuals: TypeList,
+        reports: mut<Reports>, site: Span): Environment | null {
+        if (!this.validate(types, owner, actuals, reports, site)) return null;
+        return types.answers(owner, actuals);
     }
 
     bind(this: mut<Substitutions>, types: mut<Types>, owner: DeclarationId, actuals: TypeList,
@@ -250,6 +260,7 @@ export class Substitutions {
         if (is<ClassType>(shape)) return types.nominal(shape.declaration, this.items, kindNominal);
         if (is<InterfaceType>(shape)) return types.nominal(shape.declaration, this.items, kindInterface);
         if (is<UnionType>(shape)) return types.union(this.items, reports, site);
+        if (is<RecordType>(shape)) return types.recordOf(shape.names, this.items);
         throw new Error("Unexpected substitution target");
     }
 
@@ -275,7 +286,7 @@ export class Substitutions {
         let image = type;
         if (is<SelfType>(shape) && context.self !== null && shape.owner.same(context.owner)) {
             image = context.self;
-        } else if (is<Variable>(shape) && shape.declaration.same(context.owner)) {
+        } else if (is<Variable>(shape) && shape.declaration.same(context.owner) && shape.asked === context.asked) {
             image = types.substitutionArgument(context, shape.position);
         }
         this.cache.insert(context.scope, type.position, image.position);

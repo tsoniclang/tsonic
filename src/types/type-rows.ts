@@ -6,8 +6,9 @@ import type { NumericBits } from "../platform/bits.js";
 import { is, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, type List } from "../platform/list.js";
 import { Kind, kindApplication, kindCallable, kindInterface, kindNominal, kindSelf, kindStaticValue,
-    kindTypeConstructor, kindUnion, kindVariable, kindWildcard } from "./domains.js";
+    kindRecord, kindTypeConstructor, kindUnion, kindVariable, kindWildcard } from "./domains.js";
 import { mutableMode, readMode, type ResultBindingId, type ResultMode, valueMode } from "./origins.js";
+import type { RecordNames } from "./steps.js";
 
 export type TypeId = Id<TypeRow>;
 export type TypeList = IdList<TypeRow>;
@@ -136,10 +137,13 @@ export class SelfType implements ImplicitlyCopyable {
 export class Variable implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
     readonly position: uint32;
+    // Whether it is what a call has not found yet. In the body of its declaration the parameter itself is a known type.
+    readonly asked: boolean;
 
-    constructor(declaration: DeclarationId, position: uint32) {
+    constructor(declaration: DeclarationId, position: uint32, asked: boolean) {
         this.declaration = declaration;
         this.position = position;
+        this.asked = asked;
     }
 }
 
@@ -213,8 +217,19 @@ export class UnionType implements ImplicitlyCopyable {
     constructor(alternatives: TypeRange) { this.alternatives = alternatives; }
 }
 
+// The types of the fields stand in the order of the names.
+export class RecordType implements ImplicitlyCopyable {
+    readonly names: RecordNames;
+    readonly fields: TypeRange;
+
+    constructor(names: RecordNames, fields: TypeRange) {
+        this.names = names;
+        this.fields = fields;
+    }
+}
+
 export type Type = Primitive | Wildcard | SelfType | Variable | ConstructorType | StaticValue
-    | ClassType | InterfaceType | LibraryType | Application | Signature | UnionType;
+    | ClassType | InterfaceType | LibraryType | Application | Signature | UnionType | RecordType;
 
 // The union owns its payload. No position in another table determines which
 // fields exist. Open variables and wildcard patterns are independent facts.
@@ -242,6 +257,7 @@ export class TypeRow implements ImplicitlyCopyable {
         if (is<LibraryType>(shape)) return new Kind(shape.family);
         if (is<Application>(shape)) return kindApplication;
         if (is<Signature>(shape)) return kindCallable;
+        if (is<RecordType>(shape)) return kindRecord;
         return kindUnion;
     }
 }

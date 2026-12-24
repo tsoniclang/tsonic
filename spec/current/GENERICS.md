@@ -27,8 +27,14 @@ A class must explicitly `implement` the required interface (TypeScript
 generic arguments and original parameter identities, then check a public
 instance member with the same modes, types, arity, result, origin relations
 and compatible exit guarantees. Parameter *names* may differ if the origin
-relations still match. No structurally inferred conformance. An interface
+relations still match. No structurally inferred conformance to an interface. An interface
 cannot claim a compiler-derived transfer or sharing capability.
+
+A bound by shape, `T extends { name: string }`, asks for public fields with
+exactly these types. A record, a class, a union whose members all have them,
+and a parameter with such a bound fit. The body can read, copy and lend these
+fields, and cannot change or move them. `has<{ age: int32 }>(x)` asks the same
+in a body, and each instance has its own answer.
 
 In a **bound**, an interface supplies requirements at check time. No
 runtime argument is added for the bound. Require all intersection members.
@@ -153,7 +159,13 @@ distinguish signatures. Imports of the same declaration do not add candidates.
    matching of applications with known heads. A repeated binder must agree.
    A known static component can bind a static parameter. Bare literals remain
    pending until an input fixes their type; otherwise use their defaults for
-   a free ordinary parameter. No inference from the desired result alone,
+   a free ordinary parameter. An array literal waits in the same way: its
+   elements are typed, and the parameter says whether it is a fixed array, a
+   list or a slice. For `T[]`, `T[N]` and `Slice<T>` the first element that is
+   more than a bare number gives `T`, and otherwise the default of the numbers.
+   For `T` alone it is the fixed array that it is without a place. An operand
+   of a declared operator does not wait: it is a fixed array.
+   No inference from the desired result alone,
    inversion of arbitrary static computations or guessing a type constructor.
 3. Substitute, check constraints, then type pending expressions under each
    remaining candidate, including typed arrow expectations. An established
@@ -163,17 +175,28 @@ distinguish signatures. Imports of the same declaration do not add candidates.
    coercions or optional parameters invented during applicability.
    An arrow missing annotations needs one callable expectation. In a
    union consider only callable arms of that arity consistent with every
-   written component, including grants and result origins. Exactly one
+   written component, including grants and result origins. If there is none,
+   consider the arms with more inputs, because an arrow may leave out the
+   last ones. Exactly one
    such arm supplies the missing information. Do not use the body to
-   choose an arm; add annotations to disambiguate. A callable that fits
+   choose an arm; add annotations to disambiguate. If an arrow has no
+   written result and the types of its inputs are known, its body gives a
+   type for the result of the parameter, before the defaults of literals. A callable that fits
    via a union ranks by inclusion, not exact match. Distinct overloads
    still test their respective callable expectations independently.
 4. Per argument prefer exact to inclusion or interface delivery. Both
-   nonexact fits have equal rank. For a literal, prefer its
+   nonexact fits have equal rank. An arrow that leaves out inputs comes after
+   both, and the fewer it leaves out the better. For a literal, prefer its
    fitting default over other fitting nondefault types; those tie. Compare
    elementwise, not by summing costs: a better candidate must be no worse
    everywhere and better somewhere. Apply the same test to literal injection
-   within a union before considering inclusion. One surviving nondominated
+   within a union before considering inclusion. The elements of an array
+   literal are compared like arguments of their own, and its form is one more:
+   a fixed array is better than a list or a slice, because it is what the
+   literal is without a place. Those two tie, so a call that only they
+   distinguish is ambiguous. It can become accepted later. A preference that
+   changed later would give existing programs another meaning.
+   One surviving nondominated
    candidate is required. A generic does not lose merely for being generic.
 5. Only then enforce the actual selection's move, access, loan, safety and
    contextual result requirements. Neither nonexact fit is a
@@ -237,9 +260,9 @@ are closed. A compound update must be able to put the actual result back.
 
 ```ts
 class Matrix<R extends comptime<uint32>, C extends comptime<uint32>> {
-    cells: FixedArray<FixedArray<float32, C>, R>;
+    cells: float32[R][C];
 
-    constructor(cells: owned<FixedArray<FixedArray<float32, C>, R>>) {
+    constructor(cells: owned<float32[R][C]>) {
         this.cells = move(cells);
     }
 
@@ -299,8 +322,8 @@ user function for this purpose.
 ```ts
 function readSamples<N extends comptime<uint32>>(
     microphone: mut<Microphone>
-): FixedArray<float32, N> {
-    let samples = new FixedArray<float32, N>();
+): float32[N] {
+    let samples = new float32[N]();
     for (let index: uint32 = 0; index < N; index += 1) {
         samples[index] = microphone.read();
     }
@@ -311,7 +334,7 @@ function readSamples<N extends comptime<uint32>>(
 - A static value parameter occupies a generic slot. Its declared scalar
   domain is a fixed-width integer or boolean. Accept a fitting literal,
   another static parameter or a named constant of that domain at
-  that type-argument position. The name denotes its bound value there, not
+  that type-argument position. The extent of an array accepts the same. The name denotes its bound value there, not
   a same-spelled type. An expression such as `N + 1` is an expression, not
   TypeScript type syntax. Compute it as a named constant where closed; do
   not invent angle-bracket arithmetic, type-level expression strings or a
@@ -325,13 +348,15 @@ function readSamples<N extends comptime<uint32>>(
   because a caller happens to pass the same number. Factor a common parameter
   into the signature. No dependent pattern matching, proof terms, implicit
   equation solver or arbitrary runtime integer in a type.
-- `FixedArray<T,N>` has exactly N directly stored elements. Empty is legal,
-  owns no T, has no valid index and requires no dummy T. The empty-argument
-  constructor is defined for zero extent and elements with a specified
-  implicit zero (numeric, boolean false or a type admitting absence).
-  Other elements require exactly N initialized elements supplied in order
-  to the library constructor. This is an extent-indexed constructor
-  signature, not a variadic call mechanism for user functions. Never invent
+- `T[N]` has exactly N directly stored elements. `T[R][C]` is an array of R
+  arrays of C elements, so the first index is the first extent. Empty is legal,
+  owns no T, has no valid index and requires no dummy T. `new T[N]()` is
+  defined for zero extent and for elements with a specified implicit zero
+  (numeric, boolean false, a type admitting absence, or an array of these).
+  For other elements write a literal: `[a, b]` has exactly N elements,
+  evaluated in order. Its element type is the one that its place expects.
+  Without one it is the type of the elements, which must be the same, and
+  number literals are `int32`. `[]` needs an expected type. Never invent
   an empty handle. Finish or unwind each element like an owned field.
   Distinguish valid dimensions from target storage and address-size limits.
 - An ordinary index has type `uint32`. A statically known out-of-range
@@ -339,15 +364,15 @@ function readSamples<N extends comptime<uint32>>(
   faults if outside. For a formal N a constant-index validity requirement
   depending on N is attached to that checked use and checked at specialization.
   Direct indexing, bound validity and disjointness are three separate facts.
-- `Fin<N>` is a bounded unsigned index into [0,N). The trusted library
-  constructor `Fin.from<N>(i)` takes `uint32` and returns `Fin<N> | null`;
-  no unchecked constructor or unchecked conversion. `Fin<0>` has no values.
-  An index known to be `Fin<N>` needs no new check at a matching extent.
+- `Index<N>` is a bounded unsigned index into [0,N). The trusted library
+  constructor `Index.from<N>(i)` takes `uint32` and returns `Index<N> | null`;
+  no unchecked constructor or unchecked conversion. `Index<0>` has no values.
+  An index known to be `Index<N>` needs no new check at a matching extent.
   No implicit relation between different extents, no assertion of disjointness.
 
 ```ts
-function read(values: FixedArray<float32, 4>, index: uint32): float32 | null {
-    const bounded = Fin.from<4>(index);
+function read(values: float32[4], index: uint32): float32 | null {
+    const bounded = Index.from<4>(index);
     if (bounded === null) return null;
     return values[bounded];
 }
@@ -358,7 +383,7 @@ function read(values: FixedArray<float32, 4>, index: uint32): float32 | null {
 ```ts
 function square(value: uint32): uint32 { return value * value; }
 const extent: uint32 = comptime(square(8));
-type Tile = FixedArray<float32, extent>;
+type Tile = float32[extent];
 ```
 
 `comptime(expr)` requests a value now. A module constant already has the

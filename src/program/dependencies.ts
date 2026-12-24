@@ -62,7 +62,22 @@ export class Question implements ImplicitlyCopyable {
     }
 }
 
-export type Step = Prerequisite | Helper | Reach | NeedType | Useful | Question;
+// The result of a function that does not write it. Its body is checked for that.
+export class NeedResult implements ImplicitlyCopyable {
+    readonly site: NodeId | null;
+    readonly id: DeclarationId;
+    // Found by the name alone. It orders the bodies, so that a check seldom has to begin again. Only the check itself knows
+    // whether the result is needed, so a circle or a failure through such a step says nothing.
+    readonly proposed: boolean;
+
+    constructor(site: NodeId | null, id: DeclarationId, proposed: boolean) {
+        this.site = site;
+        this.id = id;
+        this.proposed = proposed;
+    }
+}
+
+export type Step = Prerequisite | Helper | Reach | NeedType | NeedResult | Useful | Question;
 
 // A question has no use of its own to show.
 export function siteOf(step: Step): NodeId | null {
@@ -71,6 +86,7 @@ export function siteOf(step: Step): NodeId | null {
     if (is<Helper>(step)) return step.site;
     if (is<Reach>(step)) return step.site;
     if (is<NeedType>(step)) return step.site;
+    if (is<NeedResult>(step)) return step.site;
     if (is<Useful>(step)) return step.site;
     return null;
 }
@@ -78,6 +94,7 @@ export function siteOf(step: Step): NodeId | null {
 // Without this step the check still gives an answer. A step without a site is the request itself.
 export function optional(step: Step): boolean {
     if (is<Question>(step)) return !step.needed;
+    if (is<NeedResult>(step)) return step.proposed;
     return is<Useful>(step) || (is<Reach>(step) && step.site !== null);
 }
 
@@ -172,6 +189,38 @@ export class Path {
     inferred(first: uint32): boolean {
         for (let i = first; i < this.count(); i += 1) if (!is<NeedType>(this.at(i).step)) return false;
         return true;
+    }
+
+    // The first function in a cycle of types and results. Null if a value or something else is in it.
+    result(first: uint32): DeclarationId | null {
+        let found: DeclarationId | null = null;
+        for (let i = first; i < this.count(); i += 1) {
+            const step = this.at(i).step;
+            if (is<NeedResult>(step)) found = found ?? step.id;
+            else if (!is<NeedType>(step)) return null;
+        }
+        return found;
+    }
+
+    // The innermost step from this position on that the check can do without. Among proposed results it is the outermost.
+    spare(first: uint32): uint32 | null {
+        let found: uint32 | null = null;
+        for (let i = this.count(); i > first; i -= 1) {
+            const step = this.at(i - 1).step;
+            if (!optional(step)) continue;
+            if (is<NeedResult>(step)) found = i - 1;
+            else if (found === null) return i - 1;
+        }
+        return found;
+    }
+
+    // The innermost proposed result from this position on.
+    proposal(): uint32 | null {
+        for (let i = this.count(); i > 0; i -= 1) {
+            const step = this.at(i - 1).step;
+            if (is<NeedResult>(step) && step.proposed) return i - 1;
+        }
+        return null;
     }
 
     constant(position: uint32): DeclarationId | null { return constantOf(this.at(position).step); }

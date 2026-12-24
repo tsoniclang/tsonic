@@ -1,0 +1,55 @@
+import type { Problems } from "../diagnostics/admission.js";
+import type { Reports } from "../diagnostics/reports.js";
+import { Discovery } from "../names/discovery.js";
+import type { mut, uint32 } from "../platform/core.js";
+import { type List, rowAt, rowCount } from "../platform/list.js";
+import { Span } from "../source/span.js";
+import type { ProjectInput } from "./input-data.js";
+import { Admitted } from "./input.js";
+import { Requests, type WantedModule } from "./wanted.js";
+
+// The stage before the check. It admits what the caller has added and goes on from there.
+export class Collection {
+    admitted: Admitted;
+    discovery: Discovery;
+    private requests: Requests;
+    private ambients: uint32;
+
+    constructor() {
+        this.admitted = new Admitted();
+        this.discovery = new Discovery();
+        this.requests = new Requests();
+        this.ambients = 0;
+    }
+
+    advance(this: mut<Collection>, input: mut<ProjectInput>, problems: mut<Problems>, last: boolean, reports: mut<Reports>): void {
+        if (reports.stopped() || !this.admitted.admit(input, last, problems, reports)) return;
+        if (input.settle()) {
+            for (let position: uint32 = 0; position < this.admitted.roots.count(); position += 1) {
+                this.discovery.begin(this.admitted.roots.at(position));
+            }
+        }
+        for (let position: uint32 = 0; position < this.admitted.described.count(); position += 1) {
+            this.discovery.describe(this.admitted.described.at(position));
+        }
+        for (let position = this.ambients; position < rowCount(input.ambients); position += 1) {
+            const row = rowAt(input.ambients, position);
+            const place = new Span(row.settings, row.start, row.end);
+            this.discovery.ambient(row.settings.instance, row.specifier, place, this.admitted.paths, reports);
+        }
+        this.ambients = rowCount(input.ambients);
+        this.discovery.advance(this.admitted.catalog, this.admitted.paths, reports);
+    }
+
+    complete(): boolean { return this.discovery.waitingCount() === 0; }
+
+    open(this: mut<Collection>): List<WantedModule> {
+        this.requests.collect(this.discovery);
+        return this.requests.open(this.discovery, this.admitted.paths);
+    }
+
+    spelled(this: mut<Collection>): List<string> {
+        this.requests.collect(this.discovery);
+        return this.requests.spelled();
+    }
+}

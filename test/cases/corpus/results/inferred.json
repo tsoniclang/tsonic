@@ -1,0 +1,545 @@
+{
+  "rules": [
+    {
+      "rule": "the body of a function decides its result",
+      "cases": [
+        {
+          "name": "one-return",
+          "library": true,
+          "source": "function f(n: int32) { return n + 1; } export function run(n: int32): int32 { return f(n); }",
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                1
+              ],
+              "gives": 2
+            }
+          ]
+        },
+        {
+          "name": "caller-before-the-function",
+          "library": true,
+          "source": "export function run(n: int32): int32 { return a(n); } function a(n: int32) { return b(n); } function b(n: int32) { return n * 2; }",
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                3
+              ],
+              "gives": 6
+            }
+          ]
+        },
+        {
+          "name": "function-before-the-caller",
+          "library": true,
+          "source": "function b(n: int32) { return n * 2; } function a(n: int32) { return b(n); } export function run(n: int32): int32 { return a(n); }",
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                3
+              ],
+              "gives": 6
+            }
+          ]
+        },
+        {
+          "name": "union-of-the-returns",
+          "library": true,
+          "source": "function f(b: boolean) { if (b) return { name: \"jeswin\", age: 55 }; return null; } export function run(b: boolean): int32 { const v = f(b); return v === null ? 0 : v.age; }",
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                true
+              ],
+              "gives": 55
+            },
+            {
+              "call": "run",
+              "with": [
+                false
+              ],
+              "gives": 0
+            }
+          ]
+        },
+        {
+          "name": "two-calls-in-two-returns",
+          "library": true,
+          "source": "export function run(b: boolean): int32 { return f(b); } function f(b: boolean) { if (b) return later1(); return later2(); } function later1() { return 1; } function later2() { return 2; }",
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                true
+              ],
+              "gives": 1
+            },
+            {
+              "call": "run",
+              "with": [
+                false
+              ],
+              "gives": 2
+            }
+          ]
+        },
+        {
+          "name": "nothing-given",
+          "library": true,
+          "source": "function f(n: int32) { if (n > 0) f(n - 1); } export function run(n: int32): int32 { f(n); return n; }",
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                3
+              ],
+              "gives": 3
+            }
+          ]
+        },
+        {
+          "name": "only-an-error",
+          "library": true,
+          "source": "function f(n: int32) { throw new Error(\"no\"); } export function run(n: int32): int32 { if (n > 5) f(n); return n; }",
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                3
+              ],
+              "gives": 3
+            }
+          ]
+        },
+        {
+          "name": "written-result-breaks-a-circle",
+          "library": true,
+          "source": "export function run(n: int32): boolean { return even(n); } function even(n: int32) { return n === 0 ? true : odd(n - 1); } function odd(n: int32): boolean { return n === 0 ? false : even(n - 1); }",
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                4
+              ],
+              "gives": true
+            },
+            {
+              "call": "run",
+              "with": [
+                3
+              ],
+              "gives": false
+            }
+          ]
+        },
+        {
+          "name": "type-parameter",
+          "library": true,
+          "source": "function same<T extends ImplicitlyCopyable>(x: T) { return x; } export function run(n: int32): int32 { return same(n) + same<int32>(1); }",
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                4
+              ],
+              "gives": 5
+            }
+          ]
+        },
+        {
+          "name": "type-parameter-in-a-record",
+          "library": true,
+          "source": "function pair<T extends ImplicitlyCopyable>(x: T) { return { a: x, b: x }; } export function run(n: int32): int32 { return pair(n).a + pair(n).b; }",
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                4
+              ],
+              "gives": 8
+            }
+          ]
+        },
+        {
+          "name": "constant-of-a-module",
+          "library": true,
+          "source": "const size = width(); function width() { return 4; } export function run(n: int32): int32 { return n + size; }",
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                4
+              ],
+              "gives": 8
+            }
+          ]
+        },
+        {
+          "name": "constant-in-between",
+          "library": true,
+          "source": "function f() { return size; } const size = width(); function width() { return 4; } export function run(n: int32): int32 { return n + f(); }",
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                4
+              ],
+              "gives": 8
+            }
+          ]
+        },
+        {
+          "name": "extent-from-a-function",
+          "library": true,
+          "source": "const size: uint32 = width(); function width() { return uint32(2); } export function run(n: int32): int32 { const a: int32[size] = [n, 5]; return a[1]; }",
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                4
+              ],
+              "gives": 5
+            }
+          ]
+        },
+        {
+          "name": "function-as-a-value",
+          "library": true,
+          "source": "function twice(n: int32) { return n * 2; } export function run(n: int32): int32 { const g = twice; return g(n); }",
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                4
+              ],
+              "gives": 8
+            }
+          ]
+        },
+        {
+          "name": "inside-of-an-arrow",
+          "library": true,
+          "source": "function twice(n: int32) { return n * 2; } export function run(n: int32): int32 { const g = (): int32 => twice(n); return g(); }",
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                4
+              ],
+              "gives": 8
+            }
+          ]
+        },
+        {
+          "name": "private-methods",
+          "library": true,
+          "source": "export class C { n: int32; constructor(n: int32) { this.n = n; } get(): int32 { return this.sum() + C.one(); } private sum() { return this.half() + this.half(); } private half() { return this.n; } private static one() { return 1; } } export function run(n: int32): int32 { return new C(n).get(); }",
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                4
+              ],
+              "gives": 9
+            }
+          ]
+        },
+        {
+          "name": "private-method-of-another-object",
+          "library": true,
+          "source": "class C { n: int32; constructor(n: int32) { this.n = n; } private half() { return this.n; } private both(o: C) { return this.half() + o.half(); } get(o: C): int32 { return this.both(o); } } export function run(n: int32): int32 { return new C(n).get(new C(1)); }",
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                4
+              ],
+              "gives": 5
+            }
+          ]
+        },
+        {
+          "name": "method-with-the-same-name-elsewhere",
+          "library": true,
+          "source": "class A { constructor() {} load(b: B): int32 { return this.work(b); } private work(b: B) { return b.load(); } } class B { constructor() {} load(): int32 { return this.work(); } private work() { return 7; } } export function run(n: int32): int32 { return n + new A().load(new B()); }",
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                1
+              ],
+              "gives": 8
+            }
+          ]
+        },
+        {
+          "name": "static-methods-with-the-names-of-others",
+          "library": true,
+          "source": "class C { constructor() {} private a() { return C.b() + C.c(); } private b() { return 1; } private c() { return 2; } private static b() { return 3; } private static c() { return 4; } go(): int32 { return this.a(); } } export function run(n: int32): int32 { return n + new C().go(); }",
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                0
+              ],
+              "gives": 7
+            }
+          ]
+        },
+        {
+          "name": "needed-again-in-arrows",
+          "library": true,
+          "source": "class C { constructor() {} private a() { return use(1, x => use(x, y => y + C.b() + C.c())); } private b() { return 1; } private c() { return 2; } private static b() { return 3; } private static c() { return 4; } go(): int32 { return this.a(); } } function use<T extends ImplicitlyCopyable>(arg: T, f: (x: T) => int32): int32 { return f(arg); } export function run(n: int32): int32 { return n + new C().go(); }",
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                0
+              ],
+              "gives": 8
+            }
+          ]
+        },
+        {
+          "name": "nobody-calls-it",
+          "library": true,
+          "source": "function f(n: int32) { return n; } export function run(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "owned-value",
+          "library": true,
+          "source": "class C { n: int32; constructor(n: int32) { this.n = n; } } function make(n: int32) { return new C(n); } export function run(n: int32): int32 { return make(n).n; }",
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                4
+              ],
+              "gives": 4
+            }
+          ]
+        },
+        {
+          "name": "long-chain",
+          "library": true,
+          "source": "function f0(n: int32) { return f1(n); } function f1(n: int32) { return f2(n); } function f2(n: int32) { return f3(n); } function f3(n: int32) { return f4(n); } function f4(n: int32) { return f5(n); } function f5(n: int32) { return f6(n); } function f6(n: int32) { return f7(n); } function f7(n: int32) { return f8(n); } function f8(n: int32) { return f9(n); } function f9(n: int32) { return f10(n); } function f10(n: int32) { return f11(n); } function f11(n: int32) { return f12(n); } function f12(n: int32) { return f13(n); } function f13(n: int32) { return f14(n); } function f14(n: int32) { return f15(n); } function f15(n: int32) { return f16(n); } function f16(n: int32) { return f17(n); } function f17(n: int32) { return f18(n); } function f18(n: int32) { return f19(n); } function f19(n: int32) { return f20(n); } function f20(n: int32) { return f21(n); } function f21(n: int32) { return f22(n); } function f22(n: int32) { return f23(n); } function f23(n: int32) { return f24(n); } function f24(n: int32) { return f25(n); } function f25(n: int32) { return f26(n); } function f26(n: int32) { return f27(n); } function f27(n: int32) { return f28(n); } function f28(n: int32) { return f29(n); } function f29(n: int32) { return f30(n); } function f30(n: int32) { return f31(n); } function f31(n: int32) { return f32(n); } function f32(n: int32) { return f33(n); } function f33(n: int32) { return f34(n); } function f34(n: int32) { return f35(n); } function f35(n: int32) { return f36(n); } function f36(n: int32) { return f37(n); } function f37(n: int32) { return f38(n); } function f38(n: int32) { return f39(n); } function f39(n: int32) { return f40(n); } function f40(n: int32) { return f41(n); } function f41(n: int32) { return f42(n); } function f42(n: int32) { return f43(n); } function f43(n: int32) { return f44(n); } function f44(n: int32) { return f45(n); } function f45(n: int32) { return f46(n); } function f46(n: int32) { return f47(n); } function f47(n: int32) { return f48(n); } function f48(n: int32) { return f49(n); } function f49(n: int32) { return f50(n); } function f50(n: int32) { return f51(n); } function f51(n: int32) { return f52(n); } function f52(n: int32) { return f53(n); } function f53(n: int32) { return f54(n); } function f54(n: int32) { return f55(n); } function f55(n: int32) { return f56(n); } function f56(n: int32) { return f57(n); } function f57(n: int32) { return f58(n); } function f58(n: int32) { return f59(n); } function f59(n: int32) { return f60(n); } function f60(n: int32) { return f61(n); } function f61(n: int32) { return f62(n); } function f62(n: int32) { return f63(n); } function f63(n: int32) { return f64(n); } function f64(n: int32) { return f65(n); } function f65(n: int32) { return f66(n); } function f66(n: int32) { return f67(n); } function f67(n: int32) { return f68(n); } function f68(n: int32) { return f69(n); } function f69(n: int32) { return f70(n); } function f70(n: int32) { return f71(n); } function f71(n: int32) { return f72(n); } function f72(n: int32) { return f73(n); } function f73(n: int32) { return f74(n); } function f74(n: int32) { return f75(n); } function f75(n: int32) { return f76(n); } function f76(n: int32) { return f77(n); } function f77(n: int32) { return f78(n); } function f78(n: int32) { return f79(n); } function f79(n: int32) { return f80(n); } function f80(n: int32) { return f81(n); } function f81(n: int32) { return f82(n); } function f82(n: int32) { return f83(n); } function f83(n: int32) { return f84(n); } function f84(n: int32) { return f85(n); } function f85(n: int32) { return f86(n); } function f86(n: int32) { return f87(n); } function f87(n: int32) { return f88(n); } function f88(n: int32) { return f89(n); } function f89(n: int32) { return f90(n); } function f90(n: int32) { return f91(n); } function f91(n: int32) { return f92(n); } function f92(n: int32) { return f93(n); } function f93(n: int32) { return f94(n); } function f94(n: int32) { return f95(n); } function f95(n: int32) { return f96(n); } function f96(n: int32) { return f97(n); } function f97(n: int32) { return f98(n); } function f98(n: int32) { return f99(n); } function f99(n: int32) { return f100(n); } function f100(n: int32) { return f101(n); } function f101(n: int32) { return f102(n); } function f102(n: int32) { return f103(n); } function f103(n: int32) { return f104(n); } function f104(n: int32) { return f105(n); } function f105(n: int32) { return f106(n); } function f106(n: int32) { return f107(n); } function f107(n: int32) { return f108(n); } function f108(n: int32) { return f109(n); } function f109(n: int32) { return f110(n); } function f110(n: int32) { return f111(n); } function f111(n: int32) { return f112(n); } function f112(n: int32) { return f113(n); } function f113(n: int32) { return f114(n); } function f114(n: int32) { return f115(n); } function f115(n: int32) { return f116(n); } function f116(n: int32) { return f117(n); } function f117(n: int32) { return f118(n); } function f118(n: int32) { return f119(n); } function f119(n: int32) { return f120(n); } function f120(n: int32) { return f121(n); } function f121(n: int32) { return f122(n); } function f122(n: int32) { return f123(n); } function f123(n: int32) { return f124(n); } function f124(n: int32) { return f125(n); } function f125(n: int32) { return f126(n); } function f126(n: int32) { return f127(n); } function f127(n: int32) { return f128(n); } function f128(n: int32) { return f129(n); } function f129(n: int32) { return f130(n); } function f130(n: int32) { return f131(n); } function f131(n: int32) { return f132(n); } function f132(n: int32) { return f133(n); } function f133(n: int32) { return f134(n); } function f134(n: int32) { return f135(n); } function f135(n: int32) { return f136(n); } function f136(n: int32) { return f137(n); } function f137(n: int32) { return f138(n); } function f138(n: int32) { return f139(n); } function f139(n: int32) { return f140(n); } function f140(n: int32) { return f141(n); } function f141(n: int32) { return f142(n); } function f142(n: int32) { return f143(n); } function f143(n: int32) { return f144(n); } function f144(n: int32) { return f145(n); } function f145(n: int32) { return f146(n); } function f146(n: int32) { return f147(n); } function f147(n: int32) { return f148(n); } function f148(n: int32) { return f149(n); } function f149(n: int32) { return f150(n); } function f150(n: int32) { return f151(n); } function f151(n: int32) { return f152(n); } function f152(n: int32) { return f153(n); } function f153(n: int32) { return f154(n); } function f154(n: int32) { return f155(n); } function f155(n: int32) { return f156(n); } function f156(n: int32) { return f157(n); } function f157(n: int32) { return f158(n); } function f158(n: int32) { return f159(n); } function f159(n: int32) { return f160(n); } function f160(n: int32) { return f161(n); } function f161(n: int32) { return f162(n); } function f162(n: int32) { return f163(n); } function f163(n: int32) { return f164(n); } function f164(n: int32) { return f165(n); } function f165(n: int32) { return f166(n); } function f166(n: int32) { return f167(n); } function f167(n: int32) { return f168(n); } function f168(n: int32) { return f169(n); } function f169(n: int32) { return f170(n); } function f170(n: int32) { return f171(n); } function f171(n: int32) { return f172(n); } function f172(n: int32) { return f173(n); } function f173(n: int32) { return f174(n); } function f174(n: int32) { return f175(n); } function f175(n: int32) { return f176(n); } function f176(n: int32) { return f177(n); } function f177(n: int32) { return f178(n); } function f178(n: int32) { return f179(n); } function f179(n: int32) { return f180(n); } function f180(n: int32) { return f181(n); } function f181(n: int32) { return f182(n); } function f182(n: int32) { return f183(n); } function f183(n: int32) { return f184(n); } function f184(n: int32) { return f185(n); } function f185(n: int32) { return f186(n); } function f186(n: int32) { return f187(n); } function f187(n: int32) { return f188(n); } function f188(n: int32) { return f189(n); } function f189(n: int32) { return f190(n); } function f190(n: int32) { return f191(n); } function f191(n: int32) { return f192(n); } function f192(n: int32) { return f193(n); } function f193(n: int32) { return f194(n); } function f194(n: int32) { return f195(n); } function f195(n: int32) { return f196(n); } function f196(n: int32) { return f197(n); } function f197(n: int32) { return f198(n); } function f198(n: int32) { return f199(n); } function f199(n: int32) { return f200(n); } function f200(n: int32) { return f201(n); } function f201(n: int32) { return f202(n); } function f202(n: int32) { return f203(n); } function f203(n: int32) { return f204(n); } function f204(n: int32) { return f205(n); } function f205(n: int32) { return f206(n); } function f206(n: int32) { return f207(n); } function f207(n: int32) { return f208(n); } function f208(n: int32) { return f209(n); } function f209(n: int32) { return f210(n); } function f210(n: int32) { return f211(n); } function f211(n: int32) { return f212(n); } function f212(n: int32) { return f213(n); } function f213(n: int32) { return f214(n); } function f214(n: int32) { return f215(n); } function f215(n: int32) { return f216(n); } function f216(n: int32) { return f217(n); } function f217(n: int32) { return f218(n); } function f218(n: int32) { return f219(n); } function f219(n: int32) { return f220(n); } function f220(n: int32) { return f221(n); } function f221(n: int32) { return f222(n); } function f222(n: int32) { return f223(n); } function f223(n: int32) { return f224(n); } function f224(n: int32) { return f225(n); } function f225(n: int32) { return f226(n); } function f226(n: int32) { return f227(n); } function f227(n: int32) { return f228(n); } function f228(n: int32) { return f229(n); } function f229(n: int32) { return f230(n); } function f230(n: int32) { return f231(n); } function f231(n: int32) { return f232(n); } function f232(n: int32) { return f233(n); } function f233(n: int32) { return f234(n); } function f234(n: int32) { return f235(n); } function f235(n: int32) { return f236(n); } function f236(n: int32) { return f237(n); } function f237(n: int32) { return f238(n); } function f238(n: int32) { return f239(n); } function f239(n: int32) { return f240(n); } function f240(n: int32) { return f241(n); } function f241(n: int32) { return f242(n); } function f242(n: int32) { return f243(n); } function f243(n: int32) { return f244(n); } function f244(n: int32) { return f245(n); } function f245(n: int32) { return f246(n); } function f246(n: int32) { return f247(n); } function f247(n: int32) { return f248(n); } function f248(n: int32) { return f249(n); } function f249(n: int32) { return f250(n); } function f250(n: int32) { return f251(n); } function f251(n: int32) { return f252(n); } function f252(n: int32) { return f253(n); } function f253(n: int32) { return f254(n); } function f254(n: int32) { return f255(n); } function f255(n: int32) { return f256(n); } function f256(n: int32) { return f257(n); } function f257(n: int32) { return f258(n); } function f258(n: int32) { return f259(n); } function f259(n: int32) { return f260(n); } function f260(n: int32) { return f261(n); } function f261(n: int32) { return f262(n); } function f262(n: int32) { return f263(n); } function f263(n: int32) { return f264(n); } function f264(n: int32) { return f265(n); } function f265(n: int32) { return f266(n); } function f266(n: int32) { return f267(n); } function f267(n: int32) { return f268(n); } function f268(n: int32) { return f269(n); } function f269(n: int32) { return f270(n); } function f270(n: int32) { return f271(n); } function f271(n: int32) { return f272(n); } function f272(n: int32) { return f273(n); } function f273(n: int32) { return f274(n); } function f274(n: int32) { return f275(n); } function f275(n: int32) { return f276(n); } function f276(n: int32) { return f277(n); } function f277(n: int32) { return f278(n); } function f278(n: int32) { return f279(n); } function f279(n: int32) { return f280(n); } function f280(n: int32) { return f281(n); } function f281(n: int32) { return f282(n); } function f282(n: int32) { return f283(n); } function f283(n: int32) { return f284(n); } function f284(n: int32) { return f285(n); } function f285(n: int32) { return f286(n); } function f286(n: int32) { return f287(n); } function f287(n: int32) { return f288(n); } function f288(n: int32) { return f289(n); } function f289(n: int32) { return f290(n); } function f290(n: int32) { return f291(n); } function f291(n: int32) { return f292(n); } function f292(n: int32) { return f293(n); } function f293(n: int32) { return f294(n); } function f294(n: int32) { return f295(n); } function f295(n: int32) { return f296(n); } function f296(n: int32) { return f297(n); } function f297(n: int32) { return f298(n); } function f298(n: int32) { return f299(n); } function f299(n: int32) { return f300(n); } function f300(n: int32) { return f301(n); } function f301(n: int32) { return f302(n); } function f302(n: int32) { return f303(n); } function f303(n: int32) { return f304(n); } function f304(n: int32) { return f305(n); } function f305(n: int32) { return f306(n); } function f306(n: int32) { return f307(n); } function f307(n: int32) { return f308(n); } function f308(n: int32) { return f309(n); } function f309(n: int32) { return f310(n); } function f310(n: int32) { return f311(n); } function f311(n: int32) { return f312(n); } function f312(n: int32) { return f313(n); } function f313(n: int32) { return f314(n); } function f314(n: int32) { return f315(n); } function f315(n: int32) { return f316(n); } function f316(n: int32) { return f317(n); } function f317(n: int32) { return f318(n); } function f318(n: int32) { return f319(n); } function f319(n: int32) { return f320(n); } function f320(n: int32) { return f321(n); } function f321(n: int32) { return f322(n); } function f322(n: int32) { return f323(n); } function f323(n: int32) { return f324(n); } function f324(n: int32) { return f325(n); } function f325(n: int32) { return f326(n); } function f326(n: int32) { return f327(n); } function f327(n: int32) { return f328(n); } function f328(n: int32) { return f329(n); } function f329(n: int32) { return f330(n); } function f330(n: int32) { return f331(n); } function f331(n: int32) { return f332(n); } function f332(n: int32) { return f333(n); } function f333(n: int32) { return f334(n); } function f334(n: int32) { return f335(n); } function f335(n: int32) { return f336(n); } function f336(n: int32) { return f337(n); } function f337(n: int32) { return f338(n); } function f338(n: int32) { return f339(n); } function f339(n: int32) { return f340(n); } function f340(n: int32) { return f341(n); } function f341(n: int32) { return f342(n); } function f342(n: int32) { return f343(n); } function f343(n: int32) { return f344(n); } function f344(n: int32) { return f345(n); } function f345(n: int32) { return f346(n); } function f346(n: int32) { return f347(n); } function f347(n: int32) { return f348(n); } function f348(n: int32) { return f349(n); } function f349(n: int32) { return f350(n); } function f350(n: int32) { return f351(n); } function f351(n: int32) { return f352(n); } function f352(n: int32) { return f353(n); } function f353(n: int32) { return f354(n); } function f354(n: int32) { return f355(n); } function f355(n: int32) { return f356(n); } function f356(n: int32) { return f357(n); } function f357(n: int32) { return f358(n); } function f358(n: int32) { return f359(n); } function f359(n: int32) { return f360(n); } function f360(n: int32) { return f361(n); } function f361(n: int32) { return f362(n); } function f362(n: int32) { return f363(n); } function f363(n: int32) { return f364(n); } function f364(n: int32) { return f365(n); } function f365(n: int32) { return f366(n); } function f366(n: int32) { return f367(n); } function f367(n: int32) { return f368(n); } function f368(n: int32) { return f369(n); } function f369(n: int32) { return f370(n); } function f370(n: int32) { return f371(n); } function f371(n: int32) { return f372(n); } function f372(n: int32) { return f373(n); } function f373(n: int32) { return f374(n); } function f374(n: int32) { return f375(n); } function f375(n: int32) { return f376(n); } function f376(n: int32) { return f377(n); } function f377(n: int32) { return f378(n); } function f378(n: int32) { return f379(n); } function f379(n: int32) { return f380(n); } function f380(n: int32) { return f381(n); } function f381(n: int32) { return f382(n); } function f382(n: int32) { return f383(n); } function f383(n: int32) { return f384(n); } function f384(n: int32) { return f385(n); } function f385(n: int32) { return f386(n); } function f386(n: int32) { return f387(n); } function f387(n: int32) { return f388(n); } function f388(n: int32) { return f389(n); } function f389(n: int32) { return f390(n); } function f390(n: int32) { return f391(n); } function f391(n: int32) { return f392(n); } function f392(n: int32) { return f393(n); } function f393(n: int32) { return f394(n); } function f394(n: int32) { return f395(n); } function f395(n: int32) { return f396(n); } function f396(n: int32) { return f397(n); } function f397(n: int32) { return f398(n); } function f398(n: int32) { return f399(n); } function f399(n: int32) { return f400(n); } function f400(n: int32) { return n; } export function run(n: int32): int32 { return f0(n); }",
+          "accepted": true
+        },
+        {
+          "name": "long-chain-the-other-way",
+          "library": true,
+          "source": "function f0(n: int32) { return n; } function f1(n: int32) { return f0(n); } function f2(n: int32) { return f1(n); } function f3(n: int32) { return f2(n); } function f4(n: int32) { return f3(n); } function f5(n: int32) { return f4(n); } function f6(n: int32) { return f5(n); } function f7(n: int32) { return f6(n); } function f8(n: int32) { return f7(n); } function f9(n: int32) { return f8(n); } function f10(n: int32) { return f9(n); } function f11(n: int32) { return f10(n); } function f12(n: int32) { return f11(n); } function f13(n: int32) { return f12(n); } function f14(n: int32) { return f13(n); } function f15(n: int32) { return f14(n); } function f16(n: int32) { return f15(n); } function f17(n: int32) { return f16(n); } function f18(n: int32) { return f17(n); } function f19(n: int32) { return f18(n); } function f20(n: int32) { return f19(n); } function f21(n: int32) { return f20(n); } function f22(n: int32) { return f21(n); } function f23(n: int32) { return f22(n); } function f24(n: int32) { return f23(n); } function f25(n: int32) { return f24(n); } function f26(n: int32) { return f25(n); } function f27(n: int32) { return f26(n); } function f28(n: int32) { return f27(n); } function f29(n: int32) { return f28(n); } function f30(n: int32) { return f29(n); } function f31(n: int32) { return f30(n); } function f32(n: int32) { return f31(n); } function f33(n: int32) { return f32(n); } function f34(n: int32) { return f33(n); } function f35(n: int32) { return f34(n); } function f36(n: int32) { return f35(n); } function f37(n: int32) { return f36(n); } function f38(n: int32) { return f37(n); } function f39(n: int32) { return f38(n); } function f40(n: int32) { return f39(n); } function f41(n: int32) { return f40(n); } function f42(n: int32) { return f41(n); } function f43(n: int32) { return f42(n); } function f44(n: int32) { return f43(n); } function f45(n: int32) { return f44(n); } function f46(n: int32) { return f45(n); } function f47(n: int32) { return f46(n); } function f48(n: int32) { return f47(n); } function f49(n: int32) { return f48(n); } function f50(n: int32) { return f49(n); } function f51(n: int32) { return f50(n); } function f52(n: int32) { return f51(n); } function f53(n: int32) { return f52(n); } function f54(n: int32) { return f53(n); } function f55(n: int32) { return f54(n); } function f56(n: int32) { return f55(n); } function f57(n: int32) { return f56(n); } function f58(n: int32) { return f57(n); } function f59(n: int32) { return f58(n); } function f60(n: int32) { return f59(n); } function f61(n: int32) { return f60(n); } function f62(n: int32) { return f61(n); } function f63(n: int32) { return f62(n); } function f64(n: int32) { return f63(n); } function f65(n: int32) { return f64(n); } function f66(n: int32) { return f65(n); } function f67(n: int32) { return f66(n); } function f68(n: int32) { return f67(n); } function f69(n: int32) { return f68(n); } function f70(n: int32) { return f69(n); } function f71(n: int32) { return f70(n); } function f72(n: int32) { return f71(n); } function f73(n: int32) { return f72(n); } function f74(n: int32) { return f73(n); } function f75(n: int32) { return f74(n); } function f76(n: int32) { return f75(n); } function f77(n: int32) { return f76(n); } function f78(n: int32) { return f77(n); } function f79(n: int32) { return f78(n); } function f80(n: int32) { return f79(n); } function f81(n: int32) { return f80(n); } function f82(n: int32) { return f81(n); } function f83(n: int32) { return f82(n); } function f84(n: int32) { return f83(n); } function f85(n: int32) { return f84(n); } function f86(n: int32) { return f85(n); } function f87(n: int32) { return f86(n); } function f88(n: int32) { return f87(n); } function f89(n: int32) { return f88(n); } function f90(n: int32) { return f89(n); } function f91(n: int32) { return f90(n); } function f92(n: int32) { return f91(n); } function f93(n: int32) { return f92(n); } function f94(n: int32) { return f93(n); } function f95(n: int32) { return f94(n); } function f96(n: int32) { return f95(n); } function f97(n: int32) { return f96(n); } function f98(n: int32) { return f97(n); } function f99(n: int32) { return f98(n); } function f100(n: int32) { return f99(n); } function f101(n: int32) { return f100(n); } function f102(n: int32) { return f101(n); } function f103(n: int32) { return f102(n); } function f104(n: int32) { return f103(n); } function f105(n: int32) { return f104(n); } function f106(n: int32) { return f105(n); } function f107(n: int32) { return f106(n); } function f108(n: int32) { return f107(n); } function f109(n: int32) { return f108(n); } function f110(n: int32) { return f109(n); } function f111(n: int32) { return f110(n); } function f112(n: int32) { return f111(n); } function f113(n: int32) { return f112(n); } function f114(n: int32) { return f113(n); } function f115(n: int32) { return f114(n); } function f116(n: int32) { return f115(n); } function f117(n: int32) { return f116(n); } function f118(n: int32) { return f117(n); } function f119(n: int32) { return f118(n); } function f120(n: int32) { return f119(n); } function f121(n: int32) { return f120(n); } function f122(n: int32) { return f121(n); } function f123(n: int32) { return f122(n); } function f124(n: int32) { return f123(n); } function f125(n: int32) { return f124(n); } function f126(n: int32) { return f125(n); } function f127(n: int32) { return f126(n); } function f128(n: int32) { return f127(n); } function f129(n: int32) { return f128(n); } function f130(n: int32) { return f129(n); } function f131(n: int32) { return f130(n); } function f132(n: int32) { return f131(n); } function f133(n: int32) { return f132(n); } function f134(n: int32) { return f133(n); } function f135(n: int32) { return f134(n); } function f136(n: int32) { return f135(n); } function f137(n: int32) { return f136(n); } function f138(n: int32) { return f137(n); } function f139(n: int32) { return f138(n); } function f140(n: int32) { return f139(n); } function f141(n: int32) { return f140(n); } function f142(n: int32) { return f141(n); } function f143(n: int32) { return f142(n); } function f144(n: int32) { return f143(n); } function f145(n: int32) { return f144(n); } function f146(n: int32) { return f145(n); } function f147(n: int32) { return f146(n); } function f148(n: int32) { return f147(n); } function f149(n: int32) { return f148(n); } function f150(n: int32) { return f149(n); } function f151(n: int32) { return f150(n); } function f152(n: int32) { return f151(n); } function f153(n: int32) { return f152(n); } function f154(n: int32) { return f153(n); } function f155(n: int32) { return f154(n); } function f156(n: int32) { return f155(n); } function f157(n: int32) { return f156(n); } function f158(n: int32) { return f157(n); } function f159(n: int32) { return f158(n); } function f160(n: int32) { return f159(n); } function f161(n: int32) { return f160(n); } function f162(n: int32) { return f161(n); } function f163(n: int32) { return f162(n); } function f164(n: int32) { return f163(n); } function f165(n: int32) { return f164(n); } function f166(n: int32) { return f165(n); } function f167(n: int32) { return f166(n); } function f168(n: int32) { return f167(n); } function f169(n: int32) { return f168(n); } function f170(n: int32) { return f169(n); } function f171(n: int32) { return f170(n); } function f172(n: int32) { return f171(n); } function f173(n: int32) { return f172(n); } function f174(n: int32) { return f173(n); } function f175(n: int32) { return f174(n); } function f176(n: int32) { return f175(n); } function f177(n: int32) { return f176(n); } function f178(n: int32) { return f177(n); } function f179(n: int32) { return f178(n); } function f180(n: int32) { return f179(n); } function f181(n: int32) { return f180(n); } function f182(n: int32) { return f181(n); } function f183(n: int32) { return f182(n); } function f184(n: int32) { return f183(n); } function f185(n: int32) { return f184(n); } function f186(n: int32) { return f185(n); } function f187(n: int32) { return f186(n); } function f188(n: int32) { return f187(n); } function f189(n: int32) { return f188(n); } function f190(n: int32) { return f189(n); } function f191(n: int32) { return f190(n); } function f192(n: int32) { return f191(n); } function f193(n: int32) { return f192(n); } function f194(n: int32) { return f193(n); } function f195(n: int32) { return f194(n); } function f196(n: int32) { return f195(n); } function f197(n: int32) { return f196(n); } function f198(n: int32) { return f197(n); } function f199(n: int32) { return f198(n); } function f200(n: int32) { return f199(n); } function f201(n: int32) { return f200(n); } function f202(n: int32) { return f201(n); } function f203(n: int32) { return f202(n); } function f204(n: int32) { return f203(n); } function f205(n: int32) { return f204(n); } function f206(n: int32) { return f205(n); } function f207(n: int32) { return f206(n); } function f208(n: int32) { return f207(n); } function f209(n: int32) { return f208(n); } function f210(n: int32) { return f209(n); } function f211(n: int32) { return f210(n); } function f212(n: int32) { return f211(n); } function f213(n: int32) { return f212(n); } function f214(n: int32) { return f213(n); } function f215(n: int32) { return f214(n); } function f216(n: int32) { return f215(n); } function f217(n: int32) { return f216(n); } function f218(n: int32) { return f217(n); } function f219(n: int32) { return f218(n); } function f220(n: int32) { return f219(n); } function f221(n: int32) { return f220(n); } function f222(n: int32) { return f221(n); } function f223(n: int32) { return f222(n); } function f224(n: int32) { return f223(n); } function f225(n: int32) { return f224(n); } function f226(n: int32) { return f225(n); } function f227(n: int32) { return f226(n); } function f228(n: int32) { return f227(n); } function f229(n: int32) { return f228(n); } function f230(n: int32) { return f229(n); } function f231(n: int32) { return f230(n); } function f232(n: int32) { return f231(n); } function f233(n: int32) { return f232(n); } function f234(n: int32) { return f233(n); } function f235(n: int32) { return f234(n); } function f236(n: int32) { return f235(n); } function f237(n: int32) { return f236(n); } function f238(n: int32) { return f237(n); } function f239(n: int32) { return f238(n); } function f240(n: int32) { return f239(n); } function f241(n: int32) { return f240(n); } function f242(n: int32) { return f241(n); } function f243(n: int32) { return f242(n); } function f244(n: int32) { return f243(n); } function f245(n: int32) { return f244(n); } function f246(n: int32) { return f245(n); } function f247(n: int32) { return f246(n); } function f248(n: int32) { return f247(n); } function f249(n: int32) { return f248(n); } function f250(n: int32) { return f249(n); } function f251(n: int32) { return f250(n); } function f252(n: int32) { return f251(n); } function f253(n: int32) { return f252(n); } function f254(n: int32) { return f253(n); } function f255(n: int32) { return f254(n); } function f256(n: int32) { return f255(n); } function f257(n: int32) { return f256(n); } function f258(n: int32) { return f257(n); } function f259(n: int32) { return f258(n); } function f260(n: int32) { return f259(n); } function f261(n: int32) { return f260(n); } function f262(n: int32) { return f261(n); } function f263(n: int32) { return f262(n); } function f264(n: int32) { return f263(n); } function f265(n: int32) { return f264(n); } function f266(n: int32) { return f265(n); } function f267(n: int32) { return f266(n); } function f268(n: int32) { return f267(n); } function f269(n: int32) { return f268(n); } function f270(n: int32) { return f269(n); } function f271(n: int32) { return f270(n); } function f272(n: int32) { return f271(n); } function f273(n: int32) { return f272(n); } function f274(n: int32) { return f273(n); } function f275(n: int32) { return f274(n); } function f276(n: int32) { return f275(n); } function f277(n: int32) { return f276(n); } function f278(n: int32) { return f277(n); } function f279(n: int32) { return f278(n); } function f280(n: int32) { return f279(n); } function f281(n: int32) { return f280(n); } function f282(n: int32) { return f281(n); } function f283(n: int32) { return f282(n); } function f284(n: int32) { return f283(n); } function f285(n: int32) { return f284(n); } function f286(n: int32) { return f285(n); } function f287(n: int32) { return f286(n); } function f288(n: int32) { return f287(n); } function f289(n: int32) { return f288(n); } function f290(n: int32) { return f289(n); } function f291(n: int32) { return f290(n); } function f292(n: int32) { return f291(n); } function f293(n: int32) { return f292(n); } function f294(n: int32) { return f293(n); } function f295(n: int32) { return f294(n); } function f296(n: int32) { return f295(n); } function f297(n: int32) { return f296(n); } function f298(n: int32) { return f297(n); } function f299(n: int32) { return f298(n); } function f300(n: int32) { return f299(n); } function f301(n: int32) { return f300(n); } function f302(n: int32) { return f301(n); } function f303(n: int32) { return f302(n); } function f304(n: int32) { return f303(n); } function f305(n: int32) { return f304(n); } function f306(n: int32) { return f305(n); } function f307(n: int32) { return f306(n); } function f308(n: int32) { return f307(n); } function f309(n: int32) { return f308(n); } function f310(n: int32) { return f309(n); } function f311(n: int32) { return f310(n); } function f312(n: int32) { return f311(n); } function f313(n: int32) { return f312(n); } function f314(n: int32) { return f313(n); } function f315(n: int32) { return f314(n); } function f316(n: int32) { return f315(n); } function f317(n: int32) { return f316(n); } function f318(n: int32) { return f317(n); } function f319(n: int32) { return f318(n); } function f320(n: int32) { return f319(n); } function f321(n: int32) { return f320(n); } function f322(n: int32) { return f321(n); } function f323(n: int32) { return f322(n); } function f324(n: int32) { return f323(n); } function f325(n: int32) { return f324(n); } function f326(n: int32) { return f325(n); } function f327(n: int32) { return f326(n); } function f328(n: int32) { return f327(n); } function f329(n: int32) { return f328(n); } function f330(n: int32) { return f329(n); } function f331(n: int32) { return f330(n); } function f332(n: int32) { return f331(n); } function f333(n: int32) { return f332(n); } function f334(n: int32) { return f333(n); } function f335(n: int32) { return f334(n); } function f336(n: int32) { return f335(n); } function f337(n: int32) { return f336(n); } function f338(n: int32) { return f337(n); } function f339(n: int32) { return f338(n); } function f340(n: int32) { return f339(n); } function f341(n: int32) { return f340(n); } function f342(n: int32) { return f341(n); } function f343(n: int32) { return f342(n); } function f344(n: int32) { return f343(n); } function f345(n: int32) { return f344(n); } function f346(n: int32) { return f345(n); } function f347(n: int32) { return f346(n); } function f348(n: int32) { return f347(n); } function f349(n: int32) { return f348(n); } function f350(n: int32) { return f349(n); } function f351(n: int32) { return f350(n); } function f352(n: int32) { return f351(n); } function f353(n: int32) { return f352(n); } function f354(n: int32) { return f353(n); } function f355(n: int32) { return f354(n); } function f356(n: int32) { return f355(n); } function f357(n: int32) { return f356(n); } function f358(n: int32) { return f357(n); } function f359(n: int32) { return f358(n); } function f360(n: int32) { return f359(n); } function f361(n: int32) { return f360(n); } function f362(n: int32) { return f361(n); } function f363(n: int32) { return f362(n); } function f364(n: int32) { return f363(n); } function f365(n: int32) { return f364(n); } function f366(n: int32) { return f365(n); } function f367(n: int32) { return f366(n); } function f368(n: int32) { return f367(n); } function f369(n: int32) { return f368(n); } function f370(n: int32) { return f369(n); } function f371(n: int32) { return f370(n); } function f372(n: int32) { return f371(n); } function f373(n: int32) { return f372(n); } function f374(n: int32) { return f373(n); } function f375(n: int32) { return f374(n); } function f376(n: int32) { return f375(n); } function f377(n: int32) { return f376(n); } function f378(n: int32) { return f377(n); } function f379(n: int32) { return f378(n); } function f380(n: int32) { return f379(n); } function f381(n: int32) { return f380(n); } function f382(n: int32) { return f381(n); } function f383(n: int32) { return f382(n); } function f384(n: int32) { return f383(n); } function f385(n: int32) { return f384(n); } function f386(n: int32) { return f385(n); } function f387(n: int32) { return f386(n); } function f388(n: int32) { return f387(n); } function f389(n: int32) { return f388(n); } function f390(n: int32) { return f389(n); } function f391(n: int32) { return f390(n); } function f392(n: int32) { return f391(n); } function f393(n: int32) { return f392(n); } function f394(n: int32) { return f393(n); } function f395(n: int32) { return f394(n); } function f396(n: int32) { return f395(n); } function f397(n: int32) { return f396(n); } function f398(n: int32) { return f397(n); } function f399(n: int32) { return f398(n); } function f400(n: int32) { return f399(n); } export function run(n: int32): int32 { return f400(n); }",
+          "accepted": true
+        },
+        {
+          "name": "async",
+          "library": true,
+          "source": "async function f(n: int32) { return n; } async function g() {} export async function run(): Task<int32> { await g(); return await f(1); }",
+          "accepted": true
+        },
+        {
+          "name": "async-union",
+          "library": true,
+          "source": "async function f(b: boolean) { if (b) return 1; return null; } export async function run(): Task<int32> { return (await f(true)) ?? 0; }",
+          "accepted": true
+        },
+        {
+          "name": "function-with-a-loan-of-one-input",
+          "library": true,
+          "source": "class C { n: int32; constructor(n: int32) { this.n = n; } } function reader(c: C): () => int32 { return () => c.n; } function pass(c: C) { return reader(c); } export function run(n: int32): int32 { const c = new C(n); return pass(c)(); }",
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                4
+              ],
+              "gives": 4
+            }
+          ]
+        },
+        {
+          "name": "private-function-in-the-form-that-is-not-in-force",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "function own() { return 1; } export function f(): int32 { return own(); }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "function other() { return 2; } export function f(): int32 { return other(); }",
+              "form": true
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "p.t.ts"
+            ]
+          ],
+          "accepted": true
+        },
+        {
+          "name": "circle-in-the-form-that-is-not-in-force",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export function f(): int32 { return 1; }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "function a() { return a(); } export function f(): int32 { return 2; }",
+              "form": true
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "p.t.ts"
+            ]
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "A finally that replaces a return",
+      "cases": [
+        {
+          "name": "two-types-wait",
+          "source": [
+            "function f(b: boolean) { try { if (b) return \"a\"; return 2; } finally { return; } }",
+            "export function run(b: boolean): int32 { f(b); return 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true], "gives": 1 }, { "call": "run", "with": [false], "gives": 1 }]
+        },
+        {
+          "name": "two-owners-wait",
+          "source": [
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Item { log: mut<Log, log>; constructor(log: mut<Log>) { this.log = log; } @drop close(this: mut<Item>): void { this.log.n = this.log.n * 10 + 1; } }",
+            "class Other { log: mut<Log, log>; constructor(log: mut<Log>) { this.log = log; } @drop close(this: mut<Other>): void { this.log.n = this.log.n * 10 + 2; } }",
+            "function f(log: mut<Log>, b: boolean) { try { if (b) return new Item(log); return new Other(log); } finally { return; } }",
+            "export function run(b: boolean): int32 { let log = new Log(); f(log, b); return log.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true], "gives": 1 }, { "call": "run", "with": [false], "gives": 2 }]
+        },
+        {
+          "name": "one-in-a-try-with-its-own-finally",
+          "source": [
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Item { log: mut<Log, log>; constructor(log: mut<Log>) { this.log = log; } @drop close(this: mut<Item>): void { this.log.n = this.log.n * 10 + 1; } }",
+            "class Other { log: mut<Log, log>; constructor(log: mut<Log>) { this.log = log; } @drop close(this: mut<Other>): void { this.log.n = this.log.n * 10 + 2; } }",
+            "class Count { n: int32; constructor() { this.n = 0; } }",
+            "function f(log: mut<Log>, count: mut<Count>, b: boolean) { try { try { if (b) return new Item(log); } finally { count.n += 5; } return new Other(log); } finally { count.n += 1; return; } }",
+            "export function run(b: boolean): int32 { let log = new Log(); let count = new Count(); f(log, count, b); return log.n * 10 + count.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true], "gives": 16 }, { "call": "run", "with": [false], "gives": 26 }]
+        },
+        {
+          "name": "the-inner-finally-replaces-the-first-value",
+          "source": [
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Item { log: mut<Log, log>; constructor(log: mut<Log>) { this.log = log; } @drop close(this: mut<Item>): void { this.log.n = this.log.n * 10 + 1; } }",
+            "class Other { log: mut<Log, log>; constructor(log: mut<Log>) { this.log = log; } @drop close(this: mut<Other>): void { this.log.n = this.log.n * 10 + 2; } }",
+            "function f(log: mut<Log>, b: boolean) { try { try { if (b) return new Item(log); } finally { if (b) return 3; } return new Other(log); } finally { return; } }",
+            "export function run(b: boolean): int32 { let log = new Log(); f(log, b); return log.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true], "gives": 1 }, { "call": "run", "with": [false], "gives": 2 }]
+        }
+      ]
+    }
+  ]
+}

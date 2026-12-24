@@ -11,8 +11,13 @@ import { Application, type Specialization } from "../signatures/specialize.js";
 import type { Span } from "../source/span.js";
 import { kindInterface } from "../types/domains.js";
 import { projectedBinding, ResultProjection } from "../types/origin-projection.js";
-import { ParameterList, type TypeId, type TypeList, type TypeRange, type TypeRow } from "../types/type-rows.js";
-import { slotOf } from "./deliveries.js";
+import { noArguments, ParameterList, type TypeId, type TypeList, type TypeRange, type TypeRow } from "../types/type-rows.js";
+import type { Selected } from "../typing/targets.js";
+import { slotOf, supplier } from "./deliveries.js";
+
+export function selectedKey(target: Selected): InstanceKey {
+    return new InstanceKey(target.declaration, target.owner, target.actuals);
+}
 
 // Rebind the already selected callable. The arguments here belong to the caller.
 export function bind(headers: mut<Headers>, key: InstanceKey, site: Span, reports: mut<Reports>): Specialization | null {
@@ -39,7 +44,7 @@ function resultContract(headers: mut<Headers>, header: CallableHeader, construct
     return new CallableHeader(signature, header.receiver, header.bodyResult, header.external);
 }
 
-export function signature(headers: mut<Headers>, key: InstanceKey, site: Span, reports: mut<Reports>): CallableHeader | null {
+export function signature(bindings: Bindings, headers: mut<Headers>, key: InstanceKey, site: Span, reports: mut<Reports>): CallableHeader | null {
     const header = headers.at(key.declaration);
     if (!is<CallableHeader>(header)) throw new Error("Missing callable of a selected key");
     if (key.actuals.count === 0 && (key.owner === null || headers.types().argumentCount(key.owner) === 0)) {
@@ -47,7 +52,7 @@ export function signature(headers: mut<Headers>, key: InstanceKey, site: Span, r
     }
     const application = bind(headers, key, site, reports);
     if (application === null) return null;
-    const selected = application.signature(headers, header, site, reports);
+    const selected = application.signature(bindings, headers, header, site, reports);
     if (selected === null) return null;
     return resultContract(headers, selected, selected.receiver === null ? key.owner : null, site, reports);
 }
@@ -100,6 +105,7 @@ export class Methods implements Projection {
         }
         const method = this.headers.implementation(claim, target.requirement);
         if (method === null) throw new Error("Unproved interface member");
+        if (this.bindings.parent(method) === null) return supplier(this.bindings, this.headers, method, receiver, noArguments);
         const applied = new Application(method, receiver).bind(this.headers, actuals, this.site, reports);
         return applied === null ? null : new InstanceKey(method, receiver, applied.actuals());
     }

@@ -1,11 +1,12 @@
 import type { OriginShape, ResultAccess } from "../platform/vocabulary.js";
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
-import { type DeclarationList, type DeclarationId, type Declaration } from "../names/declaration.js";
+import type { DeclarationId } from "../names/declaration.js";
 import { IdList } from "../base/id-list.js";
 import { move, Error, invalidRange, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";
+import { type LoanStep, RecordSites, type StepId, type StepList } from "./steps.js";
 
 class OriginExtent implements ImplicitlyCopyable {
     readonly label: OriginShape;
@@ -48,6 +49,10 @@ export class Provider implements ImplicitlyCopyable {
     }
 }
 
+function samePlace(left: uint32 | null, right: uint32 | null): boolean {
+    return left === null ? right === null : right !== null && left === right;
+}
+
 class Origin implements ImplicitlyCopyable {
     readonly offset: uint32;
     private readonly width: uint32;
@@ -69,6 +74,13 @@ class Origin implements ImplicitlyCopyable {
     }
 
     fieldCount(): uint32 { return this.width; }
+
+    // Everything except for the fields, of which each side has its own.
+    agrees(other: Origin): boolean {
+        return samePlace(this.parameter, other.parameter) && samePlace(this.inputDepth, other.inputDepth)
+            && this.carried === other.carried && this.shape.same(other.shape) && this.access.same(other.access)
+            && this.width === other.width;
+    }
 }
 
 export type ResultBindingId = Id<ResultBinding>;
@@ -77,7 +89,7 @@ export class ResultBinding {
     readonly access: ResultMode;
     private origins: List<Origin>;
     private projectable: boolean;
-    private fields: DeclarationList | null;
+    private fields: StepList | null;
 
     constructor(access: ResultMode) {
         this.access = access;
@@ -88,14 +100,14 @@ export class ResultBinding {
 
     needsProjection(): boolean { return this.projectable && this.access.value(); }
 
-    append(this: mut<ResultBinding>, first: uint32, path: DeclarationList, source: Provider,
+    append(this: mut<ResultBinding>, first: uint32, path: StepList, source: Provider,
         access: ResultMode, shape: OriginExtent): void {
         if (shape.subtree() || shape.common()) this.projectable = true;
         const width = path.count();
         let offset: uint32 = 0;
         if (width !== 0) {
             if (first === this.count()) {
-                if (this.fields === null) this.fields = new IdList<Declaration>();
+                if (this.fields === null) this.fields = new IdList<LoanStep>();
                 offset = this.fields.count();
                 for (let step: uint32 = 0; step < width; step += 1) this.fields.append(path.at(step));
             } else offset = this.at(first).offset;
@@ -103,7 +115,7 @@ export class ResultBinding {
         appendRow(this.origins, new Origin(offset, width, source, access, shape));
     }
 
-    field(position: uint32, depth: uint32): DeclarationId {
+    field(position: uint32, depth: uint32): StepId {
         const origin = this.at(position);
         if (this.fields === null || depth >= origin.fieldCount()) invalidRange("Invalid origin field");
         return this.fields.at(origin.offset + depth);
@@ -163,38 +175,89 @@ export class ResultBindings {
     }
 }
 
-// The signature pass records declaration paths, never trial-local type IDs.
-// A slot is a class parameter whose eventual type supplies the suffix.
+// The signature pass records steps, never trial-local type IDs.
+// A slot is a class parameter whose eventual type supplies the suffix. The path is opaque if the values of that type stand in
+// a container at its end, and not there themselves.
 export class LoanPath {
-    readonly fields: DeclarationList;
+    readonly fields: StepList;
     access: ResultMode;
     shape: OriginExtent;
     readonly slot: uint32 | null;
+    readonly opaque: boolean;
 
-    constructor(fields: owned<DeclarationList>, access: ResultMode, shape: OriginExtent, slot: uint32 | null) {
+    constructor(fields: owned<StepList>, access: ResultMode, shape: OriginExtent, slot: uint32 | null, opaque: boolean) {
         this.fields = move(fields);
+        this.opaque = opaque;
         this.slot = slot;
         this.shape = shape;
         this.access = access;
     }
 
-    merge(this: mut<LoanPath>, fields: DeclarationList, access: ResultMode): boolean {
+    // A certain loan makes the common path certain.
+    merge(this: mut<LoanPath>, fields: StepList, access: ResultMode, shape: OriginExtent): boolean {
         if (this.fields.count() !== fields.count()) return false;
         for (let i: uint32 = 0; i < fields.count(); i += 1) {
             if (this.fields.at(i).position !== fields.at(i).position) return false;
         }
-        if (access.mutable() || (access.read() && this.access.value())) {
-            this.access = access;
-            this.shape = commonOrigin;
-        }
+        if (!shape.subtree()) this.shape = commonOrigin;
+        this.access = strongest(this.access, access);
         return true;
     }
+}
+
+export function strongest(left: ResultMode, right: ResultMode): ResultMode {
+    return right.mutable() || left.value() ? right : left;
+}
+
+const anyRow: uint32 = 0;
+const loanRow: uint32 = 1;
+const readRow: uint32 = 2;
+const mutableRow: uint32 = 3;
+const appliedRow: uint32 = 4;
+const firstParameter: uint32 = 5;
+
+// What a value of a class or an alias can have inside, at whatever depth.
+export class LoanContents {
+    private rows: PairIndex;
+
+    constructor() { this.rows = new PairIndex(); }
+
+    private has(owner: DeclarationId, row: uint32): boolean { return this.rows.lookup(owner.position, row) !== null; }
+    private add(this: mut<LoanContents>, owner: DeclarationId, row: uint32): boolean {
+        this.rows.insert(owner.position, anyRow, 0);
+        return this.rows.insert(owner.position, row, 0) === null;
+    }
+
+    // Each of these says whether that is new.
+    addLoan(this: mut<LoanContents>, owner: DeclarationId, access: ResultMode): boolean {
+        const first = this.add(owner, loanRow);
+        if (access.value()) return first;
+        return this.add(owner, access.mutable() ? mutableRow : readRow) || first;
+    }
+
+    addApplied(this: mut<LoanContents>, owner: DeclarationId): boolean { return this.add(owner, appliedRow); }
+    addParameter(this: mut<LoanContents>, owner: DeclarationId, slot: uint32): boolean {
+        return this.add(owner, firstParameter + slot);
+    }
+
+    none(owner: DeclarationId): boolean { return !this.has(owner, anyRow); }
+
+    // The strongest access of a loan that every use can have, or null if there is none.
+    loan(owner: DeclarationId): ResultMode | null {
+        if (!this.has(owner, loanRow)) return null;
+        return this.has(owner, mutableRow) ? mutableMode : this.has(owner, readRow) ? readMode : valueMode;
+    }
+
+    // A type like `F<T>`, about which only the applied type says something.
+    applied(owner: DeclarationId): boolean { return this.has(owner, appliedRow); }
+    parameter(owner: DeclarationId, slot: uint32): boolean { return this.has(owner, firstParameter + slot); }
 }
 
 export class OriginLayouts {
     // Applied receiver and field declaration -> actual field type.
     components: PairIndex;
-    private emptyClasses: PairIndex;
+    sites: RecordSites;
+    contents: LoanContents;
     private parents: PairIndex;
     private classes: PairIndex;
     private paths: List<List<LoanPath>>;
@@ -203,7 +266,8 @@ export class OriginLayouts {
 
     constructor() {
         this.components = new PairIndex();
-        this.emptyClasses = new PairIndex();
+        this.sites = new RecordSites();
+        this.contents = new LoanContents();
         this.parents = new PairIndex();
         this.classes = new PairIndex();
         this.paths = createList<List<LoanPath>>();
@@ -211,11 +275,7 @@ export class OriginLayouts {
         this.targets = new PairIndex();
     }
 
-    empty(owner: DeclarationId): boolean { return this.emptyClasses.lookup(owner.position, 0) !== null; }
-
-    markEmpty(this: mut<OriginLayouts>, owner: DeclarationId): void {
-        this.emptyClasses.insert(owner.position, 0, 0);
-    }
+    empty(owner: DeclarationId): boolean { return this.contents.none(owner); }
 
     field(this: mut<OriginLayouts>, field: DeclarationId, owner: DeclarationId): void {
         this.parents.insert(field.position, 0, owner.position);
@@ -230,7 +290,8 @@ export class OriginLayouts {
         for (let i: uint32 = 0; i < rowCount(paths); i += 1) {
             const path = rowAt(paths, i);
             const slot = path.slot;
-            if (slot === null) continue;
+            // Below a container the value of the parameter is not at the end of the path.
+            if (slot === null || path.opaque) continue;
             let prefix: uint32 = 0;
             for (let depth: uint32 = 0; depth < path.fields.count(); depth += 1) {
                 const next = this.prefixes.count() + 1;
@@ -242,7 +303,7 @@ export class OriginLayouts {
         appendRow(this.paths, move(paths));
     }
 
-    prefix(prefix: uint32, field: DeclarationId): uint32 | null {
+    prefix(prefix: uint32, field: StepId): uint32 | null {
         return this.prefixes.lookup(prefix, field.position);
     }
 

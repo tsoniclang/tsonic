@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { portable } from "./inventory.ts";
 import * as rules from "./rules.ts";
@@ -26,6 +26,17 @@ test("the limits count explicit inputs and the complete function", () => {
     inspect("base/a.ts", "class A { f(this:mut<A>,a,b,c,d,e){} }");
     assert.throws(() => inspect("base/a.ts", "function f(a,b,c,d,e,f){}"), /6 inputs/);
     assert.throws(() => inspect("base/a.ts", "function f() {" + "\n".repeat(60) + "}"), /61 lines/);
+});
+
+test("no source, test, script or file of cases has more than 600 lines", () => {
+    const files = ["src", "test", "scripts", "bootstrap"].flatMap(folder =>
+        readdirSync(folder, { recursive: true, encoding: "utf8" }).map(name => folder + "/" + name));
+    const code = files.filter(file => /\.(?:ts|mts|mjs|js)$|^test\/cases\/corpus\/.*\.json$/.test(file));
+    assert.ok(code.includes("src/index.ts") && code.includes("test/owners/client.d.mts") && code.includes("test/architecture/rules.ts")
+        && code.includes("test/cases/corpus/results/circles.json"));
+    for (const file of code) rules.checkLength(file, readFileSync(file, "utf8"));
+    rules.checkLength("a.ts", "\n".repeat(600));
+    assert.throws(() => rules.checkLength("a.ts", "\n".repeat(601)), /601 lines/);
 });
 
 test("reject raw discriminants while allowing a typed payload", () => {
@@ -61,7 +72,7 @@ test("each syntax choice has a unique reader label", () => {
             labels.add(label);
         }
     }
-    assert.equal(labels.size, 103);
+    assert.equal(labels.size, 113);
 });
 
 test("standard spellings and their public domain labels are unique", () => {
@@ -71,12 +82,12 @@ test("standard spellings and their public domain labels are unique", () => {
     for (const second of ['"int8", "Int16"', '"int16", "Int8"']) {
         assert.throws(() => inspect(source, first + "const other = new NumericDomain(" + second + ");"), /Duplicate/);
     }
-    const module = 'const core = new StandardModule("tsonic/core");';
-    assert.throws(() => inspect(source, module + module), /Duplicate/);
-    assert.throws(() => inspect("names/core.ts", module), /belongs to/);
-    assert.throws(() => inspect("names/core.ts", 'import { StandardModule } from "./standard.js";' + module), /belongs to/);
-    inspect("names/core.ts", 'import { StandardModule } from "../source/project.js";' + module);
-    inspect("names/core.ts", "class StandardModule { constructor(readonly name: string) {} }" + module);
+    const type = 'const array = new Library("Index", true, 1);';
+    assert.throws(() => inspect(source, type + type), /Duplicate/);
+    assert.throws(() => inspect("names/core.ts", type), /belongs to/);
+    assert.throws(() => inspect("names/core.ts", 'import { Library } from "./standard.js";' + type), /belongs to/);
+    inspect("names/core.ts", 'import { Library } from "../source/project.js";' + type);
+    inspect("names/core.ts", "class Library { constructor(readonly name: string) {} }" + type);
 });
 
 test("signature dependencies run from validation through collection to formation", () => {

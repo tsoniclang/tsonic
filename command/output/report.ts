@@ -1,0 +1,217 @@
+// The lines for what the frontend, the command and a target have found.
+import { ActualText, ExpectedText } from "@platform/vocabulary";
+import { List, rowAt, rowCount } from "@platform/list";
+import { Check } from "@public/check";
+import { DiagnosticRow, SiteRow } from "@public/diagnostic";
+import { IssueRow } from "@public/issue";
+import { LimitRow, TrailRow } from "@public/limit";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { Package, locate, original, withoutEnding } from "../package/files";
+import { Libraries } from "../package/libraries";
+import { isFile, shown } from "../package/sources";
+import { Collecting } from "../project/collect";
+import { RulesFile } from "../project/rules";
+import { joined } from "../settings/paths";
+import { Finding, Findings } from "./finding";
+import { sentenceOf } from "./messages";
+import { Place, placeIn } from "./place";
+
+const nameless = "The module has no declaration without a body for this name. "
+    + "If it has several, the types of the inputs belong to the name, as in size(string).";
+
+function placed(path: string, place: Place | null): string {
+    return place === null ? path : `${path}:${place.line + 1}:${place.column + 1}`;
+}
+
+export function findingLines(lines: mut<string[]>, finding: Finding): void {
+    lines.add(`${placed(finding.path, finding.place)} ${finding.code} ${finding.sentence}`);
+    const related = finding.related;
+    if (related !== null) lines.add(`  related ${placed(finding.path, related)}`);
+}
+
+export function checkLines(lines: mut<string[]>, check: Check, collecting: Collecting, target: string): void {
+    const libraries: borrow<Libraries> = collecting.libraries;
+    const issue: borrow<IssueRow | null> = check.issue;
+    if (issue !== null) issueLines(lines, issue, collecting.rulesFiles);
+    const limit: borrow<LimitRow | null> = check.limit;
+    if (limit !== null) limitLines(lines, limit, libraries, target);
+    for (let position: uint32 = 0; position < rowCount(check.diagnostics); position += 1) {
+        diagnosticLines(lines, rowAt(check.diagnostics, position), libraries);
+    }
+}
+
+function issueLines(lines: mut<string[]>, issue: IssueRow, files: RulesFile[]): void {
+    const item = issue.item;
+    if (item !== null) {
+        for (const row of files) {
+            const place = row.place(item);
+            if (place === null) continue;
+            const sentence = issue.field === "name" ? nameless : `${issue.field} ${sentenceOf(issue.code)}`;
+            findingLines(lines, new Finding(row.file.path, placeIn(row.file.text, place.start), issue.code, sentence, null));
+            return;
+        }
+    }
+    let parts = [issue.path ?? issue.module ?? "The project", issue.code, issue.field];
+    let words: string[] = [];
+    for (const part of parts) words.add(part);
+    const native = issue.native;
+    if (native !== null) words.add(`"${native}"`);
+    if (item !== null) words.add(item);
+    words.add(sentenceOf(issue.code));
+    lines.add(words.join(" "));
+}
+
+// The first place is the one where the limit was reached, and the next ones led there. A recursion gives the same place many times.
+function limitLines(lines: mut<string[]>, limit: LimitRow, libraries: Libraries, target: string): void {
+    lines.add(`The ${limit.kind} for ${limit.dimension} is exceeded during ${limit.operation}: ${limit.used} used, ${limit.requested} requested, ${limit.ceiling} allowed.`);
+    let trail = new Trail();
+    let last = "";
+    let times: uint32 = 0;
+    for (let position: uint32 = 0; position < rowCount(limit.trail); position += 1) {
+        const line = trail.line(rowAt(limit.trail, position), libraries, target);
+        if (line === null) continue;
+        if (line === last) {
+            times += 1;
+            continue;
+        }
+        if (times > 0) lines.add(times === 1 ? last : `${last}, ${times} times`);
+        last = line;
+        times = 1;
+    }
+    if (times > 0) lines.add(times === 1 ? last : `${last}, ${times} times`);
+}
+
+// A file of the trail. `text` is `null` if there is none to count the lines in.
+class TrailFile {
+    readonly path: string;
+    readonly text: string | null;
+
+    constructor(path: string, text: string | null) {
+        this.path = path;
+        this.text = text;
+    }
+}
+
+// The frontend gives an offset here, so the line is counted in the file. Only a limit needs the text of a source again. Each file
+// is read once and each place is counted once, because a trail can have hundreds of rows with the same ones.
+class Trail {
+    files: Map<string, TrailFile>;
+    lines: Map<string, string>;
+
+    constructor() {
+        this.files = new Map<string, TrailFile>();
+        this.lines = new Map<string, string>();
+    }
+
+    line(this: mut<Trail>, row: TrailRow, libraries: Libraries, target: string): string | null {
+        const instance = row.instance;
+        const module = row.module;
+        if (instance === null || module === null) return null;
+        const start = row.start;
+        const home = `${instance}\n${module}`;
+        const place = start === null ? home : `${home}\n${start}`;
+        if (!this.lines.has(place)) {
+            if (!this.files.has(home)) this.files.set(home, trailFile(instance, module, libraries, target));
+            this.lines.set(place, lineOf(this.files[home], start));
+        }
+        return this.lines[place];
+    }
+}
+
+function lineOf(file: TrailFile, start: uint32 | null): string {
+    const text = file.text;
+    return `  at ${placed(file.path, start === null || text === null ? null : placeIn(text, start))}`;
+}
+
+function trailFile(instance: string, module: string, libraries: Libraries, target: string): TrailFile {
+    const owner = libraries.position(instance);
+    if (owner === null) return new TrailFile(module, null);
+    let findings = new Findings();
+    const file = locate(libraries.packages[owner], module, target, findings);
+    return file === null ? new TrailFile(module, null) : new TrailFile(shown(file.path), string.fromBytes(readFileSync(file.path)));
+}
+
+// A place in the settings has no line, because the frontend does not have their text.
+function siteText(site: SiteRow, libraries: Libraries): string {
+    const line = site.line;
+    const column = site.column;
+    if (line !== null && column !== null) return placed(site.path, new Place(line, column));
+    const owner = libraries.position(site.instance);
+    if (owner === null) return site.path;
+    return placed(site.path, placeIn(libraries.packages[owner].settings.file.text, site.start));
+}
+
+function expectedText(value: ExpectedText | uint32): string { return is<uint32>(value) ? `${value}` : value; }
+function actualText(value: ActualText | uint32): string { return is<uint32>(value) ? `${value}` : value; }
+
+const alike = "Both are written like this, but they are two types, for example from two modules.";
+
+function diagnosticLines(lines: mut<string[]>, row: DiagnosticRow, libraries: Libraries): void {
+    let parts: string[] = [];
+    parts.add(siteText(row.site, libraries));
+    parts.add(row.code);
+    const spelling = row.spelling;
+    if (spelling !== null) parts.add(`"${spelling}"`);
+    const production = row.production;
+    if (production !== null) parts.add(`in ${production}`);
+    const wanted = row.expectedSource;
+    const given = row.actualSource;
+    const expected = row.expected;
+    if (expected !== null) parts.add(`expected ${wanted ?? expectedText(expected)}`);
+    const actual = row.actual;
+    if (actual !== null) parts.add(`found ${given ?? actualText(actual)}`);
+    parts.add(sentenceOf(row.code));
+    const reason = row.reason;
+    if (reason !== null) parts.add(reason);
+    if (wanted !== null && given !== null && wanted === given) parts.add(alike);
+    if (row.code === "LINK01" && spelling !== null) {
+        const hint = hintFor(row.site, spelling, libraries);
+        if (hint !== null) parts.add(hint);
+    }
+    lines.add(parts.join(" "));
+    for (let position: uint32 = 0; position < rowCount(row.related); position += 1) {
+        lines.add(`  related ${siteText(rowAt(row.related, position), libraries)}`);
+    }
+}
+
+// What to write for a path that names the file of a target or a folder with an `index.ts`.
+function hintFor(site: SiteRow, spelling: string, libraries: Libraries): string | null {
+    const owner = libraries.position(site.instance);
+    if (owner === null) return null;
+    let folder = site.module.split("/");
+    folder.pop();
+    const local = resolved(folder, spelling);
+    if (local === null) return null;
+    const named: borrow<Package> = libraries.packages[owner];
+    const inside = `${withoutEnding(local)}/index.ts`;
+    if (isFile(join(named.sources(), inside))) return `A folder is no module. Write ${leading(folder, inside)}.`;
+    const stand = original(named.settings, local);
+    return stand === null ? null : `Write ${leading(folder, stand.module)}, which means the file for the target that is built.`;
+}
+
+// A relative path from a folder, or `null` if it leaves the package.
+function resolved(folder: Slice<string>, path: string): string | null {
+    let parts: string[] = [];
+    for (const part of folder) parts.add(part);
+    for (const part of path.split("/")) {
+        if (part === "." || part.isEmpty) continue;
+        if (part !== "..") parts.add(part);
+        else if (parts.pop() === null) return null;
+    }
+    const whole = parts.join("/");
+    if (whole.endsWith(".js")) return whole.slice(whole.start, whole.findLast(".js") ?? whole.end) + ".ts";
+    return whole.endsWith(".ts") ? whole : whole + ".ts";
+}
+
+// The relative path from a folder to a module.
+function leading(folder: Slice<string>, module: string): string {
+    const parts = module.split("/");
+    let same: uint32 = 0;
+    while (same < folder.count && same + 1 < parts.count && folder[same] === parts[same]) same += 1;
+    let path = "";
+    for (let count = same; count < folder.count; count += 1) path = joined(path, "..");
+    if (path.isEmpty) path = ".";
+    for (let position = same; position < parts.count; position += 1) path = joined(path, parts[position]);
+    return path;
+}

@@ -5,7 +5,7 @@ import type { Rules } from "./rules.ts";
 // the design of the signatures: files at the same level do not import one another.
 export const frontend: Rules = {
     folders: [
-        "platform", "base", "source", "diagnostics", "syntax", "names", "types", "signatures", "flow",
+        "platform", "base", "patterns", "source", "diagnostics", "syntax", "names", "types", "signatures", "flow",
         "typing", "core", "lowering", "verify", "instances", "evaluate", "program", "project", "public",
     ],
     // The declarations of the platform come from the reviewed bootstrap package.
@@ -17,7 +17,6 @@ export const frontend: Rules = {
     choices: new Map([
         ["Terminal", "syntax/terminals.ts"],
         ["NumericOperator", "syntax/operators.ts"],
-        ["StandardModule", "names/standard.ts"],
         ["NumericDomain", "names/standard.ts"],
         ["Library", "names/standard.ts"],
         ["ThreadCapability", "names/standard.ts"],
@@ -47,6 +46,6 @@ export const frontend: Rules = {
         ["Route", "flow/routes.ts"],
         ["Influence", "typing/dependencies.ts"],
         ["Stage", "typing/dependencies.ts"],
-        ["ResourceOperation", "typing/expressions.ts"],
+        ["BuiltIn", "types/operations.ts"],
     ]),
 };

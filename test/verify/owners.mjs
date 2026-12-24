@@ -289,10 +289,10 @@ export function owners(body, instances, answer = null) {
         return states;
     }
     const taken = row => ({ write: () => [row.value], call: () => row.inputs ?? [], value: () => [row.callee, ...row.inputs ?? []],
-        throw: () => [row.error], await: () => [row.task], yield: () => [row.value] })[row.kind]?.() ?? [];
+        throw: () => [row.error], advance: () => [row.sequence], await: () => [row.task], yield: () => [row.value] })[row.kind]?.() ?? [];
     const read = row => ({ sum: () => [row.left, row.right], choose: () => [row.test] })[row.kind]?.() ?? [];
 
-    const suspends = row => ["start", "await", "yield"].includes(row.kind);
+    const suspends = row => ["start", "await", "yield"].includes(row.kind) || row.waits === true;
     const always = slot => !named(slot) || duty(slots[slot].type) === "release";
     // Every value that the operation needs was there at the suspensions that it has seen.
     function need(states, row) {
@@ -361,6 +361,17 @@ export function owners(body, instances, answer = null) {
         if (suspends(row)) {
             states = suspend(states, row);
             depart(pass(states, row, "closed"), row, "closed", open, { kind: "close", closing: true });
+        }
+        if (row.kind === "advance") {
+            // Nobody could finish an item that is left behind.
+            if (row.waits && duty(slots[row.to].type) === "finish") find("FINISH02", row.id, "t150.0");
+            // An error, the end, and an item. Only with an item the sequence is there again.
+            depart(pass(states, row, "failed"), row, "failed", open, { kind: "throw" });
+            const end = run(row.end, pass(states, row, "ended"), open);
+            // A refused sequence stays away, and so does its item.
+            const back = lacking ? states : each(give(row, states, false), state => put(state, [row.sequence], make(slots[row.sequence].type)));
+            const next = pass(back, row, "completed");
+            return settle(true, end === null ? next : next.with(end));
         }
         const call = row.kind === "call" ? instances[row.instance] : { fails: row.kind === "value" || row.kind === "await" || row.checked === true, completes: true };
         if (call.fails) depart(pass(states, row, "failed"), row, "failed", open, { kind: "throw" });

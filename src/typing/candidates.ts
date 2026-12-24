@@ -4,12 +4,13 @@ import { issueCALL04 } from "../diagnostics/codes.js";
 import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { numeric } from "../types/domains.js";
 import { accepts } from "../types/relations.js";
-import type { TypeId, TypeList, TypeRow } from "../types/type-rows.js";
+import { ClassType, type TypeId, type TypeList, type TypeRow } from "../types/type-rows.js";
 import { misfit } from "./alternatives.js";
+import { leftOut } from "./arrows.js";
 import { Attempt } from "./attempt.js";
 import type { TypedRows } from "./body.js";
 import type { DeclaredCall } from "./calls.js";
@@ -17,6 +18,7 @@ import type { PartialCall } from "./callee.js";
 import type { Context } from "./context.js";
 import { note } from "./effects.js";
 import { Undecided } from "./expressions.js";
+import { operandMismatch } from "./findings.js";
 import type { Candidate, Overloads } from "./overloads.js";
 import type { Solution } from "./solutions.js";
 
@@ -43,13 +45,22 @@ class Grades {
         for (let i: uint32 = 0; i < this.offered.count(); i += 1) {
             const type = this.type(i);
             const parameter = this.call.input(context, i).type;
+            const listed = inputs.listed(i);
+            if (listed !== null) {
+                if (!inputs.array(listed).fits(context, rows, parameter, this.values, reports)) return false;
+                continue;
+            }
             const site = context.bindings.syntax().span(inputs.invocation.argument(context.bindings.syntax(), i));
             const value = inputs.value(i);
             const takes = value === null ? accepts(context.headers.types(), parameter, type, reports, site)
                 : misfit(context, rows, parameter, value, reports) === null;
             if (!takes) return false;
+            // Exact, then inclusion, then an arrow that leaves out inputs, the fewer the better.
+            const arrow = inputs.arrow(i);
+            const rest = arrow === null ? null : leftOut(context, arrow.arrow, type);
             const open = value !== null && is<Undecided>(rows.expressions.at(value).meaning);
             let grade: uint32 = !open && type.same(parameter) ? 0 : 1;
+            if (rest !== null) grade += rest * 2;
             const literal = inputs.number(i);
             if (literal !== null) {
                 const chosen = numeric(context.headers.types().kind(type));
@@ -93,7 +104,7 @@ class Candidates {
         const site = context.bindings.syntax().span(invocation.call);
         if (!reports.admitWork(chargeCandidate, invocation.count() + 1, site)) return;
         const trial = new Attempt(context, rows, reports);
-        const call = invocation.declared(context, candidate.declaration, candidate.receiver, null, reports);
+        const call = invocation.candidate(context, candidate.declaration, candidate.receiver, candidate.constructed, reports);
         let grades: Grades | null = null;
         if (call !== null) {
             this.reached(candidate, 1);
@@ -180,10 +191,29 @@ class Candidates {
     }
 }
 
+// No class of an operand has the operator, and what was left out does not fit.
+function noOperator(context: Context, rows: TypedRows, inputs: Solution, reports: mut<Reports>): void {
+    const types = context.headers.types();
+    for (let position: uint32 = 0; position < inputs.invocation.count(); position += 1) {
+        const value = inputs.value(position);
+        if (value === null) continue;
+        const type = rows.expressions.at(value).type;
+        if (!is<ClassType>(types.at(type).shape)) continue;
+        const site = inputs.invocation.argument(context.bindings.syntax(), position);
+        reports.report(operandMismatch(context, site, type, "Numeric", null));
+        return;
+    }
+    throw new Error("Expected an operand of a class");
+}
+
 export function choose(context: mut<Context>, rows: mut<TypedRows>, inputs: Solution, overloads: Overloads,
     reports: mut<Reports>): DeclaredCall | PartialCall | null {
+    if (overloads.count() === 0) {
+        noOperator(context, rows, inputs, reports);
+        return null;
+    }
     const first = overloads.choice(context.bindings, rows, 0);
-    if (overloads.count() === 1) return inputs.invocation.declared(context, first.declaration, first.receiver, null, reports);
+    if (overloads.count() === 1) return inputs.invocation.candidate(context, first.declaration, first.receiver, first.constructed, reports);
     let choices = new Candidates(first);
     for (let i: uint32 = 0; i < overloads.count(); i += 1) {
         const candidate = overloads.choice(context.bindings, rows, i);
@@ -194,5 +224,5 @@ export function choose(context: mut<Context>, rows: mut<TypedRows>, inputs: Solu
     const choice = choices.winner(context, inputs, reports);
     if (choice === null) return null;
     if (context.choices.active()) note(context, rows, inputs, choices.calls(), choice);
-    return inputs.invocation.declared(context, choice.declaration, choice.receiver, null, reports);
+    return inputs.invocation.candidate(context, choice.declaration, choice.receiver, choice.constructed, reports);
 }

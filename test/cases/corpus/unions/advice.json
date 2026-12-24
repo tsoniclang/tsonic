@@ -1,0 +1,54 @@
+{
+  "rules": [
+    {
+      "rule": "an operand that can be null has to be tested first",
+      "cases": [
+        {
+          "name": "left",
+          "library": true,
+          "source": "export function f(a: int32 | null, b: int32): boolean { return a === b; }",
+          "refused": [
+            {
+              "code": "BODY03",
+              "at": "a",
+              "start": 63,
+              "end": 64,
+              "related": [],
+              "reason": "The value can be null. Test it with === null first, or say with ?? what counts instead."
+            }
+          ]
+        },
+        {
+          "name": "sum",
+          "library": true,
+          "source": "export function f(a: int32 | null, b: int32): int32 { return a + b; }",
+          "refused": [
+            {
+              "code": "BODY03",
+              "at": "a",
+              "start": 61,
+              "end": 62,
+              "related": [],
+              "reason": "The value can be null. Test it with === null first, or say with ?? what counts instead."
+            }
+          ]
+        },
+        {
+          "name": "other-union",
+          "library": true,
+          "source": "export function f(a: int32 | string, b: int32): boolean { return a === b; }",
+          "refused": [
+            {
+              "code": "BODY03",
+              "at": "a",
+              "start": 65,
+              "end": 66,
+              "related": [],
+              "reason": null
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

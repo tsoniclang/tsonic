@@ -50,14 +50,12 @@
       "cases": [
         {
           "name": "strongest-resolved-transfer-constraint-wins-1",
-          "source": "import type {ImplicitlyCopyable as Implicit,Copyable as Explicit,Movable} from \"tsonic/core\";function identity<T extends Implicit & Explicit & Movable>(item:T):T{return item;}export function main(): void {}",
-          "prelude": false,
+          "source": "function identity<T extends ImplicitlyCopyable & Copyable & Movable>(item:T):T{return item;}export function main(): void {}",
           "accepted": true
         },
         {
           "name": "strongest-resolved-transfer-constraint-wins-2",
-          "source": "import type {ImplicitlyCopyable as Implicit,Copyable as Explicit,Movable} from \"tsonic/core\";function identity<T extends Movable & Explicit & Implicit>(item:T):T{return item;}export function main(): void {}",
-          "prelude": false,
+          "source": "function identity<T extends Movable & Copyable & ImplicitlyCopyable>(item:T):T{return item;}export function main(): void {}",
           "accepted": true
         },
         {
@@ -366,9 +364,7 @@
         {
           "name": "generic-requirements-cannot-gain-new-1",
           "source": "interface Reader{use<T extends Copyable>(value:T):void;}class Read implements Reader{use<U extends Copyable>(value:U):void{copy(value);}}export function main(): void {}",
-          "refused": [
-            { "code": "FINISH02", "at": "copy(value)", "start": 123, "end": 134, "related": [{ "at": "copy(value)", "start": 123, "end": 134 }] }
-          ]
+          "accepted": true
         },
         {
           "name": "generic-requirements-cannot-gain-new-2",

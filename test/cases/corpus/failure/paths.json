@@ -52,20 +52,18 @@
         {
           "name": "handler-counts-for-end-function-6",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function stop(): never { throw new Error(\"a\"); }",
             "function two(a: int32, b: int32): int32 { return a; }",
             "function f(): int32 { try { return two(stop(), 1); } catch (e) { } }",
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"BODY01","at":"}","start":212,"end":213,"related":[{"at":"int32","start":159,"end":164}]}
+            { "code": "BODY01", "at": "}", "start": 170, "end": 171, "related": [{ "at": "int32", "start": 117, "end": 122 }] }
           ]
         },
         {
           "name": "handler-counts-for-end-function-7",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function stop(): never { throw new Error(\"a\"); }",
             "function two(a: int32, b: int32): int32 { return a; }",
             "function f(): int32 { try { return two(1, stop()); } catch { return 1; } }",
@@ -114,7 +112,6 @@
         {
           "name": "return-jump-or-throw-finalizer-4",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function f(): int32 { try { throw new Error(\"a\"); } finally { return 1; } }",
             "export function main(): void {}"
           ],
@@ -149,7 +146,6 @@
         {
           "name": "both-block-handler-have-end-1",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function f(): int32 { try { throw new Error(\"a\"); } catch (e) { return 1; } }",
             "export function main(): void {}"
           ],
@@ -158,7 +154,6 @@
         {
           "name": "both-block-handler-have-end-2",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function f(): int32 { try { throw new Error(\"a\"); } catch { return 1; } finally { } }",
             "export function main(): void {}"
           ],
@@ -194,7 +189,6 @@
         {
           "name": "nothing-follows-operand-never-returns-1",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function stop(): never { throw new Error(\"a\"); }",
             "function two(a: int32, b: int32): int32 { return a; }",
             "function f(): int32 { two(stop(), 1); }",
@@ -205,19 +199,17 @@
         {
           "name": "nothing-follows-operand-never-returns-2",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function stop(): never { throw new Error(\"a\"); }",
             "function f(b: boolean): int32 { b && stop(); }",
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"BODY01","at":"}","start":136,"end":137,"related":[{"at":"int32","start":115,"end":120}]}
+            { "code": "BODY01", "at": "}", "start": 94, "end": 95, "related": [{ "at": "int32", "start": 73, "end": 78 }] }
           ]
         },
         {
           "name": "nothing-follows-operand-never-returns-3",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function stop(): never { throw new Error(\"a\"); }",
             "function f(b: boolean): int32 { stop() && b; }",
             "export function main(): void {}"
@@ -227,7 +219,6 @@
         {
           "name": "nothing-follows-operand-never-returns-4",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function stop(): never { throw new Error(\"a\"); }",
             "function f(b: boolean): int32 { b ? stop() : stop(); }",
             "export function main(): void {}"
@@ -237,7 +228,6 @@
         {
           "name": "nothing-follows-operand-never-returns-5",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function stop(): never { throw new Error(\"a\"); }",
             "function f(): int32 { const x = 1 + stop(); }",
             "export function main(): void {}"
@@ -247,7 +237,6 @@
         {
           "name": "nothing-follows-operand-never-returns-6",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function stop(): never { throw new Error(\"a\"); }",
             "class O { v: int32 | null; constructor() { this.v = null; } }",
             "function f(o: mut<O>): int32 { o.v = 1 + stop(); }",
@@ -258,7 +247,6 @@
         {
           "name": "nothing-follows-operand-never-returns-7",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function stop(): never { throw new Error(\"a\"); }",
             "function f(b: boolean): int32 { if (stop() && b) { } }",
             "export function main(): void {}"
@@ -268,7 +256,6 @@
         {
           "name": "nothing-follows-operand-never-returns-8",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function stop(): never { throw new Error(\"a\"); }",
             "function f(b: boolean): int32 { while (stop() && b) { } }",
             "export function main(): void {}"
@@ -278,24 +265,20 @@
         {
           "name": "nothing-follows-operand-never-returns-9",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function stop(): never { throw new Error(\"a\"); }",
             "function f(): int32 { -stop(); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            {"code":"BODY03","at":"stop()","start":114,"end":120,"related":[]}
-          ]
+          "refused": [{ "code": "BODY03", "at": "stop()", "start": 72, "end": 78, "related": [] }]
         },
         {
           "name": "nothing-follows-operand-never-returns-10",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function f(): never { throw new Error(\"a\"); return; }",
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"BODY02","at":"return;","start":86,"end":93,"related":[{"at":"never","start":56,"end":61}]}
+            { "code": "BODY02", "at": "return;", "start": 44, "end": 51, "related": [{ "at": "never", "start": 14, "end": 19 }] }
           ]
         }
       ]

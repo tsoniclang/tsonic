@@ -13,9 +13,10 @@ function result(value) {
     return value;
 }
 
-export function called(run, inputs) {
+// `outcome` turns what a function gives into its result, or a promise of it.
+export async function called(run, inputs, outcome) {
     try {
-        const value = run(...inputs.map(argument));
+        const value = await outcome(run(...inputs.map(argument)));
         return value === undefined ? {} : { gives: result(value) };
     } catch (error) {
         return { throws: error instanceof Error ? error.message : String(error) };

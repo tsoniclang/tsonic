@@ -1,6 +1,6 @@
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
-import { AggregateConstant, FilledConstant, ScalarConstant } from "../core/constant.js";
+import { AggregateConstant, type ConstantId, FilledConstant, ScalarConstant } from "../core/constant.js";
 import type { InstanceId } from "../core/key.js";
 import { issueCONST03 } from "../diagnostics/codes.js";
 import { chargeDependency } from "../diagnostics/dimensions.js";
@@ -11,7 +11,7 @@ import { Machine } from "../evaluate/machine.js";
 import { Escaped, NeededConstant, NeededInstance, Produced, Prohibited, Refused, Trail } from "../evaluate/outcome.js";
 import { constantOf } from "../evaluate/result.js";
 import { run } from "../evaluate/run.js";
-import type { Declaration, DeclarationId } from "../names/declaration.js";
+import { type Declaration, type DeclarationId, spelling } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "../platform/list.js";
@@ -24,6 +24,7 @@ import { kindBoolean } from "../types/domains.js";
 import type { Bodies } from "./bodies.js";
 import { Demand } from "./demand.js";
 import { Evaluation } from "./evaluation.js";
+import { compareValues } from "./fixed-values.js";
 import { Initializers } from "./initializers.js";
 import { type Asked, PrivateGroup, Reached } from "./private.js";
 import { argumentFailure, type Evaluations, failure } from "./outcomes.js";
@@ -33,6 +34,8 @@ import { Bounds } from "../typing/bounds.js";
 import { Results } from "./bounds.js";
 import { Answers } from "./answers.js";
 import { Values, Writer } from "./values.js";
+
+const plainData = "A constant of a module has numbers, texts, boolean, null, arrays, and classes and objects with only these. Make other values in a function.";
 
 function rootAt(requests: PrivateGroup, position: uint32): InstanceId {
     const root = requests.root(position);
@@ -96,7 +99,7 @@ export class Execution {
         return true;
     }
 
-    refused(position: uint32): boolean { return this.failed.lookup(position, 0) !== null; }
+    refused(position: uint32): boolean { return this.failed.lookup(this.requests.whole(position), 0) !== null; }
 
     private name(position: uint32): Span {
         const site = this.requests.site(this.bindings, position);
@@ -126,6 +129,8 @@ export class Execution {
     private start(this: mut<Execution>, headers: Headers, position: uint32, site: NodeId, reports: mut<Reports>): boolean {
         if (this.refused(position)) return false;
         if (this.supply(headers, position)) return true;
+        const whole = this.requests.whole(position);
+        if (whole !== position) return this.start(headers, whole, site, reports);
         if (this.requests.root(position) === null) return this.absent(headers, position, reports);
         if (!reports.admitWork(chargeDependency, 1, this.bindings.syntax().span(site))) return false;
         const prior = this.active.insert(position, 0, rowCount(this.work));
@@ -272,7 +277,7 @@ export class Execution {
             const node = this.bindings.definition(id);
             const data = syntax.production(node);
             if (is<Prohibited>(value) && value.trail === null && is<ModuleConstant>(data)) {
-                reports.report(Finding.plain(issueCONST03, primary, syntax.span(data.value.of(node))));
+                reports.report(Finding.hinted(issueCONST03, primary, syntax.span(data.value.of(node)), plainData));
             } else evaluations.failed(syntax, site, done.machine, value, reports);
             this.failed.insert(position, 0, 0);
             return false;
@@ -285,12 +290,37 @@ export class Execution {
             }
             return true;
         }
-        const row = this.rows.constants.at(value);
-        if (is<ScalarConstant>(row) && (row.value.kind.numeric() || row.value.kind.same(kindBoolean))) {
-            const term = headers.editTypes().constant(row.value);
-            if (position < this.requests.count()) headers.answer(id, term);
-        }
+        if (this.bindings.isPattern(id)) this.distribute(headers, id, value);
+        else this.answer(headers, id, value);
         return true;
+    }
+
+    // A scalar is an answer for every later request.
+    private answer(headers: mut<Headers>, id: DeclarationId, value: ConstantId): void {
+        const row = this.rows.constants.at(value);
+        if (!is<ScalarConstant>(row) || !(row.value.kind.numeric() || row.value.kind.same(kindBoolean))) return;
+        // A pattern without a scalar for each name is evaluated for each request that comes to it.
+        if (headers.term(id) !== null) return;
+        const term = headers.editTypes().constant(row.value);
+        headers.answer(id, term);
+    }
+
+    // Each name of a pattern gets the value of its field. The program does not have the record.
+    private distribute(this: mut<Execution>, headers: mut<Headers>, whole: DeclarationId, value: ConstantId): void {
+        const row = this.rows.constants.at(value);
+        if (!is<AggregateConstant>(row)) throw new Error("Expected the record of a pattern");
+        this.results.hide(value.position, value.position + 1);
+        const syntax = this.bindings.syntax();
+        for (let next = whole.position + 1; next < this.bindings.count(); next += 1) {
+            const id = this.bindings.declarationAt(next);
+            if (this.bindings.whole(id).same(id)) return;
+            const number = headers.module(id);
+            const field = headers.types().fieldPosition(row.type, spelling(syntax, this.bindings.nameNode(id)));
+            if (number === null || field === null) throw new Error("Missing part of a pattern");
+            const part = this.rows.pool.at(row.components, field);
+            this.results.ready.insert(number, 0, part.position);
+            this.answer(headers, id, part);
+        }
     }
 
     // Runs one request, and everything that it reads.
@@ -316,13 +346,33 @@ export class Execution {
         return headers.editTypes().constant(row.value);
     }
 
-    evaluate(this: mut<Execution>, headers: mut<Headers>, evaluations: mut<Evaluations>, reports: mut<Reports>): boolean {
-        for (let i: uint32 = 0; i < this.requests.count(); i += 1) {
-            if (this.requests.refused(this.requests.at(i))) this.failed.insert(i, 0, 0);
-        }
+    private outlined(position: uint32): boolean {
+        const id = this.requests.at(position);
+        return this.bindings.syntax().outlined(this.bindings.definition(id));
+    }
+
+    // The values of files that are not in the program come last.
+    private requested(this: mut<Execution>, headers: mut<Headers>, evaluations: mut<Evaluations>, outlined: boolean,
+        reports: mut<Reports>): boolean {
         for (let i: uint32 = 0; i < this.requests.end(); i += 1) {
+            if (this.requests.idle(i) || this.outlined(i) !== outlined) continue;
             if (!this.request(headers, evaluations, i, reports)) return false;
         }
+        return true;
+    }
+
+    // The exported constants of a module are the same for all targets.
+    forms(headers: Headers, reports: mut<Reports>): boolean {
+        return compareValues(this.bindings, headers, this.rows, this.results, reports);
+    }
+
+    evaluate(this: mut<Execution>, headers: mut<Headers>, evaluations: mut<Evaluations>, reports: mut<Reports>): boolean {
+        for (let i: uint32 = 0; i < this.requests.count(); i += 1) {
+            if (this.requests.refused(this.requests.at(i))) this.failed.insert(this.requests.whole(i), 0, 0);
+        }
+        if (!this.requested(headers, evaluations, false, reports)) return false;
+        this.results.close(this.rows.constants.count());
+        if (!this.requested(headers, evaluations, true, reports)) return false;
         for (let i: uint32 = 0; i < this.requests.count(); i += 1) {
             if (!this.refused(i) && !this.checked(headers, i, reports)) return false;
         }
@@ -333,7 +383,7 @@ export class Execution {
     answers(headers: Headers, rows: ProgramRows): Answers {
         let answers = new Answers();
         for (let i = this.requests.count(); i < this.requests.end(); i += 1) {
-            if (headers.module(this.requests.at(i)) !== null || this.results.ready.lookup(i, 0) === null) continue;
+            if (headers.module(this.requests.at(i)) !== null || this.results.ready.lookup(i, 0) === null || this.outlined(i)) continue;
             const site = this.requests.site(this.bindings, i);
             const id = this.results.value(i);
             const inner = this.rows.constants.at(id);
@@ -358,8 +408,8 @@ export class Constants {
         this.evaluations = move(evaluations);
     }
 
-    // What the constants of a refused project say for themselves.
-    independent(this: mut<Constants>, bindings: Bindings, headers: mut<Headers>, bodies: mut<Bodies>,
+    // What the constants of a refused project say for themselves. `formed`: the forms of its modules were compared.
+    independent(this: mut<Constants>, bindings: Bindings, headers: mut<Headers>, bodies: mut<Bodies>, formed: boolean,
         reports: mut<Reports>): void {
         let demand = new Demand(bindings, false);
         let code = new ProgramRows();
@@ -369,6 +419,7 @@ export class Constants {
         if (!group.verify(headers, bodies, demand, code, reports)) return;
         let execution = new Execution(bindings, group, bodies, move(code));
         execution.evaluate(headers, this.evaluations, reports);
+        if (formed && !reports.stopped()) execution.forms(headers, reports);
     }
 
     finish(this: mut<Constants>, demand: mut<Demand>, headers: mut<Headers>, bodies: mut<Bodies>, rows: mut<ProgramRows>,
@@ -382,7 +433,7 @@ export class Constants {
         if (group.end() === 0) return true;
         let execution = new Execution(demand.bindings, group, bodies, move(code));
         if (!execution.evaluate(headers, this.evaluations, reports)) return false;
-        if (!execution.bounds(headers, reports)) return false;
+        if (!execution.bounds(headers, reports) || !execution.forms(headers, reports)) return false;
         execution.publish(headers, rows);
         demand.answers = execution.answers(headers, rows);
         return true;

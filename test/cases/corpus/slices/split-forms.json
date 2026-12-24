@@ -1,0 +1,412 @@
+{
+  "rules": [
+    {
+      "rule": "`split` stands only opposite one or two names",
+      "cases": [
+        {
+          "name": "one-name-without-brackets",
+          "source": [
+            "export function run(): int32 { const xs: int32[] = [1, 2, 3]; const halves = xs.split(1); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN04", "at": "xs.split(1)", "start": 77, "end": 88, "related": [] }
+          ]
+        },
+        {
+          "name": "as-a-statement",
+          "source": [
+            "export function run(): int32 { const xs: int32[] = [1, 2, 3]; xs.split(1); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN04", "at": "xs.split(1)", "start": 62, "end": 73, "related": [] }
+          ]
+        },
+        {
+          "name": "as-an-argument",
+          "source": [
+            "function f(xs: Slice<int32>): void {}",
+            "export function run(): int32 { const xs: int32[] = [1, 2, 3]; f(xs.split(1)); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN04", "at": "xs.split(1)", "start": 102, "end": 113, "related": [] }
+          ]
+        },
+        {
+          "name": "with-an-index",
+          "source": [
+            "export function run(): int32 { const xs: int32[] = [1, 2, 3]; const n = xs.split(1)[0]; return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN04", "at": "xs.split(1)", "start": 72, "end": 83, "related": [] }
+          ]
+        },
+        {
+          "name": "in-a-choice",
+          "source": [
+            "export function run(): int32 { const xs: int32[] = [1, 2, 3]; const [a, b] = xs.count > 1 ? xs.split(1) : xs.split(2); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN04", "at": "xs.split(1)", "start": 92, "end": 103, "related": [] },
+            { "code": "PATTERN04", "at": "xs.split(2)", "start": 106, "end": 117, "related": [] }
+          ]
+        },
+        {
+          "name": "in-an-assignment",
+          "source": [
+            "export function run(): int32 { const xs: int32[] = [1, 2, 3]; let a = 1; let b = 2; [a, b] = xs.split(1); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN04", "at": "xs.split(1)", "start": 93, "end": 104, "related": [] }
+          ]
+        },
+        {
+          "name": "in-a-loop",
+          "source": [
+            "export function run(): int32 { const xs: int32[] = [1, 2, 3]; for (const [a, b] of xs.split(1)) {} return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN04", "at": "xs.split(1)", "start": 83, "end": 94, "related": [] }
+          ]
+        },
+        {
+          "name": "fields",
+          "source": [
+            "export function run(): int32 { const xs: int32[] = [1, 2, 3]; const { a, b } = xs.split(1); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN04", "at": "xs.split(1)", "start": 79, "end": 90, "related": [] }
+          ]
+        },
+        {
+          "name": "no-name",
+          "source": [
+            "export function run(): int32 { const xs: int32[] = [1, 2, 3]; const [,] = xs.split(1); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN04", "at": "[,]", "start": 68, "end": 71, "related": [] }
+          ]
+        },
+        {
+          "name": "nothing",
+          "source": [
+            "export function run(): int32 { const xs: int32[] = [1, 2, 3]; const [] = xs.split(1); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SYN03", "at": "]", "start": 69, "end": 70, "related": [] }
+          ]
+        },
+        {
+          "name": "three-names",
+          "source": [
+            "export function run(): int32 { const xs: int32[] = [1, 2, 3]; const [a, b, c] = xs.split(1); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN04", "at": "[a, b, c]", "start": 68, "end": 77, "related": [] }
+          ]
+        },
+        {
+          "name": "three-positions",
+          "source": [
+            "export function run(): int32 { const xs: int32[] = [1, 2, 3]; const [a, b, , ] = xs.split(1); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN04", "at": "[a, b, , ]", "start": 68, "end": 78, "related": [] }
+          ]
+        },
+        {
+          "name": "a-default",
+          "source": [
+            "export function run(): int32 { const xs: int32[] = [1, 2, 3]; const [a = xs, b] = xs.split(1); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN04", "at": "a = xs", "start": 69, "end": 75, "related": [] }
+          ]
+        },
+        {
+          "name": "the-rest",
+          "source": [
+            "export function run(): int32 { const xs: int32[] = [1, 2, 3]; const [a, ...b] = xs.split(1); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN04", "at": "...b", "start": 72, "end": 76, "related": [] }
+          ]
+        },
+        {
+          "name": "a-pattern-in-place-of-a-name",
+          "source": [
+            "export function run(): int32 { const xs: int32[] = [1, 2, 3]; const [[a], b] = xs.split(1); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN04", "at": "[a]", "start": 69, "end": 72, "related": [] }
+          ]
+        },
+        {
+          "name": "inside-of-a-list",
+          "source": [
+            "export function run(): int32 { const xs: int32[] = [1, 2, 3]; const [[a, b], c] = [xs.split(1), 2]; return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN04", "at": "xs.split(1)", "start": 83, "end": 94, "related": [] }
+          ]
+        },
+        {
+          "name": "another-type-of-the-halves",
+          "source": [
+            "export function run(): int32 { const xs: int32[] = [1, 2, 3]; const [a, b]: borrow<Slice<int64>> = xs.split(1); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "xs.split(1)", "start": 99, "end": 110, "related": [{ "at": "borrow<Slice<int64>>", "start": 76, "end": 96 }] }
+          ]
+        },
+        {
+          "name": "a-list-as-the-type",
+          "source": [
+            "export function run(): int32 { const xs: int32[] = [1, 2, 3]; const [a, b]: int32[] = xs.split(1); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "xs.split(1)", "start": 86, "end": 97, "related": [{ "at": "int32[]", "start": 76, "end": 83 }] }
+          ]
+        },
+        {
+          "name": "without-a-position",
+          "source": [
+            "export function run(): int32 { const xs: int32[] = [1, 2, 3]; const [a, b] = xs.split(); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL02", "at": "xs.split()", "start": 77, "end": 87, "related": [{ "at": "xs.split", "start": 77, "end": 85 }] }
+          ]
+        },
+        {
+          "name": "two-positions",
+          "source": [
+            "export function run(): int32 { const xs: int32[] = [1, 2, 3]; const [a, b] = xs.split(1, 2); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL02", "at": "xs.split(1, 2)", "start": 77, "end": 91, "related": [{ "at": "xs.split", "start": 77, "end": 85 }] }
+          ]
+        },
+        {
+          "name": "a-negative-position",
+          "source": [
+            "export function run(): int32 { const xs: int32[] = [1, 2, 3]; const [a, b] = xs.split(-1); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL03", "at": "-1", "start": 86, "end": 88, "related": [] }
+          ]
+        },
+        {
+          "name": "in-the-position-of-another-one",
+          "source": [
+            "export function run(): int32 { const xs: int32[] = [1, 2, 3]; const [a, b] = xs.split(xs.split(1).count); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN04", "at": "xs.split(1)", "start": 86, "end": 97, "related": [] }
+          ]
+        },
+        {
+          "name": "of-a-module",
+          "source": [
+            "const xs: int32[3] = [1, 2, 3]; const [a, b] = xs.split(1); export function run(): int32 { return a[0]; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN04", "at": "xs.split(1)", "start": 47, "end": 58, "related": [] }
+          ]
+        },
+        {
+          "name": "of-a-map",
+          "source": [
+            "export function run(): int32 { let m = new Map<int32, int32>(); const [a, b] = m.split(1); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "split", "start": 81, "end": 86, "related": [] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The type in front of `split` and the type behind the names decide",
+      "cases": [
+        {
+          "name": "in-parentheses",
+          "source": [
+            "export function run(): int32 { const xs: int32[] = [1, 2, 3]; const [low, high] = (xs.split(1)); return low[0] * 10 + high[0]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 12 }]
+        },
+        {
+          "name": "with-a-type-that-reads",
+          "source": [
+            "export function run(): int32 { const xs: int32[] = [1, 2, 3]; const [low, high]: borrow<Slice<int32>> = xs.split(1); return low[0] * 10 + high[0]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 12 }]
+        },
+        {
+          "name": "a-constant-for-change-declared",
+          "source": [
+            "export function run(): int32 { let xs: int32[] = [1, 2]; const [low, high]: mut<Slice<int32>> = xs.split(1); return low[0] * 10 + high[0]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 12 }]
+        },
+        {
+          "name": "a-constant-for-change-written",
+          "source": [
+            "export function run(): int32 { let xs: int32[] = [1, 2]; const [low, high]: mut<Slice<int32>> = xs.split(1); low[0] = 3; return high[0]; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD06", "at": "low[0]", "start": 109, "end": 115, "related": [{ "at": "low", "start": 109, "end": 112 }] }
+          ]
+        },
+        {
+          "name": "a-constant-for-change-passed-on",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "export function run(): int32 { let xs: int32[] = [1, 2]; const [low, high]: mut<Slice<int32>> = xs.split(1); fill(low, 3); return high[0]; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS01", "at": "low", "start": 339, "end": 342, "related": [{ "at": "part: mut<Slice<int32>>", "start": 14, "end": 37 }] }
+          ]
+        },
+        {
+          "name": "a-variable-without-a-type-reads",
+          "source": [
+            "export function run(): int32 { let xs: int32[] = [1, 2]; let [low, high] = xs.split(1); low[0] = 3; return high[0]; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD06", "at": "low[0]", "start": 88, "end": 94, "related": [{ "at": "low", "start": 88, "end": 91 }] }
+          ]
+        },
+        {
+          "name": "source-read-beside-a-const-for-change",
+          "source": [
+            "export function run(): int32 { let xs: int32[] = [1, 2]; const [low, high]: mut<Slice<int32>> = xs.split(1); const n = xs[0]; return n * 100 + low[0] * 10 + high[0]; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "low[0]", "start": 143, "end": 149, "related": [{ "at": "low", "start": 64, "end": 67 }] },
+            { "code": "LOAN02", "at": "high[0]", "start": 157, "end": 164, "related": [{ "at": "high", "start": 69, "end": 73 }] }
+          ]
+        },
+        {
+          "name": "source-read-beside-a-let-for-change",
+          "source": [
+            "export function run(): int32 { let xs: int32[] = [1, 2]; let [low, high]: mut<Slice<int32>> = xs.split(1); const n = xs[0]; return n * 100 + low[0] * 10 + high[0]; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "low[0]", "start": 141, "end": 147, "related": [{ "at": "low", "start": 62, "end": 65 }] },
+            { "code": "LOAN02", "at": "high[0]", "start": 155, "end": 162, "related": [{ "at": "high", "start": 67, "end": 71 }] }
+          ]
+        },
+        {
+          "name": "source-read-beside-a-let-that-reads",
+          "source": [
+            "export function run(): int32 { let xs: int32[] = [1, 2]; let [low, high] = xs.split(1); const n = xs[0]; return n * 100 + low[0] * 10 + high[0]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 112 }]
+        },
+        {
+          "name": "source-read-beside-a-const-that-reads",
+          "source": [
+            "export function run(): int32 { let xs: int32[] = [1, 2]; const [low, high] = xs.split(1); const n = xs[0]; return n * 100 + low[0] * 10 + high[0]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 112 }]
+        },
+        {
+          "name": "of-a-text",
+          "source": [
+            "export function run(): string { const [a, b] = \"x,y\".split(\",\"); return `${b}${a}`; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": "yx" }]
+        },
+        {
+          "name": "of-a-text-with-a-type",
+          "source": [
+            "export function run(): string { const [a, b]: string[] = \"x,y\".split(\",\"); return `${b}${a}`; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": "yx" }]
+        },
+        {
+          "name": "of-a-text-for-change",
+          "source": [
+            "export function run(): string { let [a, b]: mut<string[]> = \"x,y\".split(\",\"); return `${b}${a}`; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN03", "at": "mut<string[]>", "start": 44, "end": 57, "related": [] }
+          ]
+        },
+        {
+          "name": "of-a-class",
+          "source": [
+            "class Pair { n: int32; constructor(n: int32) { this.n = n; } split(at: int32): int32[2] { return [this.n / at, this.n % at]; } }",
+            "export function run(): int32 { const p = new Pair(47); const [a, b] = p.split(10); return b * 10 + a; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 74 }]
+        },
+        {
+          "name": "of-a-class-that-gives-a-record",
+          "source": [
+            "class Pair { n: int32; constructor(n: int32) { this.n = n; } split(at: int32): { a: int32, b: int32 } { return { a: this.n / at, b: this.n % at }; } }",
+            "export function run(): int32 { const p = new Pair(47); const { a, b } = p.split(10); return b * 10 + a; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 74 }]
+        },
+        {
+          "name": "one-text-and-a-default",
+          "source": [
+            "export function run(): string { const [a, b = \"none\"] = \"x\".split(\",\"); return `${a}${b}`; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": "xnone" }]
+        }
+      ]
+    }
+  ]
+}

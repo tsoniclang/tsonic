@@ -4,7 +4,8 @@ import { Uint32Vector } from "../base/uint32-vector.js";
 import { chargeDependency } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
-import { typeParameters } from "../names/inputs.js";
+import { hasParts } from "../names/destructuring.js";
+import { parameters, typeParameters } from "../names/inputs.js";
 import { bodyOf } from "../names/locals.js";
 import type { Bindings } from "../names/scopes.js";
 import { ClassValue, ConstantValue, DeclaredType, Family } from "../names/symbol.js";
@@ -15,7 +16,9 @@ import type { Span } from "../source/span.js";
 import { ModuleConstant } from "../syntax/declaration.js";
 import { constructorNameRole, decoratorNameRole, operatorBaseName, typeHeadName, typeNameRole, valueNameRole } from "../syntax/leaves.js";
 import type { Node, NodeId } from "../syntax/node.js";
+import { Parts } from "../syntax/parts.js";
 import { Identifier } from "../syntax/production.js";
+import type { Syntax } from "../syntax/tree.js";
 
 // What a finding reaches. The header of a declaration includes the value of a constant.
 const wrongBody: uint32 = 1;
@@ -39,30 +42,38 @@ function covers(outer: Span, inner: Span): boolean {
     return outer.key().compare(inner.key()) === 0 && outer.start() <= inner.start() && inner.end() <= outer.end();
 }
 
-// Whether a declaration starts at or before the span, in the order of the sources.
-function starts(declaration: Span, span: Span): boolean {
-    const order = declaration.key().compare(span.key());
-    return order < 0 || (order === 0 && declaration.start() <= span.start());
-}
-
-// The innermost declaration around a span. The last one that starts before it is this one or a member of it.
+// The innermost declaration around a span. The last one of its file that starts before it is this one or a member of it.
 function around(bindings: Bindings, span: Span, reports: mut<Reports>): DeclarationId | null {
     const syntax = bindings.syntax();
-    let first: uint32 = 0;
-    let limit = bindings.count();
+    const file = syntax.find(span.key());
+    if (file === null) return null;
+    const start = syntax.firstDefinition(file);
+    let first = start;
+    let limit = syntax.firstDefinition(file + 1);
     while (first < limit) {
         if (!reports.admitWork(chargeDependency, 1, span)) return null;
         const width = limit - first;
         const middle = first + (width - width % 2) / 2;
-        if (starts(syntax.span(syntax.definition(middle)), span)) first = middle + 1;
+        if (syntax.span(syntax.definition(middle)).start() <= span.start()) first = middle + 1;
         else limit = middle;
     }
-    let position: uint32 | null = first === 0 ? null : first - 1;
+    let position: uint32 | null = first === start ? null : bindings.whole(bindings.declarationAt(first - 1)).position;
     while (position !== null) {
         if (covers(syntax.span(syntax.definition(position)), span)) return bindings.declarationAt(position);
         position = syntax.containingDeclaration(position);
     }
     return null;
+}
+
+// Whether the span is in a pattern of an input. The body takes the parts, so it has such a finding.
+function inPattern(syntax: Syntax, definition: NodeId, span: Span): boolean {
+    const inputs = parameters(syntax, definition);
+    if (inputs === null) return false;
+    for (let slot: uint32 = 0; slot < inputs.count; slot += 1) {
+        const name = syntax.child(syntax.child(definition, inputs.first + slot), 0);
+        if (hasParts(syntax, name) && covers(syntax.span(name), span)) return true;
+    }
+    return false;
 }
 
 // Which declarations can be relied on after a finding.
@@ -87,7 +98,6 @@ export class Intact {
         }
     }
 
-    header(id: DeclarationId): boolean { return this.levels.at(id.position) < wrongHeader; }
     // The declaration, and everything that its code can reach.
     whole(id: DeclarationId): boolean { return this.levels.at(id.position) === 0; }
     body(id: DeclarationId): boolean { return this.blocked.at(id.position) === 0; }
@@ -128,6 +138,11 @@ export class Intact {
 
     private names(this: mut<Intact>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): void {
         const syntax = bindings.syntax();
+        const whole = bindings.whole(id);
+        if (!whole.same(id)) {
+            this.mention(whole, id, true);
+            return;
+        }
         const definition = bindings.definition(id);
         const body = bodyOf(syntax, definition);
         const parent = bindings.parent(id);
@@ -139,11 +154,18 @@ export class Intact {
         const nested = member < bindings.count() && syntax.belongsTo(member, id.position);
         const end = nested ? syntax.definition(member).position : bindings.extent(id);
         if (!reports.admitWork(chargeDependency, end - definition.position, syntax.span(definition))) return;
+        let inner: uint32 = body === null ? end : body.position;
         for (let position = definition.position; position < end; position += 1) {
             const node = new Id<Node>(position);
             const data = syntax.production(node);
-            if (!is<Identifier>(data)) continue;
-            const header = body === null || position < body.position;
+            const parts = body !== null && position < body.position && is<Parts>(data);
+            if (parts) inner = position;
+            else if (body !== null && inner < body.position && position >= syntax.subtreeEnd(new Id<Node>(inner))) inner = body.position;
+            const header = position < inner;
+            if (!is<Identifier>(data)) {
+                if (bindings.pointed(node)) this.valueName(bindings, id, node, header);
+                continue;
+            }
             const role = data.role;
             if (role.same(typeNameRole) || role.same(typeHeadName)) this.typeName(bindings, id, node, header);
             else if (role.same(valueNameRole) || role.same(constructorNameRole) || role.same(operatorBaseName)
@@ -158,7 +180,7 @@ export class Intact {
         if (found === null) return;
         const definition = bindings.definition(found);
         const body = bodyOf(syntax, definition);
-        const inside = body !== null && span.start() >= syntax.span(body).start();
+        const inside = body !== null && (span.start() >= syntax.span(body).start() || inPattern(syntax, definition, span));
         const binders = typeParameters(syntax, definition);
         if (inside || (binders !== null && covers(syntax.span(binders), span))) this.blocked.replace(found.position, 1);
         this.refuse(found, inside ? wrongBody : wrongHeader);
@@ -184,8 +206,9 @@ export class Intact {
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);
             const data = syntax.production(bindings.definition(id));
-            // An inferred type comes from the value, and the value has its own findings.
-            const inferred = is<ModuleConstant>(data) && data.annotation === null;
+            // An inferred type comes from the value or the body, which has its own findings.
+            const part = !bindings.whole(id).same(id);
+            const inferred = part || (is<ModuleConstant>(data) && data.annotation === null) || tasks.waitsForResult(id);
             if (!inferred && tasks.at(id) === null) result.refuse(id, wrongHeader);
             result.names(bindings, id, reports);
         }

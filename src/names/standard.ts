@@ -1,26 +1,6 @@
 import type { NumericKind, TypeKind, ThreadCapability as ThreadName, TransferCapability as TransferName } from "../platform/vocabulary.js";
 import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
 
-class StandardModule implements ImplicitlyCopyable {
-    readonly specifier: string;
-
-    constructor(specifier: string) { this.specifier = specifier; }
-    same(other: StandardModule): boolean { return this.specifier === other.specifier; }
-}
-
-export type { StandardModule };
-
-export const coreModule = new StandardModule("tsonic/core");
-export const collectionsModule = new StandardModule("tsonic/collections");
-export const resourcesModule = new StandardModule("tsonic/resources");
-
-export function standardModule(specifier: string): StandardModule | null {
-    if (specifier === coreModule.specifier) return coreModule;
-    if (specifier === collectionsModule.specifier) return collectionsModule;
-    if (specifier === resourcesModule.specifier) return resourcesModule;
-    return null;
-}
-
 export class NumericDomain implements ImplicitlyCopyable {
     readonly name: string;
     readonly label: NumericKind;
@@ -44,15 +24,14 @@ export const domainUInt64 = new NumericDomain("uint64", "UInt64");
 export const domainFloat32 = new NumericDomain("float32", "Float32");
 export const domainFloat64 = new NumericDomain("float64", "Float64");
 
+// The types that the language has beside numbers, texts and functions.
 export class Library implements ImplicitlyCopyable {
     readonly name: TypeKind;
-    readonly module: StandardModule;
     readonly constructible: boolean;
     readonly arity: uint32;
 
-    constructor(name: TypeKind, module: StandardModule, constructible: boolean, arity: uint32) {
+    constructor(name: TypeKind, constructible: boolean, arity: uint32) {
         this.name = name;
-        this.module = module;
         this.constructible = constructible;
         this.arity = arity;
     }
@@ -60,16 +39,30 @@ export class Library implements ImplicitlyCopyable {
     same(other: Library): boolean { return this.name === other.name; }
 }
 
-export const libraryFixedArray = new Library("FixedArray", collectionsModule, true, 2);
-export const libraryFin = new Library("Fin", collectionsModule, true, 1);
-export const libraryShared = new Library("Shared", resourcesModule, true, 1);
-export const libraryWeak = new Library("Weak", resourcesModule, false, 1);
-export const libraryAtomic = new Library("Atomic", resourcesModule, true, 1);
-export const libraryMutex = new Library("Mutex", resourcesModule, true, 1);
-export const libraryGuard = new Library("Guard", resourcesModule, false, 1);
-export const libraryTask = new Library("Task", resourcesModule, false, 1);
-export const librarySequence = new Library("Sequence", resourcesModule, false, 1);
-export const libraryError = new Library("Error", resourcesModule, true, 0);
+// An array and a list have no names of their own. Only the brackets of a type write them.
+export const libraryArray = new Library("Array", true, 2);
+export const libraryList = new Library("List", true, 1);
+// A part of an array or a list. No value has this type, only a loan does.
+export const librarySlice = new Library("Slice", false, 1);
+export const libraryIndex = new Library("Index", true, 1);
+export const libraryShared = new Library("Shared", true, 1);
+export const libraryWeak = new Library("Weak", false, 1);
+export const libraryAtomic = new Library("Atomic", true, 1);
+export const libraryMutex = new Library("Mutex", true, 1);
+export const libraryGuard = new Library("Guard", false, 1);
+export const libraryTask = new Library("Task", false, 1);
+export const librarySequence = new Library("Sequence", false, 1);
+export const libraryAsyncSequence = new Library("AsyncSequence", false, 1);
+export const libraryError = new Library("Error", true, 0);
+export const libraryMap = new Library("Map", true, 2);
+export const librarySet = new Library("Set", true, 1);
+// A place in a text.
+export const libraryPosition = new Library("Position", false, 0);
+export const libraryRegExp = new Library("RegExp", true, 0);
+// What a pattern has found in a text.
+export const libraryMatch = new Library("Match", false, 0);
+// A value of a library whose type the library does not say.
+export const libraryUnknown = new Library("Unknown", false, 0);
 
 export class ThreadCapability implements ImplicitlyCopyable {
     readonly name: ThreadName;

@@ -135,6 +135,21 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "a finding about a field without a value stands at the name of the field",
+      "cases": [
+        {
+          "name": "in-parentheses",
+          "source": [
+            "class N { n: int32; constructor() { this.n = 1; } }",
+            "class P { a: N; constructor() { this.a = new N(); } }",
+            "class C { p: P; q: P; constructor() { const k = ((this.p).a).n; this.p = new P(); this.q = new P(); } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "FIELD05", "at": "p", "start": 161, "end": 162, "related": [{ "at": "p", "start": 116, "end": 117 }] }]
+        }
+      ]
     }
   ]
 }

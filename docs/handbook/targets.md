@@ -13,18 +13,32 @@ The meaning of a program does not depend on the platform. The compiler checks th
 - Whole numbers up to 32 bits are JavaScript numbers. The generated code keeps them in range.
 - `int64` and `uint64` are `BigInt`. They are exact and slower than the smaller types. Use them where the range is needed.
 - `float32` is rounded after each operation, as on other platforms.
-- A `FixedArray` of numbers is a typed array.
+- An array of numbers is a typed array.
 - Memory of objects is freed by JavaScript. [Cleanup](cleanup.md) still runs at the exact place that the language says.
 - Borrows, origins and moves do not exist in the output.
 
+## A file for one target
+
+A module of an application can have a file for one target beside the file for all targets: `sort.cil.ts` beside `sort.ts`. A build for .NET uses the first one, and every other build uses `sort.ts`. An import always names [`./sort.ts`](modules.md).
+
+```ts sketch
+// sort.ts
+export function sort(values: mut<int32[]>): void { /* for all targets */ }
+
+// sort.cil.ts
+export function sort(values: mut<int32[]>): void { /* for .NET */ }
+```
+
+Both files export the same names with the same types, and the same values of constants. Anything else is `LINK08`. Private functions and private members can differ. The bodies of `sort.ts` are not read in a build that uses `sort.cil.ts`.
+
 ## What a target may refuse
 
-A target has limits of its own, and reports them with a code that starts with `JS_`. For example, a `Mutex` needs output made with `--worker`. Such an error is about the target. The program is still correct Tsonic.
+A target has limits of its own, and reports them with a code that starts with `JS_`. For example, a `Mutex` needs output made with the setting `"worker": true`. Such an error is about the target. The program is still correct Tsonic.
 
 | Code | Look at |
 | --- | --- |
-| `JS_ROOT`, `JS_NAME` | The names given with `--export` |
-| `JS_PROVIDER` | The contracts and providers of external functions |
-| `JS_LOCATION` | A place that JavaScript cannot refer to |
-| `JS_OPERATION` | An operation or type that this output does not support |
+| `JS_ROOT`, `JS_NAME` | The names in `exports` in `tsonic.json` |
+| `JS_PROVIDER` | The [native file](external.md) of an external function: it is missing, or it does not export the function |
+| `JS_ENTRY` | A type of an exported function: JavaScript cannot tell the members of a union apart |
 | `JS_LIMIT` | Nesting that is too deep |
+| `JS_INTERNAL` | A defect of the compiler. Please report it with the program. |

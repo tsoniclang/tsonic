@@ -46,7 +46,6 @@
         {
           "name": "throw-takes-owned-error-nothing-5",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function f(): void { throw new Error(\"a\"); }",
             "export function main(): void {}"
           ],
@@ -55,52 +54,44 @@
         {
           "name": "throw-takes-owned-error-nothing-6",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function f(e: Error): void { throw e; }",
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"BODY04","at":"e","start":77,"end":78,"related":[{"at":"e: Error","start":53,"end":61}]}
+            { "code": "BODY04", "at": "e", "start": 35, "end": 36, "related": [{ "at": "e: Error", "start": 11, "end": 19 }] }
           ]
         },
         {
           "name": "throw-takes-owned-error-nothing-7",
           "source": [
-            "import { move } from \"tsonic/core\";",
-            "import { Error } from \"tsonic/resources\";",
             "function f(e: Error): void { throw move(e); }",
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"MOVE01","at":"e","start":118,"end":119,"related":[{"at":"move","start":113,"end":117}]}
+            { "code": "MOVE01", "at": "e", "start": 40, "end": 41, "related": [{ "at": "move", "start": 35, "end": 39 }] }
           ]
         },
         {
           "name": "throw-takes-owned-error-nothing-8",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function f(e: Error | null): void { if (e !== null) throw e; }",
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"BODY04","at":"e","start":100,"end":101,"related":[{"at":"e: Error | null","start":53,"end":68}]}
+            { "code": "BODY04", "at": "e", "start": 58, "end": 59, "related": [{ "at": "e: Error | null", "start": 11, "end": 26 }] }
           ]
         },
         {
           "name": "throw-takes-owned-error-nothing-9",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function f(): void { const e = new Error(\"a\"); throw e; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            {"code":"BODY04","at":"e","start":95,"end":96,"related":[{"at":"e","start":69,"end":70}]}
-          ]
+          "refused": [{ "code": "BODY04", "at": "e", "start": 53, "end": 54, "related": [{ "at": "e", "start": 27, "end": 28 }] }]
         },
         {
           "name": "throw-takes-owned-error-nothing-10",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function stop(): never { throw new Error(\"a\"); }",
             "function f(): void { throw stop(); }",
             "export function main(): void {}"
@@ -110,7 +101,6 @@
         {
           "name": "throw-takes-owned-error-nothing-11",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function f(flag: boolean): void { throw flag ? new Error(\"a\") : new Error(\"b\"); }",
             "export function main(): void {}"
           ],
@@ -124,51 +114,42 @@
         {
           "name": "error-made-from-one-text-1",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function f(): void { throw new Error(); }",
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"CALL02","at":"new Error()","start":69,"end":80,"related":[{"at":"Error","start":73,"end":78}]}
+            { "code": "CALL02", "at": "new Error()", "start": 27, "end": 38, "related": [{ "at": "Error", "start": 31, "end": 36 }] }
           ]
         },
         {
           "name": "error-made-from-one-text-2",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function f(): void { throw new Error(\"a\", \"b\"); }",
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"CALL02","at":"new Error(\"a\", \"b\")","start":69,"end":88,"related":[{"at":"Error","start":73,"end":78}]}
+            { "code": "CALL02", "at": "new Error(\"a\", \"b\")", "start": 27, "end": 46, "related": [{ "at": "Error", "start": 31, "end": 36 }] }
           ]
         },
         {
           "name": "error-made-from-one-text-3",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function f(): void { throw new Error(1); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            {"code":"CALL03","at":"1","start":79,"end":80,"related":[]}
-          ]
+          "refused": [{ "code": "CALL03", "at": "1", "start": 37, "end": 38, "related": [] }]
         },
         {
           "name": "error-made-from-one-text-4",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function f(): void { throw new Error<int32>(\"a\"); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            {"code":"SIG03","at":"Error<int32>","start":73,"end":85,"related":[]}
-          ]
+          "refused": [{ "code": "SIG03", "at": "Error<int32>", "start": 31, "end": 43, "related": [] }]
         },
         {
           "name": "error-made-from-one-text-5",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function f(): void { const a = new Error(\"x\"); const b = new Error(true ? \"a\" : \"b\"); }",
             "export function main(): void {}"
           ],
@@ -177,7 +158,6 @@
         {
           "name": "error-made-from-one-text-6",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function f(s: string): Error { return new Error(s); }",
             "export function main(): void {}"
           ],
@@ -186,13 +166,10 @@
         {
           "name": "error-made-from-one-text-7",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function f(): Error { let s = \"a\"; const e = new Error(s); s = \"b\"; return e; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            {"code":"BODY04","at":"e","start":117,"end":118,"related":[{"at":"e","start":83,"end":84}]}
-          ]
+          "refused": [{ "code": "BODY04", "at": "e", "start": 75, "end": 76, "related": [{ "at": "e", "start": 41, "end": 42 }] }]
         }
       ]
     },
@@ -202,13 +179,10 @@
         {
           "name": "text-error-cannot-be-read",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function f(e: Error): string { return e.message; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            {"code":"FIELD04","at":"message","start":82,"end":89,"related":[]}
-          ]
+          "accepted": true
         }
       ]
     },
@@ -218,7 +192,6 @@
         {
           "name": "name-handler-owned-local-handler-1",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function note(): void {}",
             "function f(): void { try { note(); } catch (e) { e = new Error(\"x\"); } }",
             "export function main(): void {}"
@@ -228,7 +201,6 @@
         {
           "name": "name-handler-owned-local-handler-2",
           "source": [
-            "import { move } from \"tsonic/core\";",
             "function note(): void {}",
             "function f(): void { try { note(); } catch (e) { throw move(e); } }",
             "export function main(): void {}"

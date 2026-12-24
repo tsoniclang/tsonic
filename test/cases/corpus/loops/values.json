@@ -1,0 +1,237 @@
+{
+  "rules": [
+    {
+      "rule": "A loop over an array or a list lends each element",
+      "cases": [
+        {
+          "name": "the-elements-of-a-list",
+          "source": "export function run(items: int32[]): int32 { let sum: int32 = 0; for (const item of items) sum = sum + item; return sum; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "the-elements-of-an-array",
+          "source": "export function run(items: int32[4]): int32 { let sum: int32 = 0; for (const item of items) { sum = sum + item; } return sum; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-literal-and-an-empty-list",
+          "source": "export function run(): int32 { let sum: int32 = 0; const none: int32[] = []; for (const item of none) sum = item; for (const item of [1, 2, 3]) sum = sum + item; return sum; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-list-in-a-list",
+          "source": "export function run(rows: float64[][]): float64 { let sum = 0.0; for (const row of rows) for (const cell of row) sum = sum + cell; return sum; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "an-array-with-an-open-extent",
+          "source": [
+            "function sum<N extends comptime<uint32>>(items: int32[N]): int32 { let all: int32 = 0; for (const item of items) all = all + item; return all; }",
+            "export function run(): int32 { return sum([1, 2, 3]) + sum([4]); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-field-and-the-result-of-a-call",
+          "source": [
+            "class Row { cells: string[]; constructor() { this.cells = [\"a\", \"b\"]; } }",
+            "function made(): Row { return new Row(); }",
+            "export function run(): uint32 { let count: uint32 = 0; const row = new Row(); for (const cell of row.cells) count = count + 1; for (const cell of made().cells) count = count + 1; return count; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-class-is-not-copied",
+          "source": [
+            "class Name { text: string; constructor(text: string) { this.text = text; } }",
+            "export function run(names: Name[]): uint32 { let count: uint32 = 0; for (const name of names) { if (name.text === \"a\") count = count + 1; } return count; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "an-element-that-can-be-absent",
+          "source": "export function run(items: (int32 | null)[]): uint32 { let count: uint32 = 0; for (const item of items) { if (item === null) count = count + 1; } return count; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-list-that-cannot-be-absent-here",
+          "source": "export function run(items: int32[] | null): int32 { let sum: int32 = 0; if (items !== null) { for (const item of items) sum = sum + item; } return sum; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "generic-elements",
+          "source": [
+            "interface Named { name(): string; }",
+            "class Dog implements Named { constructor() {} name(): string { return \"dog\"; } }",
+            "function last<T extends Named>(items: T[]): string { let result = \"\"; for (const item of items) result = item.name(); return result; }",
+            "export function run(): string { return last<Dog>([new Dog()]); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-method-of-each-element-through-an-interface",
+          "source": [
+            "interface Shape { area(): float64; }",
+            "export function run(shapes: Shape[]): float64 { let sum = 0.0; for (const shape of shapes) sum = sum + shape.area(); return sum; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        }
+      ]
+    },
+    {
+      "rule": "Another value has no items",
+      "cases": [
+        {
+          "name": "a-number",
+          "source": "export function run(count: int32): void { for (const item of count) {} }",
+          "library": true,
+          "refused": [{ "code": "LOOP03", "at": "count", "start": 61, "end": 66, "expected": "Iterable", "actual": "Int32" }]
+        },
+        {
+          "name": "a-class-without-items",
+          "source": [
+            "class Bag { items: int32[]; constructor() { this.items = []; } }",
+            "export function run(bag: Bag): void { for (const item of bag) {} }"
+          ],
+          "library": true,
+          "refused": [{ "code": "LOOP03", "at": "bag", "start": 122, "end": 125, "expected": "Iterable", "actual": "Nominal" }]
+        },
+        {
+          "name": "a-list-or-nothing",
+          "source": "export function run(items: int32[] | null): void { for (const item of items) {} }",
+          "library": true,
+          "refused": [{ "code": "LOOP03", "at": "items", "start": 70, "end": 75, "expected": "Iterable", "actual": "Union" }]
+        },
+        {
+          "name": "an-open-type",
+          "source": "export function run<T>(items: T): void { for (const item of items) {} }",
+          "library": true,
+          "refused": [{ "code": "LOOP03", "at": "items", "start": 60, "end": 65, "expected": "Iterable", "actual": "Variable" }]
+        }
+      ]
+    },
+    {
+      "rule": "The item is a constant of one round",
+      "cases": [
+        {
+          "name": "it-cannot-be-changed",
+          "source": "export function run(items: int32[]): void { for (const item of items) item = 1; }",
+          "library": true,
+          "refused": [
+            { "code": "ACCESS01", "at": "item", "start": 70, "end": 74, "related": [{ "at": "item", "start": 55, "end": 59 }] }
+          ]
+        },
+        {
+          "name": "its-fields-cannot-be-changed",
+          "source": [
+            "class Cell { value: int32; constructor() { this.value = 0; } }",
+            "export function run(items: mut<Cell[]>): void { for (const item of items) item.value = 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD06", "at": "item.value", "start": 137, "end": 147, "related": [{ "at": "value", "start": 13, "end": 18 }] }
+          ]
+        },
+        {
+          "name": "it-cannot-be-moved-out",
+          "source": [
+            "class Cell { value: int32; constructor() { this.value = 0; } }",
+            "function take(cell: owned<Cell>): void {}",
+            "export function run(items: Cell[]): void { for (const item of items) take(move(item)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "MOVE01", "at": "item", "start": 184, "end": 188, "related": [{ "at": "move", "start": 179, "end": 183 }] }
+          ]
+        },
+        {
+          "name": "it-is-gone-after-the-loop",
+          "source": "export function run(items: int32[]): int32 { for (const item of items) {} return item; }",
+          "library": true,
+          "refused": [{ "code": "BIND04", "at": "item", "start": 81, "end": 85, "spelling": "item" }]
+        },
+        {
+          "name": "it-is-not-visible-in-the-source",
+          "source": "export function run(): void { for (const item of item) {} }",
+          "library": true,
+          "refused": [
+            { "code": "LOCAL01", "at": "item", "start": 49, "end": 53, "related": [{ "at": "item", "start": 41, "end": 45 }] }
+          ]
+        },
+        {
+          "name": "the-source-does-not-mean-an-outer-name",
+          "source": "export function run(item: int32[]): void { for (const item of item) {} }",
+          "library": true,
+          "refused": [
+            { "code": "LOCAL01", "at": "item", "start": 62, "end": 66, "related": [{ "at": "item", "start": 54, "end": 58 }] }
+          ]
+        },
+        {
+          "name": "a-name-in-the-body-shadows",
+          "source": "export function run(items: int32[]): int32 { let sum: int32 = 0; for (const item of items) { const item = 2; sum = sum + item; } return sum; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "two-loops-with-one-name",
+          "source": "export function run(items: int32[]): int32 { let sum: int32 = 0; for (const item of items) sum = sum + item; for (const item of items) sum = sum + item; return sum; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-closure-reads-the-item",
+          "source": "export function run(items: int32[]): int32 { let sum: int32 = 0; for (const item of items) { const twice = (): int32 => item + item; sum = sum + twice(); } return sum; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-loan-of-an-item-is-returned",
+          "source": [
+            "class Name { text: string; constructor(text: string) { this.text = text; } }",
+            "export function run(names: Name[], other: Name): borrow<Name, names | other> { for (const name of names) { if (name.text === \"a\") return name; } return other; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-loan-of-an-item-of-a-temporary-does-not-get-out",
+          "source": [
+            "class Name { text: string; constructor(text: string) { this.text = text; } }",
+            "function made(): Name[] { return []; }",
+            "export function run(other: Name): borrow<Name, other> { for (const name of made()) return name; return other; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ORIGIN02", "at": "name", "start": 206, "end": 210, "related": [{ "at": "made()", "start": 191, "end": 197 }] }
+          ]
+        },
+        {
+          "name": "a-loan-of-an-item-in-a-local",
+          "source": [
+            "class Name { text: string; constructor(text: string) { this.text = text; } }",
+            "export function run(names: Name[], other: Name): string { for (const name of names) { const same: borrow<Name> = name; if (same.text === \"a\") return copy(same.text); } return copy(other.text); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "an-item-stays-in-an-owner-outside",
+          "source": "export function run(names: string[]): string[] { let all: string[] = []; for (const name of names) all.add(copy(name)); return move(all); }",
+          "library": true,
+          "accepted": ["run"]
+        }
+      ]
+    }
+  ]
+}

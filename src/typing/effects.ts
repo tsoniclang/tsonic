@@ -39,7 +39,7 @@ function effect(context: Context, rows: TypedRows, call: DeclaredCall, position:
     if (!input.access.mutable()) return influenceNone;
     const external = header.external;
     if (external !== null) {
-        const write = context.bindings.syntax().external(external).parameter(position).normal;
+        const write = context.headers.rules(external).parameter(position).normal;
         return write.whole() ? influenceWhole : write.changes() ? influenceInside : influenceNone;
     }
     return input.type.same(rows.expressions.at(storage(rows, id)).type) ? influenceWhole : influenceInside;

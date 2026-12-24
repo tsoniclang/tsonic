@@ -8,7 +8,6 @@ export interface Contract {
 export interface Sources {
     spec: {
         packageInstance: string;
-        prelude: false;
         sources: string[];
         roots: string[];
         modules: Contract[];

@@ -1,0 +1,257 @@
+{
+  "rules": [
+    {
+      "rule": "nothing becomes an Unknown by itself",
+      "cases": [
+        {
+          "name": "a-text-as-a-result",
+          "source": "export function f(): Unknown { return \"a\"; }",
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "\"a\"", "start": 38, "end": 41, "related": [{ "at": "Unknown", "start": 21, "end": 28 }], "expected": "Unknown", "actual": "String" }
+          ]
+        },
+        {
+          "name": "a-number-as-an-argument",
+          "source": [
+            "function g(v: Unknown): void {}",
+            "export function f(): void { g(1); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL03", "at": "1", "start": 62, "end": 63, "related": [{ "at": "v: Unknown", "start": 11, "end": 21 }], "expected": "Unknown", "actual": "Integer" }
+          ]
+        },
+        {
+          "name": "null-in-a-variable",
+          "source": "export function f(): void { const v: Unknown = null; }",
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "null", "start": 47, "end": 51, "related": [{ "at": "Unknown", "start": 37, "end": 44 }], "expected": "Unknown", "actual": "Absence" }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "only a text, a truth value, a number, null and a handle go in",
+      "cases": [
+        {
+          "name": "object-of-a-class",
+          "source": [
+            "class A { x: int32; constructor() { this.x = 1; } }",
+            "export function f(): Unknown { return Unknown.from(new A()); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "UNKNOWN01", "at": "new A()", "start": 103, "end": 110 }]
+        },
+        {
+          "name": "array",
+          "source": "export function f(): Unknown { return Unknown.from([1, 2]); }",
+          "library": true,
+          "refused": [{ "code": "UNKNOWN01", "at": "[1, 2]", "start": 51, "end": 57 }]
+        },
+        {
+          "name": "function",
+          "source": "export function f(): Unknown { return Unknown.from((x: int32) => x); }",
+          "library": true,
+          "refused": [
+            { "code": "UNKNOWN01", "at": "(x: int32) => x", "start": 51, "end": 66, "related": [] }
+          ]
+        },
+        {
+          "name": "a-value-that-can-be-null",
+          "source": "export function f(a: string | null): Unknown { return Unknown.from(a); }",
+          "library": true,
+          "refused": [{ "code": "UNKNOWN01", "at": "a", "start": 67, "end": 68 }]
+        },
+        {
+          "name": "an-unknown",
+          "source": "export function f(a: Unknown): Unknown { return Unknown.from(a); }",
+          "library": true,
+          "refused": [{ "code": "UNKNOWN01", "at": "a", "start": 61, "end": 62 }]
+        },
+        {
+          "name": "value-of-a-type-parameter",
+          "source": "export function f<T extends Copyable>(a: T): Unknown { return Unknown.from(copy(a)); }",
+          "library": true,
+          "refused": [{ "code": "UNKNOWN01", "at": "copy(a)", "start": 75, "end": 82 }]
+        },
+        {
+          "name": "error",
+          "source": "export function f(): Unknown { return Unknown.from(new Error(\"x\")); }",
+          "library": true,
+          "refused": [{ "code": "UNKNOWN01", "at": "new Error(\"x\")", "start": 51, "end": 65 }]
+        }
+      ]
+    },
+    {
+      "rule": "it has no operators",
+      "cases": [
+        {
+          "name": "equality",
+          "source": "export function f(a: Unknown, b: Unknown): boolean { return a === b; }",
+          "library": true,
+          "refused": [{ "code": "BODY03", "at": "a", "start": 60, "end": 61, "expected": "Scalar", "actual": "Unknown" }]
+        },
+        {
+          "name": "text",
+          "source": "export function f(a: Unknown): string { return a + \"x\"; }",
+          "library": true,
+          "refused": [{ "code": "BODY03", "at": "a", "start": 47, "end": 48, "expected": "Numeric", "actual": "Unknown" }]
+        },
+        {
+          "name": "template",
+          "source": "export function f(a: Unknown): string { return `${a}`; }",
+          "library": true,
+          "refused": [{ "code": "BODY03", "at": "a", "start": 50, "end": 51, "expected": "Scalar", "actual": "Unknown" }]
+        },
+        {
+          "name": "key-of-a-map",
+          "source": "export function f(): void { const m = new Map<Unknown, int32>(); }",
+          "library": true,
+          "refused": [
+            { "code": "MAP01", "at": "Unknown", "start": 46, "end": 53, "related": [{ "at": "Map", "start": 42, "end": 45 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "asNumber names one number type",
+      "cases": [
+        {
+          "name": "nothing-named",
+          "source": "export function f(a: Unknown): int32 | null { return a.asNumber(); }",
+          "library": true,
+          "refused": [{ "code": "SIG03", "at": "a.asNumber", "start": 53, "end": 63, "expected": 1, "actual": 0 }]
+        },
+        {
+          "name": "a-text",
+          "source": "export function f(a: Unknown): string | null { return a.asNumber<string>(); }",
+          "library": true,
+          "refused": [
+            { "code": "RESOURCE01", "at": "string", "start": 65, "end": 71, "related": [{ "at": "a.asNumber", "start": 54, "end": 64 }] }
+          ]
+        },
+        {
+          "name": "two",
+          "source": "export function f(a: Unknown): int32 | null { return a.asNumber<int32, int32>(); }",
+          "library": true,
+          "refused": [{ "code": "SIG03", "at": "<int32, int32>", "start": 63, "end": 77, "expected": 1, "actual": 2 }]
+        },
+        {
+          "name": "type-parameter",
+          "source": "export function f<N extends Copyable>(a: Unknown): N | null { return a.asNumber<N>(); }",
+          "library": true,
+          "refused": [
+            { "code": "RESOURCE01", "at": "N", "start": 80, "end": 81, "related": [{ "at": "a.asNumber", "start": 69, "end": 79 }] }
+          ]
+        },
+        {
+          "name": "type-argument-of-another-question",
+          "source": "export function f(a: Unknown): string | null { return a.asString<string>(); }",
+          "library": true,
+          "refused": [
+            { "code": "SIG03", "at": "<string>", "start": 64, "end": 72, "related": [{ "at": "a.asString", "start": 54, "end": 64 }], "expected": 0, "actual": 1 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "there are no other members",
+      "cases": [
+        {
+          "name": "of-a-value",
+          "source": "export function f(a: Unknown): int32 { return a.size; }",
+          "library": true,
+          "refused": [{ "code": "FIELD04", "at": "size", "start": 48, "end": 52 }]
+        },
+        {
+          "name": "of-the-name",
+          "source": "export function f(): Unknown { return Unknown.of(1); }",
+          "library": true,
+          "refused": [{ "code": "FIELD04", "at": "of", "start": 46, "end": 48 }]
+        },
+        {
+          "name": "new",
+          "source": "export function f(): Unknown { return new Unknown(); }",
+          "library": true,
+          "refused": [
+            { "code": "CALL05", "at": "Unknown", "start": 42, "end": 49, "expected": "Constructor", "spelling": "Unknown" }
+          ]
+        },
+        {
+          "name": "called",
+          "source": "export function f(): Unknown { return Unknown(1); }",
+          "library": true,
+          "refused": [{ "code": "BODY05", "at": "Unknown", "start": 38, "end": 45, "expected": "Callable" }]
+        },
+        {
+          "name": "the-name-as-a-value",
+          "source": "export function f(): void { const x = Unknown; }",
+          "library": true,
+          "refused": [{ "code": "BODY05", "at": "Unknown", "start": 38, "end": 45, "expected": "Callable" }]
+        },
+        {
+          "name": "without-a-value",
+          "source": "export function f(): Unknown { return Unknown.from(); }",
+          "library": true,
+          "refused": [
+            { "code": "CALL02", "at": "Unknown.from()", "start": 38, "end": 52, "related": [{ "at": "from", "start": 46, "end": 50 }], "expected": 1, "actual": 0 }
+          ]
+        },
+        {
+          "name": "with-an-argument",
+          "source": "export function f(a: Unknown): string | null { return a.asString(1); }",
+          "library": true,
+          "refused": [
+            { "code": "CALL02", "at": "a.asString(1)", "start": 54, "end": 67, "related": [{ "at": "a.asString", "start": 54, "end": 64 }], "expected": 0, "actual": 1 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "it stays on its thread",
+      "cases": [
+        {
+          "name": "sendable",
+          "source": [
+            "function g<T extends Sendable>(x: T): void {}",
+            "export function f(v: Unknown): void { g(v); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BOUND01", "at": "v", "start": 86, "end": 87, "related": [{ "at": "T extends Sendable", "start": 11, "end": 29 }] }
+          ]
+        },
+        {
+          "name": "shareable-in-a-class",
+          "source": [
+            "class Row { v: Unknown[]; constructor(v: Unknown) { this.v = [v]; } }",
+            "function g<T extends Shareable>(x: T): void {}",
+            "export function f(v: Unknown): void { g(new Row(v)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BOUND01", "at": "new Row(v)", "start": 157, "end": 167, "related": [{ "at": "T extends Shareable", "start": 81, "end": 100 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "it is no constant",
+      "cases": [
+        {
+          "name": "of-a-module",
+          "source": [
+            "const x = Unknown.from(1);",
+            "export function f(): boolean { return x.isAbsent(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST03", "at": "x", "start": 6, "end": 7, "related": [{ "at": "Unknown.from(1)", "start": 10, "end": 25 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

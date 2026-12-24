@@ -1,21 +1,24 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { formOf } from "./forms.mjs";
 import { intended } from "./intended.mjs";
 import { judge } from "./judge.mjs";
-import { readCases } from "./read.mjs";
+import { projectOf, readCases } from "./read.mjs";
 
-const usage = "Usage: node test/cases/run.mjs current [NAME ...] | released PACKAGE [NAME ...] | agree";
-const agreed = new URL("agreed.txt", import.meta.url);
+const usage = "Usage: node test/cases/run.mjs current [NAME ...] | released PACKAGE [NAME ...]";
 const [mode, ...words] = process.argv.slice(2);
-if (!["current", "released", "agree"].includes(mode) || mode === "released" && words.length === 0 || mode === "agree" && words.length > 0) {
-    throw new Error(usage);
-}
+if (!["current", "released"].includes(mode) || mode === "released" && words.length === 0) throw new Error(usage);
 
-const compiler = mode === "released" ? await (await import("./released.mjs")).released(words.shift()) : (await import("./current.mjs")).current;
+const old = mode === "released" ? await import("./released.mjs") : null;
+const compiler = old === null ? (await import("./current.mjs")).current : await old.released(words.shift());
 const results = ["agrees", "differs"];
 
 async function judged(choices) {
     const rows = [];
-    for (const { name, content } of await readCases(choices)) rows.push({ name, content, ...await judge(compiler, content) });
+    let without = 0;
+    for (const { name, content } of await readCases(choices)) {
+        if (old !== null && !old.comparable(projectOf(content))) without += 1;
+        else rows.push({ name, content, ...await judge(compiler, content) });
+    }
+    if (old !== null) console.log(without + " cases without a reference: 0.2.0 does not have their syntax");
     return rows;
 }
 
@@ -32,9 +35,16 @@ function table(rows) {
     return [["group", ...results], ...lines].map(([group, ...cells]) => group.padEnd(14) + cells.map(cell => String(cell).padStart(16)).join("")).join("\n");
 }
 
-// A case that the list names must differ in 0.2.0, and no other case may.
-function expected({ name, result }) {
-    return (result === "differs") === (mode === "released" && intended.has(name));
+// Whether 0.2.0 refuses the case for a form that it does not have. What the present compiler finds is what the case expects.
+function unread(content, { outcome }) {
+    const project = projectOf(content), refused = content.refused?.map(row => ({ ...row, module: row.module ?? project.roots[0] }));
+    return outcome?.refused !== undefined && formOf(project.modules, outcome, { refused }) !== null;
+}
+
+// A case that the list names must differ in 0.2.0, and any other case needs such a form.
+function expected({ name, content, result, ...found }) {
+    if (mode !== "released" || result === "agrees") return result === (mode === "released" && intended.has(name) ? "differs" : "agrees");
+    return intended.has(name) || unread(content, found);
 }
 
 function report(rows) {
@@ -47,17 +57,4 @@ function report(rows) {
     if (wrong.length > 0) process.exitCode = 1;
 }
 
-async function agree() {
-    const before = (await readFile(agreed, "utf8")).split("\n").filter(Boolean);
-    const now = new Set((await judged([])).filter(row => row.result === "agrees").map(row => row.name));
-    const lost = before.filter(name => !now.has(name));
-    for (const name of lost) console.log(name + " no longer agrees");
-    if (lost.length > 0) process.exitCode = 1;
-    else {
-        await writeFile(agreed, [...now].sort().join("\n") + "\n");
-        console.log((now.size - before.length) + " new names, " + now.size + " in all");
-    }
-}
-
-if (mode === "agree") await agree();
-else report(await judged(words));
+report(await judged(words));

@@ -1,9 +1,8 @@
-import type { ExternalRules } from "./external.js";
-import { rowAt, rowCount, type List } from "../platform/list.js";
-import { move, invalidRange, type borrow, type ImplicitlyCopyable, type int32, type owned, type uint32 } from "../platform/core.js";
+import { type borrow, is, move, type ImplicitlyCopyable, type int32, type owned, type uint32 } from "../platform/core.js";
 import { compareText, validLabel } from "../platform/strings.js";
 import type { SourceText } from "../platform/text.js";
 import type { Id } from "../base/id.js";
+import type { IdList } from "../base/id-list.js";
 
 export type ModuleId = Id<ModuleKey>;
 
@@ -24,7 +23,12 @@ export class ModuleKey implements ImplicitlyCopyable {
 
     valid(): boolean { return validLabel(this.instance) && validLabel(this.module); }
 
+    // The source of the language itself. No module of a project has an empty name.
+    language(): boolean { return this.instance === ""; }
+
+    // That of the language comes last.
     compare(other: ModuleKey): int32 {
+        if (this.language() !== other.language()) return this.language() ? 1 : -1;
         const order = compareText(this.instance, other.instance);
         return order === 0 ? compareText(this.module, other.module) : order;
     }
@@ -40,20 +44,33 @@ export class SourcePaths implements ImplicitlyCopyable {
     }
 }
 
+// A module that a target has described. It has for each import of its text the module that it leads to.
+export class DescribedUnit {
+    readonly references: IdList<ModuleKey>;
+    constructor(references: owned<IdList<ModuleKey>>) { this.references = move(references); }
+}
+
+// The file for all targets of a module that has a file for this target. Only its headers count.
+export class FormUnit implements ImplicitlyCopyable {
+    readonly module: ModuleId;
+    constructor(module: ModuleId) { this.module = module; }
+}
+
 export class UnitSource {
     private readonly identity: ModuleId;
     private readonly name: ModuleKey;
     private readonly paths: SourcePaths;
     private readonly content: SourceText;
-    private readonly contracts: List<ExternalRules> | null;
+    // Null for a file that is a module of the program.
+    private readonly role: DescribedUnit | FormUnit | null;
 
     constructor(id: ModuleId, key: ModuleKey, paths: SourcePaths, text: SourceText,
-        contracts: owned<List<ExternalRules> | null>) {
+        role: owned<DescribedUnit | FormUnit | null>) {
         this.identity = id;
         this.name = key;
         this.paths = paths;
         this.content = text;
-        this.contracts = move(contracts);
+        this.role = move(role);
     }
 
     id(): ModuleId {
@@ -72,11 +89,18 @@ export class UnitSource {
         return this.paths.diagnostic;
     }
 
-    externalCount(): uint32 { return this.contracts === null ? 0 : rowCount(this.contracts); }
+    // True for a file for all targets that is not in force.
+    form(): boolean { return this.inForce() !== null; }
 
-    external(slot: owned<uint32>): borrow<ExternalRules> {
-        if (this.contracts === null) invalidRange("Missing binding package");
-        return rowAt(this.contracts, slot);
+    // The module that is in force instead of this file.
+    inForce(): ModuleId | null {
+        const role: borrow<DescribedUnit | FormUnit | null> = this.role;
+        return is<FormUnit>(role) ? role.module : null;
+    }
+
+    reference(slot: uint32): ModuleId | null {
+        const role: borrow<DescribedUnit | FormUnit | null> = this.role;
+        return is<DescribedUnit>(role) ? role.references.at(slot) : null;
     }
 
     text(): SourceText {

@@ -1,0 +1,550 @@
+{
+  "rules": [
+    {
+      "rule": "`split` gives two loans of the elements before and after a position",
+      "cases": [
+        {
+          "name": "read-array",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "export function run(): int32 { let xs: int32[4] = [1, 2, 3, 4]; const [low, high] = xs.split(1); return total(low) * 10000 + total(high); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 10234 }]
+        },
+        {
+          "name": "change-in-turn-array",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "export function run(): int32 { let xs: int32[4] = [1, 2, 3, 4]; let [low, high]: mut<Slice<int32>> = xs.split(2); low[0] = 5; high[0] = 6; low[1] = high[1]; high[1] = low[0]; return total(xs); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 5465 }]
+        },
+        {
+          "name": "split-again-array",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "export function run(): int32 { let xs: int32[4] = [1, 2, 3, 4]; let [low, high]: mut<Slice<int32>> = xs.split(1); let [mid, end]: mut<Slice<int32>> = high.split(1); end[0] = 7; mid[0] = 8; low[0] = 9; end[1] = mid[0]; return total(xs); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 9878 }]
+        },
+        {
+          "name": "source-meanwhile-array",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "export function run(): int32 { let xs: int32[4] = [1, 2, 3, 4]; let [low, high]: mut<Slice<int32>> = xs.split(2); const n = xs[0]; high[0] = 6; return low[0] + n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "high[0]", "start": 356, "end": 363, "related": [{ "at": "high", "start": 299, "end": 303 }] },
+            { "code": "LOAN02", "at": "high[0] = 6", "start": 356, "end": 367, "related": [{ "at": "high", "start": 299, "end": 303 }] },
+            { "code": "LOAN02", "at": "low[0]", "start": 376, "end": 382, "related": [{ "at": "low", "start": 294, "end": 297 }] }
+          ]
+        },
+        {
+          "name": "at-the-ends-array",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "export function run(): int32 { let xs: int32[4] = [1, 2, 3, 4]; const [none, all] = xs.split(0); const [every, nothing] = xs.split(4); return int32(none.count + nothing.count) * 100 + int32(all.count) * 10 + int32(every.count); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 44 }]
+        },
+        {
+          "name": "too-far-array",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "export function run(at: uint32): int32 { let xs: int32[4] = [1, 2, 3, 4]; const [low, high] = xs.split(at); return total(low); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0], "gives": 0 }, { "call": "run", "with": [2], "gives": 12 }, { "call": "run", "with": [4], "gives": 1234 }, { "call": "run", "with": [5], "throws": "The index is out of range" }]
+        },
+        {
+          "name": "read-list",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "export function run(): int32 { let xs: int32[] = [1, 2, 3, 4]; const [low, high] = xs.split(1); return total(low) * 10000 + total(high); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 10234 }]
+        },
+        {
+          "name": "change-in-turn-list",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "export function run(): int32 { let xs: int32[] = [1, 2, 3, 4]; let [low, high]: mut<Slice<int32>> = xs.split(2); low[0] = 5; high[0] = 6; low[1] = high[1]; high[1] = low[0]; return total(xs); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 5465 }]
+        },
+        {
+          "name": "split-again-list",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "export function run(): int32 { let xs: int32[] = [1, 2, 3, 4]; let [low, high]: mut<Slice<int32>> = xs.split(1); let [mid, end]: mut<Slice<int32>> = high.split(1); end[0] = 7; mid[0] = 8; low[0] = 9; end[1] = mid[0]; return total(xs); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 9878 }]
+        },
+        {
+          "name": "source-meanwhile-list",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "export function run(): int32 { let xs: int32[] = [1, 2, 3, 4]; let [low, high]: mut<Slice<int32>> = xs.split(2); const n = xs[0]; high[0] = 6; return low[0] + n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "high[0]", "start": 355, "end": 362, "related": [{ "at": "high", "start": 298, "end": 302 }] },
+            { "code": "LOAN02", "at": "high[0] = 6", "start": 355, "end": 366, "related": [{ "at": "high", "start": 298, "end": 302 }] },
+            { "code": "LOAN02", "at": "low[0]", "start": 375, "end": 381, "related": [{ "at": "low", "start": 293, "end": 296 }] }
+          ]
+        },
+        {
+          "name": "at-the-ends-list",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "export function run(): int32 { let xs: int32[] = [1, 2, 3, 4]; const [none, all] = xs.split(0); const [every, nothing] = xs.split(4); return int32(none.count + nothing.count) * 100 + int32(all.count) * 10 + int32(every.count); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 44 }]
+        },
+        {
+          "name": "too-far-list",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "export function run(at: uint32): int32 { let xs: int32[] = [1, 2, 3, 4]; const [low, high] = xs.split(at); return total(low); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0], "gives": 0 }, { "call": "run", "with": [2], "gives": 12 }, { "call": "run", "with": [4], "gives": 1234 }, { "call": "run", "with": [5], "throws": "The index is out of range" }]
+        },
+        {
+          "name": "read-slice",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "export function run(): int32 { let ys: int32[] = [1, 2, 3, 4]; let xs: mut<Slice<int32>> = ys.slice(0); const [low, high] = xs.split(1); return total(low) * 10000 + total(high); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 10234 }]
+        },
+        {
+          "name": "change-in-turn-slice",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "export function run(): int32 { let ys: int32[] = [1, 2, 3, 4]; let xs: mut<Slice<int32>> = ys.slice(0); let [low, high]: mut<Slice<int32>> = xs.split(2); low[0] = 5; high[0] = 6; low[1] = high[1]; high[1] = low[0]; return total(ys); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 5465 }]
+        },
+        {
+          "name": "split-again-slice",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "export function run(): int32 { let ys: int32[] = [1, 2, 3, 4]; let xs: mut<Slice<int32>> = ys.slice(0); let [low, high]: mut<Slice<int32>> = xs.split(1); let [mid, end]: mut<Slice<int32>> = high.split(1); end[0] = 7; mid[0] = 8; low[0] = 9; end[1] = mid[0]; return total(ys); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 9878 }]
+        },
+        {
+          "name": "source-meanwhile-slice",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "export function run(): int32 { let ys: int32[] = [1, 2, 3, 4]; let xs: mut<Slice<int32>> = ys.slice(0); let [low, high]: mut<Slice<int32>> = xs.split(2); const n = xs[0]; high[0] = 6; return low[0] + n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "high[0]", "start": 396, "end": 403, "related": [{ "at": "high", "start": 339, "end": 343 }] },
+            { "code": "LOAN02", "at": "high[0] = 6", "start": 396, "end": 407, "related": [{ "at": "high", "start": 339, "end": 343 }] },
+            { "code": "LOAN02", "at": "low[0]", "start": 416, "end": 422, "related": [{ "at": "low", "start": 334, "end": 337 }] }
+          ]
+        },
+        {
+          "name": "at-the-ends-slice",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "export function run(): int32 { let ys: int32[] = [1, 2, 3, 4]; let xs: mut<Slice<int32>> = ys.slice(0); const [none, all] = xs.split(0); const [every, nothing] = xs.split(4); return int32(none.count + nothing.count) * 100 + int32(all.count) * 10 + int32(every.count); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 44 }]
+        },
+        {
+          "name": "too-far-slice",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "export function run(at: uint32): int32 { let ys: int32[] = [1, 2, 3, 4]; let xs: mut<Slice<int32>> = ys.slice(0); const [low, high] = xs.split(at); return total(low); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0], "gives": 0 }, { "call": "run", "with": [2], "gives": 12 }, { "call": "run", "with": [4], "gives": 1234 }, { "call": "run", "with": [5], "throws": "The index is out of range" }]
+        },
+        {
+          "name": "too-far-known",
+          "source": [
+            "export function run(): uint32 { const xs: int32[2] = [1, 2]; const [low, high] = xs.split(3); return low.count + high.count; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "3", "start": 90, "end": 91, "related": [{ "at": "xs.split(3)", "start": 81, "end": 92 }] }
+          ]
+        },
+        {
+          "name": "too-far-in-an-instance",
+          "source": [
+            "function size<N extends comptime<uint32>>(xs: int32[N]): uint32 { const [low, high] = xs.split(3); return low.count + high.count; }",
+            "export function run(): uint32 { return size<4>([1, 2, 3, 4]); }",
+            "export function other(): uint32 { return size<2>([1, 2]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "3", "start": 95, "end": 96, "related": [{ "at": "xs.split(3)", "start": 86, "end": 97 }, { "at": "size<2>([1, 2])", "start": 237, "end": 252 }] }
+          ]
+        },
+        {
+          "name": "in-an-instance",
+          "source": [
+            "function size<N extends comptime<uint32>>(xs: int32[N]): uint32 { const [low, high] = xs.split(3); return low.count * 10 + high.count; }",
+            "export function run(): uint32 { return size<4>([1, 2, 3, 4]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 31 }]
+        },
+        {
+          "name": "nothing-there",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "export function run(): int32 { const xs: int32[] = []; const [low, high] = xs.split(0); return total(low) + total(high) + int32(low.count + high.count); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 0 }]
+        },
+        {
+          "name": "first-only",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "export function run(): int32 { let xs: int32[] = [1, 2, 3]; let [low]: mut<Slice<int32>> = xs.split(1); low[0] = 4; return total(xs); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 423 }]
+        },
+        {
+          "name": "first-and-a-comma",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "export function run(): int32 { let xs: int32[] = [1, 2, 3]; const [low, ] = xs.split(2); return total(low); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 12 }]
+        },
+        {
+          "name": "second-only",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "export function run(): int32 { let xs: int32[] = [1, 2, 3]; const [, high] = xs.split(1); return total(high); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 23 }]
+        },
+        {
+          "name": "source-after-the-last-use",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "export function run(): int32 { let xs: int32[] = [1, 2, 3]; let [low, high]: mut<Slice<int32>> = xs.split(1); fill(high, 5); fill(low, 6); xs.add(7); return total(xs); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 6557 }]
+        },
+        {
+          "name": "read-halves-and-read-the-source",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "export function run(): int32 { let xs: int32[] = [1, 2, 3]; const [low, high] = xs.split(1); const n = xs[2]; return total(low) + total(high) + n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 27 }]
+        },
+        {
+          "name": "read-halves-and-grow",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "export function run(): int32 { let xs: int32[] = [1, 2, 3]; const [low, high] = xs.split(1); xs.add(1); return total(low); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "low", "start": 342, "end": 345, "related": [{ "at": "low", "start": 292, "end": 295 }] }
+          ]
+        },
+        {
+          "name": "two-splits-that-read",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "export function run(): int32 { let xs: int32[] = [1, 2, 3]; const [a, b] = xs.split(1); const [c, d] = xs.split(2); return total(a) + total(b) + total(c) + total(d); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 39 }]
+        },
+        {
+          "name": "two-splits-that-change",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "export function run(): int32 { let xs: int32[] = [1, 2, 3]; let [a, b]: mut<Slice<int32>> = xs.split(1); let [c, d]: mut<Slice<int32>> = xs.split(2); fill(a, 1); return total(d); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "a", "start": 380, "end": 381, "related": [{ "at": "a", "start": 290, "end": 291 }] }
+          ]
+        },
+        {
+          "name": "a-half-and-the-split-half",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "export function run(): int32 { let xs: int32[] = [1, 2, 3, 4]; let [low, high]: mut<Slice<int32>> = xs.split(1); let [mid, end]: mut<Slice<int32>> = high.split(1); high[0] = 1; end[0] = 2; return total(xs); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "end[0]", "start": 402, "end": 408, "related": [{ "at": "end", "start": 348, "end": 351 }] },
+            { "code": "LOAN02", "at": "end[0] = 2", "start": 402, "end": 412, "related": [{ "at": "end", "start": 348, "end": 351 }] }
+          ]
+        },
+        {
+          "name": "an-owner-in-each-half",
+          "source": [
+            "class Box { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function run(): int32 { let xs: Box[] = [new Box(1), new Box(2)]; let [low, high]: mut<Slice<Box>> = xs.split(1); low[0].n = 3; high[0].n = 4; low[0] = new Box(high[0].n + low[0].n); return xs[0].n * 10 + xs[1].n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 74 }]
+        },
+        {
+          "name": "elements-exchanged",
+          "source": [
+            "export function run(): int32 { let xs: int32[] = [1, 2]; let [low, high]: mut<Slice<int32>> = xs.split(1); [low[0], high[0]] = [high[0], low[0]]; return xs[0] * 10 + xs[1]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 21 }]
+        },
+        {
+          "name": "a-column",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "export function run(): int32 { let xs: int32[][2] = [[1, 2], [3, 4]]; let [low, high]: mut<Slice<int32[2]>> = xs.split(1); low[0][1] = 5; high[0][0] = 6; return low[0][1] * 10 + high[0][0]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 56 }]
+        },
+        {
+          "name": "a-constant-of-a-module",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "const table: int32[3] = [1, 2, 3];",
+            "export function run(): int32 { const [low, high] = table.split(1); return total(low) * 100 + total(high); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 123 }]
+        },
+        {
+          "name": "a-constant-is-not-changed",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "export function run(): int32 { const xs: int32[] = [1, 2, 3]; let [low, high]: mut<Slice<int32>> = xs.split(1); return low[0]; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS01", "at": "xs", "start": 324, "end": 326, "related": [] }
+          ]
+        },
+        {
+          "name": "a-read-slice-is-not-changed",
+          "source": [
+            "export function run(xs: Slice<int32>): int32 { let [low, high]: mut<Slice<int32>> = xs.split(1); return low[0]; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS01", "at": "xs", "start": 84, "end": 86, "related": [] }
+          ]
+        },
+        {
+          "name": "position-reads-the-count",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "export function run(): int32 { let xs: int32[] = [1, 2, 3, 4]; let [low, high]: mut<Slice<int32>> = xs.split(xs.count / 2); low[0] = 9; high[0] = 8; return total(xs); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 9284 }]
+        },
+        {
+          "name": "position-changes-an-element",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "function step(n: mut<int32>): uint32 { n += 1; return 1; }",
+            "export function run(): int32 { let xs: int32[] = [1, 2, 3]; let [low, high]: mut<Slice<int32>> = xs.split(step(xs[0])); return total(low) * 100 + total(high); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 223 }]
+        },
+        {
+          "name": "position-adds-an-element",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "function more(xs: mut<int32[]>): uint32 { xs.add(1); return 1; }",
+            "export function run(): int32 { let xs: int32[] = [1, 2, 3]; const [low, high] = xs.split(more(xs)); return total(low); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS03", "at": "xs", "start": 384, "end": 386, "related": [{ "at": "xs", "start": 370, "end": 372 }] }
+          ]
+        },
+        {
+          "name": "position-replaces-the-source",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "function other(xs: mut<int32[]>): uint32 { xs = [4]; return 1; }",
+            "export function run(): int32 { let xs: int32[] = [1, 2, 3]; let [low, high]: mut<Slice<int32>> = xs.split(other(xs)); return total(low); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS03", "at": "xs", "start": 402, "end": 404, "related": [{ "at": "xs", "start": 387, "end": 389 }] }
+          ]
+        },
+        {
+          "name": "position-throws",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "function no(): uint32 { throw new Error(\"no\"); }",
+            "export function run(): int32 { let xs: int32[] = [1, 2, 3]; try { let [low, high]: mut<Slice<int32>> = xs.split(no()); return total(low); } catch { xs.add(4); return total(xs); } }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1234 }]
+        },
+        {
+          "name": "failure-gives-the-source-back",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "export function run(): int32 { let xs: int32[] = [1, 2, 3]; try { let [low, high]: mut<Slice<int32>> = xs.split(xs.count + 1); fill(low, 9); return total(high); } catch { xs.add(4); return total(xs); } }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1234 }]
+        },
+        {
+          "name": "source-is-evaluated-once",
+          "source": [
+            "class Log { n: int32; xs: int32[]; constructor() { this.n = 0; this.xs = [1, 2, 3]; } list(this: mut<Log>): mut<int32[], this> { this.n += 1; return this.xs; } }",
+            "export function run(): int32 { let log = new Log(); let [low, high]: mut<Slice<int32>> = log.list().split(1); low[0] = 4; high[0] = 5; return log.n * 1000 + log.xs[0] * 100 + log.xs[1] * 10 + log.xs[2]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1453 }]
+        },
+        {
+          "name": "a-field",
+          "source": [
+            "class Bag { xs: int32[]; constructor() { this.xs = [1, 2, 3]; } }",
+            "export function run(): int32 { let bag = new Bag(); let [low, high]: mut<Slice<int32>> = bag.xs.split(1); high[1] = low[0]; return bag.xs[2]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "an-element",
+          "source": [
+            "export function run(): int32 { let xs: int32[][] = [[1, 2], [3, 4]]; let [low, high]: mut<Slice<int32>> = xs[1].split(1); low[0] = 5; high[0] = 6; return xs[1][0] * 10 + xs[1][1]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 56 }]
+        },
+        {
+          "name": "a-new-list",
+          "source": [
+            "export function run(): int32 { const [low, high] = [1, 2, 3].slice(0).split(1); return low[0]; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN01", "at": "[1, 2, 3]", "start": 51, "end": 60, "related": [] }
+          ]
+        },
+        {
+          "name": "a-new-list-without-a-name",
+          "source": [
+            "function fill(part: mut<Slice<int32>>, n: int32): void { for (let i: uint32 = 0; i < part.count; i += 1) part[i] = n; }",
+            "function total(part: Slice<int32>): int32 { let n = 0; for (const x of part) n = n * 10 + x; return n; }",
+            "function make(): int32[] { return [1, 2]; }",
+            "export function run(): int32 { const [low, high] = make().split(1); return low[0]; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN01", "at": "make()", "start": 320, "end": 326, "related": [] }
+          ]
+        }
+      ]
+    }
+  ]
+}

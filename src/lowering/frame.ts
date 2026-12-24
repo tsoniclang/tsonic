@@ -12,7 +12,7 @@ import { Scope } from "../core/control.js";
 import type { ClosureId, ClosureKey, DeliveryId, ExternalId, InstanceId, ModuleConstantId } from "../core/key.js";
 import type { LoopId, ScopeId } from "../core/marks.js";
 import type { Operation, OperationRow } from "../core/operation.js";
-import { Origin, roleWritten } from "../core/origin.js";
+import { Origin, type OriginRole, roleOmitted, roleWritten } from "../core/origin.js";
 import type { Step } from "../core/place.js";
 import { Slot, type SlotId, SlotName } from "../core/slot.js";
 import { chargeBodies } from "../diagnostics/dimensions.js";
@@ -23,6 +23,7 @@ import type { RegionId } from "../flow/regions.js";
 import type { Span } from "../source/span.js";
 import type { NodeId } from "../syntax/node.js";
 import { type Kind, kindNever, kindVoid } from "../types/domains.js";
+import type { BuiltIn } from "../types/operations.js";
 import { type PassingMode, type TypeId, type Input } from "../types/type-rows.js";
 import { BodyResult, TypedBody } from "../typing/body.js";
 import type { ExpressionId } from "../typing/expressions.js";
@@ -79,6 +80,8 @@ export interface Targets {
     alternative(type: TypeId, position: uint32): TypeId;
     access(target: Selected, position: uint32): PassingMode;
     primitive(kind: Kind): TypeId;
+    // How an operation on a value of this type gets the input at this position.
+    passing(operation: BuiltIn, type: TypeId, position: uint32): PassingMode;
     // The inputs and the result of a function type.
     input(type: TypeId, position: uint32): Input;
     output(type: TypeId): PassingMode;
@@ -102,8 +105,8 @@ class PendingBlock {
     }
 }
 
-export function slotName(local: Local): SlotName {
-    return new SlotName(local.name, new Origin(local.site, roleWritten));
+export function slotName(local: Local, role: OriginRole): SlotName {
+    return new SlotName(local.name, new Origin(local.site, role));
 }
 
 export class Frame {
@@ -126,6 +129,8 @@ export class Frame {
     readonly object: SlotId | null;
     // For the body and for each finalizer that is open one more than the slot of its returns, or zero.
     private results: Uint32Vector;
+    // The block of the names of a pattern while its own scope is open.
+    private naming: ScopeId | null;
     private blocks: List<PendingBlock>;
 
     constructor(body: TypedBody | BodyResult, around: Surroundings, targets: Targets, constants: mut<Arena<Constant>>, reports: mut<Reports>) {
@@ -137,7 +142,8 @@ export class Frame {
         if (is<TypedBody>(body)) {
             for (let i: uint32 = 0; i < body.rows.locals.parameterCount(); i += 1) {
                 const input = body.rows.locals.at(new Id<Local>(i));
-                locals.append(builder.input(input.type, input.content, slotName(input)));
+                const role = body.rows.locals.isOmitted(new Id<Local>(i)) ? roleOmitted : roleWritten;
+                locals.append(builder.input(input.type, input.content, slotName(input, role)));
             }
         }
         const output = is<BodyResult>(body) ? body : body.result;
@@ -148,6 +154,7 @@ export class Frame {
         this.object = output.constructing ? builder.result(output.type, output.access) : null;
         this.results = new Uint32Vector(0xffff_ffff);
         this.results.append(0);
+        this.naming = null;
         let captures = new PairIndex();
         for (let i: uint32 = 0; i < rowCount(around.inputs); i += 1) {
             const input = rowAt(around.inputs, i);
@@ -205,13 +212,30 @@ export class Frame {
 
     declare(this: mut<Frame>, id: LocalId, local: Local): void {
         if (this.locals.count() + this.outer !== id.position) throw new Error("Unexpected order of local declarations");
-        const scope = this.scope();
-        this.locals.append(this.builder.local(local.type, local.content, slotName(local), scope));
+        const inner = this.scope();
+        if (local.name === null) {
+            this.locals.append(this.builder.loan(local.type, local.content, inner));
+            return;
+        }
+        const scope = this.naming ?? inner;
+        this.locals.append(this.builder.local(local.type, local.content, slotName(local, roleWritten), scope));
     }
 
     slot(local: LocalId): SlotId {
         const inputs = this.builder.inputCount();
         return this.locals.at(local.position < inputs ? local.position : local.position - this.outer);
+    }
+
+    // The names of the pattern belong to the scope that is open now. Everything else ends with the pattern.
+    beginPattern(this: mut<Frame>): void {
+        const outer = this.scope();
+        this.beginExpression();
+        this.naming = outer;
+    }
+
+    endPattern(this: mut<Frame>, origin: Origin): void {
+        this.naming = null;
+        this.endExpression(origin);
     }
 
     encloses(): boolean { return this.captures.count() !== 0; }

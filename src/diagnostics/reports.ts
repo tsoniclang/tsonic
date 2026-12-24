@@ -49,9 +49,13 @@ export class Reports {
     private readonly depth: uint32;
     private readonly limits: EvaluationLimits;
     private refusal: LimitIssue | null;
+    // The check has met something that has to be found first. It ends as after a refusal, and nothing it says counts.
+    private waiting: boolean;
     private findings: List<Finding>;
     private requests: List<List<Span>> | null;
     private flowDepth: uint32;
+    // The place in the program that is named for one in the source of the language.
+    private place: Span | null;
 
     beginTrial(this: mut<Reports>): TrialFindings {
         const depth = this.flowDepth;
@@ -97,9 +101,11 @@ export class Reports {
     constructor(limits: ProjectLimits, work: owned<Counter>) {
         this.priorNodes = null;
         this.refusal = null;
+        this.waiting = false;
         this.findings = createList<Finding>();
         this.requests = null;
         this.flowDepth = 0;
+        this.place = null;
         this.nodes = new Counter(budgetNodes, limits.source.nodes);
         this.diagnostics = new Counter(budgetDiagnostics, limits.source.diagnostics);
         this.work = move(work);
@@ -108,6 +114,8 @@ export class Reports {
         this.limits = limits.evaluation;
     }
 
+    standIn(this: mut<Reports>, place: Span): void { this.place = place; }
+
     evaluation(): EvaluationLimits { return this.limits; }
 
     exhausted(this: mut<Reports>, issue: owned<LimitIssue>): void {
@@ -115,8 +123,18 @@ export class Reports {
     }
 
     stopped(): boolean {
-        return this.refusal !== null;
+        return this.waiting || this.refusal !== null;
     }
+
+    // False if a limit was reached before.
+    suspend(this: mut<Reports>): boolean {
+        if (this.stopped()) return false;
+        this.waiting = true;
+        return true;
+    }
+
+    // Whoever drops the findings of the check goes on.
+    resume(this: mut<Reports>): void { this.waiting = false; }
 
     latestCode(): DiagnosticCode {
         const count = rowCount(this.findings);
@@ -173,7 +191,8 @@ export class Reports {
         const issue = move(this.refusal);
         this.refusal = null;
         if (issue === null) throw new Error("No reported limit");
-        return move(issue);
+        const place = this.place;
+        return place === null ? move(issue) : move(issue).shown(place);
     }
 
     admitInstance(this: mut<Reports>, span: Span): boolean {
@@ -181,6 +200,9 @@ export class Reports {
         this.refusal = this.instances.admitAt(1, chargeSpecialization, span);
         return this.refusal === null;
     }
+
+    // Pays for rows of the caller, which have no place in a source.
+    refusedRows(this: mut<Reports>, count: uint32): LimitIssue | null { return this.work.admit(count, Charge.inventory()); }
 
     // Takes work without a place. False if it does not fit; then `admitWork` with the place refuses it.
     spend(this: mut<Reports>, count: uint32): boolean { return !this.stopped() && this.work.take(count); }
@@ -224,12 +246,13 @@ export class Reports {
 
     report(this: mut<Reports>, finding: owned<Finding>): boolean {
         if (this.stopped() || this.priorNodes !== null) return false;
+        if (finding.span.key().language()) throw new Error("Finding in the source of the language");
         if (this.flowDepth !== 0 && rowCount(this.findings) - this.diagnostics.used() > this.diagnostics.remaining()) return true;
         if (this.flowDepth === 0) {
             this.refusal = this.diagnostics.admitDiagnostic(finding.code(), finding.span);
             if (this.refusal !== null) return false;
         }
-        appendRow(this.findings, move(finding));
+        appendRow(this.findings, move(finding).shown());
         return true;
     }
 

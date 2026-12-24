@@ -1,12 +1,12 @@
 import { move, is, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
-import { contractClass } from "../syntax/declaration-roles.js";
+import { classRole } from "../syntax/declaration-roles.js";
 import { Contract as Aggregate, Field } from "../syntax/declaration.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargePublication, chargeStorage } from "../diagnostics/dimensions.js";
 import { issueSIG06 } from "../diagnostics/codes.js";
-import { kindFixedArray, kindNominal, kindUnion, kindVariable } from "../types/domains.js";
+import { kindArray, kindNominal, kindRecord, kindUnion, kindVariable, grows, insideAt } from "../types/domains.js";
 import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type TypeId, type TypeRow } from "../types/type-rows.js";
@@ -80,14 +80,14 @@ class Frame {
     }
 
     expand(this: mut<Frame>, types: Types, field: DeclarationId, type: TypeId, reports: mut<Reports>, site: Span): boolean {
-        if (types.kind(type).same(kindFixedArray)) {
+        if (types.kind(type).same(kindArray)) {
             appendRow(this.pending, new Projection(field, types.argument(type, 0), false));
             return true;
         }
-        const count = types.alternativeCount(type);
+        const count = types.partCount(type);
         if (!reports.admitWork(chargeStorage, count, site)) return false;
         for (let end = count; end > 0; end -= 1) {
-            appendRow(this.pending, new Projection(field, types.alternative(type, end - 1), false));
+            appendRow(this.pending, new Projection(field, types.part(type, end - 1), false));
         }
         return true;
     }
@@ -108,6 +108,11 @@ class Frame {
         }
         return null;
     }
+}
+
+// Whether the types of its fields go into the table: with arguments they are not the written ones, and the paths of loans need them.
+function listed(types: Types, type: TypeId): boolean {
+    return types.argumentCount(type) !== 0 || !types.layouts.empty(types.nominalOwner(type));
 }
 
 function fieldSite(bindings: Bindings, id: DeclarationId): Span {
@@ -170,7 +175,7 @@ export class Storage {
         for (let index: uint32 = 0; index < bindings.count(); index += 1) {
             const definition = syntax.definition(index);
             const declaration = syntax.production(definition);
-            if (!is<Aggregate>(declaration) || !declaration.role.same(contractClass)) continue;
+            if (!is<Aggregate>(declaration) || !classRole(declaration.role)) continue;
             const instance = annotations.get(definition);
             if (instance === null) throw new Error("Missing class type");
             if (!this.check(bindings, types, annotations, instance, reports)) return false;
@@ -191,19 +196,23 @@ export class Storage {
         let seen = new PairIndex();
         for (let index: uint32 = 0; index < count; index += 1) {
             const type = new Id<TypeRow>(index);
-            if (types.kind(type).same(kindNominal) && types.argumentCount(type) !== 0 && !types.open(type)) pending.append(type);
+            if (types.kind(type).same(kindNominal) && !types.open(type) && listed(types, type)) pending.append(type);
         }
         while (pending.count() !== 0) {
             const type = pending.pop();
             if (seen.insert(type.position, 0, 0) !== null) continue;
             const kind = types.kind(type);
-            if (kind.same(kindFixedArray)) {
+            if (kind.same(kindArray)) {
                 if (!types.emptyExtent(types.extent(type))) pending.append(types.argument(type, 0));
-            } else if (kind.same(kindUnion)) {
-                const width = types.alternativeCount(type);
+            } else if (grows(kind)) {
+                const at = insideAt(kind);
+                if (at !== null) pending.append(types.argument(type, at));
+            }
+            else if (kind.same(kindUnion) || kind.same(kindRecord)) {
+                const width = types.partCount(type);
                 if (!reports.admitWork(chargePublication, width, origin)) return false;
-                for (let slot: uint32 = 0; slot < width; slot += 1) pending.append(types.alternative(type, slot));
-            } else if (kind.same(kindNominal) && types.argumentCount(type) !== 0) {
+                for (let slot: uint32 = 0; slot < width; slot += 1) pending.append(types.part(type, slot));
+            } else if (kind.same(kindNominal) && listed(types, type)) {
                 const owner = types.nominalOwner(type);
                 const width = bindings.fieldCount(owner);
                 if (!reports.admitWork(chargePublication, width, syntax.span(bindings.definition(owner)))) return false;
@@ -301,8 +310,8 @@ export class Storage {
                 }
                 if (this.visited.insert(current.position, type.position, 0) !== null) continue;
                 if (!frame.follow(types, new Projection(item.field, type, false), target.stored, reports, origin)) return false;
-            } else if (kind.same(kindFixedArray) || kind.same(kindUnion)) {
-                if (kind.same(kindFixedArray) && types.emptyExtent(types.extent(type))) continue;
+            } else if (kind.same(kindArray) || kind.same(kindUnion) || kind.same(kindRecord)) {
+                if (kind.same(kindArray) && types.emptyExtent(types.extent(type))) continue;
                 if (this.visited.insert(current.position, type.position, 0) !== null) continue;
                 if (!frame.expand(types, item.field, type, reports, origin)) return false;
             } else if (kind.same(kindVariable)) {

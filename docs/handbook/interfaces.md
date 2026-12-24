@@ -47,7 +47,7 @@ export function example(): int32 {
 
 ```errors
 return measure(new Square());    // Square does not say that it is a Shape
-               ^ CALL03 expected Interface found Nominal The argument does not match its parameter.
+               ^ CALL03 expected Shape found Square The argument does not match its parameter.
 ```
 
 ## Two ways to use one
@@ -76,6 +76,39 @@ export function example(): int32 {
 Use the type when classes are mixed, and the bound otherwise. The bound also lets a function return the same class that it was given.
 
 An interface type is never chosen for you. `const s = new Square(3)` is a `Square`. Write `const s: Shape = new Square(3)` to forget the class.
+
+## A function that makes one
+
+A value of an interface type can hold a borrow, because some class that implements the interface could. So the result of a function depends on the inputs that are lent to it. With one such input the compiler fills this in, and the input counts as in use for as long as the result is. With several it asks for [`origins<Shape, …>`](origins.md).
+
+If the result has nothing to do with the inputs, take them as `owned`. Strings are copied for it, and nobody has to write more at the call.
+
+```ts run example() = [16, 5]
+interface Shape { area(): int32; }
+
+class Square implements Shape {
+    readonly side: int32;
+    constructor(side: int32) { this.side = side; }
+    area(): int32 { return this.side * this.side; }
+}
+
+class Bar implements Shape {
+    readonly length: int32;
+    constructor(length: int32) { this.length = length; }
+    area(): int32 { return this.length; }
+}
+
+// ---
+function make(kind: owned<string>, size: owned<int32>): Shape {
+    if (kind === "square") return new Square(size);
+    return new Bar(size);
+}
+
+export function example(): int32[] {
+    const shapes: Shape[] = [make("square", 4), make("bar", 5)];
+    return [shapes[0].area(), shapes[1].area()];
+}
+```
 
 ## Methods that change the object
 
@@ -164,6 +197,43 @@ export function example(): int32 {
 ```
 
 A class can implement several interfaces: `implements Shape, Source<int32>`. A bound can ask for several with `&`: `<T extends Shape & Source<int32>>`.
+
+## Indexed
+
+`Indexed<T>` is an interface of the language, for everything that has elements with a number.
+
+```ts sketch
+interface Indexed<T> {
+    count(): uint32;
+    at(position: uint32): borrow<T, this>;
+}
+```
+
+Arrays, lists and slices implement it. A class that implements it can stand in a `for...of`.
+
+```ts run example() = 66
+class Pages implements Indexed<int32> {
+    private readonly pages: int32[];
+    constructor(pages: owned<int32[]>) { this.pages = move(pages); }
+    count(): uint32 { return this.pages.count; }
+    at(position: uint32): borrow<int32, this> { return this.pages[position]; }
+}
+
+function sum(items: Indexed<int32>): int32 {
+    let total = 0;
+    for (const item of items) total += item;
+    return total;
+}
+
+export function example(): int32 {
+    const list: int32[] = [1, 2, 3];
+    return sum(new Pages([10, 20, 30])) + sum(list);
+}
+```
+
+The loop asks for `count()` once, before the first round, and for `at(position)` in each round. If `at` throws, the loop ends with that error. The value is borrowed until the loop is left.
+
+A list has `items.count` as before. `count()` and `at` exist only where the type is `Indexed<T>` or a type parameter with this bound. A slice can become an `Indexed<T>`, but it cannot be a type argument, because it has no size of its own.
 
 ## Interfaces that only work as bounds
 

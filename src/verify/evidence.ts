@@ -1,6 +1,7 @@
 import type { IdList } from "../base/id-list.js";
 import type { Target } from "../core/call.js";
 import type { ConstantId } from "../core/constant.js";
+import type { BodyForm } from "../core/function.js";
 import type { BodyId, ExternalId, InstanceId, InstanceKey } from "../core/key.js";
 import type { Field } from "../core/layout.js";
 import type { Origin } from "../core/origin.js";
@@ -57,6 +58,27 @@ export class OriginPromise implements ImplicitlyCopyable {
     }
 }
 
+// Where a place can be that a loan of some type refers to, in a value of another type.
+export class Placing implements ImplicitlyCopyable {
+    readonly holds: boolean;
+    // It can be in storage that is there after every loan.
+    readonly lasts: boolean;
+    // It can be a part, and not only the whole.
+    readonly nested: boolean;
+    // It can be behind a loan in the value. A function lends nothing that it has captured, so nothing is behind one.
+    readonly behind: boolean;
+    // The cost of the answer.
+    readonly work: uint32;
+
+    constructor(holds: boolean, lasts: boolean, nested: boolean, behind: boolean, work: uint32) {
+        this.holds = holds;
+        this.lasts = lasts;
+        this.nested = nested;
+        this.behind = behind;
+        this.work = work;
+    }
+}
+
 // What a body does not say by itself. There is one object for each body.
 export interface Evidence {
     span(origin: Origin): Span;
@@ -82,8 +104,8 @@ export interface Evidence {
     hook(): boolean;
     // The whole declaration of the function.
     routine(): Span;
-    // Whether this is the body of a task or of a sequence.
-    suspends(): boolean;
+    // Whether the body waits, and whether it gives a sequence.
+    form(): BodyForm;
     // Whether a task of this type can end with a value.
     settles(type: TypeId): boolean;
     // Whether an external function or an operation of the language can replace the whole of what the input refers to, and
@@ -103,17 +125,20 @@ export interface Evidence {
     stores(target: Target): boolean;
     // Whether the release of a value can fail, because it owns a task, a sequence, a function or an interface value.
     unreliable(type: TypeId): boolean;
+    // Only an instance knows the answer.
+    doubtful(type: TypeId): boolean;
     // Whether it owns a function or an interface value. Nobody knows what the release of that runs.
     conceals(type: TypeId): boolean;
     // The cleanup methods that the release runs.
     hooks(type: TypeId): IdList<InstanceKey>;
     guard(type: TypeId): boolean;
-    // Whether a value can go to another thread, and the methods that must not depend on their thread for that.
-    sendable(type: TypeId): boolean;
-    reliances(type: TypeId): IdList<InstanceKey>;
     // The fields of a class. Other types have none.
     fieldCount(type: TypeId): uint32;
     field(type: TypeId, position: uint32): Field;
+    // The type of what is inside of a list, a map or a set. Null for any other type.
+    element(type: TypeId): TypeId | null;
+    // The type is a slice. The numbers of its elements are not those of its source.
+    partial(type: TypeId): boolean;
     // The arms of a union. Other types have none.
     armCount(type: TypeId): uint32;
     arm(type: TypeId, position: uint32): TypeId;
@@ -121,8 +146,12 @@ export interface Evidence {
     loanCount(type: TypeId): uint32;
     loan(type: TypeId, position: uint32): LoanPosition;
     loanField(type: TypeId, position: uint32, depth: uint32): uint32;
-    // Whether objects of the class are shared and can outlive every loan.
-    reference(type: TypeId): boolean;
+    // Whether what is in a value of the type can be there after every loan: an object with identity, shared storage, a guard.
+    lasting(type: TypeId): boolean;
+    // Whether a loan of the type `seen` can refer to a place of the type `place`, and where such places are in a value of
+    // the type `outer`. The type of the loan is null if it is not known.
+    fits(place: TypeId, seen: TypeId): boolean;
+    placing(outer: TypeId, seen: TypeId | null): Placing;
     // The inputs of a function type, and the parameter of a body.
     inputCount(type: TypeId): uint32;
     input(type: TypeId, position: uint32): Input;

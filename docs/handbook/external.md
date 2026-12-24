@@ -1,10 +1,10 @@
 # External functions and unsafe
 
-A Tsonic program reaches files, the screen, text functions and everything else outside the language through external functions. Three things belong to one:
+A Tsonic program reaches files, the screen, text functions and everything else outside the language through external functions. A module that declares some consists of three files, side by side:
 
-1. A declaration in Tsonic, which gives its type.
-2. A contract, which says how it behaves.
-3. A provider, which is the code that does the work.
+1. `native.ts` declares the functions, which gives their types.
+2. `native.rules.json` says how they behave.
+3. `native.mjs`, the native file, has the code that does the work.
 
 This page makes one from start to end.
 
@@ -12,99 +12,89 @@ This page makes one from start to end.
 
 `native.ts` declares the function. It has no body.
 
-```ts file native.ts
+```ts file src/native.ts
 export declare function abs(value: int32): int32;
 ```
 
-## The provider
+## The native file
 
-`provider.mjs` is an ordinary module of the platform, here Node.
+`native.mjs` is an ordinary module of the platform, here Node. It exports each function under the name of its declaration.
 
-```js file out/provider.mjs
+```js file src/native.mjs
 export const abs = value => Math.abs(value);
 ```
 
-Importing it must not do anything that can be noticed. It may prepare private data, and must not open a connection or print.
+It is loaded when the output is loaded, and before the program starts. The output refers to the file where it is, so both have to keep their places to each other. If you publish the program, publish this file too. A native file of an installed library is found by the name of its package.
 
-## The contract
+## The rules
 
-`contracts.json` describes every declaration of the module.
+`native.rules.json` has one field for each function without a body.
 
-```json file contracts.json
+```json file src/native.rules.json
 {
-  "modules": [{
-    "source": "native.ts",
-    "revision": "1",
-    "text": "export declare function abs(value: int32): int32;\n",
-    "operations": [{
-      "start": 0,
-      "failure": "Never",
-      "affinity": "Independent",
-      "reentrant": false,
-      "obligation": null,
-      "parameters": [{
-        "normalWrite": "None",
-        "failureWrite": "None",
-        "retained": false,
-        "callback": "Never",
-        "condition": "ExcludeSignedMinimum",
-        "obligation": null
-      }]
-    }]
-  }]
+  "abs": {
+    "fails": false,
+    "reenters": false,
+    "thread": "any",
+    "requires": "nothing",
+    "inputs": [{ "requires": "minimum" }]
+  }
 }
 ```
+
+If a name has overloads, each of them has a field of its own, with the types of its inputs: `"size(string)"` and `"size(int32)"`. They share one export of the native file.
 
 | Field | Meaning |
 | --- | --- |
-| `text` | The exact text of the source file, with its line ends |
-| `start` | Where the declaration starts in the text, at `export`. The first character is 0. |
-| `failure` | `Never`, or `MayFail` if it can throw |
-| `affinity` | `Independent`, or `CallingThread` if it must stay on one thread |
-| `reentrant` | Whether it can call back into the program |
-| `normalWrite`, `failureWrite` | What happens to a `mut` argument if the function returns or throws: `None`, `Contents` or `Replace` |
-| `retained` | Whether it keeps the argument after the call |
-| `callback` | When it calls a function argument: `Never`, `DuringCall` or `Retained` |
-| `condition` | What the caller has to make sure of, see [below](#unsafe) |
+| `fails` | Whether it can throw |
+| `ends` | `false` if it never returns. Its result is then `never`. |
+| `reenters` | Whether it can call back into the program |
+| `thread` | `"any"`, or `"program"` if it must stay on the thread of the program |
+| `requires` | What the caller has to make sure of: `"nothing"`, or `{ "text": "…" }`. See [below](#unsafe). |
+| `inputs` | A list with one object for each parameter |
+| `result` | A list with one object for each parameter of a function that it returns. See below. |
 
-The compiler checks the contract against the type. A function that keeps its argument, for example, must own it.
+`thread` and `requires` must always be there. `fails`, `ends` and `reenters` count as `true` if they are missing.
 
-The provider has to keep to the types too. It may change only what the declaration lets it change. It does not change an object after it has returned it, unless the declared result is a loan. An object whose declared fields are `readonly` stays as it is, also after the provider has returned it, because the program can use the object itself in several places.
+An object in `inputs` has only the fields that its parameter needs.
 
-## The binding
+| Field | For | Meaning |
+| --- | --- | --- |
+| `requires` | a signed integer | `"minimum"`: the smallest value of the type is not allowed |
+| `escapes` | a borrowed value | `"no"`, or `"result"` if the result refers to it. A result that is a function or a type parameter counts as one that does. It must be there for every parameter that borrows. |
+| `writes` | `mut` | What happens to the argument if the function returns, and if it throws: a list of two of `"none"`, `"contents"` and `"replace"` |
+| `keeps` | `owned` | Whether it keeps the argument after the call |
+| `calls` | a function, also one inside of the argument | When it calls the function: a list with some of `"during"`, `"later"`, `"repeated"`, `"foreign"` and `"overlapping"` |
+| `accepts` | a function, also one inside of the argument | What happens to an error of the function: `"native"` if the platform handles it, `"passes"` if it comes out of the external function, `"no"` if there must not be one |
+| `values` | a text or a truth value | The only values that are allowed. The argument is then one of them, written in the program. |
 
-`providers.json` connects the declaration to the code.
+If the external function returns a function, the parameters of that one are described in `result`. It is a list like `inputs`, and an object in it has only `calls` and `accepts`:
 
-```json file providers.json
+```json
 {
-  "bindings": [{
-    "source": "native.ts",
-    "start": 0,
-    "revision": "1",
-    "specifier": "../provider.mjs",
-    "symbol": "abs",
-    "convention": "Values",
-    "evidence": {
-      "artifact": "provider.mjs, first version",
-      "dependencyClosure": "none",
-      "importOnlyRun": "no output, 2026-12-22",
-      "inert": true,
-      "profile": "Node"
-    }
-  }]
+  "cors": {
+    "thread": "program", "requires": "nothing",
+    "result": [{}, {}, { "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }]
+  }
 }
 ```
 
-`specifier` is seen from the generated module. `evidence` records who checked that importing the provider does nothing; `inert` is your statement that this is so. `profile` is `Node`, or `NodeWorker` for output made with `--worker`.
+This belongs to `cors(): (request: Request, response: Response, next: owned<() => void>) => void`. The parameters are counted in the order of the declaration, also if the result is a list or a union of functions, or if a function returns the next one. A type alias counts as if its type were written in its place. `later` needs an `owned` parameter. If the library can get a function where nothing is stated, `cors()` is `LINK10`.
 
-`convention` is `Values` for most functions. A function with a `mut` parameter needs `Locations`: the provider then gets two arguments for it, an object and the name or index of the place in it. If the result is `mut<T>`, the provider returns the object and puts the name into an array, which is an additional last argument.
+A field that is missing has the value that promises least: the function can fail, it keeps what it owns, and it replaces what it can change. The compiler compares the rules with the types. A function that keeps its argument, for example, must own it.
+
+A list of functions and an object with a function in a field need `calls` and `accepts` as a function does. A function that the argument contains cannot be called on another thread yet. If its calls can overlap, it may not have a `mut` parameter, and the argument may not be `mut`.
+
+The native file has to keep to the types too. It may change only what the declaration lets it change. It does not change an object after it has returned it, unless the declared result is a loan. An object whose declared fields are `readonly` stays as it is, also after the native file has returned it, because the program can use the object itself in several places.
+
+For a `mut` parameter of a number, a text or another value without a place of its own, the function gets two arguments: an object, and the name or index of the place in it. If the result is `mut<T>`, it returns the object and puts the name into an array, which is an additional last argument.
 
 ## Unsafe
 
-There is no positive `int32` for the smallest `int32`, so `abs` has no correct result for it. The contract says so with `ExcludeSignedMinimum`. This makes the function unsafe: the caller has to make sure of something that the compiler cannot check in every case.
+There is no positive `int32` for the smallest `int32`, so `abs` has no correct result for it. The rules say so with `"minimum"`. This makes the function unsafe: the caller has to make sure of something that the compiler cannot check in every case.
 
-```ts file magnitude.ts
-import { abs } from "./native.js";
+```ts file src/magnitude.ts
+import { abs } from "./native.ts";
 
 export function magnitude(value: int32): int32 | null {
     if (value === -2147483648) return null;
@@ -114,13 +104,38 @@ export function magnitude(value: int32): int32 | null {
 
 `unsafe(() => …)` is the acknowledgement. It covers this one call and changes nothing else: types, borrows and access are checked as always. It is not a block, and it cannot be put into a variable.
 
+```json file tsonic.json
+{
+    "targets": {
+        "js": { "exports": { "src/magnitude.ts": ["magnitude"] } }
+    }
+}
+```
+
 ```sh run
-npx tsonic-js --contracts contracts.json --providers providers.json --out out/app --library magnitude.ts --export magnitude native.ts
+npx tsonic-js build
+```
+
+```js file use.mjs
+import { readFileSync } from "node:fs";
+
+const folder = new URL("./out/js/", import.meta.url);
+const [{ module }] = JSON.parse(readFileSync(new URL("manifest.json", folder), "utf8")).entries;
+const { magnitude } = await import(new URL(module, folder));
+console.log(magnitude(-5), magnitude(-2147483648));
+```
+
+```sh run
+node use.mjs
+```
+
+```text
+5 null
 ```
 
 `magnitude` is a safe function. Those who call it need to know nothing about the condition. This is the way to use unsafe code: a small function that checks the condition, and everything else built on that.
 
-A condition that the compiler has no name for has the value `Residual` and a text in `obligation`. An external function without conditions is called like any other function, without `unsafe`.
+A condition that the compiler has no name for is a text: `"requires": { "text": "The list is sorted." }`. It belongs to the whole function. An external function without conditions is called like any other function, without `unsafe`.
 
 ## External types
 
@@ -134,11 +149,35 @@ export declare function open(path: string): File;
 export declare function size(file: File): uint64;
 ```
 
-The program can hold a `File`, move it and pass it on, but cannot look inside.
+The program can hold a `File`, move it and pass it on, but cannot look inside. [Packages from npm](packages.md#a-native-file-for-a-package) has a complete example.
+
+## Values without a known type
+
+Some libraries give a value and do not say what it is. Its type is then `Unknown`. The program asks what is inside:
+
+```ts sketch
+export declare function setting(name: string): Unknown;
+export declare function store(name: string, value: Unknown): void;
+
+function width(): int32 {
+    const value = setting("width");
+    if (value.isAbsent()) return 80;
+    return value.asNumber<int32>() ?? 80;
+}
+```
+
+| Member | Result |
+| --- | --- |
+| `value.asString()`, `value.asBoolean()` | the value, or `null` if it is something else |
+| `value.asNumber<int32>()` | the number, or `null` if it is no number or an `int32` cannot hold it exactly |
+| `value.isAbsent()` | whether it is `null` or `undefined` |
+| `Unknown.from(x)` | an `Unknown` from a text, a truth value, a number or `null` |
+
+Nothing is converted: the text `"3"` is no number. An `Unknown` can be held, copied and passed on. It cannot be compared, used in a constant, or given to another thread. An `Unknown` with nothing inside is not `null`: `value === null` is false for it, and `value.isAbsent()` is true.
 
 ## Restrictions
 
-- The compiler never searches for a provider, and never runs one.
-- Each overload of an external function needs its own entry in the contract.
+- The compiler reads the native file to see what it exports, and never runs it.
+- Every function without a body needs rules, also one that the program does not use.
 - An external function cannot run [in the compiler](comptime.md).
-- The compiler trusts the contract. A wrong contract, or an `unsafe` without the check it stands for, can break any promise of the language.
+- The compiler trusts the rules. A wrong rule, or an `unsafe` without the check it stands for, can break any promise of the language.

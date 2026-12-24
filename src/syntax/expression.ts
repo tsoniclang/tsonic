@@ -1,6 +1,7 @@
 import { UnaryOperator, BinaryOperator } from "./operation-roles.js";
 import type { ImplicitlyCopyable } from "../platform/core.js";
 import type { Child, Siblings } from "./children.js";
+import type { FunctionModifier } from "./modifier.js";
 
 export class Unary implements ImplicitlyCopyable {
     readonly operator: UnaryOperator;
@@ -82,16 +83,51 @@ export class Construct implements ImplicitlyCopyable {
     }
 }
 
+// `[a, b]`
+export class ArrayLiteral implements ImplicitlyCopyable {
+    readonly elements: Siblings;
+
+    constructor(elements: Siblings) { this.elements = elements; }
+}
+
+// `{ name: value }`
+export class RecordLiteral implements ImplicitlyCopyable {
+    readonly fields: Siblings;
+
+    constructor(fields: Siblings) { this.fields = fields; }
+}
+
+// In `{ name }` both have the same place.
+export class FieldValue implements ImplicitlyCopyable {
+    readonly name: Child;
+    readonly value: Child;
+
+    constructor(name: Child, value: Child) {
+        this.name = name;
+        this.value = value;
+    }
+}
+
+// The texts and the expressions between two backquotes, in their order.
+export class Template implements ImplicitlyCopyable {
+    readonly parts: Siblings;
+
+    constructor(parts: Siblings) { this.parts = parts; }
+}
+
 export class Arrow implements ImplicitlyCopyable {
     readonly parameters: Siblings;
     readonly annotation: Child | null;
     readonly body: Child;
+    readonly suspension: FunctionModifier | null;
 
-    constructor(parameters: Siblings, annotation: Child | null, body: Child) {
+    constructor(parameters: Siblings, annotation: Child | null, body: Child, suspension: FunctionModifier | null) {
         this.parameters = parameters;
         this.annotation = annotation;
         this.body = body;
+        this.suspension = suspension;
     }
 }
 
-export type Expression = Unary | Binary | Conditional | Member | Index | Call | Construct | Arrow;
+export type Expression = Unary | Binary | Conditional | Member | Index | Call | Construct | ArrayLiteral | RecordLiteral
+    | FieldValue | Template | Arrow;

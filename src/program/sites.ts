@@ -1,48 +1,63 @@
 import type { Arena } from "../base/arena.js";
+import { ungroup } from "../names/resolution.js";
 import { IdList } from "../base/id-list.js";
 import { Id } from "../base/id.js";
 import { Table } from "../base/table.js";
-import { BuiltInTarget, builtLock, EvaluationTarget, RequirementTarget, SlotTarget, type Target, ValueTarget } from "../core/call.js";
+import { BuiltInTarget, EvaluationTarget, RequirementTarget, SlotTarget, type Target, ValueTarget } from "../core/call.js";
+import { builtLock } from "../types/operations.js";
+import type { Bound } from "../core/compute.js";
 import { CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant } from "../core/constant.js";
+import { type BodyForm, ordinaryForm } from "../core/function.js";
 import { type BodyId, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
-import type { Field } from "../core/layout.js";
-import { type Origin, roleReceiver, roleSuspension, roleTransfer } from "../core/origin.js";
+import { type Field, laidOut } from "../core/layout.js";
+import { type Origin, roleOmitted, roleReceiver, roleSuspension, roleTransfer } from "../core/origin.js";
+import { issueLINK10 } from "../diagnostics/codes.js";
 import { chargePublication } from "../diagnostics/dimensions.js";
+import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { Locations, type Sites } from "../instances/checks.js";
-import { rowAt, rowCount, type List } from "../platform/list.js";
+import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
+import { CoreDeclaration } from "../names/core.js";
+import { libraryName } from "../names/declaration.js";
 import { parameters } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
 import type { Headers } from "../signatures/completed.js";
 import { ClassHeader } from "../signatures/publication.js";
 import type { ExternalRules } from "../source/external.js";
+import type { Lines } from "../source/position.js";
 import type { ModuleKey } from "../source/project.js";
 import { Span } from "../source/span.js";
-import { Constructor, Routine } from "../syntax/declaration.js";
-import { Arrow, Binary, Call, Construct, Index, Member } from "../syntax/expression.js";
+import { Constructor } from "../syntax/declaration.js";
+import { ArrayLiteral, Arrow, Binary, Call, Construct, Index, Member } from "../syntax/expression.js";
+import { suspensionOf } from "../syntax/production.js";
 import { Assignment, Evaluation, Local, Uninitialized } from "../syntax/statement.js";
 import type { Node, NodeId } from "../syntax/node.js";
+import { GapPart, Part } from "../syntax/parts.js";
 import type { Syntax } from "../syntax/tree.js";
-import { ungroup } from "../typing/calls.js";
-import { kindGuard, kindNever, kindNominal, kindUnion } from "../types/domains.js";
+import { kindGuard, kindNever, kindNominal, kindUnion, kindSlice, grows, insideAt } from "../types/domains.js";
 import { type Input, noArguments, readPassing, type TypeId } from "../types/type-rows.js";
-import { type Duty, type Evidence, LoanPosition, OriginPromise } from "../verify/evidence.js";
+import { unknownName } from "../typing/missing.js";
+import { type Duty, type Evidence, LoanPosition, OriginPromise, type Placing } from "../verify/evidence.js";
 import { Contents } from "./contents.js";
-import { reliedMethods } from "./reliances.js";
+import { formOf } from "./declarations.js";
 import type { Demand } from "./demand.js";
 import type { Externals } from "./externals.js";
+import { fits, lastingKind, placingOf } from "./placement.js";
 import { Module, Site } from "./boundary.js";
 
 export function sites(syntax: Syntax, modules: mut<Table<ModuleKey, Module>>, reports: mut<Reports>): Table<Node, Site> | null {
     if (!syntax.admitPass(chargePublication, reports)) return null;
     let rows = new Table<Node, Site>();
-    for (let i: uint32 = 0; i < syntax.fileCount(); i += 1) {
-        const file = syntax.file(i);
+    const count: uint32 = syntax.language() === null ? syntax.modules : syntax.modules + 1;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const file = syntax.file(i < syntax.modules ? i : syntax.formEnd());
         const unit = file.parsed.unit();
         const key = unit.key();
         modules.append(new Module(key.instance, key.module, unit.diagnosticPath()));
         const module = new Id<ModuleKey>(i);
+        // Nothing asks for a place in the files between.
+        for (let n = rows.count(); n < file.start; n += 1) rows.append(new Site(module, 0, 0));
         const end = file.end();
         for (let n = file.start; n < end; n += 1) {
             const span = syntax.span(new Id<Node>(n));
@@ -52,11 +67,19 @@ export function sites(syntax: Syntax, modules: mut<Table<ModuleKey, Module>>, re
     return move(rows);
 }
 
+export function lines(syntax: Syntax): List<Lines> {
+    let result = createList<Lines>();
+    for (let position: uint32 = 0; position < syntax.modules; position += 1) appendRow(result, syntax.file(position).parsed.copiedLines());
+    const language = syntax.language();
+    if (language !== null) appendRow(result, syntax.file(language).parsed.copiedLines());
+    return move(result);
+}
+
 // Recover written spans only when a delayed check produces a finding.
 export class DimensionSites implements Sites {
     private readonly bindings: borrow<Bindings, bindings>;
     private readonly syntax: borrow<Syntax, bindings>;
-    // The external operations of the template.
+    // Of the closed program.
     private readonly externals: borrow<Externals, externals>;
 
     constructor(bindings: Bindings, externals: Externals) {
@@ -66,7 +89,16 @@ export class DimensionSites implements Sites {
     }
 
     excludes(target: ExternalId, input: uint32): boolean {
-        return this.syntax.external(this.externals.slot(target)).parameter(input).excludesMinimum();
+        return this.externals.rules(target).input(input).excludesMinimum();
+    }
+
+    refused(target: ExternalId, origin: Origin, reports: mut<Reports>): boolean {
+        const reason = this.externals.rules(target).effects.unsupported;
+        if (reason === null) return false;
+        const declaration = this.externals.at(target).declaration;
+        const name = libraryName(this.syntax, this.bindings.definition(declaration), this.bindings.nameNode(declaration));
+        reports.report(Finding.unavailable(issueLINK10, this.syntax.span(origin.node), name, reason));
+        return true;
     }
 
     // The acknowledged call is inside of the expression that has the result.
@@ -77,27 +109,35 @@ export class DimensionSites implements Sites {
             if (is<Arrow>(data)) node = data.body.of(node);
             else if (!is<Call>(data)) node = ungroup(this.syntax, node);
             else {
-                const argument = ungroup(this.syntax, this.syntax.child(node, data.inputs.first));
-                if (!is<Arrow>(this.syntax.production(argument))) {
+                const called = this.bindings.callTarget(node);
+                if (!is<CoreDeclaration>(called) || !called.isUnsafeOperation()) {
                     node = this.syntax.child(node, data.inputs.first + position);
                     break;
                 }
-                node = argument;
+                node = this.syntax.child(node, data.inputs.first);
             }
         }
-        const definition = this.bindings.definition(this.externals.at(target));
+        const definition = this.bindings.definition(this.externals.at(target).declaration);
         const list = parameters(this.syntax, definition);
         if (list === null) throw new Error("Missing parameters of an external operation");
         return new Locations(this.syntax.span(node), this.syntax.span(this.syntax.child(definition, list.first + position)));
     }
 
-    index(origin: Origin): Locations {
+    // A position in a pattern is its own index.
+    index(row: Bound, origin: Origin): Locations {
         const node = origin.node;
         const data = this.syntax.production(node);
+        const base = this.syntax.span(ungroup(this.syntax, row.source));
+        if (is<Part | GapPart>(data)) return new Locations(this.syntax.span(node), base);
         if (!is<Index>(data)) throw new Error("Expected an indexed expression");
-        const index = ungroup(this.syntax, data.index.of(node));
-        const base = ungroup(this.syntax, data.receiver.of(node));
-        return new Locations(this.syntax.span(index), this.syntax.span(base));
+        return new Locations(this.syntax.span(ungroup(this.syntax, data.index.of(node))), base);
+    }
+
+    split(origin: Origin): Locations {
+        const call = this.syntax.production(origin.node);
+        if (!is<Call>(call)) throw new Error("Expected the call of a split");
+        const position = this.syntax.child(origin.node, call.inputs.first);
+        return new Locations(this.syntax.span(position), this.syntax.span(origin.node));
     }
 
     shift(origin: Origin): Locations {
@@ -114,8 +154,17 @@ export class DimensionSites implements Sites {
     array(origin: Origin): Span {
         const node = origin.node;
         const data = this.syntax.production(node);
-        if (!is<Construct>(data)) throw new Error("Expected an array construction");
+        if (!is<Construct | ArrayLiteral>(data)) throw new Error("Expected an array construction");
         return this.syntax.span(node);
+    }
+
+    lacking(origin: Origin): Finding {
+        const call = this.syntax.production(origin.node);
+        if (!is<Call>(call)) throw new Error("Expected a call of a member");
+        const callee = ungroup(this.syntax, call.callee.of(origin.node));
+        const member = this.syntax.production(callee);
+        if (!is<Member>(member)) throw new Error("Expected the name of a member");
+        return unknownName(this.syntax, member.name.of(callee), null);
     }
 }
 
@@ -156,16 +205,31 @@ export class BodyEvidence implements Evidence {
             const written = statement.expression.of(origin.node);
             return is<Assignment>(this.syntax().production(written)) ? written : origin.node;
         }
+        // A pattern gives its parts to the names without a call of `move`. A part can be any expression, also another call.
         const call = this.syntax().production(origin.node);
-        if (!is<Call>(call)) throw new Error("Missing explicit transfer");
+        const target = is<Call>(call) ? this.demand.bindings.callTarget(origin.node) : null;
+        if (!is<Call>(call) || !is<CoreDeclaration>(target) || !(target.isMoveOperation() || target.isCopyOperation())) return origin.node;
         return ungroup(this.syntax(), this.syntax().child(origin.node, call.inputs.first));
     }
 
+    // The inputs that the arrow writes, or the whole arrow if there are none.
+    private listed(node: NodeId): Span {
+        const syntax = this.syntax();
+        const data = syntax.production(node);
+        const whole = syntax.span(node);
+        if (!is<Arrow>(data) || data.parameters.count === 0) return whole;
+        const first = syntax.span(syntax.child(node, data.parameters.first));
+        const last = syntax.span(syntax.child(node, data.parameters.first + data.parameters.count - 1));
+        return new Span(whole.key(), first.start(), last.end());
+    }
+
     span(origin: Origin): Span {
+        if (origin.role.same(roleOmitted)) return this.listed(origin.node);
         if (origin.role.same(roleSuspension)) {
-            const data = this.syntax().production(origin.node);
-            if (!is<Routine>(data) || data.modifiers.suspension === null) throw new Error("Expected the mark of a generator");
-            return data.modifiers.suspension.span;
+            const modifier = suspensionOf(this.syntax().production(origin.node));
+            const star = modifier === null ? null : modifier.star;
+            if (star === null) throw new Error("Expected the mark of a generator");
+            return star;
         }
         const span = this.syntax().span(this.operand(origin));
         return new Span(span.key(), origin.start(span.start(), span.end()), span.end());
@@ -179,7 +243,7 @@ export class BodyEvidence implements Evidence {
         while (true) {
             node = ungroup(this.syntax(), node);
             const part = this.syntax().production(node);
-            if (!is<Member>(part)) break;
+            if (!is<Member>(part) || this.demand.bindings.pointed(node)) break;
             if (depth !== null) names.append(part.name.of(node));
             node = part.receiver.of(node);
         }
@@ -237,7 +301,11 @@ export class BodyEvidence implements Evidence {
     }
 
     // A guard has one loan, of its mutex.
-    loanCount(type: TypeId): uint32 { return this.guard(type) ? 1 : this.demand.promises.loans.count(type); }
+    loanCount(type: TypeId): uint32 {
+        // A number, a text or no value has no part that could be a loan.
+        if (!laidOut(this.headers.types().kind(type))) return 0;
+        return this.guard(type) ? 1 : this.demand.promises.loans.count(type);
+    }
 
     loan(type: TypeId, position: uint32): LoanPosition {
         if (this.guard(type)) return new LoanPosition(readPassing, true, 0);
@@ -248,8 +316,12 @@ export class BodyEvidence implements Evidence {
         return this.demand.promises.loans.at(type).field(position, depth);
     }
 
-    reference(type: TypeId): boolean {
+    fits(place: TypeId, seen: TypeId): boolean { return fits(this.headers, place, seen); }
+    placing(outer: TypeId, seen: TypeId | null): Placing { return placingOf(this.demand.bindings, this.headers, outer, seen); }
+
+    lasting(type: TypeId): boolean {
         const types = this.headers.types();
+        if (lastingKind(types.kind(type))) return true;
         if (!types.kind(type).same(kindNominal)) return false;
         const header = this.headers.at(types.nominalOwner(type));
         return is<ClassHeader>(header) && header.reference;
@@ -262,16 +334,19 @@ export class BodyEvidence implements Evidence {
     parameter(body: BodyId | ExternalId, position: uint32): Span {
         const bindings: borrow<Bindings> = this.demand.bindings;
         const node = is<Id<InstanceKey>>(body) ? bindings.definition(this.demand.at(body.position))
-            : is<Id<ExternalKey>>(body) ? bindings.definition(this.demand.externals.at(body)) : this.demand.arrows.node(body);
+            : is<Id<ExternalKey>>(body) ? bindings.definition(this.demand.externals.at(body).declaration) : this.demand.arrows.node(body);
         const list = parameters(bindings.syntax(), node);
         if (list === null) throw new Error("Missing parameters of a function");
         return this.demand.span(bindings.syntax().child(node, list.first + position));
     }
 
     returns(target: Target, callee: TypeId | null): boolean {
-        if (!is<ValueTarget>(target) || callee === null) return true;
+        if (is<BuiltInTarget | EvaluationTarget | Id<InstanceKey>>(target)) return true;
+        if (is<Id<ExternalKey>>(target)) return this.rules(target).effects.ends ?? true;
+        let signature = is<RequirementTarget>(target) ? target.signature : null;
+        if (is<SlotTarget>(target) && callee !== null) signature = this.demand.promises.signatureOfSlot(callee, target.position);
         const types = this.headers.types();
-        return !types.kind(types.resultType(callee)).same(kindNever);
+        return !types.kind(types.resultType(signature ?? this.calleeType(target, callee))).same(kindNever);
     }
 
     // A constant is a declared function with its type.
@@ -294,12 +369,15 @@ export class BodyEvidence implements Evidence {
 
     promiseCount(target: Target | null, callee: TypeId | null): uint32 {
         if (is<EvaluationTarget>(target)) return 0;
-        if (is<BuiltInTarget>(target)) return target.operation.same(builtLock) ? 1 : 0;
+        if (is<BuiltInTarget>(target)) return target.operation.same(builtLock) || target.operation.effect.lends ? 1 : 0;
         return rowCount(this.promises(target, callee));
     }
 
     promise(target: Target | null, callee: TypeId | null, position: uint32): OriginPromise {
-        if (is<BuiltInTarget>(target)) return new OriginPromise(0, 0, null, readPassing);
+        if (is<BuiltInTarget>(target)) {
+            const lends = target.operation.effect.lends;
+            return new OriginPromise(lends ? null : 0, 0, null, lends ? target.operation.inputs.at(0) : readPassing);
+        }
         return rowAt(this.promises(target, callee), position);
     }
 
@@ -321,11 +399,12 @@ export class BodyEvidence implements Evidence {
         return definition;
     }
 
-    // An arrow is always ordinary.
-    suspends(): boolean {
-        if (!is<Id<InstanceKey>>(this.self)) return false;
-        const data = this.syntax().production(this.demand.bindings.definition(this.demand.at(this.self.position)));
-        return is<Routine>(data) && data.modifiers.suspension !== null;
+    form(): BodyForm {
+        const self = this.self;
+        if (self === null) return ordinaryForm;
+        const bindings: borrow<Bindings> = this.demand.bindings;
+        if (is<Id<InstanceKey>>(self)) return formOf(bindings, bindings.definition(this.demand.at(self.position)));
+        return formOf(bindings, this.demand.arrows.node(self));
     }
 
     settles(type: TypeId): boolean {
@@ -334,9 +413,7 @@ export class BodyEvidence implements Evidence {
     }
 
     private rules(external: ExternalId): borrow<ExternalRules, this> {
-        const slot = this.headers.external(this.demand.externals.at(external));
-        if (slot === null) throw new Error("Missing external contract");
-        return this.syntax().external(slot);
+        return this.demand.externals.rules(external);
     }
 
     mayFail(external: ExternalId): boolean { return this.rules(external).effects.mayFail; }
@@ -346,19 +423,19 @@ export class BodyEvidence implements Evidence {
     replaces(target: Target, input: uint32): boolean {
         if (is<BuiltInTarget>(target)) return false;
         if (!is<Id<ExternalKey>>(target)) throw new Error("Unresolved call in a direct body");
-        const rule = this.rules(target).parameter(input);
+        const rule = this.rules(target).input(input);
         return rule.normal.whole() || rule.failure.whole();
     }
 
     // The loan that a lock takes stays in the guard, which the result says.
     keeps(target: Target, input: uint32): boolean {
-        if (is<BuiltInTarget>(target)) return target.operation.stores;
+        if (is<BuiltInTarget>(target)) return target.operation.effect.stores;
         if (!is<Id<ExternalKey>>(target)) throw new Error("Unresolved call in a direct body");
-        return this.rules(target).parameter(input).retained;
+        return this.rules(target).input(input).retained;
     }
 
     stores(target: Target): boolean {
-        if (is<BuiltInTarget>(target)) return target.operation.stores;
+        if (is<BuiltInTarget>(target)) return target.operation.effect.stores;
         if (!is<Id<InstanceKey>>(target)) return false;
         const key = this.demand.key(target.position);
         const owner = key.owner;
@@ -387,6 +464,7 @@ export class BodyEvidence implements Evidence {
     }
 
     unreliable(type: TypeId): boolean { return this.demand.layouts.failing(type); }
+    doubtful(type: TypeId): boolean { return this.demand.layouts.doubtful(type); }
     conceals(type: TypeId): boolean { return this.demand.layouts.concealing(type); }
 
     hooks(type: TypeId): IdList<InstanceKey> {
@@ -402,18 +480,14 @@ export class BodyEvidence implements Evidence {
     }
 
     guard(type: TypeId): boolean { return this.headers.types().kind(type).same(kindGuard); }
-    sendable(type: TypeId): boolean { return this.demand.reliances.sendable(type); }
-
-    reliances(type: TypeId): IdList<InstanceKey> {
-        const keys = reliedMethods(this.demand.bindings, this.headers, this.demand.layouts, type, true);
-        let methods = new IdList<InstanceKey>();
-        for (let position: uint32 = 0; position < rowCount(keys); position += 1) {
-            methods.append(this.demand.required(rowAt(keys, position)));
-        }
-        return move(methods);
-    }
-
     duty(type: TypeId): Duty { return this.demand.layouts.duty(this.headers, type); }
+    element(type: TypeId): TypeId | null {
+        const types = this.headers.types();
+        const kind = types.kind(type);
+        const at = insideAt(kind);
+        return at !== null && grows(kind) ? types.argument(type, at) : null;
+    }
+    partial(type: TypeId): boolean { return this.headers.types().kind(type).same(kindSlice); }
     armCount(type: TypeId): uint32 {
         const types = this.headers.types();
         return types.kind(type).same(kindUnion) ? types.alternativeCount(type) : 0;

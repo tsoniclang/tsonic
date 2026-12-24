@@ -7,7 +7,7 @@
           "name": "generator-inputs-require-owner-before",
           "source": [
             "",
-            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    ",
             "    class View {",
             "        n: borrow<int32,x>;",
             "        constructor(x:int32) { this.n=x; }",
@@ -18,7 +18,7 @@
             "    function* stream(x:int32):Sequence<int32> { yield x; }export function main(): void {}"
           ],
           "refused": [
-            { "code": "SUSPEND01", "at": "x:int32", "start": 309, "end": 316, "related": [{ "at": "*", "start": 300, "end": 301 }] }
+            { "code": "SUSPEND01", "at": "x:int32", "start": 236, "end": 243, "related": [{ "at": "*", "start": 227, "end": 228 }] }
           ]
         }
       ]
@@ -30,7 +30,7 @@
           "name": "borrowed-parameter-cannot-move-from",
           "source": [
             "",
-            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    ",
             "    class View {",
             "        n: borrow<int32,x>;",
             "        constructor(x:int32) { this.n=x; }",
@@ -41,7 +41,7 @@
             "    async function read(x:int32):Task<int32> { const y=await pause(); return x+y; }export function main(): void {}"
           ],
           "refused": [
-            { "code": "SUSPEND03", "at": "x", "start": 365, "end": 366, "related": [{ "at": "x:int32", "start": 312, "end": 319 }] }
+            { "code": "SUSPEND03", "at": "x", "start": 292, "end": 293, "related": [{ "at": "x:int32", "start": 239, "end": 246 }] }
           ]
         }
       ]
@@ -53,7 +53,7 @@
           "name": "view-remains-borrowed-through-owned",
           "source": [
             "",
-            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    ",
             "    class View {",
             "        n: borrow<int32,x>;",
             "        constructor(x:int32) { this.n=x; }",
@@ -68,7 +68,7 @@
             "    }export function main(): void {}"
           ],
           "refused": [
-            { "code": "SUSPEND03", "at": "v.n", "start": 414, "end": 417, "related": [{ "at": "x:int32", "start": 312, "end": 319 }] }
+            { "code": "SUSPEND03", "at": "v.n", "start": 341, "end": 344, "related": [{ "at": "x:int32", "start": 239, "end": 246 }] }
           ]
         }
       ]
@@ -80,7 +80,7 @@
           "name": "scoped-callback-may-not-forward",
           "source": [
             "",
-            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    ",
             "    class View {",
             "        n: borrow<int32,x>;",
             "        constructor(x:int32) { this.n=x; }",
@@ -95,7 +95,7 @@
             "    }export function main(): void {}"
           ],
           "refused": [
-            { "code": "SUSPEND03", "at": "v.n", "start": 441, "end": 444, "related": [{ "at": "x:int32", "start": 335, "end": 342 }] }
+            { "code": "SUSPEND03", "at": "v.n", "start": 368, "end": 371, "related": [{ "at": "x:int32", "start": 262, "end": 269 }] }
           ]
         }
       ]
@@ -107,7 +107,7 @@
           "name": "task-frame-cannot-retain-borrowed",
           "source": [
             "",
-            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    ",
             "    class View {",
             "        n: borrow<int32,x>;",
             "        constructor(x:int32) { this.n=x; }",
@@ -122,7 +122,7 @@
             "    }export function main(): void {}"
           ],
           "refused": [
-            { "code": "SUSPEND03", "at": "cb", "start": 400, "end": 402, "related": [{ "at": "cb:(v:owned<View>)=>View", "start": 309, "end": 333 }] }
+            { "code": "SUSPEND03", "at": "cb", "start": 327, "end": 329, "related": [{ "at": "cb:(v:owned<View>)=>View", "start": 236, "end": 260 }] }
           ]
         }
       ]
@@ -134,7 +134,7 @@
           "name": "captured-borrowed-input-prevents-arrow",
           "source": [
             "",
-            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    ",
             "    class View {",
             "        n: borrow<int32,x>;",
             "        constructor(x:int32) { this.n=x; }",
@@ -149,7 +149,7 @@
             "    }export function main(): void {}"
           ],
           "refused": [
-            { "code": "SUSPEND03", "at": "cb", "start": 414, "end": 416, "related": [{ "at": "x:int32", "start": 309, "end": 316 }] }
+            { "code": "SUSPEND03", "at": "cb", "start": 341, "end": 343, "related": [{ "at": "x:int32", "start": 236, "end": 243 }] }
           ]
         }
       ]
@@ -161,7 +161,7 @@
           "name": "borrow-held-only-by-prepared",
           "source": [
             "",
-            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    ",
             "    class View {",
             "        n: borrow<int32,x>;",
             "        constructor(x:int32) { this.n=x; }",
@@ -173,7 +173,7 @@
             "    async function f(x:int32):Task<int32> { return read(new View(x), await pause()); }export function main(): void {}"
           ],
           "refused": [
-            { "code": "SUSPEND03", "at": "await pause()", "start": 416, "end": 429, "related": [{ "at": "new View(x)", "start": 403, "end": 414 }] }
+            { "code": "SUSPEND03", "at": "await pause()", "start": 343, "end": 356, "related": [{ "at": "new View(x)", "start": 330, "end": 341 }] }
           ]
         }
       ]
@@ -185,7 +185,7 @@
           "name": "guard-needed-only-by-cleanup",
           "source": [
             "",
-            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    ",
             "    class View {",
             "        n: borrow<int32,x>;",
             "        constructor(x:int32) { this.n=x; }",
@@ -196,7 +196,7 @@
             "    function* f():Sequence<int32> { const m=new Mutex<int32>(1); using g=m.lock(); yield 1; }export function main(): void {}"
           ],
           "refused": [
-            { "code": "SUSPEND03", "at": "yield 1;", "start": 371, "end": 379, "related": [{ "at": "using g=m.lock();", "start": 353, "end": 370 }] }
+            { "code": "SUSPEND03", "at": "yield 1;", "start": 298, "end": 306, "related": [{ "at": "using g=m.lock();", "start": 280, "end": 297 }] }
           ]
         }
       ]
@@ -208,7 +208,7 @@
           "name": "guard-cannot-cross-immediately-ready",
           "source": [
             "",
-            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    ",
             "    class View {",
             "        n: borrow<int32,x>;",
             "        constructor(x:int32) { this.n=x; }",
@@ -219,7 +219,7 @@
             "    async function f():Task<int32> { const m=new Mutex<int32>(1); using g=m.lock(); return await pause(); }export function main(): void {}"
           ],
           "refused": [
-            { "code": "SUSPEND03", "at": "await pause()", "start": 379, "end": 392, "related": [{ "at": "using g=m.lock();", "start": 354, "end": 371 }] }
+            { "code": "SUSPEND03", "at": "await pause()", "start": 306, "end": 319, "related": [{ "at": "using g=m.lock();", "start": 281, "end": 298 }] }
           ]
         }
       ]
@@ -231,7 +231,7 @@
           "name": "cancelling-at-yield-cannot-abandon",
           "source": [
             "",
-            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    ",
             "    class View {",
             "        n: borrow<int32,x>;",
             "        constructor(x:int32) { this.n=x; }",
@@ -242,7 +242,7 @@
             "    function* f():Sequence<int32> { const t=new Ticket(); yield 1; move(t).end(); }export function main(): void {}"
           ],
           "refused": [
-            { "code": "FINISH02", "at": "yield 1;", "start": 346, "end": 354, "related": [{ "at": "const t=new Ticket();", "start": 324, "end": 345 }] }
+            { "code": "FINISH02", "at": "yield 1;", "start": 273, "end": 281, "related": [{ "at": "const t=new Ticket();", "start": 251, "end": 272 }] }
           ]
         }
       ]
@@ -254,7 +254,7 @@
           "name": "finalizer-reached-by-close-cannot",
           "source": [
             "",
-            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    ",
             "    class View {",
             "        n: borrow<int32,x>;",
             "        constructor(x:int32) { this.n=x; }",
@@ -265,7 +265,7 @@
             "    function* f():Sequence<int32> { try { yield 1; } finally { yield 2; } }export function main(): void {}"
           ],
           "refused": [
-            { "code": "CLOSE01", "at": "yield 2;", "start": 351, "end": 359, "related": [{ "at": "try { yield 1; } finally { yield 2; }", "start": 324, "end": 361 }] }
+            { "code": "CLOSE01", "at": "yield 2;", "start": 278, "end": 286, "related": [{ "at": "try { yield 1; } finally { yield 2; }", "start": 251, "end": 288 }] }
           ]
         }
       ]
@@ -277,7 +277,7 @@
           "name": "required-query-cannot-suspend-by",
           "source": [
             "",
-            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    ",
             "    class View {",
             "        n: borrow<int32,x>;",
             "        constructor(x:int32) { this.n=x; }",
@@ -287,7 +287,7 @@
             "const x = comptime(pause());export function main(): void {}"
           ],
           "refused": [
-            { "code": "CONST03", "at": "x", "start": 293, "end": 294, "related": [{ "at": "pause()", "start": 306, "end": 313 }] }
+            { "code": "CONST03", "at": "x", "start": 220, "end": 221, "related": [{ "at": "pause()", "start": 233, "end": 240 }] }
           ]
         }
       ]
@@ -299,7 +299,7 @@
           "name": "required-query-cannot-suspend-through",
           "source": [
             "",
-            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    ",
             "    class View {",
             "        n: borrow<int32,x>;",
             "        constructor(x:int32) { this.n=x; }",
@@ -311,19 +311,19 @@
             "    const x=comptime(relay());export function main(): void {}"
           ],
           "refused": [
-            { "code": "CONST03", "at": "x", "start": 356, "end": 357, "related": [{ "at": "relay()", "start": 367, "end": 374 }, { "at": "pause()", "start": 325, "end": 332 }] }
+            { "code": "CONST03", "at": "x", "start": 283, "end": 284, "related": [{ "at": "relay()", "start": 294, "end": 301 }, { "at": "pause()", "start": 252, "end": 259 }] }
           ]
         }
       ]
     },
     {
-      "rule": "tasks transfer, mutexes guard transferable state, atomic fields share",
+      "rule": "mutexes guard transferable state, atomic fields share",
       "cases": [
         {
-          "name": "tasks-transfer-mutexes-guard-transferable",
+          "name": "mutexes-guard-transferable",
           "source": [
             "",
-            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    ",
             "    class View {",
             "        n: borrow<int32,x>;",
             "        constructor(x:int32) { this.n=x; }",
@@ -334,8 +334,8 @@
             "    function send<T extends Sendable>(t:T):void {}",
             "    function share<T extends Shareable>(t:T):void {}",
             "",
-            "        function f(task:Task<int32>, guard:Mutex<Task<int32>>, cell:Shared<Atomic<int32>>):void {",
-            "            send(task); send(guard); share(guard); send(cell); share(cell);",
+            "        function f(value:int32, guard:Mutex<int32>, cell:Shared<Atomic<int32>>):void {",
+            "            send(value); send(guard); share(guard); send(cell); share(cell);",
             "        }",
             "        async function g(x:int32):Task<int32> {",
             "            const v=new View(x);",
@@ -356,7 +356,7 @@
           "name": "task-int32-fails-share-bound",
           "source": [
             "",
-            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    ",
             "    class View {",
             "        n: borrow<int32,x>;",
             "        constructor(x:int32) { this.n=x; }",
@@ -369,7 +369,7 @@
             "function f(v:Task<int32>):void { share<Task<int32>>(v); }export function main(): void {}"
           ],
           "refused": [
-            { "code": "BOUND01", "at": "Task<int32>", "start": 431, "end": 442, "related": [{ "at": "T extends Shareable", "start": 358, "end": 377 }] }
+            { "code": "BOUND01", "at": "Task<int32>", "start": 358, "end": 369, "related": [{ "at": "T extends Shareable", "start": 285, "end": 304 }] }
           ]
         }
       ]
@@ -381,7 +381,7 @@
           "name": "shared-task-int32-fails-send",
           "source": [
             "",
-            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    ",
             "    class View {",
             "        n: borrow<int32,x>;",
             "        constructor(x:int32) { this.n=x; }",
@@ -394,7 +394,7 @@
             "function f(v:Shared<Task<int32>>):void { send<Shared<Task<int32>>>(v); }export function main(): void {}"
           ],
           "refused": [
-            { "code": "BOUND01", "at": "Shared<Task<int32>>", "start": 438, "end": 457, "related": [{ "at": "T extends Sendable", "start": 306, "end": 324 }] }
+            { "code": "BOUND01", "at": "Shared<Task<int32>>", "start": 365, "end": 384, "related": [{ "at": "T extends Sendable", "start": 233, "end": 251 }] }
           ]
         }
       ]
@@ -406,7 +406,7 @@
           "name": "shared-task-int32-fails-share",
           "source": [
             "",
-            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    ",
             "    class View {",
             "        n: borrow<int32,x>;",
             "        constructor(x:int32) { this.n=x; }",
@@ -419,7 +419,7 @@
             "function f(v:Shared<Task<int32>>):void { share<Shared<Task<int32>>>(v); }export function main(): void {}"
           ],
           "refused": [
-            { "code": "BOUND01", "at": "Shared<Task<int32>>", "start": 439, "end": 458, "related": [{ "at": "T extends Shareable", "start": 358, "end": 377 }] }
+            { "code": "BOUND01", "at": "Shared<Task<int32>>", "start": 366, "end": 385, "related": [{ "at": "T extends Shareable", "start": 285, "end": 304 }] }
           ]
         }
       ]
@@ -431,7 +431,7 @@
           "name": "mutex-view-fails-send-bound",
           "source": [
             "",
-            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    ",
             "    class View {",
             "        n: borrow<int32,x>;",
             "        constructor(x:int32) { this.n=x; }",
@@ -444,7 +444,7 @@
             "function f(v:Mutex<View>):void { send<Mutex<View>>(v); }export function main(): void {}"
           ],
           "refused": [
-            { "code": "BOUND01", "at": "Mutex<View>", "start": 430, "end": 441, "related": [{ "at": "T extends Sendable", "start": 306, "end": 324 }] }
+            { "code": "BOUND01", "at": "Mutex<View>", "start": 357, "end": 368, "related": [{ "at": "T extends Sendable", "start": 233, "end": 251 }] }
           ]
         }
       ]
@@ -456,7 +456,7 @@
           "name": "mutex-view-fails-share-bound",
           "source": [
             "",
-            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    ",
             "    class View {",
             "        n: borrow<int32,x>;",
             "        constructor(x:int32) { this.n=x; }",
@@ -469,7 +469,7 @@
             "function f(v:Mutex<View>):void { share<Mutex<View>>(v); }export function main(): void {}"
           ],
           "refused": [
-            { "code": "BOUND01", "at": "Mutex<View>", "start": 431, "end": 442, "related": [{ "at": "T extends Shareable", "start": 358, "end": 377 }] }
+            { "code": "BOUND01", "at": "Mutex<View>", "start": 358, "end": 369, "related": [{ "at": "T extends Shareable", "start": 285, "end": 304 }] }
           ]
         }
       ]
@@ -481,7 +481,7 @@
           "name": "view-fails-send-bound",
           "source": [
             "",
-            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    ",
             "    class View {",
             "        n: borrow<int32,x>;",
             "        constructor(x:int32) { this.n=x; }",
@@ -494,7 +494,7 @@
             "function f(v:View):void { send<View>(v); }export function main(): void {}"
           ],
           "refused": [
-            { "code": "BOUND01", "at": "View", "start": 423, "end": 427, "related": [{ "at": "T extends Sendable", "start": 306, "end": 324 }] }
+            { "code": "BOUND01", "at": "View", "start": 350, "end": 354, "related": [{ "at": "T extends Sendable", "start": 233, "end": 251 }] }
           ]
         }
       ]
@@ -506,7 +506,7 @@
           "name": "sendable-cannot-be-asserted-by",
           "source": [
             "",
-            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    ",
             "    class View {",
             "        n: borrow<int32,x>;",
             "        constructor(x:int32) { this.n=x; }",
@@ -515,7 +515,7 @@
             "    async function pause():Task<int32> { return 2; }",
             "class Fake implements Sendable {}export function main(): void {}"
           ],
-          "refused": [{ "code": "CAP01", "at": "Sendable", "start": 309, "end": 317 }]
+          "refused": [{ "code": "CAP01", "at": "Sendable", "start": 236, "end": 244 }]
         }
       ]
     },
@@ -526,7 +526,7 @@
           "name": "shareable-cannot-be-asserted-by",
           "source": [
             "",
-            "    import { Task, Sequence, Mutex, Shared, Atomic } from \"tsonic/resources\";",
+            "    ",
             "    class View {",
             "        n: borrow<int32,x>;",
             "        constructor(x:int32) { this.n=x; }",
@@ -535,7 +535,7 @@
             "    async function pause():Task<int32> { return 2; }",
             "class Fake implements Shareable {}export function main(): void {}"
           ],
-          "refused": [{ "code": "CAP01", "at": "Shareable", "start": 309, "end": 318 }]
+          "refused": [{ "code": "CAP01", "at": "Shareable", "start": 236, "end": 245 }]
         }
       ]
     },
@@ -545,7 +545,6 @@
         {
           "name": "temporary-waits-1",
           "source": [
-            "import { Task } from \"tsonic/resources\";",
             "class C { n: int32; constructor() { this.n = 0; } }",
             "async function w(): Task<int32> { return 1; }",
             "function two(a: C, b: int32): int32 { return b; }",
@@ -557,7 +556,6 @@
         {
           "name": "temporary-waits-2",
           "source": [
-            "import { Task } from \"tsonic/resources\";",
             "class C { n: int32; constructor() { this.n = 0; } }",
             "async function w(): Task<int32> { return 1; }",
             "function two(a: C, b: int32): int32 { return b; }",
@@ -565,13 +563,12 @@
           ],
           "library": true,
           "refused": [
-            { "code": "SUSPEND03", "at": "await w()", "start": 274, "end": 283, "related": [{ "at": "b ? new C() : new C()", "start": 251, "end": 272 }] }
+            { "code": "SUSPEND03", "at": "await w()", "start": 233, "end": 242, "related": [{ "at": "b ? new C() : new C()", "start": 210, "end": 231 }] }
           ]
         },
         {
           "name": "temporary-waits-3",
           "source": [
-            "import { Task } from \"tsonic/resources\";",
             "class C { n: int32; constructor() { this.n = 0; } }",
             "class V { c: borrow<C, c>; constructor(c: C) { this.c = c; } }",
             "async function w(): Task<int32> { return 1; }",
@@ -580,13 +577,12 @@
           ],
           "library": true,
           "refused": [
-            { "code": "SUSPEND03", "at": "await w()", "start": 327, "end": 336, "related": [{ "at": "new V(d).c", "start": 315, "end": 325 }] }
+            { "code": "SUSPEND03", "at": "await w()", "start": 286, "end": 295, "related": [{ "at": "new V(d).c", "start": 274, "end": 284 }] }
           ]
         },
         {
           "name": "temporary-waits-4",
           "source": [
-            "import { Task } from \"tsonic/resources\";",
             "class C { n: int32; constructor() { this.n = 0; } }",
             "class V { c: borrow<C, c>; constructor(c: C) { this.c = c; } }",
             "async function w(): Task<int32> { return 1; }",
@@ -595,7 +591,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "SUSPEND03", "at": "await w()", "start": 325, "end": 334, "related": [{ "at": "new V(d)", "start": 315, "end": 323 }] }
+            { "code": "SUSPEND03", "at": "await w()", "start": 284, "end": 293, "related": [{ "at": "new V(d)", "start": 274, "end": 282 }] }
           ]
         }
       ]

@@ -19,25 +19,42 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/slot | `Slot`, `SlotRole`, `SlotName` | releases |
 | core/place | `Place`, the union `Step`, `Operand`, `Taken` | whether an access is allowed |
 | core/transfer | `Move`, `Copy`, `Borrow`, `Write` | |
-| core/compute | `Arithmetic`, `Unary`, `Compare`, `Not`, `Convert`, `Bound`, `Test` | the shared descriptors and arithmetic in `types` |
-| core/build | `Begin`, `Complete`, `ArrayBuild`, `ArrayFill`, `ClosureBuild`, `InterfaceBuild`, `Widen` | layout of a target |
-| core/call | `Call`, the union `Target`, `BuiltIn` | choosing a target |
-| core/control | `Scope`, `Choose`, `Loop`, `Protect`, `Leave`, `Start`, `Await`, `Yield` | |
+| core/compute | `Arithmetic`, `Unary`, `Compare`, `Not`, `Convert`, `Bound`, `Test`, `Find` | the shared descriptors and arithmetic in `types` |
+| core/build | `Begin`, `Complete`, `ArrayBuild`, `ArrayFill`, `ClosureBuild`, `InterfaceBuild`, `Widen`, `Join` | layout of a target |
+| core/call | `Call`, the union `Target` | choosing a target |
+| core/control | `Scope`, `Choose`, `Loop`, `Protect`, `Leave`, `Start`, `Await`, `Yield`, `Advance` | |
 | core/operation | the union `Operation`, and which operation can fail by itself | |
 | core/block | `Block`: operations in order | |
 | core/body | `BodyRows`, which lowering fills, and `Body`, which owns them afterwards | facts found by verify |
 | core/builder | helpers of lowering that write common rows | |
-| core/inputs | the slots that an operation reads, in order | what the blocks inside it read |
-| core/walk | execution order | |
+| core/inputs | the slots that an operation reads, in order, and the slots that `Unpack`, `UnpackList` and `Split` fill | what the blocks inside it read |
+| core/walk | execution order, the blocks of an operation, and whether a body can wait in it | |
 | core/edge | `Edge { operation, way }` | |
+| core/ways | `Ways`: how control can leave each operation of a template for some type | finding it |
 | core/release | `Release`, `ReleaseStep`, `ReleaseList`, `ScopeExit`, `Flag` | computing them |
 | core/verified | `Facts`, and `Verified`: a body with the facts of section 6 | computing them |
 | core/signature | `CallSignature`, `Input`, `Definition` | |
-| core/function | `Instance`, `Closure`, `BodyForm` | templates |
-| core/layout | `ClassLayout`, `Field`, `Cleanup` and its parts | sizes and representation |
+| core/function | `Instance`, `Application`, `Closure`, `BodyForm` | templates |
+| core/layout | `ClassLayout`, `InterfaceLayout`, `Field`, `Cleanup` and its parts | sizes and representation |
 | core/delivery | `Delivery` | choosing a function for a slot |
 | program/boundary | `External`, `ModuleConstant`, `Entry`, `Module`, `Site` | loading an implementation |
-| program/nesting | which temporaries can be written at their use | |
+| program/nesting | which temporaries can be written at their use, for a target that reads from left to right and for one that reads late | |
+| program/slot-access | how often each slot of a body is written and read, which slots a release or a suspension needs, which are lent for change, and which operations compute what nobody uses | |
+| program/read-rule | `ReadRule`: what `program/nesting` asks about the moment at which a target reads | |
+| program/late-reads | the rule for a target that reads a place only when the operation runs that uses it | |
+| program/body-list | `BodyList`, one number for each instance and closure, and `SlotSpace`, one number for each slot of each body | |
+| program/order | all operations of a body in the order of the source | execution order and the blocks of an operation, which are in `core/walk` |
+| program/outline | `Outline`: the blocks of a body as a tree | |
+| program/operands | the constants that one operation reads | the slots, which are in `core/inputs` |
+| program/reach | `Reach`: what a list of entries needs from the program | what a target exports |
+| program/loan-nodes | `LoanNodes`: one number for everything in a program that is lent or holds a loan | |
+| program/loan-place | the loan at which a place begins, and the loan that a place holds | |
+| program/loan-table | `LoanEdge`, and the edges and uses while they are collected | |
+| program/loan-scan | reading the operations, function types, interfaces and releases of a program for the edges and uses | |
+| program/loan-flow | `LoanFlow`: where each loan of a program comes from and goes to, and what is done through it | whether a target needs an address |
+| program/loan-sources | `LoanSources`: what the loans of one body refer to, and the last use of each slot | the order of the operations |
+| program/type-contents | `TypeContents`: what a value of a closed type contains, and the groups of types that contain each other | |
+| program/type-text | the text of a type and of an instance of a program for people | how a type is written: `types/type-text` |
 | program/program | `ProgramRows`, which are filled once, and `Program`, which supplies closed layout facts to the type store and takes ownership of the rows | |
 
 ## 2. Slots and places
@@ -46,10 +63,10 @@ A **slot** is storage of one body.
 
 | `Slot` field | Meaning |
 | --- | --- |
-| role | `InputSlot(position)`, `LocalSlot`, `TemporarySlot`, `CaptureSlot(position)` or `ResultSlot`. The error of a handler is a local, or a temporary if it has no name. The `Protect` names it. |
+| role | `InputSlot(position)`, `LocalSlot`, `TemporarySlot`, `LoopSlot`, `CaptureSlot(position)` or `ResultSlot`. A `LoopSlot` is what a [loop over values](15-iteration-and-async.md#how-the-frontend-does-it) keeps from round to round: its source, the number of its elements and its index. A loan in it is certain until its scope ends. The error of a handler is a local, or a temporary if it has no name. The `Protect` names it. |
 | type | type of the value, or of the referent if the slot holds a loan |
 | content | the passing mode of part 1: owned, or a loan for reading or for changing |
-| name | `SlotName { text, origin }`: the written name and its declaration. Null for a slot that has no name in the source. |
+| name | `SlotName { text, origin }`: the written name and its declaration. The text is null for an input that a pattern takes apart: the source gives it no name, and a target uses one of its own. The name itself is null for a slot that has no name in the source. |
 | scope | the scope that owns it |
 
 A receiver is input 0. There is no other special case for it.
@@ -59,7 +76,9 @@ A **place** is a root and steps: `Place { root, steps, type }`. The root is a sl
 | `Step` | From | To |
 | --- | --- | --- |
 | `FieldStep(position)` | object | the field at this position of its class |
-| `ElementStep(index)` | fixed array | element. The index is a constant or a slot, and was checked before. |
+| `SharedStep(name, type, members)` | union, or a type parameter in a template | the field with this name in the member that is active. `members` has a row `MemberField(member, position)` for each member that can be active here. The position is null only in a template, for a member that depends on a type parameter. In a closed body the step stands only below a union, and every row has its position. A row for a member that a test has excluded changes nothing. See [part 20](20-records-and-patterns.md#a-field-that-several-members-have). |
+| `ElementStep(index)` | array or list | element. The index is a constant or a slot, and was checked before. |
+| `EntryStep(entry, key)` | map or set | the key or the value of an entry. The entry is a slot that a `Find`, `first` or `following` has filled, and was found. |
 | `ArmStep(arm)` | union whose active arm is known | its payload |
 | `TargetStep` | slot or field that holds a loan | the referent |
 | `PayloadStep` | `Shared` or guard | the value inside |
@@ -71,9 +90,9 @@ There are two kinds of input to an operation:
 - `Operand`: a place or a constant. The operation reads it at the moment when it runs.
 - `Taken`: a temporary or a constant. The operation takes it: an owner in it now belongs to the operation, a loan in it is used. A named place is never taken directly; a `Move`, `Copy` or `Borrow` into a temporary comes first. A constant can stand where a loan for reading is expected.
 
-A temporary is written once on every path and taken once at most.
+A temporary is written once on every path and taken once at most. A `LoopSlot` can be written again in the next round.
 
-A `StaticConstant(type, term)` belongs only to a template. The type is the domain of the operand, for example `uint32`. The term is the interned static argument, for example the binder `N` in `FixedArray<int32, N>`. A proof of an open body has no bits for it. It supplies no known index or truth value. Before a closed body enters verification, relocation projects the term and replaces the constant with a `ScalarConstant` of that domain. A remaining open term is an internal error.
+A `StaticConstant(type, term)` belongs only to a template. The type is the domain of the operand, for example `uint32`. The term is the interned static argument, for example the binder `N` in `int32[N]`. A proof of an open body has no bits for it. It supplies no known index or truth value. Before a closed body enters verification, relocation projects the term and replaces the constant with a `ScalarConstant` of that domain. A remaining open term is an internal error.
 
 ## 3. Operations
 
@@ -85,31 +104,37 @@ A `StaticConstant(type, term)` belongs only to a template. The type is the domai
 | `Copy` | result, place, written | an independent value, or one more owner of a `Shared`; the closed type decides. `written` tells `copy(x)` from an implicit copy, because the two have different requirements. | |
 | `Borrow` | result, place, access, view | a loan of the place. `view` is the type that the checker has for the place here. It has only some arms of the stored type if a test has excluded the others, and is the stored type otherwise and in every loan for change. Only verify reads it. A target ignores it. | |
 | `Write` | place, value: Taken | stores; verify says what happens to a previous value | |
-| `Pin` | result: Slot, place | holds the place until the `Unpin`. Nothing may change, move or end the place or something around it. A read and a change inside are allowed. It is no access, and a target does nothing for it. | |
+| `Pin` | result: Slot, place | reads the place without what is inside, and holds it until the `Unpin`. Nothing may change, move or end the place or something around it. A read and a change inside are allowed. The read ends every older loan for change of the place or of something around it ([part 3](03-ownership.md#accesses)). A target does nothing for it. | |
 | `Unpin` | pin: Slot | takes the pin. A target does nothing for it. | |
 | `Arithmetic` | result, operator, domain, policy, left, right, fails | two operands of one domain. The right operand of a shift has its own domain. | if `fails` |
 | `Unary` | result, operator, domain, policy, operand, fails | | if `fails` |
-| `Compare` | result, operator, subject, left, right | subject: a numeric domain, boolean, text or identity | |
+| `Compare` | result, operator, subject, left, right | subject: a numeric domain, boolean, text, position or identity | for positions: if their texts are different |
 | `Not` | result, operand | | |
 | `Convert` | result, from, to, rule, policy, operand, fails | | if `fails`. Typing decides it for these three from [what it knows about the operands](08-failure.md#2-which-operations-can-fail). |
-| `Bound` | index, length, fails | continues only if the index is below the length | until proved in range |
-| `Test` | result, place, arms | is one of the arms active. In an instance the arms of a union can have become one type. The place then has this type and no arm, and the answer is whether `arms` names it. The operation stays, because it reads the place. | |
+| `Bound` | index, length, source, fails | continues only if the index is below the length. The source is the expression whose elements are counted, for the message if an instance has too few. | until proved in range |
+| `Find` | result, map, key, fails | searches a map or a set. The result says which entry it is, or that there is none. | if `fails` is set and there is none |
+| `Test` | result, place, arms, shape | is one of the arms active. `shape` is null, or in a template the record of a `has` whose arms depend on a type parameter. In a closed body it is always null, and `arms` names the members that fit, perhaps none. In an instance the arms of a union can have become one type. The place then has this type and no arm, and the answer is whether `arms` names it. The operation cannot fail. If nothing reads its answer, an instance leaves it out ([part 5](05-generics.md)). | |
 | `Begin` | result: Slot, type | an object under construction. The first write of a field is a place with the result as root and one field step. A longer place is part of an object that is already complete. | |
 | `Complete` | slot | ends the construction of a temporary: all its fields are written and the whole object can be used | |
 | `ArrayBuild` | result, type, elements | | |
 | `ArrayFill` | result, type | every element has the zero value of its type | |
+| `Unpack` | value: Taken, parts: Run of Slot | takes a record or an object of a class, and gives each field to a slot, in the order of the layout. No hook runs. Every part with an owner is an owner of its slot afterwards. | |
+| `UnpackList` | value: Taken, count, width, named, others | takes an array or a list and gives the elements that are there to slots. `width` is the number of positions in the pattern. `count` is the slot for the number of elements of a list, null for an array. `named` has rows `NamedElement(position, slot)` with rising positions. For a list the slot has the type with `null`, and gets `null` if there is no such element. `others.tail` is the slot of a list with the elements from `width` on. `others.skipped` is the slot of an array or a list with the elements in gaps and, without a `tail`, those from `width` on, in their order. Each is null if there is none. | |
+| `Split` | first, second: Slot, source: Taken, at, fails | takes a loan of an array, a list or a slice and makes two of a `Slice`, with the same access: the elements before `at`, and those from `at` on. Both slots are temporaries. See [part 17](17-arrays.md#9-split). | if `at` is greater than the count, until an instance has proved that it is not |
 | `ClosureBuild` | result, body, captures | `Capture { value: Taken, source: Place, use: Origin }`: the value came from the source by `Move`, `Copy` or `Borrow`, and `use` is a use of it in the arrow | |
 | `InterfaceBuild` | result, delivery, value, access | the value itself or a loan of it, seen through the interface | |
 | `Widen` | result, from, to, value | converts the possible arms of a value to the destination union | |
+| `Join` | result, parts: Run of Taken | one text from several parts. A chain of `+` between texts is one `Join`, and so is a template. A part is a text, a number or a truth value that was computed before, and it is not made into a text first. So the order of evaluation does not change, and a target can measure all parts before it copies. | |
 | `Call` | result or null, target, inputs: Run of Taken | the receiver is the first input. The target is evaluated before the inputs. | by target |
-| `Start` | | only in a body of the form sequence, after the inputs are owned and before the first statement. Waits for the first request. If the sequence is closed before that, the `closed` edge releases the inputs. | |
+| `Start` | | only in a body that gives a sequence, after the inputs are owned and before the first statement. Waits for the first request. If the sequence is closed before that, the `closed` edge releases the inputs. | |
 | `Await` | result or null, task: Taken | | yes |
 | `Yield` | value: Taken | | |
+| `Advance` | result, sequence: Slot, end: Block, waits | asks for the next item. `waits` is true for an `AsyncSequence`: then the step is a suspension, and the operation has the sequence while it waits. The operation takes the sequence. With an item it gives the sequence back and goes on after the block. At the end, the block `end` runs without the sequence. It contains a `Leave` as its last operation. | yes. The sequence is gone. |
 | `Scope` | body: Block | owns the slots that name it. Every way out releases what is still owned. | |
 | `Choose` | test: Operand, yes, no | both write the result slot, if there is one | |
 | `Loop` | body, step | repeats until a `Leave` | |
 | `Protect` | body, handler or null, finalizer or null | Each block is one `Scope`. The handler has an error slot, which belongs to its scope and is full when the scope opens. With a finalizer, `pending` has an error while the finalizer runs. An error owes nothing, so no list releases these slots. It belongs to a scope outside that contains only the `Protect`. A pending return value is in the result slot of its `return`. | |
-| `Leave` | exit | `ReturnExit(value)`, `BreakExit(loop)`, `ContinueExit(loop)`, `ThrowExit(value)`. `value` of a return is its [result slot](08-failure.md#result-slots), which was written before, or null if the body gives nothing. | throw |
+| `Leave` | exit | `ReturnExit(value)`, `BreakExit(loop)`, `ContinueExit(loop)`, `ThrowExit(value)`. `value` of a return is its [result slot](08-failure.md#result-slots), which was written before, or null if the body gives nothing. A finalizer that never ends normally can replace a return. Then the slot can have another type than the result, or there is none ([part 20](20-records-and-patterns.md#the-order-of-inferred-results)). | throw |
 
 **Union conversion.** In `Widen`, `from` describes the storage of the incoming value and `to` describes the destination. Every arm that can be active here belongs to `to`. For example, after a test excludes `A`, storage of type `A | B | C` can supply `B | C`. A target converts only the arms that both types have. The interpreter treats an active arm outside `to` as a compiler fault.
 
@@ -117,7 +142,7 @@ An owned input gives an owned result. A read loan gives a read loan. The backing
 
 A compound assignment uses a `Borrow` for change. Evaluate each index into a slot once before borrowing. Only places with a `TargetStep` name this loan temporary. No operation takes it. While the loan lives, no other access can change the place or the path to it. A target needs no storage for this loan. It reads and writes the original place directly.
 
-**Held places.** The language resolves the destination of an assignment before the right side, and an array before its index. A target can look for the place at the end, because the verifier shows with a pin that it is still the same one. `s.red = value` is
+**Held places.** The language resolves the destination of an assignment before the right side, and an array before its index. A target can look for the place at the beginning or at the end, because the verifier shows with a pin that it is the same one: no operation between the two can change it, also no call through a loan that was made before. `s.red = value` is
 
     pin = Pin(s); value; Unpin(pin); Write(s.red, value)
 
@@ -139,7 +164,7 @@ Not in core: a load of a constant, because a constant is an operand; `while`, `f
 | `RequirementTarget` | Head of the selected bound, receiver type, requirement declaration, method arguments and projected signature. This target exists only inside a proof. |
 | `EvaluationTarget` | a compile-time request that depends on open types |
 
-Built in: create `Shared`, `Atomic`, `Mutex` and `Error`; `weaken`, `upgrade`, `load`, `store`, `lock`. Releasing a guard or an owner is not a call but part of a release.
+Built in, one constant each in `types/operations`: create `Shared`, `Atomic`, `Mutex` and `Error`; `error text`; `weaken`, `upgrade`, `load`, `store`, `lock`; for [lists](17-arrays.md#7-the-frontend) `count`, `add`, `pop`, `remove`, `clear`, `reserve` and `resize`; for lists, arrays and slices `part` and `part to change`; for lists and slices of texts `join`; for [maps and sets](18-text-and-maps.md#7-what-a-backend-does-for-maps-and-sets) the operations in the table there; for [texts and positions](18-text-and-maps.md#5-how-the-frontend-does-it) the members in the tables there, and `units`, `code at` and `width` for a loop over characters. The type of `parse` is the number that it gives. Releasing a guard or an owner is not a call but part of a release.
 
 The [template table](05-generics.md#5-from-a-template-to-an-instance) can hold a selected declaration applied to symbolic arguments. An instance substitutes those arguments and maps the id to the closed program table. An id in a published body always denotes a closed instance.
 
@@ -154,6 +179,8 @@ A function that is used as a value is a constant: `CallableValue` of an instance
     t2 = Await t1
     r  = Call combine(t0, t2)
 
+**`Indexed` in core.** A loop over a value with `Indexed<T>` has no operation of its own. It is a `Loop` with two calls: `count` before it, and `at` in the head of each round, with an error edge. If a type of the language implements it, the function behind the slot or behind the bound is an ordinary instance of a function without a receiver: its first input is the array, the list or the slice, lent for reading. So the concrete type of a delivery can be one of these three, and the implementation of a slot can be an instance whose `receiver` is null. The functions are in the last row of `modules`, where `language()` is true. That module has an empty name and an empty path. It is not in `programModules`, and a target gives it a name of its own if it needs one.
+
 ## 4. Order
 
 A `Block` is a run of operations. They run in that order. `core/walk` defines what follows an operation: the next one, the first of a contained block, the error edge, or the destination of a `Leave`. Nothing else in the compiler knows it.
@@ -164,7 +191,7 @@ A full expression that owns temporaries has a `Scope` of its own.
 
 ## 5. Releases
 
-**Edges.** Control leaves an operation by an `Edge { operation, way }`. The ways are `completed`, `failed`, `closed` while suspended, `left` for a `Leave`, `released` if a release after the operation ended with an error, and `yes` and `no` into the blocks of a `Choose`. The end of a scope is the `completed` edge of its last operation. Everything that depends on how control got somewhere names edges, not operations: a call that failed did not produce its result, and a branch can end without having stored anything.
+**Edges.** Control leaves an operation by an `Edge { operation, way }`. The ways are `completed`, `failed`, `closed` while suspended, `left` for a `Leave`, `released` if a release after the operation ended with an error, `yes` and `no` into the blocks of a `Choose`, and `ended` into the block of an `Advance`. The end of a scope is the `completed` edge of its last operation. Everything that depends on how control got somewhere names edges, not operations: a call that failed did not produce its result, and a branch can end without having stored anything.
 
 `Release { place, type, when, plain }`
 
@@ -191,7 +218,7 @@ In a function that acquires `n` owners and can leave after each one, the list of
 
 An edge that goes out of several scopes has one exit for each, inside out. A finalizer between two of them runs between their releases. `closed` does not enter a handler. So the `closed` edge of an operation can leave scopes that its `failed` edge does not leave. A target with `finally` and a target with jumps read the same table.
 
-**Releases that fail.** A cleanup method cannot let an error out. Closing a task or a sequence can still end with an error, from a written finalizer or from a task that the platform supplies. The error goes the way of any other failure: the rest of the same list is released, then the scopes around it, and a handler of the source catches it.
+**Releases that fail.** An operation of the source in a cleanup method cannot let an error out (DROP03). Closing a task or a sequence can still end with an error, from a written finalizer or from a task that the platform supplies, and so can a cleanup method that closes one. The error goes the way of any other failure: the rest of the same list is released, then the scopes around it, and a handler of the source catches it.
 
     try { const task = start(); } catch (error) { … }   // catches an error of closing `task`
 
@@ -205,7 +232,7 @@ The `released` edge describes this. An operation has one if control continues no
 
 If the last operation of a scope is a `Write` whose own releases can fail as well, the exit of that scope is for the first of the two points. For the scopes around it the lists are equal. A failure that is already on its way needs no edge: the lists of its `failed` edge stay valid, and the new error takes the place of the old one.
 
-A release can fail if the cleanup of its type reaches a task, a sequence, a function, an interface value or an open type. A target skips the edge if the closed type has nothing to close. `fails(operation)` says it separately, because the rule for cleanup methods looks at written failures only.
+A release can fail if the cleanup of its type reaches a task, a sequence, a function, an interface value or an open type, or a hook that can. For a hook, `fails` of its body says it (section 6). A target skips the edge if the closed type has nothing to close. `fails(operation)` says it separately, because the rule for cleanup methods looks at written failures only.
 
 **Closing.** A body that is closed while it waits cannot go on. The `closed` edge goes out of all scopes and enters no handler around the suspension. This stays so if something on the way fails:
 
@@ -250,8 +277,11 @@ A target can use an unusual value of the place itself as the flag, if it has one
 | `replaced(write)` | first store, or the list of releases for the previous value |
 | `flags()` | all flags with the edges that set and clear them |
 | `fails(operation)` | can this operation leave through the error edge, with the effects of the called function included: not at all, only from a release, or from a written operation too. An operation that cannot fail can still be followed by a cleanup: on normal ends, on every `Leave` and on close. |
+| `fails` of the body | can a call of this body end with an error, of an operation or of a release. It is the answer that gives each call of the body its error edge. The errors of a task or a sequence stay inside. |
 | `completes(operation)` | can control reach what follows it |
 | `live(operation)` | places that live across a suspension, and whether each is an owner |
+
+`fails(operation)` is about one operation, and a target reads it where it writes that operation. `fails` of a body is read where no operation calls it: at a release, for the cleanup method of the type. Neither follows from the other: a handler can catch the error of an operation, so that the body does not fail, and a body whose operations all succeed fails if the release at its end does.
 
 A body is not written twice. Lowering fills `BodyRows`; `Body` takes them over, and whoever has a `Body` can only read it. The same holds for `Facts` and `Verified`, and for `ProgramRows` and `Program`.
 
@@ -263,20 +293,35 @@ Read only. All lists have a stable order that depends only on the sources. The n
 | --- | --- |
 | `modules()` | key, path for display |
 | `types()` | The type store of part 1. Types of closed bodies contain no variables. |
-| `class(type)` | `ClassLayout { fields, reference, name }`; a field has name, type and content, and `frozen` says whether it is declared `readonly`. A target needs that to know what code outside the program may change |
+| `class(type)` | `ClassLayout { fields, form, name, external }`, also for a class that only a signature or a type argument mentions. `form` says whether it is a `@reference` class, which category a class of a library has, and whether two values can be compared as objects. `external` is the id that a target gave to a class of a library, or null; a field has name, type and content, and `frozen` says whether it is declared `readonly`. A target needs that to know what code outside the program may change |
+| `interfaceLayout(type)` | `InterfaceLayout { type, name, external }` of a closed interface, also of one that only a signature mentions |
 | `cleanup(type)` | `Cleanup { hook or null, parts }` in release order, or null if a release is plain. A part is a step and its type; an array has one part for all elements, last first. A type that contains a function or an interface value has a row, even if no closure and no class behind the interface owns anything. A target may leave such a release out. |
+| `copies(type)` | whether `copy(x)` is allowed for a value of a closed type. An implicit copy needs more, so a type with an implicit copy answers yes too. It is the rule of the check, recorded when the type gets its layout. A target never works it out from the fields: a class without `Copyable` has no copy, whatever stands in it. How a copy is made stays with the target. The table below has the answers |
 | `constants()`, `constant(id)` | module, name, type and value of a module constant |
 | `value(id)` | scalar with domain and bits, text, absence, aggregate with components, filled array, or `CallableValue` |
-| `instances()`, `instance(id)` | `Instance { module, name, form, signature, body }`. The form is ordinary, task or sequence. |
-| `closure(id)` | signature, form and body of an arrow |
+| `instances()`, `instance(id)` | `Instance { module, name, application, form, signature, body }`. `application` has the closed type of the class that a method or a constructor belongs to, and the closed type arguments of the function itself. The form has two answers that do not depend on each other: `waits`, whether the body can wait for a task, and `yields`, whether it gives a sequence. An async generator has both. |
+| `closure(id)` | signature, form and body of an arrow. The form is that of an instance. |
 | `delivery(id)` | class type, interface type, and one instance for each slot of the interface |
-| `externals()`, `external(id)` | module, name, revision, signature, and the effects of the contract |
+| `externals()`, `external(id)` | module, name, `application`, signature and rules. There is one row for each application of an operation: `application` is that of an instance, so it has the closed type arguments and the closed class of a member, and the signature and the rules are closed as well. Several rows can have the same id in their rules, which is the one by which a target links the function. Whether it writes one body for them or several is its own choice. The receiver is the first input, and a constructor has its class as result. A call through a function value that is known names the row, too. A call through an interface always leads to a function of the program, because a class of a library fulfils no interface. The rules have the id, the effects of the operation, and those of each input. |
 | `entries()` | exported name, module and instance, for each root |
 | `main()` | instance of the program, or null for a library |
 | `site(origin)` | package, module path, start and end in the source |
+| `position(module, offset)` | `Position { line, column }` of an offset in a module, both from 0. A column counts units of UTF-16. Whoever shows them to people adds one to each. |
 | `name(id)` | the written name of a slot, and where it is declared |
 
-`Signature { inputs, result, resultContent, origins }`, and `Input { type, content }` with the same `Content` as a slot. `origins` is the result binding of the declaration, for clients that show or check the contract.
+**Which types have a copy.**
+
+| Type | `copies(type)` |
+| --- | --- |
+| number, `boolean`, `string`, absence, `RegExp` | yes |
+| class | yes if it is `Copyable` or `ImplicitlyCopyable`. The check of the declaration has looked at the fields: a loan for reading can be in such a class, a loan for change cannot |
+| record, union | yes if each field or member has a copy. A program can still copy the active member of a union without one, after a test has excluded the others. The place then has the type that is left |
+| `Shared`, `Weak` | yes: a further owner or a further observer |
+| array, slice, view, list, map, set, function, interface value, `Mutex`, `Atomic`, `Guard`, task, sequence, `Error` | no |
+
+A type without a layout, such as a number, answers by its kind. The others are recorded with the layouts, which cover every type that a slot, a place, a signature or another layout of the program names. A class, a union or a record that is not among them throws.
+
+`CallSignature { inputs, receiver, result, content, origins }`, and `Input { type, content }` with the same `Content` as a slot. `origins` is the result binding of the declaration, for clients that show or check the contract. `receiver` says that input 0 is the receiver. An origin names the receiver by null, and counts the inputs after it.
 
 Instances, classes, fields, module constants and externals have an `origin`: their declaration. `site(origin)` works for them as for operations.
 
@@ -301,9 +346,95 @@ A closed instance appears once for each distinct declaration, owner type and arg
 3. No operation between the two can change a place that the using operation reads as an earlier operand. An operation reads its operands when it runs, but `x + f(x)` in a target reads `x` first.
 4. The temporary occurs in no release that is not plain, and does not live across a suspension.
 
+**What nobody uses.** `spares(operation)` of the same answer says that a backend writes nothing for an operation: a `Test`, a `Not` or a loan for reading whose result no operation, release or suspension uses, apart from operations that are left out themselves. They cannot fail and have no effect. Such a `Test` is in an instance as a read for the [verification](05-generics.md#5-from-a-template-to-an-instance). It keeps its number, and so does every operation that the facts name. The `Bound` beside it, a call that makes the operand and a release are operations of their own and stay. For the rules above it does not count.
+
 A `Choose` whose two blocks consist of nested operations and a last write to the same temporary counts as one operation that writes it: `test ? a : b`. The same holds for a `Scope`, if no way out of it has a release that is not plain. If other operations come before the nested ones in such a `Scope`, they stay before the use. So the test of `if (i === 3)`, which has a scope of its own, can be written in the `if`.
 
 The rules assume a target that evaluates inputs from left to right. A backend can still give a nested temporary a name, for example to check its range. Then it names those that are nested before it in the same operation as well, because their order would change otherwise.
+
+`lateNesting(contents, verified)` answers the same for a target that passes places and reads them only when the operation runs. The answer is also right if the target reads some of them earlier. For each nested expression it follows which slots the expression still refers to, since when, and what it needs of each: only which place it is, the way to that place, or the value. The expression is not nested if this can have changed before its use:
+1. A write to the slot or into it, or a move out of it, changes all three.
+2. If the way leads through a loan in a field, or through a loan in a variable that is not an input of the function, any write and any outside code between the two can change the way and the value. If somebody has a loan of the slot for change, outside code can change them as well.
+3. The using operation itself can change a value before it reads it, if it runs outside code, or releases the previous value of a place before it stores. The place of an operand, with its indexes, is known before that code runs.
+
+A field of a `@reference` object, the value in a `Shared` and the inside of a guard need no rule of their own. What an owned object contains changes only by an operation on the slot that owns it, or through a loan for change of that slot:
+- A `@reference` object has one owner. It is copied neither silently nor with `copy` (CAP02, CAP04), a function cannot keep an input and also return it (LOCAL01), and a constructor cannot give `this` away (FIELD03).
+- The value in a `Shared` cannot be written (FIELD06) or lent for change (ACCESS01). `Atomic` and `Mutex` change by operations, which are calls.
+- A guard is alone in having its value, is not the root of a longer place while it is a temporary (LOCK01), and is not returned (BIND02).
+- An external handle has no fields and lends nothing of its inside.
+- A loan that a call returns comes from an input with a loan, which the expression keeps, or from a constant.
+
+So the time of the last operation on the slot, and whether the slot is lent for change, say enough. A temporary that is used once is not lent for change to anybody else.
+
+A conversion that changes nothing is a read of the place. The result of a call keeps what the inputs with loans refer to. An expression that refers to more than eight slots is not nested.
+
+**Numbers and order.** `BodyList` gives instances and closures one number, and `SlotSpace` gives each slot of each body one. The result slots of a body share the number of its result. `Outline` numbers the blocks of a body: the root is 0, and a block has a larger number than the one around it. `written(rows, root)` lists the operations in the order of the source.
+
+**Reach.** `Reach(program, entries)` marks the instances, bodies, closures, constants and external operations that a list of entries needs, and which of them another module than their own uses. It follows calls, function values, the implementations behind an interface, module constants and releases.
+
+**Contents of a type.** `TypeContents(program)` answers for each closed type whether a value has loans for reading, loans for change, functions and interface values. A loan counts also if it is inside of what another loan, a `Weak` or a `Guard` refers to, because a target may have to write its origin into the type. Functions and interface values count if the value owns them. `group(type)` is the group of types that contain each other by ownership, or null. A `Weak` and a loan do not own. A field leads back to its class if the type of the field has the same group.
+
+**Loans of a program.** `LoanFlow(program, bodies)` is a graph for the whole program. It answers where a loan can come from and what can be done through it, so that a backend can choose how it passes the loan. All bodies that one call can reach have one answer, because the caller cannot know which of them runs.
+
+A node is one of these. An owned slot or field stands for the place itself, and one that holds a loan for that loan.
+
+| Node | |
+| --- | --- |
+| `slot(body, slot)` | by the numbers of `SlotSpace`, so the result slots of a body share one |
+| `field(id)` | one for a field in all objects of its closed class |
+| `constant(id)` | a module constant |
+| `functionInput(type, n)`, `functionResult(type)` | of each function type. They are joined in both directions with those of each function that becomes a value of the type. |
+| `member(seen, m, n)` | the inputs and the result of a function of an interface, joined with those of each implementation |
+| `view(seen)` | what a value of the interface shows |
+| `guard(type)` | the loan of the mutex in a guard |
+| `released(type)` | a value of the type while it is released |
+| `outside` | everything that external code gets or gives |
+
+An edge goes from a loan to what comes from it. If the edge is a `Borrow` or a release in a body, it names the body and the place. `steps` is the number of the last steps of the place that belong to the edge: those after the last `TargetStep`, or all of them. `crosses` is true if one of these steps goes into another object: a field of a `@reference` object, an element of a list, a value of a map, or the value in a `Shared` or in a guard. A field, an element of an array, an element of a slice and an arm stay in the same object. An operation that lends a slice is an edge without a place from the loan of the list, array or slice, and it crosses if that is a list. A target that stores an array apart from its owner adds its own edges to those that cross.
+
+`towardsOrigins(marks, stops)` and `towardsUses(marks, stops)` spread marks along the edges and do not follow an edge with a mark in `stops`. `crossings()` is the usual start for `stops`.
+
+| Question about a node | True if somewhere |
+| --- | --- |
+| `replaced` | a write, or a move out, concerns everything that the loan refers to. An arm counts as everything. |
+| `changed` | it concerns a part, or an operation of a list changes the list |
+| `compared` | it is compared with another object for identity |
+
+Each of the three is about this node only. A backend marks the nodes for which one holds and goes towards the origins. The functions that a library exports get loans from callers that the graph does not know. They are in `rows.entries`, and a backend marks their inputs itself.
+
+`LoanFlow` is built and tested here, and the native targets use it. `tsonic-js` still has a calculation of its own, in `layout/loan*`.
+
+**Loans of a body.** `LoanSources(program, contents, code)` answers for one body:
+- `of(slot)` lists the slots to which a loan in the slot can refer. An input or a capture that holds a loan stands for what the caller has lent.
+- `lastUses(code, outline)` gives for each slot one more than the position, in the block of its scope, of the last operation that uses the slot or a loan of it. Zero says that there is none. A number above the size of the block says that the slot is needed until its scope ends. A release of a slot that holds a loan counts as a use at the end of the scope of that slot, except if it is plain.
+
+Both answers ignore the order of the operations. A variable that gets two loans after each other refers to both. So they can name too much and never too little. For a call they use the origins of the signature. If the callee is a function of an interface, every input counts. A call that gets a loan for change of a type that holds loans can put the loans of its other inputs there. If two slots have the same loan for change, or values that contain it, what is put in through one of them counts for both. A function cannot put its inputs or captures anywhere (ORIGIN02), so a function value does not count here. So a slot that can hold loans and was itself lent for change also names itself.
+
+**Two loans of one call are separate.** No answer is needed: verify has proved for every body in the program that nothing overlaps a loan for change while a call uses it, neither another input of the call nor anything the inputs refer to. A backend relies on it for two inputs of one call. It does not rely on it for two operations of which it changes the order.
+
+**Text for people.** `textOfInstance` gives `combine<int32, Point>` or `Box<string>.get`, and `textOfType` the text of a type. An argument that is a type constructor has the name with which it is declared: `probe<Box, boolean, 3>`, or `Fixed` for an alias that fixes some of the arguments. `ProgramRows` keeps the name of every class, interface and alias that a closed type names, also if nothing has a value of it. A text has at most 64 types and then `…`. It identifies nothing: two classes of different modules can have the same text.
+
+### Answers that the next backends need
+
+The designs of the targets .NET and Mojo ask the questions below, and none of the answers to them is built. An answer that would be the same in every backend is given once, here. What depends on a platform, such as a size or a form, stays in the backend.
+
+Each one is built before the first part of a backend that needs it. A backend does not wait with what depends on none of them, such as its tree, its printer and its runtime. It never makes an answer of its own meanwhile.
+
+| Question | Answer |
+| --- | --- |
+| What is filled at each way out, also at a close? | all slots with their flags, the pending exit and the releases that are left, for every type. A backend leaves out what costs nothing on its platform. |
+| What lives across a suspension? | `live`, and in addition the flags that are read later, the sequence of a loop or of `yield*`, and for a loan of a temporary the place from which it is made again. The slots in that place, such as an index, live across the suspension as well. |
+| Who made this task or sequence? | the one call that fills the slot, or unknown |
+| Which functions can start a task? | yes or no for each instance and for the body of each arrow, with everything that it calls and every release in it, transitively. A call or a release through a function type or an interface always counts as yes, so that both sides of it agree. This includes an ordinary body that only releases an interface value that it owns. |
+| Which functions that wait contain themselves? | the groups |
+| Can the environment of an arrow exist after the function that made it has ended? | yes or no for each `ClosureBuild` and each `InterfaceBuild` that owns its object. Yes is always correct. |
+| Which releases can come back to the same type? | the groups of types, also through a function value, an interface value and a `Shared` |
+| Which requirement does a slot of a delivery fulfil? | the id that the target gave to the requirement, for an interface of a library. One that is `provided` and has no function of the class is listed as missing. |
+| Can an owner of this `Shared` reach another thread? | yes or no for the whole program. Everything that goes to external code counts, and a `Weak` counts as an owner. |
+
+What `tsonic-js` has and what contains nothing of JavaScript moves here before another backend needs it, one part at a time: the choice of releases, the comparison of links, and the runner of the shared cases.
+
+**Start and end of a program.** The same for every target: an error that nobody caught writes `Error: <text>` and its place to the error output, and the exit code is 1.
 
 ## 8. What each stage uses
 

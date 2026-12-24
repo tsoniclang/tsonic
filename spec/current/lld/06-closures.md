@@ -46,10 +46,11 @@ A function and all arrows inside it are a **group**. `program` finds the arrows 
 1. A parameter takes its written type and access. Otherwise it takes those of the context. The result does the same. The context is a function type with the same number of parameters.
 2. If a part is not written and the context is a union, each arm is tried. An arm fits if the signature formed with it is the arm itself. Exactly one arm has to fit.
 3. An arrow with all parts written needs no context. It keeps its own type, and the normal conversion to the destination follows.
-4. ARROW01 is at the first parameter without a type, at the arrow if the result is missing, and at the arrow if a union does not decide.
-5. If the call is overloaded or generic, the parameter may not be known yet. Then an arrow with a missing part waits for the other arguments ([part 5](05-generics.md#arrows-that-wait)). `typing/captures` has two ways into the body: `check` for the argument itself, and `tried` for a trial, which uses no place of the outer body.
+4. If only the result is missing and the context is no function type that fits, the body gives it, by the rules of [part 20](20-records-and-patterns.md#8-inferred-results). RESULT01 if it is a loan or holds one.
+5. ARROW01 is at the first parameter without a type, and at the arrow if a union does not decide.
+6. If the call is overloaded or generic, the parameter may not be known yet. Then an arrow with a missing part waits for the other arguments ([part 5](05-generics.md#arrows-that-wait)). `typing/captures` has three ways into the body: `check` for the argument itself, `tried` for a trial with a known signature, and `given` for the type that the body has. The last two use no place of the outer body.
 
-`typing/arrows` has two functions. `written(context, node, position)` gives the written type and access of a parameter or of the result with its node, or null. `signature(context, node, expected)` gives the function type or the node at which it is missing. The caller that decides reports ARROW01. The only finding of its own is ORIGIN01, if the written result does not name the origins that it needs. An attempt discards it like its other findings. Selection in part 5 uses both and owns the equations.
+`typing/arrows` has two functions. `written(context, node, position)` gives the written type and access of a parameter or of the result with its node, or null. `signature(context, node, expected)` gives the function type, the node at which it is missing, or that only the result is missing. The caller that decides reports ARROW01. The only finding of its own is ORIGIN01, if the written result does not name the origins that it needs. An attempt discards it like its other findings. Selection in part 5 uses both and owns the equations.
 
 ## 4. The body of an arrow
 
@@ -169,7 +170,7 @@ The conversion of an arrow is its `ClosureBuild`. The conversion of a declared f
 
 For each capture the operation before is a `Borrow` or a `Move`. `Builder` gets `capture(type, content, name)`. The slot of a borrowed capture holds the loan.
 
-The slot of a capture and its `Capture` say what the closure does with the place: a `Borrow` that reads, a `Borrow` that changes, or a `Move`. Whether the environment can outlive the frame that made it is no fact in core. No target asks yet, because JavaScript has no choice. The design of the first target that can keep an environment in a frame defines the question.
+The slot of a capture and its `Capture` say what the closure does with the place: a `Borrow` that reads, a `Borrow` that changes, or a `Move`. Whether the environment can outlive the frame that made it is no fact in core. JavaScript has no choice and does not ask. For other targets `Program` answers it for each `ClosureBuild` ([Core and Program](00-core-and-program.md), section 7).
 
 A closure releases its owned captures, the last one first (03, section 3). A type that contains a function has a release with an empty `Cleanup`, because only the value knows what it owns. `evaluate` has all operations already.
 
@@ -194,7 +195,7 @@ Differences from 0.2.0: a function keeps inputs of every mode (section 8). Takin
 
 ## 11. Tests
 
-- `test/cases/corpus/closures/captures.json`: one case for each row and example of sections 4 to 7, and each access in a plain, a moving and a nested arrow.
+- `test/cases/corpus/closures/captures.json` and `capture-lifetimes.json`: one case for each row and example of sections 4 to 7, and each access in a plain, a moving and a nested arrow.
 - `test/cases/corpus/closures/retention.json`: each kind of persistent place, directly, through two functions, through recursion and through a function value.
 - `test/verify`: hand-written core bodies for holes in a capture on each kind of exit, for entries with `cleans`, and for the graph with bodies in both orders.
 - `test/program`: closures of a function with two instances, and an arrow inside an arrow.

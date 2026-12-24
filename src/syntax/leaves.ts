@@ -49,6 +49,8 @@ export type { StaticAtom };
 
 export const staticIntegerArgument = new StaticAtom("IntegerArgument");
 export const staticMagnitude = new StaticAtom("Magnitude");
+// The missing number of `T[]`.
+export const openExtent = new StaticAtom("OpenExtent");
 export const staticTrueArgument = new StaticAtom("TrueArgument");
 export const staticFalseArgument = new StaticAtom("FalseArgument");
 
@@ -56,7 +58,6 @@ class Modifier implements ImplicitlyCopyable {
     readonly label: NodeKind;
 
     constructor(label: NodeKind) { this.label = label; }
-    same(other: Modifier): boolean { return this.label === other.label; }
 }
 
 export type { Modifier };
@@ -93,3 +94,13 @@ export type { LoopExit };
 
 export const exitBreak = new LoopExit("Break");
 export const exitContinue = new LoopExit("Continue");
+
+export class CaseLabel implements ImplicitlyCopyable {
+    readonly label: NodeKind;
+
+    constructor(label: NodeKind) { this.label = label; }
+    same(other: CaseLabel): boolean { return this.label === other.label; }
+}
+
+export const caseAbsent = new CaseLabel("AbsentCase");
+export const caseOther = new CaseLabel("DefaultCase");

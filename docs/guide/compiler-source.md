@@ -110,7 +110,7 @@ The input sets limits for the size of the source, the work of the analysis and t
 
 ## Work that belongs to the host
 
-Text, bytes, exact arithmetic and growing lists come from modules whose names begin with `platform/`. Most of them have no file in `src`: they consist of declarations, and each function is an external operation with a contract. The contract says whether it can fail, what it changes and what it keeps, and the checks of the callers rely on it. [`bootstrap/declarations.mjs`](../../bootstrap/declarations.mjs) has the declarations and contracts, and [`bootstrap/node.mjs`](../../bootstrap/node.mjs) the implementations for Node.
+Text, bytes, exact arithmetic and growing lists come from modules whose names begin with `platform/`. Most of them have no file in `src`: they consist of declarations, and each function is an external operation about which facts are stated: whether it can fail, what it changes and what it keeps. The checks of the callers rely on them. [`bootstrap/declarations.mjs`](../../bootstrap/declarations.mjs) has the declarations and facts, and [`bootstrap/node.mjs`](../../bootstrap/node.mjs) the implementations for Node.
 
 ## The interface
 

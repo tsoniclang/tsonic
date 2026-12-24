@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { test } from "node:test";
 import ts from "typescript";
-import { allowed, host, portable } from "./inventory.ts";
+import { allowed, host, portable, standalone } from "./inventory.ts";
 
 const inputs = new Set([...portable, ...host]);
 
@@ -91,9 +91,9 @@ test("the driver supplies every portable body and host declaration in root order
         .filter(entry => !entry.isDirectory())
         .map(entry => relative("src", join(entry.parentPath, entry.name)).replaceAll(sep, "/"));
     assert.equal(inputs.size, portable.length + host.length);
-    assert.deepEqual(files.sort(), [...portable].sort());
+    assert.deepEqual(files.sort(), [...portable, ...standalone].sort());
+    for (const file of standalone) assert.equal(dependencies(file, readFileSync(join("src", file), "utf8")).size, 0, file);
     const project = await frontend();
-    assert.equal(project.spec.prelude, false);
     assert.deepEqual(project.spec.roots, [...portable, ...host]);
     assert.deepEqual(project.files.map(unit => unit.path), [...portable, ...host]);
     for (const {path,bytes,external} of project.files) {
@@ -174,7 +174,7 @@ test("only the checked source contract is exported", async () => {
 test("the grammar and operator labels are the names of their constants", () => {
     for (const [file, prefix, value, count] of [
         ["operators", "op", "NumericOperator", 17],
-        ["terminals", "token", "Terminal", 56],
+        ["terminals", "token", "Terminal", 59],
     ] as const) {
         const source = readFileSync("src/syntax/" + file + ".ts", "utf8");
         const labels = new Set<string>();

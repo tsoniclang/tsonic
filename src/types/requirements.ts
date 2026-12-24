@@ -1,8 +1,8 @@
 import { type TypeId, type TypeRow, type TypeList } from "./type-rows.js";
 import { IdList } from "../base/id-list.js";
 import { chargeSubstitution } from "../diagnostics/dimensions.js";
-import { issueSIG01, issueSIG02, issueSIG05 } from "../diagnostics/codes.js";
-import { kindVariable, kindVoid } from "./domains.js";
+import { issueSIG01, issueSIG02, issueSIG05, issueSIG11 } from "../diagnostics/codes.js";
+import { kindSlice, kindVariable, kindVoid } from "./domains.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
@@ -15,17 +15,30 @@ import type { DiagnosticCode } from "../diagnostics/detail.js";
 
 class ValuePosition implements ImplicitlyCopyable {
     private readonly diagnostic: DiagnosticCode;
+    // A loan stands there, so the type needs no size.
+    readonly lent: boolean;
 
-    constructor(diagnostic: DiagnosticCode) { this.diagnostic = diagnostic; }
+    constructor(diagnostic: DiagnosticCode, lent: boolean) {
+        this.diagnostic = diagnostic;
+        this.lent = lent;
+    }
 
     missing(site: Span): Finding { return Finding.plain(this.diagnostic, site, null); }
 }
 
 export type { ValuePosition };
 
-export const inputPosition = new ValuePosition(issueSIG01);
-export const armPosition = new ValuePosition(issueSIG02);
-export const storagePosition = new ValuePosition(issueSIG05);
+export const inputPosition = new ValuePosition(issueSIG01, false);
+export const lentPosition = new ValuePosition(issueSIG01, true);
+export const armPosition = new ValuePosition(issueSIG02, false);
+export const storagePosition = new ValuePosition(issueSIG05, false);
+
+// False if the type has no size that is known here. Then there is a report.
+export function sized(types: Types, type: TypeId, reports: mut<Reports>, site: Span): boolean {
+    if (!types.kind(type).same(kindSlice)) return true;
+    reports.report(Finding.plain(issueSIG11, site, null));
+    return false;
+}
 
 export class SubstitutionMark implements ImplicitlyCopyable {
     readonly serial: uint32;
@@ -88,6 +101,7 @@ export class ValueRequirements {
             reports.report(reason.missing(site));
             return false;
         }
+        if (!reason.lent && !sized(types, type, reports, site)) return false;
         if (kind.same(kindVariable)) {
             const variable = types.variable(type);
             if (this.require(variable.declaration, variable.position, reason)

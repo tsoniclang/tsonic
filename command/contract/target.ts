@@ -1,0 +1,163 @@
+// An invented target for the cases. It knows no platform: it takes the bytes of the frontend from the backend that runs it.
+import type { InputBytes } from "@platform/input";
+import { rowAt, rowCount } from "@platform/list";
+import type { ModuleRow } from "@public/program";
+import type { Program } from "@program/program";
+import { programModules } from "@index";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { Output } from "../output/output";
+import { Answer, OmittedInput, OmittedType } from "../project/answer";
+import { Plan } from "../project/plan";
+import { Question } from "../project/question";
+import { Fields } from "../settings/fields";
+import { Installed, NewFile, Target } from "../target";
+
+const library = "lib@1";
+
+export class Invented<Backend extends Target> implements Target {
+    private readonly backend: Backend;
+    private flag: boolean;
+    // Whether the output links to the native files of each package that has the module `native.ts`.
+    private links: boolean;
+    // The path of one more file, right or wrong.
+    private more: string | null;
+    // The path of a file that the target says it has read.
+    private reads: string | null;
+    // How often the target was asked for descriptions.
+    private asked: uint32;
+
+    constructor(backend: owned<Backend>) {
+        this.backend = move(backend);
+        this.flag = false;
+        this.links = false;
+        this.more = null;
+        this.reads = null;
+        this.asked = 0;
+    }
+
+    name(): string { return "x"; }
+    program(): string { return "tsonic-x 1.0.0"; }
+    ending(): string { return ".native"; }
+    input(content: owned<uint8[]>): InputBytes { return this.backend.input(move(content)); }
+
+    configure(this: mut<Invented<Backend>>, own: mut<Fields>, plan: mut<Plan>): void {
+        const flag = own.truth("flag");
+        this.flag = flag !== null && flag.value;
+        const links = own.truth("links");
+        this.links = links !== null && links.value;
+        const more = own.text("more");
+        if (more !== null) this.more = more.text;
+        const reads = own.text("reads");
+        if (reads !== null) this.reads = reads.text;
+        const entry = own.text("entry");
+        if (entry !== null) plan.entry(entry, "go");
+    }
+
+    // Each line of the file `installed` has the instance and the folder of a package.
+    installed(folder: string, application: boolean): Installed[] {
+        let rows: Installed[] = [];
+        const path = join(folder, "installed");
+        if (!existsSync(path)) return move(rows);
+        for (const line of readFileSync(path, "utf8").split("\n")) {
+            const words = line.split(" ");
+            if (words.count === 2) rows.add(new Installed(words[0], join(folder, words[1])));
+        }
+        return move(rows);
+    }
+
+    // The library `lib:math` has `twice`, `choose`, which is left out for a text, and `never`, which cannot be used.
+    describe(this: mut<Invented<Backend>>, question: Question, answer: mut<Answer>): void {
+        this.asked += 1;
+        let known = false;
+        let row: uint32 = 0;
+        for (const use of question.uses) {
+            if (use.specifier === "lib:math") {
+                if (!known) math(answer);
+                known = true;
+                answer.found(row, library, "math");
+            } else answer.missing(row, `The platform x has no ${use.specifier}.`);
+            row += 1;
+        }
+    }
+
+    emit(this: mut<Invented<Backend>>, program: Program, plan: Plan, output: mut<Output>): void {
+        const rows = programModules(program);
+        let lines: string[] = [];
+        for (let position: uint32 = 0; position < rowCount(rows); position += 1) {
+            const row: borrow<ModuleRow> = rowAt(rows, position);
+            lines.add(`${row.instance} ${row.module} ${row.path}`);
+            if (row.module === "refused.ts") output.refuseAt(row.instance, row.module, 7, "X01", "The platform x cannot build this.");
+            if (row.module === "native.ts") {
+                const native = plan.native(row.instance, row.module) ?? "";
+                if (this.links) output.link(`native/${row.instance}`, row.instance);
+                if (!existsSync(native)) output.refuseAt(row.instance, row.module, 0, "X02", "The native file is missing.");
+            }
+        }
+        for (const entry of plan.entries) lines.add(`entry ${entry.module} ${entry.name}`);
+        lines.add(`flag ${this.flag}`);
+        lines.add(`asked ${this.asked}`);
+        output.text("modules.txt", `${lines.join("\n")}\n`);
+        let bytes: uint8[] = [];
+        bytes.add(65);
+        bytes.add(10);
+        output.bytes("deep/bytes.bin", move(bytes));
+        output.copy("copied.txt", join(plan.folder, "tsonic.json"));
+        const more = this.more;
+        if (more !== null) output.text(more, "more\n");
+        const reads = this.reads;
+        if (reads !== null) output.uses(join(plan.folder, reads));
+        output.next("Start it with x.");
+    }
+
+    created(folder: string, library: boolean): NewFile[] {
+        let files: NewFile[] = [];
+        files.add(new NewFile("x.project", library ? "library\n" : "application\n"));
+        return move(files);
+    }
+}
+
+function operation(answer: mut<Answer>, id: string): void {
+    answer.requires(id, "whole", 0, "nothing", null);
+    answer.thread(id, "any", 0);
+}
+
+function inputOf(text: string | null, kind: string): OmittedInput {
+    let kinds: string[] = [];
+    kinds.add(kind);
+    let types: OmittedType[] = [];
+    types.add(new OmittedType(text, [], move(kinds)));
+    return new OmittedInput(move(types));
+}
+
+function eitherOf(texts: string[], kinds: string[]): OmittedInput {
+    let types: OmittedType[] = [];
+    let position: uint32 = 0;
+    for (const text of texts) {
+        types.add(new OmittedType(text, [], [kinds[position]]));
+        position += 1;
+    }
+    return new OmittedInput(move(types));
+}
+
+function math(answer: mut<Answer>): void {
+    answer.module(library, "math", "lib:math", "1");
+    answer.item("twice", "twice", "twice", "export declare function twice(value: float64): float64;");
+    operation(answer, "twice");
+    answer.item("choose", "choose", "choose", "export declare function choose(value: float64): float64;");
+    operation(answer, "choose");
+    let inputs: OmittedInput[] = [];
+    inputs.add(inputOf("string", "text"));
+    answer.omitCall("choose.text", null, "choose", inputs, "A text cannot be chosen.");
+    answer.item("pick", "pick", "pick", "export declare function pick(value: boolean): float64;");
+    operation(answer, "pick");
+    // Each of three inputs can have three types. That is more than 16 forms, so only their kinds are told.
+    let wide: OmittedInput[] = [];
+    for (let position: uint32 = 0; position < 3; position += 1) wide.add(eitherOf(["string", "float64", "boolean"], ["text", "number", "truth"]));
+    answer.omitCall("pick.wide", null, "pick", wide, "Three values cannot be picked.");
+    let pair: OmittedInput[] = [];
+    pair.add(eitherOf(["string", "float64"], ["text", "number"]));
+    pair.add(inputOf(null, "function"));
+    answer.omitCall("pick.pair", null, "pick", pair, "A function cannot pick.");
+    answer.omit("never", null, "never", "It has no form in Tsonic.");
+}

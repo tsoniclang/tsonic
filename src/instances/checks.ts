@@ -3,21 +3,25 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import type { BodyRows } from "../core/body.js";
 import { ArrayBuild } from "../core/build.js";
-import { Call } from "../core/call.js";
+import { BuiltInTarget, Call } from "../core/call.js";
 import { type Constant } from "../core/constant.js";
 import { type ExternalId, ExternalKey } from "../core/key.js";
 import type { Origin } from "../core/origin.js";
+import type { Slot } from "../core/slot.js";
 import { Arithmetic, Bound, Convert, Test, Unary } from "../core/compute.js";
 import type { OperationRow } from "../core/operation.js";
+import { Split } from "../core/split.js";
 import { issueCALL02, issueINDEX01, issueNUM04, issueUNSAFE03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { appendRow, createList } from "../platform/list.js";
 import { Error, is, move, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
+import { kindArray, kindList } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
+import { allowed } from "../types/keys.js";
 import { partition } from "../types/patterns.js";
-import type { TypeRow } from "../types/type-rows.js";
+import type { Partition, TypeId, TypeRow } from "../types/type-rows.js";
 import { type InvalidShift, Numbers } from "./numbers.js";
 import type { Relocation } from "./relocate.js";
 
@@ -33,8 +37,14 @@ export class Locations implements ImplicitlyCopyable {
 
 export interface Sites {
     shift(origin: Origin): Locations;
-    index(origin: Origin): Locations;
+    index(row: Bound, origin: Origin): Locations;
+    // The position and the source of a split.
+    split(origin: Origin): Locations;
     array(origin: Origin): Span;
+    // The type has no member with the name that is called here.
+    lacking(origin: Origin): Finding;
+    // Reports an operation that cannot be used with the types that it has now.
+    refused(target: ExternalId, origin: Origin, reports: mut<Reports>): boolean;
     excludes(target: ExternalId, input: uint32): boolean;
     input(origin: Origin, target: ExternalId, position: uint32): Locations;
 }
@@ -55,17 +65,32 @@ export class Dimensions {
         reports.report(Finding.difference(issueNUM04, sites.primary, sites.related, count.width - 1, count.count));
     }
 
-    bound(index: uint32, size: uint32, origin: Origin, reports: mut<Reports>): void {
-        const sites = this.sites.index(origin);
+    bound(index: uint32, size: uint32, row: Bound, origin: Origin, reports: mut<Reports>): void {
+        const sites = this.sites.index(row, origin);
         reports.report(Finding.difference(issueINDEX01, sites.primary, sites.related, size, index));
     }
 
-    // A number that a contract excludes.
-    external(types: Types, map: Relocation, numbers: Numbers, row: OperationRow, reports: mut<Reports>): boolean {
+    split(at: uint32, size: uint32, origin: Origin, reports: mut<Reports>): void {
+        const sites = this.sites.split(origin);
+        reports.report(Finding.difference(issueINDEX01, sites.primary, sites.related, size, at));
+    }
+
+    // An open type did not say whether it has the operation.
+    private builtIn(types: Types, map: Relocation, target: BuiltInTarget, origin: Origin, reports: mut<Reports>): boolean {
+        if (!types.open(target.type) || allowed(types, target.operation, map.type(target.type))) return true;
+        reports.report(this.sites.lacking(origin));
+        return false;
+    }
+
+    // An operation that these types do not allow, or a number that its contract excludes.
+    called(types: Types, map: Relocation, numbers: Numbers, row: OperationRow, reports: mut<Reports>): boolean {
         const op = row.operation;
         if (!is<Call>(op)) return true;
-        const target = op.target;
-        if (!is<Id<ExternalKey>>(target)) return true;
+        const called = op.target;
+        if (is<BuiltInTarget>(called)) return this.builtIn(types, map, called, row.origin, reports);
+        if (!is<Id<ExternalKey>>(called)) return true;
+        const target = map.external(called);
+        if (this.sites.refused(target, row.origin, reports)) return false;
         let valid = true;
         for (let i: uint32 = 0; i < op.inputs.count; i += 1) {
             if (!this.sites.excludes(target, i) || !numbers.least(types, map, op, i)) continue;
@@ -77,7 +102,7 @@ export class Dimensions {
     }
 
     array(types: Types, map: Relocation, op: ArrayBuild, origin: Origin, reports: mut<Reports>): boolean {
-        if (!types.open(op.type)) return true;
+        if (!types.open(op.type) || types.kind(op.type).same(kindList)) return true;
         const size = types.size(types.extent(map.type(op.type)));
         if (size === null) throw new Error("Open array length");
         if (size === op.elements.count) return true;
@@ -85,6 +110,17 @@ export class Dimensions {
         reports.report(Finding.difference(issueCALL02, site, null, size, op.elements.count));
         return false;
     }
+}
+
+// Which members of a closed type belong to the arms of a test. Null if the work is refused.
+export function divide(types: mut<Types>, source: TypeId, arms: IdList<TypeRow>, reports: mut<Reports>, site: Span): Partition | null {
+    const pattern = arms.count() === 1 ? arms.at(0) : types.union(arms, reports, site);
+    return pattern === null ? null : partition(types, source, pattern, reports, site);
+}
+
+// The number of elements of an array, if the type says it.
+function length(types: Types, type: TypeId): uint32 | null {
+    return types.kind(type).same(kindArray) ? types.size(types.extent(type)) : null;
 }
 
 // The open partition says what could match. Only the applied pattern decides what does match.
@@ -111,19 +147,28 @@ export function checks(types: mut<Types>, rows: BodyRows, map: mut<Relocation>, 
             if (index === null || size === null) continue;
             if (index.low < size.low) map.prove(i);
             else {
-                dimensions.bound(index.low, size.low, row.origin, reports);
+                dimensions.bound(index.low, size.low, op, row.origin, reports);
+                valid = false;
+            }
+        } else if (is<Split>(op)) {
+            const source = op.source;
+            const size = is<Id<Slot>>(source) ? length(types, map.type(rows.slots.at(source).type)) : null;
+            const at = numbers.value(types, map, op.at);
+            if (size === null || at === null) continue;
+            if (at.low <= size) map.prove(i);
+            else {
+                dimensions.split(at.low, size, row.origin, reports);
                 valid = false;
             }
         }
         if (is<ArrayBuild>(op) && !dimensions.array(types, map, op, row.origin, reports)) valid = false;
-        if (!dimensions.external(types, map, numbers, row, reports)) valid = false;
+        if (!dimensions.called(types, map, numbers, row, reports)) valid = false;
+        // The closed members are asked for a shape later.
         if (!is<Test>(op)) continue;
-        const source = map.type(rows.places.at(op.place).type);
+        if (op.shape !== null) continue;
         let arms = new IdList<TypeRow>();
         for (let j: uint32 = 0; j < op.arms.count; j += 1) arms.append(map.type(rows.pool.at(op.arms, j)));
-        const pattern = arms.count() === 1 ? arms.at(0) : types.union(arms, reports, site);
-        if (pattern === null) return false;
-        const split = partition(types, source, pattern, reports, site);
+        const split = divide(types, map.type(rows.places.at(op.place).type), arms, reports, site);
         if (split === null) return false;
         map.matches.insert(op.result.position, 0, split.matched.position);
     }

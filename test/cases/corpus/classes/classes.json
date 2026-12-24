@@ -16,21 +16,9 @@
         {
           "name": "renamed-core-decorator-class-both",
           "modules": [
-            {
-              "instance": "app",
-              "module": "entry",
-              "logical": "entry.ts",
-              "path": "src/entry.ts",
-              "text": "import { identity as ref, Peer } from \"./classes.js\"; import type { Peer as P } from \"./classes.js\";@ref export class Box<T> {} export @r\\u0065f class Other {} type A = Box<P>; type B = Box<Peer>;function same(left:A,right:B):boolean { return left === right; }export function main(): void {}"
-            },
-            {
-              "instance": "app",
-              "module": "classes",
-              "logical": "classes.ts",
-              "text": "export { reference as identity } from \"tsonic/core\"; export class Peer {}"
-            }
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": "import { identity as ref, Peer } from \"./classes.js\"; import type { Peer as P } from \"./classes.js\";@ref export class Box<T> {} export @r\\u0065f class Other {} type A = Box<P>; type B = Box<Peer>;function same(left:A,right:B):boolean { return left === right; }export function main(): void {}" },
+            { "instance": "app", "module": "classes", "logical": "classes.ts", "text": "export { reference as identity }; export class Peer {}" }
           ],
-          "prelude": false,
           "accepted": true
         }
       ]
@@ -38,12 +26,6 @@
     {
       "rule": "decorator authority comes only from the actual value binding, never a name or a call",
       "cases": [
-        {
-          "name": "decorator-authority-comes-only-from-1",
-          "source": "@reference class Link {}export function main(): void {}",
-          "prelude": false,
-          "refused": [{ "code": "BIND05", "at": "reference", "start": 1, "end": 10 }]
-        },
         {
           "name": "decorator-authority-comes-only-from-2",
           "source": "type reference = boolean;@reference class Link {}export function main(): void {}",
@@ -88,8 +70,11 @@
         },
         {
           "name": "decorator-authority-comes-only-from-10",
-          "source": "import type {reference} from 'tsonic/core';@reference class Link {}export function main(): void {}",
-          "refused": [{ "code": "LINK05", "at": "reference", "start": 13, "end": 22 }]
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": "import type {reference} from \"./bridge.js\";@reference class Link {}export function main(): void {}" },
+            { "instance": "app", "module": "bridge", "logical": "bridge.ts", "path": "src/bridge.ts", "text": "export {reference};" }
+          ],
+          "refused": [{ "code": "LINK05", "at": "reference", "start": 13, "end": 22, "spelling": "reference" }]
         },
         {
           "name": "decorator-authority-comes-only-from-11",
@@ -258,8 +243,8 @@
       "cases": [
         {
           "name": "construction-rejects-missing-identities-crossed-1",
-          "source": "class Point {} class Pair<T,U> {} function f():void { new Unknown(); }export function main(): void {}",
-          "refused": [{ "code": "BIND04", "at": "Unknown", "start": 58, "end": 65 }]
+          "source": "class Point {} class Pair<T,U> {} function f():void { new Missing(); }export function main(): void {}",
+          "refused": [{ "code": "BIND04", "at": "Missing", "start": 58, "end": 65 }]
         },
         {
           "name": "construction-rejects-missing-identities-crossed-2",

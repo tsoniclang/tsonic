@@ -1,0 +1,128 @@
+{
+  "rules": [
+    {
+      "rule": "Two texts are joined with a plus",
+      "cases": [
+        {
+          "name": "literals-and-names",
+          "source": "export function run(name: string): string { const greeting = \"Hello \" + name + \"!\"; return \"<\" + (greeting + \">\"); }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["Ada"], "gives": "<Hello Ada!>" }]
+        },
+        {
+          "name": "adding-to-a-variable",
+          "source": "export function run(): string { let text = \"a\"; text += \"b\"; const old = text; text += \"c\" + old + \"d\"; return text; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": "abcabd" }]
+        },
+        {
+          "name": "adding-to-a-field-and-an-element",
+          "source": [
+            "class Line { text: string; constructor() { this.text = \"a\"; } }",
+            "export function run(): string { let line = new Line(); let parts = [\"x\", \"y\"]; line.text += \"b\"; parts[1] += line.text; return line.text + parts[1]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": "abyab" }]
+        },
+        {
+          "name": "the-parts-are-read-in-their-order",
+          "source": [
+            "class Log { text: string; constructor() { this.text = \"\"; } }",
+            "function note(log: mut<Log>, part: string): string { log.text += part; return part; }",
+            "export function run(): string { let log = new Log(); const all = note(log, \"a\") + note(log, \"b\") + note(log, \"c\"); return all + \"/\" + log.text; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": "abc/abc" }]
+        },
+        {
+          "name": "a-constant-of-a-module",
+          "source": [
+            "const title: string = \"Part \" + \"1\";",
+            "export function run(): string { return title; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": "Part 1" }]
+        },
+        {
+          "name": "a-part-that-throws",
+          "source": [
+            "export function run(n: int32): string { return \"a\" + broken(n); }",
+            "function broken(n: int32): string { if (n === 0) throw new Error(\"none\"); return \"b\"; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [1], "gives": "ab" }]
+        },
+        {
+          "name": "a-long-chain-of-names",
+          "source": "export function run(a: string, b: string): string { return a + b + a + b + a + b + a + b; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["x", "y"], "gives": "xyxyxyxy" }]
+        }
+      ]
+    },
+    {
+      "rule": "No other value becomes a text by itself",
+      "cases": [
+        {
+          "name": "a-number-behind-a-text",
+          "source": "export function run(count: int32): string { return \"n: \" + count; }",
+          "library": true,
+          "refused": [
+            { "code": "BODY03", "at": "count", "start": 59, "end": 64, "related": [{ "at": "\"n: \"", "start": 51, "end": 56 }], "expected": "String", "actual": "Int32" }
+          ]
+        },
+        {
+          "name": "a-number-in-front-of-a-text",
+          "source": "export function run(count: int32): string { return count + \" pages\"; }",
+          "library": true,
+          "refused": [
+            { "code": "BODY03", "at": "\" pages\"", "start": 59, "end": 67, "related": [{ "at": "count", "start": 51, "end": 56 }], "expected": "Int32", "actual": "String" }
+          ]
+        },
+        {
+          "name": "adding-a-number",
+          "source": "export function run(count: int32): void { let text = \"\"; text += count; }",
+          "library": true,
+          "refused": [
+            { "code": "BODY03", "at": "count", "start": 65, "end": 70, "related": [{ "at": "text", "start": 57, "end": 61 }], "expected": "String", "actual": "Int32" }
+          ]
+        },
+        {
+          "name": "nothing",
+          "source": "export function run(name: string | null): string { return \"a\" + name; }",
+          "library": true,
+          "refused": [
+            { "code": "BODY03", "at": "name", "start": 64, "end": 68, "related": [{ "at": "\"a\"", "start": 58, "end": 61 }], "expected": "String", "actual": "Union" }
+          ]
+        },
+        {
+          "name": "two-truth-values",
+          "source": "export function run(a: boolean): boolean { return a + a; }",
+          "library": true,
+          "refused": [{ "code": "BODY03", "at": "a", "start": 50, "end": 51, "expected": "Numeric", "actual": "Boolean" }]
+        },
+        {
+          "name": "another-operator",
+          "source": "export function run(a: string): string { return a - a; }",
+          "library": true,
+          "refused": [{ "code": "BODY03", "at": "a", "start": 48, "end": 49, "expected": "Numeric", "actual": "String" }]
+        },
+        {
+          "name": "a-constant-is-not-changed",
+          "source": "export function run(): string { const text = \"a\"; text += \"b\"; return text; }",
+          "library": true,
+          "refused": [
+            { "code": "LOCAL02", "at": "text", "start": 50, "end": 54, "related": [{ "at": "text", "start": 38, "end": 42 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

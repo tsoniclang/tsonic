@@ -10,6 +10,7 @@ import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
 import { Choice, type ExpressionId, Shown, type TypedExpression, Undecided } from "./expressions.js";
 import { converts, shown } from "./interfaces.js";
+import type { Grant } from "./transfers.js";
 
 // The arm that takes the other one. Null if a choice of both has the type of its destination.
 export function common(types: Types, first: TypeId, second: TypeId, reports: mut<Reports>, site: Span): TypeId | null {
@@ -58,7 +59,8 @@ class Rejoin implements ImplicitlyCopyable {
 }
 
 // The argument as a parameter holds it that takes all its arms.
-export function installed(context: mut<Context>, rows: mut<TypedRows>, to: TypeId, id: ExpressionId, reports: mut<Reports>): ExpressionId {
+export function installed(context: mut<Context>, rows: mut<TypedRows>, grant: Grant, id: ExpressionId, reports: mut<Reports>): ExpressionId {
+    const to = grant.type;
     let pending = createList<ExpressionId | Rejoin>();
     let done = new IdList<TypedExpression>();
     appendRow<ExpressionId | Rejoin>(pending, id);
@@ -82,7 +84,7 @@ export function installed(context: mut<Context>, rows: mut<TypedRows>, to: TypeI
             continue;
         }
         const open = is<Undecided>(form);
-        const whole = open ? at : shown(context, rows, to, at, reports);
+        const whole = open ? at : shown(context, rows, grant, at, reports);
         const held = !open && (!whole.same(at) || accepts(context.headers.types(), to, value.type, reports, site));
         if (held || !is<Choice | Undecided>(form)) {
             done.append(whole);

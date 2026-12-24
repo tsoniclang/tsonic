@@ -1,0 +1,92 @@
+{
+  "rules": [
+    {
+      "rule": "a class that contains itself in a container has the loans of every use",
+      "cases": [
+        { "name": "a-tree-without-a-loan",
+          "source": [
+            "class Tree<T> { value: T; kids: Tree<T>[]; constructor(value: owned<T>) { this.value = move(value); this.kids = []; } }",
+            "function pick(a: owned<Tree<int32>>, b: owned<Tree<int32>>, first: boolean): Tree<int32> { if (first) return move(a); return move(b); }",
+            "export function run(n: int32): int32 { let t = new Tree<int32>(n); t.kids.add(new Tree<int32>(n * 2)); return pick(move(t), new Tree<int32>(7), n > 0).value; }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[3],"gives":3},{"call":"run","with":[-3],"gives":7}] },
+        { "name": "a-class-without-parameters-and-without-a-loan",
+          "source": [
+            "class Node { value: int32; kids: Node[]; constructor(value: int32) { this.value = value; this.kids = []; } }",
+            "function pick(a: owned<Node>, b: owned<Node>, first: boolean): Node { if (first) return move(a); return move(b); }",
+            "function wrap(a: owned<Node>): Node { let top = new Node(1); top.kids.add(move(a)); return move(top); }",
+            "export function run(n: int32): int32 { return wrap(pick(new Node(n), new Node(7), n > 0)).kids[0].value; }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[3],"gives":3},{"call":"run","with":[-3],"gives":7}] },
+        { "name": "turned-arguments-without-a-loan",
+          "source": [
+            "class Turn<T, U, V> { value: T | null; next: Turn<U, V, T>[]; constructor() { this.value = null; this.next = []; } }",
+            "class W { all: Turn<int32, string, boolean>[]; constructor() { this.all = []; } }",
+            "function pick(a: owned<W>, b: owned<W>, first: boolean): W { if (first) return move(a); return move(b); }",
+            "export function run(n: int32): int32 { let a = new W(); let t = new Turn<int32, string, boolean>(); t.value = n; a.all.add(move(t)); return pick(move(a), new W(), true).all[0].value ?? 0; }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[3],"gives":3}] },
+        { "name": "a-loan-only-below",
+          "source": [
+            "class Node { f: () => int32; kids: Node[]; constructor(f: owned<() => int32>) { this.f = move(f); this.kids = []; } }",
+            "export function run(): Node { const n = new Shared<int32>(1); let a = new Node(() => 1); a.kids.add(new Node(() => n.value)); return move(a); }"],
+          "library": true,
+          "refused": [{ "code":"ORIGIN02","at":"move(a)","start":251,"end":258,"related":[{"at":"const n = new Shared<int32>(1);","start":148,"end":179}] }] },
+        { "name": "the-input-goes-below",
+          "source": [
+            "class Node { f: () => int32; kids: Node[]; constructor(f: owned<() => int32>) { this.f = move(f); this.kids = []; } }",
+            "function make(g: owned<() => int32>): Node { let a = new Node(() => 1); a.kids.add(new Node(move(g))); return move(a); }",
+            "export function run(): int32 { return make(() => 4).kids[0].f(); }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[],"gives":4}] },
+        { "name": "the-input-goes-below-and-is-lost",
+          "source": [
+            "class Node { f: () => int32; kids: Node[]; constructor(f: owned<() => int32>) { this.f = move(f); this.kids = []; } }",
+            "function make(g: owned<() => int32>): Node { let a = new Node(() => 1); a.kids.add(new Node(move(g))); return move(a); }",
+            "export function run(): Node { const n = new Shared<int32>(1); return make(() => n.value); }"],
+          "library": true,
+          "refused": [{ "code":"ORIGIN02","at":"make(() => n.value)","start":308,"end":327,"related":[{"at":"const n = new Shared<int32>(1);","start":269,"end":300}] }] },
+        { "name": "other-arguments-in-a-list",
+          "source": [
+            "class Mixed<T> { value: T; next: Mixed<() => int32>[]; constructor(value: owned<T>) { this.value = move(value); this.next = []; } }",
+            "class W { all: Mixed<int32>[]; constructor() { this.all = []; } }",
+            "export function run(): W { const n = new Shared<int32>(1); let a = new Mixed<int32>(1); a.next.add(new Mixed<() => int32>(() => n.value)); let w = new W(); w.all.add(move(a)); return move(w); }"],
+          "library": true,
+          "refused": [{ "code":"ORIGIN02","at":"move(w)","start":381,"end":388,"related":[{"at":"const n = new Shared<int32>(1);","start":225,"end":256}] }] },
+        { "name": "other-arguments-in-a-field",
+          "source": [
+            "class Mixed<T> { value: T; next: Mixed<() => int32>[]; constructor(value: owned<T>) { this.value = move(value); this.next = []; } }",
+            "class W { one: Mixed<int32>; constructor() { this.one = new Mixed<int32>(1); } }",
+            "export function run(): W { const n = new Shared<int32>(1); let w = new W(); w.one.next.add(new Mixed<() => int32>(() => n.value)); return move(w); }"],
+          "library": true,
+          "refused": [{ "code":"ORIGIN02","at":"move(w)","start":351,"end":358,"related":[{"at":"const n = new Shared<int32>(1);","start":240,"end":271}] }] },
+        { "name": "other-arguments-through-a-call",
+          "source": [
+            "class Mixed<T> { value: T; next: Mixed<() => int32>[]; constructor(value: owned<T>) { this.value = move(value); this.next = []; } }",
+            "function same(a: owned<Mixed<int32>>): Mixed<int32> { return move(a); }",
+            "export function run(): Mixed<int32> { const n = new Shared<int32>(1); let a = new Mixed<int32>(1); a.next.add(new Mixed<() => int32>(() => n.value)); return same(move(a)); }"],
+          "library": true,
+          "refused": [{ "code":"ORIGIN02","at":"same(move(a))","start":361,"end":374,"related":[{"at":"const n = new Shared<int32>(1);","start":242,"end":273}] }] },
+        { "name": "turned-arguments",
+          "source": [
+            "class Turn<T, U, V> { value: T | null; next: Turn<U, V, T>[]; constructor() { this.value = null; this.next = []; } }",
+            "class W { all: Turn<int32, string, () => int32>[]; constructor() { this.all = []; } }",
+            "export function run(): W { const n = new Shared<int32>(1); let c = new Turn<() => int32, int32, string>(); c.value = () => n.value; let b = new Turn<string, () => int32, int32>(); b.next.add(move(c));",
+            "    let a = new Turn<int32, string, () => int32>(); a.next.add(move(b)); let w = new W(); w.all.add(move(a)); return move(w); }"],
+          "library": true,
+          "refused": [{ "code":"ORIGIN02","at":"move(w)","start":521,"end":528,"related":[{"at":"const n = new Shared<int32>(1);","start":230,"end":261}] }] },
+        { "name": "through-another-class",
+          "source": [
+            "class P { f: () => int32; q: Q[]; constructor(f: owned<() => int32>) { this.f = move(f); this.q = []; } }",
+            "class Q { p: P[]; constructor() { this.p = []; } }",
+            "export function run(): Q { const n = new Shared<int32>(1); let p = new P(() => 1); let q = new Q(); q.p.add(new P(() => n.value)); p.q.add(move(q)); let r = new Q(); r.p.add(move(p)); return move(r); }"],
+          "library": true,
+          "refused": [{ "code":"ORIGIN02","at":"move(r)","start":348,"end":355,"related":[{"at":"const n = new Shared<int32>(1);","start":184,"end":215}] }] }
+      ]
+    }
+  ]
+}

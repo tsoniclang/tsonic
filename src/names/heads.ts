@@ -3,24 +3,28 @@ import { Table } from "../base/table.js";
 import { is, type mut, type uint32 } from "../platform/core.js";
 import { Contract, ModuleConstant, Routine } from "../syntax/declaration.js";
 import type { NameId, NodeId } from "../syntax/node.js";
+import { PartName } from "../syntax/parts.js";
 import type { Syntax } from "../syntax/tree.js";
 import { CoreCatalog, typeRole, valueRole } from "./core.js";
 import { type DeclarationId, exported } from "./declaration.js";
-import type { StandardModule } from "./standard.js";
+import { indexedName } from "./language.js";
 import { ClassValue, ConstantValue, DeclaredType, Families, Family, firstSource, Targets,
-    type SourceValue } from "./symbol.js";
+    type SourceValue, type TypeTarget } from "./symbol.js";
 
 // Project name ids already distinguish identical spellings in different modules.
 export class Heads {
     readonly core: CoreCatalog;
     families: Families;
+    // `Indexed`, if the project has the source of the language.
+    indexed: DeclaredType | null;
     private types: Table<string, DeclaredType | null>;
     private values: Table<string, SourceValue | null>;
     private published: Table<string, SourceValue | null>;
 
-    constructor(syntax: Syntax, prelude: boolean) {
-        this.core = new CoreCatalog(prelude);
+    constructor(syntax: Syntax) {
+        this.core = new CoreCatalog();
         this.families = new Families();
+        this.indexed = null;
         this.types = new Table<string, DeclaredType | null>();
         this.values = new Table<string, SourceValue | null>();
         this.published = new Table<string, SourceValue | null>();
@@ -39,9 +43,16 @@ export class Heads {
         return null;
     }
 
-    intrinsic(module: StandardModule, name: string): Targets | null {
-        const binding = this.core.lookup(module, name);
-        return binding === null ? null : new Targets(typeRole(binding), valueRole(binding));
+    // The language's own declaration of a name.
+    language(name: string): Targets | null {
+        const binding = this.core.lookup(name);
+        if (binding !== null) return new Targets(typeRole(binding), valueRole(binding));
+        return name === indexedName && this.indexed !== null ? new Targets(this.indexed, null) : null;
+    }
+
+    isIndexed(type: TypeTarget | null): boolean {
+        const known = this.indexed;
+        return known !== null && is<DeclaredType>(type) && type.owner.same(known.owner);
     }
 
     declare(this: mut<Heads>, syntax: Syntax, name: NameId, id: DeclarationId): DeclarationId | null {
@@ -52,7 +63,7 @@ export class Heads {
             const extended = this.families.extend(prior, id);
             this.values.exchange(name, extended);
         } else if (is<Contract>(data)) this.values.exchange(name, new ClassValue(id));
-        else if (is<ModuleConstant>(data)) this.values.exchange(name, new ConstantValue(id));
+        else if (is<ModuleConstant>(data) || is<PartName>(data)) this.values.exchange(name, new ConstantValue(id));
         else this.values.exchange(name, Family.single(id));
         return null;
     }

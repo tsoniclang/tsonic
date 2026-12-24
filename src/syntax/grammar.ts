@@ -1,12 +1,16 @@
 import { memberNameRole, bindingNameRole } from "./leaves.js";
 import { issueSYN03, issueSYN05 } from "../diagnostics/codes.js";
+import { type Actual, Advice, Term } from "../diagnostics/detail.js";
 import { type Expectation, type Production } from "../platform/vocabulary.js";
-import { type Terminal, tokenName, tokenBooleanType, tokenError, tokenExport, tokenFunction, tokenOther,
-    tokenVoid, tokenWord } from "./terminals.js";
+import { type Terminal, tokenName, tokenBooleanType, tokenEnd, tokenError, tokenDot, tokenExport, tokenFloat, tokenFunction, tokenInteger, tokenOther,
+    tokenPattern, tokenString, tokenTemplate, tokenVoid, tokenWord } from "./terminals.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
-import { type mut } from "../platform/core.js";
+import type { Span } from "../source/span.js";
+import { type ImplicitlyCopyable, type mut } from "../platform/core.js";
+import { appendText, createText, finishText } from "../platform/unicode.js";
 import { type Completions } from "./events.js";
+import { otherForm, refusedForm } from "./left-out.js";
 import type { Scanner } from "./scan.js";
 
 export function keyword(scanner: Scanner, name: string): boolean {
@@ -59,6 +63,36 @@ export function word(kind: Terminal): boolean {
         || kind.same(tokenVoid) || kind.same(tokenBooleanType);
 }
 
+// A name, or a name behind the name of a module: `n.File`. The text is null if it is written in the source in this form.
+class WrittenName implements ImplicitlyCopyable {
+    readonly span: Span;
+    readonly text: string | null;
+
+    constructor(span: Span, text: string | null) {
+        this.span = span;
+        this.text = text;
+    }
+}
+
+export function readPointedName(scanner: mut<Scanner>, reports: mut<Reports>, production: Production): WrittenName | null {
+    const span = scanner.span();
+    const decoded = scanner.decodedName();
+    const space = scanner.spelling();
+    if (!scanner.scan(reports)) return null;
+    if (!scanner.kind().same(tokenDot)) return new WrittenName(span, decoded);
+    if (!scanner.scan(reports)) return null;
+    if (!word(scanner.kind())) {
+        failure(scanner, reports, "BindingName", production);
+        return null;
+    }
+    let text = createText();
+    appendText(text, space);
+    appendText(text, ".");
+    appendText(text, scanner.spelling());
+    const whole = scanner.range(span.start(), scanner.end());
+    return scanner.scan(reports) ? new WrittenName(whole, finishText(text)) : null;
+}
+
 export function memberBinding(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
     if (!word(scanner.kind())) return failure(scanner, reports, "BindingName", "BindingName");
     events.text(bindingNameRole, scanner.span(), scanner.decodedName());
@@ -71,9 +105,18 @@ export function memberName(scanner: mut<Scanner>, events: mut<Completions>, repo
     return scanner.scan(reports);
 }
 
+// The token there. A text, a number or the end of the file is not repeated.
+function found(scanner: Scanner): Actual {
+    const kind = scanner.kind();
+    const name = tokenName(kind);
+    const outside = kind.same(tokenString) || kind.same(tokenInteger) || kind.same(tokenFloat) || kind.same(tokenTemplate)
+        || kind.same(tokenPattern) || kind.same(tokenEnd);
+    return outside ? name : new Term(name, scanner.raw(scanner.span()));
+}
+
 export function unsupported(scanner: Scanner, reports: mut<Reports>, production: Production): boolean {
     if (!scanner.kind().same(tokenError)) {
-        reports.report(Finding.unsupported(scanner.span(), production, tokenName(scanner.kind())));
+        reports.report(Finding.unsupported(scanner.span(), production, found(scanner), refusedForm(scanner, production)));
     }
     return false;
 }
@@ -82,7 +125,9 @@ export function failure(scanner: Scanner, reports: mut<Reports>, expected: Expec
     const kind = scanner.kind();
     if (kind.same(tokenOther)) return unsupported(scanner, reports, production);
     if (!kind.same(tokenError)) {
-        reports.report(Finding.difference(issueSYN03, scanner.span(), null, expected, tokenName(kind)));
+        const instead = otherForm(scanner, expected, production);
+        reports.report(instead === null ? Finding.difference(issueSYN03, scanner.span(), null, expected, found(scanner))
+            : Finding.advised(new Advice(issueSYN03.diagnostic, expected, found(scanner), instead), scanner.span(), null));
     }
     return false;
 }

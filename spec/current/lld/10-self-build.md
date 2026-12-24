@@ -9,8 +9,25 @@ No stage of the compiler knows about the self build. There is no option and no b
 | File | Owns | Does not |
 | --- | --- | --- |
 | `scripts/frontend-project.mjs` | writes the project of the frontend: sources, contracts of the platform modules | compile |
-| `scripts/verify-platform.mjs` in `tsonic-javascript` | compares the platform files with their reviewed digests and exported names | build a project |
-| `scripts/build-frontend.mjs`, `scripts/check-frontend.mjs` in `tsonic-javascript` | one step: a given compiler checks a project and writes it | compare generations |
+| `scripts/verify-platform.mjs` in `tsonic-js` | compares the platform files with their recorded digests and exported names | build a project |
+| `scripts/build-frontend.mjs`, `scripts/check-frontend.mjs` in `tsonic-js` | one step: a given compiler checks a project and writes it | compare generations |
+| `scripts/build.mjs`, `bootstrap/build.mjs`, `bootstrap/build.d.mts` | the build: `dist` from `src`, with the released compiler. `build.mjs` of `bootstrap` is also what a backend imports to read the sources. | decide what a backend gets |
+| `bootstrap/sources.mjs` | the list of the source files | their contents |
+| `bootstrap/declarations.mjs` | the functions of the platform with their rules, for the released compiler and for this one | implement one |
+| `bootstrap/statements.mjs` | the short form of the rules of a function, and the calls of the interface for it | check a rule |
+| `bootstrap/catalog.mjs` | compiles `src/platform/catalog.ts` before everything else | |
+| `bootstrap/project.mjs` | the frontend as a project: files, roots, limits, findings as text | write files |
+| `bootstrap/emit.mjs` | writes what a compiler has emitted | choose names or modules |
+| `bootstrap/compiler.mjs`, `bootstrap/load.mjs` | the build of one frontend in a folder, and loading one | |
+| `bootstrap/client.mjs` | compiles a program that uses files of the frontend, for the tests | |
+| `bootstrap/node.mjs` | the functions of the platform for Node | |
+| `bootstrap/host.d.ts` | the interface of the package for TypeScript | |
+| `bootstrap/archive.mjs`, `bootstrap/tar.mjs`, `bootstrap/lock.json` | the released compiler: its archive, reading it, its digests. A download is checked and then kept in `.temp/bootstrap`, because each build and each process of the tests needs it. | use an archive with another digest |
+| `bootstrap/runtime.mjs`, `bootstrap/runtime.json` | the platform files of the released compiler and their digests | |
+| `bootstrap/integrity.mjs`, `scripts/check-dist.mjs` | that `dist` was built from these sources | |
+| `scripts/bootstrap.mjs` | unpacks the released compiler and checks it | build |
+| `scripts/check-portable.mjs` | a check of the sources by an installed package | |
+| `scripts/handbook.mjs` | compiles and runs the code of the handbook. `test/handbook/CHAPTER` has packages that stand in for those of npm. | |
 | `test/projects/catalog.mjs` | the two projects `compilers/frontend` and `compilers/backend` of the comparison ([cases](12-cases.md), section 6) | have a list of files of its own |
 
 ## 2. Generations

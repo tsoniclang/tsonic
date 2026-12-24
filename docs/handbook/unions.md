@@ -37,7 +37,7 @@ Any types: classes, numbers, strings, functions, `null`. Members do not need a c
 function test(value: int32 | float64): int32 {
     return is<int32>(value) ? 1 : 2;
 }
-// ---
+
 export function kind(whole: boolean): int32 {
     if (whole) return test(int32(3));
     return test(float64(3));
@@ -74,7 +74,7 @@ export function width(shape: Shape): float64 {
 
 ```errors
 return shape.width;       // a Point has no width
-             ^ FIELD04 This receiver has no such member.
+             ^ FIELD04 "width" found Rectangle | Point There is no member with this name. Find out with is<T>(value) or a switch which of the types it is. Then the value has the members of that one.
 ```
 
 This is the way to write what other languages do with an enumeration. A case without data is a class without fields.
@@ -94,25 +94,78 @@ function letter(level: Level): string {
 export function example(): string { return letter(new Middle()); }
 ```
 
-## Common operations
+A `switch` asks for the members one after the other. Each case ends by itself, without `break`, and several cases can share a body. A member without a case is an error, so nothing is forgotten when a union grows.
 
-A member of a union cannot be used before the test, even if all types have it.
+```ts run [example(1), example(2), example(3)] = ["low", "other", "none"]
+class Low {}
+class Middle {}
+class High {}
+type Level = Low | Middle | High;
+
+function letter(level: Level | null): string {
+    switch (level) {
+        case is<Low>: return "low";
+        case is<Middle>:
+        case is<High>: return "other";
+        case null: return "none";
+    }
+}
+
+export function example(n: int32): string {
+    if (n === 1) return letter(new Low());
+    return letter(n === 2 ? new High() : null);
+}
+```
+
+A `default` at the end takes what is left. The value of a `switch` is a variable or a field.
+
+## Fields in common
+
+A field that all members have with the same type can be read without a test.
+
+```ts run [example(true), example(false)] = [3, 9]
+class Cat { age: int32; constructor(age: int32) { this.age = age; } }
+class Dog { name: string; age: int32; constructor(age: int32) { this.name = "dog"; this.age = age; } }
+
+function age(pet: Cat | Dog): int32 { return pet.age; }
+
+export function example(cat: boolean): int32 { return cat ? age(new Cat(3)) : age(new Dog(9)); }
+```
+
+To change such a field, test for the member first.
+
+`has<{…}>(value)` asks for the members that have certain public fields, with exactly these types. It works for classes and for records.
+
+```ts run [example(true), example(false)] = [4, 0]
+class Tree { height: float64; constructor() { this.height = 2.0; } }
+
+function age(value: { name: string, age: int32 } | Tree): int32 {
+    if (has<{ age: int32 }>(value)) return value.age;
+    return 0;
+}
+
+export function example(person: boolean): int32 {
+    return person ? age({ name: "Ann", age: 4 }) : age(new Tree());
+}
+```
+
+In a `switch` it is written `case has<{ age: int32 }>:`. The compiler finds the members that fit. The program compares only which member the value is. If no member has the fields, or every member has them, the test is an error.
+
+A method cannot be called on a union, even if all members have one with this name. Describe it with an [interface](interfaces.md).
 
 ```ts fails FIELD04
-class Cat { name: string; constructor() { this.name = "cat"; } }
-class Dog { name: string; constructor() { this.name = "dog"; } }
+class Cat { sound(): string { return "meow"; } }
+class Dog { sound(): string { return "woof"; } }
 
-export function name(pet: Cat | Dog): string {
-    return pet.name;
+export function sound(pet: Cat | Dog): string {
+    return pet.sound();
 }
 ```
 
 ```errors
-return pet.name;
-           ^ FIELD04 This receiver has no such member.
+return pet.sound();
+           ^ FIELD04 "sound" found Cat | Dog There is no member with this name. Find out with is<T>(value) or a switch which of the types it is. Then the value has the members of that one.
 ```
-
-If the types have an operation in common, describe it with an [interface](interfaces.md).
 
 ## How long a test holds
 

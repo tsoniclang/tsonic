@@ -1,25 +1,37 @@
-import { opAdd, opDivide, opMultiply, opNegate, opRemainder, opShiftLeft, opSubtract, type NumericOperator } from "../syntax/operators.js";
+import { opAdd, opDivide, opGreater, opGreaterEqual, opLess, opLessEqual,
+    opMultiply, opNegate, opRemainder, opShiftLeft, opSubtract, type NumericOperator } from "../syntax/operators.js";
 import { type NumericDomain } from "../names/standard.js";
 import { floating } from "./domains.js";
-import { type ImplicitlyCopyable } from "../platform/core.js";
+import { Error, is, type ImplicitlyCopyable } from "../platform/core.js";
 
 import type { EvaluationFault, ArithmeticPolicy as ArithmeticName } from "../platform/vocabulary.js";
 
 class Fault implements ImplicitlyCopyable {
     readonly label: EvaluationFault;
+    // What `error.message` gives.
+    readonly text: string;
 
-    constructor(label: EvaluationFault) { this.label = label; }
-    same(other: Fault): boolean { return this.label === other.label; }
+    constructor(label: EvaluationFault, text: string) {
+        this.label = label;
+        this.text = text;
+    }
 }
 
 export type { Fault };
 
-export const faultOverflow = new Fault("Overflow");
-export const faultZeroDivisor = new Fault("ZeroDivisor");
-export const faultShiftRange = new Fault("ShiftRange");
-export const faultConversionRange = new Fault("ConversionRange");
-export const faultBounds = new Fault("Bounds");
-export const faultThrow = new Fault("Throw");
+export const faultOverflow = new Fault("Overflow", "The result does not fit the type");
+export const faultZeroDivisor = new Fault("ZeroDivisor", "Division by zero");
+export const faultShiftRange = new Fault("ShiftRange", "The shift count is out of range");
+export const faultConversionRange = new Fault("ConversionRange", "The value does not fit the type");
+export const faultBounds = new Fault("Bounds", "The index is out of range");
+export const faultKey = new Fault("Key", "The key is not in the map");
+export const faultForeign = new Fault("Foreign", "The position belongs to another text");
+export const faultOrder = new Fault("Order", "The end is before the start");
+export const faultSeparator = new Fault("Separator", "The separator is empty");
+// The program gives the text.
+export const faultThrow = new Fault("Throw", "");
+// No evaluation takes a lock, so this is no fault of one. A backend uses the text.
+export const reentryText = "The lock is already held";
 
 class ArithmeticPolicy implements ImplicitlyCopyable {
     readonly label: ArithmeticName;
@@ -96,4 +108,20 @@ export const compareText = new PlainSubject("text");
 // Two loans of the same object.
 export const compareIdentity = new PlainSubject("identity");
 
+// The order of two places in equal texts. It fails if the texts are different.
+export const comparePosition = new PlainSubject("position");
+
 export type CompareSubject = NumericDomain | PlainSubject;
+
+export function positions(subject: CompareSubject): boolean {
+    return is<PlainSubject>(subject) && subject.same(comparePosition);
+}
+
+// The operator of an order. Equality has none.
+export function orderOf(relation: Relation): NumericOperator {
+    if (relation.same(relationLess)) return opLess;
+    if (relation.same(relationLessEqual)) return opLessEqual;
+    if (relation.same(relationGreater)) return opGreater;
+    if (relation.same(relationGreaterEqual)) return opGreaterEqual;
+    throw new Error("Expected an order");
+}

@@ -3,7 +3,8 @@ import { IdList } from "../../src/base/id-list.js";
 import type { Body } from "../../src/core/body.js";
 import type { Target } from "../../src/core/call.js";
 import { type Constant, type ConstantId, ScalarConstant } from "../../src/core/constant.js";
-import type { BodyId, ExternalId, InstanceId, InstanceKey } from "../../src/core/key.js";
+import { type BodyForm, ordinaryForm } from "../../src/core/function.js";
+import type { BodyId, ClosureKey, ExternalId, InstanceId, InstanceKey } from "../../src/core/key.js";
 import type { Field } from "../../src/core/layout.js";
 import type { OperationRow } from "../../src/core/operation.js";
 import type { Origin } from "../../src/core/origin.js";
@@ -16,10 +17,11 @@ import type { ProgramRows } from "../../src/program/program.js";
 import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from "../../src/source/limits.js";
 import { ModuleKey } from "../../src/source/project.js";
 import { Span } from "../../src/source/span.js";
+import type { Types } from "../../src/types/formation.js";
 import type { Input, TypeId } from "../../src/types/type-rows.js";
 import { solve, Summaries } from "../../src/verify/effects.js";
 import { type Duty, dutyNothing, dutyPlain, dutyRelease, type Evidence, type LoanPosition,
-    type OriginPromise } from "../../src/verify/evidence.js";
+    type OriginPromise, Placing } from "../../src/verify/evidence.js";
 import { Handover } from "../../src/verify/handover.js";
 import { Demands, instanceOwner } from "../../src/verify/demands.js";
 import { Threads } from "../../src/verify/threads.js";
@@ -28,7 +30,13 @@ import { verify } from "../../src/verify/verify.js";
 class Answers implements Evidence {
     private readonly rows: borrow<ProgramRows, rows>;
 
-    constructor(rows: ProgramRows) { this.rows = rows; }
+    // Only a program has function types.
+    private readonly types: borrow<Types | null, types>;
+
+    constructor(rows: ProgramRows, types: Types | null) {
+        this.rows = rows;
+        this.types = types;
+    }
 
     span(origin: Origin): Span { return new Span(new ModuleKey("app", "a"), origin.node.position, origin.node.position); }
     singleUseRoot(): boolean { return false; }
@@ -54,7 +62,7 @@ class Answers implements Evidence {
     replaces(target: Target, input: uint32): boolean { return false; }
     // Nothing here waits, and no release can fail as far as these bodies are checked.
     keeps(target: Target, input: uint32): boolean { return false; }
-    suspends(): boolean { return false; }
+    form(): BodyForm { return ordinaryForm; }
     settles(type: TypeId): boolean { return true; }
     mayFail(external: ExternalId): boolean { return true; }
     independent(external: ExternalId): boolean { return true; }
@@ -62,11 +70,10 @@ class Answers implements Evidence {
     obliged(type: TypeId): Span | null { return null; }
     stores(target: Target): boolean { return false; }
     unreliable(type: TypeId): boolean { return false; }
+    doubtful(type: TypeId): boolean { return false; }
     conceals(type: TypeId): boolean { return false; }
     hooks(type: TypeId): IdList<InstanceKey> { return new IdList<InstanceKey>(); }
     guard(type: TypeId): boolean { return false; }
-    sendable(type: TypeId): boolean { return true; }
-    reliances(type: TypeId): IdList<InstanceKey> { return new IdList<InstanceKey>(); }
 
     // The objects of a test hold loans of one list, and all write to it. The source language refuses that, so these loans
     // are not named here.
@@ -75,9 +82,17 @@ class Answers implements Evidence {
     loanField(type: TypeId, position: uint32, depth: uint32): uint32 { throw new Error("The type has no loans"); }
     promiseCount(target: Target | null, callee: TypeId | null): uint32 { return 0; }
     promise(target: Target | null, callee: TypeId | null, position: uint32): OriginPromise { throw new Error("The call has no origins"); }
-    reference(type: TypeId): boolean { return false; }
-    inputCount(type: TypeId): uint32 { throw new Error("The type is not a function"); }
-    input(type: TypeId, position: uint32): Input { throw new Error("The type is not a function"); }
+    lasting(type: TypeId): boolean { return false; }
+    fits(place: TypeId, seen: TypeId): boolean { return true; }
+    // Without loans in a value nobody asks for the places in it.
+    placing(outer: TypeId, seen: TypeId | null): Placing { return new Placing(true, true, true, true, 1); }
+    private known(): borrow<Types, this> {
+        const types: borrow<Types | null> = this.types;
+        if (types === null) throw new Error("The type is not a function");
+        return types;
+    }
+    inputCount(type: TypeId): uint32 { return this.known().parameterCount(type); }
+    input(type: TypeId, position: uint32): Input { return this.known().input(type, position); }
     parameter(body: BodyId | ExternalId, position: uint32): Span { throw new Error("The body has no declaration"); }
     returns(target: Target, callee: TypeId | null): boolean { return true; }
     ownPromiseCount(): uint32 { return 0; }
@@ -88,16 +103,18 @@ class Answers implements Evidence {
         if (this.rows.cleanup(type) !== null) return dutyRelease;
         return this.rows.classLayout(type) === null ? dutyNothing : dutyPlain;
     }
+    element(type: TypeId): TypeId | null { return null; }
+    partial(type: TypeId): boolean { return false; }
     armCount(type: TypeId): uint32 { return 0; }
     arm(type: TypeId, position: uint32): TypeId { return type; }
     fieldCount(type: TypeId): uint32 {
-        const layout = this.rows.classLayout(type);
-        return layout === null ? 0 : layout.fields.count;
+        const fields = this.rows.fieldsOf(type);
+        return fields === null ? 0 : fields.count;
     }
     field(type: TypeId, position: uint32): Field {
-        const layout = this.rows.classLayout(type);
-        if (layout === null) throw new Error("The type has no fields");
-        return this.rows.fields.at(this.rows.pool.at(layout.fields, position));
+        const fields = this.rows.fieldsOf(type);
+        if (fields === null) throw new Error("The type has no fields");
+        return this.rows.fields.at(this.rows.pool.at(fields, position));
     }
 }
 
@@ -112,22 +129,31 @@ function failing(code: Verified): boolean {
 // The code of a finding, for a test whose body is wrong.
 function refusal(reports: Reports): string { return reports.latestCode().name; }
 
-// The facts that verify finds. A function can call one that is written later. Such a call may fail.
-export function checked(body: owned<Body>, rows: ProgramRows): Verified {
+// Reports without a limit.
+export function createReports(): Reports {
     const most: uint32 = 0xffff_ffff;
     const limits = new ProjectLimits(new SourceLimits(most, most, most, most), new AnalysisLimits(128, most, most),
         new EvaluationLimits(most, most, most));
-    let reports = new Reports(limits, new Counter(budgetWork, most));
+    return new Reports(limits, new Counter(budgetWork, most));
+}
+
+// The facts that verify finds. A function can call one that is written later. Such a call may fail.
+export function checked(body: owned<Body>, rows: ProgramRows, types: Types | null): Verified {
+    let reports = createReports();
     let summaries = new Summaries(rows.instances.count() + 64);
     const known = rows.instances.count();
     for (let instance: uint32 = 0; instance < known + 64; instance += 1) {
         summaries.declare(true, false);
         if (instance >= known || failing(rows.instances.at(new Id<InstanceKey>(instance)).code)) summaries.fail(new Id<InstanceKey>(instance));
     }
+    for (let closure: uint32 = 0; closure < rows.closures.count(); closure += 1) {
+        summaries.declare(true, false);
+        summaries.fail(new Id<ClosureKey>(closure));
+    }
     let demands = new Demands();
     let threads = new Threads();
     let handover = new Handover(instanceOwner(new Id<InstanceKey>(known)), demands, threads, null);
-    const verified = verify(move(body), solve(move(summaries)), new Answers(rows), handover, reports);
+    const verified = verify(move(body), solve(move(summaries)), new Answers(rows, types), handover, reports);
     if (verified === null) throw new Error(refusal(reports));
     return move(verified);
 }

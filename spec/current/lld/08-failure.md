@@ -9,7 +9,9 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 | File | Owns | Excludes |
 | --- | --- | --- |
 | types/faults | Whether a numeric operation can fail, given what is known about its operands | Computing the result |
-| flow/routes | The open loops and protected regions, where each way out arrives, and what waits for a finalizer | Meaning of a fact |
+| flow/routes | The open scopes, loops and protected regions, where each way out arrives, which way out is also a way to a handler, and what waits for a finalizer | Meaning of a fact |
+| signatures/releases | Whether the release of a value of a type can fail | Which values are released |
+| typing/releases | What a statement releases at its end, and what it leaves in its scope | Where control goes |
 | typing/errors | The type `Error`, `new Error(text)`, and which typed expressions can fail | Where control goes |
 | typing/failure | `throw` and the error of a handler | Where control goes |
 | lowering/errors | The call that creates an `Error` | `throw` |
@@ -19,7 +21,7 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 | verify/waiting | What waits for one finalizer: the edges, grouped by equal state | Decisions of a rule |
 | verify/recording | Whether a walk writes down findings, facts or both | What they are |
 
-`typing/check` checks the phases of a loop and of a `try`, and `lowering/lower` builds them, because both contain statements. `flow/routes` has one stack for loops and protected regions. Two walks use it, each with its own facts: `typing/exits` for the types of places, and `typing/installation` for the fields that a constructor has stored. An open loop has one frame for each round.
+`typing/check` checks the phases of a loop and of a `try`, and `lowering/lower` builds them, because both contain statements. `flow/routes` has one stack for scopes, loops and protected regions. Two walks use it, each with its own facts: `typing/exits` for the types of places, and `typing/installation` for the fields that a constructor has stored. An open loop has one frame for each round.
 
 ## 2. Which operations can fail
 
@@ -29,10 +31,12 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 | `Call` of an instance | if its body can let an error out |
 | `Call` of a function value whose body is known (part 6) | if this body can let an error out |
 | `Call` of another function value, an interface or an open target | always |
-| `Call` of a built-in operation | `lock` |
+| `Call` of a built-in operation | if its constant in `types/operations` says so: `lock`, `remove` of a list, `slice` of an array, a list or a slice, `split`, and `slice` and `offset16` of a text |
+| `Compare` of two positions | always, because their texts can be different |
 | `Await` | always |
 | `Bound` | When `fails` is true. Typing skips this operation for a known valid index. An open length keeps the failure edge. After substitution both operands can be known. A valid index clears the flag in the closed body, an invalid one gives INDEX01. |
 | `Arithmetic`, `Unary`, `Convert` | what `types/faults` says |
+| a release: of a value whose scope ends, of a temporary at the end of its statement, of a value that is replaced, of the elements that a list, a map or a set loses | if the release of its type can fail, see below |
 
 `Arithmetic`, `Unary` and `Convert` in core get a field `fails`. Typing decides it, because only typing knows the constant locals, and lowering copies it. Verify reads it. A target can leave out the test of a divisor if `fails` is false. The interpreter treats a fault of such an operation as a fault of the compiler.
 
@@ -48,12 +52,28 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
     const two = 2; const tx = new Tx(); share = n / two; move(tx).commit();    // accepted
     const tx = new Tx(); share = n / m; move(tx).commit();                     // FINISH02 at n / m
 
+**The release of a type.** `signatures/releases` has the one answer. Typing, the ways out, the ends of a body and verify all read it. An answer stays, and a type that contains one with an answer takes it over instead of opening that type again. So a chain `Box<Box<…>>` that grows by one costs the same at each step. An answer is kept only when its search has ended, so a type that contains itself never reads an incomplete one. Each part that is looked at for a program is a unit of work.
+
+| Type | Answer |
+| --- | --- |
+| a task, a sequence, a function type, an interface | can fail. For the last two nobody knows what they own. |
+| a type parameter `T` | can fail, unless `T extends ImplicitlyCopyable`: a type with this bound has no release. Verify asks again for each instance, and only that answer counts for the instance. In the template it makes no finding out of it, and [an instance](05-generics.md#what-an-instance-takes-from-its-template) counts it as possible. |
+| `F<T>` with an open `F` | can fail, also if `T extends ImplicitlyCopyable`. The bound says nothing about what `F` puts around `T`. Verify asks again for each instance. |
+| a class with `@drop` | as far as its method can. Typing takes the method like every call: it can fail. Verify knows its body. |
+| a class, a union, a list, a map, a set, an array that is not empty, `Shared`, `Mutex`, `Atomic` | what its owned parts answer. A type argument counts only if the class owns something of this type. |
+| everything else, also a loan, `Weak`, a guard and `Error` | cannot fail |
+| `Slice<T>` | cannot fail. A slice owns nothing, whatever its elements are. Writing `s[i] = value` through it releases the old element, and then the type of the element answers. |
+
+So `clear` of an `int32[]` cannot fail and does not make a handler reachable, and `clear` of a `Task<void>[]` can.
+
 ## 3. Typing
 
 `Throw { value }`, and `Protect { body, handler or null, finalizer or null }` with `Handler { error, body }`. `error` is a `Local` that is owned and can be assigned, or null for `catch { … }`.
 
 - The operand of `throw` has the type `Error` and is owned. Another type is BODY02 at the operand, related to the statement. An `Error` in a place needs `move`, as in every other owned position (BODY04). A `throw` has no next statement.
 - `new Error(text)` takes one string. It is a call of the built-in operation `create Error` and cannot fail.
+- `error.message` is a call of the built-in operation `error text` with the error as its receiver. Its result is a new owned `string`, so the error is only read, and no loan remains. It cannot fail. It is no place: an assignment to it is refused like one to the result of another call. Another name after the point is FIELD04.
+- The text of a language fault belongs to its `Fault` in `types/operators`. A backend takes it from there. `reentryText` is the one for a lock, which no evaluation can take.
 
 **Exits.** `flow/routes` has a stack of open destinations: the step and the end of each loop, each handler, each finalizer. A destination collects the state of every path that arrives. A state is whether control gets there, and the facts of the walk. A `Route` is the kind of a path: `next`, `break`, `continue`, `return` or `error`.
 
@@ -63,6 +83,22 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 | `leave(route)` | the same, and control does not go on here: at `break`, `continue`, `return`, and after the operand of `throw` |
 | `openLoop`, `step`, `closeLoop` | around a round of a loop |
 | `openGuard`, `handler`, `finalizer`, `closeGuard` | around a protected region, and between its parts |
+| `openScope`, `closeScope` | around a block, around the head of a `for`, and around a `for…of` with what it owns: its sequence, or the list that its source has made |
+| `hold` | The innermost scope has got a value whose release can fail. |
+
+**Releases are ways out too.** A scope that holds such a value releases it on every way out. So each way that crosses it is also a way to the handler or the finalizer around it, with the state at that way out: the end of the scope, `break`, `continue` and `return`. Only `flow/routes` says this. An error and the closing of a suspended body need nothing more: the first goes to that handler anyway, and the second passes handlers also if a release fails.
+
+    try { for (const item of one()) { v = null; break; } } catch (e) { see(v); }    // v can be null: closing one() can fail
+    try { items.clear(); return 1; } catch (e) { }                                  // BODY01 if a release of an element can fail
+
+`typing/releases` decides once for each statement, after it was checked, and `TypedRows` notes two things:
+
+- *leaks*: something that the statement itself releases can fail. These are its temporaries, also a result that nobody takes, and the old value of an assignment. The error goes out with the state after the statement. For the test of an `if` or a loop it is the state after the test, and for `return` the state before it leaves.
+- *holds*: the statement has declared a local whose release can fail. For an arrow it is asked what the arrow has taken.
+
+A local counts until the end of its scope, also if it is moved before. A value that was moved there needed a call or an `await`, which can fail with nearly the same state, so this refuses little. The type of the place decides about an old value, also if it is known to be `null`: a caller can have lent the place, and verify does not know what it holds. The first store to a field in a constructor has no old value, and only `typing/installation` knows which store is the first.
+
+`typing/endings` and `typing/installation` read these notes and do not ask about types.
 
 An operand that never returns ends the path too. What follows it in the expression cannot fail. The other arm of a choice is not affected.
 
@@ -100,7 +136,7 @@ A round of a loop that is repeated can have sent paths to a handler or a finaliz
 
 - The body, the handler and the finalizer are one `Scope` each.
 - The slot of the error belongs to the scope of the handler. It is full when that scope opens.
-- An `Error` has a text and nothing else. So it owes nothing, and neither slot is ever released.
+- An `Error` has a text and nothing else. A string is not released. So the error owes nothing, and neither slot is ever released.
 - `pending` belongs to a scope that contains nothing but the `Protect`. So whatever leaves the finalizer also leaves this scope. Without a finalizer there is no `w`.
 - `throw` prepares its operand in the scope of the expression, like the argument of a call.
 - `return` stores its value in a result slot and leaves. The value waits there while finalizers run.
@@ -114,17 +150,24 @@ More than one return can wait at the same time:
 
 So a body has one result slot for the `return`s that no finalizer contains, and one for each finalizer that contains a `return`. A `return` uses the slot of the innermost finalizer around it. `ReturnExit` names the slot, and all of them belong to the root scope. Lowering makes a slot at the first `return` that needs it.
 
+Returns whose values reach the result have the type of the result. A `return` that a finalizer replaces does not count for an inferred result ([part 20](20-records-and-patterns.md#8-inferred-results)), so its value keeps a type of its own. Such returns share a slot only if the type and the access of their values are the same too:
+
+    function f(b: boolean) { try { if (b) return "a"; return 2; } finally { return; } }    // void, with a slot for a string and one for an int32
+
+The value waits in its slot and is released when the finalizer replaces it, although no caller sees it.
+
 Two returns with one slot are never alive together. A `return` leaves the finalizer that contains it. The finalizer can only run again through a finalizer around it, whose slot is another one. The depth is not enough as a name: both returns below are inside of one finalizer, and both wait.
 
     try { try { } finally { return a(); } } finally { while (true) { try { return b(); } finally { break; } } }
 
 - In a constructor every return names the slot of the object under construction, also inside of a finalizer.
-- If the result is `void` or `never`, a return names null.
+- A `return` without a value names null. If the result of the body is `void` only because a finalizer replaces the others, those with a value still name their slots.
+- **For a target.** A value that waits in a result slot can be replaced, and the slot can have another type than the result of the body. So a target keeps it in storage of the type of the slot. It writes to the place that the caller has given for a result, or returns natively, only on the edge that really leaves the body, after every finalizer and cleanup on the way. Result slots can have one number in the graph of loans. That says nothing about shared storage.
 - If the path ends in the value of a return, as in `return stop(x)` and `return 1 + stop(x)`, there is no `Leave`, and the return needs no slot.
 
 ## 5. Effects
 
-`verify/scan` walks each body once and asks what can get out of it. The walk skips a transfer, a computation or a construction that cannot fail. The releases need a second walk, and only if the body has a slot of a type whose release can fail. For that walk every call of an instance can fail. When an edge leaves the root scope, the operation of the edge decides:
+`verify/scan` walks each body once and asks what can get out of it. The walk skips a transfer, a computation or a construction that cannot fail. The releases need a second walk, and only if the body can release a type whose release can fail. These are the types of its owned slots, of the places that a `Write` changes, and of the elements that a call removes, also behind a loan: `x.clear()` and `x = null` release something that no slot of the body owns. For that walk every call of an instance can fail. When an edge leaves the root scope, the operation of the edge decides:
 
 - A call of an instance is recorded as a dependency: the body can fail if that instance can.
 - Any other operation makes the body one that can fail.
@@ -132,6 +175,8 @@ Two returns with one slot are never alive together. A `return` leaves the finali
 A failure that a handler catches does not get out, so it is not recorded. A handler counts as reached if a call in the body could fail. `solve` stays as it is.
 
 **`@drop`.** A hook that can let an error out is DROP03 at its block, related to the method. This is asked after `solve`, for each hook that is used.
+
+**Tests.** `failure/releases-in-tasks` and `failure/releases-in-hooks` have values whose release fails two levels below them, by a task or by a cleanup method that closes one: in a class, an optional value, a union, a record, a list, an array and a map, released by `clear`, `remove`, `set`, an assignment to an element, a field and a whole value, and the end of a scope, in a called function and one further. The caller has an owner in its `try`, which is released. `failure/failed-releases` has an owner that must be finished in its place, which is refused, a cleanup method that fails before other releases, and handlers that read the new value after the release of the old one has failed.
 
 ## 6. The walk through a protected region
 

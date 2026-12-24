@@ -11,7 +11,7 @@ This page lists the checks and what each of them can show. The [design of the ca
 | Folder | What it checks |
 | --- | --- |
 | `test/architecture` | which folder may import which, the length and the inputs of functions, the forms of code that the design rules out, names that nothing uses, and that every file of the design exists |
-| `test/cases` | the case corpus: programs with the outcome that the language requires. A name in `agreed.txt` may not disagree again. |
+| `test/cases` | the case corpus: programs with the outcome that the language requires. Every case has to agree with the compiler. |
 | `test/binding`, `test/check`, `test/model`, `test/platform`, `test/signatures`, `test/syntax`, `test/types` | the stages up to the types of declarations, called directly |
 | `test/program` | lowering and the driver: the operations of a body in order, instances, constants, limits |
 | `test/verify` | the ownership rules on random bodies, compared with a small reference model in the test |
@@ -30,7 +30,7 @@ node test/cases/run.mjs released PACKAGE        # 0.2.0 in the folder PACKAGE
 
 ## Checks with a backend
 
-The tests of [`tsonic-javascript`](https://github.com/tsoniclang/tsonic-javascript) take the same corpus, emit every accepted case that has calls, and run the calls in Node. They also run programs with workers, locks, tasks and external functions.
+The tests of [`tsonic-js`](https://github.com/tsoniclang/tsonic-js) take the same corpus, emit every accepted case that has calls, and run the calls in Node. They also run programs with workers, locks, tasks and external functions.
 
 The comparison of whole projects checks, emits and runs each project with two compilers and compares outcome, findings, output and errors:
 
@@ -40,7 +40,7 @@ node test/projects/run.mjs time CURRENT
 node test/projects/run.mjs scale CURRENT
 ```
 
-`RELEASED` is the folder of the package 0.2.0, `CURRENT` the folder of a backend after its build. The projects are the corpus, recorded programs, the samples of the handbook, Tsumo, and the compiler itself.
+`RELEASED` is the folder of the package 0.2.0, `CURRENT` the folder of a backend after its build. The projects are the corpus, recorded programs, the samples of the handbook, and the compiler itself.
 
 ### Optional projects
 

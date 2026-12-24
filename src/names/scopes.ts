@@ -7,14 +7,17 @@ import type { NameId, NodeId } from "../syntax/node.js";
 import type { SlotOperator } from "../syntax/operators.js";
 import { Identifier } from "../syntax/production.js";
 import type { Syntax } from "../syntax/tree.js";
+import { missingValue } from "./ambient-names.js";
 import type { CaptureUse } from "./captures.js";
 import type { Closure } from "./closure.js";
-import type { CoreCatalog, CoreDeclaration } from "./core.js";
-import { nameId, type DeclarationId, type ScopeId, type Declaration } from "./declaration.js";
+import type { CoreDeclaration } from "./core.js";
+import { exported, nameId, type DeclarationId, type Declaration } from "./declaration.js";
+import { hasParts } from "./destructuring.js";
 import { Links } from "./links.js";
 import { Declarations, type OperatorGroup } from "./members.js";
-import { missingValue, Resolution, Resolver } from "./resolve-names.js";
-import { Family, type InputSource, type NamedLink, type StaticInput, type TypeBinding, type TypeTarget,
+import { Resolution } from "./resolution.js";
+import { Resolver } from "./resolve-names.js";
+import { Family, type InputSource, type StaticInput, type TypeBinding, type TypeTarget,
     type ValueBinding } from "./symbol.js";
 
 export class Bindings {
@@ -31,14 +34,11 @@ export class Bindings {
     }
 
     syntax(): borrow<Syntax> { return this.tree; }
-    core(): borrow<CoreCatalog> { return this.declared.heads.core; }
 
     captureCount(arrow: NodeId): uint32 { return this.rows.captures.count(arrow); }
 
     capture(arrow: NodeId, index: uint32): CaptureUse { return this.rows.captures.at(arrow, index); }
 
-    link(site: NodeId): NamedLink | null { return this.symbols.link(site); }
-    broken(name: NameId, external: boolean): boolean { return this.symbols.broken(name, external); }
     family(name: NameId): Family | null {
         const value = this.symbols.value(this.declared.heads, name, false);
         return is<Family>(value) ? value : null;
@@ -52,7 +52,25 @@ export class Bindings {
         return this.symbols.value(this.declared.heads, name, true);
     }
 
-    scopeCount(): uint32 { return this.rows.scopes.count(); }
+    // Whether another module can call the function by a name, also by one that a list gives it.
+    exportsFunction(id: DeclarationId): boolean {
+        const group = this.family(nameId(this.tree, this.nameNode(id)));
+        return exported(this.tree, this.definition(id)) || (group !== null && this.symbols.exportsFamily(group.first));
+    }
+
+    // `Indexed` of the language, if a name of the program leads there.
+    indexed(): DeclarationId | null {
+        const type = this.declared.heads.indexed;
+        return type === null ? null : type.owner;
+    }
+
+    exportedType(name: NameId): TypeTarget | null { return this.symbols.exportedType(this.tree, this.declared.heads, name); }
+
+    // What the name means for a type inside of its file.
+    localType(name: NameId): TypeTarget | null { return this.symbols.type(this.declared.heads, name); }
+
+    exportSite(name: NameId): NodeId | null { return this.symbols.exportSite(this.tree, this.declared.heads, name); }
+
     count(): uint32 { return this.declared.rows.count(); }
 
     declarationAt(position: uint32): DeclarationId {
@@ -67,6 +85,15 @@ export class Bindings {
     extent(id: DeclarationId): uint32 { return this.declaration(id).end; }
     parent(id: DeclarationId): DeclarationId | null { return this.declaration(id).parent; }
 
+    // The declaration of the pattern with this name of a module. The declaration itself if it is no such name.
+    whole(id: DeclarationId): DeclarationId {
+        const position = this.tree.patternOf(this.definition(id));
+        return position === null ? id : new Id<Declaration>(position);
+    }
+
+    // Whether the declaration is a pattern of a module. Its names follow it.
+    isPattern(id: DeclarationId): boolean { return hasParts(this.tree, this.nameNode(id)); }
+
     fieldCount(owner: DeclarationId): uint32 { return this.declared.members.fieldCount(owner); }
 
     fieldAt(owner: DeclarationId, slot: uint32): DeclarationId { return this.declared.members.field(owner, slot); }
@@ -77,6 +104,9 @@ export class Bindings {
 
     initializer(owner: DeclarationId): DeclarationId | null { return this.declared.members.initializer(owner); }
 
+    // The members that share the name of this one.
+    siblings(id: DeclarationId): Family { return this.declared.members.family(id); }
+
     instanceMember(owner: DeclarationId, site: NodeId): DeclarationId | null {
         return this.declared.members.lookup(this.tree, owner, site, false);
     }
@@ -86,7 +116,6 @@ export class Bindings {
     }
 
     ownerOf(node: NodeId): DeclarationId | null { return this.rows.owners.at(node); }
-    scopeOf(node: NodeId): ScopeId { return this.rows.scopes.at(node); }
 
     wildcardOwner(site: NodeId): NodeId | null { return this.rows.inputs.wildcard(site); }
 
@@ -134,13 +163,18 @@ export class Bindings {
 
     decorator(id: DeclarationId): CoreDeclaration | null { return this.rows.decorators.at(id); }
 
-    finFactory(call: NodeId): CoreDeclaration | null { return this.rows.finFactory(this.tree, call); }
+    indexFactory(call: NodeId): CoreDeclaration | null { return this.rows.indexFactory(this.tree, call); }
 
     hasRequests(id: DeclarationId): boolean { return this.rows.required.lookup(id.position, 0) !== null; }
 
     callTarget(call: NodeId): ValueBinding | null { return this.rows.callTarget(this.tree, call); }
 
+    // Whether the node is a name for a value: `read`, or `n.read` with a module `n`.
+    named(node: NodeId): boolean { return is<Identifier>(this.tree.production(node)) || this.pointed(node); }
+    pointed(node: NodeId): boolean { return this.rows.pointed.lookup(node.position, 0) !== null; }
+
     value(node: NodeId): ValueBinding | null {
+        if (this.pointed(node)) return this.rows.values.at(node);
         const data = this.tree.production(node);
         if (!is<Identifier>(data) || (!data.role.same(valueNameRole) && !data.role.same(constructorNameRole)
             && !data.role.same(operatorBaseName) && !data.role.same(decoratorNameRole))) {
@@ -151,7 +185,8 @@ export class Bindings {
 
     requireValue(node: NodeId, reports: mut<Reports>): ValueBinding | null {
         const value = this.value(node);
-        if (value === null) return missingValue(this.tree, this.symbols, node, reports);
+        // The finding about a name behind a module is there already.
+        if (value === null && !this.pointed(node)) return missingValue(this.tree, this.symbols, this.declared.heads, node, reports);
         return value;
     }
 
@@ -160,17 +195,21 @@ export class Bindings {
         if (actual === null || !actual.same(owner)) throw new Error("Value outside declaration");
         return this.value(node);
     }
-
 }
 
-export function bindProject(syntax: owned<Syntax>, closure: Closure, prelude: boolean, reports: mut<Reports>): Bindings | null {
+export function bindProject(syntax: owned<Syntax>, closure: Closure, reports: mut<Reports>): Bindings | null {
     if (reports.stopped() || !syntax.admitPass(chargeBinding, reports)) return null;
-    let declared = new Declarations(syntax, prelude);
-    if (!declared.collect(syntax, reports)) return null;
-    const symbols = Links.bind(syntax, closure, declared.heads, reports);
+    let tree = move(syntax);
+    let declared = new Declarations(tree);
+    if (!declared.collect(tree, reports)) return null;
+    const symbols = Links.bind(tree, closure, declared.heads, reports);
     if (symbols === null) return null;
-    let rows = new Resolution(syntax);
-    let resolver = new Resolver(syntax, declared, symbols, rows, reports);
+    let rows = new Resolution(tree);
+    let resolver = new Resolver(tree, declared, symbols, rows, reports);
     if (!resolver.run()) return null;
-    return new Bindings(move(syntax), move(declared), move(rows), move(symbols));
+    if (rows.indexed === null && tree.language() !== null) {
+        tree.withdraw();
+        declared.withdraw(tree.definitionCount());
+    }
+    return new Bindings(move(tree), move(declared), move(rows), move(symbols));
 }

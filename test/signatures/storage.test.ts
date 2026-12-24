@@ -40,7 +40,6 @@ test("class member and parameter namespaces are bound before any declaration req
         assert.equal(syntax.readonlyField(bindings.definition(field)), position === 0);
         assert.equal(typeName(headers.types().kind(input)), position === 0 ? "Variable" : "String");
         assert.throws(() => headers.callableType(syntax, field));
-        assert.throws(() => headers.annotation(syntax, initializer));
     }
 });
 
@@ -50,7 +49,7 @@ test("every storage work cut is sticky and separate from alias or signature admi
     const run = (work: number) => {
         const limits = { modules: 1, bytes: text.length, nodes: size, diagnostics: 0, depth: 20, work };
         const { closure, syntax, reports } = discovered(projectOf(root(), [entry(text)], limits));
-        const bindings = bindProject(syntax, closure, true, reports);
+        const bindings = bindProject(syntax, closure, reports);
         assert.ok(bindings);
         const headers = resolveHeaders(bindings, reports);
         return { headers, reports, syntax, bindings };

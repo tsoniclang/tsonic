@@ -14,19 +14,16 @@ function select(api, program, options, { roots, exports }) {
     for (const [i, entry] of api.programEntries(program).entries()) if (chosen.has(entry.root)) api.selectEntry(options, i);
 }
 
-function bind(api, program, options, providers) {
+function link(api, program, options, providers) {
     const place = ({ source, start }) => source + "@" + start;
-    const places = new Map(api.externals(program).map((site, position) => [place(site), position]));
+    const ids = new Map(api.externals(program).map(site => [place(site), site.id]));
     for (const row of providers) {
-        const position = places.get(place(row));
-        if (position === undefined) continue;
-        const { artifact, dependencyClosure, importOnlyRun, inert, profile } = row.evidence;
-        api.bindExternal(options, position, row.revision, api.providerFunction(row.specifier, row.symbol, row.locations),
-            api.loadingEvidence(artifact, dependencyClosure, importOnlyRun, inert, profile === "NodeWorker"));
+        const id = ids.get(place(row));
+        if (id !== undefined) api.linkFunction(options, id, "native", row.specifier, "named", row.symbol);
     }
 }
 
-// `api` has the functions of the compiler, and `publish` writes an output into a new folder.
+// `api` has the functions of the compiler, and `publish` writes an output into a new folder. A backend has it in `scripts/project.mjs`.
 export function adapted(api, publish) {
     return {
         prepare: project => build(api, project),
@@ -36,7 +33,7 @@ export function adapted(api, publish) {
         emit({ program }, project) {
             const options = api.createOptions(project.worker);
             select(api, program, options, project);
-            bind(api, program, options, project.providers);
+            link(api, program, options, project.providers);
             const { project: output, diagnostic } = api.emitJavaScript(program, options);
             if (output === null) return { refused: diagnostic.code, message: diagnostic.message };
             return { exports: output.exports, publish: path => publish(path, output) };
@@ -45,7 +42,7 @@ export function adapted(api, publish) {
 }
 
 export async function current(folder) {
-    const load = name => import(pathToFileURL(join(resolve(folder), "dist", name)));
-    const [api, { publish }] = await Promise.all([load("index.js"), load("publish.js")]);
-    return adapted(api, publish);
+    const at = name => join(resolve(folder), name), load = name => import(pathToFileURL(at(name)));
+    const [api, { write }] = await Promise.all([load("dist/index.js"), load("scripts/project.mjs")]);
+    return adapted(api, (path, output) => write(path, output, { runtime: at("dist/runtime") }));
 }

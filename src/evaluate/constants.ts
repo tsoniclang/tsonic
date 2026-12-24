@@ -1,10 +1,10 @@
 import { Id } from "../base/id.js";
 import { AbsentConstant, AggregateConstant, CallableConstant, type Constant, type ConstantId,
-    FilledConstant, ScalarConstant, TextConstant } from "../core/constant.js";
+    FilledConstant, ScalarConstant, TextConstant, PatternConstant } from "../core/constant.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
 import { NumericBits } from "../platform/bits.js";
-import { kindAbsence, kindBoolean, kindString, numeric } from "../types/domains.js";
+import { kindAbsence, kindBoolean, kindList, kindString, numeric } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { type TypeId, UnionType } from "../types/type-rows.js";
 import { Scalar, truth } from "../types/value.js";
@@ -12,7 +12,7 @@ import type { Account } from "./account.js";
 import type { Memory } from "./memory.js";
 import type { Source } from "./source.js";
 import { Cell, CellPlace, ErrorValue, FunctionValue, type ObjectId, ObjectMark, plainCell, ShownValue, TextValue,
-    type Value } from "./value.js";
+    type Value, PatternValue } from "./value.js";
 
 export function isUnion(types: Types, type: TypeId): boolean { return is<UnionType>(types.at(type).shape); }
 
@@ -41,6 +41,7 @@ export function zeroOf(types: Types, type: TypeId): Cell | null {
 export function armOf(source: Source, union: AggregateConstant): TypeId {
     const payload = source.value(source.component(union.components, 0));
     if (is<ScalarConstant>(payload)) return payload.type;
+    if (is<PatternConstant>(payload)) return payload.type;
     if (is<AbsentConstant>(payload)) return payload.type;
     if (is<AggregateConstant>(payload)) return payload.type;
     if (is<FilledConstant>(payload)) return payload.type;
@@ -56,6 +57,7 @@ export function armOf(source: Source, union: AggregateConstant): TypeId {
 export function flat(constant: Constant): Value | null {
     if (is<ScalarConstant>(constant)) return constant.value;
     if (is<TextConstant>(constant)) return new TextValue(constant.value);
+    if (is<PatternConstant>(constant)) return new PatternValue(constant.value);
     if (is<AbsentConstant>(constant)) return Scalar.absent();
     if (is<CallableConstant>(constant)) return new FunctionValue(constant.target, null);
     return null;
@@ -98,7 +100,8 @@ class Loading {
         constant: AggregateConstant): ObjectId | null {
         const count = constant.components.count;
         if (!account.takeSteps(count) || !account.takeObject(count)) return null;
-        const object = memory.make(count);
+        const growing = source.types().kind(constant.type).same(kindList);
+        const object = growing ? memory.open(count) : memory.make(count);
         for (let position: uint32 = 0; position < count; position += 1) {
             const part = source.component(constant.components, position);
             appendRow(this.waiting, new Waiting(part, new CellPlace(object, position)));

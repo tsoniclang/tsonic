@@ -1,4 +1,5 @@
 import type { Reports, TrialFindings } from "../diagnostics/reports.js";
+import type { Detached } from "../flow/routes.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { SubstitutionMark } from "../types/requirements.js";
 import type { Boundary, TypedRows } from "./body.js";
@@ -27,6 +28,57 @@ export class Attempt {
         context.headers.rewindSubstitutions(this.requirements);
         return reports.discardTrial(this.findings);
     }
+
+    // As `discard`, but what was found stays.
+    report(context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): void {
+        rows.rewind(this.start);
+        context.headers.rewindClaims(this.claims);
+        context.headers.rewindAnnotations(this.annotations);
+        context.headers.rewindSubstitutions(this.requirements);
+        if (reports.stopped()) reports.discardTrial(this.findings);
+        else reports.commitFlow(this.findings.count);
+    }
+}
+
+// What a path knows and has written.
+class FlowMark {
+    private readonly inputs: uint32;
+    private readonly written: uint32;
+    private readonly facts: uint32;
+
+    constructor(context: Context) {
+        this.inputs = context.flow.inputs.count();
+        this.written = context.flow.written.count();
+        this.facts = context.flow.facts.mark();
+    }
+
+    rewind(context: mut<Context>): void {
+        while (context.flow.inputs.count() > this.inputs) context.flow.inputs.pop();
+        context.flow.written.truncate(this.written);
+        context.flow.facts.undo(this.facts);
+    }
+}
+
+// A part of an expression that is checked only to see whether it fits. Nothing arrives at the regions around it.
+export class Probe {
+    private readonly attempt: Attempt;
+    private readonly flow: FlowMark;
+    private readonly exits: Detached;
+    readonly checks: uint32;
+
+    constructor(context: mut<Context>, rows: TypedRows, checks: uint32, reports: mut<Reports>) {
+        this.attempt = new Attempt(context, rows, reports);
+        this.flow = new FlowMark(context);
+        this.exits = context.exits.detach();
+        this.checks = checks;
+    }
+
+    // Whether there was no finding.
+    discard(context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): boolean {
+        context.exits.attach(this.exits);
+        this.flow.rewind(context);
+        return this.attempt.discard(context, rows, reports);
+    }
 }
 
 // A loop is checked again from here. The facts go back to the start, the work does not.
@@ -34,25 +86,19 @@ export class Round {
     private readonly start: Boundary;
     private readonly annotations: uint32;
     private readonly claims: uint32;
-    private readonly inputs: uint32;
-    private readonly written: uint32;
-    private readonly facts: uint32;
+    private readonly flow: FlowMark;
 
     constructor(context: Context, rows: TypedRows) {
         this.start = rows.boundary();
         this.annotations = context.headers.annotationMark();
         this.claims = context.headers.claimMark();
-        this.inputs = context.flow.inputs.count();
-        this.written = context.flow.written.count();
-        this.facts = context.flow.facts.mark();
+        this.flow = new FlowMark(context);
     }
 
     rewind(context: mut<Context>, rows: mut<TypedRows>): void {
         rows.rewind(this.start);
         context.headers.rewindAnnotations(this.annotations);
         context.headers.rewindClaims(this.claims);
-        while (context.flow.inputs.count() > this.inputs) context.flow.inputs.pop();
-        context.flow.written.truncate(this.written);
-        context.flow.facts.undo(this.facts);
+        this.flow.rewind(context);
     }
 }

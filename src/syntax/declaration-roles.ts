@@ -11,7 +11,6 @@ class RoutineRole implements ImplicitlyCopyable {
 export type { RoutineRole };
 
 export const routineFunction = new RoutineRole("Function");
-export const routineExternalFunction = new RoutineRole("ExternalFunction");
 export const routineMethod = new RoutineRole("Method");
 export const routineStaticMethod = new RoutineRole("StaticMethod");
 export const routineRequirement = new RoutineRole("Requirement");
@@ -26,7 +25,11 @@ class ContractRole implements ImplicitlyCopyable {
 export type { ContractRole };
 
 export const contractClass = new ContractRole("Class");
+export const contractExternalClass = new ContractRole("ExternalClass");
 export const contractInterface = new ContractRole("Interface");
+
+// A class of the program or of a library.
+export function classRole(role: ContractRole): boolean { return !role.same(contractInterface); }
 
 class ParameterRole implements ImplicitlyCopyable {
     readonly label: NodeKind;
@@ -41,6 +44,7 @@ export const ordinaryParameter = new ParameterRole("Parameter");
 export const receiverParameterRole = new ParameterRole("ReceiverParameter");
 export const arrowParameterRole = new ParameterRole("ArrowParameter");
 export const catchParameterRole = new ParameterRole("CatchParameter");
+export const loopItemRole = new ParameterRole("LoopItem");
 export const signatureParameter = new ParameterRole("SignatureInput");
 
 class ModuleAction implements ImplicitlyCopyable {
@@ -68,6 +72,7 @@ export type { LinkRole };
 
 export const ordinaryLink = new LinkRole("Link");
 export const typeOnlyLink = new LinkRole("TypeLink");
+export const namespaceLink = new LinkRole("NamespaceLink");
 
 class SequenceRole implements ImplicitlyCopyable {
     readonly label: NodeKind;
@@ -80,7 +85,8 @@ export type { SequenceRole };
 
 export const sequenceTypeArguments = new SequenceRole("TypeArguments");
 export const sequenceTypeParameters = new SequenceRole("TypeParameters");
-export const sequenceOriginMap = new SequenceRole("OriginMap");
-export const sequenceOriginField = new SequenceRole("OriginField");
+// `{ name: T }`. In `origins` it gives fields their origins.
+export const sequenceRecord = new SequenceRole("RecordType");
+export const sequenceRecordField = new SequenceRole("RecordField");
 export const sequenceImplements = new SequenceRole("Implements");
 export const sequenceConstructorTarget = new SequenceRole("ConstructorTarget");

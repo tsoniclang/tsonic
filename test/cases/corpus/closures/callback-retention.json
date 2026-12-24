@@ -437,7 +437,9 @@
                 "function pass(v: owned<View>): View { return move(v); }",
                 "export declare function foreign(v:owned<View>):View;function f():Forward { return foreign; }export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "v1", "operations": [{ "start": 206, "independent": true, "parameters": [{  }] }] }
+              "named": [
+                { "id": "foreign", "name": "foreign", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "result", "keeps": false }] } }
+              ]
             }
           ],
           "accepted": true
@@ -460,7 +462,9 @@
                 "function pass(v: owned<View>): View { return move(v); }",
                 "export declare function foreign(v:owned<View>):View;function f():Forward { return foreign; }export function main(): void {}"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "v1", "operations": [{ "start": 206, "independent": true, "parameters": [{ "retained": true }] }] }
+              "named": [
+                { "id": "foreign", "name": "foreign", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "result", "keeps": true }] } }
+              ]
             }
           ],
           "refused": [
@@ -504,7 +508,6 @@
         {
           "name": "task-int8-callback-cannot-detach",
           "source": [
-            "import { Task, Sequence } from \"tsonic/resources\";",
             "class View implements Copyable {",
             "    value: borrow<int8, x>;",
             "    constructor(x: int8) { this.value = x; }",
@@ -514,7 +517,7 @@
             "function use(f:(v:owned<View>)=>Task<int8>, x:int8):void { f(new View(x)); }export function main(): void {}"
           ],
           "refused": [
-            { "code": "ORIGIN02", "at": "new View(x)", "start": 317, "end": 328, "related": [{ "at": "x:int8", "start": 300, "end": 306 }] }
+            { "code": "ORIGIN02", "at": "new View(x)", "start": 266, "end": 277, "related": [{ "at": "x:int8", "start": 249, "end": 255 }] }
           ]
         }
       ]
@@ -525,7 +528,6 @@
         {
           "name": "sequence-int8-callback-cannot-detach",
           "source": [
-            "import { Task, Sequence } from \"tsonic/resources\";",
             "class View implements Copyable {",
             "    value: borrow<int8, x>;",
             "    constructor(x: int8) { this.value = x; }",
@@ -535,7 +537,7 @@
             "function use(f:(v:owned<View>)=>Sequence<int8>, x:int8):void { f(new View(x)); }export function main(): void {}"
           ],
           "refused": [
-            { "code": "ORIGIN02", "at": "new View(x)", "start": 321, "end": 332, "related": [{ "at": "x:int8", "start": 304, "end": 310 }] }
+            { "code": "ORIGIN02", "at": "new View(x)", "start": 270, "end": 281, "related": [{ "at": "x:int8", "start": 253, "end": 259 }] }
           ]
         }
       ]

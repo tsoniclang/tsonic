@@ -1,0 +1,100 @@
+import { Id } from "../base/id.js";
+import { Origin, roleWritten } from "../core/origin.js";
+import type { Operand, Taken } from "../core/place.js";
+import type { Slot, SlotId } from "../core/slot.js";
+import { Split } from "../core/split.js";
+import { Error, is, type ImplicitlyCopyable, type mut } from "../platform/core.js";
+import type { NodeId } from "../syntax/node.js";
+import type { PassingMode } from "../types/type-rows.js";
+import type { TypedRows } from "../typing/body.js";
+import { Building, Element, type ExpressionId, Payload, Projection, Read, ResourceCall, View } from "../typing/expressions.js";
+import type { LocalId } from "../typing/locals.js";
+import type { Splitting } from "../typing/statements.js";
+import { destinationRoot, expression, granted } from "./expressions.js";
+import type { Frame } from "./frame.js";
+import { hold, needsPin, unpin } from "./pins.js";
+import { projected } from "./places.js";
+import { read } from "./transfers.js";
+import { install, operand } from "./values.js";
+
+// A source with its loan, and the position.
+class Cut implements ImplicitlyCopyable {
+    readonly source: Taken;
+    readonly at: Operand;
+
+    constructor(source: Taken, at: Operand) {
+        this.source = source;
+        this.at = at;
+    }
+}
+
+function declare(frame: mut<Frame>, rows: TypedRows, local: LocalId | null): void {
+    if (local !== null) frame.declare(local, rows.locals.at(local));
+}
+
+// The source and the position of one split, as they are written.
+class Written implements ImplicitlyCopyable {
+    private readonly source: ExpressionId;
+    private readonly at: ExpressionId;
+    private readonly mode: PassingMode;
+
+    constructor(source: ExpressionId, at: ExpressionId, mode: PassingMode) {
+        this.source = source;
+        this.at = at;
+        this.mode = mode;
+    }
+
+    // The place is held while the position is evaluated, and lent afterwards.
+    private placed(frame: mut<Frame>, rows: TypedRows): Cut | null {
+        const root = destinationRoot(frame, rows, this.source);
+        if (root === null) return null;
+        if (!is<Id<Slot>>(root)) throw new Error("Expected storage for a split");
+        const node = rows.expressions.at(this.source).node;
+        const place = projected(frame, rows, this.source, root, false);
+        const pin = needsPin(rows, this.at) ? hold(frame, node, place) : null;
+        const position = expression(frame, rows, this.at);
+        if (position === null) return null;
+        unpin(frame, node, pin);
+        const loan = read(frame, node, place, this.mode);
+        return new Cut(loan, operand(frame, position));
+    }
+
+    evaluate(frame: mut<Frame>, rows: TypedRows): Cut | null {
+        const form = rows.expressions.at(this.source).meaning;
+        if (is<Read | Building | Element | Projection | View | Payload>(form)) return this.placed(frame, rows);
+        const loan: Taken | null = granted(frame, rows, this.source, this.mode);
+        if (loan === null) return null;
+        const position = expression(frame, rows, this.at);
+        return position === null ? null : new Cut(loan, operand(frame, position));
+    }
+}
+
+function store(frame: mut<Frame>, origin: Origin, local: LocalId | null, half: SlotId): void {
+    if (local === null) return;
+    const slot = frame.slot(local);
+    install(frame, origin, slot, half);
+}
+
+// Two loans of the halves, and the names that hold them.
+export function split(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Splitting): void {
+    declare(frame, rows, action.first);
+    declare(frame, rows, action.second);
+    const row = rows.expressions.at(action.call);
+    const call = row.meaning;
+    if (!is<ResourceCall>(call)) throw new Error("Expected the call of a split");
+    const origin = new Origin(node, roleWritten);
+    const mode = call.operation.inputs.at(0);
+    const written = new Written(rows.argument(call.first, 0), rows.argument(call.first, 1), mode);
+    frame.beginExpression();
+    const cut = written.evaluate(frame, rows);
+    if (frame.stopped()) return;
+    if (cut !== null) {
+        const scope = frame.scope();
+        const first = frame.builder.loan(row.type, mode, scope);
+        const second = frame.builder.loan(row.type, mode, scope);
+        frame.emit(new Origin(row.node, roleWritten), new Split(first, second, cut.source, cut.at, action.fails));
+        store(frame, origin, action.first, first);
+        store(frame, origin, action.second, second);
+    }
+    frame.endExpression(origin);
+}

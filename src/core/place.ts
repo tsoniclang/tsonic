@@ -1,10 +1,10 @@
-import type { Id } from "../base/id.js";
+import { Id } from "../base/id.js";
 import type { TypeId } from "../types/type-rows.js";
 import { is, type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
 import type { ConstantId } from "./constant.js";
 import type { ModuleConstantId } from "./key.js";
 import type { Run } from "./run.js";
-import type { SlotId } from "./slot.js";
+import { Slot, type SlotId } from "./slot.js";
 
 // Each step carries the type that results from it.
 
@@ -30,6 +30,19 @@ export class ElementStep implements ImplicitlyCopyable {
     }
 }
 
+// The key or the value of an entry of a map. `Find` or a loop has found the entry.
+export class EntryStep implements ImplicitlyCopyable {
+    readonly entry: SlotId;
+    readonly key: boolean;
+    readonly type: TypeId;
+
+    constructor(entry: SlotId, key: boolean, type: TypeId) {
+        this.entry = entry;
+        this.key = key;
+        this.type = type;
+    }
+}
+
 // The payload of the arm with this type. The arm is known to be active.
 export class ArmStep implements ImplicitlyCopyable {
     readonly type: TypeId;
@@ -51,13 +64,47 @@ export class PayloadStep implements ImplicitlyCopyable {
     constructor(type: TypeId) { this.type = type; }
 }
 
-export type Step = FieldStep | ElementStep | ArmStep | TargetStep | PayloadStep;
+// Where one member of a union has the field. The position is null if only an instance knows it.
+export class MemberField implements ImplicitlyCopyable {
+    readonly member: TypeId;
+    readonly position: uint32 | null;
+
+    constructor(member: TypeId, position: uint32 | null) {
+        this.member = member;
+        this.position = position;
+    }
+}
+
+// The field with this name in the member that is active. All members that are left at this place have it, with one type.
+export class SharedStep implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly type: TypeId;
+    readonly fields: Run<MemberField>;
+
+    constructor(name: string, type: TypeId, fields: Run<MemberField>) {
+        this.name = name;
+        this.type = type;
+        this.fields = fields;
+    }
+}
+
+export type Step = FieldStep | SharedStep | ElementStep | EntryStep | ArmStep | TargetStep | PayloadStep;
 
 export function stepType(step: Step): TypeId {
     if (is<FieldStep>(step)) return step.type;
+    if (is<SharedStep>(step)) return step.type;
     if (is<ElementStep>(step)) return step.type;
     if (is<ArmStep>(step)) return step.type;
+    if (is<EntryStep>(step)) return step.type;
     return is<TargetStep>(step) ? step.type : step.type;
+}
+
+// The slot that says which part of the place it is.
+export function selector(step: Step): SlotId | null {
+    if (is<EntryStep>(step)) return step.entry;
+    if (!is<ElementStep>(step)) return null;
+    const index = step.index;
+    return is<Id<Slot>>(index) ? index : null;
 }
 
 export type PlaceRoot = SlotId | ModuleConstantId;

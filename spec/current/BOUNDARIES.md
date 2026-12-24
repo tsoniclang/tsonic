@@ -2,26 +2,39 @@
 
 A binding is a typed agreement, not a proof that another program is
 correct. The frontend validates the calling program. The provider connects
-an exact approved declaration to an implementation. A backend must still
+an exact declaration to an implementation. A backend must still
 meet its own calling convention, lifetime and cost requirements.
 
 ## Input
 
-The project supplies explicit binding packages alongside source. Import
-one by its resolved identity. A bare declaration, ambient namespace, symbol
-name, matching package basename, comment or type assertion grants **no**
-foreign authority. Multiple exports may alias one binding. Two overloads of
-the same name require separate contracts.
+A function without a body is known by an **id**. Its declaration says what its
+type is. **Statements** about the id say how it behaves. The author of a
+native file writes them beside the file, for the functions of this file
+only. For a library, the target makes them from the data of the platform,
+together with the text of the declarations. A bare declaration, a name, a
+comment or a type assertion states nothing. Two overloads are two ids.
 
-Each external operation needs:
+Declaration, careful values and statements become one contract for each
+operation:
 
 | Field | Requirement |
 | --- | --- |
-| Identity | Canonical package instance, module, declaration and exact overload, with a content revision tying the input to that declaration |
+| Identity | The id, for one declaration of one installed copy. For a file, the exact text for which the statements were written |
 | Signature | Type/static parameters and bounds, receiver, each parameter in order, ownership/access mode, result type and origin expressions |
 | Effects | Normal result, possible errors, writes, transfer point, retention and escape, reentry/callback sites, thread affinity, completion and suspension where applicable |
-| Trusted conditions | Safe for its full domain or explicitly unsafe with named preconditions on the appropriate inputs, result and exits. Missing information is not permission. |
+| Trusted conditions | Safe for its full domain or explicitly unsafe with named preconditions on the appropriate inputs, result and exits |
+| Allowed values | For an input that takes only certain texts, numbers or truth values: the list. The argument is a constant of it (EXTERNAL03) |
 | Provider selection | A separately supplied target implementation identity, supported concrete instances, exact native representation and calling requirements. This part is **not** a source type. |
+
+**What is not stated.** A fact without a statement has the most careful value:
+the operation can fail, an owned input is kept, a `mut` input is replaced. Where
+no value is careful enough, the declaration is refused (EXTERNAL02): this is so
+for the condition, the thread and the place of a loan.
+
+**What is left out.** A target names each part of a library that has no form
+here, with the reason. Its use is LINK10. This includes a call that could mean an
+overload that was left out, also if another one fits, because the choice would
+otherwise depend on what the target can express.
 
 Compile the contract against its actual signature. For example, a mutable
 return sourced solely from a read parameter, retaining a scoped callback
@@ -71,6 +84,12 @@ runtime closure, permission object, extra call, check or dynamic scope.
   construction, validation on every relevant path, or an actual external
   invariant. A false acknowledgement is an unsound implementation of that
   wrapper; the compiler cannot verify arbitrary native claims.
+- An operation without evidence that it is safe is an unsafe operation. Its
+  condition names the operation, the library and version, and what the author
+  vouches for, including what the library keeps. It covers later calls that the
+  author writes on the returned objects, but no missing fact. A step without a
+  place in the source to acknowledge it, such as an automatic release, a
+  conversion or a step of a loop, cannot have a condition.
 - An API requiring a precondition of its **caller** must expose it in its
   contract. It cannot be stored in an unrestricted function type. Core
   source code uses the permission locally inside an audited safe wrapper or
@@ -91,7 +110,7 @@ a guard immortal or a callback safe to retain.
 
 ### Provider-side obligations
 
-**Loading is not a call.** Importing a binding must not perform observable
+**Loading is not a call.** Importing a native file must not perform observable
 application work, including through its dependencies, native loader hooks
 or type initialization. Loading code and preparing private, unobservable
 implementation data are permitted. Opening a connection, registering an
@@ -100,7 +119,13 @@ printing a message is not. Expose meaningful initialization as an explicit
 operation with the ordinary effect and failure contract. Do not defer it to
 first use, insert a startup call or intercept the loader.
 
-The provider must guarantee this for the selected implementation, version,
+What an installed library of the platform, such as an npm package, does while
+it is loaded is outside the promises of the language, because no package states
+it. It is loaded before `main`, and an import of types alone does not load it. It
+cannot reach the program then, and an error while loading ends the program
+before `main`. ([Part 14, section 12](lld/14-descriptions.md#12-loading-errors-and-measurements))
+
+The author of a native file must guarantee this for the selected implementation, version,
 dependencies and execution profile. Require corresponding conformance
 evidence, including an import-only run in a fresh process. A silent run alone
 cannot establish absence of all external effects. A missing guarantee or
@@ -117,8 +142,8 @@ executes arbitrary provider code to infer trust during compilation.
   that aliases cannot exist, or that a wrapper can be erased. Require
   compiler-understood native guarantees for those decisions. No package
   whitelist, trait-name optimization or compensating reflection.
-- Canonical library roles such as `Mutex`, `Shared`, `FixedArray` and
-  `Fin` have source contracts specified in these pages. Only the actual
+- Canonical library roles such as `Mutex`, `Shared`, arrays and
+  `Index` have source contracts specified in these pages. Only the actual
   selected library declarations receive those semantics. Their implementations
   are not arbitrary providers that can claim those roles in a manifest.
 - A JS target requires a real supported module with exactly compatible

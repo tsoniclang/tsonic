@@ -80,8 +80,7 @@
       "cases": [
         {
           "name": "recognition-follows-resolved-operation-through-1",
-          "source": "import {is as match} from \"tsonic/core\"; class Pair<A,B>{} type _=string;function check(value:Pair<boolean,string>):boolean{return (match)<Pair<_,_>>(value);}function ordinary(value:_):string{return value;}export function main(): void {}",
-          "prelude": false,
+          "source": "class Pair<A,B>{} type _=string;function check(value:Pair<boolean,string>):boolean{return (is)<Pair<_,_>>(value);}function ordinary(value:_):string{return value;}export function main(): void {}",
           "accepted": true
         },
         {

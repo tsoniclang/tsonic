@@ -368,7 +368,9 @@
                 "export declare function read(x: boolean): boolean;",
                 "export function twice(x: boolean): boolean { return read(read(x)); }"
               ],
-              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 0, "independent": true, "parameters": [{}] }] }
+              "named": [
+                { "id": "read", "name": "read", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }
+              ]
             }
           ],
           "library": true,
@@ -380,7 +382,9 @@
             {
               "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts",
               "text": "export declare function read(x: boolean): boolean;",
-              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 0, "independent": true, "parameters": [{}] }] }
+              "named": [
+                { "id": "read", "name": "read", "facts": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }
+              ]
             }
           ],
           "library": true,

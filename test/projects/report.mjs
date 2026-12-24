@@ -3,7 +3,7 @@ export function table(rows) {
     return rows.map(row => row.map((cell, i) => i === 0 ? String(cell).padEnd(widths[i]) : String(cell).padStart(widths[i])).join("  ")).join("\n");
 }
 
-const results = ["agree", "intended", "differ", "not comparable"];
+const results = ["agree", "intended", "differ", "not comparable", "no reference"];
 const groupOf = name => name.split("/")[0];
 const time = ms => ms.toFixed(ms < 100 ? 1 : 0);
 const quotient = (is, was) => was === 0 ? "-" : (is / was).toFixed(2);

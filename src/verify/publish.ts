@@ -2,8 +2,8 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { type Uint32Vector, zeros } from "../base/uint32-vector.js";
-import { Leave, ReturnExit } from "../core/control.js";
-import { Edge, wayClosed, wayCompleted, wayFailed, wayLeft, wayReleased } from "../core/edge.js";
+import { Advance, Leave, ReturnExit } from "../core/control.js";
+import { Edge, wayClosed, wayCompleted, wayEnded, wayFailed, wayLeft, wayReleased } from "../core/edge.js";
 import { FieldStep, type Place, type PlaceId } from "../core/place.js";
 import { always, ByFlag, Continuation, Either, Flag, FlagChange, type FlagId, LivePlace, Release, ReleaseList, type ReleaseListId, type ReleaseStep,
     ScopeExit } from "../core/release.js";
@@ -149,7 +149,10 @@ class Publisher {
             // Nobody reads a flag after control has left.
             if (is<Leave>(this.records.body.rows.operations.at(id).operation)) continue;
             const outcome: Outcome = rowAt(this.outcomes, id.position);
-            if (outcome.completes) this.change(list, new Edge(id, wayCompleted), null);
+            // With an item the sequence is there again.
+            const steps = is<Advance>(this.records.body.rows.operations.at(id).operation);
+            if (steps) this.change(list, new Edge(id, wayEnded), null);
+            else if (outcome.completes) this.change(list, new Edge(id, wayCompleted), null);
             if (outcome.fails) this.change(list, new Edge(id, wayFailed), null);
             if (outcome.closes) this.change(list, new Edge(id, wayClosed), null);
         }

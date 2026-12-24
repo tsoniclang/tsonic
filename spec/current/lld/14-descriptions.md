@@ -1,0 +1,612 @@
+# 14. What a target tells the checker
+
+[Design index](README.md) · [Modules and targets](13-modules.md) · [External declarations](../BOUNDARIES.md) · [Ownership](../OWNERSHIP.md)
+
+State: built for JavaScript, with the types of npm packages. [Section 11](#11-what-is-built-and-what-a-target-needs) says what is not built.
+
+A program uses a library of a platform that has no Tsonic source. The target reads the library and tells the checker everything that the checker needs. This part says what that is, for .NET, Rust, Mojo and npm, in one form.
+
+## 1. Principles
+
+1. **Complete.** What a target has to tell follows from the checker and not from the platforms: every question that a stage asks about a declaration has a place in the answer (section 3). A new rule of the language that asks a new question adds a row there first.
+2. **Proved or left out.** Some questions have a careful value that only forbids more. For the others silence is not an answer: the platform or the author has to state it, or the declaration is left out with a reason (section 4).
+3. **No knowledge about single libraries.** A target decides by general rules of its platform. It has no list of library names with better facts.
+4. **One contract, one checker.** Text, facts and careful values become one closed contract for each operation. All stages read this contract. Conformance, overloads and instances use the mechanisms that exist for code of the program.
+5. **A description is a claim, like every external declaration.** The checker proves the program against it. It cannot prove that a library does what its types say.
+
+## 2. The interface
+
+    find(name, from)      -> Found(library) | Missing(reason)
+    describe(request)     -> answer
+
+    request
+        uses       list of (library, exports)       everything that the program imports from this target
+        members    list of names                    every name that stands behind a point in the sources
+        profile    target, platform, options that change a type or its size
+
+    answer
+        modules    list of described modules, also those that only a type refers to
+            identity       the installed library: place, version, content; and the native module
+            declarations   list of (id, native name, Tsonic text), members inside their class
+            facts          list of (id, subject, fact)
+            links          list of (id, link), for the backend only
+            omitted        list of (id, name, what is known of the inputs, reason)
+
+- Members have ids of their own, inside the entry of their class. If one native function becomes several forms, for example `f()` and `f(x)` for an optional input, each form has its own id that names the form.
+- An **id** is made by the target from the native identity: library, module, owner, name and native signature. It does not depend on what else is described. The compiler compares ids and does not read them.
+- A **subject** is the part of a declaration that a fact is about: the whole, the receiver, an input, a type parameter, the result. Two `mut` inputs have two rows.
+- A function or a class with a body is no description. It is IN10 with the field `declaration`.
+- The text of a module is the list of its declarations. The compiler puts it together and so knows the place of each id. It needs no second parser.
+- A row that is double, that names an unknown id, or that contradicts another row is IN10.
+- A **link** is for the backend: the exact native function, how it is called (function, method, constructor, reading, writing), the native type of each input and of the result, how each is converted, and how an error arrives. The compiler does not get it. `Program` has the id of the operation, and the backend finds the link by it ([interface](11-interface.md)).
+
+**Identity of a library** is the installed instance and not its name. If `a` uses `p` 1 and `b` uses `p` 2, these are two libraries with different types. The output has to load the right one for each. A target that cannot guarantee this for its output refuses the program.
+
+**One home for a type.** A type belongs to the module that defines it. Another name for it is a re-export. So the `Stream` of `"System.IO"` and the one in a signature of `"System.Net.Http"` are the same type.
+
+**Only what is used.** The answer contains the exports in `uses`, their members with a name in `members`, and the types in the signatures of these. What a program does not spell can still matter, so the following is always complete:
+- all overloads of a name, as a description or as an omission
+- all constructors of a class that is used as a value
+- interfaces with all requirements, and the interfaces that a described class satisfies
+- facts about a type as a whole, such as threads, release and what it contains. They cover all of its members, described or not.
+
+A test compares the selected with the full description: the same program has the same result, and a new line with an unrelated `.name` changes nothing.
+
+`find` gives a library of the platform. It never gives Tsonic sources: a package with these is installed and found by the compiler before the target is asked (part 13, section 6).
+
+## 3. Every question of the checker
+
+| Stage | Question | Answer |
+| --- | --- | --- |
+| names | is a name a type, a value, a module, static, a constructor, hidden, omitted or absent | text, omissions |
+| names | the same type under another name | text: re-export |
+| types | type parameters, static parameters, bounds | text |
+| types | visible fields; which can be written; exact numeric type; absence | text |
+| types | value of a constant | text |
+| types | **category**: value, owner, handle, view | fact `category` |
+| types | capability to copy | text, with the rules of section 5 |
+| types | what it contains: values of `T`, loans, handles | fact `contains` |
+| signatures | receiver and access of each input | text |
+| signatures | what a result depends on, and by which path | text: origins |
+| signatures | **where a loan can go**: only this call, the result, another input, a place that stays | fact `escapes` |
+| signatures | overloads, and which exact native function each one is | text; the id of each |
+| signatures | can an interface be a value or only a bound; which function supplies each requirement | text of the whole interface, fact `satisfies` with the id of the supplier for each requirement |
+| typing | what has changed after success and after an error | fact `writes` |
+| typing | can it end normally | fact `ends` |
+| typing | can it be used as a function value; which condition has to be acknowledged | fact `requires` |
+| verify | can it fail | fact `fails` |
+| verify | is an input kept | fact `keeps` |
+| verify | release: is there one, who does it, can it fail, what can it reach, must the value be finished | fact `release` |
+| verify | what the library does with a `T`: copy, release, keep, call | text: bounds; fact `uses` |
+| verify | when, how often, on which thread and at the same time as what a function is called | fact `calls` |
+| verify | what happens to an error of that function | fact `accepts` |
+| verify | can the operation call the program in another way | fact `reenters` |
+| verify | can a value change thread or be shared, with all other handles of the same object in mind | facts `sendable`, `shareable` |
+| verify | on which thread a call is allowed | fact `thread` |
+| verify | does it end a duty, or make a loan invalid | `owned` inputs and `mut` in the text |
+| verify | asynchronous: what happens at the call, later, and at the close | fact `protocol` |
+| evaluate | can it run in the compiler | always no; constants only |
+| instances | the same for a closed type, receiver, type arguments and static arguments | the contract with the arguments put in; the key contains them |
+| messages | name that the programmer knows, documentation | native name, fact `note` |
+
+## 4. Facts
+
+**With a careful value.** If a target says nothing, this holds. It only forbids more. A value is an upper bound: `fails yes` means that it may fail, `calls later` that it may be called later or never. It never allows something: that a library may release a value is no proof that a duty was done.
+
+| Fact | Values | Careful value |
+| --- | --- | --- |
+| `fails` | `no`, `yes` | yes |
+| `ends` | `yes`: it may end normally, `no` | yes |
+| `writes` | after success, after an error: `none`, `contents`, `replace` | replace on each end that exists. If it cannot fail, there is no end with an error. |
+| `keeps` | `no`, `yes`, for an input that is owned or copied | yes |
+| `calls` | during the call; later; how often; same or any thread; overlapping, also with itself | all of them: at once and later, often, on any thread, overlapping |
+| `accepts` | an error of the function that is passed: `no`; `native`: the platform handles it in some way, and it can be lost; `passes`: it comes out of this operation | no: the function must not fail |
+| `reenters` | `no`, `yes` | yes |
+| `sendable`, `shareable` | `no`, `yes`, `if` with type parameters | no |
+| `identity` of a handle | `yes`: every copy of the handle names the same object, so `===` compares objects; `no` | no |
+| `uses` of a type parameter | can release, can keep, can call its operations | all |
+| `provided` | a requirement has a default | no |
+| `open` | a class of the program can implement the interface | no |
+| `copies` | an `owner` can be copied by a call of the library, and the copy is independent. A clone that can see the same object is no copy; it is a function of its own or is left out. No implicit copy, copy of the bits or right to cross threads follows. | no |
+
+**What is kept for a target.** No rule of the check reads `reenters`, `repeated` of `calls`, or the access of a loan in `contains`. The frontend checks their form and keeps them for the targets.
+
+**To be stated.** There is no value that is safe for all. Without a statement the declaration is left out.
+
+| Fact | Must be stated for | Values |
+| --- | --- | --- |
+| `category` | every class | `value`, `owner`, `handle`, `view` |
+| `contains` | every class that is not `value` | type parameters, loans with their origin and access, or nothing |
+| `escapes` | every input that is a loan or contains one | `no`, or `result` with the origin in the text. Any other way out leaves the declaration out. |
+| `release` | every `owner` | the platform does it; can it fail; can it reach a loan; must it be asked for |
+| `requires` | every operation | `nothing`, a condition that the compiler knows, or a text |
+| `thread` | every operation; the profile of the output can state it once for all | `any`; the thread of a named input; the thread on which the program runs |
+| `protocol` | every asynchronous result | section 7 |
+| `values` | every input for which the library takes only certain values | the list: texts, numbers, `true` or `false`. The argument is a constant of the program that is in it. |
+
+**Impossible combinations are IN10:** a function that is called later but not kept; a loan that is kept; `accepts passes` together with `fails no`. A function that changes what it has captured is refused where calls can overlap, also if it owns what it changes: section 9, "Calls that overlap".
+
+**What the platform guarantees in general is a statement.** Safe Rust guarantees that a loan goes only where its lifetime allows. Section 6 lists these guarantees. They are the only general statements that a target makes.
+
+Who can state facts: the target from the platform's data, and the author of a native file in `<name>.rules.json` beside the declaration, for this file only. There, a function is named by its name, or by `name(types)` if it has overloads.
+
+**The rules file.** It has the same form for every target. It is an object with one field for each declaration without a body. The name of the field is
+- `name` for a function or a class, and `Class.member` for a member. A constructor is `Class.constructor`.
+- `name(types)` or `Class.member(types)` if the name has overloads. The types are those of the inputs as the source writes them. Blanks do not count.
+
+    {
+      "abs": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing",
+               "inputs": [{ "requires": "minimum" }] },
+      "Buffer": { "category": "handle", "identity": true, "contains": [["nothing"]] },
+      "Buffer.fill(uint8)": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] }
+    }
+
+| Field | Values | Function of the frontend |
+| --- | --- | --- |
+| `fails`, `ends`, `reenters` | `true`, `false` | `stateFact` |
+| `category` of a class | `"value"`, `"owner"`, `"handle"`, `"view"` | `stateFact` |
+| `identity`, `sendable`, `shareable` of a class | `true`, `false` | `stateFact` |
+| `contains` of a class | a list of `["nothing"]`, `["parameter", name]` and `["loan", origin, "read"]` or `["loan", origin, "mut"]` | `stateContains` |
+| `thread` | `"any"`, `"program"`, or `{ "input": 0 }` | `stateThread` |
+| `requires`, also of an input | `"nothing"`, `"minimum"`, or `{ "text": "…" }` | `stateRequires` |
+| `receiver` of a member | the facts of an input, about the object itself | |
+| `inputs` | a list with one object for each input, without the receiver | |
+| `keeps` of an input | `true`, `false` | `stateFact` |
+| `escapes` of an input | `"no"`, `"result"` | `stateFact` |
+| `accepts` of an input | `"no"`, `"native"`, `"passes"` | `stateFact` |
+| `writes` of an input | two of `"none"`, `"contents"`, `"replace"`: after success, after an error | `stateWrites` |
+| `calls` of an input | a list with some of `"during"`, `"later"`, `"repeated"`, `"foreign"`, `"overlapping"` | `stateCalls` |
+| `values` of an input | a list of texts, numbers or truth values | `stateText`, `stateNumber`, `stateTruth` |
+
+The command that reads the file refuses another field or another value. Everything else is a rule of the frontend: a name that fits no declaration or several is IN10, a fact that is missing or does not fit is EXTERNAL01 or EXTERNAL02, and a declaration without rules is EXTERNAL01.
+
+## 5. Four categories of a class
+
+| Category | Meaning | Rules |
+| --- | --- | --- |
+| `value` | plain data. A copy is independent. | visible fields as in any class, or none, if the platform guarantees that copies are independent |
+| `owner` | one owner, the platform releases it | only movable. Native code destroys it, exactly once, and the plan of releases says when. |
+| `view` | contains a loan | the origin is in the result type, `origins<Iter, a>`. The rules for views hold. |
+| `handle` | a name for an object of the platform that can have many names, or a value whose copies are not known to be independent, such as `CancellationToken` | see below |
+
+`contains` is about the rules only: storage, loans, completion, threads. It is no field, has no layout and no release of its own. An empty `Vec<T>` contains `T` as a full one does.
+
+**Handles.** `let b = a` gives two names for one object, and the library can have more. So:
+- a handle has no visible fields, and nothing gives out a loan of the inside of its object. A method that returns a reference to the inside is left out.
+- a changing method takes the handle by read if the handle has `identity`. Read protects the name and not the object. So no stage may take a call on a handle as free of effects, keep its result as a fact, or join two calls.
+- a handle without `identity` can hold its data in itself, as a `struct` of .NET does. A method that the platform does not mark as reading only then takes the receiver by `mut`, so that it changes this one and not a copy: `hash.Add(1)`.
+- in every other case `mut<Handle>` can only put another object into the place.
+- it is sendable or shareable only if this is safe while other names exist, for every method that takes it by read, also the changing ones
+- it cannot be marked with `@drop` or `@finish`. If an object has to be closed, `Dispose` or `close` is an ordinary method. Whoever wants the duty checked puts the handle into a class of the program with `@finish`.
+- it is copied without a duty. `===` is allowed only with the fact `identity`. `Unknown` and a value whose copies are not known to be independent cannot be compared.
+
+**Values that cross.** On a platform that shares and copies freely, only these can be passed and returned: numbers, truth values, texts, handles, functions, and values made of these. A value of a class is copied field by field on the way in and on the way out, so a change afterwards on one side is not seen on the other. This copy is an operation in the core program and not hidden in the backend.
+
+The same holds for `T` of a library type: its argument has to be one of these, after all type arguments are put in, also inside fields, captures and interface values. It has no loan and no duty. So a `List<T>` of .NET takes numbers, texts, handles and plain values, but no owner.
+
+## 6. What each platform says
+
+Checked with a small library in each language and the platform's own tool: `System.Reflection`, `rustdoc` with JSON, `mojo doc` with JSON.
+
+| Question | .NET | Rust | Mojo | npm (`.d.ts`) |
+| --- | --- | --- | --- | --- |
+| types, generics, bounds | yes | yes | yes, partly as text | yes, also types that Tsonic does not have |
+| exact numbers | yes | yes | yes | no, `number` is `float64` |
+| absence | as an attribute | `Option` | `Optional` | if written strictly |
+| access of an input | `ref`, `out`, `in` | yes | yes | no |
+| where a loan goes | `ref` and `Span` only | lifetimes | origins | no loans exist |
+| category | struct or class | from the type | from the type | handle, or plain data |
+| can fail | no | `Result` | `raises` | no |
+| threads | no | `Send`, `Sync` | no | one thread |
+| conditions | `unsafe` | `unsafe` | unsafe types | none that damage memory |
+| works in the output | attributes for NativeAOT | features | - | `exports` |
+
+**General guarantees that a target may state:**
+
+| Platform | Guarantee |
+| --- | --- |
+| .NET | Objects are handles. In a module that follows version 2 of the memory safety rules (.NET 11), `requires` is `nothing` for a function without `RequiresUnsafe`, and the rules of C# for references say where a loan goes. In every other module nothing is known from the attributes. The target states `nothing` in two cases: (1) the module belongs to the framework of the pinned version, for which the target itself states `nothing`, except for functions with a `ref`, a `Span`, a pointer or an address as a number and for the types whose purpose is unchecked memory, which it lists; (2) a C# file with `rules.json`. Every other module is described too, but each operation has a text in `requires`, such as "`Markdown.ToHtml` of Markdig 0.38: it is not known that it and the objects that it returns and keeps use memory correctly", so a call of it is acknowledged with `unsafe`. No reader can prove more: unchecked IL has no mark, and of 83 packages 3 could be verified completely. `out` is set if the call ends normally. `accepts` is `native`: a library can catch an exception. |
+| Rust | Safe functions need nothing. A loan escapes only if its lifetime also stands in the result, in another input, in the receiver or is `'static`. In the first case the origin is in the text. In the others the function is left out. |
+| Mojo | A loan goes only where its origin stands, as for Rust. Nothing says that a function is safe to call: a name with `unsafe` shows a condition, and a name without it shows nothing. So `requires` is `nothing` only with written rules, or for the functions of Mojo's own library of the pinned version that the target lists, each with the sentence of the documentation and a test at its limits. A type that cannot be moved is left out. |
+| Every target | `nothing` for an operation needs evidence: a guarantee of the platform, the library of the platform in the pinned version, or written rules. An operation without evidence is not left out for this reason alone. It has a text in `requires`, and the program acknowledges each call. The text names the operation, the library and its version, every condition that is known, and what the author of the program vouches for, including what the library keeps. It also covers later calls that the author writes on the objects that the operation returned, virtual ones included. A step that has no place in the source where it could be acknowledged is left out if it has a condition: an automatic release, a conversion, a default, a step of a protocol or of a loop, a function that supplies an interface. A native file with rules can offer it. A text never takes the place of a missing fact: where a loan goes, whether two inputs can be the same, how long something lives, calls of a function, release, thread and settling. Without these the operation is left out. `thread=any` needs evidence of its own, because an operation that uses memory correctly on one thread can still fail on two. No setting trusts a library as a whole. |
+| JavaScript | Objects are handles, `requires` is `nothing`, `accepts` is `native`. The profile states one thread for the program, which can be a worker. A function is called on it, but can overlap with itself. |
+
+**Differences that a target has to keep:**
+
+| Case | Rule |
+| --- | --- |
+| Rust `panic` | It is not an error that a program can handle. Every form of the output is built so that a panic ends the program at once, without `finally` and cleanup. `fails` comes from `Result`, and from a conversion that can fail. |
+| an error of a passed function that is called later | It has no caller that could receive it. The function must not fail, unless the library has a stated way to deliver the error. |
+| `usize`, `nint`, `Int` | the width of the selected platform |
+| `null` and `undefined` as different inputs | Leaving out an input is an overload. If a library treats `null` and `undefined` differently for the same input, only the call without it and the call with a value are described. |
+| a result that may be `null`, or has no annotation | `T \| null` |
+| `Fn`, `FnMut`, `FnOnce` | how often and overlapping |
+| Mojo `ref` with open mutability, `out`, `deinit` | two overloads, the result, `owned`. If this does not fit exactly, it is left out. |
+| a bound that Tsonic does not have, such as `new()` | left out |
+
+**Reading.** `find` and `describe` do not start the library. For Rust, the tool that reads a crate also compiles it, and that can run build scripts and procedural macros of the crate and its dependencies, as every `cargo build` does. Its JSON format is not stable, so a target supports certain versions of Rust. Mojo and .NET read compiled packages.
+
+## 7. One form for each kind of thing
+
+| In the library | In the description |
+| --- | --- |
+| function, static method, extension method | function, static method, function with the receiver as first input |
+| `&T`, `&mut T`, `T`; `imm`, `mut`, `var` | read input, `mut<T>`, `owned<T>` |
+| reference as a result | `borrow<T, a \| b>`, `mut<T, a \| b>`. A number or a text that can only be read is copied instead. `mut<uint8>` stays a loan. |
+| reference that may be missing | left out, unless it can be copied |
+| constructor | constructor. If none can be described, `new` is refused with the reason. |
+| property, indexer | a method that reads and an overload that writes; `get(index)`, `set(index, value)` |
+| event | a method that takes the function and returns a handle with `remove()` |
+| optional input, default value | overloads |
+| variable number of inputs | overloads up to a fixed number, and one with a list if the library has it |
+| `ref`, `in`, `out` | `mut<T>`, `T`, part of the result |
+| missing value | `T \| null` |
+| `Result<T, E>`, `raises`, exception | the result `T`; the operation fails with an `Error` that has the text |
+| enum | a class with constants. Flags also have `with(other)` and `has(other)` and keep the exact width. |
+| enum with data | a union of one class for each case |
+| tuple | a small class with `first`, `second` or the names that the library gives |
+| delegate, closure, function pointer | a function type |
+| function type with several signatures | overloads |
+| `A & B` of object types | one class with the members of both |
+| interface, trait | interface. An associated type is a further type parameter that the implementing type fixes. |
+| base class | inherited members, and `asBase()` for the same handle as its base class |
+| static parameter | `N extends comptime<int64>` |
+| operator | the same operator, or a method with a name |
+| iteration | the interface that `for…of` uses. Without an index, a member with the result `Sequence<T>` or `AsyncSequence<T>`, such as `GetEnumerator()`. The link says how a step and the close are made, and a step can fail. |
+| asynchronous result | `Task<T>` with `protocol` |
+| input with a fixed list of values, such as `"utf8" \| "hex"` | a `string`, a number or a `boolean` with the fact `values`. Such a function cannot be passed on as a value or fulfil an interface, because the list would be lost. |
+| type that has only fields, such as the options of a call | a class of the category `value` with these fields. The constructor takes the required ones. A field that can be left out is `T \| null`, and `null` means that it is not passed. If a field decides about the result, such as `withFileTypes: true`, each value of it is a class of its own, and the field is fixed there and cannot be written. |
+| value that a module exports and that can change, such as `process.exitCode` | a method that reads and one that writes the real place in the library |
+| constant without a known value, such as `os.EOL` | a method that reads it |
+| export without a name, such as the default export of an npm package | an export with the name of its declaration, or if it has none, with a name that the target makes from that of the module |
+| `any`, `unknown`, `object` | `Unknown` |
+| text | `string`. The link says how it is converted. A loan never points into a converted text. |
+
+**`protocol`** says, for the call, for the settling and for the close: what runs, what can fail, which inputs are taken, on which thread it settles, and who owns a result that nobody received. A native result without a way to close it is accepted only where the program cannot close it. It is not built. JavaScript does not need it: every result arrives on the thread of the program, and closing a task ends the waiting and not the work of the library. The exact values are fixed with the first target whose libraries settle on other threads ([part 9](09-concurrency.md)).
+
+**Several signatures of one function.** For each number of inputs and each kind of input that has a form, the reader asks the compiler of the platform which signature it takes. If it always takes the same one, that is the description, and signatures that say the same are one. An input that accepts several types is described with those types that have a form. If the answer is not the same for all values, the call is left out. An input is never made wider to get a result.
+
+**Left out, with this reason:** needs a subclass; members of `dynamic`, and reflection; not possible with NativeAOT; a loan goes to a place that the description cannot name; absence inside absence would be lost; two overloads have the same form in Tsonic; a bound has no form in Tsonic; a macro; a type that cannot be moved.
+
+**Names.** The spelling of the library stays. If Tsonic cannot have it, one rule makes the name on every platform: a nested type is `Outer_Inner`; if one name stands for several types with a different number of type parameters, those with parameters get the number, as in `Comparer_1`. If that name exists too, the type is left out. A message about an operation of a library, or about its description, shows the native name. A message about something left out shows the name in Tsonic, and its reason can have the native one.
+
+## 8. Examples
+
+The facts are shortened to what is special.
+
+**.NET.** The program uses `Write` and `Flush`:
+
+    export declare class Stream implements ImplicitlyCopyable { private constructor(); }
+    export declare class StreamWriter implements ImplicitlyCopyable {
+        constructor(stream: Stream);
+        constructor(path: string);
+        Write(value: string): void;
+        Write(value: int32): void;
+        Write(value: Unknown): void;   // object
+        Flush(): void;
+    }
+    facts     Stream, StreamWriter: category handle, contains nothing
+
+**Rust.** `fn first(&self) -> Option<&u8>`, `fn slot(&mut self, i: usize) -> &mut u8`, and `fn save<'a>(to: &mut Option<&'a i32>, from: &'a i32)`:
+
+    export declare class Buffer {
+        constructor();
+        first(): uint8 | null;
+        slot(this: mut<Buffer>, i: uint64): mut<uint8>;
+    }
+    facts     Buffer: category owner, contains nothing, release by the platform, cannot fail; sendable, shareable
+              slot: escapes result
+    omitted   save: a loan goes to another input
+
+**Mojo.** `def each[T: Copyable, //, N: Int](items: List[T], mut count: Int, var last: T)`:
+
+    export declare function each<T extends Copyable, N extends comptime<int64>>(items: List<T>, count: mut<int64>, last: owned<T>): void;
+    facts     fails no; count writes contents; items and count escape no
+
+**npm.** `markdown-it`:
+
+    export declare class MarkdownIt implements ImplicitlyCopyable {
+        constructor();
+        render(text: string): string;
+    }
+    facts     category handle
+
+## 9. Use of the answer
+
+1. `project/descriptions` checks the form of an answer and its limits, puts the text together and keeps the place of each id. It does not interpret a fact.
+2. The text goes through the same parser, names and signatures as a file. A finding in it is IN10 with the id, the native name and the code of the finding.
+3. `signatures/external` matches facts with declarations, adds the careful values, refuses a contradiction or a missing statement, and makes one contract for each operation.
+4. The use of something left out is LINK10 at the use, with the reason. An overload that is left out keeps the number of its inputs and what is known of their types. If it could fit a call, the call is refused. So no other overload is chosen silently in its place.
+5. `Program` has for each use: id, contract, and the closed receiver, type and static arguments. The backend calls exactly the linked function. If the platform compiler selects overloads again, as for Mojo and Rust, the output has to be written so that only the linked one fits. Otherwise the target refuses.
+
+**Inside**
+
+1. *Collecting the answer.* `project/input-data` keeps the rows as they come. The first `describeModule` ends collecting: a later `wantedModules` or a new source is IN10. The answer is admitted once, by `checkSource`.
+2. *Items.* `source/items` has one row for each id: its name, native name, module and statements. An id that comes twice is IN10. The rows do not move. Later stages refer to them with `ItemId`.
+3. *Text.* `project/descriptions` makes one source for each described module:
+
+        export declare function statSync(path: string): Stats;
+        import type { Stats } from "…";                  // a referTo
+        export { Stats as FileStats } from "…";          // a passOn
+
+    The k-th path in it is the module of the k-th id, so the text behind `from` is never looked up, and no source of a program can write it. The compiler keeps where the text of each item begins. This source is parsed, bound and counted for the limits like a file.
+4. *Place.* After parsing, each item gets its declaration: in a described module by its beginning, in a file by the name of `nameItem`. An item with no declaration or with two is IN10. So is a declaration in a described module without an item.
+5. *Contract.* When the signature of an operation is formed, `signatures/external` makes its contract from the statements, once. The contract is a row beside the header. No stage after this one sees a statement. When a signature with type parameters is applied, `signatures/applied` closes the contract with it.
+6. *Findings.* A finding inside a described module is no fault of the program. The whole answer is then IN10, with the id, the native name and the code of the finding. A missing or wrong statement about a function in a file is EXTERNAL01 or EXTERNAL02 at its declaration, because the author of the file can correct it.
+
+**The contract of one operation**
+
+| Part | From | Without a statement |
+| --- | --- | --- |
+| can fail | `fails` | yes |
+| can end | `ends`; has to agree with the result `never` | as the result says |
+| condition of the whole and of each input | `requires`: `"nothing"`, `"minimum"` (the smallest number of the type is excluded), `"text"` | EXTERNAL02 |
+| thread | `thread` | EXTERNAL02 |
+| what happens to an input after success and after an error | `writes`; only for a `mut` input | `replace`; after an error only if it can fail |
+| whether an input is kept | `keeps`; only for an `owned` input | yes |
+| where a loan goes | `escapes`: `"no"`, or `"result"` if the result has the input as its origin | EXTERNAL02 for an input that is a loan and no plain value |
+| calls of a function | `calls`, `accepts` | an input that is lent is not called later. Everything else is possible, and the function must not fail. |
+| fixed values of an input | `values` | every value |
+| other calls of the program | `reenters` | yes. What a library has kept owns what it uses, so no loan or fact of the caller depends on it. |
+
+**Not supported yet.** The contract then has a reason instead of a permission, and each use of the operation is LINK10 with it and the native name, as a call and as a value. At first these are: a function that can be called on another thread, also because `calls` is missing, which the reason then says, a function that must not fail (`accepts` is `no`), a function whose calls can overlap if it can change something (rules 2 to 4 below), and `thread` with an input. An operation that is not used is no fault.
+
+**Calls that overlap.** Two calls of one function overlap if the second one begins before the first one has ended: the function calls something that calls it again, or it is async and is suspended when the library calls it the next time. All of this is on one thread. Another thread is `foreign`. It stays refused on every platform, because it needs rules of its own for lifetime, transfer and the thread of the call. Every npm package can do it, so `map(list, call)` depends on this rule.
+
+1. **A function that only reads what it has captured can be given.** Nothing more is asked at the call, for these reasons:
+   - The access of the input says already which functions can arrive. Only an input `mut<F>` takes a function that changes a capture. For a read or an `owned` input it is ARROW02, and so it is for a function in a field, an element, a union or a result ([part 6, section 6](06-closures.md)). This holds for `move(arrow)` too.
+   - What such a function can reach is never changed by its own calls. It lends its captures for reading, and any number of calls can do that at once. A captured value that it owns cannot be replaced, moved out or finished in it. A `Mutex`, an `Atomic` and a handle of a library can change, and they have rules that do not depend on who calls: a lock that this thread holds already is an error of `lock`.
+   - Inputs, locals and temporaries belong to one call.
+   - A suspended call holds no loan of a capture: that is SUSPEND03 at the `await` ([part 9, section 6](09-concurrency.md)).
+   - What a library has kept owns everything that it uses. So a call that comes back into the program during another one breaks no loan and no fact of a caller, as with `reenters`.
+2. **An input `mut<F>` cannot be called overlapping.** A function that changes a capture needs exclusive access for the whole call. The statement contradicts the type, so it is EXTERNAL02 at the parameter, and IN10 for a described library. A `mut<F>` in a field, or as an input or the result of a function that the library gets, is LINK10 at the use, and so is a `mut<T>` for which the application has a function. Without a statement about `calls` the careful value is `foreign` and `overlapping`, and it is LINK10 at the use, as now.
+3. **A `mut` input of the function itself is not supported yet.** For `(buffer: mut<Buffer>) => void` nobody says that the library gives a different `buffer` to two calls that overlap. Each of them would have exclusive access to the same object. The contract has the reason "a function with a `mut` input whose calls can overlap is not supported yet". Rust can state later that it never happens, because `&mut` guarantees it. That needs a fact of its own and is not part of this step.
+4. **A function at any depth is a function that is given.** `calls` and `accepts` belong to every input through which the library can get a function, and they hold for all functions that it gets there. Without a statement the use is LINK10. A statement at an input that can hold none is EXTERNAL02. `signatures/callbacks` gives the one answer. It follows what a value really contains, and in which direction it goes:
+
+   | Reached | What follows |
+   | --- | --- |
+   | a function that the library gets | It is one. Its result goes to the library too, and its inputs come from the library. |
+   | a function that comes from the library, as an input of the one above | It is none, because the program calls it. What the program gives it goes to the library, and its result comes from there. |
+   | a value of a class of the program, or a category `value` | its fields, with the type arguments in their place. A type argument that no field uses is not asked, and a class without type arguments is asked as well. |
+   | a handle | nothing. What is in it belongs to the library. |
+   | an array, a list, a slice, a map, a set, a `Shared`, a task and so on | what is inside |
+   | a union | each part. A part that is still open or was seen before does not end the search. |
+   | an interface value | It counts as a function, because the library can call its methods. If calls can overlap, it is not supported yet: nobody sees here whether a method changes something. |
+   | a type parameter | It is open. A statement is allowed. The question is asked again when the application gives the type. |
+
+   What stands behind a `mut`, and what is in a `Mutex`, goes in both directions. The fields of a class are read once for each direction, whatever its type arguments are, so a type that contains itself ends the search. The work is counted.
+5. **Core and `Program` say nothing new.** A target sees at the access of the input whether the function changes a capture. That is `Fn` or `FnMut` in Rust. JavaScript and .NET need no difference.
+
+| Written, for a package with `map(list: string[], call: (x: string) => string): string[]` | Result |
+| --- | --- |
+| `map(list, (x) => x)` | accepted |
+| `map(list, move((x) => \`${x}${end}\`))` with a local `end` | accepted, the function owns `end` |
+| `map(list, (x) => \`${x}${end}\`)` | ORIGIN02 as now: the package may keep the function, and nothing in its types says that it does not |
+| `map(list, (x) => { count += 1; return x; })`, with and without `move` | ARROW02 as now |
+| `each(call: () => Promise<void>)` with an async arrow that copies a capture before its first `await` | accepted |
+| the same, with the capture used after the `await` | SUSPEND03 as now |
+| `run(call: mut<() => void>)` with `"during"` and `"repeated"` | accepted, also for a function that changes a capture |
+| the same with `"overlapping"` | EXTERNAL02 at `call`, IN10 in a described library |
+| `fill(call: owned<(buffer: mut<Buffer>) => void>)` with `"overlapping"` | LINK10 at the use, not supported yet |
+| `all(calls: owned<(() => void)[]>)` without `calls` | LINK10 at the use |
+| the same for an `owned<Box>`, if `Box` has a field `() => void` | LINK10 at the use |
+| the same for a `Tag<() => void>`, if no field of `Tag<T>` has a `T` | accepted, there is no function in it |
+
+The question needs the fields of all classes, and a class can stand behind the function that uses it. So `signatures/external` puts what is stated about the calls into the contract, and `signatures/callbacks` asks when all headers are complete: for each declaration, both whether the statement is allowed and whether a missing one prevents the use. `signatures/applied` asks again for each application, with the types put in. A direct call, a function value, a name that is passed on and the trial of an overload all read the one contract. The cases are the rows above, each also through a type parameter and as a function value, and a run on Node in which the package calls the function again from inside of it and while it is suspended.
+
+**Functions that a function of the result gets.** A library can give a function that itself takes one:
+
+    export declare function cors(): (req: Request, res: Response, next: owned<() => void>) => void;
+
+The program gives `next` to the library when it calls the result, and at that call only the type is known. So the description of `cors` says it. A statement belongs to one place in the declaration, because two inputs can differ. `next` is `owned`, because the library can call it later. A plain `next: () => void` is lent for the time of the call.
+
+- **Places.** The inputs of the functions that come from the library with the result are numbered from 0, in the order in which the declaration writes them: `req` is 0, `res` 1, `next` 2. This is the subject `"result"` with this number. Functions in a list, a union, a task or behind `null` count as well, and so do those that such a function gives as its own result, at any depth: in `(a: A) => (b: B, call: () => void) => void` they are 0, 1 and 2.
+- **A record** is followed through its fields, in both directions, as a class is. In a result its fields are parts of the text, so the functions in them have places, in the order in which the fields are written and not in the order of the record.
+- **An alias is opened at each use,** also one with type arguments. With `type H = (next: owned<() => void>) => void` the result `H | H` has the places 0 and 1, although the union has one part. The count comes before unions are made simple and before a type is put in for a type parameter, and is never made again from a closed type. Each use of an alias is counted as work, so the limit of the project ends a declaration that grows without end.
+- **What is inside of an input has no number of its own.** For `next: (done: () => void) => void` one statement holds for `next` and for everything that the library gets through it. It is the rule for the inputs of the operation itself (rule 4 above).
+- **What is stated.** `calls` and `accepts`, with the same values and the same rules: `later` needs an input that is `owned`, an input `mut<F>` cannot be called overlapping, and a statement at an input that can hold no function, or with a number that no place has, is EXTERNAL02. The access in the text says already whether the library keeps the input, and `during` is the time of the call of that function.
+- **Without a statement** the use of the operation is LINK10, if the library can get a function there. The use of `cors` is the place, before the value is assigned, returned or converted, because nobody can tell later where a function value came from.
+- **Every place is asked by itself.** `make<T>(): ((a: T, call: owned<() => void>) => void) | ((b: int32, call: owned<() => void>) => void)` has the places 0 to 3. In `make<int32>()` both parts are one function. The statements of 1 and of 3 must both permit the use, and neither replaces the other.
+- **Type parameters.** `signatures/applied` asks again with the types put in, for each place of the declaration. A type that is put in moves no number and adds none. If the result is a `T` and the application gives a function for it that takes a function, no place exists, and it is LINK10.
+- **Parts that the text does not open.** A class of the program in the result can have a field with such a function, also through a type argument. It has no number, and it is LINK10 if the library really gets a function there. A field `(n: int32) => void` needs nothing. A handle has its own members, each with its own statements. If a member lends something of the object as `mut`, or gives a `Mutex`, the program can put a function into it, and that is LINK10 as well.
+- **Limit: interface values.** A value of an interface counts as a function in both directions. So a callback that receives an interface value from the package is refused when its calls can overlap, and an operation whose result has one is LINK10. It can become narrower when the methods are followed in the other direction.
+
+| Form | |
+| --- | --- |
+| rules file | `result`: a list with one object for each place, like `inputs`. Each has `calls` and `accepts` or is empty. The entries at the end can be left out if they are empty. |
+| interface ([part 11](11-interface.md)) | `stateFact(project, id, "result", 2, "accepts", "native")`, and `stateCalls` has a subject before the position: `stateCalls(project, id, "result", 2, …)`. The form without a subject is removed. |
+
+    "cors": { "fails": true, "thread": "program", "requires": "nothing", "inputs": [],
+              "result": [{}, {}, { "calls": ["during", "later", "repeated", "overlapping"], "accepts": "native" }] }
+
+*What the reader of TypeScript declarations states by itself.* Nothing in a `.d.ts` file says how a function is called. But two things are true for every function on JavaScript: it is called on the thread of the program, and an error that it throws can be handled there. The rest gets the widest value: during the call, later, often and overlapping. So the reader writes `owned` and states both facts at every place that can hold a function, as it does for the inputs of the operation, and `cors()`, `express.json()` and `Router()` need no file with rules. The numbers are those of the declaration that it writes, not of the `.d.ts` file. A reader for .NET cannot do this: a delegate can be called on any thread, so it is LINK10 unless the evidence of section 6 says more.
+
+A path of steps, such as `["result", "input", 2]`, was the alternative. It needs a step for each list, union and task on the way and a second way to write a position, and the number says the same.
+
+| Written | Result |
+| --- | --- |
+| `cors()` with the statement above | accepted, also for a `next` that owns captures |
+| a `next` that lends a local | ORIGIN02 at the call of the result, as for every owned input |
+| `cors()` without it | LINK10 at `cors()` |
+| `"later"` at a place `next: () => void` | EXTERNAL02 |
+| `"calls"` at place 0, a `Request` that is a handle | EXTERNAL02 |
+| `open(): (list: mut<Buffer>) => void` | accepted, the library gets no function |
+| `on(): (call: owned<(list: mut<Buffer>) => void>) => void` with `"overlapping"` | LINK10 (rule 3) |
+| `first<T>(): (value: T) => void` with nothing, as `first<int32>()` and as `first<() => void>()` | accepted, and LINK10 |
+
+`signatures/places` reads the result of each declaration once, when all headers are complete, and gives a list: the places with their numbers, and the parts that the text does not open. Their types keep the type parameters of the declaration. `signatures/publication` keeps the list beside the contract, `signatures/callbacks` asks for each entry, and `signatures/applied` does so with the types put in.
+
+**Type parameters.** An external function can have type parameters: `export declare function make<T>(): T;`. Each application, such as `make<int32>()`, has its own closed signature, contract and row in `Program`. The rule is: an application is checked like the same declaration with the types written out. What would be EXTERNAL02 at such a declaration, for its author, is LINK10 at the call here, with the reason, because the author of the call has chosen the type.
+
+- At the declaration only that is refused which no type argument can make right. A fact about functions (`calls`, `accepts`) may stand at an input of type `T`. It says what the operation does if `T` is a function. `calls` without any kind of call says that it never calls it, and then `accepts` is not needed.
+- With the types known, `signatures/applied` decides: whether the operation can end (`make<never>()` cannot), and whether this agrees with a stated `ends`, `true` or `false`; whether an unsupported class is among the types; whether a function is given for an input whose statements do not allow it, as `take<() => void>` without `calls` in `take<T>(x: owned<T>)`; and whether each loan of the result has an input that can give it. A loan for reading comes from an input that is lent, or from a loan inside of an `owned` input. A loan for change needs an input that is `mut`, or a loan for change inside. So `make<View>()` is refused, `extract<int32>(1)` with the result `borrow<int32, x>` too, and `wrap<Edit>(x)` with `x: int32` if `Edit` has a field `mut<int32, v>`. `signatures/supply` answers this for a declaration with closed types in the same way, where it is EXTERNAL02.
+- For a described library the rule of section 5 for `T` holds as well. A file of the program and the operations that the compiler itself owns are not bound by it, as with types that are written out. Their author states what happens to a `T`, and `T` can then be any type of the program.
+- Inside a generic function of the program the type can still be open. The contract is then closed when that function is applied. The finding stands at the external call, and the application that leads to it is attached, as for NUM04.
+- A function with type parameters is no value (BODY05), so an application reaches a function value only through an arrow that calls it.
+
+| Written | Result |
+| --- | --- |
+| `make<int32>(); make<string>()` | two rows with one id |
+| `take<T>(x: owned<T>): void` with nothing about calls, given `() => { }` | LINK10: it could be called on another thread |
+| the same with `calls: []` | accepted, because the function is never called |
+| `make<never>()` with `ends: true`, `make<int32>()` with `ends: false` | LINK10: the statement does not agree with the result. Without the statement, and with the other one, each is accepted. |
+| `wrap<T>(): T { return make<T>(); }`, used as `wrap<View>()` | LINK10 at `make<T>()`, requested by `wrap<View>()` |
+
+**Results that can hold a loan.** A result that is a function or a type parameter can hold what an input lends, and the text says which input: by the rules of the language for the one input that is possible, or with `origins<…>` if there are several. `escapes` has to be `"result"` for exactly these inputs. It is a second statement of the same thing and never makes the text mean less, because everybody who reads the declaration relies on its text.
+
+| Text | Statements | Meaning for the program |
+| --- | --- | --- |
+| `later(call: owned<() => void>): () => string` | `escapes: "result"` for `call` | the result lives as long as what `call` has captured by loan. If `call` is kept, it holds no loan, so nothing is restricted. |
+| `pair(a: owned<() => void>, b: owned<() => void>): origins<() => string, a \| b>` | `"result"` for both | the same for both. Without `origins` the text is ORIGIN01. |
+| `log(name: string): () => string` | `"result"` for `name` | the result does not outlive the variable that is given. A constant text is no limit. |
+| `S.get<T>(): T` of a handle | `"result"` for the receiver | with `int32`, a text or a handle for `T` the result holds nothing. With a type that would hold a loan the application is LINK10, because a handle is copied and lends nothing. |
+| `S.reader(): () => string` of a handle | `"result"` for the receiver | the result does not outlive the variable with the handle |
+
+**Known limit.** A function that comes back is bound to an input also if the library keeps nothing of it. The text has no form that says otherwise, and `escapes: "no"` is refused (EXTERNAL02) and does not release it. So these three are refused, with `log(name: string): () => string` and a handle with `reader(): () => string`:
+
+    function named(a: string): () => string { const b = a.trim(); return log(b); }      // ORIGIN02: a local text
+    function reader(): () => string { const s = open(); return s.reader(); }             // ORIGIN02: a local handle
+    const read = open().reader(); read();                                                // LOAN02: a handle that nothing keeps
+
+The third one is right if the handle has a variable. The language has no signature that says "no input", for functions with or without a body.
+
+**Classes.** A class of a library takes the way of every class, and what has no body takes the way of every external operation. No stage has a second way for it.
+
+1. *Text.* `declareType` gives the head, `declareMember` the members. `project/descriptions` writes `head { members }`. A member has its own `Item`, and its place is the beginning of its text, as for a function.
+2. *Syntax.* `declare class` is a `Contract` with the role `contractExternalClass`. Its methods, static methods and constructors have no body and end with `;`. `body` of a `Constructor` can be null. A member with a body, a decorator, or `private` on anything but a constructor is a finding of the grammar. In a file of a program it needs statements, as a function without a body does; otherwise it is EXTERNAL01.
+3. *What is external.* A routine without a body that is no requirement of an interface, and a constructor without a body. One question answers it, `externalOperation` in `syntax/declaration`. The role `routineExternalFunction` is gone, because it said the same a second time.
+4. *Header.* `ClassHeader` has the `Category` of the class or null for a class of the program. The category is stated, and the head has to agree: `implements ImplicitlyCopyable` for a handle and a value, nothing for an owner and a view. Otherwise the declaration is EXTERNAL02, which is IN10 for a library.
+5. *Contract.* `signatures/external` makes it as for a function. The receiver has a rule of its own (`subject` is `"receiver"`). It is lent, so it is never kept, and it can be changed only if it is `mut`. A constructor has no receiver, and its result is a new value.
+6. *Overloads.* Several constructors, methods or static methods of one name are a `Family` if none of them has a body, and one is chosen as for a function. `names/members` finds the family from its first member, so everything that asks for a member by name is unchanged. With a body a second one is BIND01, as before. `Overloads` in `typing` holds the receiver or the constructed type for all its candidates.
+7. *Use.* `new C(…)` without a body is a `Call` of the external operation and no construction in core. `x.m(…)` is a `Call` with the receiver as first input. Both ask the one contract, also for a condition and for what is not supported yet.
+8. *Storage.* A handle is one opaque value: no fields, copied without a hook, no release, `===` only with `identity`. `ClassLayout` names the category, so a target knows that the form is its own. A value has the fields of its text, and each has to be a number, a text, a truth value, a handle or such a value.
+
+The statements about the receiver have the subject `"receiver"`. It needs `escapes` if it is lent: if it is `mut`, or if the class is not copied implicitly. If its result is a function or a type parameter that can come from the receiver, `escapes` is `"result"` as for every input. A method of a handle or a value with a loan of its receiver as result, such as `name(): borrow<string>`, is EXTERNAL02.
+
+At first `owner` and `view`, type parameters of a class and interfaces in its head are not supported yet. The class is then known, and every operation that has it as receiver, input, result or type argument of one of these is LINK10 with this reason. So no program can have a value of it. A reader can describe a class for the types that the library names, as one class without type parameters for each choice of types, with the types in its name: `Box_string` for `Box<string>`. The frontend sees nothing special in it. The reader for JavaScript does that, so it describes no class with type parameters. A function whose result is a `Box<T>` for a `T` that the caller chooses stays left out.
+
+`new C(…)` of a class of a library without a constructor in its description is CALL05, or LINK10 if constructors were left out. It has no constructor of its own accord, as a class of the program has. A member that is not described is FIELD04, or LINK10 if it was left out: an omission with an `owner` has the name `Owner.member`, that of a constructor is `constructor`, and that of an operator is `operators.add`, as in the text of a class. A method with the name `add` is something else.
+
+**Omissions.** The known types of omitted inputs are aliases in the text of the module that nothing can name, so they are resolved like every other type. `typing/omissions` compares them with the arguments before an overload is chosen. The choice itself does not know them. `Overloads` names every omission that the choice has to ask: those with the name of the function, method or constructor, and for an operator those of the classes of both operands, also if a class has only the omission. If no class has the operator and no omission fits, the operand is refused as without the omission.
+
+**Loading.** A `.d.ts` file does not say what a package does while it is loaded. The rule is in section 12.
+
+**The same answer every time.** A cache is valid for the same content of the libraries, profile, versions of the tool and of this interface, and request.
+
+## 10. Files and tests
+
+| File in tsonic/src | Owns | Excludes |
+| --- | --- | --- |
+| source/facts | `Fact` as a union, one class for each row of section 4, and the names of their values | careful values |
+| source/items | the ids of a project with their names and statements, what was left out, and where the text of each id begins, for the `item` of an IN10 | the meaning of a statement |
+| project/descriptions | the form of an answer, the text of a module, the place of each id | meaning of a fact |
+| typing/omissions | whether a call could mean something that was left out | the choice of an overload |
+| signatures/categories | the category of each class of a library, whether its head agrees, and what follows from it | layout |
+| signatures/applied | the contract of one application, from that of the declaration and the types that are given | the statements |
+| signatures/callbacks | which functions a library gets through an input or its result, and whether the statement about their calls permits it | the calls inside of the program |
+| signatures/places | the parts of a result in the order of its declaration, with a number for each input of a function | statements |
+| signatures/supply | whether the inputs of an external operation can give every loan of its result, for a declaration and an application | bodies: verify checks those |
+
+`signatures/external` exists and changes: it makes the contract of an operation and does not know who stated a fact. `source/external` holds the finished contract.
+
+| Test | Shows |
+| --- | --- |
+| invented libraries in the form of .NET, Rust and Mojo with every row of sections 4 and 7, on an invented target that runs on JavaScript | one form is enough for all, before any of these backends exists |
+| for each fact: a program that is allowed and one that is forbidden, used directly, as a function value and through an interface; and the case without a statement | a fact is used on every way, and silence is never permission |
+| selected against full description | section 2 |
+| two versions of one library; the same library installed twice; a row for an old version | identity |
+| every contradiction and every double or unknown row | IN10 |
+| programs that would be unsafe if a statement or a check were missing | that they stay refused |
+| in each backend: a small library of its platform, described, compiled and run | the reader of the platform |
+
+## 11. What is built, and what a target needs
+
+Everything whose first need is JavaScript is built. The other rows are not, and each comes with the first target that needs it.
+
+| Needed | First needed for |
+| --- | --- |
+| ids, content of a library, and the package in every key | JavaScript |
+| one contract from text and facts, statements that are missing | JavaScript |
+| `declare class`, handles, constructors, real copies of values that cross | JavaScript |
+| closed type arguments of external functions, with the check of section 5 for `T` | JavaScript, and the operations that the compiler owns, such as those of its lists. Static arguments with .NET or Mojo. |
+| functions as inputs: `calls`, `accepts`, `reenters`. Calls from another thread are refused. | JavaScript |
+| the supplier for iteration with `for…of` | JavaScript |
+| `protocol` | .NET. Asynchronous functions for JavaScript need none. |
+| conformance through external suppliers, `provided`, with the search for a claim that exists | .NET |
+| threads with aliases | .NET |
+| `uses` of a type parameter, owners in libraries | Rust, Mojo |
+| owners and views of a library | Rust, Mojo |
+
+**The form of the answer has all rows, except `protocol`.** A row that is not built leaves the declaration out, with the reason "not supported yet". So nothing is accepted without its proof, and no format changes when a target is added.
+
+## 12. Loading, errors, and measurements
+
+1. **Loading an npm package.** Most packages do nothing that can be noticed, and none of them says so. So what a library of the platform does while it is loaded is outside the promises of the language. In return: it is loaded before `main`, in the order of the platform; it cannot reach the program at that time, because the program has given it nothing; an error while loading ends the program before `main`; an import of types alone, and a description, load nothing; which libraries are loaded follows from the imports and not from what the output leaves out. For native files and shared libraries the strict rule stays, also for what they import.
+2. **A closed type for unknown values**, for `any` and `object`: `Unknown`, in [part 15](15-iteration-and-async.md), section 6.
+3. An error of a library becomes an `Error` with a text. A program cannot ask which kind it was.
+4. Not designed: inference of type parameters for associated types.
+
+**Measured with prototypes:**
+
+Size of an answer for .NET, for a program that uses files, `HttpClient` and `System.Text.Json`, with 53 spelled names:
+
+| Description | Types | Members | Text |
+| --- | --- | --- | --- |
+| everything that can be reached | 299 | 5146 | 336 KB |
+| only members that are spelled | 61 | 224 | 18 KB |
+
+Finding them took less than 0.1 s. The time of the check itself is not measured.
+
+Functions and methods in the types of ten npm packages whose inputs and result have a form:
+
+| Package | Share | Package | Share |
+| --- | --- | --- | --- |
+| semver | 100% | uuid | 62% |
+| date-fns | 98% | pino | 50% |
+| markdown-it | 89% | yaml | 33% |
+| commander | 86% | zod | 28% |
+| chokidar | 72% | express | 13% |
+
+Together 5794 of 9835. This is an upper bound: the survey looks at the types of inputs and results, but not into the fields of an object that is passed. The reasons for the others are, in this order: `any` or `unknown`, function types with overloads, intersections, computed types, objects with any keys. Libraries whose interface is made of computed types, such as zod, cannot be used directly. A native file with a small interface can use them.
+
+**Measured through the command for JavaScript**, on 2026-12-24, with 353 versions of packages that are installed under the workspace. Nothing was installed and no code of a package was run. A program was built that imports the package and calls one function whose inputs are texts, numbers or truth values:
+
+| Outcome | Versions |
+| --- | --- |
+| no types, or nothing that can be imported by the name of the package | 328 |
+| only types of Node | 3 |
+| no function: `fdir` exports a class, `typescript` 7.0.2 a version | 2 |
+| works | 11 |
+| refused with a reason | 9 |
+| internal error | 0 |
+
+Most of the 328 are parts of `npm`, which are installed without types. Of the 9, 4 have only types. The reasons of the others are a type of a package that is not installed (2), a function with several signatures as a result (2), and an input whose type is not supported yet (1).
+
+The same with every exported function and class, once each with the smallest number of inputs:
+
+| | Works | Refused with a reason | Needs an object, a function or a list |
+| --- | --- | --- | --- |
+| 22 versions of packages | 242 | 122, of them 97 because the package has only types | 1164 |
+| 57 modules of Node | 494 | 34 | 314 |
+
+"Works" means that it was built and that the link names an export. For the packages that was read in their files. For 55 functions of `dayjs` and `typescript` the files do not show it to a reader. Of the 494 for Node, 7 are in the types and not in the installed Node, for example `StatsFs` of `node:fs`.
+
+A third run imported all names of these modules and named every member of their types. All 78 descriptions were accepted.
+
+**The same with 63 well-known packages**, on 2026-12-24. They were chosen for variety: servers, user interfaces, texts, dates, validation, HTTP, command lines, files, databases, streams, logging. Each was installed with its types in an empty project, and one ordinary use, close to the first example of its documentation, was built. No code of a package was run, so "builds" says nothing about the behaviour.
+
+| Outcome | Packages |
+| --- | --- |
+| builds | 45 |
+| refused because of a limit of this design | 18 |
+| refused although the rules can express it | 0, after the reader was corrected for 12 |
+| internal error | 0 |
+
+| Limit | Packages that it hits | Which |
+| --- | --- | --- |
+| a class with type parameters, for types that the caller would choose | 4 | fastify, koa, axios, rxjs |
+| an object that can be called and also has members | 8 | express, unified, remark, axios, yargs, chalk, p-limit, cheerio |
+| plain data with a list, a function or other plain data in a field, as an input | 6 | react, react-dom, preact, hono, inquirer, esbuild |
+| a text with a pattern, such as `${number} days` | 1 | ms |
+
+axios is hit twice. Six of the 45 use a class that is described for the types that the package names: undici, yup, papaparse, better-sqlite3, eventemitter3, socket.io. Before that, 39 built.

@@ -1,8 +1,13 @@
 # High-level design of the compiler
 
-This is the design that the compiler is built to. Code that differs from it is a defect, or the design is changed first, in a commit of its own that gives the reason. The [low-level design](lld/README.md) describes each part in detail. It is written and agreed before the part is coded.
+This is the design that the compiler is built to. Code that differs from it is a defect, or the design is changed first, in a commit of its own that gives the reason. The [low-level design](lld/README.md) describes each part in detail. It is written before the part is coded.
 
 The language is described in the other chapters of this folder. The design does not change it.
+
+All of the low-level design is built, except for these parts:
+
+- what a description can say only for libraries of .NET, Rust and Mojo ([part 14, section 11](lld/14-descriptions.md#11-what-is-built-and-what-a-target-needs));
+- [the answers that the next backends need](lld/00-core-and-program.md#answers-that-the-next-backends-need).
 
 ## 1. Stages
 
@@ -14,6 +19,19 @@ The language is described in the other chapters of this folder. The design does 
       -> core bodies        what happens, in order, with every ownership event
       -> verified bodies    rules proved, every release decided
       -> program            closed instances and constants, read by backends
+
+Before the first stage, the sources are collected:
+
+    tsonic.json, main module
+      -> wanted             which modules are missing, and which of their names are used
+      -> sources            supplied by the command line: files and installed Tsonic packages.
+                            What they import is wanted in turn.
+      -> descriptions       supplied by the target in one answer, for all names that are left
+      -> parsed modules     one closed set. The stages below use these trees; nothing is parsed twice.
+
+The modules that a package makes ambient are wanted like imports.
+
+The compiler says what it needs, and the caller supplies it. The compiler reads no file, starts no program and calls nobody back. When the check begins, the set of modules is complete. ([Modules](lld/13-modules.md))
 
 Each stage has one input type and one output type. An output never changes after its stage has ended. Later stages do not look back at the syntax, except for the position of a diagnostic.
 
@@ -27,7 +45,7 @@ Imports go only to folders further up in this list. No cycles between files eith
 | --- | --- | --- |
 | platform | declarations of what the host supplies, and the source that belongs to them | - |
 | base | Id, Arena, Table, List use, text, exact numbers | data structure |
-| source | files, spans, line positions | - |
+| source | files, spans, line positions, the ids of functions without a body and what is stated about them | - |
 | diagnostics | Diagnostic union, collection, order, limits | area of the language |
 | syntax | tokens, scanner, trees, parser | grammar area |
 | names | modules, scopes, symbols, resolution | - |
@@ -41,10 +59,19 @@ Imports go only to folders further up in this list. No cycles between files eith
 | instances | core template -> closed core body | - |
 | evaluate | interpreter for verified closed core bodies | operation group |
 | program | the driver, the closed program, queries for tools | - |
-| project | input inventory, limits, external contracts | - |
+| project | input inventory, limits, collecting, the answers of a target | - |
 | public | rows of the result for a caller in JavaScript | kind of result |
 
-`flow` is the one implementation of facts over control: `Facts<K, V>` with fork, join, loop round, collected exits and undo. Narrowing in typing and every rule in verify use it with their own `V`. Nobody writes a second join.
+Beside `src`, in the same repository:
+
+| Folder | Owns | Must not |
+| --- | --- | --- |
+| command | the command line of every backend, written in Tsonic: `tsonic.json`, files of a target, installed packages, the loop of collecting | use anything but our libraries `node:` and `js:`; be imported by `src` |
+| launcher | the npm package `tsonic`, which starts `tsonic-js build` for `tsonic js build` ([files](lld/13-modules.md#9-files)) | contain a compiler, read settings, have dependencies |
+| bootstrap, scripts | building the frontend with the released compiler, and exporting it for the build of a backend ([files](lld/10-self-build.md#1-files)) | be imported by `src` or `command` |
+| test | one folder for each folder of `src`; `architecture` for the rules of section 10; `model` for data of several stages; `fixtures` and `owners` for what the tests share; `cases` and `projects` for whole programs ([files](lld/12-cases.md#1-files)) | know a backend, except where a command gets one as an input |
+
+`flow` is the one implementation of facts over control: `Facts<K, V>` with fork, join, loop round, collected exits and undo. Narrowing in typing, every rule in verify and the answers of tests in instances use it with their own `V`. Nobody writes a second join.
 
 `typing` and `evaluate` need each other's results (array sizes, `comptime`), not each other's code. `typing` declares the interface `Constants`; `program` implements it.
 
@@ -78,6 +105,10 @@ Sets without data (punctuation, operators, numeric domains) are not unions of em
 
 **Phases as types.** Lowering makes a `Body`. Verify makes a `Verified`, which owns a `Body` and the facts about it. Only a `Verified` can be evaluated, instantiated or published. Only verify can create one.
 
+**A library of a platform** is a module like every other one after collecting: text, one contract for each external operation, and a link for the backend. No stage asks where a module came from. A question that a stage has about a declaration has a place in the description, and a missing answer is either a careful value that only forbids more, or the declaration is left out with a reason. ([Descriptions](lld/14-descriptions.md))
+
+**Names of the language** are in no module. A name is looked up in the file, then in the language, then in the ambient modules of the package. Syntax leads to a role of the language directly and not through a name.
+
 ## 4. Typing
 
 Input: a syntax body, signatures. Output: `TypedBody`, its own tree. Every expression has a type and the selected meaning: `FieldRead`, `MethodCall(target)`, `Widen(arm)`, `Convert`, `Arithmetic(domain, policy)`. Parentheses, inferred types and candidate lists are gone.
@@ -85,13 +116,15 @@ Input: a syntax body, signatures. Output: `TypedBody`, its own tree. Every expre
 - One file per feature: literals, operators, calls, members, indexing, closures, conditionals, assignment, loops, failure, suspension, construction, static.
 - **Expected type** is an input (`Expectation`: none, a type, a type with binders), not state.
 - **Candidates.** An `Attempt` is an overlay: its own substitution, findings, typed nodes and fact changes, on top of the unchanged outer state. It copies nothing. The winner is appended once, the others are dropped. The work they used stays charged. Findings that explain a failed selection are part of the result of the attempt.
-- **Inference order.** Equations come from written type arguments, then from arguments that are not arrows and from the written parts of arrows, then from the bodies of arrows whose inputs are known. A type parameter that only the result of an arrow could give is not inferred.
+- **Inference order.** Equations come from written type arguments, then from arguments that are not arrows and from the written parts of arrows, then the default types of numbers. Before and after the defaults, an arrow whose inputs are known and whose result is still needed gives it from its body, in rounds that do not depend on the order in the source. ([Inferred results](lld/20-records-and-patterns.md#the-order-of-a-call-with-arrows))
 - **Narrowing** is an analysis inside typing: which union arms are possible for a stable place, and whether a point can be reached. A test narrows, a possible write or exclusive use of an overlapping place widens. It knows nothing about ownership.
 - **Loops.** Each fact that enters a loop is provisional. The body is checked again with weaker facts until they are stable. If the candidates of a selection in the loop have different effects, the loop is also checked under two bounds: once with only the effects that all open selections have in common, and once with all effects that they can have. A selection that is the same under both is settled. Selections that stay open depend on themselves and are LOOP02, each related to the call that caused it. A stable answer that a left-to-right pass happens to find does not count, because another order would give another program. ([Generics](lld/05-generics.md), section 4)
 - **Known values.** Typing keeps the value of a `const` whose initializer is a closed scalar form. `const size = uint32(3); const d: Dim<size>` needs no evaluation. Proven indices use the same facts. A known value is a flow fact like an arm: `move(size)` ends it, and after a join it holds only if it holds on every path. A static input whose value has ended is not a candidate; if no other candidate remains, typing reports LOCAL01 at the input.
 - **Type errors** put `Faulty` in the typed tree. A body with a `Faulty` node is not lowered. Other bodies continue.
 - **Constants on demand.** `comptime(...)` inside a body is a `Fragment`: the typed expression with the known values and earlier arrows it uses, as a body of its own. It never needs the function around it. `Constants.value(fragment)` lowers, verifies and evaluates it. Module constants are fragments too.
 - **Order instead of pausing.** The driver sorts bodies and module constants by the references that `names` already knows, callees and constants first, recursive groups together. Most requests are answered before they are asked. The rest (closed instances) are nested calls. Each request has a state for inference and one for evaluation, so that CONST01 and CONST02 stay distinct. Their nesting is limited by the instance and depth limits. There is no resumable half-checked body.
+- **Inferred results**. The header of a function without a written result is formed without it, and the result is open. The driver asks for it like for the type of a constant: the body is checked once by the ordinary `typing`, the union of its returns completes the header, and only then the bodies that need it are checked. If a check meets an open result that the driver did not foresee, it is dropped and starts again after the result is there. A circle needs a written result. `signatures` never checks a body. ([Inferred results](lld/20-records-and-patterns.md#8-inferred-results))
+- **Shapes**. A record type is a row with its fields in the order of their names. One function in `signatures` says whether a type has a public field with a name and a type, and where. `has`, bounds by shape, a field that all members of a union have, and the instances ask it. No program looks at names of fields while it runs.
 - **Generic requests.** In a template a request with open types stays in the core body as a call with an open target and is answered in each instance. Instances are keyed by declaration, owning type and all ordered arguments, including static values.
 
 ## 5. Core program
@@ -115,11 +148,15 @@ A body is a tree of regions holding flat operations. Every operand is a place or
 | Loop | body and step region |
 | Protect | body, handler, finalizer |
 | Leave | return, break, continue, throw, with the destination scope. The value was written to a result place before. |
+| Unpack | takes a whole record, object, array or list and gives each part to a slot of its own. It cannot fail, there is no state in between and no hook runs. An ordinary move of a field still leaves a hole that has to be filled. |
+| Split | makes two loans of the two halves of an array, a list or a slice. It fails if there are not so many elements. |
 | Complete | the fields of an object under construction become one object |
 
 **Releases.** Lowering says who owns what and until when, nothing more. Verify computes for every edge out of a scope (end, return, break, continue, the failure or close of a certain operation) an ordered list of releases: place, hook, and always or if present. Owners are released in reverse order of acquisition. Fields under construction are separate owners until `Complete`, so a failure after `this.tx = new Tx()` sees `tx`, not the object. If two paths install fields in a different order and reach the same exit, the plan names the marker that tells them apart. Backends print the plan and compute nothing.
 
 The plan lists every owner that ends, also one without a cleanup method, and marks those as plain storage. A garbage-collected target skips them. "If present" always names what decides: the arms of a nullable place, or a flag and the operations that change it. An order marker exists only at a join of incompatible orders.
+
+**A field of several members**. A place can go through a union to a field that all members have, although its position differs between them: one step with a position for each member. In a template the step has only the name and the type of the field, and an instance fills in the positions. So a template with a bound by shape is checked once, and a target decides whether it needs a branch. ([Shapes](lld/20-records-and-patterns.md#a-field-that-several-members-have))
 
 **Union arms.** Moving the active arm out of a union takes the payload and leaves the place that held the union empty. Putting a value into a union is a separate `Build`. The two are never one step.
 
@@ -130,6 +167,33 @@ The plan lists every owner that ends, also one without a cleanup method, and mar
 Which operations can fail is a property of the operation, defined once in core. Every operation has an `Origin`: the syntax node it came from and its role, for diagnostics.
 
 Structured regions, not a graph of blocks: JavaScript and Mojo have no goto, and rules join only at Choose, Loop, Protect and Leave. One walker (`core/walk`) defines execution order. Nothing else does.
+
+**Values of many elements.** `T[N]` is a value with its elements in place. `T[]` is one owner of one block. `Slice<T>` is no value but a place of many elements, lent from one of the two. `Map` and `Set` own their entries. ([Arrays](lld/17-arrays.md), [text and maps](lld/18-text-and-maps.md))
+
+A loan says two things that can differ: what it may **reach**, and what it **excludes** while it lives.
+
+| Loan of | Reaches | Excludes in the source |
+| --- | --- | --- |
+| a field, an element with a known index | this place | this place |
+| an element with an index that is not known | this element | all elements |
+| a part of an array or a list | the elements of the part, never the part as a whole | all elements, and every change of the count |
+| one half of a checked split | the elements of the half | the same, except for the other half of the same split |
+| the value of an entry in a map | this value | the whole map |
+| the source of a loop, for reading | - | every change of the source, on every way until the loop is left, also if the item is not used |
+
+So with `let v: mut<int32> = m["a"]`, the statement `m["b"] = 2` is refused while `v` is in use, and `v = 3` is allowed. A loan that is made from another loan keeps what that one excludes, as long as it lives itself. If `p` is lent from the field `v.count`, and `v` from the entry `m["a"]`, the whole map stays excluded while `p` is in use. The exception for the two halves of a split is kept in the same way.
+
+New steps of a place say this in core: a part, a half with its split, an entry. Each states what it reaches and what it excludes, and each operation states which places it can move or invalidate. Verify compares these facts and never the name of a type. Only a split that succeeded gives the proof for two halves. `Pin` allows changes inside its place, so it is not enough for the source of a loop.
+
+**Ways to go through values.** There is one `Loop` and one walker. What differs is how the loop goes on, and that is written in core. A backend never derives it from a type. ([Iteration](lld/15-iteration-and-async.md))
+
+| Source | Goes on by | Item |
+| --- | --- | --- |
+| array, list, slice, `Indexed` | a number. The count is read once. Only for the first three are the places proved; `at` of a class stays a call that can fail. | a loan of the element |
+| `string`, `Map`, `Set` | a cursor: a number that has a meaning only on this platform, with a built-in call that moves it on. A cursor in a text moves by whole characters. One in a map skips the gaps of removed entries, so a loop costs as much as there are entries and gaps. | a character as a `uint32`, or loans of the key and the value in the source itself |
+| `Sequence`, `AsyncSequence` | the step of a sequence, a new operation with three results: an item, the end, an error. After an item the sequence is open: `continue` ends the item and asks for the next one, and leaving the loop early ends the item and closes the sequence once. After the end or an error there is nothing to close. For an `AsyncSequence` the step is a suspension, and verify sees it as one. | an owned value. It can be `null`, and that is not the end. |
+
+The loan of an item ends before the loop goes on. The cursor belongs to the loop.
 
 Core has no sugar: `for`, `while`, `??`, `&&`, compound assignment, `using`, constructors and field initialization are finished in lowering. A new language feature normally adds syntax, one typing file and one lowering file.
 
@@ -177,7 +241,7 @@ An interpreter over verified closed core bodies, with its own frame stack, not t
 
 The checks REF01 to REF04 for references from another program are removed together with `Read<T>`: the only readers are our backends and tools, and ids are typed. Tests for them are removed. A test that used the reader to observe a language rule is a case now.
 
-## 9. JavaScript backend (tsonic-javascript/src)
+## 9. JavaScript backend (tsonic-js/src)
 
 | Folder | Owns |
 | --- | --- |
@@ -189,16 +253,20 @@ The checks REF01 to REF04 for references from another program are removed togeth
 | runtime | helpers that do not depend on a type, as real .mjs files. A program gets only the files it uses. |
 | project | the order of the steps, output files, manifest, launcher |
 
-The folders have the order tree, runtime, printer, layout, selection, emit, project. A folder imports only from earlier ones. `test/structure.test.mjs` checks this with the rules that also check the frontend, `test/architecture/rules.ts` in tsonic. The details are in the design of the JavaScript output, `docs/design/output.md` in tsonic-javascript.
+The folders have the order tree, runtime, printer, layout, selection, emit, project. A folder imports only from earlier ones. `test/structure.test.mjs` checks this with the rules that also check the frontend, `test/architecture/rules.ts` in tsonic. The details are in the design of the JavaScript output, `docs/design/output.md` in tsonic-js.
 
 It makes no ownership decision. Release, copy, move and borrow come from the program; layout decides only how they look.
 
-**Every backend has this shape.** A backend for another target is a repository of its own with the same seven folders. Its design contains the complete list of files, as section "Directory structure" of `docs/design/output.md` does for JavaScript. It reads `Program` and nothing else of the frontend, except the general data structures in `base`. `layout` answers how a type is represented, `emit` turns operations into the tree of the target, `printer` writes it. Nothing under tsonic/src names a target. What a second backend would have to write again in the same way belongs in the frontend.
+**Libraries.** Beside `src`, a backend has the folder `libraries`. It finds an installed library of its platform and describes it for the checker. It imports nothing from `src`, and `src` nothing from it. For JavaScript it reads the types of npm packages with the compiler of TypeScript, and does not run the package. A target contains no library. Ours, such as `node:` and `js:`, are installed like every other one, also for JavaScript ([libraries](lld/16-our-libraries.md)). The design is in `docs/design/libraries.md` in tsonic-js.
+
+**What only a target knows:** which forms a name can have on its platform, where a library is, what a library says about itself, how a value looks and how a call is written. **What no target decides:** whether a program is correct, what a relative import means, which installed package a name belongs to.
+
+**Every backend has this shape.** A backend for another target is a repository of its own with the same seven folders and `libraries`, and is a program of its own, `tsonic-<target>`, with the same frontend and the same command line. Its design contains the complete list of files, as section "Directory structure" of `docs/design/output.md` does for JavaScript. It reads `Program` and nothing else of the frontend, except the general data structures in `base`. `layout` answers how a type is represented, `emit` turns operations into the tree of the target, `printer` writes it. Nothing under tsonic/src or tsonic/command names a target. What a second backend would have to write again in the same way belongs in the frontend.
 
 ## 10. Rules for the code
 
-1. One concept per file, named after it. One feature per file in typing and lowering, one rule per file in verify.
-2. Functions up to about 60 lines and 5 inputs. Inputs that belong together become a class with a purpose. No class that collects "everything".
+1. One concept per file, named after it. One feature per file in typing and lowering, one rule per file in verify. A file has at most 600 lines, and preferably no more than 500. This holds for the sources, the tests, the scripts and the files of cases, but not for other data. `test/architecture` checks it. A file that becomes longer has a second subject: that one gets a file of its own, and no file is cut by its number of lines.
+2. Functions up to about 60 lines and 5 inputs. Only the functions of `index.ts` may have up to 8, because their callers can pass only texts, numbers and truth values. Inputs that belong together become a class with a purpose. No class that collects "everything".
 3. No mode flags that change what a function does. Different work is a different type or function.
 4. If a type can exclude a state, no runtime check for it. An internal `throw` needs a reason that the type system cannot express.
 5. Generic code where the same algorithm serves several types (Arena, Table, drivers). Interfaces where several implementations exist (Rule, Constants). Nowhere else.
@@ -218,13 +286,21 @@ Example of the intended style (lowering/coalesce.ts):
 
 ## 11. Differences from the released compiler 0.2.0
 
+Parts 13 to 18 also change the language. Programs for 0.2.0 have to be changed: the modules `tsonic/core`, `tsonic/collections`, `tsonic/resources` and the option `prelude` are gone, `FixedArray<T, N>` is `T[N]`, and `Fin<N>` is `Index<N>`. There is no second way to write them. The released compiler builds the first generation, so the source of the compiler itself takes these names from `platform/core` until the next release ([modules](lld/13-modules.md#11-the-first-build)).
+
+The other differences:
+
+- Record types and object literals, `has`, `switch` over a union, names for the parts of a value, bounds with fields, and functions and arrows without a written result are new. The previous compiler refuses each of them where it stands. A field that all members of a union have can be read without a test, FIELD04 before. ([Records and patterns](lld/20-records-and-patterns.md))
+- An import that no module of the program and no library answers is LINK07 at the name. The previous compiler reported LINK01. ([Modules](lld/13-modules.md))
+- `...` is one token, so a finding at it covers all three points. The previous compiler reported the first one.
+- After an error in the head of a declaration and the braces that follow it, the frontend goes on at the next word. The previous compiler also reported the `(` in `function main\u{}() {}`, which only follows from the broken name.
 - Generated JavaScript text changes. Behaviour does not. Size and speed of the output must not be worse on the cost tests and Tsumo.
 - A function with a type error no longer reports ownership errors at the same time.
 - Work limits count language events (nodes, selections, facts, operations, instances), not internal rows. Each limit keeps its meaning, dimension, place and trail and has an exact boundary test, with new numbers.
 - References from another program are no longer detected (REF01 to REF04).
 - A class can implement a generic requirement whose result becomes nullable after substitution, for example `next(): T | null` with `T = int32`. The previous compiler reported IMPL02.
 - Moving a releasable arm out of a union keeps its value. The previous compiler lost it.
-- A copy of a project object with the same fields, such as `{ ...project }`, is the same input. The previous compiler reported IN01. `checkSource(null)` is still IN01, but a missing argument is an error of the caller. ([Interface](lld/11-interface.md))
+- A copy of a project object with the same fields, such as `{ ...project }`, is the same input. The previous compiler reported IN01. A missing argument is an error of the caller. ([Interface](lld/11-interface.md))
 - An input row or a key that is an object of another kind (IN03 `row`) cannot be written, because the functions of the interface take texts.
 - At the normal end of a block, FIELD01, FINISH02 and LOAN02 from cleanup point to the closing brace. A temporary that still needs finishing at the end of its expression points to the operation that filled it. For example, in `new Task();` the site is `new Task()`, and in `move(t);` it is `move(t)`. A named local has its entire declaration as the related site.
 - A hole on a failure edge still gives MOVE02 if the body has another ownership finding. If several owners need finishing on the same edge, each gives FINISH02. [Ownership and exits](lld/03-ownership.md) defines the order.
@@ -239,7 +315,7 @@ Example of the intended style (lowering/coalesce.ts):
 - Checks that depend on the paths to a place say nothing about code that no path reaches. A second store to a readonly field after a `return` is accepted, and an assignment there narrows its destination like any other. The paths out of such code do not count behind it either: a handler for a block that cannot fail changes nothing after the `try`. The previous compiler reported FIELD06 and CALL03 for them.
 - A type error behind an operand that never returns is one finding: `-stop();` at the end of a function with a result is BODY03. The previous compiler added BODY01.
 - What a finalizer changes holds after the `try`, also if the place then has its declared type or the change is in a `try` inside the finalizer. After `v = 3; try { note(); } finally { v = read(); }` the place `v` can be null if `read` can return null. The previous compiler kept the fact from before the finalizer. If only one path of the finalizer changes the place, it has afterwards what it can have in the finalizer, also after a `try` that ended normally.
-- `return` with its value on the next line (SYN12) and an unknown escape in a text (SYN11) are refused. That was decided after 0.2.0.
+- `return` with its value on the next line (SYN12) and an unknown escape in a text (SYN11) are refused. The previous compiler read `return` without the value and accepted the escape.
 - A function that stores a view in a `@reference` object keeps the input it came from, also if it gets the input by read. If the argument depends on a local, that is ORIGIN02. The previous compiler looked only at owned inputs. ([Closures](lld/06-closures.md))
 - While a sequence or a task is being closed, no further `yield` or `await` may be reached, also after a `break` that leaves the finalizer (CLOSE01). The previous compiler accepted that.
 - A value that a generator yields must not depend on the generator's own storage (ORIGIN02). The previous compiler accepted it, although the value can outlive the sequence.
@@ -247,14 +323,15 @@ Example of the intended style (lowering/coalesce.ts):
 - A function cannot return a closure whose release uses a loan of an input, because the caller cannot see this use (ORIGIN02). The previous compiler accepted it, and the hook could read a value that was gone.
 - A captured value that is missing at the end of an arrow is ARROW02 at the closing brace, not at the whole body. A moving arrow inside an arrow that does not move is ARROW02 at the captured value, because the outer arrow cannot give it. The previous compiler reported the hole at the end of the outer arrow.
 - If the value of a local was refused, the uses of its name give no LOCAL01.
+- FIELD04 names the member and the type of the value. A finding about two types has their written form beside the word of the kind. The previous compiler gave only the code, and only the word.
 - Returning an arrow that changes a local is ARROW02, not ORIGIN02. Taking a value that has to be finished into a closure is only ARROW02, without the FINISH02 that follows from it.
 - A generic function can put a value of an unknown type into a closure, an interface value or shared storage. The instance refuses it if the value has to be finished. The previous compiler refused every closure of a template that takes such a value. ([Generics](lld/05-generics.md#open-ownership))
 - FINISH02 for a value in shared storage relates to the class that has to be finished. The previous compiler related the class of the payload or of the `@reference` object.
 - FINISH02 for a value that is overwritten is at the assignment, without its semicolon, and relates to the declaration of the destination. For a field it relates to the field. The previous compiler related the write, the method or the constructor.
 - DROP03 for a hook that hands its receiver on is at the argument or the arrow that carries it, for example at `other` in `let other = reborrow(this); reset(other);`. If the hook can also fail, that is a finding of its own.
-- If a place may not be written, the value of the assignment is checked too: `fixed = true;` with `const fixed: int32` is LOCAL02 and BODY02. The previous compiler reported only the first. A trial of an arrow needs this, because the type of the value can decide between two overloads and the permission cannot.
+- If a place may not be written, the value of the assignment is checked too: `fixed = true;` with `const fixed: int32` is LOCAL02 and BODY02. The previous compiler reported only the first. Whether the value may be handed over is not asked, because nothing takes it. A trial of an arrow needs the type, because the type of the value can decide between two overloads and the permission cannot.
 - A generic body is refused for an origin only where an application has one. In `next(step(value))` with `step: (x: T) => U` and `next: (y: owned<U>) => int32`, the body is valid. An application whose `U` is a view of `value` is ORIGIN02 at `step(value)`, related to `value` and to the application. The previous compiler refused the body for every `U`. ([Generics](lld/05-generics.md), section 5)
-- An arrow with the wrong number of parameters is ARROW01 at the first parameter without a type, in a generic and an overloaded call as in a plain one. The previous compiler reported CALL03 there.
+- An arrow with more parameters than its type is ARROW01 at the first parameter without a type, in a generic and an overloaded call as in a plain one. The previous compiler reported CALL03 there.
 - A hole in the receiver of a method call is at the receiver, without the name of the method. The place of an argument does not include the parentheses around it.
 - An access in a branch that never returns does not conflict with an argument that is already prepared, because the call is never made: `write(value, flag ? stop(value) : 0)`. The same holds for a call behind `true ||`.
 - The thread rule decides a closed type by its closed methods. If `A<T>` calls a method of `T` that is tied to its thread for one `T` and not for another, only the first `A` is refused. The previous compiler refused both. ([Concurrency](lld/09-concurrency.md))
@@ -268,17 +345,21 @@ Example of the intended style (lowering/coalesce.ts):
 - An object with loans that is made from a temporary, as in `const v = new View(n + 1);`, is LOAN02 where `v` uses the loan. Typing reports LOAN01 only for a loan that is itself the value of a local. The previous compiler reported LOAN01 also for the object, used or not.
 - A loan that a suspension has ended is SUSPEND03 at the use that needs it, with the whole place, for example `v.n`. If there is no such use, there is no finding. The previous compiler named only `v`, and for a closure also the `await`.
 - An input that waits for the next one, as in `two(b ? new C() : new C(), await w())`, is SUSPEND03 if more than one operation can make its loan. The previous compiler accepted that. With `two(new C(), await w())` it is allowed. ([Concurrency](lld/09-concurrency.md))
-- An owner of an open type that lives across an `await` is FINISH02 at the `await`. That it may not be sendable either follows only when that is fixed. An assignment `p.n = await load()` uses `p` after the `await`, so SUSPEND03 is at the assignment.
+- An owner of an open type that lives across an `await` is FINISH02 at the `await`. An assignment `p.n = await load()` uses `p` after the `await`, so SUSPEND03 is at the assignment.
+- A task and a sequence stay on the thread that started them. What lives across an `await` or a `yield`, the result of a task and an item need not be `Sendable`, and `Task`, `Sequence` and `AsyncSequence` are never `Sendable` themselves. The previous compiler asked for `Sendable`. In return an async function keeps an owned input whose hidden loans it needs after a suspension, and the caller gets ORIGIN02. ([Concurrency](lld/09-concurrency.md))
 - `await` of something that is not a task is SUSPEND02, also if the operand could not be moved. Each lock call at a wrong place has its own LOCK01.
 - A constructor that calls a method before all fields are set, as in `this.height = this.area()`, gets FIELD03 at `this.area`, the place that needs the whole object.
 - For `const x = true || input`, a rejected `comptime(x)` identifies the runtime input `input`. This location stays the same if an earlier `if (x)` tested the value. In that case 0.2.0 pointed to the whole initializer.
 - If neither operand fits a declared operator, each has its own CALL03, as in a call. The previous compiler reported the first one.
 - After a refused declaration, a body that mentions it, also through other declarations, is not checked until the declaration is right. All other bodies still get their type findings. The previous compiler checked every body and could report what only follows from the first error. ([Evaluation](lld/07-evaluation.md#independent-failures))
-- A refused expression gives one finding. The previous compiler could add another one for its type arguments, for example KIND03 at the `4` in `FixedArray<boolean, 4>` if `FixedArray` is not imported, or for the arguments of a call whose function is unknown.
+- A refused expression gives one finding. The previous compiler could add another one for its type arguments, for example for the arguments of a call whose function is unknown.
 - After `x += f(x)` the place `x` has the type of the result, also if the assignment itself is refused. The previous compiler took it as unknown.
 - In the choice between candidates, a missing return in the body of an arrow does not count if the body asks for a `comptime` answer that is not known yet. Two candidates that both stay are CALL04. The previous compiler reported CALL03 for some of these.
 - Copying a number in an evaluation charges no bytes, because it allocates nothing. A loop that only computes numbers, such as `while (true) { n = 1 - n; }`, ends with the limit `evaluationSteps`. The previous compiler charged bytes for each value and could end it with `evaluationBytes`. ([Evaluation](lld/07-evaluation.md))
 - Calling a name that is no function is CALL01 at the name, also with type arguments: `n<int32>()` for a constant `n`. The previous compiler reported SIG03 at the type arguments.
+- The message of an error that the language makes is a text, for example `Division by zero`. In 0.2.0 it was the name of the fault, `ZeroDivisor`. ([Failure](lld/08-failure.md))
+- A value of an open type that can be copied never has to be finished, so `function f<T extends Copyable>(value: owned<T>): void {}` is accepted. The previous compiler reported FINISH02. ([Generics](lld/05-generics.md#open-ownership))
+- A test of a union ends the duty to finish only for the choice that it decides, and only if no arm that is left has a release. After `if (w === null && b) return;`, and where a test leaves an arm with a `@drop` hook, FINISH02 stays. The previous compiler accepted both. ([Ownership](lld/03-ownership.md), section 2)
 - Generic definitions are proved before the bodies that the program reaches. If a generic definition has an ownership finding, those of ordinary functions follow when it is corrected. The previous compiler reported both together. ([Evaluation](lld/07-evaluation.md))
 - If the shift width of a function that runs during evaluation is out of range, only NUM04 at the width is reported, not also the constant whose evaluation reached it.
 - The operands of `&`, `|`, `^` and shifts receive the expected type also if it is a union and both are literals: `const x: uint32 | null = 1 | 2`. The previous compiler gave them the default type. ([Values](VALUES.md))
@@ -289,10 +370,12 @@ Example of the intended style (lowering/coalesce.ts):
 
 The reference is the released compiler `@tsonic/javascript` 0.2.0. Nothing in `src` or in a backend knows it.
 
-1. All whole-program cases of both repositories have the outcome that the language requires. The compiler and 0.2.0 differ only as section 11 says.
-2. The comparison of whole projects agrees: cases, recorded programs, handbook, Tsumo, and the compiler itself.
+1. All whole-program cases of both repositories have the outcome that the language requires. Programs that both compilers can read, after the names are changed, differ from 0.2.0 only as section 11 says. Programs with what parts 13 to 18 add have no reference. Their expected outcome is written by hand.
+2. The comparison of whole projects agrees: cases, recorded programs, handbook, and the compiler itself. Tsumo uses what 0.2.0 does not have. Its own tests build it and compare each file of its sites with that of Hugo.
 3. Every rule of the language has an owner and a case.
-4. The generations of the self build are identical ([self build](lld/10-self-build.md)).
+4. Generations 1, 2 and 3 of the self build are identical. Generation 0, which the released compiler makes, can differ ([self build](lld/10-self-build.md)).
 5. Time and memory of a build are measured and acceptable. Work that nobody needs is removed. The design is not changed for speed: no second path, no special case, and no copy of data without a clear owner.
 6. The architecture test passes: order of the folders, no cycles, size and inputs of functions, no strings or numbers as kinds, no import, local or private member without a use.
-7. Specification, guides, READMEs and examples describe this structure.
+7. Specification, guides, READMEs and examples describe this structure. A rule stands on one page of `spec/current`, and other pages and repositories refer to it. A test checks the links, and that names which are gone appear only in section 11.
+8. Everything about libraries and targets is tested with an invented target and invented libraries, without a backend. So a rule for one library or one target cannot hide in the frontend. One of these cases has an installed library that [imports another one](../../test/cases/corpus/modules/modules.json), in another version than the program does.
+9. The forms of arrays, lists, slices, text and maps are measured against a program written by hand for the platform. This includes a loop over a map from which most entries were removed.

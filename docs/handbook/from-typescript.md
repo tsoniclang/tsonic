@@ -28,7 +28,7 @@ export function total(count: uint32, extra: int32): uint32 {
 
 ```errors
 return count + extra;
-               ^ BODY03 expected UInt32 found Int32 An operand has an incompatible type for this operation.
+               ^ BODY03 expected uint32 found int32 An operand has an incompatible type for this operation.
 ```
 
 ```ts run total(40, 2) = 42
@@ -52,7 +52,7 @@ export function any(count: uint32): boolean {
 
 ```errors
 if (count) return true;
-    ^ BODY03 expected Boolean found UInt32 An operand has an incompatible type for this operation.
+    ^ BODY03 expected boolean found uint32 An operand has an incompatible type for this operation.
 ```
 
 Write the test you mean.
@@ -75,9 +75,9 @@ export function size(value: uint32 | null): uint32 {
 }
 ```
 
-## Objects come from classes
+## Two classes are two types
 
-There are no object literals. Every object is made by a class, and two classes with the same fields are still two different types.
+An object literal such as `{ name: "Mira", age: 55 }` works as you expect, and its type is [its fields](records.md). A class is different: two classes with the same fields are still two different types.
 
 ```ts fails CALL03
 class Metres {
@@ -99,10 +99,10 @@ export function example(): void {
 
 ```errors
 climb(new Feet(30.0));
-      ^ CALL03 expected Nominal found Nominal The argument does not match its parameter.
+      ^ CALL03 expected Metres found Feet The argument does not match its parameter.
 ```
 
-A class implements an interface only if it says so. Having the right methods is not enough.
+A class implements an interface only if it says so. Having the right methods is not enough. To ask for fields instead of a type, use [`has`](records.md#asking-for-fields).
 
 ## Assignment does not share
 
@@ -122,7 +122,7 @@ export function example(): void {
 
 ```errors
 const b = a;
-          ^ BODY04 expected ImplicitlyCopyable found Nominal This use requires an implicit copy that the value does not support.
+          ^ BODY04 expected ImplicitlyCopyable found Settings This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away. A return does not do that by itself either.
 ```
 
 `move(a)` hands the value to `b`, and `a` can no longer be used.
@@ -142,6 +142,47 @@ export function example(): int32 {
 
 See [Owning, reading and changing](ownership.md).
 
+## A result is given away with `move`
+
+A `return` is such a hand-over too. A list, a map or an object in a variable has to be moved out of it.
+
+```ts fails BODY04
+export function upTo(n: int32): int32[] {
+    let list: int32[] = [];
+    for (let i = 1; i <= n; i += 1) list.add(i);
+    return list;
+}
+```
+
+```errors
+return list;
+       ^ BODY04 expected ImplicitlyCopyable found int32[] This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away. A return does not do that by itself either.
+```
+
+Write `return move(list);`. Numbers, booleans and strings are copied, and `return new Settings(3);` has nothing to move. The reason is in [Giving a result back](ownership.md#giving-a-result-back).
+
+## Brackets make an array
+
+`[1, 2]` is an array with a fixed size. It is a list only where the type asks for one, so a list that grows starts with its type: `let list: int32[] = [];`. See [Lists](lists.md).
+
+## A call cannot change what its inputs read
+
+In `list.remove(list.count - 1)` the call has the list for changing before the input is worked out. So the input cannot read it. The compiler refuses this with `ACCESS03`. Read the value first.
+
+```ts run example() = 3
+function drop(list: mut<int32[]>): int32 {
+    const last = list.count - 1;
+    return list.remove(last);
+}
+
+export function example(): int32 {
+    let list: int32[] = [1, 2, 3];
+    return drop(list);
+}
+```
+
+See [One change at a time](ownership.md#one-change-at-a-time).
+
 ## Parameters are read-only
 
 A function cannot change its argument unless the parameter type is `mut<T>`.
@@ -159,7 +200,7 @@ export function mute(settings: Settings): void {
 
 ```errors
 settings.volume = 0;
-^ FIELD06 The field does not allow this write.
+^ FIELD06 The field cannot be changed here. The variable needs let, or the input mut<T>, and nothing on the way may be read-only.
 ```
 
 The same is true of `this`. A method that changes its object declares it.
@@ -179,6 +220,27 @@ export function example(): int32 {
 }
 ```
 
+## Several names from one value
+
+Destructuring works for declarations, inputs, loops and assignments. A part that cannot be copied is lent, and not shared.
+
+```ts run example() = 43
+function area({ width, height }: { width: int32, height: int32 }): int32 {
+    return width * height;
+}
+
+export function example(): int32 {
+    const [first, ...others] = [1, 2, 3];
+    return area({ width: 10, height: 4 }) + first + int32(others.count);
+}
+```
+
+See [Several names from one value](variables.md#several-names-from-one-value).
+
+## The type of a result can be left out
+
+A function that is not exported gets the type of its result from its body, as in TypeScript. An exported function has to write it. See [The type of the result](functions.md#the-type-of-the-result).
+
 ## `is` replaces `typeof` and `instanceof`
 
 `is<T>(value)` tests which member of a union you have. It works for every type, including two kinds of number, and it narrows the value the way `typeof` does.
@@ -188,11 +250,27 @@ function read(reading: int32 | float64): float64 {
     if (is<int32>(reading)) return float64(reading);
     return reading * 100.0;
 }
-// ---
+
 export function percent(n: int32): float64 { return read(n); }
 ```
 
-There are no `as` casts and there is no `!` operator.
+A `switch` goes over the members of a union. The compiler refuses it if a member is missing.
+
+```ts run [example(0), example(1)] = ["a number", "nothing"]
+function kind(value: int32 | string | null): string {
+    switch (value) {
+        case is<int32>:  return "a number";
+        case is<string>: return "a text";
+        case null:       return "nothing";
+    }
+}
+
+export function example(n: int32): string {
+    return kind(n === 0 ? 5 : null);
+}
+```
+
+See [Unions and narrowing](unions.md#all-cases). There are no `as` casts and there is no `!` operator.
 
 ## Importing a module runs nothing
 
@@ -207,12 +285,15 @@ These parts of TypeScript do not exist in Tsonic.
 | `any`, `unknown`, `as`, `!` | Unions and `is<T>` |
 | `number` | A sized number type |
 | `var` | `let` and `const` |
+| `a?.b` | Compare `a` with `null` first |
 | `==`, `!=` | `===` and `!==` |
-| Object literals, spread, destructuring | Classes with constructors |
+| Spread, as in `[...a]` and `{ ...a }` | Name the parts one by one |
 | Class inheritance (`extends`) | Interfaces and fields |
 | Optional, default and rest parameters | Overloads |
+| `{ [name: string]: T }` | `Map<string, T>` |
 | Getters and setters | Methods |
 | Conditional and mapped types | Generics, overloads and `comptime` |
-| `for...of`, `for...in`, `do`, `switch` | `for`, `while` and `if` |
+| `for...in`, `do`, `switch` over numbers and texts | `for`, `for...of`, `while` and `if` |
 | Default exports, dynamic `import()` | Named exports |
-| Regular expression literals, template strings | No replacement yet |
+
+[Everything Tsonic leaves out](restrictions.md) has the complete list.

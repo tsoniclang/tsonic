@@ -1,3 +1,4 @@
+import { textOf as libraryText } from "../../bootstrap/statements.mjs";
 import { readdir, readFile } from "node:fs/promises";
 import { excerpt, positioned, textOf } from "./text.mjs";
 
@@ -10,16 +11,17 @@ export const limits = {
 };
 
 const kinds = ["accepted", "refused", "limited", "invalid"];
-const fields = new Set([...kinds, "name", "source", "modules", "roots", "library", "maps", "prelude", "limits", "cuts", "calls"]);
-const details = new Set(["code", "module", "at", "start", "end", "related", "expected", "actual", "spelling", "production"]);
+const fields = new Set([...kinds, "name", "source", "modules", "roots", "library", "maps", "limits", "cuts", "calls",
+    "libraries", "statements", "ambient"]);
+const details = new Set(["code", "module", "at", "start", "end", "related", "expected", "actual", "expectedSource", "actualSource", "spelling", "production", "reason"]);
 
 function complain(name, text) { throw new Error(name + ": " + text); }
 
-function moduleOf({ instance, module, logical = module, path = logical, text, bytes, contract }) {
+function moduleOf({ instance, module, logical = module, path = logical, text, bytes, named, said, form = false }) {
     const source = text === undefined ? null : textOf(text);
     return {
-        instance, module, logical, path, text: source, bytes: source === null ? Buffer.from(bytes, "base64") : Buffer.from(source),
-        contract: contract === undefined ? null : { ...contract, text: contract.text === undefined ? source : textOf(contract.text) },
+        instance, module, logical, path, form, text: source, bytes: source === null ? Buffer.from(bytes, "base64") : Buffer.from(source),
+        ...named !== undefined && { named, said: said === undefined ? source : textOf(said) },
     };
 }
 
@@ -29,19 +31,37 @@ function rowsOf(row) {
     return Array.from({ length: row.times }, (_, i) => Object.fromEntries(Object.entries(row.repeat).map(([field, text]) => [field, positioned(text, i)])));
 }
 
+// `ambient` has the ambient modules of each package. They stand in a list, which is the text of its settings.
+function settingsOf(ambient) {
+    return Object.entries(ambient).map(([instance, names]) => ({ instance, module: "tsonic.json", names, text: JSON.stringify(names) }));
+}
+
+function* ambientOf({ instance, module, names, text }) {
+    let start = 0;
+    for (const specifier of names) {
+        start = text.indexOf(JSON.stringify(specifier), start);
+        const end = start + JSON.stringify(specifier).length;
+        yield { instance, specifier, path: module, start, end };
+        start = end;
+    }
+}
+
 // The complete input of a case.
 export function projectOf(content) {
     const modules = content.source === undefined ? content.modules.flatMap(rowsOf).map(moduleOf)
         : [moduleOf({ instance: "app", module: "entry", logical: "entry.ts", path: "src/entry.ts", text: content.source })];
+    const settings = settingsOf(content.ambient ?? {});
     return {
+        settings, ambients: settings.flatMap(row => [...ambientOf(row)]),
         modules, roots: content.roots ?? [["app", "entry"]], library: content.library ?? false, maps: content.maps ?? [],
-        prelude: content.prelude ?? true, limits: { ...limits, ...content.limits },
+        limits: { ...limits, ...content.limits }, statements: content.statements ?? [],
+        libraries: (content.libraries ?? []).map(row => ({ ...row, text: libraryText(row.items ?? []) })),
     };
 }
 
 function checkPlace(name, project, place) {
     const [instance, module] = place.module ?? project.roots[0];
-    const text = project.modules.find(row => row.instance === instance && row.module === module)?.text;
+    const text = [...project.modules, ...project.libraries, ...project.settings].find(row => row.instance === instance && row.module === module)?.text;
     if (typeof text !== "string") complain(name, "a place in a module without text");
     if (excerpt(text, place.start, place.end) !== place.at) complain(name, "wrong text at " + place.start);
 }
@@ -54,6 +74,9 @@ function checkCase(name, content) {
         if (!Object.hasOwn(limits, dimension)) complain(name, "unknown limit " + dimension);
     }
     if (content.calls !== undefined && (content.accepted === undefined || !content.library)) complain(name, "calls need an accepted library");
+    for (const { call } of Array.isArray(content.accepted) ? content.calls ?? [] : []) {
+        if (!content.accepted.includes(call)) complain(name, "calls " + call + ", which is not in `accepted`");
+    }
     const project = projectOf(content);
     for (const row of content.refused ?? []) {
         for (const field of Object.keys(row)) if (!details.has(field)) complain(name, "unknown detail " + field);

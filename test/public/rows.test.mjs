@@ -18,11 +18,13 @@ test("a limit shows the place and the requests that led there, from the last to 
 });
 
 test("each kind of detail has its facts, and null for the others", () => {
-    const none = { spelling: null, production: null, expected: null, actual: null };
+    const none = { spelling: null, production: null, expected: null, actual: null, expectedSource: null, actualSource: null, reason: null };
     const details = {
         plain: {}, reference: { spelling: "name" }, expectedName: { spelling: "name", expected: "wanted" }, wanted: { expected: 3 },
         difference: { expected: 1, actual: "found" }, fault: { actual: "Overflow" },
-        decorator: { spelling: "mark", production: "Decorator" }, unsupported: { production: "Statement", actual: "Word" },
+        decorator: { spelling: "mark", production: "Decorator" }, unsupported: { production: "Statement", actual: "Word", actualSource: "enum", reason: "Use a union" },
+        types: { expected: "List", expectedSource: "int32[]", actual: "Nominal", actualSource: "Metres" },
+        missing: { spelling: "add", actual: "Array", actualSource: "string[1]" },
     };
     for (const [name, facts] of Object.entries(details)) assert.deepEqual({ ...client[name]() }, { ...none, ...facts }, name);
 });

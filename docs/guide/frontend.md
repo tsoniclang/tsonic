@@ -11,7 +11,7 @@ A backend includes the frontend. If you use one, import everything from its pack
 ```js
 import * as api from "@tsonic/host";
 
-const project = api.createProject(true, true);
+const project = api.createProject(true);
 api.limitSource(project, 100, 1000000, 200000, 20);
 api.limitAnalysis(project, 256, 10000000, 1000);
 api.limitEvaluation(project, 100000, 64, 1000000);
@@ -28,7 +28,7 @@ accepted
 
 ## Describe the project
 
-`createProject(application, prelude)` makes an empty project. An application has one root, and this module exports `main(): void`. A library has one or more roots. With `prelude` the usual names, such as `int32`, need no import.
+`createProject(application)` makes an empty project. An application has one root, and this module exports `main(): void`. A library has one or more roots. The names of the language, such as `int32`, need no import.
 
 The other functions add to the project from top to bottom:
 
@@ -44,7 +44,7 @@ The package and the name identify a module. Two packages can have modules with t
 ```js
 import * as api from "@tsonic/host";
 
-const project = api.createProject(false, true);
+const project = api.createProject(false);
 api.limitSource(project, 100, 1000000, 200000, 20);
 api.limitAnalysis(project, 256, 10000000, 1000);
 api.limitEvaluation(project, 100000, 64, 1000000);
@@ -67,6 +67,14 @@ shapes src/square.ts src/square.ts
 [ 'floor' ]
 ```
 
+### Files for one target
+
+If a module has a file for this target beside the file for all targets, the first one is added with `addModule` and the other one with `addForm`. Both get the same logical path with `nameModule`. The compiler compares what they offer and does not read the bodies of the second one. `restrictModule` says that a module exists for this target only.
+
+### Ambient modules
+
+`useAmbient(project, instance, specifier, path, start, end)` lets every file of the package use the exports of a library without an import. `path`, `start` and `end` say where the entry stands in the settings of the package. The library is wanted like one that is imported.
+
 ### Limits
 
 A project needs all three groups of limits. Each limit is a whole number below 2³². The check stops when it would pass one of them.
@@ -81,39 +89,131 @@ The same project with the same limits always stops at the same place. Time does 
 
 ### External functions
 
-A module with `declare` functions needs a [contract](../handbook/external.md#the-contract). It belongs to the module that was added last. If it was written for another text, as here, the result is the [issue](#issues) `IN09`.
+A function without a body gets an id, and statements about the id say how the function behaves. `nameItems` begins with the module and its exact text. If the module has another text, as here, the result is the [issue](#issues) `IN10`.
 
 ```js
 import * as api from "@tsonic/host";
 
-const project = api.createProject(false, true);
-api.limitSource(project, 100, 1000000, 200000, 20);
-api.limitAnalysis(project, 256, 10000000, 1000);
-api.limitEvaluation(project, 100000, 64, 1000000);
-
 const text = "export declare function fill(target: mut<int32>): void;\n";
-const changed = text.replace("int32", "int64");
-api.addModule(project, "app", "native.ts", new TextEncoder().encode(changed));
-api.addContract(project, "app", "native.ts", "1", text);
-api.addOperation(project, 0, false, true, false);
-api.addParameter(project, "Contents", "None", false, "Never");
-api.addRoot(project, "app", "native.ts");
 
-const { issue } = api.checkSource(project);
+function check(content) {
+    const project = api.createProject(false);
+    api.limitSource(project, 100, 1000000, 200000, 20);
+    api.limitAnalysis(project, 256, 10000000, 1000);
+    api.limitEvaluation(project, 100000, 64, 1000000);
+    api.addModule(project, "app", "native.ts", new TextEncoder().encode(content));
+    api.addRoot(project, "app", "native.ts");
+    api.nameItems(project, "app", "native.ts", text);
+    api.nameItem(project, "fill", "native.fill");
+    api.stateRequires(project, "native.fill", "whole", 0, "nothing", null);
+    api.stateThread(project, "native.fill", "any", 0);
+    api.stateFact(project, "native.fill", "whole", 0, "fails", "no");
+    api.stateWrites(project, "native.fill", "input", 0, "contents", "none");
+    api.stateFact(project, "native.fill", "input", 0, "escapes", "no");
+    return api.checkSource(project);
+}
+
+console.log(check(text).program !== null);
+const { issue } = check(text.replace("int32", "int64"));
 console.log(issue.code, issue.field, issue.module);
 ```
 
 ```text
-IN09 external native.ts
+true
+IN10 text native.ts
+```
+
+| Function | States |
+| --- | --- |
+| `stateRequires(project, id, subject, position, condition, text)` | What the caller has to make sure of: `"nothing"`, `"minimum"` if the smallest number of the type is not allowed, or `"text"` with a text. It has to be stated for the whole. |
+| `stateThread(project, id, place, position)` | Where it can be called: `"any"`, or `"program"` for the thread of the program. It has to be stated. |
+| `stateFact(project, id, subject, position, fact, value)` | For the whole: `fails`, `ends`, `reenters`. For an input: `keeps`, `escapes`, `accepts`. For the receiver: `escapes`. For a class: `category`, `identity`, `sendable`, `shareable`. |
+| `stateContains(project, id, part, name, access)` | What a class has inside. A `handle` states `"nothing"`, `null`, `null`. |
+| `stateWrites(project, id, subject, position, success, error)` | What happens to a `mut` input after success and after an error: `"none"`, `"contents"` or `"replace"` |
+| `stateCalls(project, id, subject, position, during, later, repeated, foreign, overlapping)` | When a function that is passed can be called. The subject is `"input"`, or `"result"` for an input of a function that the operation gives. These are counted from 0 in the order of the declaration. |
+| `stateText`, `stateNumber`, `stateTruth` `(project, id, position, value)` | One value that the input can have. Without such a row it can have every value. |
+
+`subject` is `"whole"`, `"receiver"` or `"input"`, and `position` is the number of the input, or 0. What is not stated has the most careful value, for example `fails` is `yes`. Where this is not possible, the declaration is refused with `EXTERNAL02`.
+
+### Libraries without a source
+
+A target describes a library with the text of its declarations and with statements. The program below calls a function of a module that has no file.
+
+```js
+import * as api from "@tsonic/host";
+
+const project = api.createProject(false);
+api.limitSource(project, 100, 1000000, 200000, 20);
+api.limitAnalysis(project, 256, 10000000, 1000);
+api.limitEvaluation(project, 100000, 64, 1000000);
+const text = 'import { size } from "files";\nexport function f(): int32 { return size("a", true); }\n';
+api.addModule(project, "app", "a.ts", new TextEncoder().encode(text));
+api.addRoot(project, "app", "a.ts");
+console.log(api.wantedModules(project).rows.map(({ specifier, names }) => specifier + ": " + names));
+
+api.mapModule(project, "app", "files", "files@1", "main");
+api.describeModule(project, "files@1", "main", "Files", "version 1");
+api.declareItem(project, "files.size", "size", "Size", "export declare function size(path: string): int32;");
+api.stateRequires(project, "files.size", "whole", 0, "nothing", null);
+api.stateThread(project, "files.size", "any", 0);
+api.omitItem(project, "files.size.2", null, "size", 2, "it needs a class that has no form here");
+
+const [{ code, reason }] = api.checkSource(project).diagnostics;
+console.log(code + ": " + reason);
+```
+
+```text
+[ 'files: size' ]
+LINK10: it needs a class that has no form here
 ```
 
 | Function | Meaning |
 | --- | --- |
-| `addContract(project, instance, module, revision, text)` | The module the contract was written for, a label for its version, and the exact text of this module |
-| `addOperation(project, start, mayFail, independent, reentrant)` | One declaration, by the position of `export`. The positions rise. |
-| `addParameter(project, normal, failure, retained, callback)` | One parameter, with the words of the handbook |
-| `requireCondition(project, condition, obligation)` | The condition of the last parameter: `ExcludeSignedMinimum`, or `Residual` with a text |
-| `requireObligation(project, obligation)` | A condition of the last operation that belongs to no parameter |
+| `describeModule(project, instance, module, native, content)` | Begins a module. `native` is its name for messages, `content` the state of the library that was read. |
+| `declareItem(project, id, name, native, text)` | One function, constant or alias, with its text |
+| `declareType(project, id, name, native, head)` | A class or an interface. `head` is its text without the braces. |
+| `declareMember(project, id, native, text)` | A member of the type that was declared last |
+| `referTo(project, name, id)`, `passOn(project, name, id)` | In this module `name` is the type with this id; this module exports the declaration with this id |
+| `omitItem(project, id, owner, name, count, reason)` | Something that was left out, with the number of its inputs or `null`. `owner` is the id of the class of a member, or `null`. |
+| `omittedInput(project, id, position, type)`, `omittedKind(project, id, position, name)` | What is known of an input of it: a type, or one of the kinds `text`, `number`, `truth`, `list`, `function`, `object` and `null` |
+
+A class of a library has a category. The two that a program can use now:
+
+| `category` | Meaning | In its head |
+| --- | --- | --- |
+| `handle` | A name for an object of the platform. A copy names the same object. It has no fields. `===` needs the statement `identity`. | `implements ImplicitlyCopyable` |
+| `value` | Plain data that is copied field by field | `implements ImplicitlyCopyable` |
+
+```js
+import * as api from "@tsonic/host";
+
+const project = api.createProject(false);
+api.limitSource(project, 100, 1000000, 200000, 20);
+api.limitAnalysis(project, 256, 10000000, 1000);
+api.limitEvaluation(project, 100000, 64, 1000000);
+const text = 'import { File } from "files";\nexport function f(): int32 { return new File("a").size(); }\n';
+api.addModule(project, "app", "a.ts", new TextEncoder().encode(text));
+api.addRoot(project, "app", "a.ts");
+api.mapModule(project, "app", "files", "files@1", "main");
+api.describeModule(project, "files@1", "main", "Files", "version 1");
+api.declareType(project, "File", "File", "File", "export declare class File implements ImplicitlyCopyable");
+api.declareMember(project, "File.new", "File", "constructor(path: string);");
+api.declareMember(project, "File.size", "size", "size(): int32;");
+api.stateFact(project, "File", "whole", 0, "category", "handle");
+api.stateContains(project, "File", "nothing", null, null);
+for (const id of ["File.new", "File.size"]) {
+    api.stateRequires(project, id, "whole", 0, "nothing", null);
+    api.stateThread(project, id, "any", 0);
+}
+
+console.log(api.checkSource(project).program !== null);
+```
+
+```text
+true
+```
+
+A call that could mean something left out is refused with `LINK10`, also if a function that is there fits. After the first description nothing else can be added to the project.
 
 ## Read the result
 
@@ -130,7 +230,7 @@ IN09 external native.ts
 import * as api from "@tsonic/host";
 
 function check(text, nodes) {
-    const project = api.createProject(false, true);
+    const project = api.createProject(false);
     api.limitSource(project, 100, 1000000, nodes, 20);
     api.limitAnalysis(project, 256, 10000000, 1000);
     api.limitEvaluation(project, 100000, 64, 1000000);
@@ -149,7 +249,7 @@ function describe({ program, issue, diagnostics, limit }) {
 const text = "export function half(x: int32): int32 {\n    return x > 1;\n}\n";
 console.log(describe(check(text, 1000)));
 console.log(describe(check(text, 10)));
-console.log(describe(api.checkSource(api.createProject(false, true))));
+console.log(describe(api.checkSource(api.createProject(false))));
 ```
 
 ```text
@@ -163,11 +263,12 @@ IN01 root
 | Field | Meaning |
 | --- | --- |
 | `code` | One of the [codes](../handbook/errors.md) |
-| `site` | The place: `instance`, `module`, `path`, `line`, `column`, `start` and `end` |
+| `site` | The place: `instance`, `module`, `path`, `line`, `column`, `start` and `end`. `line` and `column` are `null` for a place in the settings of a package. |
 | `related` | Other places that explain it, for example the declared type of the result |
 | `spelling` | The name in question, or `null` |
 | `production` | The part of the grammar in which a syntax error was found, or `null` |
 | `expected`, `actual` | What was needed and what was there: a text, a number or `null` |
+| `reason` | Why a library or a part of it cannot be used, as the caller wrote it, or `null` |
 
 Lines and columns begin at 0. `start` and `end` are positions in the text in units of UTF-16, as in a JavaScript string: `text.slice(start, end)` is the place. The message for a code is the matter of the caller.
 
@@ -183,9 +284,9 @@ Lines and columns begin at 0. `start` and `end` are positions in the text in uni
 
 ### Issues
 
-`code` is one of `IN01` to `IN09`, `field` names what is wrong, and `instance`, `module` and `path` say for which module, if it is about one. Only the first problem is reported.
+`code` is one of the codes `IN…`, `field` names what is wrong, and `instance`, `module` and `path` say for which module, if it is about one. `item` is the id if a description is wrong. Only the first problem is reported.
 
-An error in the calling program is no issue. `addOperation` without a contract before it, or a missing argument, throws.
+An error in the calling program is no issue. `nameItem` without `nameItems` before it, or a missing argument, throws.
 
 ## Pass the program on
 

@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { compileClient } from "../../bootstrap/client.mjs";
-import { build, describe } from "./bodies.mjs";
+import { build, compileChecker, describe } from "./bodies.mjs";
 
 // Checks a body with the compiled client, and reads what the client says about it.
 export const most = 0xffff_ffff;
@@ -8,12 +7,14 @@ export const text = " ".repeat(20000);
 export let client, known;
 // Each test file calls this before its tests.
 export async function start() {
-    client = await compileClient("test/verify/client.tsonic.ts");
+    client = await compileChecker();
     known = describe(client);
 }
 
-// Instances are { fails, completes }. A body that throws makes one fail.
-export function effectsOf(instances) {
+// Instances are { fails, completes }. A body that throws makes one fail. The body of the test has the first number, so there is
+// always one.
+export function effectsOf(given) {
+    const instances = given.length === 0 ? [{ fails: false, completes: true }] : given;
     const summaries = client.createSummaries(instances.length);
     for (const { completes } of instances) client.declare(summaries, completes, false);
     instances.forEach(({ fails }, instance) => {

@@ -19,14 +19,15 @@ A case is a program and what the language says about it: accepted, refused with 
 | `test/cases/released.mjs` | the functions of 0.2.0: project, outcome, output of a module | |
 | `test/cases/current.mjs` | the functions of `index.ts` of this repository: project, outcome. A backend is an input. | a backend |
 | `test/cases/intended.mjs` | names of the cases for which 0.2.0 gives another outcome on purpose, with the reason | differences that nobody decided |
-| `test/cases/agreed.txt` | the names of all cases with which the current compiler agrees, one in each line, sorted | |
+| `test/cases/forms.mjs` | the forms that 0.2.0 does not have, each with the sentence that brings it, and whether a finding of 0.2.0 stands at one | whether the outcome of today is right |
 | `test/cases/run.mjs` | the command | |
 | `test/projects` | the comparison of whole projects ([section 6](#6-whole-projects)) | |
-| `test/cases/cases.test.mjs` | the test: every file is well formed, both lists name existing cases, and every name in `agreed.txt` still agrees | |
+| `test/cases/evaluated.test.mjs` | the test: the interpreter gives the results of the calls of all cases, and the digits of JavaScript for numbers | a backend |
+| `test/cases/cases.test.mjs` | the test: every file is well formed, `intended.mjs` names existing cases, and every case agrees with the current compiler. No list names the cases, so a new one cannot be left out. | |
 
 `released.mjs` and `current.mjs` make an object with the same two functions, `check(project)` and `call(project, calls)`. They are the only files that know a compiler.
 
-`compiler(api, emit)` of `current.mjs` makes it from the functions of the frontend and of a backend. `emit(program, root, names)` writes the output for these exported functions of the module at the position `root`. It returns `{ folder, exports }` with the rows `{ name, module }` of the exported functions, or `{ failed }` with a text. `current` is the compiler without a backend. A backend imports the files of this folder and runs the same cases with its own `emit`, so this repository does not depend on it. `released.mjs` and `intended.mjs` are removed when no comparison with 0.2.0 is needed any more.
+`compiler(api, emit)` of `current.mjs` makes it from the functions of the frontend and of a backend. `emit(program, root, names)` writes the output for these exported functions of the module at the position `root`. It returns `{ folder, exports }` with the rows `{ name, module }` of the exported functions, or `{ failed }` with a text. It can also return `outcome`, a function that makes the result, or a promise of it, from what a call has given. A backend needs it for tasks. `current` is the compiler without a backend. A backend imports the files of this folder and runs the same cases with its own `emit`, so this repository does not depend on it. `released.mjs` and `intended.mjs` are removed when no comparison with 0.2.0 is needed any more.
 
 ### Groups
 
@@ -79,16 +80,19 @@ The name of a case is unique in its file. Its full name is `group/file:name`.
 | Field | Meaning | If absent |
 | --- | --- | --- |
 | `source` | the text of the only module: `app`, `entry`, with the paths `entry.ts` and `src/entry.ts` | `modules` is present |
-| `modules` | a list of `{ instance, module, logical, path, text or bytes, contract }`. `bytes` is base64, for texts that are not UTF-8. | `source` is present |
+| `modules` | a list of `{ instance, module, logical, path, text or bytes, named, said }`. `bytes` is base64, for texts that are not UTF-8. | `source` is present |
 | `roots` | a list of `[instance, module]` | `[["app", "entry"]]` |
 | `library` | `true` for a library | an application |
 | `maps` | a list of `[instance, specifier, [instance, module]]` | none |
-| `prelude` | `false` without the prelude | with it |
+| `libraries` | a list of described modules: `{ instance, module, native, content, items, refers, passes, omitted }` | none |
+| `statements` | further calls of the interface after all others, each `[function, input, …]`, for statements that are wrong | none |
 | `limits` | the limits that matter, by dimension | the limits of the command of 0.2.0, with 10000 diagnostics |
 
 A text is a string, a list of lines, or `{ "parts": [...] }`. A part is a string or `{ "repeat": text, "times": n }`; `{i}` in the repeated text is the position of the repetition from 0, `{i+1}` a later number, and `{399-i}` a number that falls. A row of `modules` can also be `{ "repeat": module, "times": n }`, with the position in its texts. Large programs are written with parts.
 
-A contract is `{ instance, module, revision, text, operations }`, with the words of section 3 of the interface design. `text` is absent if it is the text of the module.
+`named` lists the functions of a file that have no body, each `{ id, name, facts }`. `said` is the text for which they were written, if it is not the text of the module. An item of a library is `{ id, name, native, text, facts }`. `refers` and `passes` are lists of `[name, id]`. `omitted` is a list of `{ id, name, count, reason, inputs }`, where an input is `{ at, type or kinds, values }`.
+
+`facts` is `{ fails, ends, reenters, thread, requires, inputs }`, and each input `{ keeps, escapes, accepts, writes, calls, requires, values }`. The words are those of [the interface](11-interface.md); `true` and `false` stand for `yes` and `no`, `{ "text": … }` for a condition with a text, `{ "input": n }` for the thread of an input, and `calls` lists what is possible. A field that is absent is not stated. `bootstrap/statements.mjs` turns this form into calls, also for the functions of the platform.
 
 ### Expectation
 
@@ -99,9 +103,9 @@ A case has exactly one of these:
 | `accepted` | `true`, or the list of exported names of the roots in the order of the program |
 | `refused` | all diagnostics in their order |
 | `limited` | `{ dimension }`, and `used` and `requested` for `modules`, `bytes` and `diagnostics`. `requested` is a text, because the number can be larger than 2^53. |
-| `invalid` | `{ code, field, instance, module, path }` of the issue; absent fields are null |
+| `invalid` | `{ code, field, instance, module, path, item }` of the issue; absent fields are null |
 
-A diagnostic has `code`, `start`, `end` and `related`. `module` is present if it is not the first root. `at` repeats the text between `start` and `end`, shortened with `…` after 40 characters, so that a reader does not have to count. The reader of the cases compares it with the source. `expected`, `actual`, `spelling` and `production` are present where the detail is part of the rule. A field that is absent is not compared, except `module` and `related`.
+A diagnostic has `code`, `start`, `end` and `related`. `module` is present if it is not the first root. `at` repeats the text between `start` and `end`, shortened with `…` after 40 characters, so that a reader does not have to count. The reader of the cases compares it with the source. `expected`, `actual`, `spelling`, `production` and `reason` are present where the detail is part of the rule. A field that is absent is not compared, except `module` and `related`.
 
 ### Lower limits
 
@@ -109,7 +113,7 @@ A diagnostic has `code`, `start`, `end` and `related`. `module` is present if it
 
 ### Calls
 
-An accepted library can have `calls`. They run in their order in one instance of the module.
+An accepted library can have `calls`. They run in their order in one instance of the module. If `accepted` is a list, the reader refuses a call of a function that is not in it.
 
 ```json
 "calls": [
@@ -118,25 +122,24 @@ An accepted library can have `calls`. They run in their order in one instance of
 ]
 ```
 
-Numbers up to 32 bits and floats are JSON numbers. A 64-bit integer is `{ "integer": "9007199254740993" }`. A float that JSON has no number for is `{ "float": "NaN" }`, also `Infinity`, `-Infinity` and `-0`. A fixed array is a list. `throws` is the name of the fault as in [CONST04](07-evaluation.md), for example `ZeroDivisor`. A `void` result is absent. An object cannot be an argument: the program makes it. A result that depends on order is best a number or text that the program builds step by step.
+Numbers up to 32 bits and floats are JSON numbers. A 64-bit integer is `{ "integer": "9007199254740993" }`. A float that JSON has no number for is `{ "float": "NaN" }`, also `Infinity`, `-Infinity` and `-0`. A fixed array is a list. `throws` is the text of the error, for example `Division by zero` ([failure](08-failure.md)). A `void` result is absent. If the function is `async`, the result is that of its task, and the next call starts afterwards. An object cannot be an argument: the program makes it. A result that depends on order is best a number or text that the program builds step by step.
 
-The calls need a backend. The frontend alone has none, so its cases with calls agree in their check and the calls are counted as not run. The test of a backend runs the cases of `agreed.txt` that have calls and expects that all agree. For JavaScript this is `test/cases.test.mjs` in `tsonic-javascript`.
+The calls need a backend. The frontend alone has none, so its cases with calls agree in their check and the calls are counted as not run. `evaluated.test.mjs` therefore lets the interpreter of the compiler run the calls of all cases: each one stands in a constant of the module. A call that the interpreter does not run, such as one with a generator, belongs to a case in the list `left` of that file, with the reason. Any other call that it does not run is a failure, and so is an entry of the list without such a call. The test of a backend runs all cases that have calls and expects that all agree. For JavaScript this is `test/cases.test.mjs` in `tsonic-js`.
 
 ## 3. Where the expectations come from
 
-The expected outcome is what the language requires. Most cases were recorded from version 0.2.0 while its own tests ran, so its behaviour is the expectation unless section 11 of the high-level design decides something else. `intended.mjs` names these cases for 0.2.0, each with the reason. An expectation is not changed to fit a compiler: a difference that section 11 does not decide is a defect.
+The expected outcome is what the language requires. Most cases were recorded from version 0.2.0 while its own tests ran, so its behaviour is the expectation unless section 11 of the high-level design decides something else. `intended.mjs` names these cases for 0.2.0, each with the reason. A program with a record, a `switch` or another form of [part 20](20-records-and-patterns.md) needs no entry: `forms.mjs` looks at the first finding that 0.2.0 alone has. If it stands at such a form and has the code that 0.2.0 gives there, the form is the reason. Any other place or code is a difference. 0.2.0 knows some names of the language only by import. For it `released.mjs` puts an import of these names in front of the first line of a module and takes its length off each position again. It adds no name that the module declares. The faults of 0.2.0 have names as messages, which `released.mjs` replaces by the texts of the language. A case with an array, `Index` or another form that 0.2.0 does not have has no reference: `released` does not judge it and prints how many there are. An expectation is not changed to fit a compiler: a difference that section 11 does not decide is a defect.
 
 ## 4. The command
 
 ```sh
 node test/cases/run.mjs current [NAME ...]
 node test/cases/run.mjs released PACKAGE [NAME ...]
-node test/cases/run.mjs agree
 ```
 
-A name selects a case, a file or a group. The first two print each difference and a table by group: agree, differ. The command ends with status 1 if a case differs that `intended.mjs` does not list, or if a listed case agrees with 0.2.0. `agree` adds the names of all cases that agree now to `agreed.txt`. It never removes a name: if one of them no longer agrees, it prints it and changes nothing.
+A name selects a case, a file or a group. Both print each difference and a table by group: agree, differ. The command ends with status 1 if a case differs that neither `intended.mjs` nor `forms.mjs` explains, or if a listed case agrees with 0.2.0.
 
-`npm test` runs `cases.test.mjs`. Whoever adds cases runs `agree` and commits the longer list.
+`npm test` runs `cases.test.mjs`. A case that does not agree with the compiler yet is committed together with the change that makes it agree.
 
 ## 5. What is no case
 
@@ -144,6 +147,49 @@ A name selects a case, a file or a group. The first two print each difference an
 - Exact numbers of steps: each compiler counts its own. `cuts` says that every lower limit refuses.
 - What only a caller in JavaScript can do wrong: `test/project` and `test/public` ([interface](11-interface.md)).
 - Reading files: the command of a backend does it.
+
+### Programs that are made
+
+`test/escapes` has programs that are made and not written out, for rules that hold for a great number of combinations. They come in pairs: one that has to be refused with exactly one finding of a given code, and a twin that differs only in what makes the first one wrong, and has to be accepted.
+
+**Loans that try to get out.** Each program puts a value with a loan of a local where it would outlive the local. It has to be ORIGIN02, once, or LOAN02 if the value is used in the same function after the local. Its twin differs only in the value, which has no loan there, and has to be accepted. So a way that the compiler forgets shows up as an accepted program, and a rule that refuses too much as a refused twin.
+
+| File | Has |
+| --- | --- |
+| `test/escapes/ways-in.mjs` | the ways to a place in an object: fields, loans one after the other, functions, methods, closures, bounds, views, interface values, the tests of a union, elements, slices, parts of a split. Each with the owners of the object: a result, the caller, an object with identity, a `Mutex` |
+| `test/escapes/ways-out.mjs` | the containers, also one in another, and the ways out of a function: results, blocks, functions, patterns, fields, elements, maps, constructors, closures, functions that may keep the value, tasks, sequences, shared storage. What is held is a class with a loan, a function, an interface value or a slice |
+| `test/escapes/threads.mjs` | what cannot go to another thread, in every container, by every way that asks: a handle, `Shared`, `Weak` and `Mutex` of one, an object with identity, a function, an interface value, a task, a sequence, `Unknown`, a class with a loan, and a class whose method or release is tied |
+| `test/escapes/thread-bodies.mjs` | what a method does that ties it to its thread: calls, functions as values, functions for a library, every way to release something, and what stays unknown. Each in a method, behind a function, in a part, in a generic class and in its definition |
+| `test/escapes/library.mjs` | the library that these two use |
+| `test/escapes/given-away.mjs` | what can happen to a place after its value was given away: 19 kinds of places, 35 ways to give a value away or to give it on some paths, and 13 uses, with 4 more for an object that has lost a part. The right program fills the place before |
+| `test/escapes/no-owner.mjs` | places that do not own their value, or whose owner needs it later: elements, everything behind a loan, shared values, captures of a function that can run again, the fields of an object with a hook |
+| `test/escapes/outcomes.mjs`, `test/escapes/escapes.test.mjs` | the comparison, and the tests |
+
+**Released exactly once.** Every object in the programs of `given-away.mjs` counts when it is made, when it is released, and when it is released again. A backend runs the right programs, for both values of a condition, and compares. The JavaScript target does this in `test/given-away.test.mjs`. The ordinary tests take every eighth program, so that each pair of a place and a way, of a place and a use, and of a way and one of the 13 uses occurs. `EVERY=1` takes all of them.
+
+**What cannot be written.** These combinations have no program, because the language does not have them:
+
+| What | Why it cannot hold or carry a loan |
+| --- | --- |
+| `Set`, and the keys of a `Map` | keys are texts, truth values and integers (MAP01) |
+| `Atomic` | integers and truth values only |
+| an error that is thrown | only `Error` can be thrown, and it holds a text |
+| a constant of a module | the compiler works out its value, so there is no local |
+| a value for another thread | a class with a loan, a function and an interface value are not `Sendable` (BOUND01, SEND01) |
+| the guard of a `Mutex` in a container | a lock is only taken with `using` (LOCK01) |
+| a pin | it has no name in the source and ends with the write that made it |
+| a name of a pattern for change | a pattern lends for reading only (PATTERN03), except the parts of a `split` |
+| an item of `for…of` for change | the loop owns the item or lends it for reading |
+| a function that goes to another thread, with what it has captured | no function type is `Sendable`. The work is a method of an object |
+| an error that goes to another thread with something inside | `Error` holds a text |
+| a class with a type parameter bounded by `Sendable`, as the input of a type function | the kinds do not fit (KIND02) |
+| a function type whose result has a loan, for the result of a thread | it would have to name the origin (ORIGIN01) |
+| a value that is given away by a `throw` | `Error` holds a text. The programs give it away and throw afterwards |
+| a value that is given away by a `split` | a `split` only lends |
+| an item that a loop takes and gives away | the loop owns the items and lends them (MOVE01) |
+| a field that a constructor gives away | the object is not finished (MOVE01). It is in `no-owner.mjs` |
+
+A combination that the language cannot write has its reason beside the list. The positions of the findings are in the corpus, in `loans/lent-places.json`.
 
 ## 6. Whole projects
 
@@ -155,7 +201,7 @@ The cases compare what the language says about small programs. A second command 
 | --- | --- | --- |
 | `run.mjs` | the command and its arguments | |
 | `catalog.mjs` | the groups of projects, choosing by name | the contents of a project |
-| `cases.mjs`, `recorded.mjs`, `samples.mjs`, `tsumo.mjs`, `compilers.mjs` | the projects of one group | compiling |
+| `cases.mjs`, `recorded.mjs`, `samples.mjs`, `compilers.mjs` | the projects of one group | compiling |
 | `shapes.mjs` | programs that are written in any size | |
 | `variants.mjs` | changes to source positions, byte budgets and module order | new outcomes inferred from a run |
 | `observations.mjs` | checks of the present compiler against a case and its calls, independent of the other compiler | interpretation of language rules |
@@ -163,21 +209,31 @@ The cases compare what the language says about small programs. A second command 
 | `libraries/*.json`, `libraries/*.LICENSE`, `libraries/README.md` | small adaptations, their notices, versions, source hashes and input domains | third-party dependencies |
 | `libraries.mjs`, `libraries/domains.mjs`, `libraries/sequences.mjs` | clients, independent calculations and the recorded digests of upstream results | network access |
 | `closures.mjs` | random programs with closures, each selected by a number | |
-| `providers.mjs` | contracts and providers in the form of a project | |
+| `providers.mjs` | named functions and providers in the form of a project | |
 | `command.mjs` | a project from the arguments and files of the command of a backend | |
 | `released.mjs`, `current.mjs` | compiling a project with one kind of compiler: outcome, output, times | running the output |
 | `worker.mjs` | one process that compiles projects and runs their output, one line of JSON for each | comparing |
 | `workers.mjs` | starting it, and going on after a project that ended the process | |
 | `output.mjs` | the folder of a project, and the runs in it | |
 | `profile.mjs` | time by stage from the samples of the profiler | |
-| `judge.mjs` | two results: agree, intended, differ, not comparable | |
+| `judge.mjs` | two results: agree, intended, differ, not comparable, no reference | |
 | `intended.mjs` | names of projects with an intended difference and the reason. Names of `test/cases/intended.mjs` count as well. | |
 | `report.mjs` | tables | |
 | `projects.test.mjs` | the test of the parts that need no compiler, and of a small project with the frontend | the comparison itself, which takes minutes and needs 0.2.0 |
 
+### Errors on the way out *(planned)*
+
+The rule is in [part 0](00-core-and-program.md), section 5: the last error leaves. The shared cases show it for every backend: a body throws E, and then two releases throw A and B. Each case checks the error that arrives and the order in which the releases ran.
+
+| Way | What stands on it |
+| --- | --- |
+| ordinary | a function, a scope in it, a loop that is left |
+| deep | three calls, each with a release; a value inside of another one |
+| closing | a sequence that is closed after a step, a task that is released while it waits |
+
 ### A project
 
-A project has the fields of a case as `test/cases/read.mjs` completes them (`modules`, `roots`, `library`, `maps`, `prelude`, `limits`), and:
+A project has the fields of a case as `test/cases/read.mjs` completes them (`modules`, `roots`, `library`, `maps`, `limits`), and:
 
 | Field | Meaning |
 | --- | --- |
@@ -194,8 +250,7 @@ A project has the fields of a case as `test/cases/read.mjs` completes them (`mod
 | `recorded` | the programs in `test/replay/corpus` of the backend, with their clients |
 | `handbook` | the samples of `docs/handbook` that compile or are refused, and the program of `docs/examples` |
 | `closures` | 1,000 random programs in which closures read, change and take numbers, objects and owners, are passed on and are made inside of each other. Both compilers have to accept the same ones, with the same results. The findings are not compared, because 0.2.0 reports more of what follows from the first one. |
-| `tsumo` | Tsumo, if its folder is given. The run makes the sites of its examples and prints a digest of each file. |
-| `compilers` | `frontend` and `backend`: the sources of this repository, and these with the sources of the backend. The run checks a small program with the compiler that came out, and the backend translates it. |
+| `compilers` | `frontend` and `backend`: the sources of this repository, and these with the sources of the backend. A project can have another form for 0.2.0: here it is the declarations of the names that the language has now. The run checks a small program with the compiler that came out, and the backend translates it. |
 
 ### Groups selected by name
 
@@ -208,15 +263,15 @@ These four groups run only when named. Neither the ordinary case reader nor `npm
 | `interactions` | Check equivalent forms of calls, constants, narrowing and imports, and field restoration on different paths. |
 | `libraries` | Run the examples and the bounded clients described in [the library inventory](../../../test/projects/libraries/README.md), including sequence closure at every prefix. |
 
-A variant is made only from an agreed case without its own limits, cuts or input errors. A prefix would change an initial byte order mark or hashbang, so such sources are left alone. A variant inherits the reason for any intended difference of its original case. The one-byte-short project has its own expectation.
+A variant is made only from a case without its own limits, cuts or input errors. A prefix would change an initial byte order mark or hashbang, so such sources are left alone. A variant inherits the reason for any intended difference of its original case. The one-byte-short project has its own expectation.
 
 The catalog supplies an observation for these projects. During comparison the present compiler must satisfy it even when the two compilers agree or the original case has an intended difference. The case comparison checks the output of the frontend and the results of calls. Each additional library client must also finish successfully. Measurement does not run the clients.
 
 ### The commands
 
 ```sh
-node test/projects/run.mjs compare [--tsumo FOLDER] [--list] RELEASED CURRENT [NAME ...]
-node test/projects/run.mjs time [--tsumo FOLDER] CURRENT [NAME ...]
+node test/projects/run.mjs compare [--list] RELEASED CURRENT [NAME ...]
+node test/projects/run.mjs time CURRENT [NAME ...]
 node test/projects/run.mjs scale CURRENT [SHAPE ...]
 ```
 
@@ -232,11 +287,12 @@ node test/projects/run.mjs scale CURRENT [SHAPE ...]
 | Result | Meaning |
 | --- | --- |
 | agree | no difference |
-| intended | a difference that is listed |
+| intended | a difference that is listed, or a form that 0.2.0 does not have |
 | differ | any other difference, also if a compiler fails with an internal error |
 | not comparable | 0.2.0 failed, so there is nothing to compare with |
+| no reference | the project has a form that 0.2.0 does not have, as in section 3 |
 
-The command prints each difference, then a table by group with the four numbers. A second table has for the projects that both compiled: time of the check, time of the emission, bytes of the output, each for 0.2.0, for the new compiler, and their quotient. `--list` prints this for each project. The output is all modules and the runtime files beside them, without the files of providers. The status is 1 if a project differs.
+The command prints each difference, then a table by group with the five numbers. A second table has for the projects that both compiled: time of the check, time of the emission, bytes of the output, each for 0.2.0, for the new compiler, and their quotient. `--list` prints this for each project. The output is all modules and the runtime files beside them, without the files of providers. The status is 1 if a project differs.
 
 A project with more than 100000 bytes of source is compiled three times in a process of its own, and the smallest times count. The others share a process and are compiled once, so their times are only useful as a sum.
 

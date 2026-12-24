@@ -1,15 +1,17 @@
 import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
 import { type Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
-import { Begin, ClosureBuild, Complete } from "../core/build.js";
-import { Call } from "../core/call.js";
-import { Test } from "../core/compute.js";
-import { Leave } from "../core/control.js";
+import { ArrayBuild, Begin, ClosureBuild, Complete } from "../core/build.js";
+import { Call, elementUse } from "../core/call.js";
+import { Find, Test } from "../core/compute.js";
+import { Leave, Advance, Yield } from "../core/control.js";
 import { type Edge, wayCompleted, wayLeft, wayReleased } from "../core/edge.js";
-import { Inputs, resultOf } from "../core/inputs.js";
+import { Inputs, resultOf, returnedTo, partSlots } from "../core/inputs.js";
 import { rootScope, type ScopeId } from "../core/marks.js";
 import type { Operation, OperationId, OperationRow } from "../core/operation.js";
-import { FieldStep, type PlaceId } from "../core/place.js";
+import type { Parts } from "../core/parts.js";
+import { ArmStep, FieldStep, type PlaceId, type Step } from "../core/place.js";
 import type { Run } from "../core/run.js";
 import { isResult, type Slot, type SlotId } from "../core/slot.js";
 import { Borrow, Copy, Move, Write } from "../core/transfer.js";
@@ -21,9 +23,10 @@ import type { Merge } from "../flow/paths.js";
 import { type borrow, Error, is, type mut, type origins, type uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
 import type { Course } from "./course.js";
-import { dutyNothing, dutyRelease } from "./evidence.js";
+import { dutyFinish, dutyNothing, dutyRelease } from "./evidence.js";
 import { Fallible } from "./fallible.js";
 import { hole, setState, settle, stateOf, usual } from "./holdings.js";
+import { Idleness } from "./idle.js";
 import { Departure, Drain, Fill, Misuse, Pause, Replacement } from "./journal.js";
 import { type ListId, noReleases } from "./lists.js";
 import type { Recording } from "./recording.js";
@@ -32,10 +35,10 @@ import { abandoning, replaced, replacedPart, Request } from "./release.js";
 import { givenBy, returnOf } from "./returns.js";
 import type { Rule } from "./rule.js";
 import { Standing } from "./standing.js";
-import { empty, full, joined, maybe, possible, present, type State, unfinished } from "./state.js";
+import { empty, full, idle, joined, maybe, possible, present, type State, unfinished, whole } from "./state.js";
 import { ArrivalSubject, FieldSubject, type Subject, type SubjectId, type Target } from "./subjects.js";
 import type { Suppliers } from "./suppliers.js";
-import { enclosed, refused, stored } from "./unfinished.js";
+import { enclosed, listed, refused, stored, delivered } from "./unfinished.js";
 import type { Departing } from "./waiting.js";
 
 // The place that an operation reads because the source names it.
@@ -43,6 +46,7 @@ function readPlace(operation: Operation): PlaceId | null {
     if (is<Copy>(operation)) return operation.place;
     if (is<Move>(operation)) return operation.place;
     if (is<Borrow>(operation)) return operation.place;
+    if (is<Find>(operation)) return operation.map;
     return is<Test>(operation) ? operation.place : null;
 }
 
@@ -55,6 +59,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     private spilling: boolean;
     escapes: boolean;
     private standing: Standing;
+    private idleness: Idleness;
     private inputs: Inputs;
     // The value of a slot that the current operation reads can be missing.
     private lacking: boolean;
@@ -72,6 +77,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         this.records = new Records(body, course.evidence);
         this.fallible = new Fallible(course, suppliers);
         this.standing = new Standing(body, this.records.scopes);
+        this.idleness = new Idleness(body);
         this.spilling = false;
         this.escapes = false;
         this.inputs = new Inputs();
@@ -96,7 +102,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
 
     private readable(held: Holdings, slot: SlotId): boolean {
         const state = stateOf(this.records.subjects, held, this.records.subjects.slot(slot));
-        return state.same(full()) || state.same(unfinished());
+        return whole(state) || state.same(unfinished());
     }
 
     private refuse(this: mut<Ownership>, code: DiagnosticCode, site: Span, subject: SubjectId): void {
@@ -135,9 +141,22 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         }
         this.drain(held, operation);
         if (is<Move>(row)) this.moveOut(held, row, operation);
-        if (is<Call>(row)) stored(this.records, this.body, row, operation);
+        else if (is<Borrow>(row) && row.access.mutable()) this.rouse(held, row.place);
+        this.idleness.follow(this.body, row, operation);
+        if (is<Call>(row)) {
+            stored(this.records, this.body, row, operation);
+            this.shorten(row, operation);
+        } else if (is<ArrayBuild>(row)) listed(this.records, row.type, operation);
         else if (is<ClosureBuild>(row)) enclosed(this.records, this.body, row);
+        else if (is<Yield | Advance>(row)) this.deliver(row, operation);
         return true;
+    }
+
+    // An item of an asynchronous sequence can be left behind before somebody has taken it.
+    private deliver(this: mut<Ownership>, row: Yield | Advance, operation: OperationId): void {
+        const waits = is<Advance>(row) ? row.waits : this.records.evidence.form().waits;
+        const item = is<Advance>(row) ? row.result : row.value;
+        if (waits && is<Id<Slot>>(item)) delivered(this.records, this.body, item, operation);
     }
 
     // The parts of the place that the operation reads or replaces, or of the object that it completes.
@@ -174,16 +193,40 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
 
     private moveOut(this: mut<Ownership>, held: mut<Holdings>, row: Move, operation: OperationId): void {
         const target = this.records.subjects.target(row.place);
-        if (target === null) return;
-        if (!target.whole && this.partial(row.place)) throw new Error("A part of a union is moved");
+        if (target === null) throw new Error("A constant is moved");
+        if (!target.whole && !this.payload(row.place)) throw new Error("A value is moved out of a place that does not own it");
         const subject = target.subject;
         // A move that is refused leaves everything as it was. The value can be put in order afterwards.
         if (!this.lacking && !this.refused) this.clear(held, subject, operation);
     }
 
-    private partial(id: PlaceId): boolean {
-        const place = this.body.rows.places.at(id);
-        return is<FieldStep>(this.body.rows.steps.at(this.body.rows.pool.at(place.steps, place.steps.count - 1)));
+    // Somebody can put another value into the place now.
+    private rouse(this: mut<Ownership>, held: mut<Holdings>, place: PlaceId): void {
+        const target = this.records.subjects.target(place);
+        if (target === null) return;
+        let open = new IdList<Subject>();
+        open.append(target.subject);
+        while (open.count() !== 0) {
+            const subject = open.pop();
+            if (stateOf(this.records.subjects, held, subject).same(idle())) setState(this.records.subjects, held, subject, full());
+            let part = this.records.subjects.firstBelow(subject);
+            while (part !== null) {
+                open.append(part);
+                part = this.records.subjects.next(part);
+            }
+        }
+    }
+
+    // Whether the place is a union with a state, seen as one of its arms.
+    private payload(id: PlaceId): boolean {
+        const steps = this.body.rows.places.at(id).steps;
+        let arm = false;
+        for (let position: uint32 = 0; position < steps.count; position += 1) {
+            const step: Step = this.body.rows.steps.at(this.body.rows.pool.at(steps, position));
+            if (is<ArmStep>(step)) arm = true;
+            else if (arm || !is<FieldStep>(step)) return false;
+        }
+        return arm;
     }
 
     // Everything on the way to the place has to be there, and for a read also the place and its parts.
@@ -201,7 +244,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
             if (method !== null && this.lends(held, start, operation)) return target;
             this.refused = true;
             const site = this.records.span(operation);
-            this.records.blame(new Misuse(issueFIELD03, site, method));
+            this.records.blame(Misuse.plain(issueFIELD03, site, method));
             return target;
         }
         const missing = this.missing(held, target.subject, stored);
@@ -226,7 +269,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         let at = subject;
         while (is<FieldSubject>(this.records.subjects.at(at))) {
             const wanted = !stored || !at.same(subject);
-            if (wanted && !stateOf(this.records.subjects, held, at).same(full())) found = at;
+            if (wanted && !whole(stateOf(this.records.subjects, held, at))) found = at;
             at = this.records.subjects.object(at);
         }
         return found !== null || stored ? found : hole(this.records.subjects, held, subject);
@@ -235,7 +278,11 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     // The old value ends before the new one is stored.
     private replace(this: mut<Ownership>, held: Holdings, row: Write, operation: OperationId): void {
         const target = this.examine(held, row.place, operation, true);
-        if (target === null || this.lacking || this.refused) return;
+        if (target === null) return;
+        if (this.lacking || this.refused) {
+            this.presume(row, operation);
+            return;
+        }
         if (!target.whole) {
             const releases = replacedPart(this.records, row.place, operation);
             this.supersede(operation, releases);
@@ -246,16 +293,33 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         if (missing !== null) {
             const site = this.records.evidence.place(this.body.rows.operations.at(operation).origin);
             this.refuse(issueMOVE02, site, missing);
+            this.presume(row, operation);
             return;
         }
         const releases = replaced(this.records, held, target.subject, operation);
         this.supersede(operation, releases);
     }
 
+    // The store is refused as it was reached here. It can be right for a type that does not take one of the ways.
+    private presume(this: mut<Ownership>, row: Write, operation: OperationId): void {
+        if (this.fallible.type(this.body.rows.places.at(row.place).type)) this.fallible.note(null, operation);
+    }
+
     private supersede(this: mut<Ownership>, operation: OperationId, releases: ListId): void {
         if (releases.same(noReleases())) return;
         this.records.note(new Replacement(operation, releases));
-        if (!this.fallible.list(this.records, releases)) return;
+        if (this.fallible.list(this.records, releases)) this.spillAt(operation);
+    }
+
+    // Elements of a list are released when the operation is complete otherwise.
+    private shorten(this: mut<Ownership>, row: Call, operation: OperationId): void {
+        const target = elementUse(row.target);
+        if (target === null || !target.operation.effect.elements.releases) return;
+        const type = this.records.evidence.element(target.type);
+        if (type !== null && this.fallible.type(type)) this.spillAt(operation);
+    }
+
+    private spillAt(this: mut<Ownership>, operation: OperationId): void {
         this.fallible.note(null, operation);
         this.records.spilled = this.records.span(operation);
         this.spilling = true;
@@ -268,7 +332,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         const site = this.records.span(operation);
         for (let position: uint32 = 0; position < count; position += 1) {
             const field = this.records.subjects.field(object, position);
-            if (!stateOf(this.records.subjects, held, field).same(full())) this.records.misuse(issueFIELD01, site, field);
+            if (!whole(stateOf(this.records.subjects, held, field))) this.records.misuse(issueFIELD01, site, field);
         }
     }
 
@@ -283,8 +347,12 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         if (result !== null) {
             const subject = this.records.subjects.slot(result);
             if (this.owned(held, subject)) throw new Error("A temporary owner is filled twice");
+            const back = returnedTo(row);
+            const again = back === null ? null : this.records.subjects.slot(back);
+            if (again !== null && !this.fill(held, again, operation, reports)) return false;
             return this.fill(held, subject, operation, reports);
         }
+        if (is<Parts>(row)) return this.divide(held, row, operation, reports);
         if (!is<Write>(row)) return true;
         const target = this.records.subjects.target(row.place);
         if (target === null || !target.whole) return true;
@@ -292,6 +360,16 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         const all = this.records.subjects.slot(root).same(target.subject);
         if (all && isResult(this.body.rows.slots.at(root))) this.stored = operation;
         return this.fill(held, target.subject, operation, reports);
+    }
+
+    private divide(this: mut<Ownership>, held: mut<Holdings>, row: Parts, operation: OperationId, reports: mut<Reports>): boolean {
+        const slots = partSlots(this.body.rows, row);
+        for (let position: uint32 = 0; position < slots.count(); position += 1) {
+            const subject = this.records.subjects.slot(slots.at(position));
+            if (this.owned(held, subject)) throw new Error("A temporary owner is filled twice");
+            if (!this.fill(held, subject, operation, reports)) return false;
+        }
+        return true;
     }
 
     private owned(held: Holdings, subject: SubjectId): boolean {
@@ -317,11 +395,11 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         reports: mut<Reports>): boolean {
         const before = stateOf(this.records.subjects, held, subject);
         if (this.lacking || this.refused) {
-            if (!before.same(full())) setState(this.records.subjects, held, subject, maybe());
+            if (!whole(before)) setState(this.records.subjects, held, subject, maybe());
             return true;
         }
         if (!this.charge(this.records.subjects.parts(subject), operation, reports)) return false;
-        if (!before.same(full())) {
+        if (!whole(before)) {
             if (!this.follow(held, subject, operation, reports)) return false;
             if (this.recorded(subject)) this.records.note(new Fill(subject, operation, before));
         }
@@ -361,11 +439,11 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
             // The arrow was refused for this value.
             if (refused(this.records, this.body, slot)) continue;
             const subject = this.records.subjects.slot(slot);
-            const whole = stateOf(this.records.subjects, held, subject).same(full());
-            if (whole && hole(this.records.subjects, held, subject) === null) continue;
+            const there = whole(stateOf(this.records.subjects, held, subject));
+            if (there && hole(this.records.subjects, held, subject) === null) continue;
             const site = this.records.span(edge.operation);
             const related = this.records.source(subject, site);
-            this.records.blame(new Misuse(issueARROW02, site, related));
+            this.records.blame(Misuse.plain(issueARROW02, site, related));
         }
     }
 
@@ -479,7 +557,15 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         return this.charge(work, operation, reports);
     }
 
-    enter(this: mut<Ownership>, facts: mut<Holdings>, choice: OperationId, taken: boolean): void {}
+    enter(this: mut<Ownership>, held: mut<Holdings>, choice: OperationId, taken: boolean): void {
+        const place = this.idleness.without(this.body, this.records.evidence, choice, taken);
+        const target = place === null ? null : this.records.subjects.target(place);
+        if (target === null || !target.whole || !this.records.subjects.duty(target.subject).same(dutyFinish)) return;
+        const root = this.records.subjects.slot(this.records.subjects.root(target.subject));
+        if (stateOf(this.records.subjects, held, root).same(unfinished())) return;
+        if (!stateOf(this.records.subjects, held, target.subject).same(full())) return;
+        setState(this.records.subjects, held, target.subject, idle());
+    }
 
     mark(): uint32 { return this.records.journal.count(); }
     rewind(this: mut<Ownership>, mark: uint32): void { this.records.rewind(mark); }

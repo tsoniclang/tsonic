@@ -78,7 +78,7 @@ export function example(): void {
 
 ```errors
 const b = a;
-          ^ BODY04 expected ImplicitlyCopyable found Nominal This use requires an implicit copy that the value does not support.
+          ^ BODY04 expected ImplicitlyCopyable found Buffer This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away. A return does not do that by itself either.
 ```
 
 A class with a method for [cleanup](cleanup.md), or one that [must be finished](finish.md), cannot be `Copyable`. Two copies would be cleaned up twice.
@@ -115,7 +115,7 @@ class Camera {
 }
 
 function same(a: Camera, b: Camera): boolean { return a === b; }
-// ---
+
 export function first(): boolean { const c = new Camera(); return same(c, c); }
 export function second(): boolean { const c = new Camera(); const d = new Camera(); return same(c, d); }
 ```
@@ -128,5 +128,5 @@ export function second(): boolean { const c = new Camera(); const d = new Camera
 
 - A class says `implements Copyable` itself. Having copyable fields is not enough.
 - Mutable [borrows](views.md) cannot be copied, so a class that holds one is not copyable.
-- A `FixedArray` cannot be copied. Neither can a class that has one as a field. Move it, or copy the elements one by one.
+- An array cannot be copied. Neither can a class that has one as a field. Move it, or copy the elements one by one.
 - `===` does not work on objects without `@reference`.

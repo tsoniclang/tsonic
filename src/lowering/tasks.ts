@@ -6,12 +6,13 @@ import type { Block } from "../core/block.js";
 import type { Taken } from "../core/place.js";
 import { Error, is, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import { appendRow, type List, rowAt, rowCount } from "../platform/list.js";
+import { lengthVaries, hasEntries } from "../types/domains.js";
 import { type PassingMode, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "../typing/body.js";
 import { Element, Payload, Present, Projection, Transfer, Choice, type ExpressionId, type TypedExpression, View } from "../typing/expressions.js";
 import { Snapshot } from "./arrays.js";
 import { takePresent } from "./coalesce.js";
-import { ArrayPin, arrayPath } from "./pins.js";
+import { ArrayPin, arrayPath, needsPin } from "./pins.js";
 import { rootOf, Segment } from "./places.js";
 import { deliver, explicit, viewed } from "./transfers.js";
 import { Fork } from "./conditions.js";
@@ -118,18 +119,22 @@ export class ConvertInput implements ImplicitlyCopyable {
 export class IndexInput implements ImplicitlyCopyable {
     readonly id: ExpressionId;
     readonly element: Element;
-    private readonly pin: ArrayPin;
+    // Null if nothing asks for the place of the array.
+    private readonly pin: ArrayPin | null;
 
-    constructor(id: ExpressionId, element: Element, pin: ArrayPin) {
+    constructor(id: ExpressionId, element: Element, pin: ArrayPin | null) {
         this.id = id;
         this.element = element;
         this.pin = pin;
     }
 
     begin(frame: mut<Frame>, rows: TypedRows, segments: Arena<Segment>, values: List<Taken | null>): Snapshot {
+        const pin = this.pin;
+        if (pin === null) return new Snapshot(this.id, this.element, null, null);
         const root = rowAt(values, rowCount(values) - 1);
-        const hold = this.pin.hold(frame, rows, segments, root);
-        return new Snapshot(this.id, this.element, hold);
+        const place = pin.place(frame, rows, segments, root);
+        const hold = place !== null && needsPin(rows, this.element.index) ? pin.hold(frame, place) : null;
+        return new Snapshot(this.id, this.element, hold, place);
     }
 }
 
@@ -153,9 +158,13 @@ export function scheduleIndices(frame: Frame, rows: TypedRows, segments: mut<Are
             else if (is<View>(op)) current = op.base;
             else if (is<Payload>(op)) current = op.base;
             else if (is<Element>(op)) {
-                const prefix = arrayPath(rows, segments, leaves, op.base, op.index);
-                const site = leaves.count() === 0 ? row.node : rows.expressions.at(leaves.at(0)).node;
-                appendRow<Task>(tasks, new IndexInput(current, op, new ArrayPin(site, prefix)));
+                let pin: ArrayPin | null = null;
+                const kind = frame.targets.kind(rows.expressions.at(op.base).type);
+                if (needsPin(rows, op.index) || lengthVaries(kind) || hasEntries(kind)) {
+                    const site = leaves.count() === 0 ? row.node : rows.expressions.at(leaves.at(0)).node;
+                    pin = new ArrayPin(site, arrayPath(segments, leaves, op.base));
+                }
+                appendRow<Task>(tasks, new IndexInput(current, op, pin));
                 current = op.base;
             } else break;
         }

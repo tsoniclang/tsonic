@@ -1,19 +1,21 @@
-import { type borrow, type ImplicitlyCopyable, is, Error, type mut, type uint32 } from "../platform/core.js";
-import { TypeApplication, GroupedType, UnionType, FunctionType } from "../syntax/type-syntax.js";
+import { type borrow, type ImplicitlyCopyable, is, move, Error, type mut, type uint32 } from "../platform/core.js";
+import { ArrayType, TypeApplication, GroupedType, UnionType, FunctionType, TypeSequence } from "../syntax/type-syntax.js";
 import { type Primitive, primitiveVoidType, primitiveBooleanType, primitiveStringType, primitiveNeverType,
-    primitiveNullType, primitiveUndefinedType } from "../syntax/leaves.js";
-import { routineMethod, routineRequirement } from "../syntax/declaration-roles.js";
+    primitiveNullType, primitiveUndefinedType, openExtent, StaticAtom } from "../syntax/leaves.js";
+import { routineMethod, routineRequirement, sequenceRecord } from "../syntax/declaration-roles.js";
 import { Parameter, Routine } from "../syntax/declaration.js";
 import { parameters as inputRange } from "../names/inputs.js";
 import { sameTypeId, type TypeId, type TypeRow, mutablePassing, ownedPassing, readPassing, type PassingMode,
     ParameterList, type TypeList } from "../types/type-rows.js";
 import { Id } from "../base/id.js";
 import { issueSUSPEND01 } from "../diagnostics/codes.js";
-import { kindAbsence, kindBoolean, kindNever, kindSequence, kindString, kindTask, kindUInt32, kindVoid } from "../types/domains.js";
+import { kindAbsence, kindArray, kindAsyncSequence, kindBoolean, kindList, kindNever, kindSequence, kindString, kindTask, kindUInt32, kindVoid } from "../types/domains.js";
 import { conventionRoot, LoanPositions, CallableOrigins, resultBinding } from "./origins.js";
 import type { Bindings } from "../names/scopes.js";
 import type { StaticInput } from "../names/symbol.js";
 import { type DeclarationId } from "../names/declaration.js";
+import type { FunctionModifier } from "../syntax/modifier.js";
+import { suspensionOf } from "../syntax/production.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
@@ -21,7 +23,7 @@ import { PairIndex } from "../base/pair-index.js";
 import { type Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
-import { armPosition, inputPosition, ValueRequirements } from "../types/requirements.js";
+import { armPosition, inputPosition, lentPosition, sized, ValueRequirements } from "../types/requirements.js";
 
 export class Annotations {
     private rows: Uint32Vector;
@@ -121,17 +123,10 @@ export class CallableSite implements ImplicitlyCopyable {
     }
 }
 
-export function callable(bindings: Bindings, site: CallableSite, types: mut<Types>, annotations: Annotations,
-    reports: mut<Reports>): TypeId | null {
-    const syntax = bindings.syntax();
-    const node = site.node;
-    const owner = site.owner;
-    const data = syntax.production(node);
+// The inputs of a function or of a function type. Null after a finding.
+export function parameterList(syntax: Syntax, node: NodeId, annotations: Annotations): ParameterList | null {
     const inputs = inputRange(syntax, node);
     if (inputs === null) throw new Error("Expected callable");
-    const output = is<Routine>(data) ? data.result.of(node) : is<FunctionType>(data) ? data.result.of(node) : null;
-    const result = output === null ? types.primitive(kindVoid) : annotations.get(output);
-    if (result === null) return null;
     let items = new ParameterList();
     for (let slot: uint32 = 0; slot < inputs.count; slot += 1) {
         const parameter = syntax.child(node, inputs.first + slot);
@@ -139,29 +134,69 @@ export function callable(bindings: Bindings, site: CallableSite, types: mut<Type
         if (type === null) return null;
         items.append(type, annotations.access(syntax, parameter));
     }
+    return move(items);
+}
+
+export function callable(bindings: Bindings, site: CallableSite, types: mut<Types>, annotations: Annotations,
+    reports: mut<Reports>): TypeId | null {
+    const syntax = bindings.syntax();
+    const node = site.node;
+    const owner = site.owner;
+    const data = syntax.production(node);
+    const output = is<Routine>(data) ? data.written().of(node) : is<FunctionType>(data) ? data.result.of(node) : null;
+    const result = output === null ? types.primitive(kindVoid) : annotations.get(output);
+    if (result === null) return null;
+    const items = parameterList(syntax, node, annotations);
+    if (items === null) return null;
     const receiver = is<Routine>(data) && (data.modifiers.role.same(routineMethod) || data.modifiers.role.same(routineRequirement))
         ? annotations.receiverAccess(syntax, node) : null;
     const origins = new CallableOrigins(node, owner, receiver, items, result);
     const binding = resultBinding(bindings, types, annotations.loans, origins, reports);
     if (binding === null) return null;
-    const modifier = is<Routine>(data) ? data.modifiers.suspension : null;
-    if (modifier !== null && output !== null) {
-        const expected = !modifier.generator ? kindTask : kindSequence;
-        if (!types.kind(result).same(expected) || !binding.same(types.ownedBinding())) {
-            reports.report(Finding.plain(issueSUSPEND01, syntax.span(output), modifier.span));
-            return null;
-        }
-        if (modifier.generator) {
-            for (let slot: uint32 = 0; slot < inputs.count; slot += 1) {
-                const input = syntax.child(node, inputs.first + slot);
-                if (!annotations.access(syntax, input).owned()) {
-                    reports.report(Finding.plain(issueSUSPEND01, syntax.span(input), modifier.span));
-                    return null;
-                }
-            }
-        }
+    if (output !== null && types.binding(binding).access.value() && !sized(types, result, reports, syntax.span(output))) return null;
+    const type = types.callable(items, result, binding);
+    const modifier = suspensionOf(data);
+    if (modifier === null || output === null) return type;
+    if (!gives(types, type, modifier)) return refused(syntax, output, modifier, wantedResult(modifier), reports);
+    if (modifier.yields() && is<Routine>(data)) {
+        const wrong = lentInput(syntax, node, data, annotations);
+        if (wrong !== null) return refused(syntax, wrong, modifier, lateInput, reports);
     }
-    return types.callable(items, result, binding);
+    return type;
+}
+
+// Whether the function gives what the marks before it ask for.
+export function gives(types: Types, type: TypeId, modifier: FunctionModifier): boolean {
+    const kind = types.kind(types.resultType(type));
+    const expected = !modifier.yields() ? kindTask : modifier.waits() ? kindAsyncSequence : kindSequence;
+    return kind.same(expected) && types.resultBindingId(type).same(types.ownedBinding());
+}
+
+const lateInput = "A generator runs after its call, so it cannot borrow an input. Write owned<T> for it.";
+
+// What the marks before a function ask for.
+export function wantedResult(modifier: FunctionModifier): string {
+    if (!modifier.yields()) return "An async function gives a Task<T>, and the T is a value of its own and no borrow.";
+    return modifier.waits() ? "An async function with * gives an AsyncSequence<T>." : "A function with * gives a Sequence<T>.";
+}
+
+function refused(syntax: Syntax, site: NodeId, modifier: FunctionModifier, advice: string, reports: mut<Reports>): null {
+    reports.report(Finding.hinted(issueSUSPEND01, syntax.span(site), modifier.star ?? modifier.word, advice));
+    return null;
+}
+
+// The body of a generator runs after the call. So nothing that it uses can be lent.
+function lentInput(syntax: Syntax, node: NodeId, data: Routine, annotations: Annotations): NodeId | null {
+    const receiver = data.parameters.receiver;
+    if (data.modifiers.role.same(routineMethod) && !annotations.receiverAccess(syntax, node).owned()) {
+        return receiver === null ? data.name.of(node) : receiver.of(node);
+    }
+    const inputs = data.parameters.inputs;
+    for (let slot: uint32 = 0; slot < inputs.count; slot += 1) {
+        const input = syntax.child(node, inputs.first + slot);
+        if (!annotations.access(syntax, input).owned()) return input;
+    }
+    return null;
 }
 
 export class TypeReader {
@@ -194,6 +229,41 @@ export class TypeReader {
         return items.count() === 1 ? items.at(0) : types.union(items, reports, syntax.span(node));
     }
 
+    private array(this: mut<TypeReader>, node: NodeId, data: ArrayType, types: mut<Types>, reports: mut<Reports>): TypeId | null {
+        const syntax = this.bindings.syntax();
+        const annotations: borrow<Annotations> = this.annotations;
+        const element = data.element.of(node);
+        let type = annotations.get(element);
+        if (type === null || !this.requirements.value(types, type, inputPosition, reports, syntax.span(element))) return null;
+        for (let slot = data.extents.count; slot > 0; slot -= 1) {
+            const size = syntax.child(node, data.extents.first + slot - 1);
+            const form = syntax.production(size);
+            const open = is<StaticAtom>(form) && form.same(openExtent);
+            const extent = open ? null : annotations.get(size);
+            if (!open && extent === null) return null;
+            this.items.clear();
+            this.items.append(type);
+            if (extent !== null) this.items.append(extent);
+            type = types.library(open ? kindList : kindArray, this.items);
+        }
+        return type;
+    }
+
+    private record(this: mut<TypeReader>, node: NodeId, types: mut<Types>, reports: mut<Reports>): TypeId | null {
+        const syntax = this.bindings.syntax();
+        const annotations: borrow<Annotations> = this.annotations;
+        const names = types.layouts.sites.at(node);
+        if (names === null) return null;
+        this.items.clear();
+        for (let position: uint32 = 0; position < names.count; position += 1) {
+            const field = syntax.child(syntax.child(node, types.layouts.sites.written(node, position)), 1);
+            const type = annotations.get(field);
+            if (type === null || !this.requirements.value(types, type, inputPosition, reports, syntax.span(field))) return null;
+            this.items.append(type);
+        }
+        return types.recordOf(names, this.items);
+    }
+
     resolve(this: mut<TypeReader>, node: NodeId, types: mut<Types>, reports: mut<Reports>): TypeId | null {
         const syntax = this.bindings.syntax();
         const kind = syntax.production(node);
@@ -209,12 +279,15 @@ export class TypeReader {
             const annotation = kind.annotation.of(node);
             const type = this.annotations.get(annotation);
             if (type === null) return null;
-            if (!this.requirements.value(types, type, inputPosition, reports, syntax.span(annotation))) return null;
+            const position = this.annotations.access(syntax, node).owned() ? inputPosition : lentPosition;
+            if (!this.requirements.value(types, type, position, reports, syntax.span(annotation))) return null;
             this.annotations.assign(kind.name.of(node), type);
             return type;
         }
         if (is<FunctionType>(kind)) return callable(this.bindings, new CallableSite(node, null), types, this.annotations, reports);
         if (is<UnionType>(kind)) return this.union(node, types, reports);
+        if (is<ArrayType>(kind)) return this.array(node, kind, types, reports);
+        if (is<TypeSequence>(kind) && kind.role.same(sequenceRecord)) return this.record(node, types, reports);
         throw new Error("Unexpected type syntax");
     }
 }

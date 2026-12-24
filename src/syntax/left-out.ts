@@ -1,0 +1,116 @@
+import type { Expectation, Production } from "../platform/vocabulary.js";
+import type { Scanner } from "./scan.js";
+import { tokenAssign, tokenBang, tokenColon, tokenComma, tokenDot, tokenInteger, tokenLBracket, tokenOther, tokenQuestion, tokenSpread,
+    tokenLParen, tokenStar, tokenString, tokenWord } from "./terminals.js";
+
+// Forms of TypeScript that the language does not have, and what to write instead. The place in the grammar and the token there
+// decide. Each sentence is true at this place, also if the author wanted something else.
+
+const noInheritance = "There is no inheritance. Use an interface, or a field that holds the other object.";
+const noDefault = "There is no export or import without a name. Write the name in braces, as in export { name } and import { name } from.";
+const noClaim = "The type of a value is never claimed. Test it with is<T>(value) or === null, or convert a number as in int64(value).";
+const askType = "Test the type of a value with is<T>(value).";
+const inModule = "A module has only imports, functions, classes, interfaces, types and constants. Put this into a function.";
+
+// The word that begins something.
+function ofWord(scanner: Scanner): string | null {
+    if (scanner.wordIs("enum")) return "There is no enum. Use a union of classes, or constants.";
+    if (scanner.wordIs("var")) return "Write const, or let for a place that changes.";
+    if (scanner.wordIs("namespace") || scanner.wordIs("module")) return "There are no namespaces. Each file is a module, and import * as name gives all its names.";
+    if (scanner.wordIs("abstract") || scanner.wordIs("extends")) return noInheritance;
+    if (scanner.wordIs("do")) return "There is no do. Use while.";
+    if (scanner.wordIs("with")) return "There is no with.";
+    if (scanner.wordIs("delete")) return "There is no delete. A class has exactly the fields that it declares. Use a Map.";
+    if (scanner.wordIs("typeof")) return askType;
+    if (scanner.wordIs("function")) return "A function inside a function is an arrow function, as in const name = (n: int32) => n * 2;";
+    if (scanner.wordIs("class") || scanner.wordIs("interface")) return "A class and an interface are declared in the module.";
+    return scanner.wordIs("void") ? "There is no void operator. A call can stand alone as a statement." : null;
+}
+
+// The word behind a value.
+function ofOperator(scanner: Scanner): string | null {
+    if (scanner.wordIs("as") || scanner.wordIs("satisfies")) return noClaim;
+    return scanner.wordIs("instanceof") || scanner.wordIs("in") ? askType : null;
+}
+
+// Signs that are read as one token and have no meaning.
+function ofSign(scanner: Scanner): string | null {
+    if (scanner.wordIs("++")) return "Write += 1.";
+    if (scanner.wordIs("--")) return "Write -= 1.";
+    if (scanner.wordIs("==")) return "Write ===. Both sides have the same type.";
+    if (scanner.wordIs("!=")) return "Write !==. Both sides have the same type.";
+    if (scanner.wordIs("**")) return "There is no operator for powers. Multiply.";
+    if (scanner.wordIs(">>>") || scanner.wordIs(">>>=")) return "There is no >>>. With an unsigned type >> does this.";
+    return scanner.wordIs("#") ? "Write private before the name." : null;
+}
+
+// For a token that the grammar does not know at this place.
+export function refusedForm(scanner: Scanner, production: Production): string | null {
+    const kind = scanner.kind();
+    if (kind.same(tokenOther)) return ofSign(scanner);
+    if (production === "Declaration") {
+        if (kind.same(tokenStar)) return "There is no export *. Name what the module gives, as in export { a, b } from.";
+        if (scanner.wordIs("default")) return noDefault;
+        return ofWord(scanner) ?? inModule;
+    }
+    return production === "ModuleList" ? noDefault : ofWord(scanner);
+}
+
+// Behind the name of a member or an input.
+function ofName(scanner: Scanner, production: Production): string | null {
+    const kind = scanner.kind();
+    if (production === "Expression" || production === "Switch") return null;
+    if (kind.same(tokenQuestion)) return "Nothing is optional. Write a type with null, as in name: string | null.";
+    if (production === "Record") return kind.same(tokenLParen) ? "A function is a value here, as in name: (n: int32) => n * 2." : null;
+    if (production !== "Class") return null;
+    if (kind.same(tokenAssign)) return "A field has a type, and the constructor gives it its value.";
+    return kind.same(tokenWord) ? "The words before a member are public, private, static, readonly and async. There are no getters and setters." : null;
+}
+
+function ofType(scanner: Scanner): string | null {
+    const kind = scanner.kind();
+    if (kind.same(tokenLBracket)) return "There are no tuples. Use an object with names, as in { first: int32, second: string }.";
+    return kind.same(tokenString) || kind.same(tokenInteger) ? "A value is no type. Use a union of classes, or string and int32." : null;
+}
+
+function ofValue(scanner: Scanner): string | null {
+    const kind = scanner.kind();
+    if (kind.same(tokenDot)) return "There is no ?. here. Compare the value with null first.";
+    if (kind.same(tokenSpread)) return "There is no spread here. Name the parts one by one, or add them in a loop.";
+    return kind.same(tokenAssign) ? "An assignment is no value, and there is no ??=, &&= and ||=. Write name = name ?? other;" : null;
+}
+
+function ofEnd(scanner: Scanner, production: Production): string | null {
+    const kind = scanner.kind();
+    if (kind.same(tokenBang)) return noClaim;
+    if (kind.same(tokenComma)) return "Declare each name on its own.";
+    if (kind.same(tokenColon)) return "There are no labels. Put the loops into a function and leave it with return.";
+    if (production === "TypeAlias" && scanner.wordIs("extends")) return "There are no conditional types. Use overloads or a type function.";
+    return ofOperator(scanner);
+}
+
+function ofInput(scanner: Scanner): string | null {
+    const kind = scanner.kind();
+    if (kind.same(tokenAssign)) return "An input has no value of its own. Write a second function with the same name and fewer inputs.";
+    return kind.same(tokenSpread) ? "There are no rest parameters. Take a Slice<T>." : null;
+}
+
+// For a token where the grammar asks for a certain one.
+export function otherForm(scanner: Scanner, expected: Expectation, production: Production): string | null {
+    if (expected === "Colon") return ofName(scanner, production);
+    if (expected === "Type") return ofType(scanner);
+    if (expected === "Expression") return ofValue(scanner);
+    if (expected === "Semicolon") return ofEnd(scanner, production);
+    if (expected === "RParen") return production === "Parameters" ? ofInput(scanner) : ofOperator(scanner);
+    if (expected === "Assign") return scanner.wordIs("in") ? "There is no for…in. Write for (const item of items)." : null;
+    if (expected === "LBrace" && scanner.wordIs("extends")) {
+        return production === "Interface" ? "An interface has no other one inside. A class names all its interfaces after implements." : noInheritance;
+    }
+    if (expected === "LParen" && production === "Parameters") {
+        if (scanner.kind().same(tokenColon)) return "An interface has only methods, and a class has no static fields. Use a method, or a constant of the module.";
+        return ofName(scanner, production);
+    }
+    if (expected !== "BindingName") return null;
+    if (scanner.kind().same(tokenLBracket)) return "Only a written name can stand here. Use Map<K, V> for names that the program computes.";
+    return scanner.kind().same(tokenSpread) ? ofValue(scanner) : null;
+}

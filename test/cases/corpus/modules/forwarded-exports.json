@@ -1,0 +1,263 @@
+{
+  "rules": [
+    {
+      "rule": "every lower limit stops a project with two modules",
+      "cases": [
+        {
+          "name": "all-work-node-denial-prefixes",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "index",
+              "logical": "index.ts",
+              "path": "app/index.ts",
+              "text": "import { Flag } from \"types\"; export function yes(): Flag { return true; } export function main(): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "point",
+              "logical": "point.ts",
+              "path": "app/point.ts",
+              "text": "export type Flag = boolean;"
+            }
+          ],
+          "roots": [["app", "index"]],
+          "maps": [["app", "types", ["app", "point"]]],
+          "cuts": ["nodes", "work"],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "export lookup never drops a visible overload or exposes a private competitor across a forward",
+      "cases": [
+        {
+          "name": "export-lookup-never-drops-visible-1",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "index",
+              "logical": "index.ts",
+              "path": "app/index.ts",
+              "text": "import { pick } from \"./barrel.js\"; function select(): () => boolean { return pick; } export function main(): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "barrel",
+              "logical": "barrel.ts",
+              "path": "app/barrel.ts",
+              "text": "export { pick } from \"./point.js\";"
+            },
+            {
+              "instance": "app",
+              "module": "point",
+              "logical": "point.ts",
+              "path": "app/point.ts",
+              "text": "export function pick(): boolean { return true; }function pick(text: string): string { return text; }"
+            }
+          ],
+          "roots": [["app", "index"]],
+          "accepted": true
+        },
+        {
+          "name": "export-lookup-never-drops-visible-2",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "index",
+              "logical": "index.ts",
+              "path": "app/index.ts",
+              "text": "import { pick } from \"./barrel.js\"; function select(): () => boolean { return pick; } export function main(): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "barrel",
+              "logical": "barrel.ts",
+              "path": "app/barrel.ts",
+              "text": "export { pick } from \"./point.js\";"
+            },
+            {
+              "instance": "app",
+              "module": "point",
+              "logical": "point.ts",
+              "path": "app/point.ts",
+              "text": "function pick(text: string): string { return text; }export function pick(): boolean { return true; }"
+            }
+          ],
+          "roots": [["app", "index"]],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "type-only, combined, and local forwarding preserve exact independent namespaces",
+      "cases": [
+        {
+          "name": "type-only-combined-local-forwarding",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "index",
+              "logical": "index.ts",
+              "path": "app/index.ts",
+              "text": "import { Flag, type Flag as JustType } from \"./point.js\"; function checked(value: JustType): Flag { return value; } export function main(): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "point",
+              "logical": "point.ts",
+              "path": "app/point.ts",
+              "text": "type Flag = boolean; function Flag(): boolean { return true; } function Flag(value: string): string { return value; } export { Flag };"
+            }
+          ],
+          "roots": [["app", "index"]],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "an export can pass through thousands of modules",
+      "cases": [
+        {
+          "name": "thousands-forwarding-modules-resolve-without-1",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "index",
+              "logical": "index.ts",
+              "path": "app/index.ts",
+              "text": "export { main } from \"./1.js\";"
+            },
+            { "repeat": { "instance": "app", "module": "{i+1}", "logical": "{i+1}.ts", "path": "app/{i+1}.ts", "text": "export { main } from \"./{i+2}.js\";" }, "times": 4095 },
+            {
+              "instance": "app",
+              "module": "4096",
+              "logical": "4096.ts",
+              "path": "app/4096.ts",
+              "text": "export function main(): void {}"
+            }
+          ],
+          "roots": [["app", "index"]],
+          "limits": { "modules": 1000000 },
+          "accepted": true
+        },
+        {
+          "name": "thousands-forwarding-modules-resolve-without-2",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "4096",
+              "logical": "4096.ts",
+              "path": "app/4096.ts",
+              "text": "export { main } from \"./index.js\";"
+            },
+            { "repeat": { "instance": "app", "module": "{4095-i}", "logical": "{4095-i}.ts", "path": "app/{4095-i}.ts", "text": "export { main } from \"./{4096-i}.js\";" }, "times": 4095 },
+            {
+              "instance": "app",
+              "module": "index",
+              "logical": "index.ts",
+              "path": "app/index.ts",
+              "text": "export { main } from \"./1.js\";"
+            }
+          ],
+          "roots": [["app", "index"]],
+          "limits": { "modules": 1000000 },
+          "refused": [
+            { "code": "LINK04", "module": ["app", "4096"], "at": "main", "start": 9, "end": 13, "related": [{ "at": "main", "start": 9, "end": 13 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a call from a missing module can be the one that ends the body, on the ways that reach it",
+      "cases": [
+        {"name": "unknown-call-can-end-1", "source": "import { exit } from \"absent\"; function stop(): never { exit(1); } export function main(): void {}", "refused": [{"code": "LINK07", "at": "\"absent\"", "start": 21, "end": 29, "spelling": "absent"}]},
+        {"name": "unknown-call-can-end-2", "source": "import { exit } from \"absent\"; function give(yes: boolean): int32 { if (yes) return 1; exit(1); } export function main(): void {}", "refused": [{"code": "LINK07", "at": "\"absent\"", "start": 21, "end": 29, "spelling": "absent"}]},
+        {"name": "unknown-call-can-end-3", "source": "import { exit } from \"absent\"; function give(yes: boolean) { if (yes) return 1; exit(1); } export function main(): void { const x: int32 = give(true); }", "refused": [{"code": "LINK07", "at": "\"absent\"", "start": 21, "end": 29, "spelling": "absent"}]},
+        {"name": "unknown-call-can-end-4", "source": "import { exit } from \"absent\"; function give(): int32 { while (true) { exit(1); break; } } export function main(): void {}", "refused": [{"code": "LINK07", "at": "\"absent\"", "start": 21, "end": 29, "spelling": "absent"}]},
+        {"name": "unknown-call-can-end-5", "source": "import { exit } from \"absent\"; function give(): int32 { const x: int32 = true; } export function main(): void {}", "refused": [{"code": "LINK07", "at": "\"absent\"", "start": 21, "end": 29, "spelling": "absent"}, {"code": "BODY02", "at": "true", "start": 73, "end": 77, "related": [{"at": "int32", "start": 65, "end": 70}]}, {"code": "BODY01", "at": "}", "start": 79, "end": 80, "related": [{"at": "int32", "start": 48, "end": 53}]}]},
+        {"name": "unknown-call-can-end-6", "source": "import { exit } from \"absent\"; function give(flag: boolean): int32 { if (flag) { const x = exit(1); } } export function main(): void {}", "refused": [{"code": "LINK07", "at": "\"absent\"", "start": 21, "end": 29, "spelling": "absent"}, {"code": "BODY01", "at": "}", "start": 102, "end": 103, "related": [{"at": "int32", "start": 61, "end": 66}]}]},
+        {"name": "unknown-call-can-end-7", "source": "import { exit } from \"absent\"; function give(flag: boolean): int32 { if (flag) {} else { const x = exit(1); } } export function main(): void {}", "refused": [{"code": "LINK07", "at": "\"absent\"", "start": 21, "end": 29, "spelling": "absent"}, {"code": "BODY01", "at": "}", "start": 110, "end": 111, "related": [{"at": "int32", "start": 61, "end": 66}]}]},
+        {"name": "unknown-call-can-end-8", "source": "import { exit } from \"absent\"; function give(flag: boolean): int32 { if (flag) { exit(1); } else { exit(2); } } export function main(): void {}", "refused": [{"code": "LINK07", "at": "\"absent\"", "start": 21, "end": 29, "spelling": "absent"}]},
+        {"name": "unknown-call-can-end-9", "source": "import { exit } from \"absent\"; function give(flag: boolean): int32 { while (flag) { exit(1); } } export function main(): void {}", "refused": [{"code": "LINK07", "at": "\"absent\"", "start": 21, "end": 29, "spelling": "absent"}, {"code": "BODY01", "at": "}", "start": 95, "end": 96, "related": [{"at": "int32", "start": 61, "end": 66}]}]},
+        {"name": "unknown-call-can-end-10", "source": "import { exit } from \"absent\"; function give(flag: boolean): int32 { while (true) { exit(1); if (flag) break; } } export function main(): void {}", "refused": [{"code": "LINK07", "at": "\"absent\"", "start": 21, "end": 29, "spelling": "absent"}]},
+        {"name": "unknown-call-can-end-11", "source": "import { exit } from \"absent\"; function give(flag: boolean): int32 { if (flag) { exit(1); return 1; } } export function main(): void {}", "refused": [{"code": "LINK07", "at": "\"absent\"", "start": 21, "end": 29, "spelling": "absent"}, {"code": "BODY01", "at": "}", "start": 102, "end": 103, "related": [{"at": "int32", "start": 61, "end": 66}]}]},
+        {"name": "unknown-call-can-end-12", "source": "import { exit } from \"absent\"; function give(flag: boolean): int32 { if (flag) { exit(1); } else return 1; } export function main(): void {}", "refused": [{"code": "LINK07", "at": "\"absent\"", "start": 21, "end": 29, "spelling": "absent"}]},
+        {"name": "unknown-call-can-end-13", "source": "import { exit } from \"absent\"; function give(): int32 { try { exit(1); } catch { return 1; } } export function main(): void {}", "refused": [{"code": "LINK07", "at": "\"absent\"", "start": 21, "end": 29, "spelling": "absent"}]},
+        {"name": "unknown-call-can-end-14", "source": "import { exit } from \"absent\"; function give(): int32 { try { exit(1); } catch {} } export function main(): void {}", "refused": [{"code": "LINK07", "at": "\"absent\"", "start": 21, "end": 29, "spelling": "absent"}]},
+        {"name": "unknown-call-can-end-15", "source": "import { exit } from \"absent\"; function give(): int32 { try { exit(1); } finally {} } export function main(): void {}", "refused": [{"code": "LINK07", "at": "\"absent\"", "start": 21, "end": 29, "spelling": "absent"}]},
+        {"name": "unknown-call-can-end-16", "source": "import { exit } from \"absent\"; function give(flag: boolean): int32 { const x = flag && exit(1); } export function main(): void {}", "refused": [{"code": "LINK07", "at": "\"absent\"", "start": 21, "end": 29, "spelling": "absent"}, {"code": "BODY01", "at": "}", "start": 96, "end": 97, "related": [{"at": "int32", "start": 61, "end": 66}]}]},
+        {"name": "unknown-call-can-end-17", "source": "import { exit } from \"absent\"; function give(): int32 { exit(1); const f = (): int32 => {}; } export function main(): void {}", "refused": [{"code": "LINK07", "at": "\"absent\"", "start": 21, "end": 29, "spelling": "absent"}, {"code": "BODY01", "at": "}", "start": 89, "end": 90, "related": [{"at": "int32", "start": 79, "end": 84}]}]},
+        {"name": "unknown-call-can-end-18", "source": "import { exit } from \"absent\"; function f(flag: boolean): int32 { if (false) { const x = exit(1); } } export function main(): void {}", "refused": [{"code": "LINK07", "at": "\"absent\"", "start": 21, "end": 29, "spelling": "absent"}, {"code": "BODY01", "at": "}", "start": 100, "end": 101, "related": [{"at": "int32", "start": 58, "end": 63}]}]},
+        {"name": "unknown-call-can-end-19", "source": "import { exit } from \"absent\"; function f(flag: boolean): int32 { if (flag) { return 1; const x = exit(1); } } export function main(): void {}", "refused": [{"code": "LINK07", "at": "\"absent\"", "start": 21, "end": 29, "spelling": "absent"}, {"code": "BODY01", "at": "}", "start": 109, "end": 110, "related": [{"at": "int32", "start": 58, "end": 63}]}]},
+        {"name": "unknown-call-can-end-20", "source": "import { exit } from \"absent\"; function f(flag: boolean): int32 { while (flag) { const x = exit(1); break; } } export function main(): void {}", "refused": [{"code": "LINK07", "at": "\"absent\"", "start": 21, "end": 29, "spelling": "absent"}, {"code": "BODY01", "at": "}", "start": 109, "end": 110, "related": [{"at": "int32", "start": 58, "end": 63}]}]},
+        {"name": "unknown-call-can-end-21", "source": "import { exit } from \"absent\"; function f(flag: boolean): int32 { const s = () => { const x = exit(1); }; } export function main(): void {}", "refused": [{"code": "LINK07", "at": "\"absent\"", "start": 21, "end": 29, "spelling": "absent"}, {"code": "BODY01", "at": "}", "start": 106, "end": 107, "related": [{"at": "int32", "start": 58, "end": 63}]}]},
+        {"name": "unknown-call-can-end-22", "source": "import { exit } from \"absent\"; function f(flag: boolean): int32 { const n: int32 = true; if (flag) { const x = exit(1); } } export function main(): void {}", "refused": [{"code": "LINK07", "at": "\"absent\"", "start": 21, "end": 29, "spelling": "absent"}, {"code": "BODY02", "at": "true", "start": 83, "end": 87, "related": [{"at": "int32", "start": 75, "end": 80}]}, {"code": "BODY01", "at": "}", "start": 122, "end": 123, "related": [{"at": "int32", "start": 58, "end": 63}]}]},
+        {"name": "unknown-call-can-end-23", "source": "import { exit } from \"absent\"; function f(flag: boolean): int32 { const s = exit; } export function main(): void {}", "refused": [{"code": "LINK07", "at": "\"absent\"", "start": 21, "end": 29, "spelling": "absent"}, {"code": "BODY01", "at": "}", "start": 82, "end": 83, "related": [{"at": "int32", "start": 58, "end": 63}]}]},
+        {"name": "unknown-call-can-end-24", "source": "import { exit } from \"absent\"; function f(xs: int32[]): int32 { try { exit(xs[0]); } catch {} } export function main(): void {}", "refused": [{"code": "LINK07", "at": "\"absent\"", "start": 21, "end": 29, "spelling": "absent"}]},
+        {"name": "unknown-call-can-end-25", "source": "import { exit } from \"absent\"; function f(xs: int32[]): int32 { try { const x = xs[0]; exit(x); } catch {} } export function main(): void {}", "refused": [{"code": "LINK07", "at": "\"absent\"", "start": 21, "end": 29, "spelling": "absent"}, {"code": "BODY01", "at": "}", "start": 107, "end": 108, "related": [{"at": "int32", "start": 56, "end": 61}]}]}
+      ]
+    },
+    {
+      "rule": "a package imports only the module of another package that a mapping names",
+      "cases": [
+        {
+          "name": "mapped-module",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "app/entry.ts",
+              "text": "import{visible}from \"library\";export function main():void{visible();}"
+            },
+            {
+              "instance": "library",
+              "module": "index",
+              "logical": "index.ts",
+              "path": "library/index.ts",
+              "text": "export function visible():void{}"
+            },
+            {
+              "instance": "library",
+              "module": "hidden",
+              "logical": "hidden.ts",
+              "path": "library/hidden.ts",
+              "text": "export function hidden():void{}"
+            }
+          ],
+          "maps": [["app", "library", ["library", "index"]]],
+          "accepted": true
+        },
+        {
+          "name": "unmapped-module",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "app/entry.ts",
+              "text": "import{hidden}from \"library/hidden\";export function main():void{hidden();}"
+            },
+            {
+              "instance": "library",
+              "module": "index",
+              "logical": "index.ts",
+              "path": "library/index.ts",
+              "text": "export function visible():void{}"
+            },
+            {
+              "instance": "library",
+              "module": "hidden",
+              "logical": "hidden.ts",
+              "path": "library/hidden.ts",
+              "text": "export function hidden():void{}"
+            }
+          ],
+          "maps": [["app", "library", ["library", "index"]]],
+          "refused": [{ "code": "LINK07", "at": "\"library/hidden\"", "start": 19, "end": 35 }]
+        }
+      ]
+    }
+  ]
+}

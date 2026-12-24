@@ -2,6 +2,7 @@ import { roleArgument } from "../core/origin.js";
 import type { PrivateGroup } from "./private.js";
 import { Charge } from "../diagnostics/charge.js";
 import { issueCONST02, issueCONST03 } from "../diagnostics/codes.js";
+import { Advice } from "../diagnostics/detail.js";
 import { budgetEvaluationBytes, budgetEvaluationFrames, budgetEvaluationSteps } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import { LimitIssue, Usage } from "../diagnostics/refusal.js";
@@ -16,12 +17,13 @@ import { requestWidth } from "../platform/input.js";
 import type { EvaluationLimits } from "../source/limits.js";
 import type { Span } from "../source/span.js";
 import type { Syntax } from "../syntax/tree.js";
+import { runningValue } from "../typing/requests.js";
 
-function usage(limits: EvaluationLimits, account: Account, shortage: Shortage): Usage {
+function usage(limits: EvaluationLimits, shortage: Shortage): Usage {
     const resource = shortage.resource;
-    if (resource.same(resourceSteps)) return new Usage(budgetEvaluationSteps, account.usedSteps(), limits.steps);
-    if (resource.same(resourceFrames)) return new Usage(budgetEvaluationFrames, account.usedFrames(), limits.frames);
-    return new Usage(budgetEvaluationBytes, account.usedBytes(), limits.bytes);
+    if (resource.same(resourceSteps)) return new Usage(budgetEvaluationSteps, shortage.used, limits.steps);
+    if (resource.same(resourceFrames)) return new Usage(budgetEvaluationFrames, shortage.used, limits.frames);
+    return new Usage(budgetEvaluationBytes, shortage.used, limits.bytes);
 }
 
 // Interpreter trails start with the failing operation. Source requests start with the outermost declaration.
@@ -37,7 +39,10 @@ function charge(syntax: Syntax, site: Span, machine: Machine, id: TrailId | null
 export function failure(syntax: Syntax, site: Span, trail: Trail, result: Prohibited | Escaped | null): Finding {
     const first = syntax.span(trail.at(trail.count() - 1).node);
     let rest = createList<Span>();
-    for (let i = trail.count() - 1; i > 0; i -= 1) appendRow(rest, syntax.span(trail.at(i - 1).node));
+    for (let i = trail.count() - 1; i > 0; i -= 1) {
+        const span = syntax.span(trail.at(i - 1).node);
+        if (!span.key().language()) appendRow(rest, span);
+    }
     if (is<Escaped>(result)) return Finding.fault(site, first, move(rest), result.fault.label);
     return Finding.traced(result === null ? issueCONST02 : issueCONST03, site, first, move(rest));
 }
@@ -53,7 +58,7 @@ export function argumentFailure(inputs: PrivateGroup, syntax: Syntax, site: Span
     if (caller === null) return null;
     let rest = createList<Span>();
     appendRow(rest, syntax.span(place.node));
-    return Finding.traced(issueCONST03, site, syntax.span(caller), move(rest));
+    return Finding.compared(new Advice(issueCONST03, null, null, runningValue), site, syntax.span(caller), move(rest));
 }
 
 export class Evaluations {
@@ -67,7 +72,7 @@ export class Evaluations {
 
     failed(syntax: Syntax, site: Span, machine: Machine, result: Escaped | Prohibited | Refused, reports: mut<Reports>): void {
         if (is<Refused>(result)) {
-            const spent = usage(this.limits, this.account, result.shortage);
+            const spent = usage(this.limits, result.shortage);
             const where = charge(syntax, site, machine, result.trail);
             reports.exhausted(LimitIssue.budget(move(spent), requestWidth(result.shortage.requested), move(where)));
             return;

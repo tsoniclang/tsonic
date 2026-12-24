@@ -1,19 +1,23 @@
-import { ArrayBuild, ArrayFill, Begin, type Build, ClosureBuild, Complete, InterfaceBuild,
+import { ArrayBuild, ArrayFill, Begin, type Build, ClosureBuild, Complete, InterfaceBuild, Join,
     type Widen } from "../core/build.js";
 import type { Verified } from "../core/verified.js";
-import { Error, is, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, popRow, rowCount } from "../platform/list.js";
+import { kindArray, kindList } from "../types/domains.js";
+import type { Types } from "../types/formation.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { Account } from "./account.js";
 import { isUnion, zeroOf } from "./constants.js";
 import { armAt, give, includes, lentConstant, put, Spot, take } from "./location.js";
 import type { Machine } from "./machine.js";
 import type { Source } from "./source.js";
-import { Cell, CellPlace, ConstantPlace, FunctionValue, plainCell, ShownValue, ZeroPlace } from "./value.js";
+import { join } from "./texts.js";
+import { Cell, CellPlace, FunctionValue, plainCell, ShownValue, placeOf } from "./value.js";
 
 function begin(machine: mut<Machine>, source: Source, account: mut<Account>, operation: Begin): void {
-    const layout = source.layout(operation.type);
-    if (layout === null) throw new Error("Expected a class");
-    const count = layout.fields.count;
+    const fields = source.fieldsOf(operation.type);
+    if (fields === null) throw new Error("Expected a class or a record");
+    const count = fields.count;
     if (!account.takeObject(count)) return;
     const object = machine.memory.make(count);
     give(machine, operation.result, plainCell(object));
@@ -23,7 +27,8 @@ function array(machine: mut<Machine>, source: Source, account: mut<Account>, cod
     operation: ArrayBuild): void {
     const count = operation.elements.count;
     if (!account.takeObject(count)) return;
-    const object = machine.memory.make(count);
+    const growing = source.types().kind(operation.type).same(kindList);
+    const object = growing ? machine.memory.open(count) : machine.memory.make(count);
     for (let position: uint32 = 0; position < count; position += 1) {
         const taken = code.body.rows.taken.at(code.body.rows.pool.at(operation.elements, position));
         const cell = take(machine, source, account, code, taken);
@@ -33,13 +38,39 @@ function array(machine: mut<Machine>, source: Source, account: mut<Account>, cod
     give(machine, operation.result, plainCell(object));
 }
 
+// A new array and the place in the array around it.
+class Filling implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly into: CellPlace | null;
+
+    constructor(type: TypeId, into: CellPlace | null) {
+        this.type = type;
+        this.into = into;
+    }
+}
+
+// Each inner array is an object of its own.
 function fill(machine: mut<Machine>, source: Source, account: mut<Account>, operation: ArrayFill): void {
-    const zero = zeroOf(source.types(), source.types().argument(operation.type, 0));
-    const length = source.types().size(source.types().extent(operation.type));
-    if (zero === null || length === null) throw new Error("Expected an array of a type with a zero value");
-    if (!account.takeFilled()) return;
-    const object = machine.memory.fill(length, zero);
-    give(machine, operation.result, plainCell(object));
+    const types: borrow<Types> = source.types();
+    let pending = createList<Filling>();
+    appendRow(pending, new Filling(operation.type, null));
+    while (rowCount(pending) !== 0) {
+        const next = popRow(pending);
+        const element = types.argument(next.type, 0);
+        const length = types.size(types.extent(next.type));
+        if (length === null) throw new Error("Open array length");
+        const nested = types.kind(element).same(kindArray) || length === 0;
+        const zero = nested ? null : zeroOf(types, element);
+        if (!nested && zero === null) throw new Error("Expected an array of a type with a zero value");
+        if (zero === null ? !account.takeSteps(length) || !account.takeObject(length) : !account.takeFilled()) return;
+        const object = zero === null ? machine.memory.make(length) : machine.memory.fill(length, zero);
+        for (let position: uint32 = zero === null ? length : 0; position > 0; position -= 1) {
+            appendRow(pending, new Filling(element, new CellPlace(object, position - 1)));
+        }
+        const into = next.into;
+        if (into === null) give(machine, operation.result, plainCell(object));
+        else machine.memory.write(into.object, into.position, plainCell(object));
+    }
 }
 
 function close(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,
@@ -74,17 +105,15 @@ function show(machine: mut<Machine>, source: Source, account: mut<Account>, code
         give(machine, operation.result, plainCell(new ShownValue(operation.delivery, place, true)));
         return;
     }
-    const loan = cell.value;
-    if (!is<CellPlace>(loan) && !is<ConstantPlace>(loan) && !is<ZeroPlace>(loan)) throw new Error("Expected a loan");
+    const loan = placeOf(cell.value);
+    if (loan === null) throw new Error("Expected a loan");
     give(machine, operation.result, plainCell(new ShownValue(operation.delivery, loan, false)));
 }
 
 // The arm of a value of a union. A loan has none of its own, except if it was widened itself.
 function activeArm(machine: Machine, source: Source, cell: Cell): TypeId {
-    const value = cell.value;
-    if (is<CellPlace>(value) || is<ConstantPlace>(value) || is<ZeroPlace>(value)) {
-        return armAt(machine, source, new Spot(value, cell.arm));
-    }
+    const place = placeOf(cell.value);
+    if (place !== null) return armAt(machine, source, new Spot(place, cell.arm));
     const arm = cell.arm;
     if (arm === null) throw new Error("A union without an arm");
     return arm;
@@ -110,5 +139,6 @@ export function build(machine: mut<Machine>, source: Source, account: mut<Accoun
     else if (is<ArrayFill>(operation)) fill(machine, source, account, operation);
     else if (is<ClosureBuild>(operation)) close(machine, source, account, code, operation);
     else if (is<InterfaceBuild>(operation)) show(machine, source, account, code, operation);
+    else if (is<Join>(operation)) join(machine, source, account, code, operation);
     else if (!is<Complete>(operation)) widen(machine, source, account, code, operation);
 }

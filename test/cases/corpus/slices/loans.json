@@ -1,0 +1,125 @@
+{
+  "rules": [
+    {
+      "rule": "The source is lent as long as the part is used",
+      "cases": [
+        {
+          "name": "it-is-not-changed-while-a-part-reads",
+          "source": "export function run(): int32 { let items: int32[] = [1, 2]; const part = items.slice(1); items.add(3); return part[0]; }",
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "part[0]", "start": 110, "end": 117, "related": [{ "at": "const part = items.slice(1);", "start": 60, "end": 88 }] }
+          ]
+        },
+        {
+          "name": "its-elements-are-not-changed-either",
+          "source": "export function run(): int32 { let items: int32[] = [1, 2]; const part = items.slice(1); items[1] = 3; return part[0]; }",
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "part[0]", "start": 110, "end": 117, "related": [{ "at": "const part = items.slice(1);", "start": 60, "end": 88 }] }
+          ]
+        },
+        {
+          "name": "it-is-not-read-while-a-part-changes",
+          "source": "export function run(): int32 { let items: int32[] = [1, 2]; let part: mut<Slice<int32>> = items.slice(1); const first = items[0]; part[0] = first; return first; }",
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "part[0]", "start": 130, "end": 137, "related": [{ "at": "let part: mut<Slice<int32>> = items.slic…", "start": 60, "end": 105 }] },
+            { "code": "LOAN02", "at": "part[0] = first", "start": 130, "end": 145, "related": [{ "at": "let part: mut<Slice<int32>> = items.slic…", "start": 60, "end": 105 }] }
+          ]
+        },
+        {
+          "name": "afterwards-it-is-free",
+          "source": "export function run(): int32 { let items: int32[] = [1, 2]; const part = items.slice(1); const last = part[0]; items.add(last); return items[2]; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 2 }]
+        },
+        {
+          "name": "a-part-does-not-leave-its-source",
+          "source": "export function run(): borrow<Slice<int32>> { const items: int32[] = [1]; return items.slice(0); }",
+          "library": true,
+          "refused": [{ "code": "ORIGIN01", "at": "borrow<Slice<int32>>", "start": 23, "end": 43 }]
+        },
+        {
+          "name": "it-is-not-replaced",
+          "source": "export function run(data: mut<Slice<int32>>, other: Slice<int32>): void { data = other; let part: mut<Slice<int32>> = data.slice(1); part = [1, 2]; }",
+          "library": true,
+          "refused": [
+            { "code": "BODY04", "at": "other", "start": 81, "end": 86, "related": [{ "at": "other: Slice<int32>", "start": 45, "end": 64 }], "expected": "ImplicitlyCopyable", "actual": "Slice" },
+            { "code": "BODY02", "at": "[1, 2]", "start": 140, "end": 146, "related": [{ "at": "part", "start": 92, "end": 96 }], "expected": "Slice", "actual": "Array" }
+          ]
+        },
+        {
+          "name": "two-parts-are-never-separate",
+          "source": "export function run(): void { let items: int32[] = [1, 2]; let left: mut<Slice<int32>> = items.slice(0, 1); let right: mut<Slice<int32>> = items.slice(1); left[0] = 5; right[0] = 6; }",
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "left[0]", "start": 155, "end": 162, "related": [{ "at": "let left: mut<Slice<int32>> = items.slic…", "start": 59, "end": 107 }] },
+            { "code": "LOAN02", "at": "left[0] = 5", "start": 155, "end": 166, "related": [{ "at": "let left: mut<Slice<int32>> = items.slic…", "start": 59, "end": 107 }] }
+          ]
+        },
+        {
+          "name": "the-count-of-the-source-needs-a-name",
+          "source": [
+            "function fill(data: mut<Slice<int32>>): void { data[0] = 1; }",
+            "export function run(): void { let items: int32[] = [1, 2]; fill(items.slice(1, items.count)); const end = items.count; fill(items.slice(1, end)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS03", "at": "items", "start": 141, "end": 146, "related": [{ "at": "items", "start": 126, "end": 131 }] }
+          ]
+        },
+        {
+          "name": "not-over-a-suspension",
+          "source": [
+            "async function wait(): Task<void> {}",
+            "export async function run(items: owned<int32[]>): Task<int32> { const part = items.slice(0); await wait(); return part[0]; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SUSPEND03", "at": "part[0]", "start": 151, "end": 158, "related": [{ "at": "const part = items.slice(0);", "start": 101, "end": 129 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Elements with known numbers are separate only in an input",
+      "cases": [
+        {
+          "name": "of-an-input",
+          "source": "export function run(data: mut<Slice<int32>>): int32 { const first: borrow<int32> = data[0]; data[1] = 2; return first; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "of-a-part-made-here",
+          "source": "export function run(items: mut<int32[]>): int32 { let part: mut<Slice<int32>> = items.slice(1); const first: borrow<int32> = part[0]; part[1] = 2; return first; }",
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "first", "start": 154, "end": 159, "related": [{ "at": "const first: borrow<int32> = part[0];", "start": 96, "end": 133 }] }
+          ]
+        },
+        {
+          "name": "the-first-one-of-a-part-is-not-that-of-the-source",
+          "source": "export function run(data: mut<Slice<int32>>): int32 { const second: borrow<int32> = data[1]; let part: mut<Slice<int32>> = data.slice(1); part[0] = 3; return second; }",
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "second", "start": 158, "end": 164, "related": [{ "at": "const second: borrow<int32> = data[1];", "start": 54, "end": 92 }] }
+          ]
+        },
+        {
+          "name": "the-check-of-an-index-reads-the-count",
+          "source": [
+            "function swap(a: mut<int32>, b: mut<int32>): void { const old = a; a = b; b = old; }",
+            "export function run(data: mut<Slice<int32>>): void { swap(data[0], data[1]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS03", "at": "data[1]", "start": 152, "end": 159, "related": [{ "at": "data[0]", "start": 143, "end": 150 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

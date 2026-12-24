@@ -1,15 +1,15 @@
 import { is, Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
-import { TypeApplication } from "../syntax/type-syntax.js";
-import { routineStaticMethod, contractInterface } from "../syntax/declaration-roles.js";
-import { Contract as Aggregate, Routine } from "../syntax/declaration.js";
+import { TypeApplication, TypeSequence } from "../syntax/type-syntax.js";
+import { routineStaticMethod, contractInterface, sequenceRecord } from "../syntax/declaration-roles.js";
+import { Contract as Aggregate, Routine, TypeAlias } from "../syntax/declaration.js";
 import { typeParameters, typeParameterCount, headOf } from "../names/inputs.js";
 import { type TypeId, type TypeRow, type TypeList } from "../types/type-rows.js";
 import { typeSource } from "../names/symbol.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargeConformance } from "../diagnostics/dimensions.js";
-import { issueBIND01, issueSIG03, issueSIG04 } from "../diagnostics/codes.js";
-import { kindInterface, kindNominal, kindVariable } from "../types/domains.js";
+import { issueBIND01, issueKIND01, issueSIG03, issueSIG04 } from "../diagnostics/codes.js";
+import { kindInterface, kindNominal, kindRecord, kindVariable } from "../types/domains.js";
 import { matchPattern } from "../types/patterns.js";
 import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
@@ -22,6 +22,7 @@ import { Uint32Vector } from "../base/uint32-vector.js";
 import { PairIndex } from "../base/pair-index.js";
 import { type Environment } from "../types/environments.js";
 import type { Types } from "../types/formation.js";
+import { RecordFields } from "../types/records.js";
 import { Implementation, type Substitutions } from "../types/substitution.js";
 import type { SignatureFormation } from "./annotations.js";
 
@@ -72,12 +73,64 @@ class WrittenClaim implements ImplicitlyCopyable {
     }
 }
 
+// The claim of a type of the language. The function has the type parameters of its receiver.
+class ProvidedClaim implements ImplicitlyCopyable {
+    readonly contract: Contract;
+    readonly source: DeclarationId;
+
+    constructor(contract: Contract, source: DeclarationId) {
+        this.contract = contract;
+        this.source = source;
+    }
+}
+
+// The class or the interface around a method, whose type `this` a bound of the method can name.
+function selfOf(bindings: Bindings, types: Types, formation: SignatureFormation, receiver: TypeId): TypeId | null {
+    if (!types.kind(receiver).same(kindVariable)) return null;
+    const declaration = types.variable(receiver).declaration;
+    const parent = bindings.parent(declaration);
+    const declaring = bindings.syntax().production(bindings.definition(declaration));
+    if (parent === null || (is<Routine>(declaring) && declaring.modifiers.role.same(routineStaticMethod))) return null;
+    return formation.annotations.get(bindings.definition(parent));
+}
+
+// Whether the bound is written as a type and not as the name of an interface or a capability.
+function writtenAsType(bindings: Bindings, bound: NodeId): boolean {
+    const syntax = bindings.syntax();
+    const form = syntax.production(bound);
+    if (is<TypeSequence>(form)) return form.role.same(sequenceRecord);
+    const head = headOf(syntax, bound);
+    if (bindings.coreType(head) !== null) return false;
+    const source = bindings.sourceType(head);
+    return source !== null && is<TypeAlias>(syntax.production(typeSource(source).site));
+}
+
+// Adds the fields of a record type. False if one of them is there with another type.
+function join(types: Types, record: TypeId, fields: mut<RecordFields>): boolean {
+    let same = true;
+    const known = fields.count();
+    for (let position: uint32 = 0; position < types.argumentCount(record); position += 1) {
+        const name = types.fieldName(record, position);
+        const type = types.argument(record, position);
+        let found = false;
+        for (let at: uint32 = 0; at < known; at += 1) {
+            if (fields.names.at(at) !== name) continue;
+            found = true;
+            if (!fields.type(at).same(type)) same = false;
+        }
+        if (!found) fields.append(name, type);
+    }
+    return same;
+}
+
 export class Contracts {
     private instances: PairIndex;
     private heads: PairIndex;
     private claims: List<Contract>;
     private groups: List<ClaimGroup>;
     private byType: PairIndex;
+    // For the types of the language that implement `Indexed`, one for each kind.
+    private provided: List<ProvidedClaim>;
 
     constructor() {
         this.instances = new PairIndex();
@@ -85,6 +138,20 @@ export class Contracts {
         this.claims = createList<Contract>();
         this.groups = createList<ClaimGroup>();
         this.byType = new PairIndex();
+        this.provided = createList<ProvidedClaim>();
+    }
+
+    provide(this: mut<Contracts>, contract: Contract, source: DeclarationId): void {
+        appendRow(this.provided, new ProvidedClaim(contract, source));
+    }
+
+    providedFor(types: Types, type: TypeId): ProvidedClaim | null {
+        const kind = types.kind(type);
+        for (let index: uint32 = 0; index < rowCount(this.provided); index += 1) {
+            const claim = rowAt(this.provided, index);
+            if (types.kind(claim.contract.receiver).same(kind)) return claim;
+        }
+        return null;
     }
 
     atHead(head: NodeId): Contract {
@@ -120,11 +187,7 @@ export class Contracts {
         if (count !== 0 && arity === 0) return reports.report(Finding.difference(issueSIG04, syntax.span(head),
             declared, "TypeConstructor", "Type"));
         if (count !== arity) return reports.report(Finding.difference(issueSIG03, site, declared, arity, count));
-        const variable = types.kind(receiver).same(kindVariable) ? types.variable(receiver) : null;
-        const parent = variable === null ? null : bindings.parent(variable.declaration);
-        const declaring = variable === null ? null : syntax.production(bindings.definition(variable.declaration));
-        const self = parent !== null && !(is<Routine>(declaring) && declaring.modifiers.role.same(routineStaticMethod))
-            ? formation.annotations.get(bindings.definition(parent)) : null;
+        const self = selfOf(bindings, types, formation, receiver);
         const argumentsList = formation.constraintArguments(bindings, types, claim, self, reports);
         if (argumentsList === null) return !reports.stopped();
         const contract = formation.annotations.get(typeSource(role).site);
@@ -145,6 +208,38 @@ export class Contracts {
         return true;
     }
 
+    // The shape of a type parameter: the fields of all record types in its bound.
+    private shape(bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>, binder: NodeId, reports: mut<Reports>): boolean {
+        const syntax = bindings.syntax();
+        const variable = formation.annotations.get(binder);
+        if (variable === null) throw new Error("Missing parameter declaration");
+        const self = selfOf(bindings, types, formation, variable);
+        let fields = new RecordFields();
+        let first: NodeId | null = null;
+        for (let slot: uint32 = 1; slot < syntax.childCount(binder); slot += 1) {
+            const bound = syntax.child(binder, slot);
+            if (!writtenAsType(bindings, bound)) continue;
+            const type = formation.boundType(bindings, types, bound, self, reports);
+            if (reports.stopped()) return false;
+            if (type === null) continue;
+            if (!types.kind(type).same(kindRecord)) {
+                if (!reports.report(Finding.plain(issueKIND01, syntax.span(bound), null))) return false;
+                continue;
+            }
+            if (!reports.admitWork(chargeConformance, types.argumentCount(type) * (fields.count() + 1), syntax.span(bound))) return false;
+            const related = first;
+            if (first === null) first = bound;
+            if (join(types, type, fields) || related === null) continue;
+            if (!reports.report(Finding.plain(issueBIND01, syntax.span(bound), syntax.span(related)))) return false;
+        }
+        if (fields.count() === 0) return true;
+        const record = types.record(fields, reports, syntax.span(binder));
+        if (record === null) return !reports.stopped();
+        const parameter = types.variable(variable);
+        types.bounds.declareShape(parameter.declaration, parameter.position, record);
+        return true;
+    }
+
     collect(this: mut<Contracts>, bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,
         index: uint32, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
@@ -155,6 +250,7 @@ export class Contracts {
                 const binder = syntax.child(parameters, position);
                 const variable = formation.annotations.get(binder);
                 if (variable === null) throw new Error("Missing parameter declaration");
+                if (!this.shape(bindings, types, formation, binder, reports)) return false;
                 for (let slot: uint32 = 1; slot < syntax.childCount(binder); slot += 1) {
                     if (!this.record(bindings, types, formation, new WrittenClaim(variable, syntax.child(binder, slot)), reports)) return false;
                 }
@@ -169,6 +265,19 @@ export class Contracts {
             if (!this.record(bindings, types, formation, new WrittenClaim(receiver, syntax.child(list, slot)), reports)) return false;
         }
         return true;
+    }
+}
+
+// A type, and the arguments of the interface that it shall have.
+class Asked {
+    readonly actual: TypeId;
+    readonly inputs: borrow<TypeList, inputs>;
+    readonly patterns: boolean;
+
+    constructor(actual: TypeId, inputs: TypeList, patterns: boolean) {
+        this.actual = actual;
+        this.inputs = inputs;
+        this.patterns = patterns;
     }
 }
 
@@ -219,39 +328,57 @@ export class ClaimSearch {
 
     matching(this: mut<ClaimSearch>, receiver: TypeId, actual: TypeId, owner: DeclarationId,
         argumentsList: TypeList, patterns: boolean): NodeId | null {
-        let types: mut<Types> = this.types;
-        let substitutions: mut<Substitutions> = this.substitutions;
-        const claims: borrow<Contracts> = this.claims;
-        let reports: mut<Reports> = this.reports;
-        const site = this.site;
-        const nominal = types.kind(actual).same(kindNominal);
-        const group = claims.groupIndex(receiver);
-        if (group === null) return null;
-        const offered = claims.group(group);
-        for (let index: uint32 = 0; index < offered.count(); index += 1) {
-            if (!reports.admitWork(chargeConformance, 1, site)) return null;
-            const claim = claims.inGroup(offered, index);
-            const candidate = claim.environment;
-            if (candidate.owner.position !== owner.position) continue;
-            if (!reports.admitWork(chargeConformance, argumentsList.count(), site)) return null;
-            let compatible = true;
-            for (let slot: uint32 = 0; slot < argumentsList.count(); slot += 1) {
-                const wanted = argumentsList.at(slot);
-                const template = types.substitutionArgument(candidate, slot);
-                const provided = nominal ? substitutions.member(types, actual, template, reports, site) : template;
-                if (provided === null) return null;
-                if (provided.position === wanted.position) continue;
-                if (patterns && (types.patterned(wanted) || types.patterned(provided))) {
-                    const match = matchPattern(types, provided, wanted, reports, site);
-                    if (match === null) return null;
-                    if (match.possible()) continue;
-                }
-                compatible = false;
-                break;
-            }
-            if (compatible) return claim.head;
+        const group = this.claims.groupIndex(receiver);
+        if (group === null) {
+            const claim = this.claims.providedFor(this.types, actual);
+            if (claim === null || claim.contract.environment.owner.position !== owner.position) return null;
+            const context = this.context(actual, claim.source);
+            if (context === null) return null;
+            const asked = new Asked(actual, argumentsList, patterns);
+            return this.compatible(asked, claim.contract.environment, context) ? claim.contract.head : null;
+        }
+        const asked = new Asked(actual, argumentsList, patterns);
+        const count = this.claims.group(group).count();
+        for (let index: uint32 = 0; index < count; index += 1) {
+            if (!this.reports.admitWork(chargeConformance, 1, this.site)) return null;
+            const claim = this.claims.inGroup(this.claims.group(group), index);
+            if (claim.environment.owner.position !== owner.position) continue;
+            if (this.compatible(asked, claim.environment, null)) return claim.head;
+            if (this.reports.stopped()) return null;
         }
         return null;
+    }
+
+    // The arguments of a type of the language for the type parameters of the function that stands for it.
+    private context(this: mut<ClaimSearch>, actual: TypeId, source: DeclarationId): Environment | null {
+        let types: mut<Types> = this.types;
+        let inputs = new IdList<TypeRow>();
+        for (let slot: uint32 = 0; slot < types.argumentCount(actual); slot += 1) inputs.append(types.argument(actual, slot));
+        return this.substitutions.bind(types, source, inputs, this.reports, this.site);
+    }
+
+    // Whether a claim is for the arguments of the interface that are asked for. `context` is null for a claim of the program.
+    private compatible(this: mut<ClaimSearch>, asked: Asked, candidate: Environment, context: Environment | null): boolean {
+        let types: mut<Types> = this.types;
+        let substitutions: mut<Substitutions> = this.substitutions;
+        let reports: mut<Reports> = this.reports;
+        const site = this.site;
+        const actual = asked.actual;
+        const count = asked.inputs.count();
+        const nominal = types.kind(actual).same(kindNominal);
+        if (!reports.admitWork(chargeConformance, count, site)) return false;
+        for (let slot: uint32 = 0; slot < count; slot += 1) {
+            const wanted = asked.inputs.at(slot);
+            const template = types.substitutionArgument(candidate, slot);
+            const provided = nominal ? substitutions.member(types, actual, template, reports, site)
+                : context === null ? template : substitutions.project(types, context, template, reports, site);
+            if (provided === null) return false;
+            if (provided.position === wanted.position) continue;
+            if (!asked.patterns || (!types.patterned(wanted) && !types.patterned(provided))) return false;
+            const match = matchPattern(types, provided, wanted, reports, site);
+            if (match === null || !match.possible()) return false;
+        }
+        return true;
     }
 
     acceptsRestrictions(this: mut<ClaimSearch>, required: TypeId, candidate: TypeId,

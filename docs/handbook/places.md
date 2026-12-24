@@ -84,6 +84,95 @@ channel += 2;
 
 If the two lines are exchanged, the program is correct: `channel` is no longer used when `levels.left` is written.
 
+## Setting the place
+
+The result of a call cannot stand on the left of `=`. The place needs a name first.
+
+```ts fails FIELD06
+class Grid {
+    cells: int32[];
+    constructor() { this.cells = [0, 0]; }
+    cell(this: mut<Grid>, i: uint32): mut<int32, this> { return this.cells[i]; }
+}
+
+// ---
+export function example(grid: mut<Grid>): void {
+    grid.cell(1) = 5;
+}
+```
+
+```errors
+grid.cell(1) = 5;
+^ FIELD06 The field cannot be changed here. The variable needs let, or the input mut<T>, and nothing on the way may be read-only. A call cannot be set. Give its place a name, as in let place: mut<T> = …, and set that name.
+```
+
+```ts run example() = 5
+class Grid {
+    cells: int32[];
+    constructor() { this.cells = [0, 0]; }
+    cell(this: mut<Grid>, i: uint32): mut<int32, this> { return this.cells[i]; }
+}
+
+// ---
+export function example(): int32 {
+    let grid = new Grid();
+    let cell: mut<int32> = grid.cell(1);
+    cell = 5;
+    return grid.cells[1];
+}
+```
+
+The name stays at this place. `cell = 5` changes the number there, and nothing makes `cell` stand for another place. For a variable with `borrow<T>` an assignment is refused. [Going down a tree](lists.md#going-down-a-tree) shows what to do instead.
+
+## A place that may be missing
+
+A place is always there. There is no `borrow<T> | null`.
+
+```ts fails SIG08
+class Address { readonly number: int32; constructor(number: int32) { this.number = number; } }
+
+export class People {
+    private byName: Map<string, Address>;
+    constructor() { this.byName = new Map<string, Address>(); }
+
+    find(name: string): borrow<Address, this> | null {
+        return this.byName.has(name) ? this.byName[name] : null;
+    }
+}
+```
+
+```errors
+find(name: string): borrow<Address, this> | null {
+                    ^ SIG08 This access convention is invalid in this position.
+```
+
+Give the test and the place in two methods.
+
+```ts run example() = [7, 0]
+class Address { readonly number: int32; constructor(number: int32) { this.number = number; } }
+
+class People {
+    private byName: Map<string, Address>;
+    constructor() { this.byName = new Map<string, Address>(); }
+
+    add(this: mut<People>, name: string, address: owned<Address>): void { this.byName.set(name, move(address)); }
+    has(name: string): boolean { return this.byName.has(name); }
+    of(name: string): borrow<Address, this> { return this.byName[name]; }    // throws if there is none
+}
+
+function numberOf(people: People, name: string): int32 {
+    return people.has(name) ? people.of(name).number : 0;
+}
+
+export function example(): int32[] {
+    let people = new People();
+    people.add("Mira", new Address(7));
+    return [numberOf(people, "Mira"), numberOf(people, "Tom")];
+}
+```
+
+For a list, a method can give the position as `uint32 | null`. If the value is small, a copy of it can be `null`.
+
 ## A place needs an owner that stays
 
 A function cannot return a place in one of its own variables. The variable is gone when the function ends.
@@ -93,7 +182,7 @@ function broken(n: mut<int32>): mut<int32> {
     let local = 5;
     return local;
 }
-// ---
+
 export function example(): void { let n = 1; broken(n); }
 ```
 
@@ -125,6 +214,6 @@ export function example(): int32 {
 
 ## Restrictions
 
-- `borrow<T>` and `mut<T>` are not types of their own. They cannot be a type argument, as in `FixedArray<mut<int32>, 2>`. A class with a borrow in a field can be used instead; see [Storing a borrow](views.md).
+- `borrow<T>` and `mut<T>` are not types of their own. They cannot be a type argument, as in `Box<mut<int32>>`. A class with a borrow in a field can be used instead; see [Storing a borrow](views.md).
 - A place in a union exists only after a [test](unions.md#changing-the-inside).
 - There are no pointers and no address arithmetic.

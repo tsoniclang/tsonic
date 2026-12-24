@@ -9,12 +9,13 @@ import type { PassingMode, TypeId } from "../types/type-rows.js";
 
 export class Local implements ImplicitlyCopyable {
     readonly site: NodeId;
-    readonly name: string;
+    // Null for what a pattern takes apart, and for a part that it holds until its names are done.
+    readonly name: string | null;
     readonly type: TypeId;
     readonly content: PassingMode;
     readonly mutable: boolean;
 
-    constructor(site: NodeId, name: string, type: TypeId, content: PassingMode, mutable: boolean) {
+    constructor(site: NodeId, name: string | null, type: TypeId, content: PassingMode, mutable: boolean) {
         this.site = site;
         this.name = name;
         this.type = type;
@@ -42,21 +43,28 @@ const keyRefused: uint32 = 1;
 const keyParameter: uint32 = 2;
 const keyReceiver: uint32 = 3;
 
-// Parameters occupy the initial slots in signature order. In an arrow the names from outside follow.
+// Parameters occupy the initial slots in signature order. In an arrow those that it does not write are the last ones, and
+// the names from outside follow.
 // All other uses name the declaring statement.
 export class Locals {
     private declarations: PairIndex;
     private rows: Arena<Local>;
     private inputs: uint32;
     private receivers: uint32;
+    // The last inputs, which an arrow does not write.
+    private omitted: uint32;
     private outsides: List<Outside>;
+    // For the name of an entry of a map, which is the local of its key, the local of its value.
+    private entries: PairIndex;
 
     constructor() {
         this.declarations = new PairIndex();
         this.rows = new Arena<Local>();
         this.inputs = 0;
         this.receivers = 0;
+        this.omitted = 0;
         this.outsides = createList<Outside>();
+        this.entries = new PairIndex();
     }
 
     receiver(this: mut<Locals>, local: Local): void {
@@ -83,6 +91,13 @@ export class Locals {
         this.declarations.insert(site.position, keyLocal, id.position);
     }
 
+    omit(this: mut<Locals>, local: Local): void {
+        this.input(local);
+        this.omitted += 1;
+    }
+
+    isOmitted(id: LocalId): boolean { return id.position < this.inputs && id.position >= this.inputs - this.omitted; }
+
     // Null stands for the receiver.
     enclose(this: mut<Locals>, value: LocalValue | ParameterValue | null, local: Local, outside: Outside): LocalId {
         if (this.rows.count() !== this.inputs + rowCount(this.outsides)) throw new Error("Outer name after a local");
@@ -92,6 +107,22 @@ export class Locals {
         else if (is<LocalValue>(value)) this.declarations.insert(value.site.position, keyLocal, id.position);
         else this.declarations.insert(value.slot, keyParameter, id.position);
         return id;
+    }
+
+    // The input at this position in the source, behind the receiver.
+    written(slot: uint32): LocalId { return new Id<Local>(this.receivers + slot); }
+
+    // The other half of an entry has no name of its own.
+    pair(this: mut<Locals>, key: LocalId, value: Local, outside: Outside | null): LocalId {
+        const id = this.rows.add(value);
+        if (outside !== null) appendRow(this.outsides, outside);
+        this.entries.insert(key.position, 0, id.position);
+        return id;
+    }
+
+    valueOf(key: LocalId): LocalId | null {
+        const position = this.entries.lookup(key.position, 0);
+        return position === null ? null : new Id<Local>(position);
     }
 
     outside(id: LocalId): Outside | null {
@@ -112,8 +143,16 @@ export class Locals {
         return id;
     }
 
+    // A local that nobody can use by name.
+    hide(this: mut<Locals>, local: Local): LocalId { return this.rows.add(local); }
+
     refuse(this: mut<Locals>, statement: NodeId): void {
         this.declarations.insert(statement.position, keyRefused, 0);
+    }
+
+    // Whether a statement has declared the name or was refused.
+    settled(site: NodeId): boolean {
+        return this.declarations.lookup(site.position, keyLocal) !== null || this.declarations.lookup(site.position, keyRefused) !== null;
     }
 
     refused(value: LocalValue | ParameterValue): boolean {
@@ -125,6 +164,7 @@ export class Locals {
     discardFrom(this: mut<Locals>, count: uint32, mark: uint32): void {
         while (this.declarations.count() > mark) this.declarations.pop();
         while (this.rows.count() > count) this.rows.pop();
+        while (this.entries.count() !== 0 && this.entries.leftAt(this.entries.count() - 1) >= count) this.entries.pop();
     }
 
     resolve(value: LocalValue | ParameterValue): LocalId | null {

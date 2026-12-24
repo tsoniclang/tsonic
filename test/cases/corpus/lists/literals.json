@@ -1,0 +1,90 @@
+{
+  "rules": [
+    {
+      "rule": "A literal is a list where the place asks for one",
+      "cases": [
+        {
+          "name": "any-number-of-elements",
+          "source": "export function run(): uint32 { const none: int32[] = []; const three: uint8[] = [1, 2, 3]; return none.count + three.count; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "an-argument-and-a-field-of-a-new-object",
+          "source": [
+            "class Row { cells: int32[]; constructor(cells: owned<int32[]>) { this.cells = move(cells); } }",
+            "function count(a: string[]): uint32 { return a.count; }",
+            "export function run(): uint32 { return count([\"a\", \"b\"]) + new Row([1]).cells.count; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "without-a-place-it-is-an-array",
+          "source": "export function run(): void { let a = [1, 2]; a.add(3); }",
+          "library": true,
+          "refused": [{ "code": "FIELD04", "at": "add", "start": 48, "end": 51 }]
+        },
+        {
+          "name": "a-list-or-null",
+          "source": "export function run(some: boolean): (int32[] | null) { return some ? [1] : null; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "an-array-or-a-list-is-an-array",
+          "source": "export function run(): void { const a: int32[] | int32[2] = [1, 2]; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "an-element-of-another-type",
+          "source": "export function run(): void { const a: int32[] = [1, \"x\"]; }",
+          "library": true,
+          "refused": [{ "code": "BODY02", "at": "\"x\"", "start": 53, "end": 56, "expected": "Int32", "actual": "String" }]
+        },
+        {
+          "name": "a-value-is-moved-in",
+          "source": [
+            "class Item { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function run(a: owned<Item>, b: owned<Item>): void { const all: Item[] = [move(a), b]; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY04", "at": "b", "start": 153, "end": 154, "related": [{ "at": "b: owned<Item>", "start": 99, "end": 113 }], "expected": "ImplicitlyCopyable", "actual": "Nominal" }
+          ]
+        },
+        {
+          "name": "there-is-no-new",
+          "source": "export function run(): void { const a = new int32[](); }",
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": "]", "start": 50, "end": 51, "expected": "Type", "actual": "RBracket" }]
+        },
+        {
+          "name": "an-array-of-lists-needs-its-values",
+          "source": "export function run(): void { const a = new int32[][2](); }",
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": "]", "start": 50, "end": 51, "expected": "Type", "actual": "RBracket" }]
+        },
+        {
+          "name": "a-module-constant",
+          "source": [
+            "const names: string[] = [\"a\", \"b\"];",
+            "export function run(i: uint32): boolean { return names[i] === \"a\" && names.count === 2; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-module-constant-does-not-change",
+          "source": [
+            "const names: string[] = [\"a\", \"b\"];",
+            "export function run(): void { names.add(\"c\"); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "ACCESS01", "at": "names", "start": 66, "end": 71 }]
+        }
+      ]
+    }
+  ]
+}

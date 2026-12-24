@@ -1,5 +1,5 @@
 import {
-    Literal, ModuleKey, decodeSource, domainFloat32, domainFloat64, encodeLiteral, leftValue, newSpan,
+    Literal, decodeSource, domainFloat32, domainFloat64, encodeLiteral, leftValue,
     readLiteral,
 } from "../owners/client.mjs";
 import assert from "node:assert/strict";
@@ -9,7 +9,7 @@ function decimal(text: string) {
     const bytes = new TextEncoder().encode("Ω=" + text);
     const source = leftValue(decodeSource(bytes, bytes.length));
     const literal = new Literal(true);
-    assert.equal(readLiteral(literal, source, newSpan(new ModuleKey("test", "literal"), 2, text.length + 2)), true);
+    assert.equal(readLiteral(literal, source, 2, text.length + 2), true);
     return literal;
 }
 

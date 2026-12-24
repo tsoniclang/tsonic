@@ -1,9 +1,10 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { Call, type OpenTarget } from "../core/call.js";
+import { ClosureKey, type InstanceKey } from "../core/key.js";
 import type { OperationRow } from "../core/operation.js";
 import type { Body } from "../core/body.js";
-import { type BodyForm, Closure, Instance, ordinaryForm, sequenceForm, taskForm } from "../core/function.js";
+import { Application, type BodyForm, Closure, formWith, Instance, ordinaryForm } from "../core/function.js";
 import { Origin, roleWritten } from "../core/origin.js";
 import { CallSignature, Definition, Input } from "../core/signature.js";
 import type { Verified } from "../core/verified.js";
@@ -11,21 +12,22 @@ import { spelling, type DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
 import { Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/completed.js";
-import { CallableHeader } from "../signatures/publication.js";
+import type { CallableHeader } from "../signatures/publication.js";
 import type { ModuleKey } from "../source/project.js";
-import { Routine } from "../syntax/declaration.js";
+import type { Arrows } from "../lowering/closures.js";
+import { suspensionOf } from "../syntax/production.js";
 import type { NodeId } from "../syntax/node.js";
 import { kindTask } from "../types/domains.js";
-import { PassingMode, type TypeId } from "../types/type-rows.js";
+import { PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
 import type { Selected } from "../typing/targets.js";
+import { selectedKey } from "./applications.js";
 import { External } from "./boundary.js";
 import type { ProgramRows } from "./program.js";
 
-export function formOf(bindings: Bindings, id: DeclarationId): BodyForm {
-    const data = bindings.syntax().production(bindings.definition(id));
-    const modifier = is<Routine>(data) ? data.modifiers.suspension : null;
-    if (modifier === null) return ordinaryForm;
-    return modifier.generator ? sequenceForm : taskForm;
+// The form of a function or of an arrow.
+export function formOf(bindings: Bindings, node: NodeId): BodyForm {
+    const modifier = suspensionOf(bindings.syntax().production(node));
+    return modifier === null ? ordinaryForm : formWith(modifier.waits(), modifier.yields());
 }
 
 // The body has the receiver before the written inputs and gives the constructed value.
@@ -45,42 +47,61 @@ function signature(headers: Headers, type: TypeId, body: Body, form: BodyForm, r
     const given = types.kind(types.resultType(type)).same(kindTask) && !form.same(ordinaryForm) ? null : body.result;
     const result = given === null ? types.resultType(type) : given.type;
     const mode = given === null ? new PassingMode(types.resultBinding(type).access) : given.content;
-    return new CallSignature(rows.pool.run(inputs), result, mode, types.resultBindingId(type));
+    const receiver = count !== types.parameterCount(type);
+    return new CallSignature(rows.pool.run(inputs), receiver, result, mode, types.resultBindingId(type));
 }
 
 export function definition(bindings: Bindings, id: DeclarationId): Definition {
     const syntax = bindings.syntax();
     const site = bindings.definition(id);
-    const module = new Id<ModuleKey>(syntax.fileOf(site).position);
-    const name = spelling(syntax, bindings.nameNode(id));
+    const module = new Id<ModuleKey>(syntax.moduleOf(syntax.fileOf(site).position));
+    // A pattern of a module has no name. Only its evaluation comes here.
+    const name = bindings.isPattern(id) ? "" : spelling(syntax, bindings.nameNode(id));
     return new Definition(new Origin(site, roleWritten), module, name);
+}
+
+function applicationOf(headers: Headers, key: InstanceKey, rows: mut<ProgramRows>): Application {
+    let actuals = new IdList<TypeRow>();
+    for (let slot: uint32 = 0; slot < key.actuals.count; slot += 1) actuals.append(headers.types().argument(key.actuals, slot));
+    return new Application(key.owner, rows.pool.run(actuals));
 }
 
 export function publish(bindings: Bindings, headers: Headers, target: Selected, code: owned<Verified>,
     rows: mut<ProgramRows>): void {
     const source = definition(bindings, target.declaration);
-    const form = formOf(bindings, target.declaration);
+    const form = formOf(bindings, bindings.definition(target.declaration));
     const contract = signature(headers, target.header.signature, code.body, form, rows);
-    rows.instances.append(new Instance(source, form, contract, move(code)));
+    const application = applicationOf(headers, selectedKey(target), rows);
+    rows.instances.append(new Instance(source, application, form, contract, move(code)));
 }
 
 // The captures are not inputs of the signature. They belong to the value.
-export function publishClosure(headers: Headers, arrow: NodeId, type: TypeId, code: owned<Verified>, rows: mut<ProgramRows>): void {
-    const contract = signature(headers, type, code.body, ordinaryForm, rows);
-    rows.closures.append(new Closure(new Origin(arrow, roleWritten), ordinaryForm, contract, move(code)));
+export function publishClosure(bindings: Bindings, headers: Headers, arrows: Arrows, code: owned<Verified>, rows: mut<ProgramRows>): void {
+    const id = new Id<ClosureKey>(rows.closures.count());
+    const node = arrows.node(id);
+    const form = formOf(bindings, node);
+    const contract = signature(headers, arrows.type(id), code.body, form, rows);
+    rows.closures.append(new Closure(new Origin(node, roleWritten), form, contract, move(code)));
 }
 
-export function publishExternal(bindings: Bindings, headers: Headers, id: DeclarationId, rows: mut<ProgramRows>): void {
-    const header = headers.at(id);
-    if (!is<CallableHeader>(header) || header.external === null) throw new Error("Missing contract of an external operation");
+export function publishExternal(bindings: Bindings, headers: Headers, key: InstanceKey, header: CallableHeader,
+    rows: mut<ProgramRows>): void {
+    if (header.external === null) throw new Error("Missing contract of an external operation");
     const types = headers.types();
     const type = header.signature;
+    const owner = key.owner;
     let inputs = new IdList<Input>();
+    // The receiver comes first, as in a body.
+    const receiver = header.receiver !== null && owner !== null;
+    if (header.receiver !== null && owner !== null) inputs.append(rows.inputs.add(new Input(owner, header.receiver)));
     for (let i: uint32 = 0; i < types.parameterCount(type); i += 1) {
         inputs.append(rows.inputs.add(new Input(types.parameterType(type, i), types.parameterAccess(type, i))));
     }
     const mode = new PassingMode(types.resultBinding(type).access);
-    const contract = new CallSignature(rows.pool.run(inputs), types.resultType(type), mode, types.resultBindingId(type));
-    const rules = bindings.syntax().external(header.external).copied();
-    rows.externals.append(new External(definition(bindings, id), contract, move(rules)));
+    const made = header.receiver === null && owner !== null;
+    const result = made && owner !== null ? owner : types.resultType(type);
+    const contract = new CallSignature(rows.pool.run(inputs), receiver, result, mode, types.resultBindingId(type));
+    const rules = headers.rules(header.external).copied();
+    const application = applicationOf(headers, key, rows);
+    rows.externals.append(new External(definition(bindings, key.declaration), application, contract, move(rules)));
 }

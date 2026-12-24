@@ -33,7 +33,7 @@ test("type and as are contextual names; only a modifier creates a type-only item
 });
 
 test("unsupported or malformed module entries cannot create a completed edge", () => {
-    for (const clause of ['import "other";', 'import {} from "other";', 'import * as ns from "other";',
+    for (const clause of ['import "other";', 'import {} from "other";',
         'import { missing };', 'import { X as class } from "other";', 'import { X } from name;',
         'export * from "other";', 'export type { type Name } from "other";', 'export { name as default };',
         'import { default as Name } from "other";', 'export { X } from "other" more;',

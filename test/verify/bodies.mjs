@@ -1,3 +1,9 @@
+import { compileClient } from "../../bootstrap/client.mjs";
+
+// The client of these tests: it checks a body, with what the test says about its types and the operations that it writes.
+export const compileChecker = () => compileClient("test/verify/client.tsonic.ts",
+    { roots: ["test/verify/model.tsonic.ts", "test/verify/draft.tsonic.ts"] });
+
 // The types of all test bodies. A type is what its owner has to do, and the types of its fields. The last one is that of errors.
 export const types = [
     ["nothing"], ["release"], ["plain", 0], ["release", 1, 0], ["release", 1, 1, 1], ["release", 1], ["release", 5, 1],
@@ -15,7 +21,7 @@ export function describe(client) {
     return result;
 }
 
-const parts = ["body", "handler", "finalizer", "step", "yes", "no"];
+const parts = ["body", "handler", "finalizer", "step", "yes", "no", "end"];
 const list = place => typeof place === "number" ? [place] : place;
 
 // The slot that a return names. Without one of its own that is the first result slot, or null.
@@ -44,9 +50,15 @@ export function build(client, known, body) {
         return client.block(draft);
     };
     const inputs = slots => { for (const slot of slots ?? []) client.pass(draft, slot); };
-    // A field is its number, what a loan refers to is `*`, `#1` is element 1 and `@1` the element at the index in slot 1.
+    // A field is its number, what a loan refers to is `*`, `#1` is element 1 and `@1` the element at the index in slot 1. An arm
+    // of a union is { arm }, and a field that several members have { shared, type, members } with [type, position] for each.
     const step = field => {
         if (field === "*") client.stepTarget(draft);
+        else if (field.arm !== undefined) client.stepArm(draft, field.arm);
+        else if (field.shared !== undefined) {
+            for (const [type, position] of field.members) client.member(draft, type, position === null ? 0 : position + 1);
+            client.stepShared(draft, field.shared, field.type);
+        }
         else if (typeof field === "string") client.stepElement(draft, known, Number(field.slice(1)), field[0] === "#");
         else client.step(draft, known, field);
     };
@@ -80,6 +92,7 @@ export function build(client, known, body) {
         choose: row => { const yes = block(row.yes), no = block(row.no); client.choose(draft, row.test, yes, no); },
         fixed: row => { const yes = block(row.yes), no = block(row.no); client.chooseConstant(draft, row.test ? 1 : 0, yes, no); },
         loop: row => { const first = block(row.body), step = block(row.step); client.repeat(draft, row.mark, first, step); },
+        advance: row => { const end = block(row.end); client.advance(draft, row.to, row.sequence, end, row.waits === true); },
         protect: row => {
             const first = block(row.body), handler = row.handler ? block(row.handler) + 1 : 0, last = row.finalizer ? block(row.finalizer) + 1 : 0;
             client.protect(draft, first, (row.error ?? -1) + 1, handler, (row.pending ?? -1) + 1, last);
@@ -87,6 +100,12 @@ export function build(client, known, body) {
         outside: row => { inputs(row.inputs); client.callExternal(draft, row.to ?? null, row.external); },
         lock: row => { inputs(row.inputs); client.callBuiltIn(draft, row.to, true); },
         share: row => { inputs(row.inputs); client.callBuiltIn(draft, row.to, false); },
+        unpack: row => { for (const part of row.parts) client.part(draft, part); client.unpack(draft, row.from); },
+        divide: row => {
+            for (const [position, slot] of row.named) client.named(draft, position, slot);
+            client.unpackList(draft, row.from, row.count ?? null, row.width, row.skipped ?? null, row.tail ?? null);
+        },
+        split: row => client.split(draft, row.from, row.at, row.first, row.second, row.fails ?? false),
         start: () => client.starts(draft),
         yield: row => client.yields(draft, row.value),
         await: row => client.awaits(draft, row.to ?? null, row.task),
@@ -123,8 +142,9 @@ export function random(seed) {
 // also fail, and instance 2 fails always. If the body builds an object, slot 0 is that object. A `simple` body has no value that
 // must be finished. A `guarded` body has protected regions, and slot 0 can be the result slot of the returns outside of a finalizer.
 // Those in a finalizer have one of their own. A `waiting` body is that of a task or a sequence, and has suspensions in place of
-// loans. It is never a constructor or a terminal method.
-export function generate(seed, simple = false, guarded = false, waiting = false) {
+// loans. It is never a constructor or a terminal method. A `visiting`
+// body has loops over sequences, which the evaluator does not run.
+export function generate(seed, simple = false, guarded = false, waiting = false, visiting = true) {
     const next = random(seed), below = count => next() % count, chance = percent => below(100) < percent;
     const pick = items => items[below(items.length)];
     const building = chance(45) && !waiting, returns = guarded && !building && chance(60), terminal = !simple && !building && !returns && chance(15) && !waiting, most = simple ? 7 : failure;
@@ -198,6 +218,7 @@ export function generate(seed, simple = false, guarded = false, waiting = false)
         } else if (kind < 14) {
             into.push({ kind: "choose", test: value(into, view, 0), yes: arm(view), no: chance(40) ? [] : arm(view) });
         } else if (chance(20)) into.push({ kind: "fixed", test: chance(50), yes: arm(view), no: arm(view) });
+        else if (visiting && chance(35)) items(into, view);
         else {
             const mark = body.loops++, scope = body.scopes++;
             const inside = { ...view, depth: view.depth - 1, scope, loops: [...view.loops, mark] }, start = [];
@@ -206,6 +227,17 @@ export function generate(seed, simple = false, guarded = false, waiting = false)
             if (chance(40)) store(step, view);
             into.push({ kind: "loop", mark, body: [{ kind: "scope", mark: scope, body: [...start, ...block(inside)] }], step });
         }
+    }
+    // The sequence belongs to the scope around the loop, and each item to its round.
+    function items(into, view) {
+        const mark = body.loops++, around = body.scopes++, scope = body.scopes++, sequence = add("kept", 1, around);
+        const inside = { ...view, depth: view.depth - 1, scope, loops: [...view.loops, mark] }, type = below(most);
+        const to = add("temporary", type, scope), item = add("local", type, scope);
+        inside.names = [...view.names, item];
+        const waits = waiting && chance(50);
+        const start = [{ kind: "advance", to, sequence, waits, end: [{ kind: "break", mark }] }, { kind: "write", value: to, to: item }];
+        const first = { kind: "write", value: value(into, view, 1), to: sequence };
+        into.push({ kind: "scope", mark: around, body: [first, { kind: "loop", mark, body: [{ kind: "scope", mark: scope, body: [...start, ...block(inside)] }], step: [] }] });
     }
     // The error of a handler belongs to its scope. A scope that contains only the region owns the error that waits.
     function region(into, view) {
@@ -261,7 +293,10 @@ export function repair(body, finds) {
     each(body.operations, row => rows.set(row.id, row));
     for (const [code, site, related] of finds.map(item => item.split(" "))) {
         const row = rows.get(Number(site));
-        if (code === "CLOSE01") {
+        if (row?.kind === "advance" && ["CLOSE01", "FINISH02"].includes(code)) {
+            row.waits = false;
+            changed = true;
+        } else if (code === "CLOSE01") {
             Object.assign(row, { kind: "call", instance: 0, inputs: [row.task ?? row.value], to: row.to ?? null });
             changed = true;
         } else if (code === "FIELD01") {

@@ -1,28 +1,190 @@
-import { move, type owned, type uint32 } from "../platform/core.js";
-import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
-import type { OperationEffects } from "./provider-effects.js";
-import type { ParameterRule } from "./parameter.js";
+// The one contract of an external operation, made from what is stated about it. Every stage reads this and no statement.
+import type { Id } from "../base/id.js";
+import { type borrow, is, move, type ImplicitlyCopyable, type owned, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
+import { AboveMinimum, type AllowedValue, type Condition, type Write, Writes } from "./facts.js";
+
+// What becomes of an input: whether the operation keeps it, and whether it gets a copy.
+export class Passing implements ImplicitlyCopyable {
+    readonly retained: boolean;
+    readonly plain: boolean;
+
+    constructor(retained: boolean, plain: boolean) {
+        this.retained = retained;
+        this.plain = plain;
+    }
+}
+
+// The calls of the functions that the operation gets through an input.
+export class CallRule implements ImplicitlyCopyable {
+    // Somebody has said something about them.
+    readonly stated: boolean;
+    // The operation can call them after it has returned.
+    readonly later: boolean;
+    readonly overlapping: boolean;
+    // Why no function can be given, or null.
+    readonly refusal: string | null;
+
+    constructor(stated: boolean, later: boolean, overlapping: boolean, refusal: string | null) {
+        this.stated = stated;
+        this.later = later;
+        this.overlapping = overlapping;
+        this.refusal = refusal;
+    }
+}
+
+export class ParameterRule {
+    readonly normal: Write;
+    readonly failure: Write;
+    readonly retained: boolean;
+    // It is copied when it is given.
+    readonly plain: boolean;
+    readonly condition: Condition;
+    readonly calls: CallRule;
+    // Null if every value is allowed.
+    private readonly values: List<AllowedValue> | null;
+
+    constructor(writes: Writes, passing: Passing, condition: Condition, calls: CallRule, values: owned<List<AllowedValue> | null>) {
+        this.normal = writes.success;
+        this.failure = writes.error;
+        this.retained = passing.retained;
+        this.plain = passing.plain;
+        this.condition = condition;
+        this.calls = calls;
+        this.values = move(values);
+    }
+
+    excludesMinimum(): boolean { return is<AboveMinimum>(this.condition); }
+    limited(): boolean { return this.values !== null; }
+    valueCount(): uint32 { return this.values === null ? 0 : rowCount(this.values); }
+
+    value(slot: uint32): AllowedValue | null {
+        return this.values === null ? null : rowAt(this.values, slot);
+    }
+
+    copied(): ParameterRule {
+        let values: List<AllowedValue> | null = null;
+        if (this.values !== null) {
+            let rows = createList<AllowedValue>();
+            for (let slot: uint32 = 0; slot < rowCount(this.values); slot += 1) appendRow(rows, rowAt(this.values, slot));
+            values = move(rows);
+        }
+        return new ParameterRule(new Writes(this.normal, this.failure), new Passing(this.retained, this.plain), this.condition, this.calls, move(values));
+    }
+}
+
+export class OperationRule implements ImplicitlyCopyable {
+    readonly mayFail: boolean;
+    // Whether it can return. Null if its result is a type parameter and nobody has said it.
+    readonly ends: boolean | null;
+    // Every thread can call it.
+    readonly independent: boolean;
+    // What the author of the program has to acknowledge for the whole operation.
+    readonly condition: string | null;
+    // Why no program can use the operation yet, or null.
+    readonly unsupported: string | null;
+
+    constructor(mayFail: boolean, ends: boolean | null, independent: boolean, condition: string | null, unsupported: string | null) {
+        this.mayFail = mayFail;
+        this.ends = ends;
+        this.independent = independent;
+        this.condition = condition;
+        this.unsupported = unsupported;
+    }
+
+    refused(reason: string): OperationRule {
+        return new OperationRule(this.mayFail, this.ends, this.independent, this.condition, reason);
+    }
+}
+
+// The calls of the functions that come to one place of the result.
+export class PlaceRule implements ImplicitlyCopyable {
+    readonly number: uint32;
+    readonly calls: CallRule;
+
+    constructor(number: uint32, calls: CallRule) {
+        this.number = number;
+        this.calls = calls;
+    }
+}
+
+export class InputRules {
+    readonly parameters: List<ParameterRule>;
+    // Only the places with a statement.
+    private readonly places: List<PlaceRule>;
+
+    constructor(parameters: owned<List<ParameterRule>>, places: owned<List<PlaceRule>>) {
+        this.parameters = move(parameters);
+        this.places = move(places);
+    }
+
+    placeCount(): uint32 { return rowCount(this.places); }
+    placeAt(index: uint32): PlaceRule { return rowAt(this.places, index); }
+
+    place(number: uint32): CallRule {
+        for (let index: uint32 = 0; index < rowCount(this.places); index += 1) {
+            const row: PlaceRule = rowAt(this.places, index);
+            if (row.number === number) return row.calls;
+        }
+        return new CallRule(false, false, false, "nothing says how a function that its result gets is called");
+    }
+
+    copied(): InputRules {
+        let parameters = createList<ParameterRule>();
+        for (let slot: uint32 = 0; slot < rowCount(this.parameters); slot += 1) appendRow(parameters, rowAt(this.parameters, slot).copied());
+        let places = createList<PlaceRule>();
+        for (let index: uint32 = 0; index < rowCount(this.places); index += 1) appendRow(places, rowAt(this.places, index));
+        return new InputRules(move(parameters), move(places));
+    }
+}
+
+export type RulesId = Id<ExternalRules>;
 
 export class ExternalRules {
-    readonly revision: string;
-    readonly start: uint32;
-    private readonly parameters: List<ParameterRule>;
-    readonly effects: OperationEffects;
+    readonly id: string;
+    // A library says it in its description, and not the author of a file.
+    readonly described: boolean;
+    readonly effects: OperationRule;
+    // The operation or one of its inputs has a condition, so its use has to be acknowledged.
+    readonly unsafe: boolean;
+    // Null for a function and a constructor.
+    readonly receiver: ParameterRule | null;
+    readonly inputs: InputRules;
 
-    constructor(revision: string, start: uint32, parameters: owned<List<ParameterRule>>, effects: OperationEffects) {
-        this.revision = revision;
-        this.start = start;
-        this.parameters = move(parameters);
+    constructor(id: string, described: boolean, effects: OperationRule, receiver: owned<ParameterRule | null>, inputs: owned<InputRules>) {
+        let unsafe = effects.condition !== null || (receiver !== null && receiver.condition !== null);
+        for (let slot: uint32 = 0; slot < rowCount(inputs.parameters); slot += 1) {
+            if (rowAt(inputs.parameters, slot).condition !== null) unsafe = true;
+        }
+        this.id = id;
+        this.described = described;
         this.effects = effects;
+        this.unsafe = unsafe;
+        this.receiver = move(receiver);
+        this.inputs = move(inputs);
     }
 
-    // A program keeps its own rules after the sources are gone.
-    copied(): ExternalRules {
-        let rows = createList<ParameterRule>();
-        for (let i: uint32 = 0; i < this.parameterCount(); i += 1) appendRow(rows, this.parameter(i));
-        return new ExternalRules(this.revision, this.start, move(rows), this.effects);
+    copied(): ExternalRules { return this.applied(this.effects); }
+
+    // The same contract with other effects.
+    applied(effects: OperationRule): ExternalRules {
+        const receiver = this.receiver === null ? null : this.receiver.copied();
+        return new ExternalRules(this.id, this.described, effects, move(receiver), this.inputs.copied());
     }
 
-    parameterCount(): uint32 { return rowCount(this.parameters); }
-    parameter(slot: uint32): ParameterRule { return rowAt(this.parameters, slot); }
+    parameterCount(): uint32 { return rowCount(this.inputs.parameters); }
+
+    // The rule of an input of a call, in which the receiver comes first.
+    input(position: owned<uint32>): borrow<ParameterRule> {
+        if (this.receiver === null) return rowAt(this.inputs.parameters, position);
+        return position === 0 ? this.receiver : rowAt(this.inputs.parameters, position - 1);
+    }
+
+    parameter(slot: owned<uint32>): borrow<ParameterRule> { return rowAt(this.inputs.parameters, slot); }
+
+    // Some input takes only certain values, which a function type cannot say.
+    limited(): boolean {
+        for (let slot: uint32 = 0; slot < this.parameterCount(); slot += 1) if (rowAt(this.inputs.parameters, slot).limited()) return true;
+        return false;
+    }
 }

@@ -4,10 +4,11 @@ import type { InstanceKey } from "../../src/core/key.js";
 import type { Declaration } from "../../src/names/declaration.js";
 import { domainFloat32, domainFloat64, domainInt16, domainInt32, domainInt64, domainInt8, domainUInt16, domainUInt32, domainUInt64, domainUInt8,
     type NumericDomain } from "../../src/names/standard.js";
-import { ArmPart, ClassLayout, Cleanup, ElementsPart, Field, FieldPart, PayloadPart } from "../../src/core/layout.js";
-import { Kind, kindAbsence, kindAtomic, kindBoolean, kindError, kindFin, kindFixedArray, kindGuard, kindInterface, kindMutex, kindNominal,
+import { ArmPart, ClassForm, ClassLayout, Cleanup, ElementsPart, Field, FieldPart, PayloadPart } from "../../src/core/layout.js";
+import { Kind, kindAbsence, kindAtomic, kindBoolean, kindError, kindIndex, kindArray, kindGuard, kindInterface, kindList, kindMutex, kindNominal,
     kindSequence, kindShared, kindString, kindTask, kindVoid, kindWeak } from "../../src/types/domains.js";
 import { leafOrigin, mutableMode, Provider, readMode, ResultBinding, type ResultBindingId } from "../../src/types/origins.js";
+import type { LoanStep } from "../../src/types/steps.js";
 import type { TypeId, TypeRow } from "../../src/types/type-rows.js";
 import { NumericBits } from "../../src/platform/bits.js";
 import { Scalar } from "../../src/types/value.js";
@@ -51,8 +52,10 @@ export function array(builder: mut<Builder>, element: uint32, length: uint32): u
     let actuals = new IdList<TypeRow>();
     actuals.append(typeAt(element));
     actuals.append(size);
-    return builder.types.library(kindFixedArray, actuals).position;
+    return builder.types.library(kindArray, actuals).position;
 }
+
+export function listType(builder: mut<Builder>, element: uint32): uint32 { return resource(builder, kindList, element); }
 
 function resource(builder: mut<Builder>, kind: Kind, payload: uint32): uint32 {
     let actuals = new IdList<TypeRow>();
@@ -74,7 +77,7 @@ function resultBinding(builder: mut<Builder>, mode: uint32): ResultBindingId {
     if (mode === 2) return builder.types.ownedBinding();
     const access = mode === 1 ? mutableMode : readMode;
     let binding = new ResultBinding(access);
-    binding.append(0, new IdList<Declaration>(), new Provider(0, false, null), access, leafOrigin);
+    binding.append(0, new IdList<LoanStep>(), new Provider(0, false, null), access, leafOrigin);
     return builder.types.internBinding(move(binding));
 }
 
@@ -96,7 +99,7 @@ export function index(builder: mut<Builder>, length: uint32): uint32 {
     const size = builder.types.constant(Scalar.number(domainUInt32, new NumericBits(0, length)));
     let actuals = new IdList<TypeRow>();
     actuals.append(size);
-    return builder.types.library(kindFin, actuals).position;
+    return builder.types.library(kindIndex, actuals).position;
 }
 
 export function view(builder: mut<Builder>): uint32 { return declared(builder, kindInterface).position; }
@@ -117,7 +120,7 @@ export function classFields(builder: mut<Builder>, type: uint32, name: string): 
 function layoutOf(builder: mut<Builder>, type: TypeId, name: string): void {
     const fields = builder.rows.pool.run(builder.fields);
     builder.fields.clear();
-    builder.rows.addClass(new ClassLayout(origin(), type, name, builder.reference, fields));
+    builder.rows.addClass(new ClassLayout(origin(), type, name, new ClassForm(builder.reference, null, builder.reference, null), fields));
 }
 
 export function fieldPart(builder: mut<Builder>, position: uint32, type: uint32): void {

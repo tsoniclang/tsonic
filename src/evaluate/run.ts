@@ -1,11 +1,13 @@
 import { CaptureSlot } from "../core/slot.js";
 import type { Id } from "../base/id.js";
-import { ArrayBuild, ArrayFill, Begin, ClosureBuild, Complete, InterfaceBuild, Widen } from "../core/build.js";
+import { ArrayBuild, ArrayFill, Begin, ClosureBuild, Complete, InterfaceBuild, Join, Widen } from "../core/build.js";
 import { Call } from "../core/call.js";
-import { Arithmetic, Bound, Compare, Convert, Not, Test, Unary } from "../core/compute.js";
-import { Await, Choose, Leave, Loop, Protect, Scope, Start, Yield } from "../core/control.js";
+import { Arithmetic, Bound, Compare, Convert, Find, Not, Test, Unary } from "../core/compute.js";
+import { Advance, Await, Choose, Leave, Loop, Protect, Scope, Start, Yield } from "../core/control.js";
 import type { ModuleConstantKey } from "../core/key.js";
 import type { Operation, OperationId } from "../core/operation.js";
+import type { Parts } from "../core/parts.js";
+import { Split } from "../core/split.js";
 import type { Operand, Place } from "../core/place.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../core/transfer.js";
 import type { Verified } from "../core/verified.js";
@@ -18,9 +20,13 @@ import { call, neededByCall, request } from "./call.js";
 import { compute } from "./compute.js";
 import { control, ended, fail, through } from "./control.js";
 import { codeOf } from "./frame.js";
+import { change, ofList } from "./lists.js";
+import { answer, ofText } from "./texts.js";
 import type { Machine } from "./machine.js";
+import { enter, ofMap } from "./maps.js";
 import { NeededConstant, type NeededInstance, type Outcome, Prohibited, Refused } from "./outcome.js";
 import { capture, discard, element, release } from "./release.js";
+import { divide } from "./parts.js";
 import type { Source } from "./source.js";
 import { store, transfer } from "./transfer.js";
 
@@ -47,9 +53,11 @@ function needed(machine: mut<Machine>, source: Source, code: Verified,
     if (is<Copy>(operation)) return unready(machine, source, code, operation.place);
     if (is<Borrow>(operation)) return unready(machine, source, code, operation.place);
     if (is<Test>(operation)) return unready(machine, source, code, operation.place);
+    if (is<Find>(operation)) return unready(machine, source, code, operation.map) ?? unready(machine, source, code, operation.key);
     if (is<Choose>(operation)) return unready(machine, source, code, operation.test);
     if (is<Unary>(operation)) return unready(machine, source, code, operation.operand);
     if (is<Not>(operation)) return unready(machine, source, code, operation.operand);
+    if (is<Split>(operation)) return unready(machine, source, code, operation.at);
     if (is<Convert>(operation)) return unready(machine, source, code, operation.operand);
     if (is<Bound>(operation)) return unready(machine, source, code, operation.index) ?? unready(machine, source, code, operation.length);
     if (is<Arithmetic>(operation)) {
@@ -78,14 +86,16 @@ function simple(machine: mut<Machine>, source: Source, account: mut<Account>, co
         return null;
     }
     if (is<Begin>(operation) || is<Complete>(operation) || is<ArrayBuild>(operation) || is<ArrayFill>(operation)
-        || is<ClosureBuild>(operation) || is<InterfaceBuild>(operation) || is<Widen>(operation)) {
+        || is<ClosureBuild>(operation) || is<InterfaceBuild>(operation) || is<Widen>(operation)
+        || is<Join>(operation)) {
         build(machine, source, account, code, operation);
         return null;
     }
     if (is<Arithmetic>(operation) || is<Unary>(operation) || is<Compare>(operation) || is<Not>(operation)
-        || is<Convert>(operation) || is<Bound>(operation) || is<Test>(operation)) {
+        || is<Convert>(operation) || is<Bound>(operation) || is<Test>(operation) || is<Find>(operation)) {
         return compute(machine, source, code, operation);
     }
+    if (is<Parts>(operation)) return divide(machine, source, account, code, operation);
     if (is<Pin>(operation) || is<Unpin>(operation)) return null;
     throw new Error("Unexpected operation");
 }
@@ -97,12 +107,27 @@ function operate(machine: mut<Machine>, source: Source, account: mut<Account>, i
     const missing = needed(machine, source, code, operation);
     if (missing !== null) return missing;
     if (!account.takeSteps(1)) return null;
-    if (is<Call>(operation)) return call(machine, source, account, code, operation);
+    if (is<Call>(operation)) {
+        if (ofText(operation)) {
+            const fault = answer(machine, source, account, code, operation);
+            if (fault === null) machine.advance(source);
+            else fail(machine, source, account, id, fault);
+            return null;
+        }
+        if (ofMap(source, operation)) {
+            enter(machine, source, account, code, operation);
+            return null;
+        }
+        if (!ofList(operation)) return call(machine, source, account, code, operation);
+        const fault = change(machine, source, account, code, operation);
+        if (fault !== null) fail(machine, source, account, id, fault);
+        return null;
+    }
     if (is<Scope>(operation) || is<Choose>(operation) || is<Loop>(operation) || is<Protect>(operation)
         || is<Leave>(operation)) {
         control(machine, source, account, id, operation);
     } else if (is<Write>(operation)) write(machine, source, account, id, operation);
-    else if (is<Start>(operation) || is<Await>(operation) || is<Yield>(operation)) {
+    else if (is<Start>(operation) || is<Await>(operation) || is<Yield>(operation) || is<Advance>(operation)) {
         return new Prohibited(machine.keepTrail(source));
     } else {
         const fault = simple(machine, source, account, code, operation);

@@ -1,4 +1,4 @@
-import { routineExternalFunction, contractClass } from "./declaration-roles.js";
+import { contractInterface } from "./declaration-roles.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import { chargeAlias, chargeClass, chargeFunction, chargeInterface } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -8,17 +8,18 @@ import type { UnitSource } from "../source/project.js";
 import { Spelling, type Completion, type Completions } from "./events.js";
 import { FileTree } from "./file-tree.js";
 import { Id } from "../base/id.js";
-import { Routine, Contract, TypeAlias } from "./declaration.js";
+import { Routine, Contract, externalOperation, TypeAlias } from "./declaration.js";
 import { Identifier, type Production } from "./production.js";
 
 function admitItem(root: Completion, reports: mut<Reports>): boolean {
     const data = root.data;
     if (is<Routine>(data)) {
-        const count: uint32 = data.modifiers.role.same(routineExternalFunction) ? 3 : 4;
-        return reports.admitNodes(chargeFunction, count, root.span);
+        const count: uint32 = externalOperation(data) ? 2 : 3;
+        const result: uint32 = data.result === null ? 0 : 1;
+        return reports.admitNodes(chargeFunction, count + result, root.span);
     }
     if (is<Contract>(data)) {
-        const charge = data.role.same(contractClass) ? chargeClass : chargeInterface;
+        const charge = data.role.same(contractInterface) ? chargeInterface : chargeClass;
         return reports.admitNodes(charge, 2, root.span);
     }
     if (is<TypeAlias>(data)) return reports.admitNodes(chargeAlias, 3, root.span);

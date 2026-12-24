@@ -1,20 +1,23 @@
 import { IdList } from "../base/id-list.js";
 import { issueLOCAL03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
+import { hasParts } from "../names/destructuring.js";
 import { kindBoolean, kindVoid } from "../types/domains.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { is, move, type mut } from "../platform/core.js";
+import { is, move, type mut, type owned } from "../platform/core.js";
 import type { ModuleConstant } from "../syntax/declaration.js";
 import type { NodeId } from "../syntax/node.js";
 import { Local } from "../syntax/statement.js";
 import { ownedPassing } from "../types/type-rows.js";
-import { BodyResult, TypedBody, TypedRows } from "./body.js";
+import { BodyEnd, BodyResult, TypedBody, TypedRows } from "./body.js";
 import { settled } from "./callables.js";
 import type { Context } from "./context.js";
 import { type ExpressionId, Faulty } from "./expressions.js";
 import { Destination } from "./findings.js";
-import { shown } from "./interfaces.js";
+import { held } from "./interfaces.js";
 import { Request } from "./operands.js";
+import { type Divided, Given, record } from "./pattern-bindings.js";
+import type { Unresolved } from "./returned.js";
 import { checkExpression } from "./spine.js";
 import { resolve } from "./static.js";
 import { Return, type TypedStatement, type StatementId } from "./statements.js";
@@ -33,30 +36,40 @@ export class Result {
     take(context: mut<Context>, rows: mut<TypedRows>, source: NodeId, id: ExpressionId, reports: mut<Reports>): Return {
         const grant = Grant.binding(this.output.access, this.output.type);
         const place = grant.source(rows, id);
-        const input = grant.mode.mutable() ? place : shown(context, rows, this.output.type, place, reports);
+        const input = held(context, rows, grant, place, reports);
         const value = rows.expressions.at(input);
         const destination = Destination.value(this.output.type, this.annotation);
         // Only storage of exactly this type can be changed as this type.
-        const possible = !grant.mode.mutable() || (!is<Faulty>(value.meaning) && destination.fits(context, source, value.type, reports));
+        const possible = !grant.mode.mutable() || (!is<Faulty>(value.meaning) && destination.fits(context, rows, source, value, reports));
         if (possible && grant.accepts(context, rows, value, reports)
-            && (grant.mode.mutable() || destination.fits(context, source, value.type, reports))) settled(context, rows, input, reports);
+            && (grant.mode.mutable() || destination.fits(context, rows, source, value, reports))) settled(context, rows, input, reports);
         return new Return(input);
     }
 }
 
-export function expressionBody(rows: mut<TypedRows>, site: NodeId, source: NodeId, result: Return): StatementId {
+export function expressionBody(rows: mut<TypedRows>, source: NodeId, exit: StatementId): StatementId {
     let children = new IdList<TypedStatement>();
-    children.append(rows.statement(site, result));
+    children.append(exit);
     const group = rows.sequence(children);
     return rows.statement(source, group);
 }
 
-export function initializer(context: mut<Context>, node: NodeId, data: ModuleConstant, reports: mut<Reports>): TypedBody | null {
+export function initializer(context: mut<Context>, node: NodeId, data: ModuleConstant, reports: mut<Reports>): TypedBody | Unresolved | null {
+    const body = initial(context, node, data, reports);
+    return context.trials.unresolved(reports) ?? move(body);
+}
+
+function initial(context: mut<Context>, node: NodeId, data: ModuleConstant, reports: mut<Reports>): TypedBody | null {
     const before = reports.findingCount();
     const source = data.value.of(node);
     const annotation = data.annotation === null ? null : data.annotation.of(node);
     const expected = annotation === null ? null : context.headers.typeAt(annotation);
     let rows = new TypedRows();
+    const pattern = data.name.of(node);
+    if (hasParts(context.bindings.syntax(), pattern)) {
+        const parts = record(context, rows, new Given(pattern, source, annotation, expected), reports);
+        return parts === null || reports.stopped() || reports.findingCount() !== before ? null : divided(move(rows), pattern, parts);
+    }
     const id = checkExpression(context, rows, new Request(source, expected, false,false), reports);
     if (id === null || is<Faulty>(rows.expressions.at(id).meaning)) return null;
     const type = expected ?? rows.expressions.at(id).type;
@@ -69,12 +82,29 @@ export function initializer(context: mut<Context>, node: NodeId, data: ModuleCon
     const output = new BodyResult(type, ownedPassing, false);
     const result = new Result(output, annotation ?? node).take(context, rows, source, id, reports);
     if (reports.stopped() || reports.findingCount() !== before) return null;
-    const root = expressionBody(rows, source, source, result);
-    return new TypedBody(move(rows), root, output, false, null);
+    const exit = rows.statement(source, result);
+    const root = expressionBody(rows, source, exit);
+    return new TypedBody(move(rows), root, output, null, new BodyEnd(false, null));
+}
+
+// The value of a pattern of a module has a field for each new name.
+function divided(rows: owned<TypedRows>, node: NodeId, parts: Divided): TypedBody {
+    const output = new BodyResult(rows.expressions.at(parts.value).type, ownedPassing, false);
+    let children = new IdList<TypedStatement>();
+    children.append(rows.statement(node, parts.group));
+    children.append(rows.statement(node, new Return(parts.value)));
+    const group = rows.sequence(children);
+    const root = rows.statement(node, group);
+    return new TypedBody(move(rows), root, output, null, new BodyEnd(false, null));
 }
 
 // An immutable local or a request of a function, by itself. Only a scalar that running code cannot change is an answer.
-export function question(context: mut<Context>, node: NodeId, reports: mut<Reports>): TypedBody | null {
+export function question(context: mut<Context>, node: NodeId, reports: mut<Reports>): TypedBody | Unresolved | null {
+    const body = answer(context, node, reports);
+    return context.trials.unresolved(reports) ?? move(body);
+}
+
+function answer(context: mut<Context>, node: NodeId, reports: mut<Reports>): TypedBody | null {
     const data = context.bindings.syntax().production(node);
     const source = is<Local>(data) ? data.value.of(node) : node;
     const annotation = !is<Local>(data) || data.annotation === null ? null : data.annotation.of(node);
@@ -89,6 +119,7 @@ export function question(context: mut<Context>, node: NodeId, reports: mut<Repor
     const output = new BodyResult(type, ownedPassing, false);
     const result = new Result(output, annotation ?? node).take(context, rows, source, id, reports);
     if (reports.stopped()) return null;
-    const root = expressionBody(rows, source, source, result);
-    return new TypedBody(move(rows), root, output, false, null);
+    const exit = rows.statement(source, result);
+    const root = expressionBody(rows, source, exit);
+    return new TypedBody(move(rows), root, output, null, new BodyEnd(false, null));
 }

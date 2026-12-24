@@ -36,7 +36,7 @@ export function example(): void {
 
 ```errors
 const bad = product(b, a);
-                       ^ CALL06 Generic arguments could not be determined consistently.
+                       ^ CALL06 The type arguments cannot be worked out from this call, or two inputs contradict each other.
 ```
 
 The sizes are found from the arguments. Nothing is checked when the program runs, because nothing is left to check.
@@ -46,15 +46,13 @@ The sizes are found from the arguments. Nothing is checked when the program runs
 A literal, a constant, or another such parameter.
 
 ```ts run example() = 64
-import { FixedArray } from "tsonic/collections";
-
 const side: uint32 = 8;
 const cells: uint32 = side * side;
 
-function count<N extends comptime<uint32>>(board: FixedArray<int8, N>): uint32 { return N; }
+function count<N extends comptime<uint32>>(board: int8[N]): uint32 { return N; }
 
 export function example(): uint32 {
-    const board = new FixedArray<int8, cells>();
+    const board = new int8[cells]();
     return count(board);
 }
 ```
@@ -64,14 +62,12 @@ Arithmetic does not go between the angle brackets. `Matrix<N + 1, N>` is an erro
 A constant inside a function works too.
 
 ```ts run example() = 3
-import { FixedArray } from "tsonic/collections";
-
-function count<N extends comptime<uint32>>(row: FixedArray<int32, N>): uint32 { return N; }
+function count<N extends comptime<uint32>>(row: int32[N]): uint32 { return N; }
 
 // ---
 export function example(): uint32 {
     const size: uint32 = 3;
-    const row = new FixedArray<int32, size>();
+    const row = new int32[size]();
     return count(row);
 }
 ```
@@ -87,7 +83,7 @@ function next<Fast extends comptime<boolean>>(n: int32): int32 {
 }
 
 export function example(): int32 { return next<true>(0); }
-// ---
+
 export function other(): int32 { return next<false>(0); }
 ```
 

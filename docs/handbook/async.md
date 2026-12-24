@@ -3,8 +3,6 @@
 An `async` function returns a `Task`. `await` waits for its result.
 
 ```ts run finished(example) = 22
-import { Task } from "tsonic/resources";
-
 async function half(n: owned<int32>): Task<int32> {
     return n / 2;
 }
@@ -15,7 +13,7 @@ export async function example(): Task<int32> {
 }
 ```
 
-`Task<T>` comes from `tsonic/resources`. It is not a JavaScript promise.
+`Task<T>` is not a JavaScript promise.
 
 - A call runs the function up to the first `await`. The rest runs later.
 - A task has one owner, and its result is taken once. `await` uses the task up.
@@ -25,8 +23,6 @@ export async function example(): Task<int32> {
 To wait for a task that has a name, move it.
 
 ```ts run finished(example) = 3
-import { Task } from "tsonic/resources";
-
 async function get(n: owned<int32>): Task<int32> { return n; }
 
 export async function example(): Task<int32> {
@@ -36,13 +32,30 @@ export async function example(): Task<int32> {
 }
 ```
 
+## A program that waits
+
+The `main` of a program can return a `Task<void>`.
+
+```ts compiles
+async function twice(n: owned<int32>): Task<int32> { return n * 2; }
+
+export async function main(): Task<void> {
+    const result = await twice(21);
+    if (result !== 42) throw new Error("Wrong result");
+}
+```
+
+- The program calls `main` once and ends when its task has ended.
+- An error that `main` throws ends the program, before an `await` and after it.
+- No other result is possible, for example `Task<int32>`.
+
+`numbers.add(await move(first))` is refused with `SUSPEND03`, because the call has the list for changing before the wait begins. Put the result into a `const` first: `const result = await move(first); numbers.add(result);`.
+
 ## Borrows end before `await`
 
 While a function waits, other code runs. The caller of the function has gone on, and the value it lent may no longer exist. So nothing borrowed can be used after an `await`.
 
 ```ts fails SUSPEND03
-import { Task } from "tsonic/resources";
-
 class Pixel {
     red: int32;
     constructor(red: int32) { this.red = red; }
@@ -58,14 +71,12 @@ export async function example(pixel: Pixel): Task<int32> {
 
 ```errors
 return n + pixel.red;
-           ^ SUSPEND03 A live loan or guard cannot cross this suspension point.
+           ^ SUSPEND03 Something that is borrowed or locked here cannot stay so while the function waits. Write owned<T> for this input. Then the function has the value itself while it waits.
 ```
 
 There are two ways out. Read what you need before the `await`:
 
 ```ts compiles
-import { Task } from "tsonic/resources";
-
 class Pixel {
     red: int32;
     constructor(red: int32) { this.red = red; }
@@ -81,13 +92,42 @@ export async function example(pixel: Pixel): Task<int32> {
 }
 ```
 
-Or let the function own the value, with `owned<Pixel>`.
+Or let the function own the value, with `owned<Pixel>`. A `string` is borrowed like an object, so a text that is used after an `await` needs `owned<string>`.
+
+```ts run finished(example) = "Hello, Ada"
+async function wait(): Task<void> {}
+
+async function greet(name: owned<string>): Task<string> {
+    await wait();
+    return `Hello, ${name}`;
+}
+
+export async function example(): Task<string> {
+    return await greet("Ada");
+}
+```
+
+A loop over a list borrows the list, so its body cannot use `await`. Count with an index.
+
+```ts run finished(example) = 3
+async function send(name: owned<string>): Task<uint32> { return name.byteCount; }
+
+export async function example(): Task<uint32> {
+    const names: string[] = ["a", "bc"];
+    let sum: uint32 = 0;
+    for (let i: uint32 = 0; i < names.count; i += 1) {
+        const sent = await send(names[i]);
+        sum += sent;
+    }
+    return sum;
+}
+```
+
+If the values are objects that the other function has to own, [take them out](lists.md#taking-the-values-out) with `pop`.
 
 The same is true of a lock. A `Mutex` that is locked during an `await` would stop everyone else for an unknown time.
 
 ```ts fails SUSPEND03
-import { Mutex, Task } from "tsonic/resources";
-
 async function wait(): Task<int32> { return 1; }
 
 export async function update(total: owned<Mutex<int32>>): Task<int32> {
@@ -99,16 +139,97 @@ export async function update(total: owned<Mutex<int32>>): Task<int32> {
 
 ```errors
 await wait();
-^ SUSPEND03 A live loan or guard cannot cross this suspension point.
+^ SUSPEND03 Something that is borrowed or locked here cannot stay so while the function waits.
 ```
 
 ## Cleanup
 
 Objects that the function owns stay alive while it waits. They are cleaned up when it ends, or when the task is dropped. A `@drop` method cannot use `await`. A value that [must be finished](finish.md) cannot be alive during an `await`, because the task could be dropped there.
 
+## Methods and arrow functions
+
+A method, a static function and an arrow function can be `async` too.
+
+```ts run finished(example) = 9
+async function wait(): Task<void> {}
+
+class Counter {
+    n: int32;
+    constructor() { this.n = 1; }
+
+    async next(this: mut<Counter>, step: int32): Task<int32> {
+        this.n += step;
+        const now = this.n;
+        await wait();
+        return now;
+    }
+}
+
+export async function example(): Task<int32> {
+    let counter = new Counter();
+    const first = await counter.next(2);
+    const double = async (n: int32): Task<int32> => {
+        const result = n * 2;
+        await wait();
+        return result;
+    };
+    const task = double(first);
+    return await move(task) + first;
+}
+```
+
+The object of a method is borrowed like any parameter, so `this` ends at the first `await`. A method with `this: owned<Counter>` keeps it.
+
+What an arrow function has captured belongs to the function and not to the task. It can be used only before the first `await`, also if the function owns it. Two tasks of one function can then run at the same time.
+
+```ts fails SUSPEND03
+async function wait(): Task<void> {}
+
+export async function example(): Task<int32> {
+    const n: int32 = 4;
+    const f = move(async (): Task<int32> => {
+        await wait();
+        return n;
+    });
+    return await f();
+}
+```
+
+```errors
+return n;
+       ^ SUSPEND03 Something that is borrowed or locked here cannot stay so while the function waits.
+```
+
+With `const own = n;` before the `await` and `return own;` it is correct.
+
+## Values that arrive one after another
+
+A function with `async` and `*` can wait between the values that it produces. Its result is an `AsyncSequence`, and `for await` reads it.
+
+```ts run finished(example) = 6
+async function load(n: int32): Task<int32> { return n; }
+
+async function* rows(count: owned<int32>): AsyncSequence<int32> {
+    for (let i: int32 = 1; i <= count; i += 1) yield await load(i);
+}
+
+export async function example(): Task<int32> {
+    let sum: int32 = 0;
+    for await (const row of rows(3)) sum += row;
+    return sum;
+}
+```
+
+- The function runs only while somebody waits for the next value. No value is prepared early.
+- Each round of the loop waits. So nothing borrowed can be used after it, as after an `await`.
+- After a `break`, a `return` or a `throw` in the loop, the sequence is closed and its cleanup runs.
+- `yield*` in such a function takes a `Sequence` or an `AsyncSequence`.
+- `for await` does not take a plain [sequence](sequences.md) or a list. `for` reads a sequence, and its body can use `await`. For a list with an `await` in the body, [count with an index](#borrows-end-before-await).
+
 ## Restrictions
 
-- Only functions of a module can be `async`, not methods or arrow functions.
-- `await` works only in an `async` function.
-- There are no async generators and there is no `for await`.
+- `await` and `for await` work only in an `async` function.
+- The task that `await` takes has to be [`Sendable`](threads.md), and so its result.
+- Constructors and the methods with `@drop` and `@finish` cannot be `async`.
+- A value that must be finished cannot be yielded by an `async` function, because nobody may take it.
 - There is no built-in way to wait for several tasks at once, and no timer. These come from the [platform](external.md).

@@ -1,3 +1,4 @@
+import { catalog } from "./catalog.mjs";
 import { mkdir, mkdtemp, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -17,7 +18,8 @@ const imports = /(?:from|import) "([^"]+)"/g;
 export async function buildClient(clients, compiled, { contracts = [] } = {}) {
     const archive = await unpack(dirname(compiled));
     const [api, provider] = await Promise.all([loadCompiler(archive), runtime(archive)]);
-    const externals = new Map(declarations().map(module => [join(sources, module.source), module]));
+    const platform = await catalog(api, dirname(compiled));
+    const externals = new Map(declarations(platform).map(module => [join(sources, module.source), module]));
     for (const module of contracts) externals.set(resolve(module.source), module);
     const files = new Map(), mapped = new Map();
     async function add(instance, path, location) {

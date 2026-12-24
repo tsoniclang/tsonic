@@ -2,8 +2,8 @@ import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { type borrow, move, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/completed.js";
-import { kindAtomic, kindFixedArray, kindGuard, kindMutex, kindNominal, kindSequence, kindShared, kindTask, kindUnion,
-    kindWeak } from "../types/domains.js";
+import { kindAtomic, kindArray, kindGuard, kindMutex, kindNominal, kindShared, kindRecord, kindUnion, kindWeak, grows,
+    produces } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import type { Layouts } from "./layouts.js";
@@ -13,7 +13,7 @@ export function inside(headers: Headers, layouts: Layouts, type: TypeId, weak: b
     const types: borrow<Types> = headers.types();
     const kind = types.kind(type);
     let found = new IdList<TypeRow>();
-    if (kind.same(kindNominal)) {
+    if (kind.same(kindNominal) || kind.same(kindRecord)) {
         const count = layouts.fieldCount(headers, type);
         for (let position: uint32 = 0; position < count; position += 1) {
             const field = layouts.field(headers, type, position);
@@ -22,10 +22,12 @@ export function inside(headers: Headers, layouts: Layouts, type: TypeId, weak: b
     } else if (kind.same(kindUnion)) {
         const count = types.alternativeCount(type);
         for (let position: uint32 = 0; position < count; position += 1) found.append(types.alternative(type, position));
-    } else if (kind.same(kindFixedArray)) {
+    } else if (kind.same(kindArray)) {
         if (!types.emptyExtent(types.extent(type))) found.append(types.argument(type, 0));
-    } else if (kind.same(kindShared) || kind.same(kindMutex) || kind.same(kindAtomic) || kind.same(kindTask)
-        || kind.same(kindSequence) || (weak && (kind.same(kindWeak) || kind.same(kindGuard)))) {
+    } else if (grows(kind)) {
+        for (let slot: uint32 = 0; slot < types.argumentCount(type); slot += 1) found.append(types.argument(type, slot));
+    } else if (kind.same(kindShared) || kind.same(kindMutex) || kind.same(kindAtomic) || produces(kind)
+        || (weak && (kind.same(kindWeak) || kind.same(kindGuard)))) {
         found.append(types.argument(type, 0));
     }
     return move(found);

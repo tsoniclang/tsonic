@@ -49,7 +49,7 @@ export function save(amount: int32, accept: boolean): void {
 
 ```errors
 }
-^ FINISH02 Consume the required owner on every path, including failure and cancellation.
+^ FINISH02 A value that somebody has to finish is lost here. Finish it or hand it on, on every path, also after an error or a cancellation.
 ```
 
 ## Errors count as paths
@@ -57,8 +57,6 @@ export function save(amount: int32, accept: boolean): void {
 If something between the start and the end can throw, the transaction would be left open. The compiler reports that too.
 
 ```ts fails FINISH02
-import { Error } from "tsonic/resources";
-
 class Transaction {
     readonly amount: int32;
     constructor(amount: int32) { this.amount = amount; }
@@ -81,14 +79,12 @@ export function save(amount: int32): void {
 
 ```errors
 check(amount);            // can throw
-^ FINISH02 Consume the required owner on every path, including failure and cancellation.
+^ FINISH02 A value that somebody has to finish is lost here. Finish it or hand it on, on every path, also after an error or a cancellation.
 ```
 
 Check first and open the transaction afterwards, or catch the error and roll back.
 
 ```ts run [example(5), example(-5)] = ["saved", "rolled back"]
-import { Error } from "tsonic/resources";
-
 class Transaction {
     readonly amount: int32;
     constructor(amount: int32) { this.amount = amount; }

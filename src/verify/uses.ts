@@ -6,9 +6,9 @@ import type { ScopeId } from "../core/marks.js";
 import type { OperationId, OperationRow } from "../core/operation.js";
 import type { Region, RegionId } from "../flow/regions.js";
 import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";
-import type { Ledger, Lending } from "./access.js";
+import type { Ledger } from "./access.js";
 import { relays } from "./arms.js";
-import type { SupportId } from "./supports.js";
+import type { Lending, SupportId } from "./supports.js";
 
 // A temporary was filled by `since`. What was broken before has been reported there.
 export class Window implements ImplicitlyCopyable {
@@ -223,6 +223,12 @@ function inside(ledger: mut<Ledger>, held: Lending, support: SupportId, pending:
 // The loans that a region contains and that an operation has changed. All others can be used.
 export function loansIn(ledger: mut<Ledger>, held: Lending, region: RegionId, found: mut<IdList<Region>>): void {
     const root = ledger.storage.regions.at(region).root;
+    // A place somewhere inside can be any of them.
+    if (ledger.storage.loose(region)) {
+        const base = ledger.storage.regions.base(region);
+        loansIn(ledger, held, base, found);
+        return;
+    }
     const holder = ledger.storage.holder(region);
     let next = ledger.storage.first(root);
     while (next !== null) {
@@ -231,7 +237,6 @@ export function loansIn(ledger: mut<Ledger>, held: Lending, region: RegionId, fo
         ledger.work += 1;
         if (held.get(cell) === null) continue;
         const part = holder !== null && holder.same(cell);
-        const below = ledger.storage.regions.at(cell).depth >= ledger.storage.regions.at(region).depth;
-        if (part || (below && ledger.storage.regions.overlaps(cell, region))) found.append(cell);
+        if (part || ledger.storage.regions.reaches(cell, region)) found.append(cell);
     }
 }

@@ -3,10 +3,10 @@ import { Id } from "../base/id.js";
 import { TextIndex } from "../base/text-index.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { domainInt8, domainInt16, domainInt32, domainInt64, domainUInt8, domainUInt16, domainUInt32,
-    domainUInt64, domainFloat32, domainFloat64, libraryFixedArray, libraryFin, libraryShared, libraryWeak,
-    libraryAtomic, libraryMutex, libraryTask, librarySequence, libraryError, NumericDomain, Library,
-    ThreadCapability, TransferCapability, sendable, shareable, movable, copyable, implicitlyCopyable,
-    collectionsModule, coreModule, resourcesModule, type StandardModule } from "./standard.js";
+    domainUInt64, domainFloat32, domainFloat64, libraryIndex, librarySlice, libraryShared, libraryWeak,
+    libraryAtomic, libraryMutex, libraryTask, librarySequence, libraryAsyncSequence,
+    libraryError, libraryPosition, libraryRegExp, libraryMatch, libraryUnknown, libraryMap, librarySet, NumericDomain, Library,
+    ThreadCapability, TransferCapability, sendable, shareable, movable, copyable, implicitlyCopyable } from "./standard.js";
 
 class Operation implements ImplicitlyCopyable {
     readonly name: string;
@@ -19,9 +19,12 @@ const comptimeOperation = new Operation("comptime");
 const overflowScope = new Operation("checked");
 const operatorTable = new Operation("operators");
 const patternOperation = new Operation("is");
+const shapeOperation = new Operation("has");
 const unsafeOperation = new Operation("unsafe");
 const moveOperation = new Operation("move");
 const copyOperation = new Operation("copy");
+// The name of a type of the syntax. As a value it has only members, such as `string.fromCode`.
+const textMembers = new Operation("string");
 
 class Qualifier implements ImplicitlyCopyable {
     readonly name: string;
@@ -62,14 +65,9 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     }
 
     isScalar(): boolean { return is<NumericDomain>(this.meaning); }
-    isCollection(): boolean { return this.inLibrary(collectionsModule); }
-    isResource(): boolean { return this.inLibrary(resourcesModule); }
+    isLibrary(): boolean { return is<Library>(this.meaning); }
+    isIndex(): boolean { return this.denotes(libraryIndex); }
     isCapability(): boolean { return is<TransferCapability>(this.meaning) || is<ThreadCapability>(this.meaning); }
-
-    private inLibrary(module: StandardModule): boolean {
-        const meaning = this.meaning;
-        return is<Library>(meaning) && meaning.module.same(module);
-    }
 
     arity(): uint32 {
         const meaning = this.meaning;
@@ -101,9 +99,12 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isOverflowScope(): boolean { return this.operation(overflowScope); }
     isOperatorTable(): boolean { return this.operation(operatorTable); }
     isPatternOperation(): boolean { return this.operation(patternOperation); }
+    isShapeOperation(): boolean { return this.operation(shapeOperation); }
     isUnsafeOperation(): boolean { return this.operation(unsafeOperation); }
     isMoveOperation(): boolean { return this.operation(moveOperation); }
     isCopyOperation(): boolean { return this.operation(copyOperation); }
+    // Whether a member can stand after the name.
+    hasMembers(): boolean { return this.isScalar() || this.operation(textMembers) || this.denotes(libraryUnknown); }
 
     private qualifier(expected: Qualifier): boolean {
         const meaning = this.meaning;
@@ -126,11 +127,6 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isFinishDecorator(): boolean { return this.decoration(finishDecorator); }
 }
 
-export function definingModule(binding: CoreDeclaration): StandardModule {
-    const meaning = binding.meaning;
-    return is<Library>(meaning) ? meaning.module : coreModule;
-}
-
 export function typeRole(binding: CoreDeclaration | null): CoreDeclaration | null {
     if (binding === null) return null;
     const meaning = binding.meaning;
@@ -142,7 +138,7 @@ export function typeRole(binding: CoreDeclaration | null): CoreDeclaration | nul
 export function valueRole(binding: CoreDeclaration | null): CoreDeclaration | null {
     if (binding === null) return null;
     const meaning = binding.meaning;
-    if (is<Library>(meaning)) return meaning.constructible ? binding : null;
+    if (is<Library>(meaning)) return meaning.constructible || binding.hasMembers() ? binding : null;
     return is<Qualifier>(meaning) || binding.isCapability() ? null : binding;
 }
 
@@ -156,15 +152,14 @@ function spelling(meaning: Meaning): string {
     return meaning.name;
 }
 
+// The names of the language. A lookup comes here after everything that the program declares and imports.
 export class CoreCatalog {
-    readonly prelude: boolean;
     private names: TextIndex;
     private declarations: Arena<CoreDeclaration>;
 
-    constructor(prelude: boolean) {
+    constructor() {
         this.names = new TextIndex(0xffff_ffff);
         this.declarations = new Arena<CoreDeclaration>();
-        this.prelude = prelude;
         this.declare(domainInt8);
         this.declare(domainInt16);
         this.declare(domainInt32);
@@ -185,12 +180,13 @@ export class CoreCatalog {
         this.declare(implicitlyCopyable);
         this.declare(copyOperation);
         this.declare(patternOperation);
+        this.declare(shapeOperation);
         this.declare(constructorBound);
         this.declare(operatorTable);
         this.declare(comptimeOperation);
         this.declare(moveOperation);
-        this.declare(libraryFixedArray);
-        this.declare(libraryFin);
+        this.declare(libraryIndex);
+        this.declare(librarySlice);
         this.declare(ownedAccess);
         this.declare(borrowAccess);
         this.declare(originContract);
@@ -201,7 +197,15 @@ export class CoreCatalog {
         this.declare(libraryAtomic);
         this.declare(libraryTask);
         this.declare(librarySequence);
+        this.declare(libraryAsyncSequence);
         this.declare(libraryError);
+        this.declare(libraryPosition);
+        this.declare(libraryRegExp);
+        this.declare(libraryUnknown);
+        this.declare(libraryMatch);
+        this.declare(libraryMap);
+        this.declare(librarySet);
+        this.declare(textMembers);
         this.declare(sendable);
         this.declare(shareable);
     }
@@ -219,10 +223,8 @@ export class CoreCatalog {
         return this.declarations.at(new Id<CoreDeclaration>(position));
     }
 
-    lookup(module: StandardModule, name: string): CoreDeclaration | null {
+    lookup(name: string): CoreDeclaration | null {
         const slot = this.names.lookup(name);
-        if (slot === null) return null;
-        const definition = this.at(slot);
-        return definingModule(definition).same(module) ? definition : null;
+        return slot === null ? null : this.at(slot);
     }
 }

@@ -2,17 +2,32 @@ import { issueACCESS01, issueFIELD06, issueLOCAL02 } from "../diagnostics/codes.
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { is, type mut } from "../platform/core.js";
-import { kindUnion } from "../types/domains.js";
+import { kindNever, kindUnion } from "../types/domains.js";
+import { includes, partition } from "../types/patterns.js";
 import { ownedPassing, readPassing, PassingMode, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
-import { type ExpressionId, Building, DirectCall, Element, ModuleRead, Payload, Present, Projection, View, Rights, Read, StaticRead, type TypedExpression, ValueCall } from "./expressions.js";
+import { type ExpressionId, Building, DirectCall, Element, ModuleRead, Payload, Present, Projection, View, Rights, Read,
+    StaticRead, type TypedExpression, ValueCall, type Meaning, ResourceCall } from "./expressions.js";
 
-export function refine(context: Context, rows: mut<TypedRows>, id: ExpressionId): ExpressionId {
-    const type = context.flow.current(rows, id);
-    if (type === null) return id;
+const calledPlace = "A call cannot be set. Give its place a name, as in let place: mut<T> = …, and set that name.";
+const fixedBorrow = "A borrow stays at its place and cannot be set to another one. Write a new const, or a function that calls itself with the next place.";
+
+// What is known about a field of a union can come from another member that has a field with this name.
+function possible(context: mut<Context>, row: TypedExpression, fact: TypeId, reports: mut<Reports>): TypeId {
+    if (includes(context.headers.types(), row.type, fact)) return fact;
+    const site = context.bindings.syntax().span(row.node);
+    const split = partition(context.headers.editTypes(), row.type, fact, reports, site);
+    return split === null || context.headers.types().kind(split.matched).same(kindNever) ? row.type : split.matched;
+}
+
+export function refine(context: mut<Context>, rows: mut<TypedRows>, id: ExpressionId, reports: mut<Reports>): ExpressionId {
+    const fact = context.flow.current(rows, id);
+    if (fact === null) return id;
     const row: TypedExpression = rows.expressions.at(id);
-    if (type.same(row.type) || !context.headers.types().kind(row.type).same(kindUnion)) return id;
+    if (fact.same(row.type) || !context.headers.types().kind(row.type).same(kindUnion)) return id;
+    const type = possible(context, row, fact, reports);
+    if (type.same(row.type)) return id;
     const payload = !context.headers.types().kind(type).same(kindUnion);
     const view = new View(id, payload, rights(context, rows, row));
     return rows.expression(row.node, type, view);
@@ -20,6 +35,11 @@ export function refine(context: Context, rows: mut<TypedRows>, id: ExpressionId)
 
 export function calledSignature(rows: TypedRows, call: DirectCall | ValueCall): TypeId {
     return is<DirectCall>(call) ? call.target.header.signature : rows.expressions.at(call.callee).type;
+}
+
+// A call whose result can be a loan. `rights` says which one.
+export function mayLend(meaning: Meaning): boolean {
+    return is<DirectCall | ValueCall>(meaning) || (is<ResourceCall>(meaning) && meaning.operation.effect.lends);
 }
 
 // A computed result is writable only through a mutable result loan.
@@ -39,6 +59,10 @@ export function rights(context: Context, rows: TypedRows, value: TypedExpression
     if (is<DirectCall | ValueCall>(meaning)) {
         const mode = context.headers.types().resultBinding(calledSignature(rows, meaning)).access;
         return new Rights(value.node, new PassingMode(mode), mode.mutable(), false);
+    }
+    if (is<ResourceCall>(meaning) && meaning.operation.effect.lends) {
+        const mode = meaning.operation.inputs.at(0);
+        return new Rights(value.node, mode, mode.mutable(), false);
     }
     return new Rights(value.node, ownedPassing, false, false);
 }
@@ -63,7 +87,8 @@ export function writable(context: Context, rows: TypedRows, left: TypedExpressio
             if (access.writable) return true;
             const parameter = rows.locals.isParameter(place.local);
             const code = parameter || access.content.read() ? issueACCESS01 : issueLOCAL02;
-            reports.report(Finding.plain(code, site, syntax.span(access.site)));
+            const advice = !parameter && access.content.read() ? fixedBorrow : null;
+            reports.report(Finding.hinted(code, site, syntax.span(access.site), advice));
             return false;
         }
     }
@@ -74,6 +99,6 @@ export function writable(context: Context, rows: TypedRows, left: TypedExpressio
         return false;
     }
     const related = is<Projection | Element>(place) ? syntax.span(access.site) : null;
-    reports.report(Finding.plain(issueFIELD06, site, related));
+    reports.report(Finding.hinted(issueFIELD06, site, related, mayLend(place) && access.writable ? calledPlace : null));
     return false;
 }

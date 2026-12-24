@@ -18,7 +18,8 @@ const diagnostic = () => Charge.diagnostic(issueSYN03, declaration);
 
 function admission(bytes: number): Problems {
     const problems = new Problems();
-    assert.equal(problems.admitModules(limitsOf({ modules: 1, bytes }), 1), true);
+    problems.begin(limitsOf({ modules: 1, bytes }));
+    assert.equal(problems.admitModules(1), true);
     return problems;
 }
 

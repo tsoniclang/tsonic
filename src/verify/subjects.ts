@@ -28,9 +28,10 @@ export class FieldSubject implements ImplicitlyCopyable {
     readonly position: uint32;
     readonly type: TypeId;
     readonly duty: Duty;
-    readonly origin: Origin;
+    // Null for a field of a record.
+    readonly origin: Origin | null;
 
-    constructor(object: Id<Subject>, position: uint32, type: TypeId, duty: Duty, origin: Origin) {
+    constructor(object: Id<Subject>, position: uint32, type: TypeId, duty: Duty, origin: Origin | null) {
         this.object = object;
         this.position = position;
         this.type = type;

@@ -56,7 +56,7 @@ export function clear(account: Account): void {
 
 ```errors
 account.balance = 0;
-^ FIELD06 The field does not allow this write.
+^ FIELD06 The field cannot be changed here. The variable needs let, or the input mut<T>, and nothing on the way may be read-only.
 ```
 
 ## Changing
@@ -102,7 +102,7 @@ export function example(): void {
 
 ```errors
 deposit(account, 50);
-        ^ ACCESS01 This operation needs a writable location.
+        ^ ACCESS01 This operation changes its value. The variable needs let, or the input mut<T>, and nothing on the way may be read-only.
 ```
 
 `mut` works on any place that holds a value: a local variable, a field, or an element of a fixed array. The type can be a plain number.
@@ -163,7 +163,7 @@ export function example(): void {
 
 ```errors
 close(account);
-      ^ BODY04 expected ImplicitlyCopyable found Nominal This use requires an implicit copy that the value does not support.
+      ^ BODY04 expected ImplicitlyCopyable found Account This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away. A return does not do that by itself either.
 ```
 
 A value that has just been made has no name to give up, so it needs no `move`: `close(new Account(100))`.
@@ -210,6 +210,37 @@ return account.balance;
        ^ LOCAL01 This binding may be uninitialized or already consumed.
 ```
 
+## Giving a result back
+
+A `return` needs a value of its own, as an `owned<T>` parameter does. A local variable is given back with `move`.
+
+```ts fails BODY04
+export function evens(limit: int32): int32[] {
+    let list: int32[] = [];
+    for (let i = 0; i < limit; i += 2) list.add(i);
+    return list;
+}
+```
+
+```errors
+return list;
+       ^ BODY04 expected ImplicitlyCopyable found int32[] This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away. A return does not do that by itself either.
+```
+
+```ts run example() = 3
+function evens(limit: int32): int32[] {
+    let list: int32[] = [];
+    for (let i = 0; i < limit; i += 2) list.add(i);
+    return move(list);
+}
+
+export function example(): uint32 { return evens(5).count; }
+```
+
+There is no exception for `return`. Wherever a variable loses its value, `move` stands there. The code behind it can still run: a `finally` block runs after the `return`, and it finds the variable empty.
+
+Only a whole variable or a part that [can be moved](partial.md) can be given back in this way. A method cannot move a field out of an object that it only reads. It [lends the place](places.md) with `borrow<T>`, or makes a new value.
+
 ## One change at a time
 
 While a function has `mut` access to a place, nothing else can use that place. Two fields of the same object are different places, so this is allowed.
@@ -254,8 +285,41 @@ export function example(): void {
 
 ```errors
 both(pair, pair.a);
-           ^ ACCESS03 Overlapping accesses require incompatible permissions.
+           ^ ACCESS03 Two parts of this statement use the same value, and one of them changes it or takes it away.
 ```
+
+### Inside one statement
+
+A call takes its access before it works out the inputs. A method that changes its object has the object from the beginning, so an input cannot read it.
+
+```ts fails ACCESS03
+export function example(words: mut<Map<string, int32>>, word: string): void {
+    words.set(word, (words.get(word) ?? 0) + 1);
+}
+```
+
+```errors
+words.set(word, (words.get(word) ?? 0) + 1);
+                 ^ ACCESS03 Two parts of this statement use the same value, and one of them changes it or takes it away. Get this value in a statement before, and put it into a const.
+```
+
+Work out the value in a statement before.
+
+```ts run example() = 2
+function count(words: mut<Map<string, int32>>, word: string): void {
+    const before = words.get(word) ?? 0;
+    words.set(word, before + 1);
+}
+
+export function example(): int32 {
+    let words = new Map<string, int32>();
+    count(words, "one");
+    count(words, "one");
+    return words["one"];
+}
+```
+
+The same goes for `list.remove(list.count - 1)`, `list.add(list[0])` and `total += total`.
 
 ## Methods
 

@@ -1,24 +1,30 @@
 import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
 import { ArrayBuild, ArrayFill } from "../core/build.js";
-import { Bound, Compare, Convert } from "../core/compute.js";
+import { BuiltInTarget, Call } from "../core/call.js";
+import { builtCount, builtUnits } from "../types/operations.js";
+import { Bound, Compare, Convert, Find } from "../core/compute.js";
 import { StaticConstant } from "../core/constant.js";
 import { Choose } from "../core/control.js";
 import { Origin, roleCondition, roleResult, roleWritten } from "../core/origin.js";
-import { ElementStep, type Taken } from "../core/place.js";
+import { ElementStep, type PlaceId, type Taken, EntryStep } from "../core/place.js";
 import { Slot, type SlotId } from "../core/slot.js";
 import { domainUInt32 } from "../names/standard.js";
 import { NumericBits } from "../platform/bits.js";
+import type { NodeId } from "../syntax/node.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { List } from "../platform/list.js";
-import { kindAbsence, kindBoolean, kindUInt32 } from "../types/domains.js";
+import { kindAbsence, kindBoolean, kindString, kindUInt32, lengthVaries, kindEntry, hasEntries } from "../types/domains.js";
 import { relationLess } from "../types/operators.js";
-import type { TypeId } from "../types/type-rows.js";
+import { readPassing, type TypeId } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
 import type { TypedRows } from "../typing/body.js";
-import type { ArrayValue, Element, ExpressionId, FinFrom, TypedExpression } from "../typing/expressions.js";
+import type { ArrayValue, Element, ExpressionId, IndexFrom, TypedExpression } from "../typing/expressions.js";
 import { argumentsOf } from "./calls.js";
 import type { Frame } from "./frame.js";
 import { unpin } from "./pins.js";
+import { through } from "./places.js";
+import { read } from "./transfers.js";
 import { widen } from "./unions.js";
 import { constant, install, operand } from "./values.js";
 
@@ -27,13 +33,45 @@ export function unsigned(frame: mut<Frame>, n: uint32): Taken {
     return constant(frame, type, Scalar.number(domainUInt32, new NumericBits(0, n)));
 }
 
-function lengthOf(frame: mut<Frame>, term: TypeId): Taken {
+export function extentOf(frame: mut<Frame>, term: TypeId): Taken {
     if (frame.targets.open(term)) {
         const domain = frame.targets.primitive(kindUInt32);
         return frame.constants.add(new StaticConstant(domain, term));
     }
     const size = frame.targets.size(term);
     return unsigned(frame, size);
+}
+
+// The number of elements that a list has now, or of units that a text has.
+function countOf(frame: mut<Frame>, node: NodeId, list: PlaceId, type: TypeId): SlotId {
+    const held = read(frame, node, list, readPassing);
+    let inputs = new IdList<Taken>();
+    const receiver = frame.builder.rows.taken.add(held);
+    inputs.append(receiver);
+    const domain = frame.targets.primitive(kindUInt32);
+    const count = frame.temporary(domain);
+    const operation = frame.targets.kind(type).same(kindString) ? builtUnits : builtCount;
+    const taken = frame.builder.rows.pool.run(inputs);
+    frame.emit(new Origin(node, roleWritten), new Call(count, new BuiltInTarget(operation, type), taken));
+    return count;
+}
+
+// How many elements the array or the list has. `bound` is the extent of an array, or the type of a list or a text.
+export function lengthOf(frame: mut<Frame>, node: NodeId, place: PlaceId, bound: TypeId): Taken {
+    const kind = frame.targets.kind(bound);
+    return lengthVaries(kind) || kind.same(kindString) ? countOf(frame, node, place, bound) : extentOf(frame, bound);
+}
+
+// Searches the entry of a key. The key is a loan or a value of its own.
+export function found(frame: mut<Frame>, node: NodeId, map: PlaceId, key: Taken, fails: boolean): SlotId {
+    const type = frame.targets.primitive(kindEntry);
+    const entry = frame.temporary(type);
+    const site = new Origin(node, roleWritten);
+    if (is<Id<Slot>>(key)) {
+        const wanted = through(frame, key);
+        frame.emit(site, new Find(entry, map, wanted, fails));
+    } else frame.emit(site, new Find(entry, map, key, fails));
+    return entry;
 }
 
 export function buildArray(frame: mut<Frame>, row: TypedExpression, array: ArrayValue,
@@ -53,9 +91,12 @@ export class Snapshot implements ImplicitlyCopyable {
     readonly element: Element;
 
     private readonly hold: SlotId | null;
+    // The place of the array, if it was needed.
+    private readonly place: PlaceId | null;
 
-    constructor(id: ExpressionId, element: Element, hold: SlotId | null) {
+    constructor(id: ExpressionId, element: Element, hold: SlotId | null, place: PlaceId | null) {
         this.hold = hold;
+        this.place = place;
         this.id = id;
         this.element = element;
     }
@@ -66,21 +107,32 @@ export class Snapshot implements ImplicitlyCopyable {
         unpin(frame, row.node, this.hold);
         const index = part.known === null || !is<Id<Slot>>(value) ? value : unsigned(frame, part.known);
         const bound = part.bound;
+        const list = this.place;
+        if (bound !== null && hasEntries(frame.targets.kind(bound))) {
+            if (list === null) return;
+            const entry = found(frame, row.node, list, index, true);
+            const inside = frame.builder.rows.steps.add(new EntryStep(entry, false, row.type));
+            frame.remember(this.id, inside);
+            return;
+        }
         if (bound !== null) {
-            const length = lengthOf(frame, bound);
+            const growing = lengthVaries(frame.targets.kind(bound));
+            if (growing && list === null) return;
+            const length = list === null ? extentOf(frame, bound) : lengthOf(frame, row.node, list, bound);
             const left = operand(frame, index);
             const right = operand(frame, length);
-            frame.emit(new Origin(row.node, roleWritten), new Bound(left, right, true));
+            const source = rows.expressions.at(part.base).node;
+            frame.emit(new Origin(row.node, roleWritten), new Bound(left, right, source, true));
         }
         const step = frame.builder.rows.steps.add(new ElementStep(index, row.type));
         frame.remember(this.id, step);
     }
 }
 
-// The success edge proves the number is a Fin. On failure the factory returns absence.
-export function finite(frame: mut<Frame>, row: TypedExpression, from: FinFrom, value: Taken | null): Taken | null {
+// The success edge proves that the number is an index. On failure the factory returns absence.
+export function finite(frame: mut<Frame>, row: TypedExpression, from: IndexFrom, value: Taken | null): Taken | null {
     if (value === null) return null;
-    const length = lengthOf(frame, from.extent);
+    const length = extentOf(frame, from.extent);
     const index = operand(frame, value);
     const limit = operand(frame, length);
     const logical = frame.targets.primitive(kindBoolean);

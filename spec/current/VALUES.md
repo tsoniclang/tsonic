@@ -13,9 +13,12 @@ Ordinary integers, floating values, booleans and immutable strings can be
 copied implicitly. A string is an immutable sequence of Unicode scalar
 values. Reject isolated surrogates in literals or imported text, compare
 exact sequences without normalization, and do not assume a code-unit width.
-The base language supports equality, not arithmetic, implicit conversion,
-ordering, indexing or interpolation of strings. A library selects any
-encoding or indexing convention explicitly.
+`+` joins two strings and a template joins strings, booleans and numbers.
+No other value becomes a string by itself, and a string never becomes
+another value by itself. There is no order by `<`, no length and no
+index: `compare` orders by characters, and a `Position` is a place in
+one text. [Text](lld/18-text-and-maps.md) has the operations and their
+exact results.
 
 ## From token to number
 
@@ -171,7 +174,9 @@ function count(value: uint32 | null): uint32 {
   exclusive payload grant depends on the protected case, not on reusing
   a stale read fact; see [Ownership](OWNERSHIP.md).
 - A singleton subset supports its exact operations. For several matching
-  arms do not invent a common field or implicit dynamic dispatch. Require
+  arms a public field that all of them have with the same type can be read,
+  copied and lent for reading, and a function in it can be called. It cannot
+  be changed or moved. No method is called through several arms: require
   further narrowing or a declared operation accepting that subset. A branch
   moving an active payload consumes the union, not a copy of the arm.
 - `x ?? fallback` evaluates the fallback only for absence; false, ±0 and empty

@@ -6,10 +6,11 @@ import { typeParameterCount } from "../names/inputs.js";
 import { type TypeId, type TypeList } from "../types/type-rows.js";
 import { is, Error, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { type TypeBinding, type TypeBinder, type DeclaredType, typeSource } from "../names/symbol.js";
-import { Kind, libraryKind, scalarDomain, atomicDomain, kindVoid, kindWildcard } from "../types/domains.js";
+import { Kind, libraryKind, scalarDomain, atomicDomain, kindVoid, kindWildcard, hasEntries } from "../types/domains.js";
 import { libraryAtomic, libraryTask } from "../names/standard.js";
 import { chargeSubstitution } from "../diagnostics/dimensions.js";
-import { issueCAP01, issueKIND02, issueKIND03, issueRESOURCE01, issueSIG03, issueSIG04, issueSIG08 } from "../diagnostics/codes.js";
+import { issueCAP01, issueKIND02, issueKIND03, issueRESOURCE01, issueSIG03, issueSIG04, issueSIG08,
+    issueMAP01 } from "../diagnostics/codes.js";
 import type { CoreDeclaration } from "../names/core.js";
 import type { Bindings } from "../names/scopes.js";
 import { type NodeId } from "../syntax/node.js";
@@ -17,7 +18,8 @@ import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Types } from "../types/formation.js";
 import { Kinds } from "./kinds.js";
-import { inputPosition } from "../types/requirements.js";
+import { isKey } from "../types/keys.js";
+import { inputPosition, lentPosition, sized } from "../types/requirements.js";
 import { Substitutions } from "../types/substitution.js";
 import { Annotations } from "./type-syntax.js";
 
@@ -78,7 +80,7 @@ export class NamedTypes {
         if (application && this.annotations.loans.permits(syntax, node)) {
             const referent = syntax.child(node, 1);
             const type = this.annotations.get(referent);
-            if (type === null || !this.substitutions.requirements().value(types, type, inputPosition, reports, syntax.span(referent))) return null;
+            if (type === null || !this.substitutions.requirements().value(types, type, lentPosition, reports, syntax.span(referent))) return null;
             return type;
         }
         if (target.isOriginContract() || target.isBorrowAccess() || target.isMutableAccess() || target.isOwnedAccess()) {
@@ -93,7 +95,7 @@ export class NamedTypes {
             reports.report(Finding.difference(issueSIG04, syntax.span(head), null, "TypeConstructor", "Type"));
             return null;
         }
-        if (target.isCollection() || target.isResource()) {
+        if (target.isLibrary()) {
             const count: uint32 = application ? syntax.childCount(node) - 1 : 0;
             if (count !== target.arity()) {
                 reports.report(Finding.difference(issueSIG03, syntax.span(node), null, target.arity(), count));
@@ -108,7 +110,12 @@ export class NamedTypes {
                     reports.report(Finding.plain(issueRESOURCE01, syntax.span(argument), syntax.span(head)));
                     return null;
                 }
-                if ((target.isCollection() ? index !== count : !target.denotes(libraryTask)) && !this.substitutions.requirements().value(types, actual, inputPosition, reports, syntax.span(argument))) return null;
+                if (index === 1 && hasEntries(libraryKind(target)) && !isKey(types.kind(actual))) {
+                    reports.report(Finding.plain(issueMAP01, syntax.span(argument), syntax.span(head)));
+                    return null;
+                }
+                if (target.denotes(libraryTask) && !sized(types, actual, reports, syntax.span(argument))) return null;
+                if (!target.isIndex() && !target.denotes(libraryTask) && !this.substitutions.requirements().value(types, actual, inputPosition, reports, syntax.span(argument))) return null;
                 this.items.append(actual);
             }
             return types.library(libraryKind(target), this.items);

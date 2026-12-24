@@ -7,11 +7,11 @@ import type { NodeId } from "../syntax/node.js";
 import { conversionRule, convertIntegerModulo, convertPreserve, floating, Kind, numeric } from "../types/domains.js";
 import { conversionFails } from "../types/faults.js";
 import { modeChecked, modeExact, modeIEEE, modeWrapping, NumericConversion } from "../types/operators.js";
-import { typeName } from "../types/type-names.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
 import { Conversion, type ExpressionId } from "./expressions.js";
+import { term } from "./findings.js";
 import { writtenNumber } from "./literals.js";
 
 export function conversion(rows: TypedRows, operation: NumericConversion, operand: ExpressionId): Conversion {
@@ -48,7 +48,7 @@ export class ScalarCall implements ImplicitlyCopyable {
         if (from === null) {
             const syntax = context.bindings.syntax();
             reports.report(Finding.difference(issueCALL03, syntax.span(value.node), syntax.span(this.callee),
-                "Numeric", typeName(kind)));
+                "Numeric", term(context, value.type)));
             return null;
         }
         const rule = conversionRule(from, this.target);

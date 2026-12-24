@@ -4,19 +4,24 @@ import { arrowParameterRole } from "./declaration-roles.js";
 import { UnaryOperator, unaryGroupedExpression, BinaryOperator } from "./operation-roles.js";
 import { parameter } from "./declaration-data.js";
 import { expression, member } from "./expression-data.js";
-import { arrowBeforeAlternative, beginsArrow } from "./arrow-lookahead.js";
+import { arrowBeforeAlternative, beginsArrow, beginsAsync } from "./lookahead.js";
 import { chargeExpression, chargeParameter } from "../diagnostics/dimensions.js";
 import { type Terminal, tokenArrow, tokenColon, tokenComma, tokenDot, tokenLBrace, tokenLBracket, tokenLParen,
-    tokenLess, tokenQuestion, tokenRBracket, tokenRParen, tokenName } from "./terminals.js";
+    tokenLess, tokenQuestion, tokenRBrace, tokenRBracket, tokenRParen, tokenName, tokenSlash, tokenSlashAssign, tokenTemplate } from "./terminals.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
-import { appendRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
+import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { Children, Spelling, type Completion, type Completions } from "./events.js";
-import { failure, unsupported, keyword, memberName } from "./grammar.js";
-import type { Scanner } from "./scan.js";
-import { type Operation, matches, ArrowHead, CallHead, openConditional, openConstruct, openIndex, allowsArrow,
-    binary, mixedCoalescing, prefix, priority } from "./precedence.js";
-import { arrowInputs, callAngles, construction, operand } from "./operands.js";
+import { failure, unsupported, keyword, memberName, reserved } from "./grammar.js";
+import { FunctionModifier } from "./modifier.js";
+import { TextLiteral } from "./production.js";
+import { patternLiteral } from "./pattern.js";
+import type { Scanner, TemplatePiece } from "./scan.js";
+import { type Operation, matches, ArrowHead, CallHead, openArray, openConditional, openConstruct, openField, openIndex,
+    openRecord, openTemplate, allowsArrow, binary, mixedCoalescing, prefix, priority } from "./precedence.js";
+import { arrowInputs, callAngles, construction, InputsAt, operand } from "./operands.js";
+import { fieldName } from "./records.js";
+import type { ReadExpression } from "./destructuring.js";
 
 class Operator implements ImplicitlyCopyable {
     readonly form: Operation;
@@ -43,15 +48,28 @@ class Question implements ImplicitlyCopyable {
     }
 }
 
-export type Pending = Operator | Question;
+type Pending = Operator | Question;
+
+// What an expression waits for, while the block of an arrow inside of it is read.
+export class Frames {
+    readonly outer: uint32;
+    rows: List<Pending>;
+
+    constructor(outer: uint32) {
+        this.outer = outer;
+        this.rows = createList<Pending>();
+    }
+}
 
 function bindingName(event: Completion): boolean {
     const data = event.data;
     return is<Spelling>(data) && data.role.same(bindingNameRole);
 }
 
-function call(form: Operation): boolean {
-    return is<CallHead>(form) || matches(form, openConstruct);
+// What ends a list of expressions, or null if this is no list.
+function listEnd(form: Operation): Terminal | null {
+    if (matches(form, openArray)) return tokenRBracket;
+    return is<CallHead>(form) || matches(form, openConstruct) ? tokenRParen : null;
 }
 
 function reduces(top: Operation, infix: BinaryOperator | null, token: Terminal): boolean {
@@ -63,39 +81,36 @@ function reduces(top: Operation, infix: BinaryOperator | null, token: Terminal):
 class ExpressionParser {
     private scanner: mut<Scanner, scanner>;
     private events: mut<Completions, events>;
-    private readonly outer: uint32;
-    private pending: mut<List<Pending>, pending>;
+    private frames: mut<Frames, frames>;
     private reports: mut<Reports, reports>;
     private needOperand: boolean;
 
-    constructor(scanner: mut<Scanner>, events: mut<Completions>, outer: uint32,
-        pending: mut<List<Pending>>, reports: mut<Reports>) {
+    constructor(scanner: mut<Scanner>, events: mut<Completions>, frames: mut<Frames>, reports: mut<Reports>) {
         this.scanner = scanner;
         this.events = events;
-        this.outer = outer;
-        this.needOperand = rowCount(pending) === 0;
-        this.pending = pending;
+        this.needOperand = rowCount(frames.rows) === 0;
+        this.frames = frames;
         this.reports = reports;
     }
 
-    private depth(): uint32 { return this.outer + rowCount(this.pending); }
+    private depth(): uint32 { return this.frames.outer + rowCount(this.frames.rows); }
 
     private next(this: mut<ExpressionParser>): boolean { return this.scanner.scan(this.reports); }
 
     private open(): Operator | null {
-        if (rowCount(this.pending) === 0) return null;
-        const top = rowAt(this.pending, rowCount(this.pending) - 1);
+        if (rowCount(this.frames.rows) === 0) return null;
+        const top = rowAt(this.frames.rows, rowCount(this.frames.rows) - 1);
         return is<Operator>(top) ? top : null;
     }
 
     private underQuestion(): boolean {
-        if (rowCount(this.pending) === 0) return false;
-        const top = rowAt(this.pending, rowCount(this.pending) - 1);
+        if (rowCount(this.frames.rows) === 0) return false;
+        const top = rowAt(this.frames.rows, rowCount(this.frames.rows) - 1);
         if (is<Question>(top)) return true;
         return top.underQuestion;
     }
 
-    private head(this: mut<ExpressionParser>, form: UnaryOperator, open: Operation | null): boolean {
+    private head(this: mut<ExpressionParser>, form: UnaryOperator, open: Operation | null, read: ReadExpression): boolean {
         const depth = this.depth();
         if (!this.reports.enter(chargeExpression, depth, this.scanner.span())) return false;
         const first = this.events.count();
@@ -103,51 +118,153 @@ class ExpressionParser {
         if (form.same(unaryGroupedExpression) && allowsArrow(open)) {
             const nested = this.underQuestion();
             if (nested ? arrowBeforeAlternative(this.scanner) : beginsArrow(this.scanner)) {
-                const arrow = arrowInputs(this.scanner, this.events, depth + 1, this.reports);
-                if (arrow === null) return false;
-                appendRow<Pending>(this.pending, new Operator(arrow, first, start, nested));
-                return true;
+                return this.arrow(start, null, nested, read);
             }
         }
-        appendRow<Pending>(this.pending, new Operator(form, first, start, false));
+        appendRow<Pending>(this.frames.rows, new Operator(form, first, start, false));
         return this.next();
     }
 
-    private primary(this: mut<ExpressionParser>): boolean {
+    // The scanner stands at the parenthesis before the parameters.
+    private arrow(this: mut<ExpressionParser>, start: uint32, suspension: FunctionModifier | null, nested: boolean,
+        read: ReadExpression): boolean {
+        const depth = this.depth();
+        const first = this.events.count();
+        const head = arrowInputs(this.scanner, this.events, this.reports, new InputsAt(depth + 1, suspension), read);
+        if (head === null) return false;
+        appendRow<Pending>(this.frames.rows, new Operator(head, first, start, nested));
+        return true;
+    }
+
+    // The scanner stands behind the only parameter.
+    private single(this: mut<ExpressionParser>, start: uint32, suspension: FunctionModifier | null): boolean {
+        const first = this.events.count() - 1;
+        const name = this.events.at(first).span;
+        const depth = this.depth();
+        if (!this.reports.enter(chargeExpression, depth, name)
+            || !this.reports.admitNodes(chargeParameter, 1, name)) return false;
+        const nested = this.underQuestion();
+        const head = new ArrowHead(new Siblings(0, 1), null, suspension);
+        appendRow<Pending>(this.frames.rows, new Operator(head, first, start, nested));
+        const data = parameter(new Children(this.events, first), arrowParameterRole);
+        this.events.close(data, name, first);
+        return this.next();
+    }
+
+    private asynchronous(this: mut<ExpressionParser>, open: Operation | null, read: ReadExpression): boolean {
+        const word = this.scanner.span();
+        const modifier = new FunctionModifier(word, null);
+        if (!this.next()) return false;
+        if (this.scanner.kind().same(tokenLParen)) {
+            const depth = this.depth();
+            if (!this.reports.enter(chargeExpression, depth, word)) return false;
+            const nested = this.underQuestion();
+            return this.arrow(word.start(), modifier, nested, read);
+        }
+        if (reserved(this.scanner)) return unsupported(this.scanner, this.reports, "Expression");
+        return operand(this.scanner, this.events, open, this.reports) && this.single(word.start(), modifier);
+    }
+
+    private primary(this: mut<ExpressionParser>, read: ReadExpression): boolean {
         const depth = this.depth();
         if (keyword(this.scanner, "new")) {
             const first = this.events.count();
             const start = this.scanner.start();
             if (!construction(this.scanner, this.events, depth, this.reports)) return false;
-            appendRow<Pending>(this.pending, new Operator(openConstruct, first, start, false));
+            appendRow<Pending>(this.frames.rows, new Operator(openConstruct, first, start, false));
             return true;
         }
         const frame = this.open();
         const open = frame === null ? null : frame.form;
-        if (this.scanner.kind().same(tokenRParen) && frame !== null && call(frame.form)) {
-            popRow(this.pending);
+        const last = open === null ? null : listEnd(open);
+        if (frame !== null && last !== null && this.scanner.kind().same(last)) {
+            popRow(this.frames.rows);
             const data = expression(frame.form, new Children(this.events, frame.first));
             this.events.close(data, this.scanner.range(frame.start, this.scanner.end()), frame.first);
             this.needOperand = false;
             return this.next();
         }
+        if (this.scanner.kind().same(tokenLBracket)) {
+            if (!this.reports.enter(chargeExpression, depth, this.scanner.span())) return false;
+            const first = this.events.count();
+            const start = this.scanner.start();
+            appendRow<Pending>(this.frames.rows, new Operator(openArray, first, start, false));
+            return this.next();
+        }
+        if (this.scanner.kind().same(tokenLBrace)) return this.record();
+        if (this.scanner.kind().same(tokenTemplate)) return this.template();
+        if (this.scanner.kind().same(tokenSlash) || this.scanner.kind().same(tokenSlashAssign)) return this.pattern();
+        if (keyword(this.scanner, "async") && allowsArrow(open)) {
+            const nested = this.underQuestion();
+            if (beginsAsync(this.scanner, nested)) return this.asynchronous(open, read);
+        }
         const form = prefix(this.scanner);
-        if (form !== null) return this.head(form, open);
+        if (form !== null) return this.head(form, open, read);
         if (!operand(this.scanner, this.events, open, this.reports)) return false;
         const first = this.events.count() - 1;
         if (!this.scanner.kind().same(tokenArrow) || !bindingName(this.events.at(first))) {
             this.needOperand = false;
             return true;
         }
-        const name = this.events.at(first).span;
-        if (!this.reports.enter(chargeExpression, depth, name)
-            || !this.reports.admitNodes(chargeParameter, 1, name)) return false;
-        const nested = this.underQuestion();
-        const arrow = new ArrowHead(new Siblings(0, 1), null);
-        appendRow<Pending>(this.pending, new Operator(arrow, first, name.start(), nested));
-        const data = parameter(new Children(this.events, first), arrowParameterRole);
-        this.events.close(data, name, first);
+        const start = this.events.at(first).span.start();
+        return this.single(start, null);
+    }
+
+    private record(this: mut<ExpressionParser>): boolean {
+        const depth = this.depth();
+        if (!this.reports.enter(chargeExpression, depth, this.scanner.span())) return false;
+        const first = this.events.count();
+        const start = this.scanner.start();
+        appendRow<Pending>(this.frames.rows, new Operator(openRecord, first, start, false));
+        return this.next() && this.field();
+    }
+
+    // The scanner stands at a field.
+    private field(this: mut<ExpressionParser>): boolean {
+        const first = this.events.count();
+        const start = this.scanner.start();
+        const complete = fieldName(this.scanner, this.events, this.reports);
+        if (complete === null) return false;
+        if (!complete) appendRow<Pending>(this.frames.rows, new Operator(openField, first, start, false));
+        this.needOperand = !complete;
+        return true;
+    }
+
+    // The scanner stands at the comma after a field.
+    private following(this: mut<ExpressionParser>): boolean {
+        return this.next() && (this.scanner.kind().same(tokenRBrace) || this.field());
+    }
+
+    private pattern(this: mut<ExpressionParser>): boolean {
+        const pattern = patternLiteral(this.scanner, this.reports);
+        if (pattern === null || !this.reports.admitNodes(chargeExpression, 1, this.scanner.span())) return false;
+        this.events.leaf(pattern, this.scanner.span());
+        this.needOperand = false;
         return this.next();
+    }
+
+    private template(this: mut<ExpressionParser>): boolean {
+        const start = this.scanner.start();
+        const depth = this.depth();
+        if (!this.reports.enter(chargeExpression, depth, this.scanner.span())) return false;
+        const first = this.events.count();
+        const piece = this.scanner.openTemplate(this.reports);
+        if (piece === null) return false;
+        if (!piece.open) {
+            this.events.leaf(new TextLiteral(piece.text), this.scanner.range(start, this.scanner.end()));
+            this.needOperand = false;
+            return this.next();
+        }
+        appendRow<Pending>(this.frames.rows, new Operator(openTemplate, first, start, false));
+        return this.piece(piece) && this.next();
+    }
+
+    // An empty text is no part.
+    private piece(this: mut<ExpressionParser>, piece: TemplatePiece): boolean {
+        if (piece.text === "") return true;
+        if (!this.reports.admitNodes(chargeExpression, 1, piece.span)) return false;
+        this.events.leaf(new TextLiteral(piece.text), piece.span);
+        return true;
     }
 
     private member(this: mut<ExpressionParser>): boolean {
@@ -167,22 +284,33 @@ class ExpressionParser {
         const left = this.events.at(end - 1);
         const first = end - left.width;
         const start = left.span.start();
-        if (form === null) appendRow<Pending>(this.pending, new Question(first, start));
-        else appendRow<Pending>(this.pending, new Operator(form, first, start, false));
+        if (form === null) appendRow<Pending>(this.frames.rows, new Question(first, start));
+        else appendRow<Pending>(this.frames.rows, new Operator(form, first, start, false));
         this.needOperand = true;
         return this.next();
     }
 
     private close(this: mut<ExpressionParser>, token: Terminal): boolean {
-        const operator = popRow(this.pending);
+        const operator = popRow(this.frames.rows);
         if (is<Question>(operator)) {
             if (!token.same(tokenColon)) return failure(this.scanner, this.reports, "Colon", "Expression");
             const nested = this.underQuestion();
-            appendRow<Pending>(this.pending, new Operator(openConditional, operator.first, operator.start, nested));
+            appendRow<Pending>(this.frames.rows, new Operator(openConditional, operator.first, operator.start, nested));
             this.needOperand = true;
         } else {
-            const closer = matches(operator.form, openIndex) ? tokenRBracket : tokenRParen;
+            const template = matches(operator.form, openTemplate);
+            const braces = template || matches(operator.form, openRecord) || matches(operator.form, openField);
+            const closer = braces ? tokenRBrace : matches(operator.form, openIndex) ? tokenRBracket : listEnd(operator.form) ?? tokenRParen;
             if (!token.same(closer)) return failure(this.scanner, this.reports, tokenName(closer), "Expression");
+            if (template) {
+                const piece = this.scanner.continueTemplate(operator.start, this.reports);
+                if (piece === null || !this.piece(piece)) return false;
+                if (piece.open) {
+                    appendRow<Pending>(this.frames.rows, operator);
+                    this.needOperand = true;
+                    return this.next();
+                }
+            }
             const data = expression(operator.form, new Children(this.events, operator.first));
             this.events.close(data, this.scanner.range(operator.start, this.scanner.end()), operator.first);
         }
@@ -190,15 +318,13 @@ class ExpressionParser {
     }
 
     // Operators of equal precedence reduce before the next one. Long left spines stay flat.
-    read(this: mut<ExpressionParser>): boolean {
+    read(this: mut<ExpressionParser>, read: ReadExpression): boolean {
         let blockEnd = !this.needOperand;
         while (true) {
             if (this.needOperand) {
-                if (!this.primary()) return false;
-                if (this.needOperand && this.scanner.kind().same(tokenLBrace)) {
-                    const top = this.open();
-                    if (top !== null && is<ArrowHead>(top.form)) return true;
-                }
+                if (!this.primary(read)) return false;
+                const head = this.needOperand && this.scanner.kind().same(tokenLBrace) ? this.open() : null;
+                if (head !== null && is<ArrowHead>(head.form)) return true;
                 continue;
             }
             const token = this.scanner.infixKind();
@@ -222,14 +348,20 @@ class ExpressionParser {
             if (frame !== null) {
                 const top = frame.form;
                 if (infix !== null && mixedCoalescing(top, infix)) return unsupported(this.scanner, this.reports, "Expression");
-                if (call(top) && token.same(tokenComma)) {
+                if (listEnd(top) !== null && token.same(tokenComma)) {
                     if (!this.next()) return false;
                     blockEnd = false;
                     this.needOperand = true;
                     continue;
                 }
-                if (blockEnd ? priority(top) > 0 : reduces(top, infix, token)) {
-                    popRow(this.pending);
+                if (matches(top, openRecord) && token.same(tokenComma)) {
+                    if (!this.following()) return false;
+                    blockEnd = false;
+                    continue;
+                }
+                const field = matches(top, openField) && (token.same(tokenComma) || token.same(tokenRBrace));
+                if (field || (blockEnd ? priority(top) > 0 : reduces(top, infix, token))) {
+                    popRow(this.frames.rows);
                     const finish = this.events.lastEnd();
                     const data = expression(top, new Children(this.events, frame.first));
                     this.events.close(data, this.scanner.range(frame.start, finish), frame.first);
@@ -240,15 +372,15 @@ class ExpressionParser {
                 if (!this.extend(end, infix)) return false;
                 continue;
             }
-            if (rowCount(this.pending) === 0) return true;
+            if (rowCount(this.frames.rows) === 0) return true;
             blockEnd = false;
             if (!this.close(token)) return false;
         }
     }
 }
 
-export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, outer: uint32,
-    pending: mut<List<Pending>>, reports: mut<Reports>): boolean {
-    let parser = new ExpressionParser(scanner, events, outer, pending, reports);
-    return parser.read();
+export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, frames: mut<Frames>,
+    read: ReadExpression, reports: mut<Reports>): boolean {
+    let parser = new ExpressionParser(scanner, events, frames, reports);
+    return parser.read(read);
 }

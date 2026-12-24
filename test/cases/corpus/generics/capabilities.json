@@ -80,21 +80,9 @@
         {
           "name": "only-actual-type-value-bindings-1",
           "modules": [
-            {
-              "instance": "app",
-              "module": "entry",
-              "logical": "entry.ts",
-              "path": "src/entry.ts",
-              "text": "import {type Duplicate as Can,duplicate as clone} from \"./traits.js\";class Token implements Can{}function take(x:Token):Token{return clone(x);}export function main(): void {}"
-            },
-            {
-              "instance": "app",
-              "module": "traits",
-              "logical": "traits.ts",
-              "text": "export type { Copyable as Duplicate } from \"tsonic/core\";export { copy as duplicate } from \"tsonic/core\";"
-            }
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": "import {type Duplicate as Can,duplicate as clone} from \"./traits.js\";class Token implements Can{}function take(x:Token):Token{return clone(x);}export function main(): void {}" },
+            { "instance": "app", "module": "traits", "logical": "traits.ts", "text": "export type { Copyable as Duplicate };export { copy as duplicate };" }
           ],
-          "prelude": false,
           "accepted": true
         },
         {
@@ -200,8 +188,10 @@
         },
         {
           "name": "opt-canonical-order-independent-never-3",
-          "source": "import type {Copyable as C} from \"tsonic/core\";class First implements Copyable,C{}export function main(): void {}",
-          "refused": [{ "code": "BIND01", "at": "C", "start": 79, "end": 80, "related": [{ "at": "Copyable", "start": 70, "end": 78 }] }]
+          "source": "class First implements Copyable,Copyable{}export function main(): void {}",
+          "refused": [
+            { "code": "BIND01", "at": "Copyable", "start": 32, "end": 40, "related": [{ "at": "Copyable", "start": 23, "end": 31 }] }
+          ]
         },
         {
           "name": "opt-canonical-order-independent-never-4",

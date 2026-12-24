@@ -1,28 +1,32 @@
-import { issueCALL03, issueSIG03 } from "../diagnostics/codes.js";
+import { issueCALL03, issueSHAPE01, issueSHAPE02, issueSIG03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
-import { kindAbsence, kindBoolean, kindNever, kindVoid } from "../types/domains.js";
+import { kindAbsence, kindBoolean, kindNever, kindRecord, kindVoid } from "../types/domains.js";
 import { partition, partitionAbsence } from "../types/patterns.js";
 import type { Partition, TypeId } from "../types/type-rows.js";
 import { resolve } from "./static.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
-import { type ExpressionId, Faulty, Tested } from "./expressions.js";
+import { type ExpressionId, Faulty, Question, Tested } from "./expressions.js";
+import { Asked, shapeTest } from "./shared-fields.js";
 
 export class Pattern implements ImplicitlyCopyable {
     readonly callee: NodeId;
     readonly annotation: NodeId;
     readonly type: TypeId;
+    // Whether it asks for the fields of this record type, and not for the type.
+    readonly shape: boolean;
 
-    constructor(callee: NodeId, annotation: NodeId, type: TypeId) {
+    constructor(callee: NodeId, annotation: NodeId, type: TypeId, shape: boolean) {
+        this.shape = shape;
         this.callee = callee;
         this.annotation = annotation;
         this.type = type;
     }
 
-    static select(context: mut<Context>, callee: NodeId, list: NodeId | null, reports: mut<Reports>): Pattern | null {
+    static select(context: mut<Context>, callee: NodeId, list: NodeId | null, shape: boolean, reports: mut<Reports>): Pattern | null {
         const syntax = context.bindings.syntax();
         const site = syntax.span(callee);
         const count: uint32 = list === null ? 0 : syntax.childCount(list);
@@ -31,15 +35,45 @@ export class Pattern implements ImplicitlyCopyable {
             return null;
         }
         const annotation = syntax.child(list, 0);
+        return Pattern.of(context, callee, annotation, shape, reports);
+    }
+
+    // The pattern that stands in the source as this type.
+    static of(context: mut<Context>, callee: NodeId, annotation: NodeId, shape: boolean, reports: mut<Reports>): Pattern | null {
         if (!resolve(context, annotation, reports)) return null;
         const type = context.headers.typeAt(annotation);
         if (type === null) throw new Error("Missing type of a pattern");
         const pattern = context.bindings.syntax().span(annotation);
         if (!context.headers.requirePattern(type, pattern, reports)) return null;
-        return new Pattern(callee, annotation, type);
+        if (shape && !context.headers.types().kind(type).same(kindRecord)) {
+            reports.report(Finding.plain(issueSHAPE02, pattern, null));
+            return null;
+        }
+        return new Pattern(callee, annotation, type, shape);
     }
 
+    // The test for the fields of a record type.
+    private fields(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, id: ExpressionId, reports: mut<Reports>): ExpressionId | null {
+        const shape = shapeTest(context, rows, id, new Asked(this.annotation, this.type), reports);
+        if (shape === null) return null;
+        const question = new Question(this.type, false, shape.test);
+        const types = context.headers.types();
+        const empty = types.existingPrimitive(kindNever);
+        return rows.expression(node, types.existingPrimitive(kindBoolean), new Tested(id, shape.split, answer(shape.split, empty), question));
+    }
+
+    // The test where an answer that is known is a mistake if it asks for fields. A `switch` has its own rule for this.
     apply(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, id: ExpressionId, reports: mut<Reports>): ExpressionId | null {
+        const test = this.test(context, rows, node, id, reports);
+        if (test === null || !this.shape) return test;
+        const meaning = rows.expressions.at(test).meaning;
+        if (!is<Tested>(meaning) || meaning.known === null) return test;
+        const site = context.bindings.syntax().span(this.annotation);
+        reports.report(Finding.named(issueSHAPE01, site, meaning.known ? "Always" : "Never", null));
+        return null;
+    }
+
+    test(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, id: ExpressionId, reports: mut<Reports>): ExpressionId | null {
         const value = rows.expressions.at(id);
         if (is<Faulty>(value.meaning)) return null;
         const syntax = context.bindings.syntax();
@@ -48,6 +82,7 @@ export class Pattern implements ImplicitlyCopyable {
             return null;
         }
         const site = syntax.span(this.annotation);
+        if (this.shape) return this.fields(context, rows, node, id, reports);
         const split = partition(context.headers.editTypes(), value.type, this.type, reports, site);
         if (split === null) return null;
         const types = context.headers.types();
@@ -56,9 +91,13 @@ export class Pattern implements ImplicitlyCopyable {
     }
 }
 
+// Null if the program has to find out.
+function answer(split: Partition, empty: TypeId): boolean | null {
+    return split.matched.same(empty) ? false : split.remaining.same(empty) ? true : null;
+}
+
 function checked(id: ExpressionId, split: Partition, pattern: TypeId, empty: TypeId): Tested {
-    const known = split.matched.same(empty) ? false : split.remaining.same(empty) ? true : null;
-    return new Tested(id, split, known, false, pattern);
+    return new Tested(id, split, answer(split, empty), new Question(pattern, false, null));
 }
 
 export function absenceTest(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, operand: ExpressionId,

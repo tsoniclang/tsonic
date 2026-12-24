@@ -16,7 +16,7 @@ before(async () => {
 });
 
 function check(files, { application = false, roots = ["entry.ts"], instances = 100, diagnostics = 100, steps = 10000 } = {}) {
-    const project = api.createProject(application, true);
+    const project = api.createProject(application);
     api.limitSource(project, 10, 1000000, 100000, diagnostics);
     api.limitAnalysis(project, 128, 100000000, instances);
     api.limitEvaluation(project, steps, 128, 100000);
@@ -40,6 +40,15 @@ test("an empty application has an exit at the closing brace", () => {
     const program = accepted(application(text));
     assert.equal(api.returnPosition(program), text.indexOf("}"));
     assert.equal(api.instanceCount(program), 1);
+});
+
+test("the signature of main has the declared result, also of an async function", () => {
+    for (const [text, result] of [
+        ["export function main(): void {}", "Void"],
+        ["export async function main(): Task<void> {}", "Task"],
+        ["async function work(): Task<void> {} export function main(): Task<void> { return work(); }", "Task"],
+    ]) assert.equal(api.startResult(accepted(application(text))), result, text);
+    assert.equal(api.startResult(accepted(check({ "entry.ts": "export function run(): void {}" }))), null);
 });
 
 test("application diagnostics identify the entry declaration or the offending part of its signature", () => {

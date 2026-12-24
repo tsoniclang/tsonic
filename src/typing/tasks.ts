@@ -3,11 +3,11 @@ import type { Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import type { Subscript } from "./arrays.js";
 import type { TypedRows } from "./body.js";
-import { Fork } from "./narrowing.js";
+import { type Fork, forked } from "./narrowing.js";
 import { move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
-import type { Binary, Unary } from "../syntax/expression.js";
-import type { CoreDeclaration } from "../names/core.js";
+import type { ArrayLiteral, Binary, RecordLiteral, Unary } from "../syntax/expression.js";
 import type { NodeId } from "../syntax/node.js";
+import type { TypeId } from "../types/type-rows.js";
 import type { Invocation, LiteralInput } from "./calls.js";
 import type { Context, Expectation } from "./context.js";
 import type { ExpressionId } from "./expressions.js";
@@ -49,10 +49,59 @@ export class Joined implements ImplicitlyCopyable {
     }
 }
 
+// The parts of a template.
+export class Weave implements ImplicitlyCopyable {
+    readonly node: NodeId;
+    readonly count: uint32;
+
+    constructor(node: NodeId, count: uint32) {
+        this.node = node;
+        this.count = count;
+    }
+}
+
 export class Alternatives implements ImplicitlyCopyable {
     readonly request: Request;
 
     constructor(request: Request) { this.request = request; }
+}
+
+// An array with its elements in brackets.
+export class Listed implements ImplicitlyCopyable {
+    readonly request: Request;
+    readonly data: ArrayLiteral;
+
+    constructor(request: Request, data: ArrayLiteral) {
+        this.request = request;
+        this.data = data;
+    }
+}
+
+// The first element that is more than a number. Its type is the type of all elements.
+export class FirstElement implements ImplicitlyCopyable {
+    readonly array: Listed;
+    readonly position: uint32;
+
+    constructor(array: Listed, position: uint32) {
+        this.array = array;
+        this.position = position;
+    }
+}
+
+// The elements of an array literal that waits for its place. `last` is the one whose value has just come.
+export class Elements implements ImplicitlyCopyable {
+    readonly request: Request;
+    readonly last: uint32 | null;
+
+    constructor(request: Request, last: uint32 | null) {
+        this.request = request;
+        this.last = last;
+    }
+}
+
+// The end of a call that had to be found. Its array literals are made.
+export class Settle implements ImplicitlyCopyable {
+    constructor() {}
 }
 
 // `callee` is the whole member expression.
@@ -113,7 +162,7 @@ export class Arms {
         this.reached = false;
         this.entered = context.exits.active;
         this.continues = false;
-        this.answers = new Fork(incoming.yes.mark);
+        this.answers = forked(incoming.yes.mark);
         this.incoming = move(incoming);
     }
 
@@ -146,7 +195,7 @@ export class Arms {
 
     finish(this: owned<Arms>, context: mut<Context>, id: ExpressionId, reports: mut<Reports>): void {
         context.exits.active = this.entered && this.continues;
-        const empty = new Fork(0);
+        const empty = forked(0);
         const answers = move(this.answers);
         this.answers = move(empty);
         context.flow.remember(id, move(answers), context.headers.editTypes(), this.site, reports);
@@ -155,14 +204,54 @@ export class Arms {
 
 export class Require implements ImplicitlyCopyable {
     readonly node: NodeId;
-    readonly operation: CoreDeclaration;
     readonly first: uint32;
 
-    constructor(node: NodeId, operation: CoreDeclaration, first: uint32) {
+    constructor(node: NodeId, first: uint32) {
         this.node = node;
-        this.operation = operation;
         this.first = first;
     }
 }
 
-export type Task = Require | Subscript | Then | Otherwise | Method | Through | Request | LiteralInput | SelectField | Prefix | Pair | Joined | Alternatives | Apply;
+// An operand that has its value already.
+export class Ready implements ImplicitlyCopyable {
+    readonly id: ExpressionId;
+
+    constructor(id: ExpressionId) { this.id = id; }
+}
+
+// What stands in brackets after a value.
+export class Selector implements ImplicitlyCopyable {
+    readonly request: Request;
+    readonly index: NodeId;
+
+    constructor(request: Request, index: NodeId) {
+        this.request = request;
+        this.index = index;
+    }
+}
+
+// A record literal: which record it is, or which member of a union.
+export class Contest implements ImplicitlyCopyable {
+    readonly request: Request;
+    readonly data: RecordLiteral;
+
+    constructor(request: Request, data: RecordLiteral) {
+        this.request = request;
+        this.data = data;
+    }
+}
+
+// The values of a record literal. Without a type they say which one it is.
+export class Gathered implements ImplicitlyCopyable {
+    readonly node: NodeId;
+    readonly data: RecordLiteral;
+    readonly record: TypeId | null;
+
+    constructor(node: NodeId, data: RecordLiteral, record: TypeId | null) {
+        this.node = node;
+        this.data = data;
+        this.record = record;
+    }
+}
+
+export type Task = Ready | Contest | Gathered | Selector | FirstElement | Elements | Settle | Require | Subscript | Then | Otherwise | Method | Through | Request | LiteralInput | SelectField | Prefix | Pair | Joined | Weave | Alternatives | Apply;

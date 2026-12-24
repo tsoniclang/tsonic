@@ -11,11 +11,12 @@ import { Error, is, type mut } from "../platform/core.js";
 import type { Fault } from "../types/operators.js";
 import type { Account } from "./account.js";
 import { Breaking, Calling, Departure, Draining, Failing, Hooked, InBody, InChoice, InFinalizer, InHandler, InLoop,
-    InScope, Replacing, Requested, scopeEnd, ScopeEnd, Steps } from "./activity.js";
+    InScope, Installing, Replacing, Requested, scopeEnd, ScopeEnd, Shrinking, Steps } from "./activity.js";
 import { close, resultCell } from "./call.js";
 import { booleanAt } from "./compute.js";
 import { codeOf } from "./frame.js";
 import { give, take } from "./location.js";
+import { shrink } from "./lists.js";
 import type { Machine } from "./machine.js";
 import { Escaped, type Outcome, Produced } from "./outcome.js";
 import type { Source } from "./source.js";
@@ -28,13 +29,13 @@ function run(machine: mut<Machine>, block: Block): void { machine.push(new Steps
 function thrown(machine: mut<Machine>, source: Source, account: mut<Account>, error: ErrorValue): ErrorValue | null {
     if (error.trail !== null) return error;
     if (!account.takeTrail(machine.depth())) return null;
-    return new ErrorValue(error.fault, machine.keepTrail(source));
+    return new ErrorValue(error.fault, error.text, machine.keepTrail(source));
 }
 
 // The operation leaves by its error edge.
 export function fail(machine: mut<Machine>, source: Source, account: mut<Account>, operation: OperationId,
     fault: Fault): void {
-    const error = thrown(machine, source, account, new ErrorValue(fault, null));
+    const error = thrown(machine, source, account, new ErrorValue(fault, fault.text, null));
     if (error === null) return;
     machine.pass(operation, wayFailed);
     machine.departure = new Departure(new Edge(operation, wayFailed), new Failing(error));
@@ -141,9 +142,10 @@ function finalized(machine: mut<Machine>, source: Source, activity: InFinalizer)
 }
 
 function drained(machine: mut<Machine>, source: Source, account: mut<Account>, draining: Draining): void {
-    machine.pop();
     const then = draining.then;
     const error = draining.error;
+    if (is<Shrinking>(then) && shrink(machine, account, then)) return;
+    machine.pop();
     if (is<Departure>(then)) {
         if (error !== null) {
             machine.pass(then.edge.operation, wayReleased);
@@ -152,15 +154,19 @@ function drained(machine: mut<Machine>, source: Source, account: mut<Account>, d
         }
         if (is<ScopeEnd>(then.goal)) machine.advance(source);
         else machine.departure = then;
-    } else if (is<Replacing>(then)) {
-        const code = codeOf(source, machine.frame().code);
-        store(machine, source, account, code, then.write);
+    } else if (is<Replacing | Installing | Shrinking>(then)) {
+        if (is<Replacing>(then)) {
+            const code = codeOf(source, machine.frame().code);
+            store(machine, source, account, code, then.write);
+        }
+        if (is<Installing>(then)) machine.memory.write(then.place.object, then.place.position, then.value);
         if (error === null) {
             machine.advance(source);
             return;
         }
-        machine.pass(then.operation, wayReleased);
-        machine.departure = new Departure(new Edge(then.operation, wayReleased), new Failing(error));
+        const operation = is<Replacing>(then) ? then.operation : is<Installing>(then) ? then.operation : then.operation;
+        machine.pass(operation, wayReleased);
+        machine.departure = new Departure(new Edge(operation, wayReleased), new Failing(error));
     } else if (error !== null) machine.blame(error);
 }
 

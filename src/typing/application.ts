@@ -2,7 +2,7 @@ import { IdList } from "../base/id-list.js";
 import { issueACCESS02, issueNUM03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { hides, installed, misfit } from "./alternatives.js";
 import type { TypedRows } from "./body.js";
 import { Collection } from "./arrays.js";
@@ -10,19 +10,21 @@ import { choose } from "./candidates.js";
 import { emptied, FunctionValue, noteFunction, settled } from "./callables.js";
 import { PartialCall } from "./callee.js";
 import { Solution } from "./solutions.js";
-import { CheckedCall, type DeclaredCall, Invocation, type Selection } from "./calls.js";
+import { CheckedCall, type DeclaredCall, Invocation, OpenCall, type Selection } from "./calls.js";
 import { type Context } from "./context.js";
 import { ScalarCall } from "./conversions.js";
 import { NewError } from "./errors.js";
 import { bound } from "./effects.js";
 import { ExternalUse } from "./externals.js";
 import { Choice, DirectCall, type ExpressionId, Faulty, type TypedExpression, Undecided } from "./expressions.js";
+import { faulty } from "./findings.js";
+import { omitted } from "./omissions.js";
 import { Overloads } from "./overloads.js";
 import { Pattern } from "./patterns.js";
 import { ResourceUse } from "./resources.js";
 import { Explicit, type Grant } from "./transfers.js";
+import { Wrapping } from "./unknowns.js";
 import type { Destination } from "./findings.js";
-import { faulty } from "./operands.js";
 
 // An argument with what the parameter takes.
 class Given implements ImplicitlyCopyable {
@@ -37,6 +39,30 @@ class Given implements ImplicitlyCopyable {
         this.value = value;
         this.grant = grant;
         this.input = input;
+    }
+}
+
+// A call that was found, before its array literals are made.
+export class Solving {
+    readonly apply: Apply;
+    readonly solution: Solution;
+    readonly call: DeclaredCall;
+
+    constructor(apply: Apply, solution: owned<Solution>, call: DeclaredCall) {
+        this.apply = apply;
+        this.solution = move(solution);
+        this.call = call;
+    }
+
+    // Now the arrows get their types, and the call is checked as every other one.
+    finish(context: mut<Context>, rows: mut<TypedRows>, made: IdList<TypedExpression>, reports: mut<Reports>): ExpressionId {
+        let given = this.solution.solve(context, rows, this.call, made, reports);
+        if (given === null) return faulty(context, rows, this.apply.invocation.node);
+        const mark = context.flow.facts.mark();
+        const result = this.apply.direct(context, rows, this.call, given, reports);
+        const call = rows.expressions.at(result).meaning;
+        if (is<DirectCall>(call) && call.target.header.external === null) bound(context, rows, result, mark, reports);
+        return result;
     }
 }
 
@@ -73,6 +99,10 @@ export class Apply implements ImplicitlyCopyable {
             reports.report(Finding.plain(issueNUM03, context.bindings.syntax().span(node), null));
             return faulty(context, rows, node);
         }
+        if (is<Wrapping>(target)) {
+            const result = target.apply(context, rows, node, results.pop(), reports);
+            return result === null ? faulty(context, rows, node) : result;
+        }
         if (is<NewError>(target)) {
             const result = target.apply(context, rows, node, results.pop(), reports);
             return result === null ? faulty(context, rows, node) : result;
@@ -83,36 +113,49 @@ export class Apply implements ImplicitlyCopyable {
             const converted = target.select(context, rows, operand, reports);
             return converted === null ? faulty(context, rows, node) : converted;
         }
-        if (is<ResourceUse>(target)) {
-            const input = this.invocation.count() === 0 ? null : results.pop();
-            const result = target.apply(context, rows, node, input, reports);
-            return result === null ? faulty(context, rows, node) : result;
+        if (is<PartialCall | Overloads>(target)) {
+            // A declared operator. No array literal waits in it.
+            const found = this.solving(context, rows, results, reports);
+            return found === null ? faulty(context, rows, node) : found.finish(context, rows, new IdList<TypedExpression>(), reports);
         }
         let given = new IdList<TypedExpression>();
-        if (is<PartialCall | Overloads>(target)) {
-            let pending = new Solution(this.invocation, target);
-            pending.collect(context, results);
-            const candidate = is<Overloads>(target) ? choose(context, rows, pending, target, reports) : target;
-            if (candidate === null) return faulty(context, rows, node);
-            const resolved = pending.solve(context, rows, candidate, given, reports);
-            if (resolved === null) return faulty(context, rows, node);
-            const mark = context.flow.facts.mark();
-            const result = this.direct(context, rows, resolved, given, reports);
-            const call = rows.expressions.at(result).meaning;
-            if (is<DirectCall>(call) && call.target.header.external === null) bound(context, rows, result, mark, reports);
-            return result;
-        }
         for (let i: uint32 = 0; i < this.invocation.count(); i += 1) given.append(results.pop());
+        if (is<ResourceUse>(target)) {
+            const result = target.apply(context, rows, node, given, reports);
+            return result === null ? faulty(context, rows, node) : result;
+        }
         if (is<Collection>(target)) {
             const result = target.apply(context, rows, node, given, reports);
             return result === null ? faulty(context, rows, node) : result;
         }
+        if (is<OpenCall>(target)) return this.waits(context, rows, target, given, reports);
         if (is<FunctionValue>(target)) return this.value(context, rows, target, given, reports);
         return this.direct(context, rows, target, given, reports);
     }
 
+    // Whether the call has to be found first.
+    open(): boolean { return is<PartialCall | Overloads>(this.target); }
+
+    // Finds the call. Something that the target has left out can rule it out before an overload is chosen. Null after a finding.
+    solving(context: mut<Context>, rows: mut<TypedRows>, results: mut<IdList<TypedExpression>>, reports: mut<Reports>): Solving | null {
+        const target = this.target;
+        if (!is<PartialCall | Overloads>(target)) throw new Error("Expected an open call");
+        let pending = new Solution(this.invocation, target);
+        pending.collect(context, rows, results, reports);
+        if (reports.stopped()) return null;
+        const missing = is<Overloads>(target) ? omitted(context, rows, pending, target.missing, reports) : null;
+        if (missing !== null) {
+            reports.report(move(missing));
+            return null;
+        }
+        if (reports.stopped()) return null;
+        const candidate = is<Overloads>(target) ? choose(context, rows, pending, target, reports) : target;
+        const call = candidate === null ? null : pending.settle(context, rows, candidate, reports);
+        return call === null ? null : new Solving(this, move(pending), call);
+    }
+
     // The last written input comes first in `given`.
-    private direct(context: mut<Context>, rows: mut<TypedRows>, target: DeclaredCall, given: mut<IdList<TypedExpression>>,
+    direct(context: mut<Context>, rows: mut<TypedRows>, target: DeclaredCall, given: mut<IdList<TypedExpression>>,
         reports: mut<Reports>): ExpressionId {
         const invocation = this.invocation;
         const node = invocation.node;
@@ -135,6 +178,21 @@ export class Apply implements ImplicitlyCopyable {
         const selected = rows.call(target.target, target.receiver, inputs);
         const id = rows.expression(node, target.result, selected);
         return noteFunction(context, rows, id);
+    }
+
+    // If the inputs fit, the check ends here until the result of the function is known.
+    private waits(context: mut<Context>, rows: mut<TypedRows>, target: OpenCall, given: mut<IdList<TypedExpression>>,
+        reports: mut<Reports>): ExpressionId {
+        const call = this.invocation.call;
+        let valid = true;
+        for (let i: uint32 = 0; i < this.invocation.count(); i += 1) {
+            const next = new Given(given.pop(), target.grant(context, i), target.input(context, i), true);
+            const id = this.argument(context, rows, next, i, reports);
+            if (id === null) valid = false;
+            if (reports.stopped()) break;
+        }
+        if (valid) context.trials.need(call, target.declaration, reports);
+        return faulty(context, rows, this.invocation.node);
     }
 
     // The callee was evaluated first. A call that changes a capture needs it exclusively.
@@ -173,7 +231,7 @@ export class Apply implements ImplicitlyCopyable {
             given.input.reject(context, row.node, row.type, reports);
             return null;
         }
-        const id = wrong === null ? installed(context, rows, grant.type, place, reports) : place;
+        const id = wrong === null ? installed(context, rows, grant, place, reports) : place;
         const value = rows.expressions.at(id);
         const syntax = context.bindings.syntax();
         const source = this.invocation.argument(syntax, position);
@@ -182,11 +240,11 @@ export class Apply implements ImplicitlyCopyable {
             return null;
         }
         const valid = grant.mode.mutable()
-            ? !is<Faulty>(value.meaning) && given.input.fits(context, source, value.type, reports)
+            ? !is<Faulty>(value.meaning) && given.input.fits(context, rows, source, value, reports)
                 && grant.direct(context, rows, value, source, reports)
-            : grant.accepts(context, rows, value, reports) && given.input.fits(context, source, value.type, reports)
+            : grant.accepts(context, rows, value, reports) && given.input.fits(context, rows, source, value, reports)
                 && settled(context, rows, id, reports);
-        const site = syntax.span(this.invocation.call);
+        const site = context.bindings.syntax().span(this.invocation.call);
         if (grant.mode.mutable()) {
             if (given.exclusive) context.flow.exclusive(rows, id, site, reports);
             else rows.write(id);

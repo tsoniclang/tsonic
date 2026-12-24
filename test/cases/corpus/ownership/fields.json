@@ -66,20 +66,18 @@
         {
           "name": "part-of-payload-cannot-be-1",
           "source": [
-            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
             "class One { n: int32; constructor() { this.n = 1; } }",
             "class Cell { one: One; constructor() { this.one = new One(); } }",
             "function run(x: owned<Cell | null>): void { if (x !== null) { const one = move(x.one); } }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "MOVE01", "at": "x.one", "start": 272, "end": 277, "related": [{ "at": "move", "start": 267, "end": 271 }] }
+            { "code": "MOVE01", "at": "x.one", "start": 198, "end": 203, "related": [{ "at": "move", "start": 193, "end": 197 }] }
           ]
         },
         {
           "name": "part-of-payload-cannot-be-2",
           "source": [
-            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
             "class One { n: int32; constructor() { this.n = 1; } }",
             "class Cell { one: One; constructor() { this.one = new One(); } }",
             "class Box { cell: Cell | null; constructor() { this.cell = new Cell(); } }",
@@ -87,13 +85,12 @@
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "MOVE01", "at": "box.cell.one", "start": 348, "end": 360, "related": [{ "at": "move", "start": 343, "end": 347 }] }
+            { "code": "MOVE01", "at": "box.cell.one", "start": 274, "end": 286, "related": [{ "at": "move", "start": 269, "end": 273 }] }
           ]
         },
         {
           "name": "part-of-payload-cannot-be-3",
           "source": [
-            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
             "class One { n: int32; constructor() { this.n = 1; } }",
             "class Cell { one: One; constructor() { this.one = new One(); } }",
             "class Box { cell: Cell | null; constructor() { this.cell = new Cell(); } }",
@@ -101,13 +98,12 @@
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "MOVE01", "at": "box.cell.one", "start": 373, "end": 385, "related": [{ "at": "move", "start": 368, "end": 372 }] }
+            { "code": "MOVE01", "at": "box.cell.one", "start": 299, "end": 311, "related": [{ "at": "move", "start": 294, "end": 298 }] }
           ]
         },
         {
           "name": "part-of-payload-cannot-be-4",
           "source": [
-            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
             "class Held { n: int32; constructor() { this.n = 1; } @drop end(this: mut<Held>): void { this.n = 0; } }",
             "class Pair { a: Held; b: Held; constructor() { this.a = new Held(); this.b = new Held(); } }",
             "class Plain { n: int32; constructor(n: int32) { this.n = n; } }",
@@ -115,13 +111,12 @@
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "MOVE01", "at": "x.a", "start": 414, "end": 417, "related": [{ "at": "move", "start": 409, "end": 413 }] }
+            { "code": "MOVE01", "at": "x.a", "start": 340, "end": 343, "related": [{ "at": "move", "start": 335, "end": 339 }] }
           ]
         },
         {
           "name": "part-of-payload-cannot-be-5",
           "source": [
-            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
             "class Tag { n: int32; constructor(n: int32) { this.n = n; } }",
             "class Both { a: Tag; b: Tag; constructor(a: int32, b: int32) { this.a = new Tag(a); this.b = new Tag(b); } }",
             "function make(some: boolean): Both | null { return some ? new Both(1, 2) : null; }",
@@ -129,10 +124,7 @@
           ],
           "library": true,
           "accepted": ["f"],
-          "calls": [
-            { "call": "f", "with": [true], "gives": 52 },
-            { "call": "f", "with": [false], "gives": 0 }
-          ]
+          "calls": [{ "call": "f", "with": [true], "gives": 52 }, { "call": "f", "with": [false], "gives": 0 }]
         }
       ]
     }

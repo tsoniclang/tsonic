@@ -1,5 +1,6 @@
 import { IdList } from "../base/id-list.js";
-import { builtError, BuiltInTarget, Call } from "../core/call.js";
+import { BuiltInTarget, Call } from "../core/call.js";
+import { builtError } from "../types/operations.js";
 import { Origin, roleWritten } from "../core/origin.js";
 import type { SlotId } from "../core/slot.js";
 import type { Taken } from "../core/place.js";

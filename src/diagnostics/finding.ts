@@ -1,10 +1,10 @@
 // A finding records one primary span, its detail, and related spans in reporting order.
 import { is, move, Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { rowAt, rowCount, type List } from "../platform/list.js";
-import type { EvaluationFault, Production, TokenKind } from "../platform/vocabulary.js";
+import type { EvaluationFault, Production } from "../platform/vocabulary.js";
 import type { Span } from "../source/span.js";
 import { issueBIND05, issueCONST04, issueSYN06 } from "./codes.js";
-import { Decorator, Difference, Wanted, ExpectedName, FaultReport, Reference, Unsupported, diagnosticCode,
+import { Advice, Decorator, Difference, Wanted, ExpectedName, FaultReport, Missing, Reference, Unavailable, Unsupported, diagnosticCode,
     type Actual, type Code, type Detail, type DiagnosticCode, type Expected } from "./detail.js";
 
 class RelatedTrail {
@@ -40,6 +40,12 @@ export class Finding {
     code(): DiagnosticCode { return diagnosticCode(this.detail); }
     related(): Span | null { return relatedSpan(this.evidence); }
 
+    // Without a related place in the source of the language.
+    shown(this: owned<Finding>): Finding {
+        const place = this.related();
+        return place !== null && place.key().language() ? new Finding(this.span, this.detail, null) : move(this);
+    }
+
     trailCount(): uint32 {
         const evidence: borrow<Related> = this.evidence;
         return is<RelatedTrail>(evidence) ? rowCount(evidence.trail) : 0;
@@ -53,6 +59,10 @@ export class Finding {
 
     static plain(code: DiagnosticCode, span: Span, related: Span | null): Finding {
         return new Finding(span, code, related);
+    }
+
+    static unavailable(code: Code<Unavailable>, span: Span, spelling: string, reason: string | null): Finding {
+        return new Finding(span, new Unavailable(code.diagnostic, spelling, reason), null);
     }
 
     static named(code: Code<Reference>, span: Span, spelling: string, related: Span | null): Finding {
@@ -73,16 +83,34 @@ export class Finding {
         return new Finding(span, new Difference(code.diagnostic, expected, actual), related);
     }
 
+    static advised(advice: Advice, span: Span, related: Span | null): Finding { return new Finding(span, advice, related); }
+
+    // With what to write instead, if that is known.
+    static hinted(code: DiagnosticCode, span: Span, related: Span | null, reason: string | null): Finding {
+        return reason === null ? new Finding(span, code, related) : new Finding(span, new Advice(code, null, null, reason), related);
+    }
+
     static invalidDecorator(span: Span, spelling: string, related: Span | null): Finding {
         return new Finding(span, new Decorator(issueBIND05.diagnostic, spelling), related);
     }
 
-    static unsupported(span: Span, production: Production, actual: TokenKind): Finding {
-        return new Finding(span, new Unsupported(issueSYN06.diagnostic, production, actual), null);
+    static unsupported(span: Span, production: Production, actual: Actual, reason: string | null): Finding {
+        return new Finding(span, new Unsupported(issueSYN06.diagnostic, production, actual, reason), null);
     }
+
+    static missing(member: Missing, span: Span, related: Span | null): Finding { return new Finding(span, member, related); }
 
     static traced(code: DiagnosticCode, span: Span, first: Span, trail: owned<List<Span>>): Finding {
         return new Finding(span, code, new RelatedTrail(first, move(trail)));
+    }
+
+    // A type or a value that does not fit, with the places that it comes from.
+    static compared(detail: Difference | Advice, span: Span, first: Span, trail: owned<List<Span>>): Finding {
+        return new Finding(span, detail, new RelatedTrail(first, move(trail)));
+    }
+
+    static explained(detail: Unavailable, span: Span, first: Span, trail: owned<List<Span>>): Finding {
+        return new Finding(span, detail, new RelatedTrail(first, move(trail)));
     }
 
     static fault(span: Span, first: Span, trail: owned<List<Span>>, fault: EvaluationFault): Finding {

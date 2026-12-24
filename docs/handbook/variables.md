@@ -35,7 +35,7 @@ export function example(): void {
 
 ```errors
 last = null;
-       ^ BODY02 expected Int32 found Absence The return value does not match the declared result.
+       ^ BODY02 expected int32 found null The value does not have the type that this place asks for.
 ```
 
 ```ts run example() = null
@@ -111,7 +111,7 @@ export function example(): void {
 
 ```errors
 point.shift();
-^ ACCESS01 This operation needs a writable location.
+^ ACCESS01 This operation changes its value. The variable needs let, or the input mut<T>, and nothing on the way may be read-only.
 ```
 
 The value of a `const` can still be [moved](ownership.md#taking) to a new owner, because that ends the variable.
@@ -137,9 +137,73 @@ export function example(): int32 {
 
 Here `x` is another name for the field `point.x`, not a copy. See [Owning, reading and changing](ownership.md).
 
+## Several names from one value
+
+A pattern on the left gives names to the parts of a value. Braces take fields of a record or a class by their names. Brackets take elements of an array or a list by their positions.
+
+```ts run example() = 37
+class Size {
+    width: int32;
+    height: int32;
+    label: string | null;
+    constructor(width: int32, height: int32) { this.width = width; this.height = height; this.label = null; }
+}
+
+export function example(): int32 {
+    const { width, height: rows, label = "none" } = new Size(4, 7);
+    const [first, , ...others] = [1, 2, 3, 4];
+    if (label !== "none" || others.count !== 2) return 0;
+    return (first + 2) * 10 + rows;    // 37
+}
+```
+
+- `height: rows` gives the field `height` the name `rows`. A pattern can stand there too: `{ size: { width } }`.
+- `= "none"` is the value if the field is `null`, or if a list has no element at this position. It is evaluated only then. If the part is always there, a default is an error.
+- `...others` is a new list with the remaining elements, or a record with the remaining public fields.
+- `const [n, name] = [1, "one"];` makes no array, so the values can have different types. All of them are evaluated before `n` has its value.
+- An empty position in brackets leaves out one element. An array must have that position. A list that is too short fails as `values[2]` does.
+
+The parts of a place that belongs to something else stay there. Each name gets a copy if the type is copied implicitly, and otherwise a loan for reading. A new value is taken apart, and each name owns its part. To take a variable apart, move it: `const { name } = move(user);`.
+
+```ts fails PATTERN03
+class User {
+    name: string;
+    age: int32;
+    constructor(name: string, age: int32) { this.name = name; this.age = age; }
+}
+
+export function example(user: User): void {
+    const { name, ...others } = user;
+}
+```
+
+```errors
+const { name, ...others } = user;
+              ^ PATTERN03 This value cannot be taken apart, because its parts belong together or to something else.
+```
+
+A union has to be narrowed first, and a class with `@drop`, `@finish` or `@reference` is never taken apart. Its fields can be read by a pattern while it stays in one piece.
+
+### Values for variables that exist
+
+An assignment can have a pattern on the left too. A pattern with braces stands in parentheses, because a statement that begins with `{` is a block.
+
+```ts run example() = 2134
+export function example(): int32 {
+    let a = 1;
+    let b = 2;
+    [a, b] = [b, a];                      // 2 and 1
+    let row: int32[] = [0, 0];
+    ({ x: row[0], y: row[1] } = { x: 3, y: 4 });
+    return a * 1000 + b * 100 + row[0] * 10 + row[1];
+}
+```
+
+All parts are there before the first variable gets one. Then the places on the left are evaluated and written from left to right. A part that is not copied implicitly has to be moved: `[a, b] = [move(b), move(a)]`.
+
 ## Restrictions
 
 - `var` does not exist.
-- One declaration declares one variable, without destructuring.
+- One declaration declares one variable, or the parts of one value.
 - Assignment is a statement. `a = b = 0` and `if (x = next())` are errors.
 - A module has only constants. See [Modules and programs](modules.md).

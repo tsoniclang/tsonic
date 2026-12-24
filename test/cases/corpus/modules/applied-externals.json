@@ -1,0 +1,300 @@
+{
+  "rules": [
+    {
+      "rule": "each application of an external function is checked with its types",
+      "cases": [
+        {
+          "name": "two-applications",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { make } from \"./native.ts\";", "export function run(): boolean { const n = make<int32>(); return n === 1 && make<string>() === \"a\"; }"]},
+            {"instance": "app", "module": "native.ts", "text": "export declare function make<T>(): T;", "named": [{"id": "make", "name": "make", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}]}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "an-inferred-application",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { same } from \"./native.ts\";", "export function run(): int32 { return same(1) + same(same(2)); }"]},
+            {"instance": "app", "module": "native.ts", "text": "export declare function same<T>(x: owned<T>): T;", "named": [{"id": "same", "name": "same", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"keeps": false, "escapes": "result"}]}}]}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "a-program-class",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { same } from \"./native.ts\";", "class Point { x: int32; constructor(x: int32) { this.x = x; } }", "export function run(): int32 { return same(new Point(1)).x; }"]},
+            {"instance": "app", "module": "native.ts", "text": "export declare function same<T>(x: owned<T>): T;", "named": [{"id": "same", "name": "same", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"keeps": false, "escapes": "result"}]}}]}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "a-list",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { take } from \"./native.ts\";", "export function run(): void { take<int32[]>([1, 2]); }"]},
+            {"instance": "app", "module": "native.ts", "text": "export declare function take<T>(x: owned<T>): void;", "named": [{"id": "take", "name": "take", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"keeps": true}]}}]}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "an-unsupported-class",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { make } from \"./native.ts\";", "import { Owner } from \"files\";", "export function run(): void { const o = make<Owner>(); }"]},
+            {"instance": "app", "module": "native.ts", "text": "export declare function make<T>(): T;", "named": [{"id": "make", "name": "make", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Owner", "name": "Owner", "text": "export declare class Owner", "members": [], "facts": {"category": "owner", "contains": [["nothing"]]}}]}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [
+            {"code": "LINK10", "at": "make<Owner>()", "start": 107, "end": 120}
+          ]
+        },
+        {
+          "name": "an-unsupported-class-inside",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { make } from \"./native.ts\";", "import { Owner } from \"files\";", "export function run(): void { const o = make<Owner[]>(); }"]},
+            {"instance": "app", "module": "native.ts", "text": "export declare function make<T>(): T;", "named": [{"id": "make", "name": "make", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Owner", "name": "Owner", "text": "export declare class Owner", "members": [], "facts": {"category": "owner", "contains": [["nothing"]]}}]}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [
+            {"code": "LINK10", "at": "make<Owner[]>()", "start": 107, "end": 122}
+          ]
+        },
+        {
+          "name": "an-unsupported-class-that-the-signature-does-not-show",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { size } from \"./native.ts\";", "import { Owner } from \"files\";", "export function run(): int32 { return size<Owner>(); }"]},
+            {"instance": "app", "module": "native.ts", "text": "export declare function size<T>(): int32;", "named": [{"id": "size", "name": "size", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Owner", "name": "Owner", "text": "export declare class Owner", "members": [], "facts": {"category": "owner", "contains": [["nothing"]]}}]}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [
+            {"code": "LINK10", "at": "size<Owner>()", "start": 105, "end": 118}
+          ]
+        },
+        {
+          "name": "the-other-application-is-fine",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { size } from \"./native.ts\";", "import { Owner } from \"files\";", "export function run(): int32 { return size<int32>() + size<Owner>(); }"]},
+            {"instance": "app", "module": "native.ts", "text": "export declare function size<T>(): int32;", "named": [{"id": "size", "name": "size", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Owner", "name": "Owner", "text": "export declare class Owner", "members": [], "facts": {"category": "owner", "contains": [["nothing"]]}}]}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [
+            {"code": "LINK10", "at": "size<Owner>()", "start": 121, "end": 134}
+          ]
+        },
+        {
+          "name": "a-result-that-never-comes",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { make } from \"./native.ts\";", "export function run(): int32 { make<never>(); }"]},
+            {"instance": "app", "module": "native.ts", "text": "export declare function make<T>(): T;", "named": [{"id": "make", "name": "make", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}]}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "never-although-it-is-stated-to-end",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { make } from \"./native.ts\";", "export function run(): void { make<never>(); }"]},
+            {"instance": "app", "module": "native.ts", "text": "export declare function make<T>(): T;", "named": [{"id": "make", "name": "make", "facts": {"fails": false, "thread": "any", "requires": "nothing", "ends": true, "inputs": []}}]}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [
+            {"code": "LINK10", "at": "make<never>()", "start": 66, "end": 79}
+          ]
+        },
+        {
+          "name": "stated-to-end-and-it-does",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { make } from \"./native.ts\";", "export function run(): int32 { return make<int32>(); }"]},
+            {"instance": "app", "module": "native.ts", "text": "export declare function make<T>(): T;", "named": [{"id": "make", "name": "make", "facts": {"fails": false, "thread": "any", "requires": "nothing", "ends": true, "inputs": []}}]}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "stated-never-to-end-and-it-does-not",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { make } from \"./native.ts\";", "export function run(): int32 { make<never>(); }"]},
+            {"instance": "app", "module": "native.ts", "text": "export declare function make<T>(): T;", "named": [{"id": "make", "name": "make", "facts": {"fails": false, "thread": "any", "requires": "nothing", "ends": false, "inputs": []}}]}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "a-result-although-it-is-stated-never-to-end",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { make } from \"./native.ts\";", "export function run(): int32 { return make<int32>(); }"]},
+            {"instance": "app", "module": "native.ts", "text": "export declare function make<T>(): T;", "named": [{"id": "make", "name": "make", "facts": {"fails": false, "thread": "any", "requires": "nothing", "ends": false, "inputs": []}}]}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [
+            {"code": "LINK10", "at": "make<int32>()", "start": 74, "end": 87}
+          ]
+        },
+        {
+          "name": "a-result-that-can-come",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { make } from \"./native.ts\";", "export function run(): int32 { make<int32>(); }"]},
+            {"instance": "app", "module": "native.ts", "text": "export declare function make<T>(): T;", "named": [{"id": "make", "name": "make", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}]}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [
+            {"code": "BODY01", "at": "}", "start": 82, "end": 83, "related": [{"at": "int32", "start": 59, "end": 64}]}
+          ]
+        },
+        {
+          "name": "no-value-without-type-arguments",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { same } from \"./native.ts\";", "function use(f: (n: int32) => int32): int32 { return f(1); }", "export function run(): int32 { return use(same); }"]},
+            {"instance": "app", "module": "native.ts", "text": "export declare function same<T>(x: owned<T>): T;", "named": [{"id": "same", "name": "same", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"keeps": false, "escapes": "result"}]}}]}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [
+            {"code": "BODY05", "at": "same", "start": 139, "end": 143, "related": [{"module": ["app", "native.ts"], "at": "same", "start": 24, "end": 28}]}
+          ]
+        },
+        {
+          "name": "a-value-through-an-arrow",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { same } from \"./native.ts\";", "function use(f: (n: int32) => int32): int32 { return f(1); }", "export function run(): int32 { return use((n) => same(n)); }"]},
+            {"instance": "app", "module": "native.ts", "text": "export declare function same<T>(x: owned<T>): T;", "named": [{"id": "same", "name": "same", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"keeps": false, "escapes": "result"}]}}]}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "refused-inside-an-arrow",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { make } from \"./native.ts\";", "import { Owner } from \"files\";", "function use(f: () => int32): int32 { return f(); }", "export function run(): int32 { return use(() => { const o = make<Owner>(); return 1; }); }"]},
+            {"instance": "app", "module": "native.ts", "text": "export declare function make<T>(): T;", "named": [{"id": "make", "name": "make", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Owner", "name": "Owner", "text": "export declare class Owner", "members": [], "facts": {"category": "owner", "contains": [["nothing"]]}}]}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [
+            {"code": "LINK10", "at": "make<Owner>()", "start": 179, "end": 192}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a function is given for a type parameter only if the statements allow it",
+      "cases": [
+        {
+          "name": "nothing-about-calls",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { take } from \"./native.ts\";", "export function run(): void { take<() => void>(() => { }); }"]},
+            {"instance": "app", "module": "native.ts", "text": "export declare function take<T>(x: owned<T>): void;", "named": [{"id": "take", "name": "take", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"keeps": true}]}}]}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [
+            {"code": "LINK10", "at": "take<() => void>(() => { })", "start": 66, "end": 93}
+          ]
+        },
+        {
+          "name": "never-called",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { take } from \"./native.ts\";", "export function run(): void { take<() => void>(() => { }); }"]},
+            {"instance": "app", "module": "native.ts", "text": "export declare function take<T>(x: owned<T>): void;", "named": [{"id": "take", "name": "take", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"keeps": true, "calls": []}]}}]}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "called-during-the-call",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { take } from \"./native.ts\";", "export function run(): void { take<() => void>(() => { }); }"]},
+            {"instance": "app", "module": "native.ts", "text": "export declare function take<T>(x: owned<T>): void;", "named": [{"id": "take", "name": "take", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"keeps": true, "calls": ["during"], "accepts": "native"}]}}]}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "called-and-must-not-fail",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { take } from \"./native.ts\";", "export function run(): void { take<() => void>(() => { }); }"]},
+            {"instance": "app", "module": "native.ts", "text": "export declare function take<T>(x: owned<T>): void;", "named": [{"id": "take", "name": "take", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"keeps": true, "calls": ["during"]}]}}]}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [
+            {"code": "LINK10", "at": "take<() => void>(() => { })", "start": 66, "end": 93}
+          ]
+        },
+        {
+          "name": "another-type-needs-no-statement",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { take } from \"./native.ts\";", "export function run(): void { take<int32>(1); }"]},
+            {"instance": "app", "module": "native.ts", "text": "export declare function take<T>(x: owned<T>): void;", "named": [{"id": "take", "name": "take", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"keeps": true}]}}]}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "a-function-or-null",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { take } from \"./native.ts\";", "export function run(): void { take<(() => void) | null>(null); }"]},
+            {"instance": "app", "module": "native.ts", "text": "export declare function take<T>(x: owned<T>): void;", "named": [{"id": "take", "name": "take", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"keeps": true}]}}]}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [
+            {"code": "LINK10", "at": "take<(() => void) | null>(null)", "start": 66, "end": 97}
+          ]
+        },
+        {
+          "name": "later-and-not-kept",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { take } from \"./native.ts\";", "export function run(): void { }"]},
+            {"instance": "app", "module": "native.ts", "text": "export declare function take<T>(x: owned<T>): void;", "named": [{"id": "take", "name": "take", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"keeps": false, "calls": ["later"], "accepts": "native"}]}}]}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [
+            {"code": "EXTERNAL02", "module": ["app", "native.ts"], "at": "x: owned<T>", "start": 32, "end": 43, "related": [{"module": ["app", "native.ts"], "at": "export declare function take<T>(x: owned…", "start": 0, "end": 51}]}
+          ]
+        }
+      ]
+    }
+  ]
+}

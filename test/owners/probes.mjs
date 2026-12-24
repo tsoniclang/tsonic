@@ -8,6 +8,7 @@ import { modules } from "./modules.mjs";
 import { operation, body, symbol } from "./operations.mjs";
 
 const helpers = `
+type ModuleIds = IdList<ModuleKey>;
 type Compare = (first: uint32, second: uint32) => int32;
 
 class Lines implements SourceIndex {
@@ -18,18 +19,20 @@ class Lines implements SourceIndex {
         this.cursor = move(cursor);
     }
     location(span: Span): Location {
-        return new Location(span, this.unit, this.cursor.lineAt(span.start()));
+        return Location.source(span, this.unit, this.cursor.lineAt(span.start()));
     }
 }
 
 class Origin {
     readonly parameter: uint32 | null;
+    readonly inputDepth: uint32 | null;
     readonly shape: OriginExtent;
     readonly access: ResultMode;
     readonly fields: uint32;
     constructor(binding: ResultBinding, index: uint32) {
         const path = binding.at(index);
         this.parameter = path.parameter;
+        this.inputDepth = path.inputDepth;
         this.shape = path.shape;
         this.access = path.access;
         this.fields = path.fieldCount();
@@ -64,7 +67,7 @@ function free(m) {
 
 export async function probes() {
     const methods = [], fields = {};
-    const lines = ['import { is, move, type int32, type uint32, type owned, type mut, type borrow, type origins } from "tsonic/core";'];
+    const lines = ['import { is, move, type int32, type uint32, type float64, type owned, type mut, type borrow, type origins } from "tsonic/core";'];
     lines.push('import { Error, invalidRange } from "@platform/core";',
         'import type { Literal as SyntaxLiteral } from "@syntax/leaves";');
     const values = new Set([
@@ -145,7 +148,7 @@ export async function probes() {
             lines.push(body(m).replace("key, logicalPath, diagnosticPath, text,",
                 "key, new SourcePaths(logicalPath, diagnosticPath), text,"));
         } else if (m.owner === "OriginLayouts" && m.name === "expand") {
-            lines.push(body(m).replace("view.expand(", "expandOrigins(view, "));
+            lines.push(body(m).replace("view.expand(types, root, ", "expandOrigins(types, root, false, "));
         } else if (m.owner === "ResultBinding" && m.name === "at") {
             m.result = "Origin";
             lines.push("export function " + symbol(m) + "(view: ResultBinding, position: uint32): Origin { return new Origin(view, position); }");
@@ -153,7 +156,6 @@ export async function probes() {
             const type = m.owner === "TypeList" ? "IdList<TypeRow>"
                 : m.owner === "TypeId" ? "Id<TypeRow>"
                 : m.owner === "DeclarationId" ? "Id<Declaration>"
-                : m.owner === "ScopeId" ? "Id<Scope>"
                 : m.owner === "ModuleId" ? "Id<ModuleKey>" : "Id<Node>";
             lines.push(body(m).replace("new " + m.owner + "(", "new " + type + "("));
         } else lines.push(body(m));

@@ -2,35 +2,61 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector, zeros } from "../base/uint32-vector.js";
-import type { BodyRows } from "../core/body.js";
+import type { Body, BodyRows } from "../core/body.js";
 import { ClosureBuild } from "../core/build.js";
+import { Call, elementUse } from "../core/call.js";
 import type { ScopeId } from "../core/marks.js";
-import type { OperationId } from "../core/operation.js";
+import type { OperationId, OperationRow } from "../core/operation.js";
 import type { Taken } from "../core/place.js";
 import { Slot, type SlotId } from "../core/slot.js";
-import { type borrow, is, type mut, type uint32 } from "../platform/core.js";
-import type { TypeId } from "../types/type-rows.js";
+import { Write } from "../core/transfer.js";
+import { type borrow, is, move, type mut, type uint32 } from "../platform/core.js";
+import type { TypeId, TypeRow } from "../types/type-rows.js";
 import type { Course } from "./course.js";
+import type { Evidence } from "./evidence.js";
 import { ForkStep, type ListId, type ListRow, type ListStep, OwnerStep } from "./lists.js";
 import type { Records } from "./records.js";
 import type { Suppliers } from "./suppliers.js";
 
-// Whether the release of a value of this type can fail.
+// Whether the release of a value of this type can fail, as far as the course asks.
 function releaseFails(course: Course, type: TypeId): boolean {
     if (course.evidence.unreliable(type)) return true;
     const hooks = course.evidence.hooks(type);
     for (let position: uint32 = 0; position < hooks.count(); position += 1) {
-        if (course.effects.leaks(hooks.at(position))) return true;
+        if (course.leaks(hooks.at(position))) return true;
     }
-    return false;
+    return course.possible && course.evidence.doubtful(type);
 }
 
-// Whether the body has a slot of such a type.
-export function uncertain(course: Course): boolean {
+// The types, each once, of what the body can own.
+export function owning(body: Body): IdList<TypeRow> {
+    let types = new IdList<TypeRow>();
     let seen = new PairIndex();
-    for (let position: uint32 = 0; position < course.body.rows.slots.count(); position += 1) {
-        const type: TypeId = course.body.rows.slots.at(new Id<Slot>(position)).type;
-        if (seen.insert(type.position, 0, 0) === null && releaseFails(course, type)) return true;
+    for (let position: uint32 = 0; position < body.rows.slots.count(); position += 1) {
+        const slot: Slot = body.rows.slots.at(new Id<Slot>(position));
+        if (slot.content.owned() && seen.insert(slot.type.position, 0, 0) === null) types.append(slot.type);
+    }
+    return move(types);
+}
+
+// The types, each once, of what a `Write` replaces and a call removes. It can be behind a loan.
+export function changing(body: Body, evidence: Evidence): IdList<TypeRow> {
+    let types = new IdList<TypeRow>();
+    let seen = new PairIndex();
+    for (let position: uint32 = 0; position < body.rows.operations.count(); position += 1) {
+        const row = body.rows.operations.at(new Id<OperationRow>(position)).operation;
+        const target = is<Call>(row) ? elementUse(row.target) : null;
+        let type: TypeId | null = is<Write>(row) ? body.rows.places.at(row.place).type : null;
+        if (target !== null && target.operation.effect.elements.releases) type = evidence.element(target.type);
+        if (type !== null && seen.insert(type.position, 0, 0) === null) types.append(type);
+    }
+    return move(types);
+}
+
+// Whether the release of one of these types can fail.
+export function uncertain(course: Course, types: IdList<TypeRow>): boolean {
+    for (let position: uint32 = 0; position < types.count(); position += 1) {
+        if (releaseFails(course, types.at(position))) return true;
     }
     return false;
 }
@@ -47,6 +73,8 @@ export class Fallible {
     private lists: Uint32Vector;
     // One more than the scope that is left, or zero for what a write releases, and the operation.
     private places: PairIndex;
+    // For each scope one more than the first operation that was noted for it.
+    private starts: Uint32Vector;
     // Whether a slot of the body has such a release, or leads to a value that has one.
     any: boolean;
 
@@ -55,6 +83,7 @@ export class Fallible {
         this.suppliers = suppliers;
         this.types = new PairIndex();
         this.places = new PairIndex();
+        this.starts = zeros(course.body.rows.scopes.count());
         this.any = false;
         const count = course.body.rows.slots.count();
         this.slots = zeros(count);
@@ -132,7 +161,13 @@ export class Fallible {
 
     note(this: mut<Fallible>, scope: ScopeId | null, operation: OperationId): void {
         this.places.insert(scope === null ? 0 : scope.position + 1, operation.position, 0);
+        if (scope === null) return;
+        const known = this.starts.at(scope.position);
+        if (known === 0 || operation.position + 1 < known) this.starts.replace(scope.position, operation.position + 1);
     }
+
+    // One more than the first operation that was noted for the scope, or zero.
+    first(scope: ScopeId): uint32 { return this.starts.at(scope.position); }
 
     // Whether that was noted.
     at(scope: ScopeId | null, operation: OperationId): boolean {

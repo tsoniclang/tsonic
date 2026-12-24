@@ -6,8 +6,6 @@
         {
           "name": "expand-normalizes-stride-and-direction",
           "source": [
-            "import { Sequence } from \"tsonic/resources\";",
-            "",
             "function stride(step: int32): int32 {",
             "    if (step < 0) return -step;",
             "    if (step === 0) return 1;",

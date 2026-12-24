@@ -2,17 +2,20 @@ import { Arena } from "../base/arena.js";
 import { IdList } from "../base/id-list.js";
 import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import { type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import { shift } from "../syntax/operators.js";
 import type { NodeId } from "../syntax/node.js";
+import type { BuiltIn } from "../types/operations.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
 import { ArrayValue, ArrowValue, Calculation, type CapturedPlace, DirectCall, Element, type ExpressionId, type Meaning, Required,
-    ResourceCall, type ResourceOperation, TypedExpression, ValueCall, View } from "./expressions.js";
+    Joining, type Lesson, type RecordPart, RecordValue, type SharedMember, SharedName, ResourceCall, TypedExpression, ValueCall, View } from "./expressions.js";
 import { Known } from "./known.js";
 import { Locals } from "./locals.js";
 import { Places } from "./paths.js";
-import { type Action, Sequence, Update, type StatementId, TypedStatement } from "./statements.js";
+import { type Action, Combine, Sequence, Store, Update, type StatementId, TypedStatement } from "./statements.js";
+import type { Returned, Way } from "./returned.js";
 import type { Requirement, Selected } from "./targets.js";
 
 export class Boundary implements ImplicitlyCopyable {
@@ -26,6 +29,11 @@ export class Boundary implements ImplicitlyCopyable {
     readonly arrows: uint32;
     readonly captures: uint32;
     readonly requirements: uint32;
+    readonly parts: uint32;
+    readonly members: uint32;
+    readonly lessons: uint32;
+    readonly ways: uint32;
+    readonly positions: uint32;
 
     constructor(rows: TypedRows, inputs: uint32, actions: uint32, captures: uint32) {
         this.locals = rows.locals.count();
@@ -38,13 +46,18 @@ export class Boundary implements ImplicitlyCopyable {
         this.arrows = rowCount(rows.arrows);
         this.captures = captures;
         this.requirements = rowCount(rows.requirements);
+        this.parts = rowCount(rows.parts);
+        this.members = rowCount(rows.members);
+        this.lessons = rowCount(rows.lessons);
+        this.ways = rowCount(rows.ways);
+        this.positions = rows.positions.count();
     }
 }
 
-// Rows of the expressions that a repeated round types again.
-function discard(table: mut<PairIndex>, expressions: uint32): void {
+// Rows of the expressions or statements that a repeated round types again.
+function discard(table: mut<PairIndex>, first: uint32): void {
     let kept = table.count();
-    while (kept !== 0 && table.leftAt(kept - 1) >= expressions) {
+    while (kept !== 0 && table.leftAt(kept - 1) >= first) {
         table.pop();
         kept -= 1;
     }
@@ -58,6 +71,11 @@ export class TypedRows {
     refused: PairIndex;
     // The roots of the expressions that are reached and can fail.
     private failing: PairIndex;
+    // The places whose old value has a release that can fail when the statement writes.
+    private replacing: PairIndex;
+    // The statements that release something of their own that can fail, and those that leave such a thing in their scope.
+    private leaking: PairIndex;
+    private holding: PairIndex;
     // The places that a write, a move or a loan for change names.
     private written: PairIndex;
     // The function expressions whose call changes something that the function captured.
@@ -71,6 +89,18 @@ export class TypedRows {
     statements: Arena<TypedStatement>;
     private arguments: IdList<TypedExpression>;
     private actions: IdList<TypedStatement>;
+    // Of all record literals.
+    parts: List<RecordPart>;
+    // Of all shared fields.
+    members: List<SharedMember>;
+    // Of all tests for a shape.
+    lessons: List<Lesson>;
+    // The `return` statements that are reached, if they say what the result is.
+    ways: List<Way>;
+    // Of all lists that patterns take apart.
+    positions: Uint32Vector;
+    // The `return` statements that do not give the result, although their value is evaluated.
+    private abandoned: PairIndex;
 
     constructor() {
         this.places = new Places();
@@ -79,6 +109,9 @@ export class TypedRows {
         this.installations = new PairIndex();
         this.refused = new PairIndex();
         this.failing = new PairIndex();
+        this.replacing = new PairIndex();
+        this.leaking = new PairIndex();
+        this.holding = new PairIndex();
         this.written = new PairIndex();
         this.changing = new PairIndex();
         this.arrows = createList<TypedBody>();
@@ -90,6 +123,12 @@ export class TypedRows {
         this.statements = new Arena<TypedStatement>();
         this.arguments = new IdList<TypedExpression>();
         this.actions = new IdList<TypedStatement>();
+        this.parts = createList<RecordPart>();
+        this.members = createList<SharedMember>();
+        this.lessons = createList<Lesson>();
+        this.ways = createList<Way>();
+        this.positions = new Uint32Vector(0xffff_ffff);
+        this.abandoned = new PairIndex();
     }
 
     boundary(): Boundary { return new Boundary(this, this.arguments.count(), this.actions.count(), rowCount(this.captures)); }
@@ -98,8 +137,17 @@ export class TypedRows {
         while (this.statements.count() > mark.statements) this.statements.pop();
         this.arguments.truncate(mark.arguments);
         this.actions.truncate(mark.actions);
+        while (rowCount(this.parts) > mark.parts) popRow(this.parts);
+        while (rowCount(this.members) > mark.members) popRow(this.members);
+        while (rowCount(this.lessons) > mark.lessons) popRow(this.lessons);
+        while (rowCount(this.ways) > mark.ways) popRow(this.ways);
+        this.positions.truncate(mark.positions);
+        discard(this.abandoned, mark.statements);
         this.places.discardFrom(mark.expressions);
         discard(this.failing, mark.expressions);
+        discard(this.replacing, mark.expressions);
+        discard(this.leaking, mark.statements);
+        discard(this.holding, mark.statements);
         discard(this.written, mark.expressions);
         discard(this.changing, mark.expressions);
         while (rowCount(this.arrows) > mark.arrows) popRow(this.arrows);
@@ -120,12 +168,56 @@ export class TypedRows {
         return id;
     }
 
+    share(this: mut<TypedRows>, text: string, members: List<SharedMember>): SharedName {
+        const first = rowCount(this.members);
+        const count = rowCount(members);
+        for (let position: uint32 = 0; position < count; position += 1) appendRow(this.members, rowAt(members, position));
+        return new SharedName(text, first, count);
+    }
+
+    // The same name with the rows of another body.
+    adopt(this: mut<TypedRows>, other: TypedRows, shared: SharedName): SharedName {
+        let members = createList<SharedMember>();
+        for (let position: uint32 = 0; position < shared.count; position += 1) {
+            appendRow(members, rowAt(other.members, shared.first + position));
+        }
+        return this.share(shared.text, members);
+    }
+
     // A statement can use the place under the last view.
     fail(this: mut<TypedRows>, id: ExpressionId): void {
         const meaning = this.expressions.at(id).meaning;
         if (is<View>(meaning)) this.failing.insert(meaning.base.position, 0, 0);
         this.failing.insert(id.position, 0, 0);
     }
+
+    replace(this: mut<TypedRows>, id: ExpressionId): void { this.replacing.insert(id.position, 0, 0); }
+    replaces(id: ExpressionId): boolean { return this.replacing.lookup(id.position, 0) !== null; }
+    // Whether the statement ends an old value in this way.
+    renews(id: StatementId): boolean {
+        const action = this.statements.at(id).action;
+        if (is<Store>(action)) return this.replaces(action.target);
+        return is<Combine>(action) && this.replaces(action.target);
+    }
+
+    leak(this: mut<TypedRows>, id: StatementId): void { this.leaking.insert(id.position, 0, 0); }
+    leaks(id: StatementId): boolean { return this.leaking.lookup(id.position, 0) !== null; }
+    hold(this: mut<TypedRows>, id: StatementId): void { this.holding.insert(id.position, 0, 0); }
+    holds(id: StatementId): boolean { return this.holding.lookup(id.position, 0) !== null; }
+
+    // Takes out the ways from `first` to `end`, because a finalizer never lets them through.
+    replaceWays(this: mut<TypedRows>, first: uint32, end: uint32): void {
+        let later = createList<Way>();
+        while (rowCount(this.ways) > end) appendRow(later, popRow(this.ways));
+        while (rowCount(this.ways) > first) {
+            const way = popRow(this.ways);
+            this.abandon(way.statement);
+        }
+        while (rowCount(later) !== 0) appendRow(this.ways, popRow(later));
+    }
+
+    abandon(this: mut<TypedRows>, id: StatementId): void { this.abandoned.insert(id.position, 0, 0); }
+    abandons(id: StatementId): boolean { return this.abandoned.lookup(id.position, 0) !== null; }
 
     write(this: mut<TypedRows>, id: ExpressionId): void { this.written.insert(id.position, 0, 0); }
     writes(id: ExpressionId): boolean { return this.written.lookup(id.position, 0) !== null; }
@@ -172,13 +264,26 @@ export class TypedRows {
         for (let i: uint32 = 0; i < inputs.count(); i += 1) this.arguments.append(inputs.at(i));
     }
 
-    // `input` is the type of the value that is given.
-    resource(this: mut<TypedRows>, operation: ResourceOperation, type: TypeId, receiver: ExpressionId | null,
-        given: ExpressionId | null, input: TypeId | null): ResourceCall {
+    // `given` is the type of the last input, if that is a value that the operation takes.
+    resource(this: mut<TypedRows>, operation: BuiltIn, type: TypeId, inputs: IdList<TypedExpression>,
+        given: TypeId | null): ResourceCall {
         const first = this.arguments.count();
-        if (receiver !== null) this.arguments.append(receiver);
-        if (given !== null) this.arguments.append(given);
-        return new ResourceCall(operation, type, first, this.arguments.count() - first, input);
+        this.append(inputs);
+        return new ResourceCall(operation, type, first, inputs.count(), given);
+    }
+
+    record(this: mut<TypedRows>, given: List<RecordPart>): RecordValue {
+        const first = rowCount(this.parts);
+        for (let position: uint32 = 0; position < rowCount(given); position += 1) appendRow(this.parts, rowAt(given, position));
+        return new RecordValue(first, rowCount(given));
+    }
+
+    part(record: RecordValue, position: uint32): RecordPart { return rowAt(this.parts, record.first + position); }
+
+    joining(this: mut<TypedRows>, parts: IdList<TypedExpression>): Joining {
+        const first = this.arguments.count();
+        this.append(parts);
+        return new Joining(first, parts.count());
     }
 
     array(this: mut<TypedRows>, element: TypeId, inputs: IdList<TypedExpression>, fill: boolean): ArrayValue {
@@ -194,7 +299,13 @@ export class TypedRows {
     sequence(this: mut<TypedRows>, children: IdList<TypedStatement>): Sequence {
         const first = this.actions.count();
         for (let i: uint32 = 0; i < children.count(); i += 1) this.actions.append(children.at(i));
-        return new Sequence(first, children.count());
+        return new Sequence(first, children.count(), false);
+    }
+
+    // The statements of a pattern.
+    pattern(this: mut<TypedRows>, children: IdList<TypedStatement>): Sequence {
+        const group = this.sequence(children);
+        return new Sequence(group.first, group.count, true);
     }
 
     child(sequence: Sequence, position: uint32): StatementId {
@@ -214,19 +325,33 @@ export class BodyResult implements ImplicitlyCopyable {
     }
 }
 
+// How a body ends, and the declaration of a generator.
+export class BodyEnd implements ImplicitlyCopyable {
+    readonly reached: boolean;
+    readonly generator: NodeId | null;
+
+    constructor(reached: boolean, generator: NodeId | null) {
+        this.reached = reached;
+        this.generator = generator;
+    }
+}
+
 export class TypedBody {
     readonly rows: TypedRows;
     readonly root: StatementId;
     readonly result: BodyResult;
+    // How the body gives its type. Null if the source has the result.
+    readonly returned: Returned | null;
     readonly fallsThrough: boolean;
     // The declaration of a generator, whose body waits before its first statement.
     readonly generator: NodeId | null;
 
-    constructor(rows: owned<TypedRows>, root: StatementId, result: BodyResult, fallsThrough: boolean, generator: NodeId | null) {
-        this.generator = generator;
+    constructor(rows: owned<TypedRows>, root: StatementId, result: BodyResult, returned: owned<Returned | null>, end: BodyEnd) {
+        this.returned = move(returned);
+        this.generator = end.generator;
         this.rows = move(rows);
         this.root = root;
         this.result = result;
-        this.fallsThrough = fallsThrough;
+        this.fallsThrough = end.reached;
     }
 }

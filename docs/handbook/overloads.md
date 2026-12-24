@@ -6,7 +6,7 @@ Several functions can have the same name if their parameters differ. Each one ha
 function width(text: string): int32 { return 1; }
 function width(n: int32): int32 { return 2; }
 function width(n: int32, digits: int32): int32 { return 3; }
-// ---
+
 export function one(): int32 { return width("x"); }
 export function two(): int32 { return width(10); }
 export function three(): int32 { return width(10, 4); }
@@ -21,12 +21,13 @@ Methods, static functions and [operators](operators.md) can be overloaded in the
 1. Functions with a wrong number of arguments are left out.
 2. Functions whose parameters do not accept the arguments are left out.
 3. Of the rest, a parameter with exactly the type of the argument is better than a union or an interface that also accepts it.
-4. One function has to be at least as good as every other for each argument, and better for one of them. Otherwise the call is an error.
+4. For an arrow function, a parameter with the same number of inputs is better than one with more.
+5. One function has to be at least as good as every other for each argument, and better for one of them. Otherwise the call is an error.
 
 ```ts run [exact(), other()] = ["int32", "maybe"]
 function name(n: int32): string { return "int32"; }
 function name(n: int32 | null): string { return "maybe"; }
-// ---
+
 export function exact(): string { return name(int32(1)); }
 export function other(): string { return name(null); }
 ```

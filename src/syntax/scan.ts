@@ -1,19 +1,19 @@
-import { issueSYN01, issueSYN02, issueSYN07, issueSYN08, issueSYN09, issueSYN10, issueSYN11 } from "../diagnostics/codes.js";
+import { issueSYN01, issueSYN02, issueSYN07, issueSYN08, issueSYN09, issueSYN10, issueSYN11, issueSYN13 } from "../diagnostics/codes.js";
 import type { DiagnosticCode } from "../diagnostics/detail.js";
 import { type Terminal, tokenArrow, tokenBooleanType, tokenColon, tokenComma, tokenEnd, tokenError, tokenExport,
     tokenFloat, tokenFunction, tokenGreater, tokenInteger, tokenLBrace, tokenLParen,
-    tokenLess, tokenPipe, tokenRBrace, tokenSemicolon,
+    tokenLess, tokenPattern, tokenPipe, tokenRBrace, tokenSemicolon, tokenSlash, tokenSlashAssign, tokenTemplate,
     tokenVoid, tokenWord } from "./terminals.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { unitLength } from "../platform/strings.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { SourceText } from "../platform/text.js";
 import type { ModuleKey } from "../source/project.js";
-import type { SourceCursor, CursorMark } from "../source/cursor.js";
+import { CursorMark, type SourceCursor } from "../source/cursor.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Span } from "../source/span.js";
-import { decimal, identifierPart, identifierStart } from "./characters.js";
-import { escapedName, quotedText, UnknownEscape } from "./escapes.js";
+import { decimal, identifierPart, identifierStart } from "../patterns/characters.js";
+import { escapedName, passedText, QuotedText, quotedText, UnknownEscape } from "./escapes.js";
 import { floatingToken } from "./numbers.js";
 import { EscapedName, QuotedString, terminal, type Token } from "./token.js";
 import { greaterOperator, lessOperator, punctuation } from "./punctuation.js";
@@ -28,17 +28,33 @@ export class Following {
     }
 }
 
+export class TemplatePiece {
+    readonly text: string;
+    readonly span: Span;
+    readonly open: boolean;
+
+    constructor(text: string, span: Span, open: boolean) {
+        this.text = text;
+        this.span = span;
+        this.open = open;
+    }
+}
+
+const backquote: uint32 = 0x60;
+
 export class Bookmark implements ImplicitlyCopyable {
     readonly cursor: CursorMark;
     readonly start: uint32;
     readonly lineBefore: boolean;
     readonly token: Token;
+    readonly braces: uint32;
 
-    constructor(cursor: CursorMark, start: uint32, lineBefore: boolean, token: Token) {
+    constructor(cursor: CursorMark, start: uint32, lineBefore: boolean, token: Token, braces: uint32) {
         this.cursor = cursor;
         this.start = start;
         this.lineBefore = lineBefore;
         this.token = token;
+        this.braces = braces;
     }
 }
 
@@ -50,6 +66,13 @@ export class Scanner {
     private tokenStart: uint32;
     private breakBefore: boolean;
     private angleFloor: uint32;
+    // How many templates the parser is inside of, and where the outermost one begins.
+    private inside: uint32;
+    private outermost: Bookmark | null;
+    // Where the last pattern ends.
+    private slash: uint32;
+    // The braces that are open in front of the current token.
+    braces: uint32;
 
     constructor(key: owned<ModuleKey>, source: owned<SourceText>, cursor: mut<SourceCursor>) {
         this.key = key;
@@ -59,6 +82,10 @@ export class Scanner {
         this.tokenStart = 0;
         this.breakBefore = false;
         this.angleFloor = 0;
+        this.inside = 0;
+        this.outermost = null;
+        this.slash = 0;
+        this.braces = 0;
     }
 
     private token(): Token {
@@ -114,7 +141,9 @@ export class Scanner {
     }
 
     preview(this: mut<Scanner>): boolean {
-        return this.readToken() === null;
+        if (this.readToken() === null) return true;
+        this.current = tokenError;
+        return false;
     }
 
     followingWord(this: mut<Scanner>): Following | null {
@@ -125,7 +154,7 @@ export class Scanner {
     }
 
     bookmark(): Bookmark {
-        return new Bookmark(this.cursor.mark(), this.tokenStart, this.breakBefore, this.token());
+        return new Bookmark(this.cursor.mark(), this.tokenStart, this.breakBefore, this.token(), this.braces);
     }
 
     restore(this: mut<Scanner>, saved: Bookmark): void {
@@ -133,6 +162,15 @@ export class Scanner {
         this.current = saved.token;
         this.tokenStart = saved.start;
         this.breakBefore = saved.lineBefore;
+        this.braces = saved.braces;
+    }
+
+    // Counts the current token when the scanner goes on from it.
+    private leave(this: mut<Scanner>): void {
+        if (this.current === null) return;
+        const kind = this.kind();
+        if (kind.same(tokenLBrace)) this.braces += 1;
+        if (kind.same(tokenRBrace) && this.braces !== 0) this.braces -= 1;
     }
 
     beginCallAngles(this: mut<Scanner>): boolean {
@@ -144,7 +182,9 @@ export class Scanner {
         while (true) {
             const kind = this.kind();
             if (kind.same(tokenLess)) opens.append(this.start());
-            if (kind.same(tokenEnd) || (kind.same(tokenLBrace) && !typeStart)
+            // No type goes on with a slash or a backquote.
+            if (kind.same(tokenEnd) || kind.same(tokenSlash) || kind.same(tokenSlashAssign) || kind.same(tokenTemplate)
+                || (kind.same(tokenLBrace) && !typeStart)
                 || (maps === 0 && (kind.same(tokenSemicolon) || kind.same(tokenRBrace)))) {
                 this.angleFloor = this.start();
                 break;
@@ -188,6 +228,7 @@ export class Scanner {
 
     private readToken(this: mut<Scanner>): DiagnosticCode | UnknownEscape | null {
         if (this.current !== null && this.kind().same(tokenEnd)) return null;
+        this.leave();
         this.breakBefore = false;
         while (true) {
             this.tokenStart = this.cursor.position();
@@ -204,7 +245,7 @@ export class Scanner {
             if (scalar === 0x2f) {
                 const next = this.peek();
                 if (next !== null && next === 0x2f) {
-                    this.lineComment();
+                    this.restOfLine();
                     continue;
                 }
                 if (next !== null && next === 0x2a) {
@@ -225,6 +266,8 @@ export class Scanner {
             if (is<UnknownEscape>(quoted)) return quoted;
             if (quoted.value === null) return issueSYN10;
             this.current = new QuotedString(quoted.value);
+        } else if (scalar === backquote) {
+            this.current = tokenTemplate;
         } else if (decimal(scalar) || (scalar === 0x2e && decimal(this.peek()))) {
             const floating = floatingToken(this.source, this.cursor, scalar);
             if (floating === null) return issueSYN08;
@@ -235,6 +278,101 @@ export class Scanner {
             this.current = punctuation(this.source, this.cursor, scalar);
         }
         return null;
+    }
+
+    // The text up to the first expression, or all of it. The backquote is the current token.
+    openTemplate(this: mut<Scanner>, reports: mut<Reports>): TemplatePiece | null {
+        if (this.inside === 0) this.outermost = this.bookmark();
+        this.inside += 1;
+        const start = this.tokenStart;
+        return this.piece(start, reports);
+    }
+
+    // The text behind an expression of the template that begins at `start`. The closing brace is the current token.
+    continueTemplate(this: mut<Scanner>, start: uint32, reports: mut<Reports>): TemplatePiece | null {
+        return this.piece(start, reports);
+    }
+
+    private piece(this: mut<Scanner>, start: uint32, reports: mut<Reports>): TemplatePiece | null {
+        const begin = this.cursor.position();
+        const quoted = quotedText(this.source, this.cursor, backquote);
+        const text = is<QuotedText>(quoted) ? quoted.value : null;
+        if (!is<QuotedText>(quoted) || text === null) {
+            this.current = tokenError;
+            if (is<UnknownEscape>(quoted)) reports.lexical(issueSYN11, this.range(quoted.start, quoted.end));
+            else reports.lexical(quoted === null ? issueSYN09 : issueSYN10, this.range(start, this.end()));
+            return null;
+        }
+        if (quoted.open) this.braces += 1;
+        else this.inside -= 1;
+        return new TemplatePiece(text, this.range(begin, this.cursor.position()), quoted.open);
+    }
+
+    // After a mistake inside of a template the parser goes back to its beginning.
+    leaveTemplates(this: mut<Scanner>): void {
+        const outermost = this.outermost;
+        if (this.inside === 0 || outermost === null) return;
+        this.inside = 0;
+        this.restore(outermost);
+    }
+
+    // Goes to the end of a piece of a template. Whether an expression follows.
+    passPiece(this: mut<Scanner>): boolean {
+        this.leave();
+        this.current = tokenTemplate;
+        const open = passedText(this.source, this.cursor);
+        if (open) this.braces += 1;
+        return open;
+    }
+
+    // The text between the slashes. The first one is in the current token, and the flags are read too.
+    pattern(this: mut<Scanner>, reports: mut<Reports>): Span | null {
+        if (!this.passPattern()) {
+            reports.lexical(issueSYN13, this.range(this.tokenStart, this.tokenStart + 1));
+            this.current = tokenError;
+            // As with a text, the way on begins on the next line.
+            this.restOfLine();
+            return null;
+        }
+        return this.range(this.tokenStart + 1, this.slash);
+    }
+
+    // Goes behind the flags, or nowhere if the pattern has no end on its line.
+    passPattern(this: mut<Scanner>): boolean {
+        const saved = this.bookmark();
+        // The token is `/` or `/=`.
+        const mark = saved.cursor;
+        const extra = mark.units - this.tokenStart - 1;
+        this.cursor.restore(new CursorMark(mark.units - extra, mark.bytes - extra, mark.lines));
+        if (!this.patternEnd()) {
+            this.restore(saved);
+            return false;
+        }
+        this.current = tokenPattern;
+        let following = this.peek();
+        while (following !== null && identifierPart(following)) {
+            this.cursor.read();
+            following = this.peek();
+        }
+        return true;
+    }
+
+    private patternEnd(this: mut<Scanner>): boolean {
+        let set = false;
+        while (true) {
+            const end = this.cursor.position();
+            let scalar = this.cursor.read();
+            const escaped = scalar !== null && scalar === 0x5c;
+            if (escaped) scalar = this.cursor.read();
+            if (scalar === null || this.isLineBreak(scalar)) return false;
+            if (escaped) continue;
+            if (scalar === 0x2f && !set) {
+                this.slash = end;
+                return true;
+            }
+            if (scalar === 0x5b) set = true;
+            if (scalar === 0x5d) set = false;
+        }
     }
 
     private readIdentifier(this: mut<Scanner>, initial: uint32): DiagnosticCode | null {
@@ -256,8 +394,7 @@ export class Scanner {
         return null;
     }
 
-    private lineComment(this: mut<Scanner>): void {
-        this.cursor.read();
+    private restOfLine(this: mut<Scanner>): void {
         let following = this.peek();
         while (following !== null && !this.isLineBreak(following)) {
             this.cursor.read();

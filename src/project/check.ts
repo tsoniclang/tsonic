@@ -1,41 +1,74 @@
-import { Uint32Vector } from "../base/uint32-vector.js";
-import { Problems } from "../diagnostics/admission.js";
 import type { Diagnostics } from "../diagnostics/diagnostics.js";
-import type { InputIssue } from "../diagnostics/input.js";
+import { InputIssue, ItemLabel } from "../diagnostics/input.js";
 import type { LimitIssue } from "../diagnostics/refusal.js";
-import { Reports } from "../diagnostics/reports.js";
+import type { Reports } from "../diagnostics/reports.js";
 import { Closure } from "../names/closure.js";
-import { selectRoots } from "../names/modules.js";
-import { ModulePaths } from "../names/paths.js";
 import { bindProject } from "../names/scopes.js";
-import { Error, move } from "../platform/core.js";
+import { Error, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { compile } from "../program/compile.js";
 import { Roots } from "../program/entries.js";
 import type { Program } from "../program/program.js";
-import type { SourceProject } from "./input-data.js";
-import { admit } from "./input.js";
+import type { Syntax } from "../syntax/tree.js";
+import type { Collection } from "./collection.js";
+import { placeItems } from "./descriptions.js";
+import type { Admitted } from "./input.js";
+import type { ProjectInput } from "./input-data.js";
+import { Places } from "./places.js";
+import type { Progress, SourceProject } from "./project.js";
 
 export type Outcome = Program | InputIssue | Diagnostics | LimitIssue;
 
-export function checkProject(project: SourceProject): Outcome {
-    let problems = new Problems();
-    const input = admit(project, problems);
-    if (input === null) return move(problems).issue();
-    const selected = selectRoots(input, problems);
-    if (selected === null) return move(problems).issue();
-    const paths = ModulePaths.create(input, problems);
-    if (paths === null) return move(problems).issue();
-    let reports = new Reports(input.limits(), move(problems).takeWork());
-    let positions = new Uint32Vector(input.rootCount());
+export function checkProject(project: mut<SourceProject>): Outcome {
+    const progress = project.finish();
+    return progress === null ? InputIssue.late("project", null) : checkProgress(move(progress), project.input);
+}
+
+function checkProgress(progress: owned<Progress>, input: ProjectInput): Outcome {
+    const problems = move(progress.problems);
+    progress.problems = null;
+    const reports = move(progress.reports);
+    progress.reports = null;
+    if (problems === null) throw new Error("Finished project");
+    if (problems.stopped() || reports === null) return move(problems).issue();
+    return checkCollected(progress.collection, input, move(reports));
+}
+
+// A finding in a described module is no fault of the program. It says that the description is wrong.
+function fault(admitted: Admitted, syntax: Syntax, reports: Reports): InputIssue | null {
+    if (admitted.described.count() === 0) return null;
+    for (let position: uint32 = 0; position < reports.findingCount(); position += 1) {
+        const span = reports.spanAt(position);
+        const key = span.key();
+        for (let row: uint32 = 0; row < admitted.described.count(); row += 1) {
+            if (admitted.catalog.key(admitted.described.at(row)).compare(key) !== 0) continue;
+            const id = syntax.items.around(key, span.start());
+            const item = id === null ? null : syntax.items.find(id);
+            const native = item === null ? null : syntax.items.at(item).native;
+            return InputIssue.inside(key, id === null ? null : new ItemLabel(id, native), reports.codeAt(position).name);
+        }
+    }
+    return null;
+}
+
+function checkCollected(collection: mut<Collection>, input: ProjectInput, reports: owned<Reports>): Outcome {
+    if (reports.stopped()) return move(reports).limit();
     let closure = new Closure();
-    const syntax = closure.discover(move(input), selected, paths, positions, reports);
+    const items = collection.admitted.take();
+    let syntax = collection.discovery.close(collection.admitted.catalog, collection.admitted.paths, closure, move(items),
+        reports);
     if (syntax === null) return move(reports).limit();
-    const bindings = bindProject(move(syntax), closure, project.prelude, reports);
+    const early = fault(collection.admitted, syntax, reports);
+    if (early !== null) return move(early);
+    const misplaced = placeItems(input, collection.admitted.catalog, syntax);
+    if (misplaced !== null) return move(misplaced);
+    const bindings = bindProject(move(syntax), closure, reports);
     if (bindings === null) return move(reports).limit();
-    const roots = new Roots(project.application, positions);
+    const roots = new Roots(input.application, closure.roots);
     const program = compile(bindings, roots, reports);
     if (reports.stopped()) return move(reports).limit();
-    if (reports.hasErrors()) return reports.rejection(bindings.syntax());
+    const late = fault(collection.admitted, bindings.syntax(), reports);
+    if (late !== null) return move(late);
+    if (reports.hasErrors()) return reports.rejection(new Places(bindings.syntax(), input.ambients));
     if (program === null) throw new Error("No program and no finding");
     return move(program);
 }

@@ -1,5 +1,5 @@
 import type { Id } from "../base/id.js";
-import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
+import { type ImplicitlyCopyable, is, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import type { NumericOperation } from "../types/operators.js";
 import type { TypeId } from "../types/type-rows.js";
@@ -11,10 +11,99 @@ export type StatementId = Id<TypedStatement>;
 export class Sequence implements ImplicitlyCopyable {
     readonly first: uint32;
     readonly count: uint32;
+    // A pattern. Its names belong to the block around it, and only the locals without a name end with it.
+    readonly open: boolean;
 
-    constructor(first: uint32, count: uint32) {
+    constructor(first: uint32, count: uint32, open: boolean) {
         this.first = first;
         this.count = count;
+        this.open = open;
+    }
+}
+
+// Takes a record or an object apart. The parts are locals without a name that follow each other, in the order of the layout.
+export class Unpacking implements ImplicitlyCopyable {
+    readonly source: ExpressionId;
+    readonly first: uint32;
+    readonly count: uint32;
+
+    constructor(source: ExpressionId, first: uint32, count: uint32) {
+        this.source = source;
+        this.first = first;
+        this.count = count;
+    }
+}
+
+// What a pattern takes out of an array or a list. The locals without a name follow each other: the number of elements of a
+// list, the elements with a name, those that are left out, and the rest.
+export class ListParts implements ImplicitlyCopyable {
+    // The number of positions in the pattern.
+    readonly width: uint32;
+    // The positions of the elements with a name, among those of the body.
+    readonly first: uint32;
+    readonly count: uint32;
+    readonly skips: boolean;
+    readonly rest: boolean;
+
+    constructor(width: uint32, first: uint32, count: uint32, skips: boolean, rest: boolean) {
+        this.width = width;
+        this.first = first;
+        this.count = count;
+        this.skips = skips;
+        this.rest = rest;
+    }
+}
+
+export class UnpackingList implements ImplicitlyCopyable {
+    readonly source: ExpressionId;
+    readonly first: uint32;
+    // Whether the source is a list, which says how many elements it had.
+    readonly counted: boolean;
+    readonly parts: ListParts;
+
+    constructor(source: ExpressionId, first: uint32, counted: boolean, parts: ListParts) {
+        this.source = source;
+        this.first = first;
+        this.counted = counted;
+        this.parts = parts;
+    }
+
+    // How many locals it fills.
+    filled(): uint32 {
+        let count = this.parts.count;
+        if (this.counted) count += 1;
+        if (this.parts.skips) count += 1;
+        if (this.parts.rest) count += 1;
+        return count;
+    }
+}
+
+// Two loans of the halves of an array, a list or a slice. The call has the source and the position. Null is a half without a name.
+export class Splitting implements ImplicitlyCopyable {
+    readonly call: ExpressionId;
+    readonly first: LocalId | null;
+    readonly second: LocalId | null;
+    readonly fails: boolean;
+
+    constructor(call: ExpressionId, first: LocalId | null, second: LocalId | null, fails: boolean) {
+        this.call = call;
+        this.first = first;
+        this.second = second;
+        this.fails = fails;
+    }
+}
+
+// The value that is taken apart has an element at this position.
+export class Expecting implements ImplicitlyCopyable {
+    // The count of a list, which fails as an index does, or the length of an array, which each instance decides.
+    readonly limit: LocalId | TypeId;
+    readonly position: uint32;
+    readonly source: NodeId;
+
+    constructor(limit: LocalId | TypeId, position: uint32, source: NodeId) {
+        this.limit = limit;
+        this.position = position;
+        this.source = source;
     }
 }
 
@@ -49,6 +138,17 @@ export class Update implements ImplicitlyCopyable {
         this.operation = operation;
         this.value = value;
         this.fails = fails;
+    }
+}
+
+// `text += value`.
+export class Extend implements ImplicitlyCopyable {
+    readonly target: ExpressionId;
+    readonly value: ExpressionId;
+
+    constructor(target: ExpressionId, value: ExpressionId) {
+        this.target = target;
+        this.value = value;
     }
 }
 
@@ -92,6 +192,54 @@ export class Loop implements ImplicitlyCopyable {
         this.test = test;
         this.body = body;
         this.step = step;
+    }
+}
+
+// A loop over the values of its source.
+// The calls of `count` and `at` that a loop makes. Each is a row like a written call, with the source as its receiver. That
+// of `at` has no position, because the loop has it in no expression.
+export class Asking implements ImplicitlyCopyable {
+    readonly count: ExpressionId;
+    readonly at: ExpressionId;
+
+    constructor(count: ExpressionId, at: ExpressionId) {
+        this.count = count;
+        this.at = at;
+    }
+}
+
+// What gives the items of a loop: the extent of an array, the type of another source that is lent, or the functions of
+// `Indexed`. It is null for a sequence, which belongs to the loop and gives an item for each question.
+export type Bound = TypeId | Asking;
+
+// Whether the head of a round can fail.
+export function asks(bound: Bound | null): boolean { return bound === null || is<Asking>(bound); }
+
+export class Iteration implements ImplicitlyCopyable {
+    readonly source: ExpressionId;
+    readonly item: LocalId;
+    readonly bound: Bound | null;
+    readonly body: StatementId;
+    // The loop owns something whose release can fail.
+    readonly holds: boolean;
+
+    constructor(source: ExpressionId, item: LocalId, bound: Bound | null, body: StatementId, holds: boolean) {
+        this.source = source;
+        this.item = item;
+        this.bound = bound;
+        this.body = body;
+        this.holds = holds;
+    }
+}
+
+// `yield* source`.
+export class Relaying implements ImplicitlyCopyable {
+    readonly source: ExpressionId;
+    readonly element: TypeId;
+
+    constructor(source: ExpressionId, element: TypeId) {
+        this.source = source;
+        this.element = element;
     }
 }
 
@@ -150,8 +298,23 @@ export class Protect implements ImplicitlyCopyable {
     }
 }
 
-export type Action = Sequence | Declaration | Store | Update | Combine | Evaluation | Branch | Loop | Return | Break | Continue
-    | Throw | Yielding | Protect;
+export type Action = Sequence | Declaration | Store | Update | Extend | Combine | Evaluation | Branch | Loop | Iteration | Return
+    | Break | Continue | Throw | Yielding | Relaying | Protect | Unpacking | UnpackingList | Expecting | Splitting;
+
+// The value that a simple statement evaluates last, or null for one that contains statements or leaves its scope.
+export function installed(action: Action): ExpressionId | null {
+    if (is<Declaration>(action)) return action.initializer;
+    if (is<Store>(action)) return action.value;
+    if (is<Update>(action)) return action.value;
+    if (is<Extend>(action)) return action.value;
+    if (is<Yielding>(action)) return action.value;
+    if (is<Combine>(action)) return action.call;
+    if (is<Evaluation>(action)) return action.expression;
+    if (is<Unpacking>(action)) return action.source;
+    if (is<UnpackingList>(action)) return action.source;
+    if (is<Splitting>(action)) return action.call;
+    return is<Relaying>(action) ? action.source : null;
+}
 
 export class TypedStatement implements ImplicitlyCopyable {
     readonly node: NodeId;

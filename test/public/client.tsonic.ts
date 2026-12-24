@@ -1,11 +1,11 @@
 import type { uint32 } from "tsonic/core";
 import { move } from "tsonic/core";
 import { Charge } from "../../src/diagnostics/charge.js";
-import { Reference, type Detail, DiagnosticCode, Difference, ExpectedName, FaultReport, Decorator, Unsupported,
+import { Reference, type Detail, DiagnosticCode, Difference, ExpectedName, FaultReport, Decorator, Missing, Term, Unsupported,
     Wanted } from "../../src/diagnostics/detail.js";
 import { budgetEvaluationSteps } from "../../src/diagnostics/dimensions.js";
 import { LimitIssue, Usage } from "../../src/diagnostics/refusal.js";
-import { actualValue, expectedValue, productionName, writtenName } from "../../src/diagnostics/detail.js";
+import { actualSource, actualValue, expectedSource, expectedValue, productionName, suppliedReason, writtenName } from "../../src/diagnostics/detail.js";
 import { requestWidth } from "../../src/platform/input.js";
 import { appendRow, createList } from "../../src/platform/list.js";
 import { Check } from "../../src/public/check.js";
@@ -28,12 +28,18 @@ export class Facts {
     readonly production: string | null;
     readonly expected: string | uint32 | null;
     readonly actual: string | uint32 | null;
+    readonly expectedSource: string | null;
+    readonly actualSource: string | null;
+    readonly reason: string | null;
 
     constructor(detail: Detail) {
         this.spelling = writtenName(detail);
         this.production = productionName(detail);
         this.expected = expectedValue(detail);
         this.actual = actualValue(detail);
+        this.expectedSource = expectedSource(detail);
+        this.actualSource = actualSource(detail);
+        this.reason = suppliedReason(detail);
     }
 }
 
@@ -46,4 +52,6 @@ export function wanted(): Facts { return new Facts(new Wanted(code, 3)); }
 export function difference(): Facts { return new Facts(new Difference(code, 1, "found")); }
 export function fault(): Facts { return new Facts(new FaultReport(code, "Overflow")); }
 export function decorator(): Facts { return new Facts(new Decorator(code, "mark")); }
-export function unsupported(): Facts { return new Facts(new Unsupported(code, "Statement", "Word")); }
+export function unsupported(): Facts { return new Facts(new Unsupported(code, "Statement", new Term("Word", "enum"), "Use a union")); }
+export function types(): Facts { return new Facts(new Difference(code, new Term("List", "int32[]"), new Term("Nominal", "Metres"))); }
+export function missing(): Facts { return new Facts(new Missing(code, "add", new Term("Array", "string[1]"), null)); }

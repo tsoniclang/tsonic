@@ -15,13 +15,15 @@ import type { Context } from "./context.js";
 import { fail } from "./exits.js";
 import { type ExpressionId, Faulty, type TypedExpression } from "./expressions.js";
 import { Destination } from "./findings.js";
+import { joins, sound } from "./joining.js";
 import { writtenNumber } from "./literals.js";
 import { Request } from "./operands.js";
 import { arithmetic, ArithmeticRequest, shiftInRange } from "./operators.js";
+import { uncertain } from "./releases.js";
 import { fixedInput, operatorOverloads, type Overloads } from "./overloads.js";
 import { Peers } from "./peers.js";
-import { checkExpression, checkOperator } from "./spine.js";
-import { Combine, Update } from "./statements.js";
+import { checkExpression } from "./spine.js";
+import { Combine, Extend, Update } from "./statements.js";
 import { Grant } from "./transfers.js";
 
 export function compound(role: AssignmentOperator): NumericOperator {
@@ -64,7 +66,7 @@ export class CompoundWrite implements ImplicitlyCopyable {
         return types.kind(type).numeric() ? type : null;
     }
 
-    check(context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): Update | Combine | null {
+    check(context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): Update | Extend | Combine | null {
         const left: TypedExpression = rows.expressions.at(this.place);
         const known = operatorOverloads(context, this.operator, left.type, null);
         if (known !== null && writtenNumber(context.bindings.syntax(), this.source) !== null) {
@@ -77,7 +79,10 @@ export class CompoundWrite implements ImplicitlyCopyable {
         if (is<Faulty>(value.meaning)) return null;
         const overloads = operatorOverloads(context, this.operator, left.type, value.type);
         if (overloads !== null) return this.declared(context, rows, overloads, expression, reports);
-        return this.numeric(context, rows, expression, reports);
+        if (!this.operator.same(opAdd) || !joins(context, left, value)) return this.numeric(context, rows, expression, reports);
+        if (!sound(context, left, value, reports)) return null;
+        context.flow.exclusive(rows, this.place, context.bindings.syntax().span(this.target), reports);
+        return new Extend(this.place, expression);
     }
 
     private numeric(context: mut<Context>, rows: mut<TypedRows>, expression: ExpressionId, reports: mut<Reports>): Update | null {
@@ -105,14 +110,15 @@ export class CompoundWrite implements ImplicitlyCopyable {
     private declared(context: mut<Context>, rows: mut<TypedRows>, overloads: Overloads, right: ExpressionId | null,
         reports: mut<Reports>): Combine | null {
         const use = new OperatorUse(operatorSite(this.node, false), overloads, this.place, right);
-        const call = checkOperator(context, rows, use, reports);
+        const call = checkExpression(context, rows, use, reports);
         if (call === null) return null;
         const result: TypedExpression = rows.expressions.at(call);
         if (is<Faulty>(result.meaning)) return null;
         const type = rows.expressions.at(this.place).type;
         if (!Grant.binding(ownedPassing, type).accepts(context, rows, result, reports)) return null;
-        if (!Destination.value(type, this.target).fits(context, this.node, result.type, reports)) return null;
+        if (!Destination.value(type, this.target).fits(context, rows, this.node, result, reports)) return null;
         context.flow.exclusive(rows, this.place, context.bindings.syntax().span(this.target), reports);
+        if (uncertain(context, type)) rows.replace(this.place);
         return new Combine(this.place, call);
     }
 }

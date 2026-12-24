@@ -30,10 +30,9 @@ export function checkInference(client, check, accepted) {
 
     test("a nominal input and its nested array supply both type and static equations", () => {
         const files = { "entry.ts": `
-            import { FixedArray } from "tsonic/collections";
             class Box<T> {}
-            function count<T, N extends comptime<uint32>>(a: Box<FixedArray<T, N>>): uint32 { return N; }
-            export function run(a: Box<FixedArray<int32, 3>>): uint32 {
+            function count<T, N extends comptime<uint32>>(a: Box<T[N]>): uint32 { return N; }
+            export function run(a: Box<int32[3]>): uint32 {
                 return count(a) + count<int32>(a) + count<int32, 3>(a);
             }
         ` };

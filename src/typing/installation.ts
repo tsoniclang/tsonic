@@ -9,15 +9,16 @@ import { Facts } from "../flow/facts.js";
 import { type Merge, Paths } from "../flow/paths.js";
 import { type Passage, routeBreak, routeContinue, routeError, routeReturn, Routes } from "../flow/routes.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
-import { is, move, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { Error, is, move, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { Field } from "../syntax/declaration.js";
 import { kindNever } from "../types/domains.js";
 import { ownedPassing } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
 import { Building, type ExpressionId, Projection } from "./expressions.js";
-import { Branch, Break, Continue, Declaration as Local, Evaluation, Loop, Protect, Return, Sequence, type StatementId,
-    Combine, Store, Throw, type Update, Yielding } from "./statements.js";
+import { Branch, Break, Continue, Declaration as Local, Evaluation, Iteration, Loop, Protect, Relaying, Return, Sequence,
+    type StatementId, asks, Combine, Expecting, Splitting, Store, Throw, Extend, Unpacking, UnpackingList, type Update, Yielding } from "./statements.js";
+import type { Local as Variable } from "./locals.js";
 import { Grant } from "./transfers.js";
 
 // Absence means that no path installed the field. Paths calls merge only on unequal facts.
@@ -72,14 +73,16 @@ class Installation {
         const target = rows.expressions.at(action.target);
         const part = target.meaning;
         if (!is<Projection>(part) || !is<Building>(rows.expressions.at(part.base).meaning)) return;
+        const declared = part.field;
+        if (declared === null) throw new Error("An object under construction has a class");
         const place = action.target.position;
         if (this.refused.lookup(place, 0) !== null) return;
         const access = part.rights;
         if (access.writable && access.content.owned()) return;
         const syntax = this.context.bindings.syntax();
-        const previous = this.facts.get(part.field);
+        const previous = this.facts.get(declared);
         if (previous !== null) {
-            const field = syntax.production(this.context.bindings.definition(part.field));
+            const field = syntax.production(this.context.bindings.definition(declared));
             const frozen = is<Field>(field) && field.frozen;
             if (frozen || previous.same(partial()) || access.content.read()) {
                 const uncertain = !frozen && previous.same(partial());
@@ -99,7 +102,14 @@ class Installation {
         }
         if (previous !== null) return;
         if (!mode.owned()) this.cells.insert(place, 0, place);
-        this.facts.set(part.field, filled());
+        this.facts.set(declared, filled());
+    }
+
+    // Whether the field has had no value before.
+    private first(action: Store): boolean {
+        const part = this.rows.expressions.at(action.target).meaning;
+        return is<Projection>(part) && is<Building>(this.rows.expressions.at(part.base).meaning)
+            && part.field !== null && this.facts.get(part.field) === null;
     }
 
     // An error leaves with the fields stored before the statement.
@@ -109,26 +119,41 @@ class Installation {
         if (this.context.headers.types().kind(type).same(kindNever)) this.exits.active = false;
     }
 
-    private branch(this: mut<Installation>, action: Branch, reports: mut<Reports>): void {
-        this.evaluate(action.test);
-        if (!this.exits.active) return;
-        const known = this.rows.known.test(this.rows.expressions, action.test);
+    // All branches of a chain begin with the same facts, because a test stores nothing.
+    private branch(this: mut<Installation>, first: Branch, reports: mut<Reports>): void {
         let end = new Paths<Declaration, Fill>(this.facts.mark());
-        if (known === null || known) {
-            this.walk(action.yes, reports);
-            if (this.exits.active) end.collect(this.facts, this.join);
+        let current = first;
+        while (true) {
+            this.evaluate(current.test);
+            if (!this.exits.active) break;
+            const known = this.rows.known.test(this.rows.expressions, current.test);
+            if (known === null || known) {
+                this.walk(current.yes, reports);
+                if (this.exits.active) end.collect(this.facts, this.join);
+                this.facts.undo(end.mark);
+            }
+            this.exits.active = known === null || !known;
+            const no = current.no;
+            if (!this.exits.active || no === null) break;
+            const next = this.rows.statements.at(no).action;
+            if (!is<Branch>(next)) {
+                this.walk(no, reports);
+                break;
+            }
+            current = next;
         }
-        this.facts.undo(end.mark);
-        if (known === null || !known) {
-            this.exits.active = true;
-            if (action.no !== null) this.walk(action.no, reports);
-            if (this.exits.active) end.collect(this.facts, this.join);
-        }
+        if (this.exits.active) end.collect(this.facts, this.join);
         this.exits.active = end.resume(this.facts);
     }
 
     private loop(this: mut<Installation>, action: Loop, reports: mut<Reports>): void {
+        this.exits.openScope();
         if (action.initializer !== null) this.walk(action.initializer, reports);
+        this.repeated(action, reports);
+        this.exits.closeScope(this.facts, this.join);
+    }
+
+    private repeated(this: mut<Installation>, action: Loop, reports: mut<Reports>): void {
         const test = action.test;
         const known = test === null ? true : this.rows.known.test(this.rows.expressions, test);
         const mark = this.facts.mark();
@@ -143,6 +168,31 @@ class Installation {
             if (this.exits.active) this.walk(action.body, reports);
             this.exits.step(this.facts, this.join);
             if (this.exits.active && action.step !== null) this.walk(action.step, reports);
+            const again = this.exits.active && start.collect(this.facts, this.join);
+            this.exits.closeLoop(this.facts, again);
+            if (!again) return;
+            start.resume(this.facts);
+        }
+    }
+
+    private iteration(this: mut<Installation>, action: Iteration, reports: mut<Reports>): void {
+        this.evaluate(action.source);
+        this.exits.openScope();
+        if (action.holds) this.exits.hold();
+        this.rounds(action, reports);
+        this.exits.closeScope(this.facts, this.join);
+    }
+
+    private rounds(this: mut<Installation>, action: Iteration, reports: mut<Reports>): void {
+        const mark = this.facts.mark();
+        let start = new Paths<Declaration, Fill>(mark);
+        if (this.exits.active) start.collect(this.facts, this.join);
+        while (this.exits.active) {
+            this.exits.openLoop(mark);
+            this.exits.go(routeBreak, this.facts, this.join);
+            if (asks(action.bound)) this.exits.go(routeError, this.facts, this.join);
+            this.walk(action.body, reports);
+            this.exits.step(this.facts, this.join);
             const again = this.exits.active && start.collect(this.facts, this.join);
             this.exits.closeLoop(this.facts, again);
             if (!again) return;
@@ -167,12 +217,22 @@ class Installation {
         this.exits.closeGuard(this.facts, this.join, none, 0);
     }
 
-    private simple(this: mut<Installation>, action: Local | Store | Update | Combine | Evaluation | Return | Throw | Yielding,
-        reports: mut<Reports>): void {
+    private simple(this: mut<Installation>, action: Local | Store | Update | Extend | Combine | Evaluation | Return | Throw | Yielding
+        | Relaying | Unpacking | UnpackingList | Expecting | Splitting, reports: mut<Reports>): void {
         if (is<Local>(action)) {
             if (action.initializer !== null) this.evaluate(action.initializer);
         } else if (is<Evaluation>(action)) this.evaluate(action.expression);
+        else if (is<Unpacking>(action)) this.evaluate(action.source);
+        else if (is<UnpackingList>(action)) this.evaluate(action.source);
+        else if (is<Splitting>(action)) this.evaluate(action.call);
+        else if (is<Expecting>(action)) {
+            if (is<Id<Variable>>(action.limit)) this.exits.go(routeError, this.facts, this.join);
+        }
         else if (is<Yielding>(action)) this.evaluate(action.value);
+        else if (is<Relaying>(action)) {
+            this.evaluate(action.source);
+            this.exits.go(routeError, this.facts, this.join);
+        }
         else if (is<Throw>(action)) {
             this.evaluate(action.value);
             this.exits.leave(routeError, this.facts, this.join);
@@ -184,7 +244,10 @@ class Installation {
             this.evaluate(action.value);
             if (this.exits.active) this.store(action, reports);
         } else if (is<Combine>(action)) this.evaluate(action.call);
-        else {
+        else if (is<Extend>(action)) {
+            this.evaluate(action.target);
+            this.evaluate(action.value);
+        } else {
             this.evaluate(action.target);
             this.evaluate(action.value);
         }
@@ -200,15 +263,24 @@ class Installation {
             this.exits.active = false;
         } else if (is<Branch>(action)) this.branch(action, reports);
         else if (is<Loop>(action)) this.loop(action, reports);
+        else if (is<Iteration>(action)) this.iteration(action, reports);
         else if (is<Protect>(action)) this.guarded(action, reports);
         else if (is<Sequence>(action)) {
+            this.exits.openScope();
             for (let i: uint32 = 0; i < action.count && this.exits.active; i += 1) {
                 const child = this.rows.child(action, i);
                 this.walk(child, reports);
             }
+            this.exits.closeScope(this.facts, this.join);
+            if (this.rows.holds(id)) this.exits.hold();
         } else if (is<Break>(action)) this.exits.leave(routeBreak, this.facts, this.join);
         else if (is<Continue>(action)) this.exits.leave(routeContinue, this.facts, this.join);
-        else this.simple(action, reports);
+        else {
+            const replaces = this.rows.renews(id) && !(is<Store>(action) && this.first(action));
+            this.simple(action, reports);
+            if (replaces || this.rows.leaks(id)) this.exits.go(routeError, this.facts, this.join);
+            if (this.rows.holds(id)) this.exits.hold();
+        }
     }
 }
 

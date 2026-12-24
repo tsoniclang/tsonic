@@ -1,7 +1,8 @@
 import type { Id } from "../base/id.js";
 import type { ConstantId } from "../core/constant.js";
 import type { ClosureId, DeliveryId, ExternalId, InstanceId } from "../core/key.js";
-import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
+import type { PatternText } from "../patterns/pattern.js";
+import { type ImplicitlyCopyable, is, type uint32 } from "../platform/core.js";
 import type { Fault } from "../types/operators.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { Scalar } from "../types/value.js";
@@ -44,12 +45,52 @@ export class ZeroPlace implements ImplicitlyCopyable {
     constructor(type: TypeId) { this.type = type; }
 }
 
-export type Location = CellPlace | ConstantPlace | ZeroPlace;
+export type Whole = CellPlace | ConstantPlace | ZeroPlace;
+
+// A part of the elements of an array or a list.
+export class SlicePlace implements ImplicitlyCopyable {
+    readonly whole: Whole;
+    readonly start: uint32;
+    readonly count: uint32;
+
+    constructor(whole: Whole, start: uint32, count: uint32) {
+        this.whole = whole;
+        this.start = start;
+        this.count = count;
+    }
+}
+
+export type Location = Whole | SlicePlace;
 
 export class TextValue implements ImplicitlyCopyable {
     readonly text: string;
 
     constructor(text: string) { this.text = text; }
+}
+
+// No evaluation asks what it matches.
+export class PatternValue implements ImplicitlyCopyable {
+    readonly pattern: PatternText;
+
+    constructor(pattern: PatternText) { this.pattern = pattern; }
+}
+
+// A place in a text, as an offset in the units of `platform/strings`.
+export class PositionValue implements ImplicitlyCopyable {
+    readonly text: string;
+    readonly offset: uint32;
+
+    constructor(text: string, offset: uint32) {
+        this.text = text;
+        this.offset = offset;
+    }
+}
+
+// The entry of a map or a set at this position, or none.
+export class EntryValue implements ImplicitlyCopyable {
+    readonly position: uint32 | null;
+
+    constructor(position: uint32 | null) { this.position = position; }
 }
 
 export class FunctionValue implements ImplicitlyCopyable {
@@ -78,16 +119,23 @@ export class ShownValue implements ImplicitlyCopyable {
 
 export class ErrorValue implements ImplicitlyCopyable {
     readonly fault: Fault;
+    readonly text: string;
     // Where it was thrown for the first time.
     readonly trail: TrailId | null;
 
-    constructor(fault: Fault, trail: TrailId | null) {
+    constructor(fault: Fault, text: string, trail: TrailId | null) {
         this.fault = fault;
+        this.text = text;
         this.trail = trail;
     }
 }
 
-export type Value = Scalar | TextValue | ObjectId | FunctionValue | ShownValue | ErrorValue | Location;
+export type Value = Scalar | TextValue | PatternValue | PositionValue | EntryValue | ObjectId | FunctionValue | ShownValue | ErrorValue | Location;
+
+// What a loan refers to, or null if the value is no loan.
+export function placeOf(value: Value | null): Location | null {
+    return is<CellPlace | ConstantPlace | ZeroPlace | SlicePlace>(value) ? value : null;
+}
 
 // `arm` is the active arm if the type is a union. With a loan it is the arm as which the referent is seen.
 export class Cell implements ImplicitlyCopyable {

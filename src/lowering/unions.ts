@@ -30,17 +30,19 @@ export function test(frame: mut<Frame>, subject: NodeId, check: Tested, place: P
     const logical = frame.targets.primitive(kindBoolean);
     const result = frame.temporary(logical);
     const source = frame.builder.rows.places.at(place).type;
-    const deferred = frame.targets.open(source) || frame.targets.open(check.pattern);
-    const matched = deferred ? check.pattern : check.split.matched;
+    const deferred = frame.targets.open(source) || frame.targets.open(check.question.pattern);
+    const matched = deferred ? check.question.pattern : check.split.matched;
+    const shape = deferred ? check.question.shape : null;
     let arms = new IdList<TypeRow>();
-    if (frame.targets.kind(matched).same(kindUnion)) {
+    if (shape !== null) arms.truncate(0);
+    else if (frame.targets.kind(matched).same(kindUnion)) {
         const count = frame.targets.alternativeCount(matched);
         for (let i: uint32 = 0; i < count; i += 1) arms.append(frame.targets.alternative(matched, i));
     } else arms.append(matched);
     const matchedArms = frame.builder.rows.pool.run(arms);
     const origin = new Origin(subject, roleCondition);
-    frame.emit(origin, new Test(result, place, matchedArms));
-    if (!deferred || !check.retain) return result;
+    frame.emit(origin, new Test(result, place, matchedArms, shape === null ? null : shape.type));
+    if (!deferred || !check.question.retain) return result;
     const present = frame.temporary(logical);
     const absent = frame.builder.place(result);
     frame.emit(origin, new Not(present, absent));

@@ -6,7 +6,6 @@
         {
           "name": "operation-cannot-fail-needs-no-1",
           "source": [
-            "import { move } from \"tsonic/core\";",
             "class T { v: int32; constructor(v: int32) { this.v = v; } @finish end(this: owned<T>): void {} }",
             "function f(n: int32, u: uint32, x: float64): void { const t = new T(1); const a = n / 2; move(t).end(); }",
             "export function main(): void {}"
@@ -16,7 +15,6 @@
         {
           "name": "operation-cannot-fail-needs-no-2",
           "source": [
-            "import { move } from \"tsonic/core\";",
             "class T { v: int32; constructor(v: int32) { this.v = v; } @finish end(this: owned<T>): void {} }",
             "function f(n: int32, u: uint32, x: float64): void { const t = new T(1); const a = n / -1; move(t).end(); }",
             "export function main(): void {}"
@@ -26,19 +24,17 @@
         {
           "name": "operation-cannot-fail-needs-no-3",
           "source": [
-            "import { move } from \"tsonic/core\";",
             "class T { v: int32; constructor(v: int32) { this.v = v; } @finish end(this: owned<T>): void {} }",
             "function f(n: int32, u: uint32, x: float64): void { const t = new T(1); const a = n / 0; move(t).end(); }",
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"FINISH02","at":"n / 0","start":215,"end":220,"related":[{"at":"const t = new T(1);","start":185,"end":204}]}
+            { "code": "FINISH02", "at": "n / 0", "start": 179, "end": 184, "related": [{ "at": "const t = new T(1);", "start": 149, "end": 168 }] }
           ]
         },
         {
           "name": "operation-cannot-fail-needs-no-4",
           "source": [
-            "import { move } from \"tsonic/core\";",
             "class T { v: int32; constructor(v: int32) { this.v = v; } @finish end(this: owned<T>): void {} }",
             "function f(n: int32, u: uint32, x: float64): void { const t = new T(1); const a = n % 2; move(t).end(); }",
             "export function main(): void {}"
@@ -48,7 +44,6 @@
         {
           "name": "operation-cannot-fail-needs-no-5",
           "source": [
-            "import { move } from \"tsonic/core\";",
             "class T { v: int32; constructor(v: int32) { this.v = v; } @finish end(this: owned<T>): void {} }",
             "function f(n: int32, u: uint32, x: float64): void { const t = new T(1); const a = 6 / 3; move(t).end(); }",
             "export function main(): void {}"
@@ -58,7 +53,6 @@
         {
           "name": "operation-cannot-fail-needs-no-6",
           "source": [
-            "import { move } from \"tsonic/core\";",
             "class T { v: int32; constructor(v: int32) { this.v = v; } @finish end(this: owned<T>): void {} }",
             "function f(n: int32, u: uint32, x: float64): void { const t = new T(1); const a = n << 3; move(t).end(); }",
             "export function main(): void {}"
@@ -68,31 +62,28 @@
         {
           "name": "operation-cannot-fail-needs-no-7",
           "source": [
-            "import { move } from \"tsonic/core\";",
             "class T { v: int32; constructor(v: int32) { this.v = v; } @finish end(this: owned<T>): void {} }",
             "function f(n: int32, u: uint32, x: float64): void { const t = new T(1); const a = n << 40; move(t).end(); }",
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"NUM04","at":"40","start":220,"end":222,"related":[{"at":"n","start":215,"end":216}]}
+            { "code": "NUM04", "at": "40", "start": 184, "end": 186, "related": [{ "at": "n", "start": 179, "end": 180 }] }
           ]
         },
         {
           "name": "operation-cannot-fail-needs-no-8",
           "source": [
-            "import { move } from \"tsonic/core\";",
             "class T { v: int32; constructor(v: int32) { this.v = v; } @finish end(this: owned<T>): void {} }",
             "function f(n: int32, u: uint32, x: float64): void { const t = new T(1); const a = n << n; move(t).end(); }",
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"BODY03","at":"n","start":220,"end":221,"related":[{"at":"n","start":215,"end":216}]}
+            { "code": "BODY03", "at": "n", "start": 184, "end": 185, "related": [{ "at": "n", "start": 179, "end": 180 }] }
           ]
         },
         {
           "name": "operation-cannot-fail-needs-no-9",
           "source": [
-            "import { move } from \"tsonic/core\";",
             "class T { v: int32; constructor(v: int32) { this.v = v; } @finish end(this: owned<T>): void {} }",
             "function f(n: int32, u: uint32, x: float64): void { const t = new T(1); const a = int64(n); move(t).end(); }",
             "export function main(): void {}"
@@ -102,7 +93,6 @@
         {
           "name": "operation-cannot-fail-needs-no-10",
           "source": [
-            "import { move } from \"tsonic/core\";",
             "class T { v: int32; constructor(v: int32) { this.v = v; } @finish end(this: owned<T>): void {} }",
             "function f(n: int32, u: uint32, x: float64): void { const t = new T(1); const a = uint8(n); move(t).end(); }",
             "export function main(): void {}"
@@ -112,19 +102,17 @@
         {
           "name": "operation-cannot-fail-needs-no-11",
           "source": [
-            "import { move } from \"tsonic/core\";",
             "class T { v: int32; constructor(v: int32) { this.v = v; } @finish end(this: owned<T>): void {} }",
             "function f(n: int32, u: uint32, x: float64): void { const t = new T(1); const a = checked(n + 1); move(t).end(); }",
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"FINISH02","at":"n + 1","start":223,"end":228,"related":[{"at":"const t = new T(1);","start":185,"end":204}]}
+            { "code": "FINISH02", "at": "n + 1", "start": 187, "end": 192, "related": [{ "at": "const t = new T(1);", "start": 149, "end": 168 }] }
           ]
         },
         {
           "name": "operation-cannot-fail-needs-no-12",
           "source": [
-            "import { move } from \"tsonic/core\";",
             "class T { v: int32; constructor(v: int32) { this.v = v; } @finish end(this: owned<T>): void {} }",
             "function f(n: int32, u: uint32, x: float64): void { const t = new T(1); const a = checked(n / 2); move(t).end(); }",
             "export function main(): void {}"
@@ -134,19 +122,17 @@
         {
           "name": "operation-cannot-fail-needs-no-13",
           "source": [
-            "import { move } from \"tsonic/core\";",
             "class T { v: int32; constructor(v: int32) { this.v = v; } @finish end(this: owned<T>): void {} }",
             "function f(n: int32, u: uint32, x: float64): void { const t = new T(1); const a = int32(x); move(t).end(); }",
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"FINISH02","at":"int32(x)","start":215,"end":223,"related":[{"at":"const t = new T(1);","start":185,"end":204}]}
+            { "code": "FINISH02", "at": "int32(x)", "start": 179, "end": 187, "related": [{ "at": "const t = new T(1);", "start": 149, "end": 168 }] }
           ]
         },
         {
           "name": "operation-cannot-fail-needs-no-14",
           "source": [
-            "import { move } from \"tsonic/core\";",
             "class T { v: int32; constructor(v: int32) { this.v = v; } @finish end(this: owned<T>): void {} }",
             "function f(n: int32, u: uint32, x: float64): void { const t = new T(1); const a = float64(n); move(t).end(); }",
             "export function main(): void {}"
@@ -156,19 +142,17 @@
         {
           "name": "operation-cannot-fail-needs-no-15",
           "source": [
-            "import { move } from \"tsonic/core\";",
             "class T { v: int32; constructor(v: int32) { this.v = v; } @finish end(this: owned<T>): void {} }",
             "function f(n: int32, u: uint32, x: float64): void { const t = new T(1); const a = checked(-n); move(t).end(); }",
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"FINISH02","at":"-n","start":223,"end":225,"related":[{"at":"const t = new T(1);","start":185,"end":204}]}
+            { "code": "FINISH02", "at": "-n", "start": 187, "end": 189, "related": [{ "at": "const t = new T(1);", "start": 149, "end": 168 }] }
           ]
         },
         {
           "name": "operation-cannot-fail-needs-no-16",
           "source": [
-            "import { move } from \"tsonic/core\";",
             "class T { v: int32; constructor(v: int32) { this.v = v; } @finish end(this: owned<T>): void {} }",
             "function f(n: int32, u: uint32, x: float64): void { const t = new T(1); const a = u / 2; move(t).end(); }",
             "export function main(): void {}"
@@ -178,13 +162,12 @@
         {
           "name": "operation-cannot-fail-needs-no-17",
           "source": [
-            "import { move } from \"tsonic/core\";",
             "class T { v: int32; constructor(v: int32) { this.v = v; } @finish end(this: owned<T>): void {} }",
             "function f(n: int32, u: uint32, x: float64): void { const t = new T(1); const a = checked<int64>(n); move(t).end(); }",
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"SIG03","at":"<int64>","start":222,"end":229,"related":[{"at":"checked","start":215,"end":222}]}
+            { "code": "SIG03", "at": "<int64>", "start": 186, "end": 193, "related": [{ "at": "checked", "start": 179, "end": 186 }] }
           ]
         }
       ]
@@ -195,28 +178,25 @@
         {
           "name": "hook-handles-every-error-body-1",
           "source": [
-            "import { move } from \"tsonic/core\";",
             "function note(): void {}",
             "class Q { v: int32; constructor(v: int32) { this.v = v; } @drop end(this: mut<Q>): void { try { note(); } catch (e) { throw move(e); } } }",
             "function f(): void { const d = new Q(1); }",
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"DROP03","at":"{ try { note(); } catch (e) { throw move…","start":149,"end":197,"related":[{"at":"@drop end(this: mut<Q>): void { try { no…","start":119,"end":197}]}
+            { "code": "DROP03", "at": "{ try { note(); } catch (e) { throw move…", "start": 113, "end": 161, "related": [{ "at": "@drop end(this: mut<Q>): void { try { no…", "start": 83, "end": 161 }] }
           ]
         },
         {
           "name": "hook-handles-every-error-body-2",
           "source": [
-            "import { move } from \"tsonic/core\";",
-            "import { Error } from \"tsonic/resources\";",
             "function bad(): void { throw new Error(\"a\"); }",
             "class Q { v: int32; constructor(v: int32) { this.v = v; } @drop end(this: mut<Q>): void { try { bad(); } catch (e) { throw move(e); } } }",
             "function f(): void { const d = new Q(1); }",
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"DROP03","at":"{ try { bad(); } catch (e) { throw move(…","start":213,"end":260,"related":[{"at":"@drop end(this: mut<Q>): void { try { ba…","start":183,"end":260}]}
+            { "code": "DROP03", "at": "{ try { bad(); } catch (e) { throw move(…", "start": 135, "end": 182, "related": [{ "at": "@drop end(this: mut<Q>): void { try { ba…", "start": 105, "end": 182 }] }
           ]
         },
         {
@@ -232,7 +212,6 @@
         {
           "name": "hook-handles-every-error-body-4",
           "source": [
-            "import { move } from \"tsonic/core\";",
             "class Q { v: int32; constructor(v: int32) { this.v = v; } @drop end(this: mut<Q>): void { try { this.v = 6 / 2; } catch (e) { throw move(e); } } }",
             "function f(): void { const d = new Q(1); }",
             "export function main(): void {}"
@@ -242,7 +221,6 @@
         {
           "name": "hook-handles-every-error-body-5",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "class Q { v: int32; constructor(v: int32) { this.v = v; } @drop end(this: mut<Q>): void { while (true) { try { throw new Error(\"x\"); } finally { break; } } } }",
             "function f(): void { const d = new Q(1); }",
             "export function main(): void {}"
@@ -252,14 +230,13 @@
         {
           "name": "hook-handles-every-error-body-6",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function bad(): void { throw new Error(\"a\"); }",
             "class Q { v: int32; constructor(v: int32) { this.v = v; } @drop end(this: mut<Q>): void { bad(); } }",
             "function f(): void { const d = new Q(1); }",
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"DROP03","at":"{ bad(); }","start":177,"end":187,"related":[{"at":"@drop end(this: mut<Q>): void { bad(); }","start":147,"end":187}]}
+            { "code": "DROP03", "at": "{ bad(); }", "start": 135, "end": 145, "related": [{ "at": "@drop end(this: mut<Q>): void { bad(); }", "start": 105, "end": 145 }] }
           ]
         }
       ]

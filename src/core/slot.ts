@@ -27,15 +27,18 @@ export class SlotUse implements ImplicitlyCopyable {
 export const localSlot = new SlotUse("local");
 export const temporarySlot = new SlotUse("temporary");
 export const resultSlot = new SlotUse("result");
+// What a loop over values keeps from round to round. A loan in it is certain until its scope ends.
+export const loopSlot = new SlotUse("loop");
 
 export type SlotRole = InputSlot | CaptureSlot | SlotUse;
 
 // The name in the source, and the declaration that a finding about the slot points to.
 export class SlotName implements ImplicitlyCopyable {
-    readonly text: string;
+    // Null for an input that has no name of its own in the source, such as one that a pattern takes apart.
+    readonly text: string | null;
     readonly origin: Origin;
 
-    constructor(text: string, origin: Origin) {
+    constructor(text: string | null, origin: Origin) {
         this.text = text;
         this.origin = origin;
     }
@@ -60,8 +63,24 @@ export class Slot implements ImplicitlyCopyable {
 
 export type SlotId = Id<Slot>;
 
+export function isLoop(slot: Slot): boolean {
+    const role = slot.role;
+    return is<SlotUse>(role) && role.same(loopSlot);
+}
+
+export function isLocal(slot: Slot): boolean {
+    const role = slot.role;
+    return is<SlotUse>(role) && role.same(localSlot);
+}
+
 // Whether a return can name the slot.
 export function isResult(slot: Slot): boolean {
     const role = slot.role;
     return is<SlotUse>(role) && role.same(resultSlot);
+}
+
+// Whether it holds a value that no name keeps.
+export function isTemporary(slot: Slot): boolean {
+    const role = slot.role;
+    return is<SlotUse>(role) && role.same(temporarySlot);
 }

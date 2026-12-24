@@ -1,16 +1,4 @@
-// Contracts and providers as their JSON files have them, in the form of a project.
-
-export function contractOf(instance, { source, revision, text, operations }) {
-    return {
-        instance, module: source, revision, text,
-        operations: operations.map(({ start, failure, affinity, reentrant, obligation, parameters }) => ({
-            start, mayFail: failure === "MayFail", independent: affinity === "Independent", reentrant, obligation: obligation ?? undefined,
-            parameters: parameters.map(row => ({ normal: row.normalWrite, failure: row.failureWrite, retained: row.retained,
-                callback: row.callback, condition: row.condition, obligation: row.obligation })),
-        })),
-    };
-}
-
+// Providers as the files of 0.2.0 have them, in the form of a project.
 export function providerOf({ source, start, revision, specifier, symbol, convention, evidence }) {
     return { source, start, revision, specifier, symbol, locations: convention === "Locations", evidence };
 }

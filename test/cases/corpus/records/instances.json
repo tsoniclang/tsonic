@@ -1,0 +1,469 @@
+{
+  "rules": [
+    {
+      "rule": "a test that the closed types decide is decided before anything is demanded",
+      "cases": [
+        {
+          "name": "a-call-that-would-grow",
+          "source": [
+            "function grow<T>(x: T): int32 { if (has<{ v: int32 }>(x)) { return 1 + grow<T[]>([]); } return 0; }",
+            "export function run(): int32 { return grow(1); }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 0
+            }
+          ]
+        },
+        {
+          "name": "a-chain-that-ends-after-one-step",
+          "source": [
+            "function grow<T>(x: T): int32 { if (has<{ v: int32 }>(x)) { return 1 + grow<T[]>([]); } return 0; }",
+            "export function run(): int32 { return grow({ v: 1 }); }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 1
+            }
+          ]
+        },
+        {
+          "name": "a-chain-of-boxes-that-ends",
+          "source": [
+            "function down<T>(x: T): int32 { if (has<{ v: { v: { v: int32 } } }>(x)) return 1 + down(x.v); if (has<{ v: { v: int32 } }>(x)) return 10 + down(x.v); if (has<{ v: int32 }>(x)) return 100 + down(x.v); return 1000; }",
+            "export function run(): int32 { return down({ v: { v: { v: 5 } } }); }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 1111
+            }
+          ]
+        },
+        {
+          "name": "a-chain-that-really-grows",
+          "source": [
+            "function grow<T extends ImplicitlyCopyable>(x: T): int32 { if (has<{ v: int32 }>(x)) { return grow<{ v: int32, w: T | null }>({ v: 1, w: null }); } return 0; }",
+            "export function main(): void { grow({ v: 1 }); }"
+          ],
+          "limits": {
+            "instances": 2000
+          },
+          "limited": {
+            "dimension": "instances",
+            "used": 2000,
+            "requested": "1"
+          }
+        },
+        {
+          "name": "a-chain-that-the-test-does-not-end",
+          "source": [
+            "function grow<T>(x: T): int32 { if (has<{ v: int32 }>(x)) return 1; return grow<T[]>([]); }",
+            "export function main(): void { grow(1); }"
+          ],
+          "limits": {
+            "instances": 2000
+          },
+          "limited": {
+            "dimension": "instances",
+            "used": 2000,
+            "requested": "1"
+          }
+        },
+        {
+          "name": "the-kind-of-a-type-parameter",
+          "source": [
+            "function grow<T>(x: T): int32 { if (is<string>(x)) return grow<T[]>([]); return 2; }",
+            "export function run(): int32 { return grow(1) * 10 + grow(\"a\"); }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 22
+            }
+          ]
+        },
+        {
+          "name": "a-negated-test",
+          "source": [
+            "function grow<T>(x: T): int32 { if (!has<{ v: int32 }>(x)) return 0; return 1 + grow<T[]>([]); }",
+            "export function run(): int32 { return grow(1) * 10 + grow({ v: 1 }); }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 1
+            }
+          ]
+        },
+        {
+          "name": "both-operators",
+          "source": [
+            "function grow<T>(x: T, n: int32): int32 { if (n > 0 && has<{ v: int32 }>(x)) return x.v + grow<T[]>([], n); if (n < 0 || !has<{ v: int32 }>(x)) return 7; return 8; }",
+            "export function run(): int32 { return grow(1, 1) * 10 + grow({ v: 2 }, 1); }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 79
+            }
+          ]
+        },
+        {
+          "name": "a-conditional-value",
+          "source": [
+            "function grow<T>(x: T, n: int32): int32 { return (n > 0 ? has<{ v: int32 }>(x) : false) ? grow<T[]>([], n) + 1 : 3; }",
+            "export function run(): int32 { return grow(1, 1) * 10 + grow({ v: 2 }, 1); }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 34
+            }
+          ]
+        },
+        {
+          "name": "a-loop-that-never-ends",
+          "source": [
+            "function f<T>(x: T): int32 { while (!has<{ v: int32 }>(x)) { return 4; } return x.v; }",
+            "export function run(): int32 { return f(1) * 10 + f({ v: 2 }); }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 42
+            }
+          ]
+        },
+        {
+          "name": "a-switch-over-shapes",
+          "source": [
+            "function f<T>(x: T): int32 { switch (x) { case has<{ v: int32 }>: return x.v + f<T[]>([]); case is<string>: return 5; default: return 9; } }",
+            "export function run(): int32 { return f({ v: 2 }) * 100 + f(\"a\") * 10 + f(1); }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 1159
+            }
+          ]
+        },
+        {
+          "name": "an-answer-that-is-kept",
+          "source": [
+            "function f<T>(x: T): boolean { return has<{ v: int32 }>(x); }",
+            "function g<T>(x: T, n: int32): boolean { return n > 1 && has<{ v: int32 }>(x); }",
+            "export function run(): string { return `${f(1)} ${f({ v: 1 })} ${g(1, 2)} ${g({ v: 1 }, 2)} ${g({ v: 1 }, 1)}`; }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": "false true false true false"
+            }
+          ]
+        },
+        {
+          "name": "effects-before-the-test",
+          "source": [
+            "class C { n: int32; constructor() { this.n = 0; } }",
+            "function next(c: mut<C>): boolean { c.n += 1; return true; }",
+            "function f<T>(c: mut<C>, x: T): int32 { if (next(c) && has<{ v: int32 }>(x)) return x.v; return 0; }",
+            "export function run(): int32 { let c = new C(); const r = f(c, 1) + f(c, { v: 5 }); return c.n * 10 + r; }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 25
+            }
+          ]
+        },
+        {
+          "name": "a-truth-value-as-a-parameter",
+          "source": [
+            "function f<T, B extends comptime<boolean>>(x: T): int32 { if (B) return 1; return 2 + g<T, B>(x); }",
+            "function g<T, B extends comptime<boolean>>(x: T): int32 { if (B) return f<T[], B>([]); return 5; }",
+            "export function run(): int32 { return f<int32, true>(1) * 10 + f<int32, false>(1); }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 17
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the operand of a test that is left out still runs",
+      "cases": [
+        {
+          "name": "a-position-outside-of-the-list",
+          "source": [
+            "function f<T>(list: T[], i: uint32): int32 { try { if (has<{ v: int32 }>(list[i])) return 1; return 2; } catch (e) { return 3; } }",
+            "export function run(): int32 { const a: int32[] = [7]; const b: { v: int32 }[] = [{ v: 7 }]; return f(a, 0) * 1000 + f(a, 1) * 100 + f(b, 0) * 10 + f(b, 1); }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 2313
+            }
+          ]
+        },
+        {
+          "name": "a-position-outside-of-the-list-and-the-answer-is-read",
+          "source": [
+            "function f<T>(list: T[], i: uint32): string { try { const h = has<{ v: int32 }>(list[i]); return `${h}`; } catch (e) { return \"out\"; } }",
+            "export function run(): string { const a: int32[] = [7]; const b: { v: int32 }[] = [{ v: 7 }]; return `${f(a, 0)} ${f(a, 1)} ${f(b, 0)} ${f(b, 1)}`; }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": "false out true out"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "checks that wait for the closed types run where the instance can get",
+      "cases": [
+        {
+          "name": "a-shift-in-a-branch-that-never-runs",
+          "source": [
+            "function f<T, N extends comptime<uint32>>(x: T): int32 { if (has<{ v: int32 }>(x)) { return 1 << N; } return 0; }",
+            "export function run(): int32 { return f<int32, 32>(1); }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 0
+            }
+          ]
+        },
+        {
+          "name": "a-shift-that-can-run",
+          "source": [
+            "function f<T, N extends comptime<uint32>>(x: T): int32 { if (has<{ v: int32 }>(x)) { return 1 << N; } return 0; }",
+            "export function run(): int32 { return f<{ v: int32 }, 32>({ v: 1 }); }"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "NUM04",
+              "at": "N",
+              "start": 97,
+              "end": 98,
+              "related": [
+                {
+                  "at": "1",
+                  "start": 92,
+                  "end": 93
+                },
+                {
+                  "at": "f<{ v: int32 }, 32>({ v: 1 })",
+                  "start": 152,
+                  "end": 181
+                }
+              ],
+              "expected": 31,
+              "actual": 32
+            }
+          ]
+        },
+        {
+          "name": "a-shift-behind-a-type-that-is-not-there",
+          "source": [
+            "function f<T, N extends comptime<uint32>>(x: T): int32 { if (is<string>(x)) { return 1 << N; } return 0; }",
+            "export function run(): int32 { return f<int32, 32>(1); }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 0
+            }
+          ]
+        },
+        {
+          "name": "a-shift-behind-a-type-that-is-there",
+          "source": [
+            "function f<T, N extends comptime<uint32>>(x: T): int32 { if (is<string>(x)) { return 1 << N; } return 0; }",
+            "export function run(): int32 { return f<string, 32>(\"a\"); }"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "NUM04",
+              "at": "N",
+              "start": 90,
+              "end": 91,
+              "related": [
+                {
+                  "at": "1",
+                  "start": 85,
+                  "end": 86
+                },
+                {
+                  "at": "f<string, 32>(\"a\")",
+                  "start": 145,
+                  "end": 163
+                }
+              ],
+              "expected": 31,
+              "actual": 32
+            }
+          ]
+        },
+        {
+          "name": "an-array-in-a-branch-that-never-runs",
+          "source": [
+            "function f<T, N extends comptime<uint32>>(x: T): int32 { if (has<{ v: int32 }>(x)) { const a: int32[N] = [1]; return a[0]; } return 0; }",
+            "export function run(): int32 { return f<int32, 2>(1); }"
+          ],
+          "library": true,
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [],
+              "gives": 0
+            }
+          ]
+        },
+        {
+          "name": "an-array-that-can-run",
+          "source": [
+            "function f<T, N extends comptime<uint32>>(x: T): int32 { if (has<{ v: int32 }>(x)) { const a: int32[N] = [1]; return a[0]; } return 0; }",
+            "export function run(): int32 { return f<{ v: int32 }, 2>({ v: 1 }); }"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "CALL02",
+              "at": "[1]",
+              "start": 105,
+              "end": 108,
+              "related": [
+                {
+                  "at": "f<{ v: int32 }, 2>({ v: 1 })",
+                  "start": 175,
+                  "end": 203
+                }
+              ],
+              "expected": 2,
+              "actual": 1
+            }
+          ]
+        },
+        {
+          "name": "a-literal-shift-is-wrong-in-every-branch",
+          "source": [
+            "function f<T>(x: T): int32 { if (has<{ v: int32 }>(x)) { return 1 << 32; } return 0; }",
+            "export function run(): int32 { return f(1); }"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "NUM04",
+              "at": "32",
+              "start": 69,
+              "end": 71,
+              "related": [
+                {
+                  "at": "1",
+                  "start": 64,
+                  "end": 65
+                }
+              ],
+              "expected": 31,
+              "actual": 32
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,21 +1,21 @@
 import { NameRole, typeNameRole, typeHeadName, Primitive, primitiveSelfType, primitiveVoidType,
     primitiveBooleanType, primitiveStringType, primitiveNeverType, primitiveNullType, primitiveUndefinedType,
-    StaticAtom, staticIntegerArgument, staticMagnitude, staticTrueArgument, staticFalseArgument } from "./leaves.js";
-import { signatureParameter, sequenceTypeParameters, sequenceOriginMap, sequenceOriginField } from "./declaration-roles.js";
+    StaticAtom, openExtent, staticIntegerArgument, staticMagnitude, staticTrueArgument, staticFalseArgument } from "./leaves.js";
+import { signatureParameter, sequenceTypeParameters, sequenceRecord, sequenceRecordField } from "./declaration-roles.js";
 import { parameter as signatureInput } from "./declaration-data.js";
-import { sequence, signature, groupedType, application, negativeArgument, unionType, typeParameter } from "./type-data.js";
+import { sequence, signature, groupedType, application, arrayType, negativeArgument, unionType, typeParameter } from "./type-data.js";
 import { FunctionType } from "./type-syntax.js";
 import { issueSYN03, issueSYN05 } from "../diagnostics/codes.js";
 import { chargeParameter, chargeType } from "../diagnostics/dimensions.js";
 import { type Expectation, type TypeProduction } from "../platform/vocabulary.js";
 import { tokenAmp, tokenArrow, tokenBooleanType, tokenColon, tokenComma, tokenGreater, tokenInteger,
-    tokenLBrace, tokenLParen, tokenLess, tokenMinus, tokenPipe, tokenRBrace, tokenRParen, tokenSemicolon,
+    tokenLBrace, tokenLBracket, tokenLParen, tokenLess, tokenMinus, tokenPipe, tokenRBrace, tokenRBracket, tokenRParen, tokenSemicolon,
     tokenVoid, tokenWord } from "./terminals.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { Children, type Completions } from "./events.js";
-import { binding, failure, unsupported, keyword, memberBinding, reserved, word } from "./grammar.js";
+import { binding, failure, unsupported, keyword, memberBinding, readPointedName, reserved, word } from "./grammar.js";
 import type { Scanner } from "./scan.js";
 
 export function builtin(scanner: Scanner): Primitive | null {
@@ -65,11 +65,12 @@ class TypeParser {
         return failure(this.scanner, this.reports, expected, this.production);
     }
 
-    private map(this: mut<TypeParser>, depth: uint32): boolean {
+    // `{ name: T }` with one field at least.
+    private record(this: mut<TypeParser>, depth: uint32): boolean {
         const start = this.scanner.start();
         const first = this.events.count();
         if (!this.reports.checkDepth(chargeType, depth, this.scanner.span()) || !this.next()) return false;
-        while (!this.scanner.kind().same(tokenRBrace)) {
+        while (true) {
             const field = this.events.count();
             const name = this.scanner.span();
             if (!this.reports.admitNodes(chargeType, 3, name)
@@ -77,15 +78,16 @@ class TypeParser {
             if (!this.scanner.kind().same(tokenColon)) return failure(this.scanner, this.reports, "Colon", "BindingName");
             if (!this.next() || !this.read(depth + 1)) return false;
             const end = this.events.lastEnd();
-            const data = sequence(new Children(this.events, field), sequenceOriginField);
+            const data = sequence(new Children(this.events, field), sequenceRecordField);
             this.events.close(data, this.scanner.range(name.start(), end), field);
             if (this.scanner.kind().same(tokenComma) || this.scanner.kind().same(tokenSemicolon)) {
                 if (!this.next()) return false;
             } else if (!this.scanner.kind().same(tokenRBrace) && !this.scanner.lineBefore()) {
                 return this.missing("RBrace");
             }
+            if (this.scanner.kind().same(tokenRBrace)) break;
         }
-        const data = sequence(new Children(this.events, first), sequenceOriginMap);
+        const data = sequence(new Children(this.events, first), sequenceRecord);
         this.events.close(data, this.scanner.range(start, this.scanner.end()), first);
         return this.next();
     }
@@ -151,10 +153,11 @@ class TypeParser {
     }
 
     private named(this: mut<TypeParser>, role: NameRole, depth: uint32): boolean {
-        const span = this.scanner.span();
         const first = this.events.count();
-        const decoded = this.scanner.decodedName();
-        if (!this.next()) return false;
+        const name = readPointedName(this.scanner, this.reports, this.production);
+        if (name === null) return false;
+        const span = name.span;
+        const decoded = name.text;
         if (this.scanner.kind().same(tokenLess) && !this.scanner.lineBefore()) {
             this.events.text(typeHeadName, span, decoded);
             return this.application(first, span.start(), depth);
@@ -164,12 +167,12 @@ class TypeParser {
     }
 
     bound(this: mut<TypeParser>, depth: uint32): boolean {
-        return this.named(typeHeadName, depth);
+        return this.scanner.kind().same(tokenLBrace) ? this.record(depth) : this.named(typeHeadName, depth);
     }
 
     private atom(this: mut<TypeParser>, depth: uint32, primitive: Atom | null): boolean {
         const token = this.scanner.kind();
-        if (token.same(tokenLBrace)) return this.map(depth);
+        if (token.same(tokenLBrace)) return this.record(depth);
         if (token.same(tokenLParen)) return this.parentheses(depth);
         if (primitive === null) {
             if (!token.same(tokenWord) || reserved(this.scanner)) {
@@ -192,6 +195,39 @@ class TypeParser {
         return this.next();
     }
 
+    // The extents after an element. All of them belong to one array type. After `new` the first one needs a number.
+    private extents(this: mut<TypeParser>, depth: uint32, made: boolean): boolean {
+        if (!this.bracket()) return true;
+        const element = this.events.at(this.events.count() - 1);
+        const first = this.events.count() - element.width;
+        const start = element.span.start();
+        let inner = depth;
+        let end = start;
+        if (!this.reports.enter(chargeType, depth, this.scanner.span())) return false;
+        while (this.bracket()) {
+            inner += 1;
+            const bracket = this.scanner.span();
+            if (!this.reports.enter(chargeType, inner, bracket) || !this.next()) return false;
+            const open = !(made && inner === depth + 1) && this.scanner.kind().same(tokenRBracket);
+            if (open) this.events.leaf(openExtent, this.scanner.range(bracket.start(), this.scanner.end()));
+            else if (!this.argument(inner)) return false;
+            if (!this.scanner.kind().same(tokenRBracket)) return this.missing("RBracket");
+            end = this.scanner.end();
+            if (!this.next()) return false;
+        }
+        const data = arrayType(new Children(this.events, first));
+        this.events.close(data, this.scanner.range(start, end), first);
+        return true;
+    }
+
+    private bracket(): boolean { return this.scanner.kind().same(tokenLBracket) && !this.scanner.lineBefore(); }
+
+    // One type without alternatives, with the extents that follow it.
+    array(this: mut<TypeParser>, depth: uint32): boolean {
+        const primitive = builtin(this.scanner);
+        return this.atom(depth, primitive) && this.extents(depth, true);
+    }
+
     read(this: mut<TypeParser>, depth: uint32): boolean {
         return this.alternatives(depth, scanner => builtin(scanner));
     }
@@ -208,7 +244,8 @@ class TypeParser {
         while (true) {
             const head = this.scanner.span();
             const primitive = read(this.scanner);
-            if (!this.atom(depth, primitive)) return false;
+            const sized = !is<StaticAtom | Negative>(primitive);
+            if (!this.atom(depth, primitive) || (sized && !this.extents(depth, false))) return false;
             if (union && is<FunctionType>(this.events.at(this.events.count() - 1).data)) {
                 this.reports.report(Finding.difference(issueSYN03, head, null, "Type", "LParen"));
                 return false;
@@ -230,6 +267,12 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
     production: TypeProduction, depth: uint32): boolean {
     let parser = new TypeParser(scanner, events, reports, production, "Type");
     return parser.read(depth);
+}
+
+// The type of `new T[4]()`.
+export function readArray(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>, depth: uint32): boolean {
+    let parser = new TypeParser(scanner, events, reports, "Expression", "Type");
+    return parser.array(depth);
 }
 
 export function readResult(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>, depth: uint32): boolean {
@@ -264,7 +307,8 @@ export function typeParameters(scanner: mut<Scanner>, events: mut<Completions>, 
             if (!scanner.scan(reports)) return false;
             if (scanner.kind().same(tokenAmp) && !scanner.scan(reports)) return false;
             while (true) {
-                if (!scanner.kind().same(tokenWord) || reserved(scanner) || builtin(scanner) !== null) {
+                const shape = scanner.kind().same(tokenLBrace);
+                if (!shape && (!scanner.kind().same(tokenWord) || reserved(scanner) || builtin(scanner) !== null)) {
                     return failure(scanner, reports, "Type", "Constraint");
                 }
                 if (!reports.admitNodes(chargeType, 1, scanner.span()) || !readBound(scanner, events, reports, "Bound", 1)) return false;

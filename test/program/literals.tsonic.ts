@@ -7,6 +7,7 @@ import { Error, is, move, type mut } from "../../src/platform/core.js";
 import { appendRow, createList } from "../../src/platform/list.js";
 import { unitLength } from "../../src/platform/strings.js";
 import { SourceText } from "../../src/platform/text.js";
+import { Items } from "../../src/source/items.js";
 import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from "../../src/source/limits.js";
 import { ModuleKey, SourcePaths, UnitSource } from "../../src/source/project.js";
 import { ModuleConstant } from "../../src/syntax/declaration.js";
@@ -18,7 +19,7 @@ import { Types } from "../../src/types/formation.js";
 import { typeName } from "../../src/types/type-names.js";
 import type { TypeId, TypeRow } from "../../src/types/type-rows.js";
 import { preparePrimitives } from "../../src/typing/context.js";
-import { fitNumber } from "../../src/typing/literals.js";
+import { fitNumber, Unfit } from "../../src/typing/literals.js";
 
 function parsed(text: string, reports: mut<Reports>): Syntax {
     const paths = new SourcePaths("main.ts", "main.ts");
@@ -28,7 +29,7 @@ function parsed(text: string, reports: mut<Reports>): Syntax {
     if (file === null || reports.hasErrors()) throw new Error("Invalid literal input");
     let sources = createList<ParsedFile>();
     appendRow(sources, move(file));
-    return new Syntax(move(sources));
+    return new Syntax(move(sources), new Items());
 }
 
 function destination(name: string, syntax: Syntax, types: mut<Types>, reports: mut<Reports>): TypeId | null {
@@ -55,6 +56,7 @@ export function sample(text: string, name: string): string {
     const count = types.count();
     const value = fitNumber(syntax, types, data.value.of(node), type, reports);
     if (value === null) return reports.latestCode().name;
+    if (is<Unfit>(value)) return value.code.diagnostic.name;
     const identity = types.existingPrimitive(value.kind);
     if (count !== types.count()) throw new Error("Type allocated after publication");
     return typeName(types.kind(identity));

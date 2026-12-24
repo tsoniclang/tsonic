@@ -1,0 +1,296 @@
+{
+  "rules": [
+    {
+      "rule": "A method and a static function can wait",
+      "cases": [
+        {
+          "name": "every-form",
+          "source": [
+            "async function pause(): Task<int32> { return 1; }",
+            "class Store { n: int32; constructor() { this.n = 2; }",
+            "async load(): Task<int32> { const own = this.n; return own + await pause(); }",
+            "private async part(): Task<int32> { return await pause(); }",
+            "static async first(): Task<int32> { return await pause(); }",
+            "async take(this: owned<Store>): Task<int32> { const more = await pause(); return this.n + more; }",
+            "async change(this: mut<Store>): Task<void> { this.n = 3; await pause(); }",
+            "async all(): Task<int32> { const a = this.part(); return await move(a); } }",
+            "export async function run(): Task<int32> { let store = new Store(); await store.change(); return await store.load() + await Store.first() + await store.all() + await move(store).take(); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "the-names-async-and-star-free",
+          "source": [
+            "class Names { async: int32; constructor() { this.async = 1; } }",
+            "class Calls { async(): int32 { return 2; } static static(): int32 { return 3; } }",
+            "export function run(): int32 { return new Names().async + new Calls().async() + Calls.static(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 6 }]
+        },
+        {
+          "name": "a-method-async-that-waits",
+          "source": [
+            "class Calls { async async(): Task<int32> { return 2; } }",
+            "export async function run(): Task<int32> { return await new Calls().async(); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "generic",
+          "source": [
+            "class Box<T extends ImplicitlyCopyable & Sendable> { item: T; constructor(item: T) { this.item = item; } async get(): Task<T> { const own = this.item; await pause(); return own; } async or<U extends Copyable & Sendable>(other: owned<U>): Task<U> { await pause(); return move(other); } }",
+            "async function pause(): Task<void> {}",
+            "export async function run(): Task<int32> { const box = new Box<int32>(3); return await box.get() + await box.or<int32>(4); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "through-an-interface",
+          "source": [
+            "interface Source { read(): Task<int32>; }",
+            "class File implements Source { async read(): Task<int32> { return 1; } }",
+            "export async function run(source: Source): Task<int32> { const task = source.read(); return await move(task); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        }
+      ]
+    },
+    {
+      "rule": "The result is a task",
+      "cases": [
+        {
+          "name": "another-result",
+          "source": [
+            "class A { async f(): int32 { return 1; } }",
+            "export function run(): void {}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SUSPEND01", "at": "int32", "start": 21, "end": 26, "related": [{ "at": "async", "start": 10, "end": 15 }] }
+          ]
+        },
+        {
+          "name": "a-lent-result",
+          "source": [
+            "class A { n: Task<int32>; constructor(n: owned<Task<int32>>) { this.n = move(n); } async f(): borrow<Task<int32>, this> { return this.n; } }",
+            "export function run(): void {}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SUSPEND01", "at": "borrow<Task<int32>, this>", "start": 94, "end": 119, "related": [{ "at": "async", "start": 83, "end": 88 }] }
+          ]
+        },
+        {
+          "name": "without-async",
+          "source": [
+            "class A { f(): Task<int32> { return await g(); } }",
+            "async function g(): Task<int32> { return 1; }",
+            "export function run(): void {}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SUSPEND02", "at": "await g()", "start": 36, "end": 45, "related": [{ "at": "f(): Task<int32> { return await g(); }", "start": 10, "end": 48 }] }
+          ]
+        },
+        {
+          "name": "an-ordinary-method-passes-a-task-on",
+          "source": [
+            "class A { f(): Task<int32> { return g(); } }",
+            "async function g(): Task<int32> { return 1; }",
+            "export async function run(): Task<int32> { return await new A().f(); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-result-of-the-wrong-type",
+          "source": [
+            "class A { async f(): Task<int32> { return \"a\"; } }",
+            "export function run(): void {}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "\"a\"", "start": 42, "end": 45, "related": [{ "at": "Task<int32>", "start": 21, "end": 32 }], "expected": "Int32", "actual": "String" }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A lent receiver ends at the first suspension",
+      "cases": [
+        {
+          "name": "it-is-used-after",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "class A { n: int32; constructor() { this.n = 1; } async f(): Task<int32> { await pause(); return this.n; } }",
+            "export function run(): void {}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SUSPEND03", "at": "this.n", "start": 135, "end": 141, "related": [{ "at": "A", "start": 44, "end": 45 }] }
+          ]
+        },
+        {
+          "name": "it-is-changed-after",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "class A { n: int32; constructor() { this.n = 1; } async f(this: mut<A>): Task<void> { await pause(); this.n = 2; } }",
+            "export function run(): void {}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SUSPEND03", "at": "this.n", "start": 139, "end": 145, "related": [{ "at": "this: mut<A>", "start": 96, "end": 108 }] }
+          ]
+        },
+        {
+          "name": "in-a-finalizer",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "class A { n: int32; constructor() { this.n = 1; } async f(this: mut<A>): Task<void> { try { await pause(); } finally { this.n = 2; } } }",
+            "export function run(): void {}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SUSPEND03", "at": "this.n", "start": 157, "end": 163, "related": [{ "at": "this: mut<A>", "start": 96, "end": 108 }] }
+          ]
+        },
+        {
+          "name": "an-owned-receiver-stays",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "class A { n: int32; constructor() { this.n = 1; } async f(this: owned<A>): Task<int32> { try { await pause(); } finally { this.n = 2; } return this.n; } }",
+            "export async function run(): Task<int32> { return await new A().f(); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "an-owned-receiver-that-is-not-sendable",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "interface Shape { area(): int32; }",
+            "class Square implements Shape { area(): int32 { return 1; } }",
+            "class A { shape: Shape; constructor(shape: owned<Shape>) { this.shape = move(shape); } async f(this: owned<A>): Task<int32> { await pause(); return this.shape.area(); } }",
+            "export function run(): void {}"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "an-owned-receiver-that-must-be-finished",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "class A { constructor() {} @finish end(this: owned<A>): void {} async f(this: owned<A>): Task<void> { await pause(); move(this).end(); } }",
+            "export function run(): void {}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "await pause()", "start": 140, "end": 153, "related": [{ "at": "this: owned<A>", "start": 110, "end": 124 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "Where the marks cannot stand",
+      "cases": [
+        {
+          "name": "a-constructor",
+          "source": [
+            "class A { async constructor() {} }",
+            "export function run(): void {}"
+          ],
+          "library": true,
+          "refused": [{ "code": "SYN06", "at": "constructor", "start": 16, "end": 27, "actual": "Word", "production": "Class" }]
+        },
+        {
+          "name": "a-generator-as-constructor",
+          "source": [
+            "class A { *constructor() {} }",
+            "export function run(): void {}"
+          ],
+          "library": true,
+          "refused": [{ "code": "SYN06", "at": "constructor", "start": 11, "end": 22, "actual": "Word", "production": "Class" }]
+        },
+        {
+          "name": "after-drop",
+          "source": [
+            "class A { constructor() {} @drop async end(this: mut<A>): Task<void> {} }",
+            "export function run(): void {}"
+          ],
+          "library": true,
+          "refused": [{ "code": "SYN06", "at": "async", "start": 33, "end": 38, "actual": "Word", "production": "Decorator" }]
+        },
+        {
+          "name": "after-finish",
+          "source": [
+            "class A { constructor() {} @finish async end(this: owned<A>): Task<void> {} }",
+            "export function run(): void {}"
+          ],
+          "library": true,
+          "refused": [{ "code": "SYN06", "at": "async", "start": 35, "end": 40, "actual": "Word", "production": "Decorator" }]
+        },
+        {
+          "name": "before-static",
+          "source": [
+            "class A { async static f(): Task<void> {} }",
+            "export function run(): void {}"
+          ],
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": "f", "start": 23, "end": 24, "expected": "LParen", "actual": "Word" }]
+        },
+        {
+          "name": "a-field",
+          "source": [
+            "class A { async n: int32; constructor() { this.n = 1; } }",
+            "export function run(): void {}"
+          ],
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": ":", "start": 17, "end": 18, "expected": "LParen", "actual": "Colon" }]
+        },
+        {
+          "name": "a-readonly-field",
+          "source": [
+            "class A { readonly async n: int32; constructor() { this.n = 1; } }",
+            "export function run(): void {}"
+          ],
+          "library": true,
+          "refused": [{ "code": "SYN06", "at": "async", "start": 19, "end": 24, "actual": "Word", "production": "Class" }]
+        },
+        {
+          "name": "a-requirement",
+          "source": [
+            "interface A { async f(): Task<void>; }",
+            "export function run(): void {}"
+          ],
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": "f", "start": 20, "end": 21, "expected": "LParen", "actual": "Word" }]
+        },
+        {
+          "name": "an-operator",
+          "source": [
+            "class A { static async [operators.add](a: A, b: A): Task<A> { return new A(); } }",
+            "export function run(): void {}"
+          ],
+          "library": true,
+          "refused": [{ "code": "SYN06", "at": "[", "start": 23, "end": 24, "actual": "LBracket", "production": "Class" }]
+        },
+        {
+          "name": "on-the-line-before",
+          "source": [
+            "class A { async",
+            "f(): Task<void> {} }",
+            "export function run(): void {}"
+          ],
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": "f", "start": 16, "end": 17, "expected": "Colon", "actual": "Word" }]
+        }
+      ]
+    }
+  ]
+}
