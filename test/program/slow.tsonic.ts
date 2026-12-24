@@ -1,38 +1,148 @@
 import { Id } from "../../src/base/id.js";
 import { type Uint32Vector, zeros } from "../../src/base/uint32-vector.js";
 import type { BodyRows } from "../../src/core/body.js";
-import { Widen } from "../../src/core/build.js";
+import { ClosureBuild, Widen } from "../../src/core/build.js";
 import { bodyOfTarget, BuiltInTarget, Call, elementUse, SlotTarget, ValueTarget } from "../../src/core/call.js";
+import { CallableConstant, type Constant } from "../../src/core/constant.js";
 import { Advance, Await, Loop, Yield } from "../../src/core/control.js";
 import { Fillers, wholeSlot } from "../../src/core/fillers.js";
 import { Inputs, resultOf } from "../../src/core/inputs.js";
-import { ExternalKey, InstanceKey } from "../../src/core/key.js";
+import { type DeliveryKey, type ExternalId, ExternalKey, InstanceKey } from "../../src/core/key.js";
 import { type Cleanup, partType } from "../../src/core/layout.js";
 import type { Operation, OperationId, OperationRow } from "../../src/core/operation.js";
 import type { PlaceId, Taken } from "../../src/core/place.js";
 import { type LivePlace, Release, type ReleaseStep } from "../../src/core/release.js";
+import type { CallSignature } from "../../src/core/signature.js";
 import { isResult, type Slot, type SlotId } from "../../src/core/slot.js";
 import { Borrow, Copy, Move, Write } from "../../src/core/transfer.js";
 import { type borrow, is, move, type mut, type uint32 } from "../../src/platform/core.js";
 import { BodyList } from "../../src/program/body-list.js";
+import type { Entry } from "../../src/program/boundary.js";
 import { Outline } from "../../src/program/outline.js";
 import type { Program } from "../../src/program/program.js";
 import { TypeContents } from "../../src/program/type-contents.js";
-import { kindAsyncSequence, kindCallable, kindInterface, kindSequence, kindTask } from "../../src/types/domains.js";
+import { kindAsyncSequence, kindCallable, kindInterface, kindMutex, kindSequence, kindTask } from "../../src/types/domains.js";
 import type { TypeId, TypeRow } from "../../src/types/type-rows.js";
 
 // The same answers as the files of `src/program`, by a search that begins again for each question.
+
+function slowType(program: Program, rows: BodyRows, value: Taken): TypeId | null {
+    if (is<Id<Slot>>(value)) return rows.slots.at(value).type;
+    const constant = program.rows.constants.at(value);
+    return is<CallableConstant>(constant) ? constant.type : null;
+}
+
+// Which types the program gives to code outside of it, and which it gets from there: every rule once more, until nothing is new.
+class SlowOutside {
+    private given: Uint32Vector;
+    private got: Uint32Vector;
+    private grows: boolean;
+
+    constructor(program: Program) {
+        this.given = zeros(program.types.count());
+        this.got = zeros(program.types.count());
+        this.grows = true;
+        const contents = new TypeContents(program);
+        while (this.grows) {
+            this.grows = false;
+            for (let row: uint32 = 0; row < program.rows.externals.count(); row += 1) {
+                this.passes(program, program.rows.externals.at(new Id<ExternalKey>(row)).signature, 0, true);
+            }
+            for (let row: uint32 = 0; row < program.rows.entries.count(); row += 1) {
+                const entry = program.rows.entries.at(new Id<Entry>(row));
+                this.passes(program, program.rows.instances.at(entry.instance).signature, 0, false);
+            }
+            for (let row: uint32 = 0; row < program.rows.deliveries.count(); row += 1) {
+                const delivery = program.rows.deliveries.at(new Id<DeliveryKey>(row));
+                if (this.given.at(delivery.seen.position) === 0) continue;
+                for (let slot: uint32 = 0; slot < delivery.functions.count; slot += 1) {
+                    this.passes(program, program.rows.instances.at(program.rows.pool.at(delivery.functions, slot)).signature, 1, false);
+                }
+            }
+            this.calls(program);
+            for (let position: uint32 = 0; position < program.types.count(); position += 1) this.type(program, contents, new Id<TypeRow>(position));
+        }
+    }
+
+    gives(type: TypeId): boolean { return this.got.at(type.position) !== 0; }
+
+    private mark(this: mut<SlowOutside>, type: TypeId, given: boolean): void {
+        if (given ? this.given.at(type.position) !== 0 : this.got.at(type.position) !== 0) return;
+        if (given) this.given.replace(type.position, 1);
+        else this.got.replace(type.position, 1);
+        this.grows = true;
+    }
+
+    // A call across the border. `given` says that the program is the one who calls.
+    private passes(this: mut<SlowOutside>, program: Program, signature: CallSignature, from: uint32, given: boolean): void {
+        for (let position = from; position < signature.inputs.count; position += 1) {
+            const input = program.rows.inputs.at(program.rows.pool.at(signature.inputs, position));
+            this.mark(input.type, given);
+            if (input.content.mutable()) this.mark(input.type, !given);
+        }
+        this.mark(signature.result, !given);
+    }
+
+    private calls(this: mut<SlowOutside>, program: Program): void {
+        const bodies = new BodyList(program);
+        for (let body: uint32 = 0; body < bodies.count; body += 1) {
+            const rows: borrow<BodyRows> = bodies.code(program, body).body.rows;
+            for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
+                const call = rows.operations.at(new Id<OperationRow>(position)).operation;
+                if (!is<Call>(call) || !is<SlotTarget>(call.target)) continue;
+                const seen = slowType(program, rows, rows.taken.at(rows.pool.at(call.inputs, 0)));
+                if (seen === null || this.got.at(seen.position) === 0) continue;
+                if (call.result !== null) this.mark(rows.slots.at(call.result).type, false);
+                for (let input: uint32 = 1; input < call.inputs.count; input += 1) {
+                    const value = rows.taken.at(rows.pool.at(call.inputs, input));
+                    if (!is<Id<Slot>>(value)) continue;
+                    this.mark(rows.slots.at(value).type, true);
+                    if (rows.slots.at(value).content.mutable()) this.mark(rows.slots.at(value).type, false);
+                }
+            }
+        }
+    }
+
+    private type(this: mut<SlowOutside>, program: Program, contents: TypeContents, type: TypeId): void {
+        const parts = contents.named();
+        for (let edge = parts.first(type.position); edge !== 0; edge = parts.next(edge)) {
+            if (this.given.at(parts.target(edge)) !== 0) this.mark(type, true);
+            if (this.got.at(parts.target(edge)) !== 0) this.mark(type, false);
+        }
+        const given = this.given.at(type.position) !== 0;
+        const got = this.got.at(type.position) !== 0;
+        if ((!given && !got) || program.types.open(type)) return;
+        const kind = program.types.kind(type);
+        const layout = program.rows.classLayout(type);
+        if (kind.same(kindMutex) || contents.changes(type) || (layout !== null && layout.form.reference)) {
+            this.mark(type, true);
+            this.mark(type, false);
+        }
+        if (!kind.same(kindCallable)) return;
+        for (let position: uint32 = 0; position < program.types.parameterCount(type); position += 1) {
+            const input = program.types.input(type, position);
+            if (got || input.access.mutable()) this.mark(input.type, true);
+            if (given || input.access.mutable()) this.mark(input.type, false);
+        }
+        if (given) this.mark(program.types.resultType(type), true);
+        if (got) this.mark(program.types.resultType(type), false);
+    }
+}
 
 // Whether running a body can start a task: a search from the body along what it calls and releases.
 class SlowSearch {
     private seenBodies: Uint32Vector;
     private seenTypes: Uint32Vector;
+    private seenValues: Uint32Vector;
     private readonly contents: TypeContents;
+    private readonly known: SlowOutside;
 
     constructor(program: Program) {
         this.seenBodies = zeros(new BodyList(program).count);
         this.seenTypes = zeros(program.types.count());
+        this.seenValues = zeros(program.types.count());
         this.contents = new TypeContents(program);
+        this.known = new SlowOutside(program);
     }
 
     body(this: mut<SlowSearch>, program: Program, body: uint32): boolean {
@@ -62,7 +172,8 @@ class SlowSearch {
         if (this.seenTypes.at(type.position) !== 0) return false;
         this.seenTypes.replace(type.position, 1);
         const kind = program.types.kind(type);
-        if (kind.same(kindTask) || kind.same(kindSequence) || kind.same(kindAsyncSequence) || kind.same(kindCallable) || kind.same(kindInterface)) return true;
+        if (kind.same(kindTask) || kind.same(kindSequence) || kind.same(kindAsyncSequence)) return true;
+        if (kind.same(kindCallable) || kind.same(kindInterface)) return this.held(program, type);
         const layout = program.rows.classLayout(type);
         if (layout !== null && layout.form.category !== null) return true;
         for (let position: uint32 = 0; position < program.rows.cleanups.count(); position += 1) {
@@ -78,24 +189,87 @@ class SlowSearch {
 
     private calls(type: TypeId): boolean { return this.contents.functions(type) || this.contents.interfaces(type); }
 
+    private external(this: mut<SlowSearch>, program: Program, target: ExternalId): boolean {
+        const signature = program.rows.externals.at(target).signature;
+        if (this.gives(program, signature.result)) return true;
+        for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {
+            const input = program.rows.inputs.at(program.rows.pool.at(signature.inputs, position));
+            if (this.calls(input.type) || (input.content.owned() && this.release(program, input.type))) return true;
+        }
+        return false;
+    }
+
     private call(this: mut<SlowSearch>, program: Program, rows: BodyRows, call: Call): boolean {
         const target = call.target;
         if (is<Id<InstanceKey>>(target)) return this.body(program, new BodyList(program).instance(target));
-        if (is<Id<ExternalKey>>(target)) {
-            const signature = program.rows.externals.at(target).signature;
-            if (this.gives(program, signature.result)) return true;
-            for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {
-                const input = program.rows.inputs.at(program.rows.pool.at(signature.inputs, position));
-                if (this.calls(input.type) || (input.content.owned() && this.release(program, input.type))) return true;
-            }
-            return false;
+        if (is<Id<ExternalKey>>(target)) return this.external(program, target);
+        if (is<ValueTarget>(target)) return this.value(program, slowType(program, rows, target.callee));
+        if (is<SlotTarget>(target)) {
+            return this.requirement(program, slowType(program, rows, rows.taken.at(rows.pool.at(call.inputs, 0))), target.position);
         }
         if (!is<BuiltInTarget>(target)) return true;
         const elements = elementUse(target);
         if (elements !== null && elements.operation.effect.elements.releases && this.release(program, elements.type)) return true;
+        if (!target.operation.effect.calls) return false;
         for (let position: uint32 = 0; position < call.inputs.count; position += 1) {
-            const value = rows.taken.at(rows.pool.at(call.inputs, position));
-            if (is<Id<Slot>>(value) && this.calls(rows.slots.at(value).type)) return true;
+            const type = slowType(program, rows, rows.taken.at(rows.pool.at(call.inputs, position)));
+            if (type !== null && program.types.kind(type).same(kindCallable) && this.value(program, type)) return true;
+        }
+        return false;
+    }
+
+    // Every function of the program that has this type.
+    value(this: mut<SlowSearch>, program: Program, type: TypeId | null): boolean {
+        if (type === null || this.seenValues.at(type.position) !== 0) return false;
+        this.seenValues.replace(type.position, 1);
+        if (this.known.gives(type)) return true;
+        const bodies = new BodyList(program);
+        for (let row: uint32 = 0; row < program.rows.constants.count(); row += 1) {
+            const constant = program.rows.constants.at(new Id<Constant>(row));
+            if (!is<CallableConstant>(constant) || !constant.type.same(type)) continue;
+            const target = constant.target;
+            if (is<Id<InstanceKey>>(target) ? this.body(program, target.position) : this.external(program, target)) return true;
+        }
+        for (let body: uint32 = 0; body < bodies.count; body += 1) {
+            const rows: borrow<BodyRows> = bodies.code(program, body).body.rows;
+            for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
+                const operation = rows.operations.at(new Id<OperationRow>(position)).operation;
+                if (!is<ClosureBuild>(operation) || !rows.slots.at(operation.result).type.same(type)) continue;
+                if (this.body(program, bodies.closure(operation.body))) return true;
+            }
+        }
+        return false;
+    }
+
+    // The functions of all classes at this position.
+    requirement(this: mut<SlowSearch>, program: Program, type: TypeId | null, slot: uint32): boolean {
+        if (type === null) return false;
+        if (this.known.gives(type)) return true;
+        for (let row: uint32 = 0; row < program.rows.deliveries.count(); row += 1) {
+            const delivery = program.rows.deliveries.at(new Id<DeliveryKey>(row));
+            if (delivery.seen.same(type) && this.body(program, program.rows.pool.at(delivery.functions, slot).position)) return true;
+        }
+        return false;
+    }
+
+    // What the functions of this type own, or the classes behind this interface.
+    private held(this: mut<SlowSearch>, program: Program, type: TypeId): boolean {
+        if (this.known.gives(type)) return true;
+        for (let row: uint32 = 0; row < program.rows.deliveries.count(); row += 1) {
+            const delivery = program.rows.deliveries.at(new Id<DeliveryKey>(row));
+            if (delivery.seen.same(type) && this.release(program, delivery.concrete)) return true;
+        }
+        const bodies = new BodyList(program);
+        for (let body: uint32 = 0; body < bodies.count; body += 1) {
+            const rows: borrow<BodyRows> = bodies.code(program, body).body.rows;
+            for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
+                const arrow = rows.operations.at(new Id<OperationRow>(position)).operation;
+                if (!is<ClosureBuild>(arrow) || !rows.slots.at(arrow.result).type.same(type)) continue;
+                for (let capture: uint32 = 0; capture < arrow.captures.count; capture += 1) {
+                    const value = rows.captures.at(rows.pool.at(arrow.captures, capture)).value;
+                    if (is<Id<Slot>>(value) && rows.slots.at(value).content.owned() && this.release(program, rows.slots.at(value).type)) return true;
+                }
+            }
         }
         return false;
     }
@@ -131,6 +305,16 @@ export function slowBody(program: Program, body: uint32): boolean {
 export function slowRelease(program: Program, type: uint32): boolean {
     let search = new SlowSearch(program);
     return search.release(program, new Id<TypeRow>(type));
+}
+
+export function slowValue(program: Program, type: uint32): boolean {
+    if (!program.types.kind(new Id<TypeRow>(type)).same(kindCallable)) return false;
+    let search = new SlowSearch(program);
+    return search.value(program, new Id<TypeRow>(type));
+}
+export function slowRequirement(program: Program, type: uint32, slot: uint32): boolean {
+    let search = new SlowSearch(program);
+    return search.requirement(program, new Id<TypeRow>(type), slot);
 }
 
 function holds(marks: Uint32Vector, value: Id<Slot> | null): boolean { return value !== null && marks.at(value.position) !== 0; }

@@ -57,6 +57,13 @@ export function usesExternal(program: Program, callers: Callers, name: string): 
 }
 export function bodyReaches(reached: Reached, body: uint32): boolean { return reached.body(body); }
 export function releaseReaches(reached: Reached, type: uint32): boolean { return reached.release(new Id<TypeRow>(type)); }
+// Zero for another type.
+export function requirementsOf(program: Program, type: uint32): uint32 {
+    const layout = program.rows.interfaceLayout(new Id<TypeRow>(type));
+    return layout === null ? 0 : layout.requirements.count;
+}
+export function valueReaches(reached: Reached, type: uint32): boolean { return reached.value(new Id<TypeRow>(type)); }
+export function requirementReaches(reached: Reached, type: uint32, slot: uint32): boolean { return reached.requirement(new Id<TypeRow>(type), slot); }
 
 export function frames(program: Program): Frames { return new Frames(program, new BodyList(program)); }
 export function frameInside(frames: Frames, body: uint32, call: uint32): boolean { return frames.inside(body, new Id<OperationRow>(call)); }

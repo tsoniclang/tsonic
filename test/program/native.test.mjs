@@ -42,6 +42,8 @@ const at = (names, name) => { assert.ok(names.has(name), name + " in " + [...nam
 function reaching(program, reached) {
     return {
         bodies: [...bodiesOf(program)].filter(([, body]) => api.bodyReaches(reached, body)).map(([name]) => name).sort(),
+        value: name => api.valueReaches(reached, at(typesOf(program), name)),
+        requirement: (name, slot) => api.requirementReaches(reached, at(typesOf(program), name), slot),
         release: name => api.releaseReaches(reached, at(typesOf(program), name)),
     };
 }
@@ -85,9 +87,58 @@ export function main(): void {
 }
 `);
     const found = reaching(program, api.startsTask(api.callers(program)));
-    for (const name of ["step", "load", "each", "start", "drop", "clear", "main"]) assert.ok(found.bodies.includes(name), name);
-    for (const name of ["nameOf", "plain"]) assert.ok(!found.bodies.includes(name), name);
+    for (const name of ["step", "load", "start", "drop", "clear", "main"]) assert.ok(found.bodies.includes(name), name);
+    for (const name of ["nameOf", "plain", "each"]) assert.ok(!found.bodies.includes(name), name);
     assert.deepEqual(["Job", "Row", "Person"].map(found.release), [true, false, false]);
+});
+
+test("a call that finds its function in a value reaches what the program puts there", () => {
+    const program = compile(`
+async function step(): Task<void> { }
+interface Shape { area(): int32; draw(): void; }
+class Square implements Shape { constructor() { } area(): int32 { return 1; } draw(): void { const task = step(); } }
+class Plain implements Shape { constructor() { } area(): int32 { return 2; } draw(): void { } }
+function begins(n: int32): int32 { const task = step(); return n; }
+function twice(n: int32): int32 { return n + n; }
+function calm(f: (a: int32, b: int32) => int32): int32 { return f(1, 2); }
+function busy(f: (n: int32) => int32): int32 { return f(1); }
+function area(shape: Shape): int32 { return shape.area(); }
+function draw(shape: Shape): void { shape.draw(); }
+function rewrites(text: string): string { return text.replaceAll(/a/, m => "b"); }
+function keeps(rows: mut<((n: int32) => int32)[]>): void { rows.add(twice); }
+function ends(f: owned<() => boolean>): void { }
+function drops(f: owned<(b: boolean) => boolean>): void { }
+export function main(): void {
+    calm((a, b) => a + b);
+    busy(twice);
+    busy(begins);
+    area(new Square());
+    draw(new Plain());
+    let rows: ((n: int32) => int32)[] = [];
+    keeps(rows);
+    rewrites("a");
+    ends(() => true);
+    drops(b => b);
+}
+`);
+    const found = reaching(program, api.startsTask(api.callers(program)));
+    for (const name of ["begins", "busy", "draw", "main"]) assert.ok(found.bodies.includes(name), name);
+    for (const name of ["twice", "calm", "area", "rewrites", "keeps", "ends", "drops"]) assert.ok(!found.bodies.includes(name), name);
+    assert.deepEqual([found.value("(int32, int32) => int32"), found.value("(int32) => int32")], [false, true]);
+    assert.deepEqual([0, 1].map(slot => found.requirement("Shape", slot)), [false, true]);
+});
+
+test("a function that code outside of the program can give can do everything", () => {
+    const text = `
+class Row { run: (n: int32) => void; constructor(run: owned<(n: int32) => void>) { this.run = move(run); } }
+export function given(row: Row): void { row.run(1); }
+export function gives(): (f: (b: boolean) => void) => void { return f => { f(true); }; }
+export function own(): int32 { const f = (n: int32): int32 => n; return f(1); }
+`;
+    const program = compile(text, { library: true });
+    const found = reaching(program, api.startsTask(api.callers(program)));
+    assert.deepEqual(["given", "gives", "own"].map(name => found.bodies.includes(name)), [true, false, false]);
+    assert.deepEqual(["(int32) => void", "(boolean) => void", "(int32) => int32"].map(found.value), [true, true, false]);
 });
 
 test("a constant is read directly, through a constant that contains it and through a call", () => {
@@ -285,6 +336,10 @@ function differences(program, other) {
         if (api.frameInside(frames, body, row) !== (callee !== null && !reaches(callee, body))) found.push(`${name} operation ${row} frame`);
     }
     for (const type of range(api.typeCount(program))) {
+        if (api.valueReaches(started, type) !== slow.slowValue(other, type)) found.push(`a function ${api.typeText(program, type)}`);
+        for (const slot of range(api.requirementsOf(program, type))) {
+            if (api.requirementReaches(started, type, slot) !== slow.slowRequirement(other, type, slot)) found.push(`${api.typeText(program, type)} at ${slot}`);
+        }
         if (api.releaseReaches(started, type) !== slow.slowRelease(other, type)) found.push(`release of ${api.typeText(program, type)}`);
     }
     return found;

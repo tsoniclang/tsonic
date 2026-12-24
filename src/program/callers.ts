@@ -2,42 +2,57 @@ import { Graph } from "../base/graph.js";
 import { Id } from "../base/id.js";
 import { type Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { BodyRows } from "../core/body.js";
-import { BuiltInTarget, Call, elementUse } from "../core/call.js";
+import { ClosureBuild } from "../core/build.js";
+import { BuiltInTarget, Call, elementUse, SlotTarget, ValueTarget } from "../core/call.js";
 import { AggregateConstant, CallableConstant, type Constant, FilledConstant } from "../core/constant.js";
 import { Advance, Await, Yield } from "../core/control.js";
-import { type ExternalId, ExternalKey, InstanceKey } from "../core/key.js";
-import { type ClassLayout, type Cleanup, partType } from "../core/layout.js";
+import { type DeliveryKey, type ExternalId, ExternalKey, InstanceKey } from "../core/key.js";
+import { type ClassLayout, type Cleanup, type InterfaceLayout, partType } from "../core/layout.js";
 import type { Operation, OperationRow } from "../core/operation.js";
+import type { Taken } from "../core/place.js";
 import { Release, type ReleaseStep } from "../core/release.js";
 import type { Slot } from "../core/slot.js";
 import type { Verified } from "../core/verified.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
-import { kindAsyncSequence, kindCallable, kindInterface, kindTask, produces } from "../types/domains.js";
+import { kindAsyncSequence, kindCallable, kindTask, produces } from "../types/domains.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import type { BodyList } from "./body-list.js";
 import { Operands } from "./operands.js";
+import { Outside } from "./outside.js";
 import type { Program } from "./program.js";
 import { TypeContents } from "./type-contents.js";
 
-// The numbers of the nodes: first the bodies, then the release of each type, the constants and the external functions.
+// The numbers of the nodes: first the bodies, then for each type its release and the call of a function value, then the
+// constants, the external functions and the requirements of each interface.
 class Nodes implements ImplicitlyCopyable {
     private readonly bodies: uint32;
     private readonly types: uint32;
     private readonly constants: uint32;
+    private readonly externals: uint32;
+    private readonly perType: uint32;
     readonly count: uint32;
 
     constructor(program: Program, bodies: BodyList) {
-        const types = bodies.count + program.types.count();
-        const constants = types + program.rows.constants.count();
+        const types = program.types.count();
         this.bodies = bodies.count;
-        this.types = types;
-        this.constants = constants;
-        this.count = constants + program.rows.externals.count();
+        this.perType = types;
+        this.types = bodies.count + types * 2;
+        this.constants = this.types + program.rows.constants.count();
+        this.externals = this.constants + program.rows.externals.count();
+        // As many for each interface as the one with the most has.
+        let most: uint32 = 0;
+        for (let position: uint32 = 0; position < program.rows.interfaces.count(); position += 1) {
+            const count = program.rows.interfaces.at(new Id<InterfaceLayout>(position)).requirements.count;
+            if (count > most) most = count;
+        }
+        this.count = this.externals + types * most;
     }
 
     release(type: TypeId): uint32 { return this.bodies + type.position; }
+    value(type: TypeId): uint32 { return this.bodies + this.perType + type.position; }
     constant(id: Id<Constant>): uint32 { return this.types + id.position; }
     external(id: ExternalId): uint32 { return this.constants + id.position; }
+    requirement(type: TypeId, position: uint32): uint32 { return this.externals + this.perType * position + type.position; }
 }
 
 // One for each body and for the release of each type that reaches something.
@@ -54,11 +69,13 @@ export class Reached {
     body(number: uint32): boolean { return this.marks.at(number) !== 0; }
     // Whether the release of a value of the type can.
     release(type: TypeId): boolean { return this.marks.at(this.nodes.release(type)) !== 0; }
+    // Whether one of the functions can that a value of this function type can be.
+    value(type: TypeId): boolean { return this.marks.at(this.nodes.value(type)) !== 0; }
+    // The same for the functions behind this position of an interface.
+    requirement(type: TypeId, position: uint32): boolean { return this.marks.at(this.nodes.requirement(type, position)) !== 0; }
 }
 
-// Who calls and releases what in the whole program. A node is a body, the release of a type, a
-// constant or an external function. An edge goes from
-// what is used to who uses it.
+// Who calls and releases what in the whole program. An edge goes from what is used to who uses it.
 export class Callers {
     private readonly nodes: Nodes;
     private graph: Graph;
@@ -73,16 +90,20 @@ export class Callers {
         this.graph = new Graph(nodes.count);
         this.unknown = zeros(nodes.count);
         this.starts = zeros(nodes.count);
+        const contents = new CallContents(program);
         this.releases(program, bodies);
         this.constants(program);
-        const contents = new CallContents(program);
+        this.values(program);
+        this.unknowns(program, new Outside(program, bodies, contents.contents));
+        this.externals(program, contents);
         let operands = new Operands();
         for (let body: uint32 = 0; body < bodies.count; body += 1) {
             const code = bodies.code(program, body);
             const rows: borrow<BodyRows> = code.body.rows;
             for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
                 const operation = rows.operations.at(new Id<OperationRow>(position)).operation;
-                this.operation(program, contents, rows, body, operation);
+                this.operation(program, rows, body, operation);
+                if (is<ClosureBuild>(operation)) this.arrow(rows, bodies, operation);
                 this.read(program, operands, rows, body, operation);
             }
             this.released(program, bodies, code, body);
@@ -111,7 +132,7 @@ export class Callers {
         for (let position: uint32 = 0; position < program.types.count(); position += 1) {
             const type = new Id<TypeRow>(position);
             const kind = program.types.kind(type);
-            if (kind.same(kindCallable) || kind.same(kindInterface) || produces(kind)) this.unknown.replace(this.nodes.release(type), 1);
+            if (produces(kind)) this.unknown.replace(this.nodes.release(type), 1);
         }
         for (let position: uint32 = 0; position < program.rows.classes.count(); position += 1) {
             const layout = program.rows.classes.at(new Id<ClassLayout>(position));
@@ -141,6 +162,49 @@ export class Callers {
                 for (let part: uint32 = 0; part < row.changes.count; part += 1) {
                     this.graph.connect(this.nodes.constant(program.rows.changes.at(program.rows.pool.at(row.changes, part)).value), to);
                 }
+            } else if (is<CallableConstant>(row)) {
+                const target = row.target;
+                this.graph.connect(is<Id<InstanceKey>>(target) ? target.position : this.nodes.external(target), this.nodes.value(row.type));
+            }
+        }
+    }
+
+    // What a call can come to that finds its function in a value.
+    private values(this: mut<Callers>, program: Program): void {
+        for (let position: uint32 = 0; position < program.rows.deliveries.count(); position += 1) {
+            const delivery = program.rows.deliveries.at(new Id<DeliveryKey>(position));
+            this.graph.connect(this.nodes.release(delivery.concrete), this.nodes.release(delivery.seen));
+            for (let slot: uint32 = 0; slot < delivery.functions.count; slot += 1) {
+                this.graph.connect(program.rows.pool.at(delivery.functions, slot).position, this.nodes.requirement(delivery.seen, slot));
+            }
+        }
+    }
+
+    // A value that comes from outside can be any function.
+    private unknowns(this: mut<Callers>, program: Program, outside: Outside): void {
+        for (let position: uint32 = 0; position < program.types.count(); position += 1) {
+            const type = new Id<TypeRow>(position);
+            if (!outside.gives(type) || !program.types.kind(type).same(kindCallable)) continue;
+            this.unknown.replace(this.nodes.value(type), 1);
+            this.unknown.replace(this.nodes.release(type), 1);
+        }
+        for (let position: uint32 = 0; position < program.rows.interfaces.count(); position += 1) {
+            const layout = program.rows.interfaces.at(new Id<InterfaceLayout>(position));
+            if (!outside.gives(layout.type)) continue;
+            this.unknown.replace(this.nodes.release(layout.type), 1);
+            for (let slot: uint32 = 0; slot < layout.requirements.count; slot += 1) {
+                this.unknown.replace(this.nodes.requirement(layout.type, slot), 1);
+            }
+        }
+    }
+
+    private arrow(this: mut<Callers>, rows: BodyRows, bodies: BodyList, arrow: ClosureBuild): void {
+        const type = rows.slots.at(arrow.result).type;
+        this.graph.connect(bodies.closure(arrow.body), this.nodes.value(type));
+        for (let position: uint32 = 0; position < arrow.captures.count; position += 1) {
+            const value = rows.captures.at(rows.pool.at(arrow.captures, position)).value;
+            if (is<Id<Slot>>(value) && rows.slots.at(value).content.owned()) {
+                this.graph.connect(this.nodes.release(rows.slots.at(value).type), this.nodes.release(type));
             }
         }
     }
@@ -169,8 +233,8 @@ export class Callers {
         if (result !== null && result.content.owned()) this.graph.connect(this.nodes.release(result.type), body);
     }
 
-    private operation(this: mut<Callers>, program: Program, contents: CallContents, rows: BodyRows, body: uint32, operation: Operation): void {
-        if (is<Call>(operation)) this.call(program, contents, rows, body, operation);
+    private operation(this: mut<Callers>, program: Program, rows: BodyRows, body: uint32, operation: Operation): void {
+        if (is<Call>(operation)) this.call(program, rows, body, operation);
         else if (is<Await | Advance>(operation)) this.unknown.replace(body, 1);
         else if (is<Yield>(operation)) {
             // An item that nobody took.
@@ -179,37 +243,54 @@ export class Callers {
         }
     }
 
-    private call(this: mut<Callers>, program: Program, contents: CallContents, rows: BodyRows, body: uint32, call: Call): void {
+    private call(this: mut<Callers>, program: Program, rows: BodyRows, body: uint32, call: Call): void {
         const target = call.target;
         if (is<Id<InstanceKey>>(target)) this.graph.connect(target.position, body);
-        else if (is<Id<ExternalKey>>(target)) this.outside(program, contents, body, target);
+        else if (is<Id<ExternalKey>>(target)) this.graph.connect(this.nodes.external(target), body);
+        else if (is<ValueTarget>(target)) this.connect(valueType(program, rows, target.callee), null, body);
+        else if (is<SlotTarget>(target)) this.connect(valueType(program, rows, rows.taken.at(rows.pool.at(call.inputs, 0))), target, body);
         else if (is<BuiltInTarget>(target)) {
             const elements = elementUse(target);
             if (elements !== null && elements.operation.effect.elements.releases) this.graph.connect(this.nodes.release(elements.type), body);
-            for (let position: uint32 = 0; position < call.inputs.count; position += 1) {
-                const value = rows.taken.at(rows.pool.at(call.inputs, position));
-                const calls = is<Id<Slot>>(value) ? contents.calls(rows.slots.at(value).type) : is<CallableConstant>(program.rows.constants.at(value));
-                if (calls) this.unknown.replace(body, 1);
+            if (target.operation.effect.calls) {
+                const last = rows.taken.at(rows.pool.at(call.inputs, call.inputs.count - 1));
+                this.connect(valueType(program, rows, last), null, body);
             }
-        } else this.unknown.replace(body, 1);
+        }
+    }
+
+    // A call of a function value, or at this position of an interface.
+    private connect(this: mut<Callers>, type: TypeId | null, slot: SlotTarget | null, body: uint32): void {
+        if (type === null) return;
+        this.graph.connect(slot === null ? this.nodes.value(type) : this.nodes.requirement(type, slot.position), body);
     }
 
     // A library can call the functions that it gets, and release what it is given.
-    private outside(this: mut<Callers>, program: Program, contents: CallContents, body: uint32, id: ExternalId): void {
-        this.graph.connect(this.nodes.external(id), body);
-        const signature = program.rows.externals.at(id).signature;
-        if (contents.starts(signature.result)) this.starts.replace(body, 1);
-        for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {
-            const input = program.rows.inputs.at(program.rows.pool.at(signature.inputs, position));
-            if (contents.calls(input.type)) this.unknown.replace(body, 1);
-            if (input.content.owned()) this.graph.connect(this.nodes.release(input.type), body);
+    private externals(this: mut<Callers>, program: Program, contents: CallContents): void {
+        for (let row: uint32 = 0; row < program.rows.externals.count(); row += 1) {
+            const id = new Id<ExternalKey>(row);
+            const node = this.nodes.external(id);
+            const signature = program.rows.externals.at(id).signature;
+            if (contents.starts(signature.result)) this.starts.replace(node, 1);
+            for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {
+                const input = program.rows.inputs.at(program.rows.pool.at(signature.inputs, position));
+                if (contents.calls(input.type)) this.unknown.replace(node, 1);
+                if (input.content.owned()) this.graph.connect(this.nodes.release(input.type), node);
+            }
         }
     }
 }
 
+// Null for a constant that is no function.
+function valueType(program: Program, rows: BodyRows, value: Taken): TypeId | null {
+    if (is<Id<Slot>>(value)) return rows.slots.at(value).type;
+    const constant = program.rows.constants.at(value);
+    return is<CallableConstant>(constant) ? constant.type : null;
+}
+
 // What a value of a type brings with it.
 class CallContents {
-    private readonly contents: TypeContents;
+    readonly contents: TypeContents;
     private tasks: Uint32Vector;
 
     constructor(program: Program) {

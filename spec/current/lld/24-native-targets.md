@@ -10,7 +10,8 @@ Everything here is computed after the check, only if a backend asks for it. So i
 
 | File | Owns | Does not |
 | --- | --- | --- |
-| program/callers | which bodies and releases reach something | what a target does with the answer |
+| program/outside | of which types a library or an outside caller can give a value that the program did not make | what follows from it |
+| program/callers | which bodies, calls and releases reach something | what a target does with the answer |
 | program/stays | whether what an operation makes stays in the function that makes it | tasks and their circles |
 | program/frames | which call made a task or a sequence, and whether its frame can lie in that of the caller | the layout of a frame |
 | program/shared-owners | whether an owner of a `Shared` can reach another thread | the check of `Sendable`, which is in verify |
@@ -33,6 +34,8 @@ All of them are core and no interface: a backend in this repository family impor
     export class Reached {
         body(number: uint32): boolean;                   // the number in `BodyList`
         release(type: TypeId): boolean;
+        value(type: TypeId): boolean;                    // calling a function value of the type
+        requirement(type: TypeId, position: uint32): boolean;    // calling the function at this position of an interface
     }
 
 `body` says whether running the body can come to the thing, directly or through what it calls and releases. `release` says the same for the release of a value of the type.
@@ -45,16 +48,25 @@ All of them are core and no interface: a backend in this repository family impor
 | a release in a list of the body that is not plain | the release of the type → the body |
 | in a body that waits: a result that nobody received, an item that nobody took | the release of its type → the body |
 | an operation of a list or a map that releases elements | the release of the type of the list → the body |
-| a call of an external function that takes an owned input | the release of the type of the input → the body |
+| a call of an external function | the function → the body |
+| an external function that takes an owned input | the release of the type of the input → the function |
+| an arrow, and a declared function that becomes a value | its body → the value of its type |
+| a call of a function value | the value of its type → the body with the call |
+| a class that is seen through an interface | each of its functions → the requirement at the same position |
+| a call through an interface | the requirement → the body with the call |
+| the release of a function value, of an interface value | the releases of what the arrows of this type own, of the classes that are seen through it → its release |
+| a built-in operation that calls a function (`effect.calls`) | the value of the type of the function → the body |
 | the hook of a type, and each of its parts | the hook, the release of the part → the release of the type |
 
 **Code that is not known counts as reaching everything.** This is
 
-- a call of a function value or through an interface, and the release of a type of functions or of an interface,
+- a call and the release of a value of a function type or of an interface, if a library or an outside caller can give one to the program (below),
 - the release of a `Task`, a `Sequence`, an `AsyncSequence` or a class of a library, and `await`, `for…of` and `for await` of one, because they run a body,
-- a call of an external function or of a built-in operation with an input that contains a function or an interface value. The library or the operation can call it.
+- a call of an external function with an input that contains a function or an interface value. The library can call it, now or later, with what it got from this call.
 
-So a function value and a slot of an interface always have the additional input. A declared function that becomes a value gets a small function of the backend in front, and its own body keeps its own answer.
+The program is closed, and a function type never becomes another one, so all function values of a type and all classes behind an interface are known. The one who calls a value does not know which of them it is. So the answer that both sides use is that of the type: `value` for all functions of this type, and `requirement` for all functions at this position. A function whose own answer is no gets a small function of the backend in front where the answer of the type is yes.
+
+**What comes from outside** (`program/outside`). A library gets the types of the inputs of its functions, and an outside caller the results of the entries. The program gets the results of the first and the inputs of the second. From there it goes on: what is inside of a type goes the same way. The inputs of a function value go the other way and its result the same way as a call would take them, and so do those of an interface. What both sides can change goes both ways: behind a loan for change, in a `Mutex` and in an object of a `@reference` class. A function type or an interface that reaches the program on such a way can stand for code that nobody knows.
 
 | Question | Begins at |
 | --- | --- |
@@ -67,10 +79,10 @@ Something is reached by one of two questions exactly if one of the answers says 
 
     function name(p: Person): string { return p.name; }                          // no
     async function load(p: Person): Task<string> { return await fetch(name(p)); } // yes
-    function each(list: Person[], f: (p: Person) => void): void { … f(p); … }     // yes: `f` is not known
+    function each(list: Person[], f: (p: Person) => void): void { … f(p); … }     // yes, if one function of this type in the program does
     class Job { readonly task: Task<void>; … }                                    // its release: yes
 
-A graph with one node for each body and for each type, and one pass for each question.
+A graph with one node for each body, each external function, each constant and each requirement, and two for each type: its release and a call of a value. One pass answers each question.
 
 ## 3. What stays in its function
 
