@@ -113,7 +113,7 @@ The compiler does not use this type for its own source positions. They stay in U
 | .NET, Rust | a block of entries and a table, because the map of the platform has no order. It is measured against that one. |
 | Mojo | `Dict` if it keeps the order after removals, else the same |
 
-**A lent value that may be missing**, such as a loan or `null` as the result of `get`, does not exist in the language. It would be large work in types, places, origins and cleanup, and `has` with `m[k]` does the same with a second search.
+**A loan for change that may be missing** does not exist. It would be a loan inside an arm of a union, with work in types, origins, cleanup and every backend, and `if (m.has(k)) change(m[k]);` does the same with a second search.
 
 ## 5. How the frontend does it
 
