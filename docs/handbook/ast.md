@@ -127,7 +127,7 @@ A parameter with the type `ast<F>` receives the structure of an arrow function i
 ```ts run example() = "age greaterOrEqual 18"
 type User = { name: string, age: int32 };
 
-function text(e: borrow<ExpressionAst>): string {
+function text(e: ExpressionAst): string {
     if (is<FieldRead>(e)) return e.name;
     if (is<WrittenValue>(e)) return e.text;
     if (is<OperationAst>(e) && e.inputs.count === 2) {

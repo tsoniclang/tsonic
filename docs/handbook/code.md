@@ -24,7 +24,7 @@ export function example(): string {
 
 For `User` the text is
 
-```ts
+```ts sketch
 x => "age=" + x.age + ";" + "name=" + x.name + ";"
 ```
 
