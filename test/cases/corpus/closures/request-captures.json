@@ -1,0 +1,102 @@
+{
+  "rules": [
+    { "rule": "an arrow does not capture a constant that only a request in it reads", "cases": [
+      { "name": "moved-after-the-arrow", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function take(n: owned<uint32>): void {}",
+        "export function run(): uint32 { const n: uint32 = 2; const f = (): uint32 => comptime(p(n)); take(move(n)); return f(); }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 2 } ] },
+      { "name": "text-moved-after-the-arrow", "library": true, "source": [
+        "function size(s: string): uint32 { return s.byteCount; }",
+        "function text(s: owned<string>): void {}",
+        "export function run(): uint32 { const s: string = \"ab\"; const f = (): uint32 => comptime(size(s)); text(move(s)); return f(); }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 2 } ] },
+      { "name": "left-by-a-moving-arrow", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function take(n: owned<uint32>): void {}",
+        "export function run(): uint32 { const n: uint32 = 2; const f = move((): uint32 => comptime(p(n))); take(move(n)); return f(); }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 2 } ] },
+      { "name": "returned", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function made(): () => uint32 { const n: uint32 = 2; return (): uint32 => comptime(p(n)); }",
+        "export function run(): uint32 { const f = made(); return f(); }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 2 } ] },
+      { "name": "in-two-arrows", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function take(n: owned<uint32>): void {}",
+        "export function run(): uint32 { const n: uint32 = 2; const f = (): uint32 => { const g = (): uint32 => comptime(p(n)); return g(); }; take(move(n)); return f(); }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 2 } ] },
+      { "name": "request-in-a-request", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function take(n: owned<uint32>): void {}",
+        "export function run(): uint32 { const n: uint32 = 2; const f = (): uint32 => comptime(p(comptime(p(n)))); take(move(n)); return f(); }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 2 } ] },
+      { "name": "beside-a-captured-name", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function take(n: owned<uint32>): void {}",
+        "export function run(): uint32 { const n: uint32 = 2; const k: uint32 = 5; const f = (): uint32 => comptime(p(n)) + k; take(move(n)); return f(); }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 7 } ] }
+    ] },
+    { "rule": "a read beside the request is captured as before", "cases": [
+      { "name": "read-beside-the-request", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function take(n: owned<uint32>): void {}",
+        "export function run(): uint32 { const n: uint32 = 2; const f = (): uint32 => comptime(p(n)) + n; take(move(n)); return f(); }"],
+        "refused": [ { "code": "LOAN02", "at": "f", "start": 204, "end": 205, "related": [ { "at": "const f = (): uint32 => comptime(p(n)) +…", "start": 138, "end": 181 } ] } ] },
+      { "name": "read-before-the-request", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function take(n: owned<uint32>): void {}",
+        "export function run(): uint32 { const n: uint32 = 2; const f = (): uint32 => n + comptime(p(n)); take(move(n)); return f(); }"],
+        "refused": [ { "code": "LOAN02", "at": "f", "start": 204, "end": 205, "related": [ { "at": "const f = (): uint32 => n + comptime(p(n…", "start": 138, "end": 181 } ] } ] },
+      { "name": "read-beside-without-a-move", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "export function run(): uint32 { const n: uint32 = 2; const f = (): uint32 => comptime(p(n)) + n; return f(); }"],
+        "accepted": [ "run" ],
+        "calls": [ { "call": "run", "gives": 4 } ] }
+    ] },
+    { "rule": "the request in an arrow needs a constant that is there and has a value", "cases": [
+      { "name": "moved-before-the-arrow", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function take(n: owned<uint32>): void {}",
+        "export function run(): uint32 { const n: uint32 = 2; take(move(n)); const f = (): uint32 => comptime(p(n)); return f(); }"],
+        "refused": [ { "code": "LOCAL01", "at": "n", "start": 188, "end": 189, "related": [ { "at": "n", "start": 123, "end": 124 } ] } ] },
+      { "name": "moved-on-one-path-before-the-arrow", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "function take(n: owned<uint32>): void {}",
+        "export function run(b: boolean): uint32 { const n: uint32 = 2; if (b) { take(move(n)); } const f = (): uint32 => comptime(p(n)); return f(); }"],
+        "refused": [ { "code": "LOCAL01", "at": "n", "start": 209, "end": 210, "related": [ { "at": "n", "start": 133, "end": 134 } ] } ] },
+      { "name": "running-value-of-a-constant", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "export function run(k: uint32): uint32 { const n: uint32 = k; const f = (): uint32 => comptime(p(n)); return f(); }"],
+        "refused": [ { "code": "CONST03", "at": "comptime(p(n))", "start": 130, "end": 144, "related": [ { "at": "p(n)", "start": 139, "end": 143 }, { "at": "n", "start": 141, "end": 142 } ], "reason": "It uses a value that is known only when the program runs." } ] },
+      { "name": "parameter", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "export function run(n: uint32): uint32 { const f = (): uint32 => comptime(p(n)); return f(); }"],
+        "refused": [ { "code": "CONST03", "at": "comptime(p(n))", "start": 109, "end": 123, "related": [ { "at": "p(n)", "start": 118, "end": 122 }, { "at": "n", "start": 120, "end": 121 } ], "reason": "It uses a value that is known only when the program runs." } ] },
+      { "name": "variable", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "export function run(): uint32 { let n: uint32 = 2; const f = (): uint32 => comptime(p(n)); n = 3; return f(); }"],
+        "refused": [ { "code": "CONST03", "at": "comptime(p(n))", "start": 119, "end": 133, "related": [ { "at": "p(n)", "start": 128, "end": 132 }, { "at": "n", "start": 130, "end": 131 } ], "reason": "It uses a value that is known only when the program runs." } ] },
+      { "name": "declared-after-the-arrow", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "export function run(): uint32 { const f = (): uint32 => comptime(p(n)); const n: uint32 = 2; return f(); }"],
+        "refused": [ { "code": "LOCAL01", "at": "n", "start": 111, "end": 112, "related": [ { "at": "n", "start": 122, "end": 123 } ] } ] },
+      { "name": "moved-in-the-operand", "library": true, "source": [
+        "function eat(n: owned<uint32>): uint32 { return n; }",
+        "export function run(): uint32 { const n: uint32 = 2; const f = (): uint32 => comptime(eat(move(n))); return f(); }"],
+        "refused": [ { "code": "CONST03", "at": "comptime(eat(move(n)))", "start": 130, "end": 152, "related": [ { "at": "move(n)", "start": 143, "end": 150 } ] } ] },
+      { "name": "part-of-an-input", "library": true, "source": [
+        "function p(n: uint32): uint32 { return n; }",
+        "class Big { n: uint32; constructor(n: uint32) { this.n = n; } }",
+        "export function run(o: Big): uint32 { const f = (): uint32 => comptime(p(o.n)); return f(); }"],
+        "refused": [ { "code": "CONST03", "at": "comptime(p(o.n))", "start": 170, "end": 186, "related": [ { "at": "p(o.n)", "start": 179, "end": 185 }, { "at": "o.n", "start": 181, "end": 184 } ], "reason": "It uses a value that is known only when the program runs." } ] }
+    ] }
+  ]
+}

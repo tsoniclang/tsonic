@@ -589,7 +589,7 @@ be one of them:
 const x: uint32 | null = 3;
 if (x !== null) use(comptime(p(x)));      // p gets 3
 const y: uint32 | null = null;
-if (y !== null) use(comptime(p(y)));      // CONST03 at y: y is null here
+if (y !== null) use(comptime(p(y)));      // CONST03 at y: the tested value is null here
 use(comptime(y === null ? 1 : p(y)));     // 1: this test belongs to the request
 ```
 
