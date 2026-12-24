@@ -6,7 +6,7 @@ import type { DeclarationId } from "../names/declaration.js";
 import { headOf, typeParameterCount, typeParameters } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
 import { TypeBinder } from "../names/symbol.js";
-import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import { TypeAlias } from "../syntax/declaration.js";
 import { Primitive, primitiveNeverType } from "../syntax/leaves.js";

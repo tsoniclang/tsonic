@@ -7,7 +7,6 @@ import { Arithmetic, Compare, Convert, type OpenCompute, Unary } from "../core/c
 import { type Constant, ScalarConstant, StaticConstant } from "../core/constant.js";
 import type { Operand } from "../core/place.js";
 import { Slot, type SlotId } from "../core/slot.js";
-import type { NumericDomain } from "../names/standard.js";
 import type { NumericBits } from "../platform/bits.js";
 import { Error, is, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { Calculation } from "../types/arithmetic.js";
@@ -16,7 +15,6 @@ import { arithmeticFails, conversionFails, isMinimum, shiftWidth } from "../type
 import type { Types } from "../types/formation.js";
 import { OpenNumber } from "../types/open-numbers.js";
 import { NumericConversion, NumericOperation } from "../types/operators.js";
-import type { TypeId } from "../types/type-rows.js";
 import type { Relocation } from "./relocate.js";
 
 export class InvalidShift {
@@ -29,15 +27,9 @@ export class InvalidShift {
     }
 }
 
-function domainOf(types: Types, map: Relocation, type: TypeId): NumericDomain {
-    const domain = numeric(types.kind(map.type(type)));
-    if (domain === null) throw new Error("Expected a numeric type");
-    return domain;
-}
-
 // The operation of the closed type. The operands are still those of the template.
 export function closed(types: Types, map: Relocation, op: OpenCompute): Arithmetic | Unary | Compare | Convert {
-    const operation = op.operation.close(domainOf(types, map, op.operation.type));
+    const operation = op.operation.close(types.numericDomain(map.type(op.operation.type)));
     const right = op.right;
     if (is<NumericConversion>(operation)) return new Convert(op.result, operation, op.left, op.fails);
     if (is<NumericOperation>(operation)) {
@@ -64,7 +56,7 @@ export class Numbers {
             const row = this.constants.at(input);
             if (is<ScalarConstant>(row)) return row.value.bits;
             if (is<StaticConstant>(row)) return types.staticValue(map.type(row.term)).bits;
-            if (is<OpenNumber>(row)) return row.value(domainOf(types, map, row.type)).bits;
+            if (is<OpenNumber>(row)) return row.value(types.numericDomain(map.type(row.type))).bits;
             return null;
         }
         const place = this.rows.places.at(input);

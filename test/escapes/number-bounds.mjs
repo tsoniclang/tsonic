@@ -88,9 +88,10 @@ export const pairs = types.flatMap((first, i) => types.slice(i + 1).map(second =
 export function* programs() {
     for (const members of pairs) {
         for (const row of table) {
-            const missing = members.filter(type => !row.fits(type));
+            const missing = members.filter(type => !row.fits(type)), codes = members.map(type => row.fits(type) ? null : codeOf(row, type));
             yield { name: `${row.name} with ${members.join(" | ")}`, generic: helper + generic(row, "f", members), closed: members.map(type => helper + closed(row, "f", type)),
-                codes: members.map(type => row.fits(type) ? null : codeOf(row, type)), code: missing.length === 0 ? null : codeOf(row, missing[0]) };
+                // An operator is chosen before anything is asked about its operands.
+                codes, code: missing.length === 0 ? null : codes.includes("BODY03") ? "BODY03" : codeOf(row, missing[0]) };
         }
     }
 }

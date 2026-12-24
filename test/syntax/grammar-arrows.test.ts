@@ -200,10 +200,14 @@ test("leading separators neither create empty types nor enable intersections or 
     for (const invalid of [
         "type X=|;", "type X=| |A;", "type X=|A|;", "type X=| (x:A)=>A;", "type X=(| x:A)=>A;",
         "type X=& A;", "type X=A & B;", "type X<T extends &> = T;", "type X<T extends & & A>=T;",
-        "type X<T extends |A | B>=T;", "class X implements & A{}", "type X=Container<&A>;",
+        "type X<T extends |A | |B>=T;", "type X<T extends A |>=T;", "type X<T extends A & |B>=T;", "class X implements & A{}", "type X=Container<&A>;",
     ]) {
         assert.equal(parsed(invalid).reports.hasErrors(), true, invalid);
     }
+});
+
+test("a bound can be a union, with a separator in front as in a type", () => {
+    for (const valid of ["type X<T extends A | B>=T;", "type X<T extends |A | B>=T;"]) assert.equal(parsed(valid).reports.hasErrors(), false, valid);
 });
 
 test("expression and block arrows keep outer depth active to the last level", () => {

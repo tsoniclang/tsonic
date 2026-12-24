@@ -7,7 +7,7 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
-import { kindAbsence, kindApplication, kindNever, kindVariable } from "../types/domains.js";
+import { kindAbsence, kindNever, kindVariable } from "../types/domains.js";
 import { includes } from "../types/patterns.js";
 import { explicitCopy, implicitCopy, supportsCopy } from "../types/relations.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";

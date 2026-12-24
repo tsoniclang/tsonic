@@ -270,11 +270,12 @@ export class Operands implements ImplicitlyCopyable {
         }
         const left = rows.known.bits(rows.expressions, this.left);
         const right = rows.known.bits(rows.expressions, this.right);
-        const fails = canFail(types, operation, left, right);
+        // A comparison cannot fail.
+        const fails = relation === null && canFail(types, operation, left, right);
         if (is<OpenOperation>(operation)) {
             const open = relation === null ? operation : new OpenOperation(relation, operation.type, false);
             const type = relation === null ? operation.type : logical;
-            return rows.expression(node, type, new OpenCalculation(open, this.left, this.right, relation === null && fails));
+            return rows.expression(node, type, new OpenCalculation(open, this.left, this.right, fails));
         }
         if (relation !== null) {
             return rows.expression(node, logical, new Comparison(relation, operation.domain, this.left, this.right));

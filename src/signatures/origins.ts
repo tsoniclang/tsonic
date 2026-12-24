@@ -13,8 +13,7 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargeHeaders } from "../diagnostics/dimensions.js";
 import { issueORIGIN01 } from "../diagnostics/codes.js";
-import { kindApplication, kindCallable, kindInterface, kindNominal, kindRecord, kindUnion, kindVariable,
-    insideAt } from "../types/domains.js";
+import { kindCallable, kindInterface, kindNominal, kindRecord, kindUnion, insideAt } from "../types/domains.js";
 import { type NodeList } from "../syntax/node.js";
 import type { Bindings } from "../names/scopes.js";
 import { declaredField, declaredStep, namedStep, type StepId } from "../types/steps.js";

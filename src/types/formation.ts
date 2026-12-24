@@ -5,7 +5,7 @@ import { OrderedPositions } from "../base/order.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { DeclarationId } from "../names/declaration.js";
-import type { Library, TransferCapability } from "../names/standard.js";
+import type { Library, NumericDomain, TransferCapability } from "../names/standard.js";
 import { move, Error, is, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Span } from "../source/span.js";
@@ -94,6 +94,13 @@ export class Types {
         if (is<Variable>(shape)) return shape.asked ? null : this.bounds.numbers(shape.declaration, shape.position);
         const domain = numeric(this.kind(type));
         return domain === null ? null : NumberSet.of(domain);
+    }
+
+    // The type has to be known as numeric.
+    numericDomain(type: TypeId): NumericDomain {
+        const domain = numeric(this.kind(type));
+        if (domain === null) throw new Error("Expected a numeric type");
+        return domain;
     }
 
     // The numeric types of a type parameter that has them as its bound.

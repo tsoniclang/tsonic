@@ -2,7 +2,7 @@ import { type TypeId, type TypeRow, Partition, type TypeList } from "./type-rows
 import { IdList } from "../base/id-list.js";
 import { chargeRelation } from "../diagnostics/dimensions.js";
 import { issueSIG10 } from "../diagnostics/codes.js";
-import { kindAbsence, kindApplication, kindInterface, kindNever, kindNominal, kindRecord, kindVariable, kindWildcard } from "./domains.js";
+import { kindAbsence, kindInterface, kindNever, kindNominal, kindRecord, kindWildcard } from "./domains.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";

@@ -5,7 +5,6 @@ import { AbsentConstant, CallableConstant, type Constant, type ConstantId, Scala
 import { type BodyId, type ClosureId, ClosureKey, type DeliveryId, DeliveryKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey, type ModuleConstantId, ModuleConstantKey } from "../core/key.js";
 import type { Operand, Taken } from "../core/place.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
-import { numeric } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { OpenNumber } from "../types/open-numbers.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
@@ -128,9 +127,7 @@ export class Relocation {
         }
         if (is<OpenNumber>(row)) {
             const type = this.type(row.type);
-            const domain = numeric(types.kind(type));
-            if (domain === null) throw new Error("Expected a numeric type");
-            return new ScalarConstant(type, row.value(domain));
+            return new ScalarConstant(type, row.value(types.numericDomain(type)));
         }
         if (is<TextConstant>(row)) return row;
         if (is<PatternConstant>(row)) return new PatternConstant(this.type(row.type), row.value);

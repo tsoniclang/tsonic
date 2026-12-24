@@ -7,7 +7,7 @@ import { PairIndex } from "../base/pair-index.js";
 import { chargeSubstitution } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
-import { type Kind, kindAbsence, kindBoolean, kindCallable, kindInterface, kindNever, kindNominal, kindRecord,
+import { kindAbsence, kindBoolean, kindCallable, kindInterface, kindNever, kindNominal, kindRecord,
     kindString, kindUnion, kindVoid, insideAt, kindEntry } from "./domains.js";
 import { type borrow, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";

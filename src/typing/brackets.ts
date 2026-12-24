@@ -9,7 +9,7 @@ import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from 
 import { appendRow, createList, exchangeRow, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import { ArrayLiteral } from "../syntax/expression.js";
 import type { NodeId } from "../syntax/node.js";
-import { Kind, kindArray, kindFloat32, kindFloat64, kindNever, kindUnion, numeric } from "../types/domains.js";
+import { Kind, kindArray, kindNever, kindUnion } from "../types/domains.js";
 import { accepts } from "../types/relations.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
