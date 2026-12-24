@@ -23,7 +23,7 @@ import { type Kind, kindArray, kindCallable, kindInterface, kindList, kindMap, k
 import type { Types } from "../types/formation.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import type { Headers } from "./completed.js";
-import { declaredText } from "./declared-text.js";
+import { settledText } from "./declared-text.js";
 import { basic, DescribedOrder, ranked, type Unordered } from "./described-order.js";
 import { CallableHeader, ClassHeader, FieldHeader } from "./publication.js";
 
@@ -130,7 +130,7 @@ class Search {
     // False, because the search ends.
     private refuse(headers: Headers, visit: uint32, reason: string, reports: mut<Reports>): boolean {
         const type = rowAt(this.visits, visit).type;
-        const text = declaredText(this.bindings, headers, type);
+        const text = settledText(this.bindings, headers, type);
         const detail = new Unavailable(issueAST02.diagnostic, text, joined(reason, this.way(visit)));
         const written = this.asked.written;
         reports.report(written === null ? Finding.unavailable(issueAST02, this.asked.site, text, detail.reason)
@@ -162,7 +162,7 @@ class Search {
             const id = classes.at(position - 1);
             if (known.insert(id.position, 0, 0) === null) appendRow(trail, syntax.span(this.bindings.nameNode(id)));
         }
-        const text = declaredText(this.bindings, headers, last);
+        const text = settledText(this.bindings, headers, last);
         const site = syntax.span(this.bindings.nameNode(types.nominalOwner(last)));
         reports.report(Finding.explained(new Unavailable(issueAST06.diagnostic, text, joined(limit, this.way(visit))), site, this.asked.site, move(trail)));
         return false;
@@ -296,7 +296,7 @@ class Search {
         for (let position: uint32 = 0; position < types.alternativeCount(union); position += 1) {
             const member = types.alternative(union, position);
             if (ranked(types.kind(member))) continue;
-            const written = declaredText(this.bindings, headers, member);
+            const written = settledText(this.bindings, headers, member);
             if (least !== null && compareScalars(written, text) >= 0) continue;
             least = member;
             text = written;
@@ -305,12 +305,12 @@ class Search {
     }
 
     private argument(headers: Headers, type: TypeId, position: uint32): string {
-        return declaredText(this.bindings, headers, headers.types().argument(type, position));
+        return settledText(this.bindings, headers, headers.types().argument(type, position));
     }
 
     private unordered(headers: Headers, visit: uint32, pair: Unordered, reports: mut<Reports>): boolean {
-        const left = declaredText(this.bindings, headers, pair.left);
-        const right = declaredText(this.bindings, headers, pair.right);
+        const left = settledText(this.bindings, headers, pair.left);
+        const right = settledText(this.bindings, headers, pair.right);
         const argument = pair.argument;
         const named = argument !== null && headers.types().kind(pair.left).same(kindNominal);
         let text = createText();

@@ -3,7 +3,7 @@ import type { DeclarationId } from "../names/declaration.js";
 import { type borrow, Error, type uint32 } from "../platform/core.js";
 import type { Types } from "../types/formation.js";
 import type { TypeId, Variable } from "../types/type-rows.js";
-import { type TypeSource, TypeWriter, writtenType } from "../types/type-text.js";
+import { longestText, type TypeSource, TypeWriter, writtenType } from "../types/type-text.js";
 import type { Program } from "./program.js";
 
 class ProgramSource implements TypeSource {
@@ -24,7 +24,7 @@ export function textOfInstance(program: Program, id: InstanceId): string {
     const source = new ProgramSource(program);
     const owner = instance.application.owner;
     const actuals = instance.application.actuals;
-    let writer = new TypeWriter<ProgramSource>();
+    let writer = new TypeWriter<ProgramSource>(longestText, false);
     if (owner !== null) {
         writer.type(source, owner);
         writer.text(".");

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { least, programs as bodies } from "./bodies.mjs";
 import { programs as conditions, small } from "./conditions.mjs";
+import { programs as described } from "./described.mjs";
 import { programs as functionHolders } from "./function-holders.mjs";
 import { programs as functionSlots } from "./function-slots.mjs";
 import { programs as givenAway } from "./given-away.mjs";
@@ -15,7 +16,7 @@ import { programs as shapes } from "./open-shapes.mjs";
 import { programs as openTypes } from "./open-types.mjs";
 import { programs as openWays } from "./open-ways.mjs";
 import { programs as results } from "./results.mjs";
-import { agree, check, compare, cover, decide, outcome } from "./outcomes.mjs";
+import { agree, check, compare, cover, decide, outcome, repeat } from "./outcomes.mjs";
 import { programs as threadBodies } from "./thread-bodies.mjs";
 import { programs as threads } from "./threads.mjs";
 import { programs as waysIn } from "./ways-in.mjs";
@@ -55,6 +56,10 @@ test("a body can have several results that nobody gets", () => {
     const refused = [];
     for (const { name, text } of results(...some(61))) if (outcome(alone(text)) !== "accepted") refused.push(name);
     assert.deepEqual(refused, []);
+});
+test("the members of a union have the order of the design in every text, or have none in every text", () => {
+    const { count, accepted } = repeat(described(400, 3), alone);
+    assert.ok(count > 300 && accepted > 150 && count - accepted > 40, `${accepted} of ${count}`);
 });
 // One of so many conditions with up to three tests: STEP=1 for all of them.
 const step = Number(process.env.STEP ?? 61);

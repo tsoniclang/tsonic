@@ -13,10 +13,10 @@ Three programs decide what is in it: JSON, XML, and conditions for SQL. What non
 | File | Owns | Must not |
 | --- | --- | --- |
 | names/ast-source | the text of the classes below and of the two functions `ast`, as the second part of the source of the language ([part 15](15-iteration-and-async.md)), and the list of its names | be seen by a program as a module |
-| core/described (not written yet) | what an evaluation can ask about a type: rows for classes and unions, and for each call of `ast` whose AST it is | know a declaration |
-| signatures/described (not written yet) | which types an AST can show, the path to the first one that it cannot, and the rows of the others | make nodes |
-| signatures/described-order (not written yet) | the order of the members of a union | use the number of a type or of a file |
-| evaluate/describe (not written yet) | the objects of a node, from a type or from rows | decide what is permitted |
+| types/described | what an evaluation can ask about a type: rows for classes and unions, and for each call of `ast` whose AST it is | know a declaration |
+| signatures/described | which types an AST can show, the path to the first one that it cannot, and the rows of the others | make nodes |
+| signatures/described-order | the order of the members of a union | use the number of a type or of a file |
+| evaluate/describe | the objects of a node, from a type or from rows | decide what is permitted |
 | typing/compiling (not written yet) | which expressions and types stand only where the compiler runs code | ask what is reached |
 | typing/quotations (not written yet) | the arrow of an `ast` parameter, from the typed expression to rows | run or lower the arrow |
 | core/quotation (not written yet) | the rows of such an arrow, and the operation `Quoted` | reach a backend |
@@ -147,7 +147,10 @@ The comparison knows no other kind of type:
 - For a pair of members the first part in which they differ decides. If one of the two there has a kind that is not in the first row, the pair cannot be decided. Equal parts are skipped, also of such a kind: `Pair<Task<string>, int32> | Pair<Task<string>, string>` has an order.
 - The kind of the type counts, and not whether a public field has it. So the comparison looks at the arguments `int32` and `string` of `Key`, which nothing shows.
 - Before a union is sorted, every pair of its members is compared. If one pair cannot be decided, the union is AST02. So the answer does not depend on the comparisons that a sort happens to make. The place of a member is the number of members before it, so the pairs are compared once and nothing is sorted afterwards. Each comparison is paid.
-- The finding names the two members and the position of the argument, and no private name. Of several such pairs it is the first one by the texts of its members.
+- Two unions are compared by their members in order. So if one of them has none, the pair of unions cannot be decided either.
+- The finding names the two members and the type arguments in which they differ, and no private name. Of several such pairs it is the first one by the texts of its members. In such a text the members of a union stand in the order of their own texts, so every finding of this part has the same words for every order of the source.
+
+A member whose own kind is not in the first row, as in `string | Task<int32>`, is a type that is not shown, and the finding names it and not the union. Of several it is the first one by its text.
 
 Two examples of AST02 are `Key<Task<int32>> | Key<string>` and `Key<Read> | Key<Take>`, where `Read` and `Take` are function types that pass their input in two ways. **Reason:** an order for every difference between two types would be a lot of code that no program here needs. A later version can order them, and no program changes by it.
 
@@ -256,7 +259,7 @@ One call in the source is one place, and the place is a part of the identity of 
 So overloads, type arguments, templates and instances treat a call of them like every call of an external function, and no table of the checker or of core has a case for it. `names/language` gives them their contract: they need nothing, never fail and can be called on every thread.
 
 - **Whose AST.** `Demand.external` closes the call of `ast<T>()` in an instance, like every other one. For a function of the language it asks `signatures/described` for the rows of `T` and of everything that `T` leads to. In the definition of a generic function an open `T` waits for the instance, and a closed one, as in `ast<User>()`, is checked there.
-- **Rows.** `core/described` has a row for each class (the public fields, `construction` and the flags) and for each union (the members in their order, and `absent`). For the other kinds the table of the types says everything. The rows go with the program that an evaluation gets. `ast(reference)` finds them there, because every type that a reference leads to was followed before.
+- **Rows.** `types/described` has a row for each class (the public fields, `construction` and the flags) and for each union (the members in their order, and `absent`). For the other kinds the table of the types says everything. The rows go with the program that an evaluation gets. `ast(reference)` finds them there, because every type that a reference leads to was followed before.
 - **Nodes.** `evaluate/call` gives a call of `ast` to `evaluate/describe`. It builds the objects from the layout of the classes of the source of the language, by the names of the classes and the fields. The nodes are made again for each call, and each time they count in the account of the evaluation: the fields of the node, the elements of its lists and the length of its texts.
 - A `TypeReference` holds the number of the type in a private field. No text, no order and no result can come from it.
 - No body that a backend gets has such a call, because of section 7, and the check of a finished program says so.

@@ -19,7 +19,7 @@ import type { Types } from "../types/formation.js";
 import { orderOf, relationLess } from "../types/operators.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import type { Headers } from "./completed.js";
-import { declaredText } from "./declared-text.js";
+import { settledText } from "./declared-text.js";
 
 // Null for another kind of type.
 function basicRank(kind: Kind): uint32 | null {
@@ -231,8 +231,8 @@ export class DescribedOrder {
         let right = "";
         for (let position: uint32 = 0; position < rowCount(failed); position += 1) {
             const row: Unordered = rowAt(failed, position);
-            const one = declaredText(this.bindings, headers, row.left);
-            const other = declaredText(this.bindings, headers, row.right);
+            const one = settledText(this.bindings, headers, row.left);
+            const other = settledText(this.bindings, headers, row.right);
             const turned = compareScalars(one, other) > 0;
             const small = turned ? other : one;
             const large = turned ? one : other;
@@ -293,11 +293,10 @@ export class DescribedOrder {
         const syntax = this.bindings.syntax();
         const one = this.bindings.nameNode(left);
         const other = this.bindings.nameNode(right);
-        const first = syntax.span(one).key();
-        const second = syntax.span(other).key();
-        const instance = compareScalars(first.instance, second.instance);
+        const instance = compareScalars(syntax.span(one).key().instance, syntax.span(other).key().instance);
         if (instance !== 0) return instance;
-        const module = compareScalars(first.module, second.module);
+        // The file for one target has another name than the file for all of them, but the same logical path.
+        const module = compareScalars(syntax.fileOf(one).parsed.unit().logicalPath(), syntax.fileOf(other).parsed.unit().logicalPath());
         return module !== 0 ? module : compareScalars(spelling(syntax, one), spelling(syntax, other));
     }
 
