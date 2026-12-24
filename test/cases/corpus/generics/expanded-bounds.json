@@ -174,9 +174,7 @@
             "function f<T extends N>(x: T): void { }"
           ],
           "library": true,
-          "refused": [
-            { "code": "KIND02", "at": "Num", "start": 115, "end": 118, "related": [{ "at": "F extends typefn<1>", "start": 27, "end": 46 }] }
-          ]
+          "refused": [{ "code": "KIND02", "at": "Num", "start": 115, "end": 118, "related": [{ "at": "X extends int32 | float64", "start": 68, "end": 93 }] }]
         },
         {
           "name": "aliases-in-a-circle",

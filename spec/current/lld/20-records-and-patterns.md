@@ -369,6 +369,7 @@ Each file has one subject. The files of the ordinary forms call them, and [part 
 | types/steps | one step of a path of loans, and the record types of the source with their sets of names | the type of a field |
 | types/records | the sets of names of record types, the order of the names, and the position of a name | the types of the fields, classes |
 | signatures/shapes | the public field of a type by name, whether a type has a shape, and the members of a union that have it | narrowing |
+| signatures/constructor-bounds | whether a type constructor accepts what `typefn<[…]>` permits, and whether an argument of `F<X>` fulfils its entry | what a bound is, which is in `signatures/kinds` and `signatures/contracts` |
 | signatures/shape-bounds | whether the types that stand for type parameters have the shapes of their bounds | where a shape comes from, which is in `signatures/contracts` |
 | signatures/results | open results, the reasons for a written one, completing a header once | checking a body |
 

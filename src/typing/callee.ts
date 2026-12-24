@@ -1,4 +1,5 @@
-import { Filled, meetsShape } from "../signatures/shape-bounds.js";
+import { GivenConstructor, misfit } from "../signatures/constructor-bounds.js";
+import { meetsShape } from "../signatures/shape-bounds.js";
 import { IdList } from "../base/id-list.js";
 import { issueBOUND01, issueKIND02, issueKIND03, issueSIG03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -8,7 +9,7 @@ import { requiredCount } from "../names/arguments.js";
 import { typeParameterCount, typeParameters } from "../names/inputs.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List } from "../platform/list.js";
-import { permitsNumbers, permitsTransfer, ThreadInput } from "../signatures/applications.js";
+import { Filled, permitsNumbers, permitsTransfer, ThreadInput } from "../signatures/applications.js";
 import { type CallableHeader, ClassHeader } from "../signatures/publication.js";
 import { Application, Specialization } from "../signatures/specialize.js";
 import type { Contract } from "../signatures/contracts.js";
@@ -41,6 +42,18 @@ export class Argument implements ImplicitlyCopyable {
         this.index = index;
     }
 
+    // A type constructor with the right number of arguments, if it accepts all that the parameter permits.
+    private fitting(context: mut<Context>, actual: TypeId, site: NodeId, reports: mut<Reports>): TypeId | null {
+        const syntax = context.bindings.syntax();
+        const given = new GivenConstructor(actual, new Variable(this.declaration, this.index, false));
+        const unmet = misfit(context.bindings, context.headers, given, syntax.span(site), reports);
+        if (reports.stopped()) return null;
+        if (unmet === null) return actual;
+        const arity = context.headers.types().constructorArity(actual);
+        reports.report(Finding.difference(issueKIND02, syntax.span(site), syntax.span(unmet), arity, 0));
+        return null;
+    }
+
     check(context: mut<Context>, actual: TypeId, site: NodeId, binder: NodeId, reports: mut<Reports>): TypeId | null {
         const domain = context.headers.types().bounds.binderDomain(this.declaration, this.index);
         const types = context.headers.types();
@@ -59,6 +72,7 @@ export class Argument implements ImplicitlyCopyable {
             reports.report(Finding.difference(issueKIND02, syntax.span(site), syntax.span(binder), arity, found));
             return null;
         }
+        if (arity !== 0) return this.fitting(context, actual, site, reports);
         if (!sameTypeId(domain, types.staticDomain(actual))) {
             reports.report(Finding.plain(issueKIND03, syntax.span(site), syntax.span(binder)));
             return null;
@@ -233,9 +247,10 @@ export class Callee implements ImplicitlyCopyable {
                 : supplied === null ? null : syntax.child(supplied, i);
             if (node === null) throw new Error("Missing origin of a type argument");
             const site = syntax.span(node);
-            const missing = context.headers.missing(scope, enclosing, i, site, reports);
+            const filled = Filled.at(context.headers.types(), scope, enclosing, i);
+            const missing = context.headers.missing(filled, site, reports);
             if (reports.stopped()) return false;
-            if (!meetsShape(context.bindings, context.headers, new Filled(scope, enclosing, i), site, reports)) {
+            if (!meetsShape(context.bindings, context.headers, filled, site, reports)) {
                 if (reports.stopped()) return false;
                 const parameters = typeParameters(syntax, context.bindings.definition(scope.owner));
                 if (parameters === null) throw new Error("Missing type parameters");

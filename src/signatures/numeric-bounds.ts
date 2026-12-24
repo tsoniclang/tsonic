@@ -2,13 +2,13 @@ import { IdList } from "../base/id-list.js";
 import { Uint32Vector, zeros } from "../base/uint32-vector.js";
 import { chargeHeaders } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { boundCount, requiredCount, writtenCount } from "../names/arguments.js";
+import { boundAt, boundCount, entriesOf, requiredCount, writtenCount } from "../names/arguments.js";
 import type { DeclarationId } from "../names/declaration.js";
 import { headOf, typeParameterCount, typeParameters } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
 import { type DeclaredType, TypeBinder } from "../names/symbol.js";
 import type { TypeStep } from "../names/type-order.js";
-import { type borrow, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, is, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import { TypeAlias } from "../syntax/declaration.js";
 import { Primitive, primitiveNeverType } from "../syntax/leaves.js";
@@ -19,6 +19,7 @@ import { scalarDomain } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { noNumbers, type NumberSet } from "../types/open-numbers.js";
 import type { OriginLayouts } from "../types/origins.js";
+import { Variable } from "../types/type-rows.js";
 import { givenAt } from "./loan-contents.js";
 
 // An alias that the bound names, with the node of its arguments and the frame in which they stand. Zero is the bound itself, and
@@ -36,14 +37,6 @@ class Frame implements ImplicitlyCopyable {
         this.outer = outer;
         this.rank = rank;
     }
-}
-
-// Whether each type can stand for each parameter, as `typefn` asks for.
-function takesEveryType(syntax: Syntax, site: NodeId): boolean {
-    const list = typeParameters(syntax, site);
-    if (list === null) return false;
-    for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) if (boundCount(syntax, syntax.child(list, slot)) !== 0) return false;
-    return true;
 }
 
 // Reads the bound of one type parameter before any type is formed. What is no numeric type makes the answer null, also if it has
@@ -87,8 +80,7 @@ class Members {
             const target = bindings.sourceType(name);
             if (target === null) return null;
             if (!is<TypeBinder>(target)) {
-                const found = this.alias(syntax, target, place);
-                return found === null || (place !== from && !takesEveryType(syntax, found.site)) ? null : found;
+                return this.alias(syntax, target, place);
             }
             if (place === 0) return null;
             const frame: Frame = this.at(place);
@@ -153,6 +145,26 @@ class Members {
     }
 }
 
+// Finds the sets of type parameters and of the entries of `typefn<[A, B]>`.
+class Sets {
+    private readonly ranks: Uint32Vector;
+
+    constructor(ranks: owned<Uint32Vector>) { this.ranks = move(ranks); }
+
+    // False if the work is refused.
+    declare(bindings: Bindings, binder: NodeId, parameter: Variable, types: mut<Types>, reports: mut<Reports>): boolean {
+        const syntax = bindings.syntax();
+        if (boundCount(syntax, binder) !== 1) return true;
+        let members = new Members(this.ranks);
+        const set = members.read(bindings, types.layouts, boundAt(syntax, binder, 0), reports);
+        if (reports.stopped()) return false;
+        if (set === null || !set.several()) return true;
+        types.bounds.declareNumbers(parameter.declaration, parameter.position, set);
+        types.layouts.declareLoanless(parameter.declaration, parameter.position);
+        return true;
+    }
+}
+
 // Finds the type parameters whose bound is a union of numeric types. The rest of what a bound can be is formed with the
 // signatures. False if the work is refused.
 export function declareNumbers(bindings: Bindings, order: List<TypeStep>, types: mut<Types>, reports: mut<Reports>): boolean {
@@ -163,19 +175,22 @@ export function declareNumbers(bindings: Bindings, order: List<TypeStep>, types:
         const place = step.declaration.position;
         ranks.replace(step.defaults ? place + bindings.count() : place, rank);
     }
+    const sets = new Sets(move(ranks));
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const owner = bindings.declarationAt(position);
         const parameters = typeParameters(syntax, bindings.definition(owner));
         if (parameters === null) continue;
+        let hidden = syntax.childCount(parameters);
         for (let slot: uint32 = 0; slot < syntax.childCount(parameters); slot += 1) {
             const binder = syntax.child(parameters, slot);
-            if (boundCount(syntax, binder) !== 1) continue;
-            let members = new Members(ranks);
-            const set = members.read(bindings, types.layouts, syntax.child(binder, 1), reports);
-            if (reports.stopped()) return false;
-            if (set === null || !set.several()) continue;
-            types.bounds.declareNumbers(owner, slot, set);
-            types.layouts.declareLoanless(owner, slot);
+            if (!sets.declare(bindings, binder, new Variable(owner, slot, false), types, reports)) return false;
+            const list = entriesOf(syntax, binder);
+            if (list === null) continue;
+            for (let entry: uint32 = 0; entry < syntax.childCount(list); entry += 1) {
+                const parameter = new Variable(owner, hidden + entry, false);
+                if (!sets.declare(bindings, syntax.child(list, entry), parameter, types, reports)) return false;
+            }
+            hidden += syntax.childCount(list);
         }
     }
     return true;

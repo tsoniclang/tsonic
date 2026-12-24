@@ -120,9 +120,7 @@
         {
           "name": "constructor-identities-survive-equal-expanded-4",
           "source": "class Box<T>{}type Wrap<T>=Box<T>;function consume<F extends typefn<1>,T>(box:F<T>):void{}class Narrow<X extends Copyable>{}function run(x:Narrow<int32>):void{consume<Narrow,int32>(x);}export function main(): void {}",
-          "refused": [
-            { "code": "KIND02", "at": "Narrow", "start": 167, "end": 173, "related": [{ "at": "Narrow", "start": 96, "end": 102 }] }
-          ]
+          "refused": [{ "code": "KIND02", "at": "Narrow", "start": 167, "end": 173, "related": [{ "at": "X extends Copyable", "start": 103, "end": 121 }] }]
         }
       ]
     },

@@ -14,8 +14,8 @@ import { bodyOf } from "../names/locals.js";
 import { defaultOf, requiredCount } from "../names/arguments.js";
 import { headOf, typeNames, typeParameters, typeParameterCount, parameters as inputRange } from "../names/inputs.js";
 import { type ParameterList, type TypeId, type TypeRow, type TypeList } from "../types/type-rows.js";
-import { type ClassValue, typeSource } from "../names/symbol.js";
-import { atomicDomain, kindInterface, kindNominal } from "../types/domains.js";
+import { type BinderValue, type ClassValue, typeSource } from "../names/symbol.js";
+import { atomicDomain, kindInterface, kindNominal, kindVariable } from "../types/domains.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargeHeaders } from "../diagnostics/dimensions.js";
@@ -370,6 +370,13 @@ export class SignatureFormation {
         return this.bodyAnnotations(bindings, id, types, new WrittenRange(body.position, bindings.extent(id), null, null, null), reports);
     }
 
+    // The class that a type parameter stands for in a text of `code`.
+    private classBehind(types: Types, binder: NodeId): DeclarationId | null {
+        const type = this.annotations.get(binder);
+        if (type === null || types.kind(type).same(kindVariable) || types.constructorArity(type) === 0) return null;
+        return types.constructorInfo(type).declaration;
+    }
+
     private bodyAnnotations(this: mut<SignatureFormation>, bindings: Bindings, id: DeclarationId,
         types: mut<Types>, body: WrittenRange, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
@@ -401,7 +408,7 @@ export class SignatureFormation {
                 || syntax.childCount(target) < 2)) continue;
             if (form.role.same(sequenceConstructorTarget)) {
                 const value = bindings.expressionValue(id, syntax.child(target, 0));
-                const declared = is<ClassValue>(value) ? value.owner : null;
+                const declared = is<ClassValue>(value) ? value.owner : is<BinderValue>(value) ? this.classBehind(types, value.site) : null;
                 if (declared !== null && !this.editWork().kinds.expect(syntax, types, target, declared, reports)) return false;
             }
             const first: uint32 = form.role.same(sequenceTypeArguments) ? 0 : 1;

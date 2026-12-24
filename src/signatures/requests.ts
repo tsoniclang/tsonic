@@ -7,13 +7,13 @@ import { Identifier } from "../syntax/production.js";
 import { Parameter } from "../syntax/declaration.js";
 import { Parts } from "../syntax/parts.js";
 import type { Bindings } from "../names/scopes.js";
-import type { DeclaredType } from "../names/symbol.js";
+import { type DeclaredType, TypeBinder } from "../names/symbol.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Types } from "../types/formation.js";
-import type { Kinds } from "./kinds.js";
+import { ConstructorUse, type Kinds } from "./kinds.js";
 import { isStaticLiteral } from "./static.js";
 import type { AnnotationUse } from "../platform/vocabulary.js";
-import { type TypeId } from "../types/type-rows.js";
+import { type TypeId, Variable } from "../types/type-rows.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
@@ -161,6 +161,11 @@ export class Preparation {
                 const family = bindings.sourceType(form.head.of(input));
                 if (is<DeclaredType>(family)
                     && !this.kinds.expect(syntax, types, input, family.owner, reports)) return false;
+                const constructor = is<TypeBinder>(family) ? this.annotations.get(family.declaration.site) : null;
+                if (!is<TypeBinder>(family) || constructor === null) continue;
+                const parameter = new Variable(family.declaration.owner, family.position, false);
+                const use = new ConstructorUse(input, family.declaration.site, parameter);
+                if (!this.kinds.apply(syntax, types, use, constructor, reports)) return false;
             }
         }
         return true;

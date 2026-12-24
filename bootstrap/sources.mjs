@@ -56,7 +56,7 @@ export const sources = [
     "project/project.ts", "project/wanted.ts",
     "public/check.ts", "public/diagnostic.ts", "public/issue.ts", "public/limit.ts", "public/program.ts", "public/wanted.ts",
     "signatures/annotations.ts", "signatures/applications.ts", "signatures/applied.ts", "signatures/ast-types.ts", "signatures/callbacks.ts", "signatures/capabilities.ts", "signatures/categories.ts",
-    "signatures/completed.ts", "signatures/computed.ts", "signatures/counterpart.ts", "signatures/crossing.ts", "signatures/contracts.ts", "signatures/declared-text.ts", "signatures/defaults.ts", "signatures/described.ts", "signatures/described-order.ts", "signatures/external.ts", "signatures/form.ts", "signatures/growth.ts", "signatures/headers.ts",
+    "signatures/completed.ts", "signatures/computed.ts", "signatures/counterpart.ts", "signatures/crossing.ts", "signatures/constructor-bounds.ts", "signatures/contracts.ts", "signatures/declared-text.ts", "signatures/defaults.ts", "signatures/described.ts", "signatures/described-order.ts", "signatures/external.ts", "signatures/form.ts", "signatures/growth.ts", "signatures/headers.ts",
     "signatures/inputs.ts", "signatures/interfaces.ts", "signatures/kinds.ts", "signatures/loan-contents.ts", "signatures/named-types.ts", "signatures/numeric-bounds.ts",
     "signatures/origin-paths.ts", "signatures/origins.ts", "signatures/overloads.ts",
     "signatures/places.ts", "signatures/provided.ts", "signatures/publication.ts", "signatures/ranges.ts", "signatures/requests.ts", "signatures/specialize.ts",

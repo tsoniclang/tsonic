@@ -64,7 +64,7 @@ export class NamedTypes {
             if (is<TypeBinder>(target)) {
                 arity = types.constructorArity(template);
                 if (arity === expected) return template;
-            } else if (!(is<Aggregate>(declaration) && declaration.role.same(contractInterface)) && this.kinds.unrestricted(typeSource(target).owner)
+            } else if (!(is<Aggregate>(declaration) && declaration.role.same(contractInterface)) && this.kinds.takesTypes(typeSource(target).owner)
                 && !types.kind(template).same(kindVoid)) {
                 arity = typeParameterCount(syntax, typeSource(target).site);
                 if (arity === expected) return types.constructorType(typeSource(target).owner, arity, template);
@@ -189,7 +189,7 @@ export class NamedTypes {
             const template = this.annotations.get(typeSource(target).site);
             if (template === null) return null;
             if (is<TypeBinder>(target)) return template;
-            if (this.kinds.unrestricted(typeSource(target).owner) && !types.kind(template).same(kindVoid)) {
+            if (this.kinds.takesTypes(typeSource(target).owner) && !types.kind(template).same(kindVoid)) {
                 return types.constructorType(typeSource(target).owner, required, template);
             }
             if (!hasValue) reports.report(Finding.difference(issueKIND02, syntax.span(node), declared, required, 0));

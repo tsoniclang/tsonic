@@ -30,7 +30,7 @@ import type { SignatureFormation } from "./annotations.js";
 import { CallableOrigins, resultBinding } from "./origins.js";
 import { inferredSignature, outcome, type ReturnSource } from "./results.js";
 import { Storage } from "./storage.js";
-import { actualsOf, permitsThreads, type ThreadInput } from "./applications.js";
+import { actualsOf, type Filled, permitsThreads, type ThreadInput } from "./applications.js";
 import type { Application } from "./kinds.js";
 import { ThreadBounds, ThreadClaim, type ThreadNeeds } from "./threads.js";
 
@@ -136,7 +136,7 @@ export class Headers {
         if (!is<DeclaredType>(target) || is<InterfaceHeader>(this.at(target.owner))) return null;
         const count = typeParameterCount(syntax, target.site);
         const template = this.typeAt(target.site);
-        if (count === 0 || template === null || !this.formation.work().kinds.unrestricted(target.owner)) return null;
+        if (count === 0 || template === null || !this.formation.work().kinds.takesTypes(target.owner)) return null;
         return this.table.constructorType(target.owner, count, template);
     }
 
@@ -236,19 +236,19 @@ export class Headers {
 
     bound(head: NodeId): Contract { return this.members.contracts.atHead(head); }
 
-    missing(this: mut<Headers>, scope: Environment, enclosing: Environment | null, slot: uint32,
-        site: Span, reports: mut<Reports>): NodeId | null {
-        const variable = this.table.parameter(scope.owner, slot);
+    // The first interface in the bounds of the parameter that the type does not implement.
+    missing(this: mut<Headers>, filled: Filled, site: Span, reports: mut<Reports>): NodeId | null {
+        const variable = this.table.parameter(filled.parameter.declaration, filled.parameter.position);
         const claims: borrow<Contracts> = this.members.contracts;
         const index = claims.groupIndex(variable);
         if (index === null) return null;
-        const actual = this.table.argument(scope.actuals, slot);
+        const actual = filled.actual;
         const receiver = this.claimant(actual);
         const group = claims.group(index);
         for (let i: uint32 = 0; i < group.count(); i += 1) {
             const bound = claims.inGroup(group, i);
             let search = new ClaimSearch(this.table, this.formation.substitutions, claims, reports, site);
-            if (search.find(receiver, actual, bound, enclosing, scope) === null) return bound.head;
+            if (search.find(receiver, actual, bound, filled.enclosing, filled.scope) === null) return bound.head;
         }
         return null;
     }

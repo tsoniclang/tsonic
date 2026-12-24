@@ -50,6 +50,7 @@ After `extends` in a list of type parameters:
 | `ImplicitlyCopyable` | is copied by assignment |
 | `Sendable`, `Shareable` | can be used by [other threads](threads.md) |
 | `typefn<N>` | is a [type function](hkt.md) with `N` parameters |
+| `typefn<[A, _]>` | is a type function with a bound for each parameter, and `_` for none |
 | `comptime<T>` | is a [value](static.md) of the integer type or boolean `T` |
 
 A class can claim `Copyable` and `ImplicitlyCopyable` with `implements`. The compiler decides about the others.

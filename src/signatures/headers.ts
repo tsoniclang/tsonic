@@ -18,7 +18,8 @@ import { checkCallbacks } from "./callbacks.js";
 import { checkClass, checkContents, ruleOf } from "./categories.js";
 import { contractOf, ExternalHead } from "./external.js";
 import { endingTypes } from "./growth.js";
-import type { Application } from "./kinds.js";
+import type { Application, ConstructorUse } from "./kinds.js";
+import { checkConstructors } from "./constructor-bounds.js";
 import { checkShapes } from "./shape-bounds.js";
 import { declareNumbers } from "./numeric-bounds.js";
 import { declareLayouts, declareRecords } from "./origin-paths.js";
@@ -390,13 +391,13 @@ export class HeaderTasks {
         return checkCallbacks(bindings, headers, reports);
     }
 
-    // The type arguments that are written for a parameter with a bound by shape.
+    // The type arguments that are written for a parameter with a bound by shape or for a type constructor.
     private shapes(this: mut<HeaderTasks>, bindings: Bindings, first: uint32, reports: mut<Reports>): boolean {
-        let written = createList<Application>();
-        const applications: borrow<List<Application>> = this.signatures.work().kinds.applications;
+        let written = createList<Application | ConstructorUse>();
+        const applications: borrow<List<Application | ConstructorUse>> = this.signatures.work().kinds.applications;
         for (let index = first; index < rowCount(applications); index += 1) appendRow(written, rowAt(applications, index));
         let headers = this.view();
-        return checkShapes(bindings, headers, written, reports);
+        return checkShapes(bindings, headers, written, reports) && checkConstructors(bindings, headers, written, reports);
     }
 
     finishDomains(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {

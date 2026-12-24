@@ -10,7 +10,7 @@ The names `node:fs`, `node:path` and the others belong to a library in Tsonic, `
 npm install @tsonic/node-js
 ```
 
-Without it, an import of `node:fs` is `LINK07`, and the message names the library.
+Without it, an import of `node:fs` is `LINK07`. The message says that no installed library has the name.
 
 `console`, `Math` and `Date` are in the library `@tsonic/globals-js`. Its module is called `js:globals`. The functions give the results of JavaScript on every platform: `Math.round(2.5)` is 3.
 
@@ -50,6 +50,7 @@ export function report(path: string): string {
 | `number`, `string`, `boolean` | `float64`, `string`, `boolean` |
 | `T \| undefined`, `T \| null` | `T \| null` |
 | `T[]` | a [slice](slices.md) as an input, a list as a result |
+| `...paths: string[]` | an [input for the remaining arguments](functions.md) with the type `Slice<string>`: `join(a, b)`, `join(...parts)`. With `any` it is `Slice<Unknown>`. |
 | `Uint8Array`, `Buffer` | `Slice<uint8>` as an input, `uint8[]` as a result |
 | `Promise<T>` as a result | [`Task<T>`](async.md) |
 | `any`, `unknown` | [`Unknown`](external.md#values-without-a-known-type). `Unknown.from` makes one from a text, a truth value, a number or `null`. |

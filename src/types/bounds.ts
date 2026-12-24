@@ -7,8 +7,13 @@ import { type TypeId, type TypeRow } from "./type-rows.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
 import { PairIndex } from "../base/pair-index.js";
 
+// The position of the hidden parameter for every argument of `typefn<N>`. It has no bounds.
+const openEntry: uint32 = 0xffff_ffff;
+
 export class TypeBounds {
     private kinds: PairIndex;
+    // The position of the hidden parameter for the first entry of `typefn<[A, B]>`.
+    private entries: PairIndex;
     private staticDomains: PairIndex;
     private sends: PairIndex | null;
     private shares: PairIndex | null;
@@ -24,6 +29,7 @@ export class TypeBounds {
 
     constructor() {
         this.kinds = new PairIndex();
+        this.entries = new PairIndex();
         this.staticDomains = new PairIndex();
         this.sends = null;
         this.shares = null;
@@ -41,6 +47,18 @@ export class TypeBounds {
 
     binderArity(owner: DeclarationId, position: uint32): uint32 {
         return this.kinds.lookup(owner.position, position) ?? 0;
+    }
+
+    declareEntries(this: mut<TypeBounds>, owner: DeclarationId, position: uint32, first: uint32): void {
+        if (this.entries.insert(owner.position, position, first) !== null) throw new Error("Duplicate entries");
+    }
+
+    hasEntries(owner: DeclarationId, position: uint32): boolean { return this.entries.lookup(owner.position, position) !== null; }
+
+    // The position of the hidden parameter that stands for an argument of the type constructor.
+    entry(owner: DeclarationId, position: uint32, argument: uint32): uint32 {
+        const first = this.entries.lookup(owner.position, position);
+        return first === null ? openEntry : first + argument;
     }
 
     declareStatic(this: mut<TypeBounds>, owner: DeclarationId, position: uint32, domain: TypeId): void {

@@ -6,9 +6,7 @@
         {
           "name": "unrestricted-constructor-must-admit-arbitrary-1",
           "source": "type Apply<F extends typefn<1>,T>=F<T>;interface Drawable{draw():int32;}class Pixel implements ImplicitlyCopyable,Drawable{draw():int32{return 0;}}class Restricted<T extends Copyable>{}type Invalid=Apply<Restricted,Pixel>;export function main(): void {}",
-          "refused": [
-            { "code": "KIND02", "at": "Restricted", "start": 204, "end": 214, "related": [{ "at": "F extends typefn<1>", "start": 11, "end": 30 }] }
-          ]
+          "refused": [{ "code": "KIND02", "at": "Restricted", "start": 204, "end": 214, "related": [{ "at": "T extends Copyable", "start": 164, "end": 182 }] }]
         },
         {
           "name": "unrestricted-constructor-must-admit-arbitrary-2",
@@ -25,9 +23,7 @@
         {
           "name": "unrestricted-constructor-must-admit-arbitrary-4",
           "source": "type Apply<F extends typefn<1>,T>=F<T>;interface Drawable{draw():int32;}class Pixel implements ImplicitlyCopyable,Drawable{draw():int32{return 0;}}class Restricted<T extends Drawable>{}type Invalid=Apply<Restricted,Pixel>;export function main(): void {}",
-          "refused": [
-            { "code": "KIND02", "at": "Restricted", "start": 204, "end": 214, "related": [{ "at": "F extends typefn<1>", "start": 11, "end": 30 }] }
-          ]
+          "refused": [{ "code": "KIND02", "at": "Restricted", "start": 204, "end": 214, "related": [{ "at": "T extends Drawable", "start": 164, "end": 182 }] }]
         },
         {
           "name": "unrestricted-constructor-must-admit-arbitrary-5",

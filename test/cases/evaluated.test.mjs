@@ -146,6 +146,7 @@ const left = [
     ]],
     ["A pattern is matched only at run time.", ["patterns/results", "patterns/splits-and-groups"]],
     ["`code` makes a function only for the program.", [
+        "generics/constructor-bounds:in-a-text",
         "ast/json",
         "ast/xml",
         "ast/sql",

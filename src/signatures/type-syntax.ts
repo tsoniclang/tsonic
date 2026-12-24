@@ -2,13 +2,13 @@ import { type borrow, type ImplicitlyCopyable, is, move, Error, type mut, type u
 import { ArrayType, TypeApplication, GroupedType, UnionType, FunctionType, TypeSequence } from "../syntax/type-syntax.js";
 import { type Primitive, primitiveVoidType, primitiveBooleanType, primitiveStringType, primitiveNeverType,
     primitiveNullType, primitiveUndefinedType, openExtent, StaticAtom } from "../syntax/leaves.js";
-import { routineMethod, routineRequirement, sequenceRecord } from "../syntax/declaration-roles.js";
+import { routineMethod, routineRequirement, sequenceEntries, sequenceEntry, sequenceRecord } from "../syntax/declaration-roles.js";
 import { Parameter, Routine } from "../syntax/declaration.js";
 import { parameters as inputRange } from "../names/inputs.js";
 import { sameTypeId, type TypeId, type TypeRow, mutablePassing, ownedPassing, readPassing, type PassingMode,
     ParameterList, type TypeList } from "../types/type-rows.js";
 import { Id } from "../base/id.js";
-import { issueAST05, issueSUSPEND01 } from "../diagnostics/codes.js";
+import { issueAST05, issueKIND01, issueSUSPEND01 } from "../diagnostics/codes.js";
 import { kindAbsence, kindArray, kindAsyncSequence, kindBoolean, kindList, kindNever, kindSequence, kindString, kindTask, kindUInt32, kindVoid } from "../types/domains.js";
 import { conventionRoot, LoanPositions, CallableOrigins, resultBinding } from "./origins.js";
 import type { Bindings } from "../names/scopes.js";
@@ -313,6 +313,12 @@ export class TypeReader {
         if (is<UnionType>(kind)) return this.union(node, types, reports);
         if (is<ArrayType>(kind)) return this.array(node, kind, types, reports);
         if (is<TypeSequence>(kind) && kind.role.same(sequenceRecord)) return this.record(node, types, reports);
+        // A declaration of the program can have the name `typefn`, and it takes no entries.
+        if (is<TypeSequence>(kind) && kind.role.same(sequenceEntry)) return null;
+        if (is<TypeSequence>(kind) && kind.role.same(sequenceEntries)) {
+            reports.report(Finding.plain(issueKIND01, syntax.span(node), null));
+            return null;
+        }
         throw new Error("Unexpected type syntax");
     }
 }

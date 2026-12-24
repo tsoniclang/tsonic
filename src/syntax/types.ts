@@ -1,7 +1,7 @@
 import { NameRole, typeNameRole, typeHeadName, Primitive, primitiveSelfType, primitiveVoidType,
     primitiveBooleanType, primitiveStringType, primitiveNeverType, primitiveNullType, primitiveUndefinedType,
     StaticAtom, openExtent, staticIntegerArgument, staticMagnitude, staticTrueArgument, staticFalseArgument } from "./leaves.js";
-import { signatureParameter, sequenceTypeParameters, sequenceRecord, sequenceRecordField } from "./declaration-roles.js";
+import { signatureParameter, sequenceEntries, sequenceEntry, sequenceTypeParameters, sequenceRecord, sequenceRecordField } from "./declaration-roles.js";
 import { parameter as signatureInput } from "./declaration-data.js";
 import { sequence, signature, groupedType, application, arrayType, negativeArgument, unionType, typeParameter } from "./type-data.js";
 import { FunctionType } from "./type-syntax.js";
@@ -152,10 +152,35 @@ class TypeParser {
         return true;
     }
 
-    private application(this: mut<TypeParser>, first: uint32, start: uint32, depth: uint32): boolean {
+    // `[A & B, _]`, one entry for each argument of a type constructor.
+    private entries(this: mut<TypeParser>, depth: uint32): boolean {
+        const first = this.events.count();
+        const start = this.scanner.start();
+        if (!this.reports.enter(chargeType, depth, this.scanner.span()) || !this.next()) return false;
+        while (!this.scanner.kind().same(tokenRBracket)) {
+            const entry = this.events.count();
+            const place = this.scanner.span();
+            if (!this.reports.admitNodes(chargeType, 1, place)) return false;
+            const open = keyword(this.scanner, "_");
+            if (open ? !this.next() : !this.bounds(depth + 1)) return false;
+            const end = open ? place.end() : this.events.lastEnd();
+            const data = sequence(new Children(this.events, entry), sequenceEntry);
+            this.events.close(data, this.scanner.range(place.start(), end), entry);
+            if (!this.scanner.kind().same(tokenComma)) break;
+            if (!this.next()) return false;
+        }
+        if (!this.scanner.kind().same(tokenRBracket)) return this.missing("RBracket");
+        const data = sequence(new Children(this.events, first), sequenceEntries);
+        this.events.close(data, this.scanner.range(start, this.scanner.end()), first);
+        return this.next();
+    }
+
+    private application(this: mut<TypeParser>, first: uint32, start: uint32, depth: uint32, listed: boolean): boolean {
         if (!this.reports.enter(chargeType, depth, this.scanner.span()) || !this.next()) return false;
         while (true) {
-            if (!this.reports.admitNodes(chargeType, 1, this.scanner.span()) || !this.argument(depth + 1)) return false;
+            if (!this.reports.admitNodes(chargeType, 1, this.scanner.span())) return false;
+            const list = listed && this.scanner.kind().same(tokenLBracket);
+            if (list ? !this.entries(depth + 1) : !this.argument(depth + 1)) return false;
             if (!this.scanner.kind().same(tokenComma)) break;
             if (!this.next()) return false;
             if (this.scanner.kind().same(tokenGreater)) break;
@@ -168,13 +193,15 @@ class TypeParser {
 
     private named(this: mut<TypeParser>, role: NameRole, depth: uint32): boolean {
         const first = this.events.count();
+        const bare = this.bare;
+        const listed = bare !== null && bare === depth && keyword(this.scanner, "typefn");
         const name = readPointedName(this.scanner, this.reports, this.production);
         if (name === null) return false;
         const span = name.span;
         const decoded = name.text;
         if (this.scanner.kind().same(tokenLess) && !this.scanner.lineBefore()) {
             this.events.text(typeHeadName, span, decoded);
-            return this.application(first, span.start(), depth);
+            return this.application(first, span.start(), depth, listed);
         }
         // The first member of a union in a bound is a type like the others.
         const member = this.scanner.kind().same(tokenPipe);
@@ -187,7 +214,7 @@ class TypeParser {
     }
 
     // The bound of a type parameter. A union can begin with `|`, and its first member is written like a bound alone.
-    limit(this: mut<TypeParser>, depth: uint32): boolean {
+    private limit(this: mut<TypeParser>, depth: uint32): boolean {
         this.bare = depth;
         if (this.scanner.kind().same(tokenPipe)) return this.read(depth);
         const first = this.events.count();
@@ -196,6 +223,26 @@ class TypeParser {
         if (!this.scanner.kind().same(tokenPipe)) return true;
         return this.reports.admitNodes(chargeType, 2, this.scanner.span()) && this.next()
             && this.arms(new Beginning(first, start), depth, scanner => builtin(scanner), true);
+    }
+
+    // The bounds of a type parameter or of an entry, with `&` between them.
+    bounds(this: mut<TypeParser>, depth: uint32): boolean {
+        const outer = this.bare;
+        const joined = this.scanner.kind().same(tokenAmp);
+        if (joined && !this.next()) return false;
+        let free = !joined && this.scanner.kind().same(tokenPipe);
+        while (true) {
+            if (this.scanner.kind().same(tokenLBrace)) free = true;
+            if (!free && (!this.scanner.kind().same(tokenWord) || reserved(this.scanner) || builtin(this.scanner) !== null)) {
+                return failure(this.scanner, this.reports, "Type", "Constraint");
+            }
+            if (!this.reports.admitNodes(chargeType, 1, this.scanner.span()) || !this.limit(depth)) return false;
+            free = false;
+            if (!this.scanner.kind().same(tokenAmp)) break;
+            if (!this.next()) return false;
+        }
+        this.bare = outer;
+        return true;
     }
 
     private atom(this: mut<TypeParser>, depth: uint32, primitive: Atom | null): boolean {
@@ -340,21 +387,8 @@ export function typeParameters(scanner: mut<Scanner>, events: mut<Completions>, 
         const parameter = events.count() - 1;
         if (keyword(scanner, "extends")) {
             if (!scanner.scan(reports)) return false;
-            const joined = scanner.kind().same(tokenAmp);
-            if (joined && !scanner.scan(reports)) return false;
-            let free = !joined && scanner.kind().same(tokenPipe);
-            while (true) {
-                if (scanner.kind().same(tokenLBrace)) free = true;
-                if (!free && (!scanner.kind().same(tokenWord) || reserved(scanner) || builtin(scanner) !== null)) {
-                    return failure(scanner, reports, "Type", "Constraint");
-                }
-                if (!reports.admitNodes(chargeType, 1, scanner.span())) return false;
-                let limit = new TypeParser(scanner, events, reports, "Bound", "Type");
-                if (!limit.limit(1)) return false;
-                free = false;
-                if (!scanner.kind().same(tokenAmp)) break;
-                if (!scanner.scan(reports)) return false;
-            }
+            let parser = new TypeParser(scanner, events, reports, "Bound", "Type");
+            if (!parser.bounds(1)) return false;
         }
         const defaulted = defaults && scanner.kind().same(tokenAssign);
         if (defaulted && (!scanner.scan(reports) || !readTypeArgument(scanner, events, reports, 1))) return false;

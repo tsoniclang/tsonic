@@ -2,7 +2,7 @@ import { is, move, Error, invalidRange, type borrow, type ImplicitlyCopyable, ty
 import { TypeSequence, UnionType } from "../syntax/type-syntax.js";
 import { contractInterface, sequenceRecord } from "../syntax/declaration-roles.js";
 import { Contract as Aggregate, TypeAlias } from "../syntax/declaration.js";
-import { boundCount, requiredCount, writtenCount } from "../names/arguments.js";
+import { boundAt, boundCount, entriesOf, requiredCount, writtenCount } from "../names/arguments.js";
 import { typeParameters, typeParameterCount, headOf } from "../names/inputs.js";
 import { type TypeId, type TypeRow, type TypeList } from "../types/type-rows.js";
 import { typeSource } from "../names/symbol.js";
@@ -237,16 +237,17 @@ export class Contracts {
     }
 
     // The shape of a type parameter: the fields of all record types in its bound.
-    private shape(bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>, binder: NodeId, reports: mut<Reports>): boolean {
+    private shape(bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,
+        written: WrittenClaim, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
-        const variable = formation.annotations.get(binder);
-        if (variable === null) throw new Error("Missing parameter declaration");
+        const variable = written.receiver;
+        const binder = written.site;
         const self = selfOf(bindings, types, formation, variable);
         const numbers = types.numbers(variable) !== null;
         let fields = new RecordFields();
         let first: NodeId | null = null;
-        for (let slot: uint32 = 1; slot <= boundCount(syntax, binder); slot += 1) {
-            const bound = syntax.child(binder, slot);
+        for (let slot: uint32 = 0; slot < boundCount(syntax, binder); slot += 1) {
+            const bound = boundAt(syntax, binder, slot);
             if (!writtenAsType(bindings, bound)) continue;
             const type = formation.boundType(bindings, types, bound, self, reports);
             if (reports.stopped()) return false;
@@ -270,6 +271,19 @@ export class Contracts {
         return true;
     }
 
+    // The shape and the claims of a type parameter, or of an entry of `typefn<[A, B]>`.
+    private bounded(this: mut<Contracts>, bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,
+        written: WrittenClaim, reports: mut<Reports>): boolean {
+        const syntax = bindings.syntax();
+        const binder = written.site;
+        if (!this.shape(bindings, types, formation, written, reports)) return false;
+        for (let slot: uint32 = 0; slot < boundCount(syntax, binder); slot += 1) {
+            const claim = new WrittenClaim(written.receiver, boundAt(syntax, binder, slot));
+            if (!this.record(bindings, types, formation, claim, reports)) return false;
+        }
+        return true;
+    }
+
     collect(this: mut<Contracts>, bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,
         index: uint32, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
@@ -280,9 +294,14 @@ export class Contracts {
                 const binder = syntax.child(parameters, position);
                 const variable = formation.annotations.get(binder);
                 if (variable === null) throw new Error("Missing parameter declaration");
-                if (!this.shape(bindings, types, formation, binder, reports)) return false;
-                for (let slot: uint32 = 1; slot <= boundCount(syntax, binder); slot += 1) {
-                    if (!this.record(bindings, types, formation, new WrittenClaim(variable, syntax.child(binder, slot)), reports)) return false;
+                if (!this.bounded(bindings, types, formation, new WrittenClaim(variable, binder), reports)) return false;
+                const list = entriesOf(syntax, binder);
+                const owner = types.variable(variable).declaration;
+                if (list === null || !types.bounds.hasEntries(owner, position)) continue;
+                for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
+                    const entry = types.bounds.entry(owner, position, slot);
+                    const hidden = types.parameter(owner, entry);
+                    if (!this.bounded(bindings, types, formation, new WrittenClaim(hidden, syntax.child(list, slot)), reports)) return false;
                 }
             }
         }
@@ -346,7 +365,7 @@ export class ClaimSearch {
     }
 
     find(this: mut<ClaimSearch>, receiver: TypeId, actual: TypeId, required: Contract,
-        enclosing: Environment | null, context: Environment): NodeId | null {
+        enclosing: Environment | null, context: Environment | null): NodeId | null {
         let types: mut<Types> = this.types;
         let substitutions: mut<Substitutions> = this.substitutions;
         let reports: mut<Reports> = this.reports;
@@ -359,7 +378,7 @@ export class ClaimSearch {
             const term = types.substitutionArgument(expected, slot);
             const outer = enclosing === null ? term : substitutions.project(types, enclosing, term, reports, site);
             if (outer === null) return null;
-            const argument = substitutions.project(types, context, outer, reports, site);
+            const argument = context === null ? outer : substitutions.project(types, context, outer, reports, site);
             if (argument === null) return null;
             wanted.append(argument);
         }

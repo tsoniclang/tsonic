@@ -204,8 +204,6 @@ type arguments. Supplying it directly instead of `PairWithText` is invalid.
 
 ### Bounds for the arguments of a type constructor
 
-State: not built.
-
 ```ts
 interface Ordered { rank(): int32; }
 class Sorted<T extends Ordered> { }
@@ -224,7 +222,8 @@ interface Scale<F extends typefn<[int32 | float64]>> { }
   union of [numeric types](#bounds-of-numeric-types). `_` is an entry without
   a bound. If no entry has one, the form is `typefn<N>`, and
   `typefn<[_]>` is KIND01, as are an empty list, `comptime` and `typefn` in
-  an entry, and one that names a parameter of the same list.
+  an entry, and one that names a type parameter or `this`. An entry is about
+  every argument, so it cannot depend on a type that is chosen elsewhere.
   An entry has no name, no `?` and no `...` (SYN03).
 - In a body, `F<X>` needs an `X` that fulfils the entry (BOUND01). This is
   checked in the definition, also if nobody uses it. Nothing follows from an

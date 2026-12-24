@@ -209,9 +209,7 @@
             "class M implements Make<Keep> { constructor() {} size(): int32 { return 1; } }"
           ],
           "library": true,
-          "refused": [
-            { "code": "KIND02", "at": "Keep", "start": 161, "end": 165, "related": [{ "at": "F extends typefn<1>", "start": 15, "end": 34 }] }
-          ]
+          "refused": [{ "code": "KIND02", "at": "Keep", "start": 161, "end": 165, "related": [{ "at": "T extends int32 | float64", "start": 66, "end": 91 }] }]
         },
         {
           "name": "a-type-constructor-of-an-interface",

@@ -12,7 +12,8 @@ import { kindNominal } from "../types/domains.js";
 import { grantsTransfer } from "../types/relations.js";
 import { sendable, shareable } from "../names/standard.js";
 import type { Bindings } from "../names/scopes.js";
-import { type TypeId, type TypeRow } from "../types/type-rows.js";
+import type { TypeBounds } from "../types/bounds.js";
+import { type TypeId, type TypeRow, Variable } from "../types/type-rows.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
@@ -120,6 +121,17 @@ function includesFields(types: Types, whole: TypeId, part: TypeId): boolean {
     return true;
 }
 
+// Whether the capabilities and the numeric types in the bounds of the first parameter include those of the second one.
+function grants(bounds: TypeBounds, given: Variable, asked: Variable): boolean {
+    const added = bounds.transferBound(asked.declaration, asked.position);
+    const taken = bounds.numbers(asked.declaration, asked.position);
+    const promised = bounds.numbers(given.declaration, given.position);
+    if (taken !== null && (promised === null || !taken.contains(promised))) return false;
+    if (added !== null && !grantsTransfer(bounds.transferBound(given.declaration, given.position), added)) return false;
+    return (!bounds.threadBound(asked.declaration, asked.position, sendable) || bounds.threadBound(given.declaration, given.position, sendable))
+        && (!bounds.threadBound(asked.declaration, asked.position, shareable) || bounds.threadBound(given.declaration, given.position, shareable));
+}
+
 export class Witnesses {
     private readonly bindings: borrow<Bindings, bindings>;
     private readonly contracts: borrow<Contracts, contracts>;
@@ -129,6 +141,34 @@ export class Witnesses {
         this.bindings = bindings;
         this.contracts = contracts;
         this.results = results;
+    }
+
+    // Whether the method of a class takes each type constructor that the interface permits for this parameter.
+    private takesConstructors(types: mut<Types>, formation: mut<SignatureFormation>, pair: MemberMatch, slot: uint32, reports: mut<Reports>): boolean {
+        const required = pair.required;
+        const candidate = pair.candidate;
+        if (!types.bounds.hasEntries(required, slot)) return true;
+        const syntax = this.bindings.syntax();
+        const site = syntax.span(definitionName(syntax, syntax.definition(candidate.position)));
+        const count = types.bounds.binderArity(required, slot);
+        if (!reports.admitWork(chargeConformance, count, site)) return false;
+        for (let argument: uint32 = 0; argument < count; argument += 1) {
+            const asked = new Variable(required, types.bounds.entry(required, slot, argument), false);
+            const given = new Variable(candidate, types.bounds.entry(candidate, slot, argument), false);
+            if (!grants(types.bounds, given, asked)) return false;
+            const shape = types.bounds.shape(asked.declaration, asked.position);
+            const offered = types.bounds.shape(given.declaration, given.position);
+            if (shape !== null && (offered === null || !includesFields(types, offered, shape))) return false;
+            const group = this.contracts.groupIndex(types.parameter(asked.declaration, asked.position));
+            if (group === null) continue;
+            const actual = types.parameter(given.declaration, given.position);
+            for (let claim: uint32 = 0; claim < this.contracts.group(group).count(); claim += 1) {
+                const bound = this.contracts.inGroup(this.contracts.group(group), claim);
+                let search = new ClaimSearch(types, formation.substitutions, this.contracts, reports, site);
+                if (search.find(actual, actual, bound, null, null) === null) return false;
+            }
+        }
+        return true;
     }
 
     private matches(types: mut<Types>, formation: mut<SignatureFormation>, pair: MemberMatch,
@@ -151,14 +191,8 @@ export class Witnesses {
         if (!reports.admitWork(chargeConformance, arity, site)) return false;
         let argumentsList = new IdList<TypeRow>();
         for (let slot: uint32 = 0; slot < arity; slot += 1) {
-            const expected = types.bounds.transferBound(required, slot);
-            const added = types.bounds.transferBound(candidate, slot);
-            const taken = types.bounds.numbers(candidate, slot);
-            const promised = types.bounds.numbers(required, slot);
-            if (taken !== null && (promised === null || !taken.contains(promised))) return false;
-            if (added !== null && !grantsTransfer(expected, added)) return false;
-            if (types.bounds.threadBound(candidate, slot, sendable) && !types.bounds.threadBound(required, slot, sendable)) return false;
-            if (types.bounds.threadBound(candidate, slot, shareable) && !types.bounds.threadBound(required, slot, shareable)) return false;
+            if (!grants(types.bounds, new Variable(required, slot, false), new Variable(candidate, slot, false))
+                || !this.takesConstructors(types, formation, pair, slot, reports)) return false;
             argumentsList.append(types.parameter(candidate, slot));
         }
         const rename = formation.substitutions.bind(types, required, argumentsList, reports, site);

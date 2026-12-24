@@ -21,6 +21,7 @@ import { externalClass } from "../syntax/production.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Environment } from "../types/environments.js";
 import type { TypeBounds } from "../types/bounds.js";
+import type { Types } from "../types/formation.js";
 import type { TypeId, Variable } from "../types/type-rows.js";
 import type { Headers } from "./completed.js";
 import { Comparison, type Counterparts, Sides } from "./counterpart.js";
@@ -78,6 +79,21 @@ class Forms {
         return true;
     }
 
+    // The entries of two parameters for type constructors with the same number of arguments.
+    private entries(this: mut<Forms>, sides: Sides, left: Variable, right: Variable, site: NodeId): boolean {
+        const types: borrow<Types> = sides.headers.types();
+        const listed = types.bounds.hasEntries(left.declaration, left.position);
+        if (listed !== types.bounds.hasEntries(right.declaration, right.position)) return false;
+        const count: uint32 = listed ? types.bounds.binderArity(left.declaration, left.position) : 0;
+        for (let argument: uint32 = 0; argument < count; argument += 1) {
+            const own = types.parameterAt(left.declaration, types.bounds.entry(left.declaration, left.position, argument));
+            const other = types.parameterAt(right.declaration, types.bounds.entry(right.declaration, right.position, argument));
+            if (own === null || other === null) throw new Error("Missing entry");
+            if (!this.parameter(sides, types.variable(own), types.variable(other), site) || !this.claims(sides, own, other, site)) return false;
+        }
+        return true;
+    }
+
     private parameter(this: mut<Forms>, sides: Sides, left: Variable, right: Variable, site: NodeId): boolean {
         const headers: borrow<Headers> = sides.headers;
         const bounds: borrow<TypeBounds> = headers.types().bounds;
@@ -85,6 +101,7 @@ class Forms {
         const other = right.declaration;
         const slot = left.position;
         if (bounds.binderArity(owner, slot) !== bounds.binderArity(other, slot)) return false;
+        if (!this.entries(sides, left, right, site)) return false;
         const domain = bounds.binderDomain(owner, slot);
         const domains = bounds.binderDomain(other, slot);
         if (domain === null || domains === null) {
