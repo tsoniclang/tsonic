@@ -196,23 +196,27 @@ export class Witnesses {
             this.results.evidence.recordRequirement(head, required, signature);
             return true;
         }
-        const candidate = bindings.instanceMember(owner, name);
-        if (candidate === null) return this.results.refuse(head, required, Finding.plain(issueIMPL01, site, syntax.span(name)), reports);
-        const member = bindings.definition(candidate);
-        const data = syntax.production(member);
-        if (is<Routine>(data) && data.modifiers.role.same(routineMethod) && !data.modifiers.restricted
-            && formation.annotations.get(member) === null) return true;
-        if (bindings.quotedCount(candidate) !== 0) {
-            const finding = Finding.hinted(issueAST05, syntax.span(bindings.nameNode(candidate)), syntax.span(name), quotedMember);
-            return this.results.refuse(head, required, move(finding), reports);
+        const first = bindings.instanceMember(owner, name);
+        if (first === null) return this.results.refuse(head, required, Finding.plain(issueIMPL01, site, syntax.span(name)), reports);
+        // Two methods with the same inputs are refused, so at most one fits.
+        const family = bindings.siblings(first);
+        for (let slot: uint32 = 0; slot < family.count(); slot += 1) {
+            const candidate = bindings.overload(family, slot);
+            const member = bindings.definition(candidate);
+            const data = syntax.production(member);
+            if (is<Routine>(data) && data.modifiers.role.same(routineMethod) && !data.modifiers.restricted
+                && formation.annotations.get(member) === null) return true;
+            if (bindings.quotedCount(candidate) !== 0 || bindings.hasDropDecorator(candidate)) continue;
+            if (this.matches(types, formation, new MemberMatch(required, candidate, signature), contract, reports)) {
+                this.results.implement(head, required, candidate, typeParameterCount(syntax, member) !== 0);
+                return true;
+            }
+            if (reports.stopped()) return false;
         }
-        if (bindings.hasDropDecorator(candidate)
-            || !this.matches(types, formation, new MemberMatch(required, candidate, signature), contract, reports)) {
-            const finding = Finding.plain(issueIMPL02, syntax.span(bindings.nameNode(candidate)), syntax.span(name));
-            return this.results.refuse(head, required, move(finding), reports);
-        }
-        this.results.implement(head, required, candidate, typeParameterCount(syntax, member) !== 0);
-        return true;
+        const place = syntax.span(bindings.nameNode(first));
+        const finding = bindings.quotedCount(first) === 0 ? Finding.plain(issueIMPL02, place, syntax.span(name))
+            : Finding.hinted(issueAST05, place, syntax.span(name), quotedMember);
+        return this.results.refuse(head, required, move(finding), reports);
     }
 
     check(this: mut<Witnesses>, types: mut<Types>, formation: mut<SignatureFormation>, reports: mut<Reports>): boolean {

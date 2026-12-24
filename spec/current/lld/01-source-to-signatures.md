@@ -157,7 +157,7 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 | names/declaration | Declaration and scope rows, ids and declaration lists | type information |
 | names/symbol | Closed type and value targets, families and static input alternatives | candidate choice |
 | names/heads | Record declaration names, namespace heads and overload membership | comparing signature domains |
-| names/members | Fields and slots, instance and static members, operator groups, and the families of constructors and of members without a body | receiver typing |
+| names/members | Fields and slots, instance and static members, operator groups, and the families of constructors, methods and static functions, also without the private ones | receiver typing |
 | names/links | Collect requests and resolve forwarding groups by component | per-use lexical shadowing |
 | names/locals | Visible heads, shadow log, scope exit, and names that are declared twice in one region | flow liveness |
 | names/captures | Ordered uses through intervening arrows and lexical receivers | deciding copy, borrow or escape |

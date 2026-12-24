@@ -148,9 +148,9 @@ export class Calls {
             const selected = invocation.named(context, binding, name, reports);
             this.arguments(context, rows, invocation, selected, reports);
         } else if (is<ClassValue>(binding)) {
-            const id = member(context, binding.owner, name, null, reports);
-            if (id === null) doubt(context, rows);
-            const selected = id === null ? null : invocation.chosen(context, id, null, null, reports);
+            const family = member(context, binding.owner, name, null, reports);
+            if (family === null) doubt(context, rows);
+            const selected = family === null ? null : invocation.chosen(context, family, null, null, reports);
             this.arguments(context, rows, invocation, selected, reports);
         } else {
             this.stack.base = root;
@@ -395,15 +395,15 @@ export class Calls {
             this.stored(context, rows, task, common, reports);
             return;
         }
-        const id = faulted || inside ? null : instanceMember(context, value.type, task.name, reports);
-        if (inside || (id !== null && is<FieldHeader>(context.headers.at(id)))) {
+        const family = faulted || inside ? null : instanceMember(context, value.type, task.name, reports);
+        if (inside || (family !== null && is<FieldHeader>(context.headers.at(family.first)))) {
             const field = new SelectField(task.callee, task.name).select(context, rows, receiver, reports);
             const place = field === null ? faulty(context, rows, task.callee) : field;
             this.stored(context, rows, task, place, reports);
             return;
         }
-        if (id === null) doubt(context, rows);
-        const target = id === null ? null : task.invocation.chosen(context, id, supplied, null, reports);
+        if (family === null) doubt(context, rows);
+        const target = family === null ? null : task.invocation.chosen(context, family, supplied, null, reports);
         this.arguments(context, rows, task.invocation, target, reports);
     }
 

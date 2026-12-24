@@ -107,6 +107,7 @@ const left = [
         "loans/kept-inputs:shared-owner-moved-into-callback",
     ]],
     ["A generator runs only at run time.", [
+        "classes/several-methods:sequence",
         "loops/parts:a-generator-and-a-rest",
         "loops/parts:a-generator-gives-new-values",
         "records/inputs:a-generator",

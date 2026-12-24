@@ -169,6 +169,9 @@ export class Bindings {
     // The members that share the name of this one.
     siblings(id: DeclarationId): Family { return this.declared.members.family(id); }
 
+    // Those of them that are not private. Null if all are.
+    openSiblings(id: DeclarationId): Family | null { return this.declared.members.openFamily(this.tree, id); }
+
     instanceMember(owner: DeclarationId, site: NodeId): DeclarationId | null {
         return this.declared.members.lookup(this.tree, owner, site, false);
     }
