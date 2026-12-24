@@ -272,7 +272,7 @@ And: 100,000 items that are ready at once need no growing stack and no growing m
 1. **An arm without a value owes nothing.** After `if (row === null)` nothing is left to finish on that way, for every `T`. The place stays readable and is not treated as moved. The other way still owes the value.
 2. **A copyable value never has to be finished.** This is already true for every class that may be copied, and generic code can rely on it: with `T extends Copyable` or `ImplicitlyCopyable`, a value can be dropped and overwritten. Its release, its loans and its rules for threads stay. Another `T` has to be finished if its type argument has to.
 
-The details of the first are in [part 3](03-ownership.md), section 2, those of the second in [part 5](05-generics.md#open-ownership). The first one holds for every arm that owes nothing, not only for `null`.
+The details of the first are in [part 3](03-ownership.md), section 2, those of the second in [part 5](05-generics.md#open-ownership). The first one holds for every arm that owes nothing, not only for `null`. An arm that only has a release is released.
 
 Not supported: moving a field out of an owned object without putting something back (`return move(box.item)`). It is refused on purpose. Allowing it needs a design for the order in which the other fields are released, conditions, errors in between, `@drop` and `@finish`.
 

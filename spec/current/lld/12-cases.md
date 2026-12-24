@@ -22,6 +22,7 @@ A case is a program and what the language says about it: accepted, refused with 
 | `test/cases/forms.mjs` | the forms that 0.2.0 does not have, each with the sentence that brings it, and whether a finding of 0.2.0 stands at one | whether the outcome of today is right |
 | `test/cases/run.mjs` | the command | |
 | `test/projects` | the comparison of whole projects ([section 6](#6-whole-projects)) | |
+| `test/cases/shortest.mjs` | the shortest text of a number, worked out with whole numbers only, and numbers in the middle between two texts. The tests of a backend use it too. | |
 | `test/cases/evaluated.test.mjs` | the test: the interpreter gives the results of the calls of all cases, and the digits of JavaScript for numbers | a backend |
 | `test/cases/cases.test.mjs` | the test: every file is well formed, `intended.mjs` names existing cases, and every case agrees with the current compiler. No list names the cases, so a new one cannot be left out. | |
 
@@ -150,7 +151,7 @@ A name selects a case, a file or a group. Both print each difference and a table
 
 ### Programs that are made
 
-`test/escapes` has programs that are made and not written out, for rules that hold for a great number of combinations. They come in pairs: one that has to be refused with exactly one finding of a given code, and a twin that differs only in what makes the first one wrong, and has to be accepted.
+`test/escapes` has programs that are made and not written out, for rules that hold for a great number of combinations. Except for `known-arms.mjs` they come in pairs: one that has to be refused with exactly one finding of a given code, and a twin that differs only in what makes the first one wrong, and has to be accepted.
 
 **Loans that try to get out.** Each program puts a value with a loan of a local where it would outlive the local. It has to be ORIGIN02, once, or LOAN02 if the value is used in the same function after the local. Its twin differs only in the value, which has no loan there, and has to be accepted. So a way that the compiler forgets shows up as an accepted program, and a rule that refuses too much as a refused twin.
 
@@ -163,10 +164,11 @@ A name selects a case, a file or a group. Both print each difference and a table
 | `test/escapes/thread-bodies.mjs` | what a method does that ties it to its thread: calls, functions as values, functions for a library, every way to release something, and what stays unknown. Each in a method, behind a function, in a part, in a generic class and in its definition |
 | `test/escapes/library.mjs` | the library that these two use |
 | `test/escapes/given-away.mjs` | what can happen to a place after its value was given away: 19 kinds of places, 35 ways to give a value away or to give it on some paths, and 13 uses, with 4 more for an object that has lost a part. The right program fills the place before |
+| `test/escapes/known-arms.mjs` | sequences of steps with a union that has an arm that somebody has to finish: writes, tests, branches, loops, returns, calls that can fail, loans for change, the end of the value, moves away and back. The place is a local, an input, a field of an object that ends or that is being made, and a field of a record. The file has the rule in its simplest form and says with it which programs are wrong |
 | `test/escapes/no-owner.mjs` | places that do not own their value, or whose owner needs it later: elements, everything behind a loan, shared values, captures of a function that can run again, the fields of an object with a hook |
 | `test/escapes/outcomes.mjs`, `test/escapes/escapes.test.mjs` | the comparison, and the tests |
 
-**Released exactly once.** Every object in the programs of `given-away.mjs` counts when it is made, when it is released, and when it is released again. A backend runs the right programs, for both values of a condition, and compares. The JavaScript target does this in `test/given-away.test.mjs`. The ordinary tests take every eighth program, so that each pair of a place and a way, of a place and a use, and of a way and one of the 13 uses occurs. `EVERY=1` takes all of them.
+**Released exactly once.** Every object in the programs of `given-away.mjs` counts when it is made, when it is released, and when it is released again. A backend runs the right programs, for both values of a condition, and compares. The JavaScript target does this in `test/given-away.test.mjs`. The ordinary tests take every eighth program, so that each pair of a place and a way, of a place and a use, and of a way and one of the 13 uses occurs. `EVERY=1` takes all of them. The right programs of `known-arms.mjs` count in the same way, for every answer of their conditions: each object has ended once.
 
 **What cannot be written.** These combinations have no program, because the language does not have them:
 

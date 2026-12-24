@@ -225,7 +225,8 @@ export function sum(draft: mut<Draft>, result: uint32, left: uint32, right: uint
 
 export function tests(draft: mut<Draft>, result: uint32): void {
     const from = current(draft);
-    draft.add(new Test(slotAt(result), from, new Run<TypeRow>(0, 0), null));
+    const view = draft.builder.rows.places.at(from).type;
+    draft.add(new Test(slotAt(result), from, new Run<TypeRow>(0, 0), null, view));
 }
 
 export function pass(draft: mut<Draft>, slot: uint32): void {

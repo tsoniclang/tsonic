@@ -113,9 +113,7 @@
             "export function run(w: owned<Work | File | null>): void { if (is<Work>(w)) move(w).end(); }"
           ],
           "library": true,
-          "refused": [
-            { "code": "FINISH02", "at": "}", "start": 232, "end": 233, "related": [{ "at": "w: owned<Work | File | null>", "start": 162, "end": 190 }] }
-          ]
+          "accepted": ["run"]
         },
         {
           "name": "two-classes-that-have-to-be-finished",

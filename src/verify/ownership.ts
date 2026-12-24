@@ -27,6 +27,7 @@ import { dutyFinish, dutyNothing, dutyRelease } from "./evidence.js";
 import { Fallible } from "./fallible.js";
 import { hole, setState, settle, stateOf, usual } from "./holdings.js";
 import { Idleness } from "./idle.js";
+import { allowed, Known } from "./known.js";
 import { Departure, Drain, Fill, Misuse, Pause, Replacement } from "./journal.js";
 import { type ListId, noReleases } from "./lists.js";
 import type { Recording } from "./recording.js";
@@ -35,7 +36,7 @@ import { abandoning, replaced, replacedPart, Request } from "./release.js";
 import { givenBy, returnOf } from "./returns.js";
 import type { Rule } from "./rule.js";
 import { Standing } from "./standing.js";
-import { empty, full, idle, joined, maybe, possible, present, type State, unfinished, whole } from "./state.js";
+import { empty, full, greater, joined, lesser, maybe, possible, present, type State, unfinished, whole } from "./state.js";
 import { ArrivalSubject, FieldSubject, type Subject, type SubjectId, type Target } from "./subjects.js";
 import type { Suppliers } from "./suppliers.js";
 import { enclosed, listed, refused, stored, delivered } from "./unfinished.js";
@@ -61,6 +62,8 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     private standing: Standing;
     private idleness: Idleness;
     private inputs: Inputs;
+    // About the value that the current operation takes over.
+    private known: Known;
     // The value of a slot that the current operation reads can be missing.
     private lacking: boolean;
     // The place that it names is wrong. It has been reported, except if the slot has no name.
@@ -81,6 +84,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         this.spilling = false;
         this.escapes = false;
         this.inputs = new Inputs();
+        this.known = new Known();
         this.lacking = false;
         this.refused = false;
         this.abandoned = noReleases();
@@ -132,6 +136,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         const read = readPlace(row);
         work += this.touched(row, read);
         if (!this.charge(work, operation, reports)) return false;
+        this.known.read(this.records, held, row);
         if (read !== null) this.examine(held, read, operation, false);
         else if (is<Write>(row)) this.replace(held, row, operation);
         else if (is<Complete>(row)) this.complete(held, row.object, operation);
@@ -204,11 +209,13 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     private rouse(this: mut<Ownership>, held: mut<Holdings>, place: PlaceId): void {
         const target = this.records.subjects.target(place);
         if (target === null) return;
+        const seen = target.whole ? full() : allowed(this.records.evidence.duty(this.body.rows.places.at(place).type));
         let open = new IdList<Subject>();
         open.append(target.subject);
         while (open.count() !== 0) {
             const subject = open.pop();
-            if (stateOf(this.records.subjects, held, subject).same(idle())) setState(this.records.subjects, held, subject, full());
+            const state = stateOf(this.records.subjects, held, subject);
+            if (whole(state)) setState(this.records.subjects, held, subject, greater(state, seen));
             let part = this.records.subjects.firstBelow(subject);
             while (part !== null) {
                 open.append(part);
@@ -398,13 +405,14 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
             if (!whole(before)) setState(this.records.subjects, held, subject, maybe());
             return true;
         }
-        if (!this.charge(this.records.subjects.parts(subject), operation, reports)) return false;
+        if (!this.charge(this.records.subjects.parts(subject) + this.known.count(), operation, reports)) return false;
         if (!whole(before)) {
             if (!this.follow(held, subject, operation, reports)) return false;
             if (this.recorded(subject)) this.records.note(new Fill(subject, operation, before));
         }
         setState(this.records.subjects, held, subject, full());
         settle(this.records.subjects, held, subject);
+        this.known.put(this.records, held, subject);
         return true;
     }
 
@@ -418,13 +426,13 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         reports: mut<Reports>): boolean {
         const object = this.records.subjects.object(subject);
         if (object.same(subject) || !stateOf(this.records.subjects, held, object).same(unfinished())) return true;
-        if (!this.records.subjects.duty(subject).same(dutyRelease)) return true;
+        if (!this.records.subjects.lenient(subject).same(dutyRelease)) return true;
         const count = this.records.subjects.fieldCount(object);
         const site = this.records.span(operation);
         if (!reports.admitWork(chargeFlow, count, site)) return false;
         for (let position: uint32 = 0; position < count; position += 1) {
             const other = this.records.subjects.field(object, position);
-            if (other.same(subject) || !this.records.subjects.duty(other).same(dutyRelease)) continue;
+            if (other.same(subject) || !this.records.subjects.lenient(other).same(dutyRelease)) continue;
             if (!present(stateOf(this.records.subjects, held, other))) continue;
             held.set(this.records.subjects.arrival(other, subject), possible());
         }
@@ -527,7 +535,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         if (!present(stateOf(this.records.subjects, held, subject))) return true;
         const kept = this.records.recording;
         if (this.unfounded(held, edge)) this.records.recording = kept.withoutFindings();
-        const own = abandoning(this.records, subject, edge);
+        const own = abandoning(this.records, held, subject, edge);
         this.records.recording = kept;
         this.abandoned = this.records.lists.append(this.abandoned, own);
         setState(this.records.subjects, held, subject, empty());
@@ -558,13 +566,14 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     }
 
     enter(this: mut<Ownership>, held: mut<Holdings>, choice: OperationId, taken: boolean): void {
-        const place = this.idleness.without(this.body, this.records.evidence, choice, taken);
-        const target = place === null ? null : this.records.subjects.target(place);
-        if (target === null || !target.whole || !this.records.subjects.duty(target.subject).same(dutyFinish)) return;
-        const root = this.records.subjects.slot(this.records.subjects.root(target.subject));
-        if (stateOf(this.records.subjects, held, root).same(unfinished())) return;
-        if (!stateOf(this.records.subjects, held, target.subject).same(full())) return;
-        setState(this.records.subjects, held, target.subject, idle());
+        const found = this.idleness.without(this.body, this.records.evidence, choice, taken);
+        if (found === null) return;
+        const target = this.records.subjects.target(found.place);
+        if (target === null || !this.records.subjects.duty(target.subject).same(dutyFinish)) return;
+        // A union can be seen as fewer arms because of an earlier test.
+        if (!target.whole && !this.payload(found.place)) return;
+        const state = stateOf(this.records.subjects, held, target.subject);
+        if (whole(state)) setState(this.records.subjects, held, target.subject, lesser(state, found.state));
     }
 
     mark(): uint32 { return this.records.journal.count(); }

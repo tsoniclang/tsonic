@@ -298,6 +298,40 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "the caller has put a function into an input before the body stores another one",
+      "cases": [
+        {
+          "name": "input-that-is-replaced",
+          "source": [
+            "class Ticket { constructor() {} @finish end(this: owned<Ticket>): void {} }",
+            "function swap(g: owned<() => void>): void { g = () => {}; }",
+            "export function run(g: owned<() => void>): void { const t = new Ticket(); swap(move(g)); move(t).end(); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "FINISH02", "at": "swap(move(g))", "start": 210, "end": 223, "related": [{ "at": "const t = new Ticket();", "start": 186, "end": 209 }] }]
+        },
+        {
+          "name": "function-of-an-arrow-that-is-replaced",
+          "source": [
+            "class Ticket { constructor() {} @finish end(this: owned<Ticket>): void {} }",
+            "export function run(g: owned<() => void>): void { let swap = move(() => { const t = new Ticket(); g = () => {}; move(t).end(); }); swap(); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "FINISH02", "at": "g = () => {}", "start": 174, "end": 186, "related": [{ "at": "const t = new Ticket();", "start": 150, "end": 173 }] }]
+        },
+        {
+          "name": "variable-that-gets-one-function",
+          "source": [
+            "class Ticket { constructor() {} @finish end(this: owned<Ticket>): void {} }",
+            "export function run(c: boolean): int32 { const t = new Ticket(); { let g: () => int32; if (c) g = () => 1; else return end(move(t), 2); } move(t).end(); return 1; }",
+            "function end(t: owned<Ticket>, n: int32): int32 { move(t).end(); return n; }"
+          ],
+          "library": true,
+          "accepted": true
+        }
+      ]
     }
   ]
 }
