@@ -1,0 +1,96 @@
+{
+  "rules": [
+    {
+      "rule": "a walk through a text costs steps by its length",
+      "cases": [
+        {
+          "name": "loop-over-32768-characters",
+          "source": [
+            "function long(): string { let s = \"x\"; for (let i: int32 = 0; i < 15; i += 1) s = s + s; return s; }",
+            "function f(): uint32 { const s = long(); let k: uint32 = 0; for (const c of s) k += 1; return k; }",
+            "export const total: uint32 = f();"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "walk-with-next",
+          "source": [
+            "function long(): string { let s = \"x\"; for (let i: int32 = 0; i < 15; i += 1) s = s + s; return s; }",
+            "function f(): uint32 { const s = long(); let k: uint32 = 0; let at = s.start; while (true) { const next = at.next(); if (next === null) return k; k += 1; at = next; } }",
+            "export const total: uint32 = f();"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "beginning-of-a-long-text",
+          "source": [
+            "function long(): string { let s = \"x\"; for (let i: int32 = 0; i < 15; i += 1) s = s + s; return s; }",
+            "function f(): uint32 { const s = long(); let k: uint32 = 0; for (let i: int32 = 0; i < 100000; i += 1) if (s.startsWith(\"xx\")) k += 1; return k; }",
+            "export const total: uint32 = f();"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "whole-text-each-time",
+          "source": [
+            "function long(): string { let s = \"x\"; for (let i: int32 = 0; i < 15; i += 1) s = s + s; return s; }",
+            "function f(): uint32 { const s = long(); let k: uint32 = 0; for (let i: int32 = 0; i < 100000; i += 1) k = s.byteCount; return k; }",
+            "export const total: uint32 = f();"
+          ],
+          "library": true,
+          "limited": { "dimension": "evaluationSteps", "used": 10000000, "requested": "1" }
+        }
+      ]
+    },
+    {
+      "rule": "a join pays for the texts and the separators between them",
+      "cases": [
+        {
+          "name": "no-elements",
+          "source": "function f(): string { const a: string[] = []; return a.join(\"---\"); } export const x: string = f();",
+          "library": true,
+          "limits": { "evaluationBytes": 272 },
+          "accepted": true
+        },
+        {
+          "name": "no-elements-and-one-byte-less",
+          "source": "function f(): string { const a: string[] = []; return a.join(\"---\"); } export const x: string = f();",
+          "library": true,
+          "limits": { "evaluationBytes": 271 },
+          "limited": { "dimension": "evaluationBytes", "used": 240, "requested": "32" }
+        },
+        {
+          "name": "one-element",
+          "source": "function f(): string { const a: string[] = [\"a\"]; return a.join(\"---\"); } export const x: string = f();",
+          "library": true,
+          "limits": { "evaluationBytes": 322 },
+          "accepted": true
+        },
+        {
+          "name": "one-element-and-one-byte-less",
+          "source": "function f(): string { const a: string[] = [\"a\"]; return a.join(\"---\"); } export const x: string = f();",
+          "library": true,
+          "limits": { "evaluationBytes": 321 },
+          "limited": { "dimension": "evaluationBytes", "used": 288, "requested": "34" }
+        },
+        {
+          "name": "two-elements",
+          "source": "function f(): string { const a: string[] = [\"a\", \"a\"]; return a.join(\"---\"); } export const x: string = f();",
+          "library": true,
+          "limits": { "evaluationBytes": 378 },
+          "accepted": true
+        },
+        {
+          "name": "two-elements-and-one-byte-less",
+          "source": "function f(): string { const a: string[] = [\"a\", \"a\"]; return a.join(\"---\"); } export const x: string = f();",
+          "library": true,
+          "limits": { "evaluationBytes": 377 },
+          "limited": { "dimension": "evaluationBytes", "used": 338, "requested": "40" }
+        }
+      ]
+    }
+  ]
+}

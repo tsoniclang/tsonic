@@ -351,6 +351,66 @@
               "reason": "Name an input that is borrowed or that can hold a borrow, and name it once."
             }
           ]
+        },
+        {
+          "name": "ast-behind-a-module-name",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": ["export { ast as Quote, ast };", "export function named(): void {}"]
+            },
+            {
+              "instance": "app",
+              "module": "a.ts",
+              "logical": "a.ts",
+              "path": "src/a.ts",
+              "text": [
+                "import * as p from \"./p.ts\";",
+                "import { Quote as Named } from \"./p.ts\";",
+                "import { named } from \"./p.ts\";",
+                "function first(test: p.Quote<(x: int32) => boolean>): uint32 { return comptime(test.inputs.count); }",
+                "function second(test: Named<(x: int32) => boolean>): uint32 { return comptime(test.inputs.count); }",
+                "function third(test: p.ast<(x: int32) => boolean>): uint32 { return comptime(test.inputs.count); }",
+                "function other(test: p.None<(x: int32) => boolean>): void {}",
+                "export function run(): void { first(1); second(1); third(1); }"
+              ]
+            }
+          ],
+          "roots": [["app", "a.ts"]],
+          "refused": [
+            { "code": "LINK03", "module": ["app", "a.ts"], "at": "p.None", "start": 423, "end": 429, "related": [], "spelling": "None" },
+            {
+              "code": "AST03",
+              "module": ["app", "a.ts"],
+              "at": "1",
+              "start": 499,
+              "end": 500,
+              "related": [{ "module": ["app", "a.ts"], "at": "test: p.Quote<(x: int32) => boolean>", "start": 117, "end": 153 }],
+              "reason": "Write an arrow with one expression here, as in u => u.age >= 18."
+            },
+            {
+              "code": "AST03",
+              "module": ["app", "a.ts"],
+              "at": "1",
+              "start": 510,
+              "end": 511,
+              "related": [{ "module": ["app", "a.ts"], "at": "test: Named<(x: int32) => boolean>", "start": 219, "end": 253 }],
+              "reason": "Write an arrow with one expression here, as in u => u.age >= 18."
+            },
+            {
+              "code": "AST03",
+              "module": ["app", "a.ts"],
+              "at": "1",
+              "start": 520,
+              "end": 521,
+              "related": [{ "module": ["app", "a.ts"], "at": "test: p.ast<(x: int32) => boolean>", "start": 318, "end": 352 }],
+              "reason": "Write an arrow with one expression here, as in u => u.age >= 18."
+            }
+          ]
         }
       ]
     }
