@@ -312,7 +312,7 @@ node test/projects/run.mjs scale CURRENT [SHAPE ...]
 | not comparable | 0.2.0 failed, so there is nothing to compare with |
 | no reference | the project has a form that 0.2.0 does not have, as in section 3 |
 
-The command prints each difference, then a table by group with the five numbers. A second table has for the projects that both compiled: time of the check, time of the emission, bytes of the output, each for 0.2.0, for the new compiler, and their quotient. `--list` prints this for each project. The output is all modules and the runtime files beside them, without the files of providers. The status is 1 if a project differs.
+The command prints each difference, then a table by group with the five numbers. A second table has for the projects that both compiled: time of the check, time of the emission, bytes of the output, each for 0.2.0, for the new compiler, and their quotient. `--list` prints this for each project. The output is all modules and the runtime files beside them, without the files of providers. The status is 1 if a project differs or is not comparable, or if no project was compiled by both. The command loads 0.2.0 once before the first project, so a wrong `RELEASED` ends it at once.
 
 A project with more than 100000 bytes of source is compiled three times in a process of its own, and the smallest times count. The others share a process and are compiled once, so their times are only useful as a sum.
 
