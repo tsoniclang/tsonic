@@ -16,6 +16,7 @@ import type { Bindings } from "../names/scopes.js";
 import { move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/completed.js";
 import type { Selected } from "../typing/targets.js";
+import { Keys } from "../instances/keys.js";
 import { Demands } from "../verify/demands.js";
 import { Threads } from "../verify/threads.js";
 import { publish, publishClosure, settled } from "./declarations.js";
@@ -48,6 +49,8 @@ export class Bodies {
     private bonds: Bonds;
     // The applications that the groups of the evaluation had without a value.
     private evaluated: List<Applied>;
+    // The applications that were found wrong. Another group says nothing more about them.
+    private wrong: Keys;
 
     constructor() {
         this.pending = new Pending();
@@ -55,10 +58,12 @@ export class Bodies {
         this.templates = new Templates();
         this.bonds = new Bonds();
         this.evaluated = createList<Applied>();
+        this.wrong = new Keys();
     }
 
     private drain(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, constants: mut<Arena<Constant>>,
         reports: mut<Reports>): boolean {
+        let sound = true;
         while (this.pending.count() < demand.count()) {
             const first = demand.arrows.count();
             const key = demand.key(this.pending.count());
@@ -69,11 +74,25 @@ export class Bodies {
                 this.pending.add(first, null);
                 continue;
             }
+            if (this.blamed(key)) {
+                this.pending.add(first, null);
+                sound = false;
+                continue;
+            }
+            const before = reports.findingCount();
             const bodies = this.templates.body(headers, demand, this.pending.count(), constants, reports);
             if (reports.stopped()) return false;
+            this.blame(key, before, reports);
             this.pending.add(first, move(bodies));
         }
-        return true;
+        return sound;
+    }
+
+    blamed(key: InstanceKey): boolean { return this.wrong.lookup(key) !== null; }
+
+    // Notes that this application is wrong, if there is a finding since `before`. One that is dropped comes again.
+    blame(this: mut<Bodies>, key: InstanceKey, before: uint32, reports: Reports): void {
+        if (reports.findingCount() !== before && !reports.trying()) this.wrong.intern(key);
     }
 
     prove(this: mut<Bodies>, bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {

@@ -236,7 +236,7 @@ export class HeaderTasks {
         const origins = new CallableOrigins(definition, bindings.parent(id), open.receiver, open.inputs, outcome(syntax, definition, result, this.table));
         const type = inferredSignature(bindings, origins, this.table, reports);
         if (type === null) {
-            this.rows.refuseResult(id);
+            this.rows.refuseBody(id);
             return !reports.stopped();
         }
         this.rows.give(id, move(returns));
@@ -244,7 +244,8 @@ export class HeaderTasks {
         return this.callable(bindings, id, type, reports);
     }
 
-    refuseResult(this: mut<HeaderTasks>, id: DeclarationId): void { this.rows.refuseResult(id); }
+    refuseBody(this: mut<HeaderTasks>, id: DeclarationId): void { this.rows.refuseBody(id); }
+    refusedBody(id: DeclarationId): boolean { return this.rows.refusedBody(id); }
     // Whether the body of the function still has to say the result.
     waitsForResult(id: DeclarationId): boolean { return this.rows.waits(id); }
 

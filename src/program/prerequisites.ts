@@ -26,7 +26,7 @@ import { Entry, Found, Helper, Marks, Named, NeedResult, NeedType, origin, Path,
 import { Early } from "./fragments.js";
 import type { Initializers } from "./initializers.js";
 import type { Intact } from "./intact.js";
-import { decides, Needs, outlook, refuseQuestions, running } from "./needs.js";
+import { decides, Needs, outlook, running } from "./needs.js";
 import type { Evaluations } from "./outcomes.js";
 import { Asked, OnlyCalls, Reached, requestsIn } from "./private.js";
 import { ask, check, generic, request } from "./translation.js";
@@ -187,6 +187,7 @@ export class Order {
         reports: mut<Reports>): boolean {
         const walk = this.walk();
         if (this.followed.lookup(id.position, walk) !== null) return this.done();
+        if (tasks.refusedBody(id)) return false;
         if (!this.bodies.has(id)) {
             if (entering) {
                 const first = this.active.lookup(id.position, typing);
@@ -475,25 +476,14 @@ export class Order {
     // What failed was only proposed. It has its own finding, and what proposed it goes on without it.
     private recovered(this: mut<Order>, tasks: mut<HeaderTasks>, reports: Reports): boolean {
         const proposal = reports.stopped() ? null : this.path.proposal();
-        refuseQuestions(this.work, proposal === null ? 0 : this.path.at(proposal).depth - 1, tasks);
         if (proposal === null) return false;
-        this.fail(tasks, proposal);
+        this.path.refuse(proposal, tasks, this.inputs);
         const entry = this.path.at(proposal);
         return this.giveUp(entry);
     }
 
-    // The initializers and functions that waited for the failed one have no type either.
-    private fail(this: mut<Order>, tasks: mut<HeaderTasks>, first: uint32): void {
-        for (let i = this.path.count(); i > first; i -= 1) {
-            const step = this.path.at(i - 1).step;
-            if (is<NeedResult>(step) && tasks.waitsForResult(step.id)) tasks.refuseResult(step.id);
-            const id = this.path.constant(i - 1);
-            if (id !== null) this.inputs.fail(id);
-        }
-    }
-
     private abandon(this: mut<Order>, tasks: mut<HeaderTasks>): void {
-        this.fail(tasks, 0);
+        this.path.refuse(0, tasks, this.inputs);
         while (rowCount(this.work) !== 0) popRow(this.work);
         while (this.path.count() !== 0) this.path.leave();
         this.restore(new Marks(0, 0, new Found(0, 0), 0, 0));
@@ -547,7 +537,7 @@ export class Order {
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);
             if (!tasks.waitsForResult(id) || bindings.syntax().outlined(bindings.definition(id))) continue;
-            if (intact !== null && !intact.whole(id)) tasks.refuseResult(id);
+            if (intact !== null && !intact.whole(id)) tasks.refuseBody(id);
             else if (!this.run(bindings, tasks, new NeedResult(null, id, false), reports)) {
                 if (reports.stopped()) return false;
                 this.abandon(tasks);
@@ -586,11 +576,15 @@ export class Order {
         return this.follow(bindings, tasks, roots, reports);
     }
 
-    // Checks these functions, with everything that they need before.
+    // Checks these functions, with everything that they need before. A refused one does not stop the others.
     follow(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, roots: IdList<Declaration>, reports: mut<Reports>): boolean {
+        let sound = true;
         for (let i: uint32 = 0; i < roots.count(); i += 1) {
-            if (!this.run(bindings, tasks, new Helper(null, roots.at(i)), reports)) return false;
+            if (this.run(bindings, tasks, new Helper(null, roots.at(i)), reports)) continue;
+            if (reports.stopped()) return false;
+            this.abandon(tasks);
+            sound = false;
         }
-        return true;
+        return sound;
     }
 }

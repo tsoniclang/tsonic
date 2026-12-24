@@ -149,6 +149,9 @@ export class Reports {
         return true;
     }
 
+    // Whether the findings can still be dropped.
+    trying(): boolean { return this.flowDepth !== 0; }
+
     // Whoever drops the findings of the check goes on.
     resume(this: mut<Reports>): void { this.waiting = false; }
 

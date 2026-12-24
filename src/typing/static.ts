@@ -65,7 +65,7 @@ function value(context: Context, site: NodeId, binder: NodeId | null, reports: m
             reports.report(Finding.plain(issueLOCAL01, syntax.span(site), syntax.span(name)));
             return null;
         }
-        // Without an answer there is a finding too.
+        // Nobody asked for the value any more, so it says nothing.
         if (context.headers.unanswered(source.site)) return null;
     }
     reports.report(Finding.plain(issueKIND03, syntax.span(site), binder === null ? null : syntax.span(binder)));

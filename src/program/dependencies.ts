@@ -3,10 +3,12 @@ import type { DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
 import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
+import type { HeaderTasks } from "../signatures/headers.js";
 import { NeedConstant, type NeedHeader, type Prerequisite } from "../signatures/inputs.js";
 import type { Span } from "../source/span.js";
 import type { NodeId } from "../syntax/node.js";
 import type { TypeId } from "../types/type-rows.js";
+import type { Initializers } from "./initializers.js";
 
 // The checked body of a function, and everything that it calls.
 export class Helper implements ImplicitlyCopyable {
@@ -249,5 +251,14 @@ export class Path {
         return null;
     }
 
-    constant(position: uint32): DeclarationId | null { return constantOf(this.at(position).step); }
+    // What waited for the failed step has no value either. It is not asked again.
+    refuse(first: uint32, tasks: mut<HeaderTasks>, inputs: mut<Initializers>): void {
+        for (let i = this.count(); i > first; i -= 1) {
+            const step = this.at(i - 1).step;
+            if (is<Helper>(step)) tasks.refuseBody(step.id);
+            if (is<NeedResult>(step) && tasks.waitsForResult(step.id)) tasks.refuseBody(step.id);
+            const id = constantOf(step);
+            if (id !== null) inputs.fail(id);
+        }
+    }
 }

@@ -70,20 +70,20 @@ export class Execution {
     sites: List<Span>;
     private readonly bindings: borrow<Bindings, bindings>;
     private readonly requests: borrow<PrivateGroup, requests>;
-    private readonly bodies: borrow<Bodies, bodies>;
+    private bodies: mut<Bodies, bodies>;
     // What the evaluation needs, in the order of the code.
     private calls: mut<Demand, calls>;
     private rows: ProgramRows;
     private results: Values;
     private failed: PairIndex;
-    // The functions and applications in which the cause of a failure was found.
+    // The functions in which the cause of a failure was found.
     private faulty: PairIndex;
     private active: PairIndex;
     private work: List<Running>;
     // The texts of `code`, each null after a finding.
     private computed: List<ComputedText | null>;
 
-    constructor(bindings: Bindings, requests: PrivateGroup, bodies: Bodies, calls: mut<Demand>, rows: owned<ProgramRows>) {
+    constructor(bindings: Bindings, requests: PrivateGroup, bodies: mut<Bodies>, calls: mut<Demand>, rows: owned<ProgramRows>) {
         this.bodies = bodies;
         this.missing = null;
         this.sites = createList<Span>();
@@ -197,7 +197,7 @@ export class Execution {
             const start = reports.findingCount();
             if (this.bodies.has(id)) check(this.bindings, headers, id, reports);
             else if (this.requests.has(id)) request(this.bindings, headers, id, reports);
-            this.blame(id, 0, start, reports);
+            this.blame(id, start, reports);
         }
         const failed = trail.instance ?? rootAt(this.requests, done.position);
         if (reports.findingCount() === before && this.application(headers, failed, reports)) return false;
@@ -214,8 +214,8 @@ export class Execution {
     }
 
     // Notes that this is the place of a cause, if there is a finding since `start`.
-    private blame(this: mut<Execution>, id: DeclarationId, application: uint32, start: uint32, reports: Reports): void {
-        if (reports.findingCount() !== start) this.faulty.insert(id.position, application, 0);
+    private blame(this: mut<Execution>, id: DeclarationId, start: uint32, reports: Reports): void {
+        if (reports.findingCount() !== start) this.faulty.insert(id.position, 0, 0);
     }
 
     // An instance can say what is wrong where its definition cannot. True if this one has said it before.
@@ -224,10 +224,10 @@ export class Execution {
         const key = this.calls.key(failed.position);
         const id = this.calls.instance(key);
         if (id === null || !generic(this.bindings, headers, key.declaration) || symbolic(this.bindings, headers, key)) return false;
-        if (this.faulty.lookup(key.declaration.position, id.position + 1) !== null) return true;
+        if (this.bodies.blamed(key)) return true;
         const start = reports.findingCount();
         this.bodies.review(headers, this.calls, id.position, reports);
-        this.blame(key.declaration, id.position + 1, start, reports);
+        this.bodies.blame(key, start, reports);
         return false;
     }
 
@@ -239,7 +239,7 @@ export class Execution {
             if (this.faulty.lookup(id.position, 0) !== null) return true;
             const start = reports.findingCount();
             reports.report(uncontained(this.calls, id));
-            this.blame(id, 0, start, reports);
+            this.blame(id, start, reports);
             return false;
         }
         return false;

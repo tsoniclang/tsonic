@@ -250,8 +250,9 @@ export class Declarations {
         return rowAt(this.openings, row);
     }
 
-    // The body gives no result.
-    refuseResult(this: mut<Declarations>, id: DeclarationId): void { this.refused.insert(id.position, 0, 0); }
+    // The body gives no result, or it cannot run. There is a finding for that.
+    refuseBody(this: mut<Declarations>, id: DeclarationId): void { this.refused.insert(id.position, 0, 0); }
+    refusedBody(id: DeclarationId): boolean { return this.refused.lookup(id.position, 0) !== null; }
 
     number(this: mut<Declarations>, id: DeclarationId, position: uint32): void {
         if (this.modules.insert(id.position, 0, position) !== null) throw new Error("Repeated constant declaration");
@@ -280,7 +281,7 @@ export class Declarations {
         return position === null ? null : new Id<TypeRow>(position);
     }
 
-    // The question about the node failed, or something before it did. There is a finding for that.
+    // The question about the node has no answer, because the project was refused before.
     refuseAnswer(this: mut<Declarations>, node: NodeId): void { this.answers.insert(node.position, 1, 0); }
     unanswered(node: NodeId): boolean { return this.answers.lookup(node.position, 1) !== null; }
 
