@@ -20,7 +20,7 @@ How an import finds its module, and how one program has different files for diff
 
 ## 2. Principles
 
-1. **The compiler gives no meaning to a library name.** It does not split it, compare its beginning or know one of them. The language itself has no module.
+1. **The compiler knows no single library.** One rule says which names a library covers (section 6). It is the same for every library, and no name has a meaning beyond it. The language itself has no module.
 2. **The checker knows one kind of input:** Tsonic source with rules for its external declarations. It cannot see whether a module is a file or was described.
 3. **A library adapts to Tsonic.** What has no form in Tsonic is left out of a description, with a reason. The language gets no feature for a library.
 4. **A target finds and describes. It does not check, and it does not change a rule.**
@@ -99,7 +99,7 @@ For the target `t` and the logical path `p.ts`:
 
 The identity of the module is `p.ts` in all cases. An import always writes `./p.ts`. An import of `./p.t.ts` is LINK01 with the name to write instead.
 
-**Form.** The exported names of `p.ts` with their kinds, types and rules. `p.t.ts` must have the same exports with the same types, parameter by parameter, including access, origins and bounds. It may not have more or fewer exports. A difference is LINK08 at the export in the file of the target, or at the public member of an exported class, related to the one in `p.ts`. An export that is missing has its finding at the end of the file of the target.
+**Form.** The exported names of `p.ts` with their kinds, types and rules. `p.t.ts` must have the same exports with the same types, parameter by parameter, including access, origins and bounds. It may not have more or fewer exports. A difference is LINK08 at the export in the file of the target, or at the public member of a class, related to the one in `p.ts`. An export that is missing has its finding at the end of the file of the target.
 
 Only the headers of `p.ts` are used:
 
@@ -117,13 +117,17 @@ What is compared:
 | Export | Has to be the same |
 | --- | --- |
 | function | the number of functions with the name. For each: type parameters with their kinds and bounds, inputs with their access, result with its origins. Names of inputs can differ. |
-| class | type parameters, also whether an argument can be `void`; public fields with type, access and `readonly`; public methods, static functions and operators, each like a function; whether and how a program can construct it; `@reference`; copying; the interfaces that it implements; the loans that a value has inside, by the names of the fields that hold them; `@drop` and `@finish`; for which type arguments a value can go to another thread or be read there |
+| class | the declaration itself, see below; type parameters, also whether an argument can be `void`; public fields in their order, with type, access and `readonly`; public methods, static functions and operators, each like a function; whether and how a program can construct it, and the names of the inputs of a public constructor; `@reference`; copying; the interfaces that it implements; the loans that a value has inside, by the names of the fields that hold them; `@drop` and `@finish`; for which type arguments a value can go to another thread or be read there |
 | interface | type parameters and requirements |
 | alias | type parameters and the type |
 | constant | the type and the value |
 | something passed on from another module | the declaration |
 
-- **Private members can differ**, except for what the table says about loans, `@drop`, `@finish` and threads, because a user can rely on these.
+- **A class that `p.ts` declares is declared by `p.t.ts` itself**, with the same declared name. Another export name is no difference, and neither is a second one. If the file of the target passes on a class of another module or declares it under another name, that is LINK08 at its export, related to the class in `p.ts`. Interfaces, aliases, functions and constants can come from another module. If `p.ts` passes the class on itself, the last row counts.
+- **The order of the public fields and the names of the inputs of a constructor** are in the AST of a class ([part 22](22-ast.md#2-the-classes)), so a text that a library writes from it depends on them. The order counts without the private fields between them. A difference is LINK08 at the first public field of the file of the target that is not in its place, or at the first input with another name, related to the one that `p.ts` has there. The inputs of functions and methods can have other names, because nothing shows them.
+- **Reason for both:** the place and the name of a class decide its place among the members of a union, and the order of the fields and the names of the inputs decide what a program writes and reads. All of them have one result on every target.
+- **Private members can differ**, except for what the table says about loans, `@drop`, `@finish` and threads, because a user can rely on these. So `hidden` in the AST of a class is what the file in force says.
+- What is said here about a class holds also for one that is not exported and stands for one of `p.ts` (F3).
 - **What is stated about a declaration without a body** ([part 14](14-descriptions.md), section 4) belongs to each target. `declare` in `p.ts` says only what its text says, so nothing has to be stated about it, and facts of the target are not compared with it. For such a class, threads and the comparison of two values are not compared, and neither are the threads of a class that contains one.
 - **What only a body shows**, such as that a function cannot fail, is no promise of the module for all targets, because the body of a file that is not in force is not read.
 - **Value of a constant.** Only exported constants are computed, and what they need. A function of `p.ts` cannot run, because its body is not read. An exported constant that calls one is LINK08 at the call in `p.ts`. The function then belongs into a module of its own, which both files import. **Reason:** a program can use the value in a type, so a value that nobody has compared would be a promise without a check.

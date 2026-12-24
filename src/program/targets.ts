@@ -39,19 +39,22 @@ export class ResolvedTargets implements Targets {
         return this.demand.asks ? new EvaluationTarget(node, false) : this.demand.answers.at(node, null);
     }
 
-    call(target: Selected): Target {
+    call(target: Selected, quotes: NodeId | null): Target {
         const head = target.bound;
         const owner = target.owner;
         if (owner !== null && this.kind(owner).same(kindInterface)) return new SlotTarget(slotOf(this.demand.bindings, target.declaration));
-        if (head === null) return this.target(target);
+        if (head === null) return this.declared(target, quotes);
         if (owner === null || !this.demand.symbolic) throw new Error("A requirement belongs to an open receiver");
         return new RequirementTarget(owner, target.declaration, target.actuals, head, target.header.signature);
     }
 
-    target(target: Selected): InstanceId | ExternalId {
-        if (target.header.external !== null) return this.demand.externals.lookup(selectedKey(target));
-        return this.demand.instance(target);
+    private declared(target: Selected, quotes: NodeId | null): InstanceId | ExternalId {
+        const key = selectedKey(target, quotes);
+        return target.header.external === null ? this.demand.required(key) : this.demand.externals.lookup(key);
     }
+
+    // A function with an `ast` parameter is no value.
+    target(target: Selected): InstanceId | ExternalId { return this.declared(target, null); }
 
     delivery(from: TypeId, seen: TypeId): DeliveryId { return this.demand.deliveries.lookup(from, seen); }
     receiver(node: NodeId): NodeId | null { return this.demand.receiver(node); }

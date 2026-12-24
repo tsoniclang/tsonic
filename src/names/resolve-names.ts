@@ -258,7 +258,10 @@ export class Resolver {
         for (let slot: uint32 = 0; slot < list.count; slot += 1) {
             const parameter = this.syntax.child(definition, list.first + slot);
             const head = modeName(this.syntax, parameter);
-            const type = head === null ? null : this.typeMeaning(owner, head);
+            if (head === null) continue;
+            const behind = pointed(spelling(this.syntax, head));
+            const type = behind === null ? this.typeMeaning(owner, head)
+                : new BehindModule(this.syntax, this.links, this.declared.heads).meaning(head, behind);
             if (is<CoreDeclaration>(type) && type.isQuotedAccess()) this.rows.quoted.mark(definition, parameter);
         }
     }

@@ -1,3 +1,4 @@
+import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import type { Uint32Vector } from "../base/uint32-vector.js";
 import { InstanceKey } from "../core/key.js";
@@ -8,7 +9,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import { type DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
 import { Family } from "../names/symbol.js";
-import { Error, is, type borrow, type mut, type uint32 } from "../platform/core.js";
+import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/completed.js";
 import { declaredText } from "../signatures/declared-text.js";
 import { CallableHeader } from "../signatures/publication.js";
@@ -16,13 +17,11 @@ import type { ModuleKey } from "../source/project.js";
 import { Span } from "../source/span.js";
 import { externalOperation, Routine } from "../syntax/declaration.js";
 import type { SyntaxFile } from "../syntax/file.js";
-import type { NodeId } from "../syntax/node.js";
 import { kindTask, kindVoid } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { noArguments, type TypeId } from "../types/type-rows.js";
 import { Entry } from "./boundary.js";
 import type { Demand } from "./demand.js";
-import type { ProgramRows } from "./program.js";
 
 export class Roots {
     readonly application: boolean;
@@ -100,32 +99,36 @@ export function application(bindings: Bindings, headers: Headers, file: SyntaxFi
     return signature(bindings, headers, exported.first, reports);
 }
 
-// A function whose body does not wait for a call.
-function offered(bindings: Bindings, node: NodeId): boolean {
+// A function whose body does not wait for a call, and that not only the compiler runs. The result of an export is written, so
+// its signature shows that.
+function offered(bindings: Bindings, headers: mut<Headers>, id: DeclarationId): boolean {
+    const node = bindings.definition(id);
     const data = bindings.syntax().production(node);
-    return is<Routine>(data) && data.body !== null && !bindings.template(node);
+    const header = headers.at(id);
+    if (!is<Routine>(data) || data.body === null || bindings.template(node) || !is<CallableHeader>(header)) return false;
+    return !headers.leadsToAst(bindings, header.signature);
 }
 
 // The symbol table already accounts for re-exports and aliases. Consider each spelling once per root.
-export function library(bindings: Bindings, roots: Roots, demand: mut<Demand>, rows: mut<ProgramRows>,
-    reports: mut<Reports>): boolean {
+export function library(bindings: Bindings, headers: mut<Headers>, roots: Roots, demand: mut<Demand>, reports: mut<Reports>): Arena<Entry> | null {
+    let entries = new Arena<Entry>();
     const syntax = bindings.syntax();
     for (let i: uint32 = 0; i < roots.positions.count(); i += 1) {
         const file = syntax.file(roots.positions.at(i));
         const root = new Id<ModuleKey>(file.position);
         const count = file.parsed.rows.words.count();
-        if (!reports.admitWork(chargeSelection, count, syntax.span(file.root()))) return false;
+        if (!reports.admitWork(chargeSelection, count, syntax.span(file.root()))) return null;
         for (let j: uint32 = 0; j < count; j += 1) {
             const value = bindings.exportedValue(new Id<string>(file.nameBase + j));
             if (!is<Family>(value)) continue;
             for (let k: uint32 = 0; k < value.count(); k += 1) {
                 const declaration = bindings.overload(value, k);
-                if (!offered(bindings, bindings.definition(declaration))) continue;
-                const instance = demand.reserve(new InstanceKey(declaration, null, noArguments), reports);
-                if (instance === null) return false;
-                rows.entries.add(new Entry(root, file.parsed.rows.words.key(j), instance));
+                if (!offered(bindings, headers, declaration)) continue;
+                const instance = demand.reserve(new InstanceKey(declaration, null, noArguments, null), reports);
+                if (instance === null) return null;
+                entries.add(new Entry(root, file.parsed.rows.words.key(j), instance));
             }
         }
     }
-    return true;
+    return move(entries);
 }

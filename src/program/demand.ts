@@ -23,7 +23,7 @@ import { CallableHeader } from "../signatures/publication.js";
 import type { Span } from "../source/span.js";
 import { Call } from "../syntax/expression.js";
 import type { Node, NodeId } from "../syntax/node.js";
-import type { Quotation, Quotations, Quotes } from "../types/quotations.js";
+import type { Quotation } from "../types/quotations.js";
 import { DescribedCall, Descriptions } from "../types/described.js";
 import { kindCallable, kindInterface, kindNominal } from "../types/domains.js";
 import { noArguments, ParameterList, type TypeId, TypeRow } from "../types/type-rows.js";
@@ -129,7 +129,7 @@ export class Demand {
     reserveDefinition(this: mut<Demand>, headers: Headers, declaration: DeclarationId,
         reports: mut<Reports>): InstanceId | null {
         const owner = declaredOwner(this.bindings, headers, declaration);
-        const key = new InstanceKey(declaration, owner, noArguments);
+        const key = new InstanceKey(declaration, owner, noArguments, null);
         // Private ordinary definitions are checked once regardless of reachability. The search has the unused ones too, and
         // cannot tell which they are.
         const site = this.span(this.bindings.nameNode(declaration));
@@ -162,7 +162,7 @@ export class Demand {
 
     // Fragments share the numbering of their group without becoming callable.
     fragment(this: mut<Demand>, id: DeclarationId, result: TypeId): InstanceId {
-        const key = new InstanceKey(id, null, noArguments);
+        const key = new InstanceKey(id, null, noArguments, null);
         const site = this.span(this.bindings.nameNode(id));
         return this.reserveFragment(key, result, site);
     }
@@ -214,7 +214,21 @@ export class Demand {
 
     private enlist(this: mut<Demand>, headers: mut<Headers>, target: Selected, site: Span, reports: mut<Reports>): InstanceId | ExternalId | null {
         if (target.header.external !== null) return this.external(headers, target, new Asked(site, null), reports);
-        return this.request(selectedKey(target), site, reports);
+        return this.request(selectedKey(target, null), site, reports);
+    }
+
+    // A call that gives arrows to `ast` parameters.
+    private quote(this: mut<Demand>, headers: mut<Headers>, rows: TypedRows, row: TypedExpression, call: DirectCall, reports: mut<Reports>): boolean {
+        const quotes = call.quotes;
+        if (quotes === null) return true;
+        const key = selectedKey(call.target, quotes.place);
+        const site = this.asking(row.node, call);
+        let types = headers.editTypes();
+        types.quoted.keep(key.owner, key.actuals, rows.quotations, quotes);
+        if (this.request(key, site, reports) === null) return false;
+        // Every other set of instances builds this one.
+        if (this.symbolic) this.quoted(headers, key, site, reports);
+        return !reports.stopped();
     }
 
     // An external operation has an id here, and a contract instead of a body.
@@ -222,7 +236,7 @@ export class Demand {
         const header = target.header;
         if (header.external === null) throw new Error("Missing contract of an external operation");
         const count = this.externals.count();
-        const id = this.externals.intern(selectedKey(target), header, headers.rules(header.external));
+        const id = this.externals.intern(selectedKey(target, null), header, headers.rules(header.external));
         if (this.externals.count() === count) return id;
         this.layouts.signature(headers, header.signature);
         for (let slot: uint32 = 0; slot < target.actuals.count; slot += 1) {
@@ -241,23 +255,28 @@ export class Demand {
     }
 
     // Follows the types in the arrows of a call, because `ast(r)` can ask for each of them. An open one waits for the instance, where
-    // `site` is the call that asks for it.
-    quoted(this: mut<Demand>, headers: mut<Headers>, quotations: Quotations, quotes: Quotes, site: Span | null, reports: mut<Reports>): void {
+    // `site` is the call that asks for it. If the arrow is written in this call, its own place is enough.
+    quoted(this: mut<Demand>, headers: mut<Headers>, key: InstanceKey, site: Span, reports: mut<Reports>): void {
+        const first = key.quotes;
+        if (first === null || this.searches) return;
+        const quotes = headers.types().quoted.at(first, key.owner, key.actuals);
         const bindings: borrow<Bindings> = this.bindings;
         const syntax = bindings.syntax();
+        const arrow = syntax.span(first);
+        const direct = site.key().compare(arrow.key()) === 0 && site.start() <= arrow.start() && arrow.end() <= site.end();
         let output: mut<Descriptions> = editRow(this.descriptions, 0);
         for (let i: uint32 = 0; i < quotes.count; i += 1) {
             const id = new Id<Quotation>(quotes.first.position + i);
-            const quotation = quotations.at(id);
+            const quotation = headers.types().quoted.rows.at(id);
             let list = new IdList<TypeRow>();
-            quotations.collect(id, list);
+            headers.types().quoted.rows.collect(id, list);
             const inputs = parameters(syntax, quotation.place);
             for (let position: uint32 = 0; position < list.count(); position += 1) {
                 if (headers.types().open(list.at(position))) continue;
                 const own = inputs === null || position >= quotation.inputCount || position >= inputs.count ? quotation.place
                     : syntax.child(quotation.place, inputs.first + position);
                 const place = syntax.span(own);
-                let search = new TypeSearch(bindings, site === null ? new Asked(place, null) : new Asked(site, place));
+                let search = new TypeSearch(bindings, direct ? new Asked(place, null) : new Asked(site, place));
                 if (!search.follow(headers, list.at(position), output, reports)) return;
             }
         }
@@ -306,15 +325,16 @@ export class Demand {
             if (is<Required>(meaning) && meaning.made && !this.takesMade(row.node, site, reports)) return false;
             if (!is<DirectCall>(meaning)) continue;
             const owner = meaning.target.owner;
+            const quotes = meaning.quotes;
             if (owner !== null && headers.types().kind(owner).same(kindInterface)) this.layouts.include(headers, owner);
             else if (meaning.target.bound !== null) {
                 if (!this.promises.bound(this.bindings, headers, meaning.target, reports)) return false;
+            } else if (quotes !== null) {
+                if (!this.quote(headers, rows, row, meaning, reports)) return false;
             } else {
                 const asking = this.asking(row.node, meaning);
                 if (this.enlist(headers, meaning.target, asking, reports) === null) return false;
             }
-            const quotes = meaning.quotes;
-            if (quotes !== null && !this.searches) this.quoted(headers, rows.quotations, quotes, null, reports);
             if (meaning.target.header.receiver !== null) this.receive(rows, row, meaning);
         }
         if (rowCount(rows.arrows) === 0) return true;
@@ -375,7 +395,7 @@ export class Demand {
         const members = requirements(this.bindings, headers.types().nominalOwner(type));
         for (let slot: uint32 = 0; slot < members.count(); slot += 1) {
             const member = members.at(slot);
-            const header = signature(this.bindings, headers, new InstanceKey(member, type, noArguments), site, reports);
+            const header = signature(this.bindings, headers, new InstanceKey(member, type, noArguments, null), site, reports);
             if (header === null) return false;
             const target = new Selected(member, type, noArguments, header, null);
             if (!this.promises.slot(this.bindings, headers, target, slot, reports)) return false;
@@ -392,7 +412,7 @@ export class Demand {
         const hook = this.layouts.hook(headers, type);
         if (hook === null) return true;
         if (this.promises.loans.count(type) !== 0) this.layouts.markReader(type);
-        return this.reserve(new InstanceKey(hook, type, noArguments), reports) !== null;
+        return this.reserve(new InstanceKey(hook, type, noArguments, null), reports) !== null;
     }
 
     // Completes the layouts from this position on.
@@ -420,7 +440,7 @@ export class Demand {
         for (let i: uint32 = 0; i < this.layouts.count(); i += 1) {
             const type = this.layouts.at(i);
             const hook = this.layouts.hook(headers, type);
-            const instance = hook === null ? null : this.required(new InstanceKey(hook, type, noArguments));
+            const instance = hook === null ? null : this.required(new InstanceKey(hook, type, noArguments, null));
             this.layouts.publish(headers, type, instance, rows);
             rows.addCopy(type, this.layouts.copies(type));
         }
@@ -437,8 +457,6 @@ export class Demand {
             rows.deliveries.append(new Delivery(key.concrete, key.seen, rows.pool.run(functions)));
         }
     }
-
-    instance(target: Selected): InstanceId { return this.required(selectedKey(target)); }
 
     required(key: InstanceKey): InstanceId {
         const instance = this.keys.lookup(key);

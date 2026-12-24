@@ -488,7 +488,7 @@ export class BodyEvidence implements Evidence {
         for (let position: uint32 = 0; position < inside.count(); position += 1) {
             const part = inside.at(position);
             const hook = this.demand.layouts.hook(this.headers, part);
-            if (hook !== null) methods.append(this.demand.required(new InstanceKey(hook, part, noArguments)));
+            if (hook !== null) methods.append(this.demand.required(new InstanceKey(hook, part, noArguments, null)));
         }
         return move(methods);
     }

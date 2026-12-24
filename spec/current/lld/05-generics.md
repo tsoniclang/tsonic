@@ -33,7 +33,7 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | typing/interfaces | Select a required member or an interface conversion | Building a delivery table |
 | typing/slices | An array, a list or a part as the slice that a place asks for, and whether it can change | Checking the loan |
 | lowering/interfaces | Install the chosen conversion in core | Conformance |
-| instances/keys | Intern a declaration, owner and ordered arguments by value | Reachability |
+| instances/keys | Intern a declaration, owner, ordered arguments and the place of an `ast` argument by value | Reachability |
 | instances/template | The verified bodies of a group with their `Ways`, and its ranges of constants, closures and conversions | Checking syntax |
 | instances/part | The bodies of a group that an instance has, and what they refer to: types, selected targets, constants, arrows | Which blocks run |
 | instances/active | Walk the blocks of a template with the closed types: which operations can run | Asking about a type, writing rows, joining paths |

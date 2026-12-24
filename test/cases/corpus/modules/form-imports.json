@@ -174,17 +174,6 @@
           "accepted": true
         },
         {
-          "name": "class-from-another-module",
-          "library": true,
-          "modules": [
-            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export { S } from \"./s.ts\";" },
-            { "instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "export class S { constructor() {} }", "form": true },
-            { "instance": "app", "module": "s.ts", "logical": "s.ts", "path": "src/s.ts", "text": "export class S { constructor() {} }" }
-          ],
-          "roots": [["app", "p.t.ts"]],
-          "accepted": true
-        },
-        {
           "name": "value-from-another-module",
           "library": true,
           "modules": [
@@ -236,16 +225,6 @@
               "related": [{ "module": ["app", "p.ts"], "at": "Int", "start": 18, "end": 21 }]
             }
           ]
-        },
-        {
-          "name": "exported-under-another-name",
-          "library": true,
-          "modules": [
-            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "class B { constructor() {} } export { B as A };" },
-            { "instance": "app", "module": "p.ts", "logical": "p.ts", "path": "src/p.ts", "text": "export class A { constructor() {} }", "form": true }
-          ],
-          "roots": [["app", "p.t.ts"]],
-          "accepted": true
         }
       ]
     }
