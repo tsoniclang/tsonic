@@ -296,6 +296,59 @@
           ]
         },
         {
+          "name": "a-function-as-a-value-for-two",
+          "source": [
+            "function t(): uint32 { const x = comptime((): uint32 => 1); return x(); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function run(): uint32 { const m = comptime(t()); return q<m>(); }",
+            "export function next(): uint32 { const m = comptime(t()); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST03", "at": "comptime((): uint32 => 1)", "start": 33, "end": 58, "related": [] }
+          ]
+        },
+        {
+          "name": "a-constant-with-a-function-for-two",
+          "source": [
+            "const k = comptime((): uint32 => 1);",
+            "function t(): uint32 { return k(); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function run(): uint32 { const m = comptime(t()); return q<m>(); }",
+            "export function next(): uint32 { const m = comptime(t()); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST03", "at": "k", "start": 6, "end": 7, "related": [{ "at": "comptime((): uint32 => 1)", "start": 10, "end": 35 }] }
+          ]
+        },
+        {
+          "name": "a-cycle-of-a-request-for-two",
+          "source": [
+            "function t(): uint32 { return comptime(t()); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function run(): uint32 { const m = comptime(t()); return q<m>(); }",
+            "export function next(): uint32 { const m = comptime(t()); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST02", "at": "t", "start": 9, "end": 10, "related": [{ "at": "t()", "start": 39, "end": 42 }] }
+          ]
+        },
+        {
+          "name": "a-cycle-of-an-application-for-two",
+          "source": [
+            "function t<N extends comptime<uint32>>(): uint32 { return comptime(t<N>()); }",
+            "function q<M extends comptime<uint32>>(): uint32 { return M; }",
+            "export function run(): uint32 { const m = comptime(t<1>()); return q<m>(); }",
+            "export function next(): uint32 { const m = comptime(t<1>()); return q<m>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST02", "at": "comptime(t<N>())", "start": 58, "end": 74, "related": [{ "at": "t<N>()", "start": 67, "end": 73 }, { "at": "t<1>()", "start": 192, "end": 198 }] }
+          ]
+        },
+        {
           "name": "the-same-operand-of-two-applications",
           "source": [
             "function u<N extends comptime<uint32>>(d: uint32): uint32 { return comptime((N + 1) / (N - N)); }",

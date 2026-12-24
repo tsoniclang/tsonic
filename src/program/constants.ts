@@ -123,6 +123,23 @@ export class Execution {
         return this.requests.isText(position) ? syntax.calleeSpan(site) : syntax.span(site);
     }
 
+    // Where a request that failed is named. An operand of an initializer that waits for it belongs to the constant.
+    private place(headers: Headers, position: uint32): Span {
+        const owner = this.requests.at(position);
+        if (rowCount(this.work) === 0 || headers.module(owner) === null) return this.name(position);
+        return this.bindings.syntax().span(this.bindings.nameNode(owner));
+    }
+
+    // This request has no value, also not for another group. The findings since `before` are its own.
+    private fail(this: mut<Execution>, headers: mut<Headers>, position: uint32, before: uint32, reports: mut<Reports>): void {
+        this.failed.insert(position, 0, 0);
+        if (this.requests.single(position) && !reports.trying()) headers.refuseAnswer(this.requests.site(this.bindings, position));
+        const application = this.requests.application(position);
+        if (application === null) return;
+        application.attach(before, reports);
+        this.bodies.blame(application.key, before, reports);
+    }
+
     // Gather the suspended calls only on failure. The machine stores a trail from the innermost operation out.
     private trace(this: mut<Execution>, headers: Headers, from: uint32, child: uint32, trail: mut<Trail>, reports: mut<Reports>): boolean {
         let waiting = child;
@@ -143,7 +160,7 @@ export class Execution {
         return true;
     }
 
-    private start(this: mut<Execution>, headers: Headers, position: uint32, site: NodeId, reports: mut<Reports>): boolean {
+    private start(this: mut<Execution>, headers: mut<Headers>, position: uint32, site: NodeId, reports: mut<Reports>): boolean {
         if (this.refused(headers, position)) return false;
         if (this.supply(headers, position)) return true;
         const whole = this.requests.whole(position);
@@ -160,7 +177,7 @@ export class Execution {
             if (!this.trace(headers, prior, position, trail, reports)) return false;
             const before = reports.findingCount();
             reports.report(failure(this.bindings.syntax(), primary, trail, null));
-            if (application !== null) application.attach(before, reports);
+            this.fail(headers, position, before, reports);
             return false;
         }
         appendRow(this.work, new Running(position));
@@ -179,6 +196,7 @@ export class Execution {
         return false;
     }
 
+    // Those that waited have no value here. In another group they can have one, if only a constant was missing.
     private discard(this: mut<Execution>, evaluations: mut<Evaluations>): void {
         while (rowCount(this.work) !== 0) {
             const pending = popRow(this.work);
@@ -247,25 +265,18 @@ export class Execution {
     }
 
     private stopped(this: mut<Execution>, headers: mut<Headers>, evaluations: Evaluations, done: Running,
-        result: Prohibited | Escaped | Refused, reports: mut<Reports>): boolean {
+        result: Prohibited | Escaped | Refused, reports: mut<Reports>): void {
         const position = done.position;
-        this.failed.insert(position, 0, 0);
-        if (is<Escaped>(result) && !this.again(headers, done, result, reports)) return false;
-        const application = this.requests.application(position);
+        const named = !is<Escaped>(result) || this.again(headers, done, result, reports);
         const before = reports.findingCount();
-        const syntax = this.bindings.syntax();
-        const owner = this.requests.at(position);
-        const demanded = rowCount(this.work) !== 0 && headers.module(owner) !== null;
-        const site = demanded ? syntax.span(this.bindings.nameNode(owner)) : this.name(position);
-        const blocked = is<Prohibited>(result) ? argumentFailure(this.requests, syntax, site, done.machine, result) : null;
-        if (blocked === null) evaluations.failed(syntax, site, done.machine, result, reports);
-        else reports.report(move(blocked));
-        if (application !== null) {
-            application.attach(before, reports);
-            this.bodies.blame(application.key, before, reports);
+        if (named) {
+            const syntax = this.bindings.syntax();
+            const site = this.place(headers, position);
+            const blocked = is<Prohibited>(result) ? argumentFailure(this.requests, syntax, site, done.machine, result) : null;
+            if (blocked === null) evaluations.failed(syntax, site, done.machine, result, reports);
+            else reports.report(move(blocked));
         }
-        if (this.requests.single(position) && !reports.trying()) headers.refuseAnswer(this.requests.site(this.bindings, position));
-        return false;
+        this.fail(headers, position, before, reports);
     }
 
     private step(this: mut<Execution>, headers: mut<Headers>, evaluations: mut<Evaluations>, reports: mut<Reports>): boolean {
@@ -282,15 +293,18 @@ export class Execution {
             const read = current(active.machine, input);
             return this.start(headers, result.constant.position, read, reports);
         }
-        const primary = this.name(rowAt(this.work, 0).position);
         const done = popRow(this.work);
         this.active.pop();
-        if (!is<Produced>(result)) return this.stopped(headers, evaluations, done, result, reports);
+        const before = reports.findingCount();
+        if (!is<Produced>(result)) {
+            this.stopped(headers, evaluations, done, result, reports);
+            return false;
+        }
         // Nothing of an AST leaves the compiler, also not a reference to a type.
         const text = this.requests.isText(position);
         if (result.type === null || (!text && headers.leadsToAst(this.bindings, result.type))) {
             reports.report(Finding.plain(issueCONST03, site, null));
-            this.failed.insert(position, 0, 0);
+            this.fail(headers, position, before, reports);
             return false;
         }
         if (text) {
@@ -304,9 +318,9 @@ export class Execution {
             const node = this.bindings.definition(id);
             const data = syntax.production(node);
             if (is<Prohibited>(value) && value.trail === null && is<ModuleConstant>(data)) {
-                reports.report(Finding.hinted(issueCONST03, primary, syntax.span(data.value.of(node)), plainData));
+                reports.report(Finding.hinted(issueCONST03, this.place(headers, position), syntax.span(data.value.of(node)), plainData));
             } else evaluations.failed(syntax, site, done.machine, value, reports);
-            this.failed.insert(position, 0, 0);
+            this.fail(headers, position, before, reports);
             return false;
         }
         this.results.ready.insert(position, 0, value.position);
