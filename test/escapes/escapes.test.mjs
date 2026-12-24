@@ -11,6 +11,7 @@ import { programs as led } from "./led.mjs";
 import { withLibrary } from "./library.mjs";
 import { programs as noOwner } from "./no-owner.mjs";
 import { programs as shapes } from "./open-shapes.mjs";
+import { programs as numberBounds, random } from "./number-bounds.mjs";
 import { programs as openTypes } from "./open-types.mjs";
 import { programs as openWays } from "./open-ways.mjs";
 import { programs as results } from "./results.mjs";
@@ -54,6 +55,25 @@ test("a body can have several results that nobody gets", () => {
     const refused = [];
     for (const { name, text } of results(...some(61))) if (outcome(alone(text)) !== "accepted") refused.push(name);
     assert.deepEqual(refused, []);
+});
+test("a T of numeric types has an operation exactly if every type of its bound has it", () => {
+    const [every, from] = some(19), wrong = [], known = new Map();
+    const once = text => { if (!known.has(text)) known.set(text, String(outcome(alone(text)))); return known.get(text); };
+    let position = 0;
+    for (const { name, generic, closed, codes, code } of numberBounds()) {
+        position += 1;
+        if (position % every !== from) continue;
+        const found = [String(outcome(alone(generic))), ...closed.map(once)], wanted = [code, ...codes].map(expected => expected ?? "accepted");
+        if (String(found) !== String(wanted)) wrong.push(`${name}: ${found}, the rules say ${wanted}`);
+    }
+    assert.deepEqual(wrong.slice(0, 20), [], `${wrong.length} of ${position}`);
+    assert.equal(position, 36090);
+});
+test("a random function with a bound of numeric types is accepted", () => {
+    for (let seed = 1; seed <= 60; seed += 1) {
+        const { name, source } = random(seed);
+        assert.equal(outcome(alone(source)), "accepted", name);
+    }
 });
 // One of so many conditions with up to three tests: STEP=1 for all of them.
 const step = Number(process.env.STEP ?? 61);

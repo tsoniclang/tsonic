@@ -49,7 +49,7 @@ function sum<T extends int32 | float64>(values: Slice<T>): T {
 A bound can be a union of at least two different numeric types. Expand aliases
 and remove equal members first. What is a bound by shape or an interface after
 that stays one. Every other union as a bound is an error, and so is such a
-union together with another bound (KIND01).
+union together with another bound (KIND01). A bound has no parentheses.
 
 1. `T` is exactly one member, the same one everywhere in an application.
    Another type is BOUND01, also a union of members, `never`, or a type
