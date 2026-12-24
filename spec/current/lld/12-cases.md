@@ -149,7 +149,7 @@ A name selects a case, a file or a group. Both print each difference and a table
 
 ### A case with a text added
 
-A made function comes after the checks of the project, so each check has to be right for rows that are added later ([part 23](23-code.md#10-checks-that-run-once)). To find a check that is not, a case is checked once more with a [`code`](23-code.md) added. `added(compiler)` of `added.mjs` makes a compiler from a compiler, with the same two functions, so `judge.mjs` compares as always.
+A made function comes after the checks of the project, so each check has to be right for rows that are added later ([part 23](23-code.md#10-checks-that-run-once)). To find a check that is not, a case is checked once more with a [`code`](23-code.md) added. `addedTo(compiler)` of `added.mjs` makes a compiler from a compiler, with the same two functions, so `judge.mjs` compares as always.
 
 - The project gets one more module beside the first root. It has a class with a bound and a function that calls a `code`. The text writes a record type and applies the class to it.
 - The first root gets one more line at its end, which imports this function. So the search comes to the text, and no place in the case moves. A finding at the end of the root, such as a missing `main`, is compared with the end as it was.
