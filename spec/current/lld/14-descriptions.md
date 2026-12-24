@@ -60,7 +60,7 @@ A test compares the selected with the full description: the same program has the
 | --- | --- | --- |
 | names | is a name a type, a value, a module, static, a constructor, hidden, omitted or absent | text, omissions |
 | names | the same type under another name | text: re-export |
-| types | type parameters, static parameters, bounds | text |
+| types | type parameters, static parameters, bounds. The types of a [numeric bound](../GENERICS.md#bounds-of-numeric-types) are written in their fixed order. | text |
 | types | visible fields; which can be written; exact numeric type; absence | text |
 | types | value of a constant | text |
 | types | **category**: value, owner, handle, view | fact `category` |

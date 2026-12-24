@@ -3,7 +3,7 @@ import type { Code, Difference } from "../diagnostics/detail.js";
 import { chargeAlternatives, chargeLiteral } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { domainFloat64, domainInt32, type NumericDomain } from "../names/standard.js";
+import { domainFloat64, domainInt32, NumericDomain } from "../names/standard.js";
 import { is, move, type owned, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
 import { Unary } from "../syntax/expression.js";
@@ -15,6 +15,7 @@ import { Kind, kindUnion, numeric } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { Literal as Magnitude, readLiteral } from "../types/literals.js";
 import { encodeLiteral } from "../types/numbers.js";
+import { OpenNumber } from "../types/open-numbers.js";
 import type { TypeId } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
 import type { Expectation } from "./context.js";
@@ -59,10 +60,13 @@ function fit(value: Magnitude, written: WrittenNumber, domain: NumericDomain): S
 export class Unfit implements ImplicitlyCopyable {
     readonly code: Code<Difference>;
     readonly spelling: string;
+    // The first type that does not have the value, if the place is a type parameter.
+    readonly member: NumericDomain | null;
 
-    constructor(code: Code<Difference>, spelling: string) {
+    constructor(code: Code<Difference>, spelling: string, member: NumericDomain | null) {
         this.code = code;
         this.spelling = spelling;
+        this.member = member;
     }
 }
 
@@ -75,35 +79,50 @@ class Candidate {
         this.written = written;
     }
 
-    select(types: Types, destination: Expectation, site: Span, reports: mut<Reports>): Scalar | Unfit | null {
+    // The number in a type parameter. All types in its bound have to have it.
+    private open(types: Types, place: TypeId): OpenNumber | NumericDomain | null {
+        const set = types.openNumbers(place);
+        return set === null ? null : OpenNumber.write(place, set, this.value, this.written.negative);
+    }
+
+    select(types: Types, destination: Expectation, site: Span, reports: mut<Reports>): Scalar | OpenNumber | Unfit | null {
         const preferred = this.written.preferred();
         const kind = destination === null ? new Kind(preferred) : types.kind(destination);
-        let selected: Scalar | null = null;
+        let selected: Scalar | OpenNumber | null = null;
+        let member: NumericDomain | null = null;
         let ambiguous = false;
         if (destination !== null && kind.same(kindUnion)) {
             const count = types.alternativeCount(destination);
             if (!reports.admitWork(chargeAlternatives, count, site)) return null;
             for (let index: uint32 = 0; index < count; index += 1) {
-                const domain = numeric(types.kind(types.alternative(destination, index)));
-                if (domain === null) continue;
-                const result = fit(this.value, this.written, domain);
+                const place = types.alternative(destination, index);
+                const domain = numeric(types.kind(place));
+                const open = domain === null ? this.open(types, place) : null;
+                if (is<NumericDomain>(open) && member === null) member = open;
+                let result: Scalar | OpenNumber | null = is<OpenNumber>(open) ? open : null;
+                if (domain !== null) result = fit(this.value, this.written, domain);
                 if (result === null) continue;
-                if (domain.same(preferred)) return result;
+                if (domain !== null && domain.same(preferred)) return result;
                 if (selected === null) selected = result;
                 else ambiguous = true;
             }
         } else {
             const domain = numeric(kind);
             if (domain !== null) selected = fit(this.value, this.written, domain);
+            else if (destination !== null) {
+                const open = this.open(types, destination);
+                if (is<OpenNumber>(open)) selected = open;
+                else member = open;
+            }
         }
         if (selected !== null && !ambiguous) return selected;
-        return new Unfit(ambiguous ? issueNUM02 : issueNUM01, this.written.floating ? "Float" : "Integer");
+        return new Unfit(ambiguous ? issueNUM02 : issueNUM01, this.written.floating ? "Float" : "Integer", ambiguous ? null : member);
     }
 }
 
 // Null if it is no number, or if the work is refused.
 export function fitNumber(syntax: Syntax, types: Types, node: NodeId, destination: TypeId | null,
-    reports: mut<Reports>): Scalar | Unfit | null {
+    reports: mut<Reports>): Scalar | OpenNumber | Unfit | null {
     const written = writtenNumber(syntax, node);
     if (written === null) return null;
     const span = syntax.span(written.token);

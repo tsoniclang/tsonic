@@ -218,7 +218,7 @@ export class Frame {
             return;
         }
         const scope = this.naming ?? inner;
-        this.locals.append(this.builder.local(local.type, local.content, slotName(local, roleWritten), scope));
+        this.locals.append(this.builder.local(local.type, local.content, slotName(local, roleWritten), scope, local.mutable));
     }
 
     slot(local: LocalId): SlotId {

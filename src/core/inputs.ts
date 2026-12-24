@@ -1,9 +1,9 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { ArrayBuild, ArrayFill, Begin, type Build, type Capture, ClosureBuild, Complete, InterfaceBuild, Join, Widen } from "./build.js";
+import { ArrayBuild, ArrayFill, Begin, type Build, type Capture, ClosureBuild, Complete, InterfaceBuild, Join, Quoted, Widen } from "./build.js";
 import type { BodyRows } from "./body.js";
 import { Call, ValueTarget } from "./call.js";
-import { Arithmetic, Bound, Compare, type Compute, Convert, Not, Test, Unary, Find } from "./compute.js";
+import { Arithmetic, Bound, Compare, type Compute, Convert, Not, OpenCompute, Test, Unary, Find } from "./compute.js";
 import type { Constant } from "./constant.js";
 import { Advance, Await, Choose, type Control, Leave, type Loop, type Protect, type Scope, type Start, ThrowExit, Yield } from "./control.js";
 import type { Operation } from "./operation.js";
@@ -102,6 +102,9 @@ export class Inputs {
         } else if (is<Compare>(operation)) {
             this.operand(body, operation.left);
             this.operand(body, operation.right);
+        } else if (is<OpenCompute>(operation)) {
+            this.operand(body, operation.left);
+            if (operation.right !== null) this.operand(body, operation.right);
         } else if (is<Bound>(operation)) {
             this.operand(body, operation.index);
             this.operand(body, operation.length);
@@ -153,7 +156,7 @@ export class Inputs {
 }
 
 // The last branch of each chain here names what is left, so that a new operation does not compile before it has its place.
-function withoutInputs(_operation: Begin | ArrayFill | Scope | Loop | Protect | Start): void {}
+function withoutInputs(_operation: Begin | ArrayFill | Quoted | Scope | Loop | Protect | Start): void {}
 function withoutResult(_operation: Write | Unpin | Bound | Complete | Parts | Scope | Choose | Loop | Protect | Leave | Start | Yield): null {
     return null;
 }
@@ -169,6 +172,7 @@ function builtSlot(operation: Build): SlotId | null {
     if (is<ClosureBuild>(operation)) return operation.result;
     if (is<InterfaceBuild>(operation)) return operation.result;
     if (is<Join>(operation)) return operation.result;
+    if (is<Quoted>(operation)) return operation.result;
     return is<Widen>(operation) ? operation.result : withoutResult(operation);
 }
 
@@ -178,6 +182,7 @@ function computedSlot(operation: Compute): SlotId | null {
     if (is<Compare>(operation)) return operation.result;
     if (is<Not>(operation)) return operation.result;
     if (is<Convert>(operation)) return operation.result;
+    if (is<OpenCompute>(operation)) return operation.result;
     if (is<Find>(operation)) return operation.result;
     return is<Test>(operation) ? operation.result : withoutResult(operation);
 }

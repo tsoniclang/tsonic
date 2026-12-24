@@ -4,7 +4,7 @@ import { type Primitive, typeNameRole, primitiveSelfType } from "../syntax/leave
 import { Identifier } from "../syntax/production.js";
 import { Arrow } from "../syntax/expression.js";
 import { sequenceRecord } from "../syntax/declaration-roles.js";
-import { Constructor, Routine, Field } from "../syntax/declaration.js";
+import { ComputedFunction, Constructor, Routine, Field } from "../syntax/declaration.js";
 import { parameters as inputRange } from "../names/inputs.js";
 import { type TypeId, type ParameterList, type PassingMode } from "../types/type-rows.js";
 import { Provider, type LoanPath, mutableMode, readMode, valueMode, type ResultMode, ResultBinding,
@@ -13,8 +13,7 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargeHeaders } from "../diagnostics/dimensions.js";
 import { issueORIGIN01 } from "../diagnostics/codes.js";
-import { kindApplication, kindCallable, kindInterface, kindNominal, kindRecord, kindUnion, kindVariable,
-    insideAt } from "../types/domains.js";
+import { kindCallable, kindInterface, kindNominal, kindRecord, kindUnion, insideAt } from "../types/domains.js";
 import { type NodeList } from "../syntax/node.js";
 import type { Bindings } from "../names/scopes.js";
 import { declaredField, declaredStep, namedStep, type StepId } from "../types/steps.js";
@@ -161,10 +160,13 @@ function possible(bindings: Bindings, types: Types, input: TypeId, site: NodeId,
     reports: mut<Reports>): boolean {
     const syntax = bindings.syntax();
     const kind = types.kind(input);
-    if (kind.same(kindCallable) || kind.same(kindInterface) || kind.same(kindApplication) || kind.same(kindVariable)) return true;
+    if (kind.same(kindCallable) || kind.same(kindInterface) || types.arbitrary(input)) return true;
     if (!kind.same(kindNominal) && insideAt(kind) === null && !kind.same(kindUnion) && !kind.same(kindRecord)) return false;
     const annotation = syntax.childCount(site) < 2 ? null : syntax.child(site, 1);
-    if (annotation === null) return true;
+    if (annotation === null) {
+        const paths = expandOrigins(types, input, true, reports, syntax.span(site));
+        return paths === null || rowCount(paths) !== 0;
+    }
     const leaves = loanPaths(bindings, annotation, null, types.layouts, reports);
     return leaves !== null && rowCount(leaves) > 0;
 }
@@ -198,6 +200,7 @@ export class CallableOrigins {
         let annotation: NodeId | null = null;
         if (is<Constructor>(kind)) annotation = signature;
         if (is<Arrow>(kind)) annotation = kind.annotation === null ? signature : kind.annotation.of(signature);
+        if (is<ComputedFunction>(kind)) annotation = kind.annotation === null ? signature : kind.annotation.of(signature);
         if (is<Routine>(kind)) annotation = kind.result === null ? definitionName(syntax, signature) : kind.result.of(signature);
         if (is<FunctionType>(kind)) annotation = kind.result.of(signature);
         if (annotation === null) throw new Error("Missing declared result");
@@ -323,8 +326,8 @@ export function resultBinding(bindings: Bindings, types: mut<Types>, positions: 
     const access = constructing ? valueMode : positions.access(annotation);
     const term = constructing ? null : written(syntax, positions, annotation);
     const form = types.kind(callable.result);
-    if (access.value() && !constructing && !form.same(kindCallable) && !form.same(kindUnion) && !form.same(kindVariable)
-        && !form.same(kindApplication) && !form.same(kindInterface) && !form.same(kindNominal)
+    if (access.value() && !constructing && !form.same(kindCallable) && !form.same(kindUnion) && !types.arbitrary(callable.result)
+        && !form.same(kindInterface) && !form.same(kindNominal)
         && !form.same(kindRecord) && insideAt(form) === null) {
         return term === null ? types.ownedBinding() : invalid(syntax, annotation, nothingHeld, reports);
     }

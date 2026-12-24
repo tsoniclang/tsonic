@@ -37,13 +37,13 @@ export function limitEvaluation(project: mut<SourceProject>, steps: uint32, fram
 
 // The bytes must not change before the project is checked.
 export function addModule(project: mut<SourceProject>, instance: string, module: string, bytes: owned<InputBytes>): void {
-    project.input.module(new ModuleKey(instance, module), move(bytes), false);
+    project.input.module(new ModuleKey(instance, module, 0), move(bytes), false);
 }
 
 // The file for all targets of a module that has a file for this target. Both have the same logical path. Only the headers
 // of this one are used, to compare them.
 export function addForm(project: mut<SourceProject>, instance: string, module: string, bytes: owned<InputBytes>): void {
-    project.input.module(new ModuleKey(instance, module), move(bytes), true);
+    project.input.module(new ModuleKey(instance, module, 0), move(bytes), true);
 }
 
 export function nameModule(project: mut<SourceProject>, logical: string, diagnostic: string): void {
@@ -52,23 +52,23 @@ export function nameModule(project: mut<SourceProject>, logical: string, diagnos
 }
 
 export function addRoot(project: mut<SourceProject>, instance: string, module: string): void {
-    project.input.root(new ModuleKey(instance, module));
+    project.input.root(new ModuleKey(instance, module, 0));
 }
 
 // In the package `owner` the specifier means this module.
 export function mapModule(project: mut<SourceProject>, owner: string, specifier: string, instance: string, module: string): void {
-    project.input.mapping(new Route(owner, specifier, new ModuleKey(instance, module)));
+    project.input.mapping(new Route(owner, specifier, new ModuleKey(instance, module, 0)));
 }
 
 // Every file of the package can use the exports of this module without an import. The place is in the settings of the package.
 export function useAmbient(project: mut<SourceProject>, instance: string, specifier: string, path: string, start: uint32,
     end: uint32): void {
-    project.input.ambient(new AmbientInput(new ModuleKey(instance, path), specifier, start, end));
+    project.input.ambient(new AmbientInput(new ModuleKey(instance, path, 0), specifier, start, end));
 }
 
 // The module exists for this target only.
 export function restrictModule(project: mut<SourceProject>, instance: string, module: string): void {
-    project.input.restrict(new ModuleKey(instance, module));
+    project.input.restrict(new ModuleKey(instance, module, 0));
 }
 
 // The modules that are missing. The caller adds or refuses each of them and asks again.
@@ -87,7 +87,7 @@ export function answerUnknown(project: mut<SourceProject>, instance: string, spe
 
 // A module of a library. `native` is its name for messages, and `content` is the state of the library that was read.
 export function describeModule(project: mut<SourceProject>, instance: string, module: string, native: string, content: string): void {
-    project.input.describe(new DescribedInput(new ModuleKey(instance, module), native, content));
+    project.input.describe(new DescribedInput(new ModuleKey(instance, module, 0), native, content));
 }
 
 // `name` is the name that the text declares, `native` the one in the library.
@@ -136,7 +136,7 @@ export function omittedKind(project: mut<SourceProject>, id: string, position: u
 
 // The next names are those of functions without a body in this file, which has exactly this text.
 export function nameItems(project: mut<SourceProject>, instance: string, module: string, text: string): void {
-    project.input.describe(new DescribedInput(new ModuleKey(instance, module), null, text));
+    project.input.describe(new DescribedInput(new ModuleKey(instance, module, 0), null, text));
 }
 
 export function nameItem(project: mut<SourceProject>, name: string, id: string): void {

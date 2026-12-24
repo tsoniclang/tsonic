@@ -4,7 +4,7 @@ import { Block } from "../../src/core/block.js";
 import { Body, BodyRows } from "../../src/core/body.js";
 import { ArrayBuild, ArrayFill, Begin, Widen } from "../../src/core/build.js";
 import { BuiltInTarget, Call } from "../../src/core/call.js";
-import { Test } from "../../src/core/compute.js";
+import { Arithmetic, OpenCompute, Test } from "../../src/core/compute.js";
 import { ScopeMark } from "../../src/core/marks.js";
 import { type Operation, OperationRow } from "../../src/core/operation.js";
 import { Place, type Step, type Taken } from "../../src/core/place.js";
@@ -15,8 +15,12 @@ import { References } from "../../src/instances/part.js";
 import { Relocation } from "../../src/instances/relocate.js";
 import { SharedFields, type Shapes } from "../../src/instances/shared-fields.js";
 import { substitute } from "../../src/instances/substitute.js";
+import { domainInt8 } from "../../src/names/standard.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../src/platform/core.js";
+import { opAdd } from "../../src/syntax/operators.js";
+import { Kind } from "../../src/types/domains.js";
 import type { Types } from "../../src/types/formation.js";
+import { OpenOperation } from "../../src/types/open-numbers.js";
 import { builtError } from "../../src/types/operations.js";
 import { ownedPassing, readPassing, type TypeId, type TypeRow } from "../../src/types/type-rows.js";
 import { type Builder, createBuilder, origin, typeAt } from "./builder.tsonic.js";
@@ -29,12 +33,15 @@ const count: uint32 = 5;
 class Sample {
     builder: Builder;
     first: uint32;
+    // What the first one becomes if the operation needs a number.
+    readonly number: TypeId;
 
     constructor() {
         let builder = createBuilder();
         const first = openType(builder);
         for (let i: uint32 = 1; i < 2 * count; i += 1) openType(builder);
         this.first = first;
+        this.number = builder.types.primitive(new Kind(domainInt8));
         this.builder = move(builder);
     }
 
@@ -62,6 +69,7 @@ function operation(sample: Sample, name: string, rows: mut<BodyRows>, place: Id<
     if (name === "Widen") return new Widen(slot, one, two, value);
     if (name === "Write") return new Write(place, value, one);
     if (name === "Borrow") return new Borrow(slot, place, readPassing, one);
+    if (name === "OpenCompute") return new OpenCompute(slot, new OpenOperation(opAdd, one, false), place, place, false);
     if (name === "BuiltInTarget") return new Call(slot, new BuiltInTarget(builtError, one), none);
     let arms = new IdList<TypeRow>();
     arms.append(one);
@@ -92,6 +100,8 @@ function digits(sample: Sample, rows: BodyRows, row: Operation): uint32 {
     if (is<Widen>(row)) return sample.closed(row.from) * 10 + sample.closed(row.to);
     if (is<Write>(row)) return row.view === null ? 0 : sample.closed(row.view);
     if (is<Borrow>(row)) return sample.closed(row.view);
+    // The closed operation has the kind of its type.
+    if (is<Arithmetic>(row)) return row.domain.same(domainInt8) ? 1 : 9;
     if (is<Call>(row)) {
         const target = row.target;
         return is<BuiltInTarget>(target) ? sample.closed(target.type) : 0;
@@ -112,6 +122,8 @@ export function closedTypes(name: string): uint32 {
     let references = new References();
     references.collect(body);
     let map = new Relocation();
+    // The first entry of a type stays.
+    if (name === "OpenCompute") map.types.insert(sample.type(1).position, 0, sample.number.position);
     for (let i: uint32 = 0; i < references.types.count(); i += 1) close(map, references.types.at(i));
     for (let i: uint32 = 0; i < references.asked.count(); i += 1) close(map, references.asked.at(i));
     // What the answer to the test leaves. `program/instantiate` asks for it with the closed types.

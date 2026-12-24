@@ -94,3 +94,20 @@ export function decide(programs, project, codes) {
     assert.deepEqual(failed.slice(0, 20), [], `${failed.length} of ${count[0] + count[1]} programs`);
     return count;
 }
+
+// Each program in several texts that mean the same. All are accepted, or all have the same findings with the same words. `finding` is
+// the beginning of the first one, or null. The result is the number of programs, and of those that are accepted.
+export function repeat(programs, project) {
+    const failed = [];
+    let count = 0, accepted = 0;
+    for (const row of programs) {
+        count += 1;
+        const answers = row.texts.map(text => current.check(projectOf(project(text))));
+        const said = answers.map(answer => answer.accepted ? "accepted" : answer.refused ? answer.refused.map(found => `${found.code} ${found.reason}`).join() : JSON.stringify(answer));
+        if (new Set(said).size !== 1) failed.push(`${row.name}: ${said.join(" and ")}`);
+        else if (!said[0].startsWith(row.finding ?? "accepted")) failed.push(`${row.name}: ${said[0]}`);
+        if (row.finding === null) accepted += 1;
+    }
+    assert.deepEqual(failed.slice(0, 20), [], `${failed.length} of ${count} programs`);
+    return { count, accepted };
+}

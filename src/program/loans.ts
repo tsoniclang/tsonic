@@ -191,7 +191,7 @@ function openParts(headers: Headers, root: TypeId, result: mut<IdList<TypeRow>>)
     while (pending.count() !== 0) {
         const type = pending.pop();
         if (known.insert(type.position, 0, 0) !== null) continue;
-        if (headers.types().kind(type).open()) result.append(type);
+        if (headers.types().arbitrary(type)) result.append(type);
         for (let position: uint32 = 0; position < partCount(headers, type); position += 1) {
             const part = partOf(headers, type, position);
             if (part !== null) pending.append(part);
@@ -264,7 +264,7 @@ class Holders {
     // Whether a part is known to hold a loan. Adds the parts that are not begun.
     private decide(this: mut<Holders>, headers: Headers, type: TypeId, row: uint32, count: uint32, pending: mut<IdList<TypeRow>>): boolean {
         const kind = headers.types().kind(type);
-        if (kind.same(kindCallable) || kind.same(kindInterface) || kind.open()) return true;
+        if (kind.same(kindCallable) || kind.same(kindInterface) || headers.types().arbitrary(type)) return true;
         for (let position: uint32 = 0; position < count; position += 1) {
             const part = partOf(headers, type, position);
             if (part === null) return true;

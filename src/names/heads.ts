@@ -34,6 +34,15 @@ export class Heads {
         }
     }
 
+    // The words that only the texts of `code` have. Nothing is declared with them.
+    extend(this: mut<Heads>, count: uint32): void {
+        while (this.types.count() < count) {
+            this.types.append(null);
+            this.values.append(null);
+            this.published.append(null);
+        }
+    }
+
     namedType(name: NameId): DeclaredType | null { return this.types.at(name); }
 
     declareNamedType(this: mut<Heads>, name: NameId, binding: DeclaredType): DeclaredType | null {
@@ -77,7 +86,7 @@ export class Heads {
         const file = syntax.language();
         if (file === null) return false;
         const owner = is<DeclaredType>(type) ? type.owner : firstSource(value);
-        return owner !== null && owner.position >= syntax.firstDefinition(file);
+        return owner !== null && owner.position >= syntax.firstDefinition(file) && owner.position < syntax.firstDefinition(file + 1);
     }
 
     declare(this: mut<Heads>, syntax: Syntax, name: NameId, id: DeclarationId): DeclarationId | null {

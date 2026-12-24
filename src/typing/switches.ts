@@ -1,4 +1,5 @@
 import { IdList } from "../base/id-list.js";
+import { PairIndex } from "../base/pair-index.js";
 import { issueSWITCH01, issueSWITCH02, issueSWITCH04 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -9,8 +10,10 @@ import type { Span } from "../source/span.js";
 import { CaseLabel, caseOther } from "../syntax/leaves.js";
 import type { NodeId } from "../syntax/node.js";
 import { CaseTest, type Clause, type Switch } from "../syntax/statement.js";
-import { kindAbsence, kindBoolean, kindNever, kindUnion } from "../types/domains.js";
-import { partition } from "../types/patterns.js";
+import { Kind, kindAbsence, kindBoolean, kindNever, kindUnion, numeric } from "../types/domains.js";
+import type { Types } from "../types/formation.js";
+import { domainAt, noNumbers, type NumberSet, numericTypes } from "../types/open-numbers.js";
+import { includes, partition } from "../types/patterns.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
@@ -57,6 +60,8 @@ export class Cases {
     private rest: Exits;
     private end: Exits;
     private taken: List<Taken>;
+    // For a type parameter and the position of a numeric type in its bound, the case that has taken it.
+    private numbers: PairIndex;
     private chosen: List<Chosen>;
     private valid: boolean;
 
@@ -69,6 +74,7 @@ export class Cases {
         this.rest = exits(context.flow.facts.mark());
         this.end = exits(context.flow.facts.mark());
         this.taken = createList<Taken>();
+        this.numbers = new PairIndex();
         this.chosen = createList<Chosen>();
         this.valid = true;
     }
@@ -106,6 +112,51 @@ export class Cases {
         this.valid = false;
     }
 
+    // The case takes these types of a bound. False if other cases have taken all of them, or if it has none of them.
+    private take(this: mut<Cases>, parameter: TypeId, bound: NumberSet, asked: NumberSet): boolean {
+        let fresh = false;
+        for (let position: uint32 = 0; position < numericTypes; position += 1) {
+            if (!bound.at(position) || !asked.at(position)) continue;
+            if (this.numbers.insert(parameter.position, position, rowCount(this.taken)) === null) fresh = true;
+        }
+        return fresh;
+    }
+
+    // Whether the case takes something. A test says nothing about the type of a parameter whose bound has numeric types only, so
+    // these are counted here.
+    private fresh(this: mut<Cases>, types: Types, value: TypeId, asked: TypeId): boolean {
+        let numbers = noNumbers;
+        let other = false;
+        for (let slot: uint32 = 0; slot < types.memberCount(asked); slot += 1) {
+            const type = types.member(asked, slot);
+            const domain = numeric(types.kind(type));
+            if (domain === null) other = true;
+            else {
+                numbers = numbers.joined(domain);
+                if (includes(types, value, type)) other = true;
+            }
+        }
+        for (let slot: uint32 = 0; slot < types.memberCount(value); slot += 1) {
+            const type = types.member(value, slot);
+            const bound = types.openNumbers(type);
+            if (bound === null ? types.open(type) : this.take(type, bound, numbers)) other = true;
+        }
+        return other;
+    }
+
+    // Whether the cases have taken all numeric types of what is left.
+    private covered(types: Types, remaining: TypeId): boolean {
+        for (let slot: uint32 = 0; slot < types.memberCount(remaining); slot += 1) {
+            const type = types.member(remaining, slot);
+            const bound = types.openNumbers(type);
+            if (bound === null) return false;
+            for (let position: uint32 = 0; position < numericTypes; position += 1) {
+                if (bound.at(position) && this.numbers.lookup(type.position, position) === null) return false;
+            }
+        }
+        return true;
+    }
+
     // The test of one case with the members that are left, or null after a finding.
     private test(this: mut<Cases>, context: mut<Context>, rows: mut<TypedRows>, label: NodeId, reports: mut<Reports>): ExpressionId | null {
         const data = context.bindings.syntax().production(label);
@@ -135,6 +186,11 @@ export class Cases {
             this.dead(context, label, taker, reports);
             return null;
         }
+        if (!shape && !this.fresh(context.headers.types(), rows.expressions.at(subject).type, type)) {
+            const taker = this.taker(context, type, false, reports);
+            this.dead(context, label, taker, reports);
+            return null;
+        }
         const site = context.bindings.syntax().span(label);
         appendRow(this.taken, new Taken(site, test.split.matched));
         return id;
@@ -160,7 +216,9 @@ export class Cases {
             if (test === null) continue;
             const fork = context.flow.split(rows, test, context.headers.editTypes(), this.site, reports);
             if (fork.enter(context.flow.facts, true)) context.flow.collect(into, context.headers.editTypes(), this.site, reports);
-            this.left = fork.enter(context.flow.facts, false);
+            const meaning = rows.expressions.at(test).meaning;
+            const left = fork.enter(context.flow.facts, false);
+            this.left = left && !(is<Tested>(meaning) && this.covered(context.headers.types(), meaning.split.remaining));
             const boolean = context.headers.types().existingPrimitive(kindBoolean);
             whole = whole === null ? test : rows.expression(label, boolean, new ShortCircuit(true, whole, test));
         }
@@ -178,6 +236,17 @@ export class Cases {
         this.rest.resume(context.flow.facts);
     }
 
+    // One finding for each numeric type of the bound that no case takes. False if no finding is taken any more.
+    private untaken(context: Context, parameter: TypeId, bound: NumberSet, reports: mut<Reports>): boolean {
+        for (let position: uint32 = 0; position < numericTypes; position += 1) {
+            if (!bound.at(position) || this.numbers.lookup(parameter.position, position) !== null) continue;
+            const type = context.headers.types().existingPrimitive(new Kind(domainAt(position)));
+            const name = declaredText(context.bindings, context.headers, type);
+            if (!reports.report(Finding.named(issueSWITCH01, this.site, name, null))) return false;
+        }
+        return true;
+    }
+
     // One finding for each member that no case takes.
     private missing(this: mut<Cases>, context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): void {
         const id = checkExpression(context, rows, new Request(this.value, null, false, false), reports);
@@ -189,6 +258,11 @@ export class Cases {
         const count: uint32 = union ? types.alternativeCount(type) : 1;
         for (let position: uint32 = 0; position < count; position += 1) {
             const member = union ? types.alternative(type, position) : type;
+            const bound = types.openNumbers(member);
+            if (bound !== null) {
+                if (!this.untaken(context, member, bound, reports)) return;
+                continue;
+            }
             const name = declaredText(context.bindings, context.headers, member);
             if (!reports.report(Finding.named(issueSWITCH01, this.site, name, null))) return;
         }

@@ -16,6 +16,7 @@ import { appendRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type Environment } from "../types/environments.js";
 import type { Types } from "../types/formation.js";
+import type { NumberSet } from "../types/open-numbers.js";
 import { inputPosition } from "../types/requirements.js";
 import type { SignatureFormation } from "./annotations.js";
 
@@ -44,6 +45,13 @@ export function permitsThreads(bounds: ThreadBounds, parameter: Variable, input:
         && permitsThread(bounds, parameter, new ThreadClaim(input.site, input.type, shareable), claims, reports);
 }
 
+// Whether each value of the type is of one of the numeric types in the bound. A union of them is no member.
+export function permitsNumbers(types: Types, set: NumberSet | null, actual: TypeId): boolean {
+    if (set === null) return true;
+    const given = types.numbers(actual);
+    return given !== null && set.contains(given);
+}
+
 export function permitsTransfer(types: Types, transfer: TransferCapability | null, actual: TypeId,
     reports: mut<Reports>, site: Span): boolean {
     if (transfer === null) return true;
@@ -62,11 +70,13 @@ export class Applications {
         this.found = found;
     }
 
-    check(this: mut<Applications>, types: mut<Types>, formation: mut<SignatureFormation>, reports: mut<Reports>): boolean {
+    // The applications from this one on.
+    check(this: mut<Applications>, types: mut<Types>, formation: mut<SignatureFormation>, first: uint32,
+        reports: mut<Reports>): boolean {
         const syntax: borrow<Syntax> = this.syntax;
         const claims: borrow<Contracts> = this.claims;
         const total = rowCount(formation.work().kinds.applications);
-        for (let index: uint32 = 0; index < total; index += 1) {
+        for (let index = first; index < total; index += 1) {
             const application = rowAt(formation.work().kinds.applications, index);
             const target = application.target;
             const owner = application.owner;
@@ -85,6 +95,7 @@ export class Applications {
             for (let slot: uint32 = 0; slot < count; slot += 1) {
                 const transfer = types.bounds.transferBound(owner, slot);
                 const group = claims.groupIndex(types.parameter(owner, slot));
+                const numbers = types.bounds.numbers(owner, slot);
                 if (transfer === null && group === null && !types.bounds.threadConstrained(owner, slot)) continue;
                 const binder = syntax.child(parameters, slot);
                 const site = syntax.span(syntax.child(target, slot + 1));
@@ -93,7 +104,7 @@ export class Applications {
                 if (types.kind(actual).same(kindVariable)) formation.substitutions.requirements().value(types, actual, inputPosition, reports, site);
                 const bounds = new ThreadBounds(syntax, types, formation.annotations);
                 const input = new ThreadInput(actual, site);
-                if (types.kind(actual).same(kindVoid)
+                if (types.kind(actual).same(kindVoid) || !permitsNumbers(types, numbers, actual)
                     || !permitsThreads(bounds, new Variable(owner, slot, false), input, this.found, reports)
                     || !permitsTransfer(types, transfer, actual, reports, site)) {
                     if (reports.stopped() || !reports.report(Finding.plain(issueBOUND01, site, syntax.span(binder)))) return false;

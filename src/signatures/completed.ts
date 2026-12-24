@@ -282,6 +282,11 @@ export class Headers {
         return projected;
     }
 
+    // What is written in a class, for this closed type of it.
+    received(this: mut<Headers>, type: TypeId, written: TypeId, site: Span, reports: mut<Reports>): TypeId | null {
+        return this.formation.substitutions.member(this.table, type, written, reports, site);
+    }
+
     component(type: TypeId, field: DeclarationId): TypeId | null {
         const entry = this.at(field);
         const receiver = this.table.at(type).shape;

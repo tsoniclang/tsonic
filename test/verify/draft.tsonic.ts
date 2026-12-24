@@ -92,7 +92,7 @@ export function result(draft: mut<Draft>, type: uint32, content: string): void {
 
 export function local(draft: mut<Draft>, type: uint32, scope: uint32, content: string): void {
     const name = draft.name();
-    draft.builder.local(typeAt(type), modeOf(content), name, new Id<ScopeMark>(scope));
+    draft.builder.local(typeAt(type), modeOf(content), name, new Id<ScopeMark>(scope), true);
 }
 
 export function temporary(draft: mut<Draft>, type: uint32, scope: uint32): void {

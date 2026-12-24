@@ -5,7 +5,7 @@ import { OrderedPositions } from "../base/order.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { DeclarationId } from "../names/declaration.js";
-import type { Library, TransferCapability } from "../names/standard.js";
+import type { Library, NumericDomain, TransferCapability } from "../names/standard.js";
 import { move, Error, is, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Span } from "../source/span.js";
@@ -14,6 +14,7 @@ import { TypeBounds } from "./bounds.js";
 import { kindAbsence, kindBoolean, kindIndex, kindArray, kindInterface, kindNever, kindNominal, kindStaticValue, kindString,
     kindUInt32, kindVoid, kindWildcard, type Kind, libraryArity, numeric, kindEntry, kindUnion } from "./domains.js";
 import { Environments, type Environment } from "./environments.js";
+import { NumberSet } from "./open-numbers.js";
 import { OriginLayouts, ResultBindings, type ResultBinding, type ResultBindingId } from "./origins.js";
 import { type FieldNames, type RecordFields, Records } from "./records.js";
 import { Sequences } from "./sequences.js";
@@ -86,6 +87,27 @@ export class Types {
     kind(id: TypeId): Kind { return this.at(id).kind(); }
     patterned(type: TypeId): boolean { return this.at(type).patterned; }
     open(type: TypeId): boolean { return this.at(type).open; }
+
+    // The numeric types that a value of the type can have. Null for a type that is no number, or that a call has not found yet.
+    numbers(type: TypeId): NumberSet | null {
+        const shape = this.at(type).shape;
+        if (is<Variable>(shape)) return shape.asked ? null : this.bounds.numbers(shape.declaration, shape.position);
+        const domain = numeric(this.kind(type));
+        return domain === null ? null : NumberSet.of(domain);
+    }
+
+    // The type has to be known as numeric.
+    numericDomain(type: TypeId): NumericDomain {
+        const domain = numeric(this.kind(type));
+        if (domain === null) throw new Error("Expected a numeric type");
+        return domain;
+    }
+
+    // The numeric types of a type parameter that has them as its bound.
+    openNumbers(type: TypeId): NumberSet | null { return this.kind(type).numeric() ? null : this.numbers(type); }
+
+    // A type parameter or its application, if a value of any type can be there.
+    arbitrary(type: TypeId): boolean { return this.kind(type).open() && this.numbers(type) === null; }
 
     declareSelf(this: mut<Types>, contract: DeclarationId): TypeId {
         const index = this.count();

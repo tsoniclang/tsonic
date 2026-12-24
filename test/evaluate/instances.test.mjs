@@ -103,6 +103,7 @@ test("an instance has the closed one for each type of an operation", () => {
     const types = {
         Begin: ["type", 1, true], ArrayBuild: ["type", 1, true], ArrayFill: ["type", 1, true], Widen: ["from to", 12, true],
         Write: ["view", 1, true], BuiltInTarget: ["type", 1, true], Test: ["arms shape view", 12, false], Borrow: ["view", 1, false],
+        OpenCompute: ["operation", 1, true],
     };
     for (const [name, [, numbers, layout]] of Object.entries(types)) {
         assert.equal(client.closedTypes(name), numbers, name);
@@ -115,7 +116,7 @@ test("an instance has the closed one for each type of an operation", () => {
     const found = ["build", "call", "compute", "control", "parts", "transfer"].flatMap(name => {
         const file = ts.createSourceFile(name, readFileSync(`src/core/${name}.ts`, "utf8"), ts.ScriptTarget.Latest, true);
         return file.statements.filter(ts.isClassDeclaration).map(row => [row.name.text, row.members.filter(ts.isPropertyDeclaration)
-            .filter(field => /Type(Id|Row|Range)/.test(field.type.getText())).map(field => field.name.getText()).join(" ")]);
+            .filter(field => /Type(Id|Row|Range)|OpenOperation/.test(field.type.getText())).map(field => field.name.getText()).join(" ")]);
     }).filter(([, fields]) => fields !== "");
     assert.deepEqual(Object.fromEntries(found), Object.fromEntries(Object.entries(known).map(([name, [fields]]) => [name, fields])));
 });

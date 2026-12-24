@@ -173,13 +173,16 @@ export class PrivateGroup {
         this.reserve(headers, group);
         if (!this.collect(headers, bodies, group, reports)) return false;
         if (group.count() === 0) return true;
+        const before = reports.findingCount();
         const constants: borrow<IdList<Declaration>> = this.reached.constants;
         for (let i: uint32 = 0; i < constants.count(); i += 1) {
             if (!bodies.fragment(headers, group, this.inputs.source(constants.at(i)), rows, reports)) return false;
         }
         const asked: borrow<Asked | null> = this.asked;
         if (asked !== null && !bodies.fragment(headers, group, asked.source, rows, reports)) return false;
-        return this.lower(headers, bodies, group, rows, reports) && bodies.verifyRequests(headers, group, rows, reports);
+        if (!this.lower(headers, bodies, group, rows, reports)) return false;
+        // An evaluation cannot use what a finding left out.
+        return bodies.verifyRequests(headers, group, rows, reports) && reports.findingCount() === before;
     }
 
     private lower(this: mut<PrivateGroup>, headers: mut<Headers>, bodies: mut<Bodies>, group: mut<Demand>, rows: mut<ProgramRows>,

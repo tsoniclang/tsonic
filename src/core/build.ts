@@ -1,4 +1,5 @@
 import { type TypeId, type PassingMode } from "../types/type-rows.js";
+import type { QuotationId } from "../types/quotations.js";
 import type { ImplicitlyCopyable } from "../platform/core.js";
 import type { ClosureId, DeliveryId } from "./key.js";
 import type { Origin } from "./origin.js";
@@ -113,4 +114,18 @@ export class Join implements ImplicitlyCopyable {
     }
 }
 
-export type Build = Begin | Complete | ArrayBuild | ArrayFill | ClosureBuild | InterfaceBuild | Widen | Join;
+// The `FunctionAst` of an `ast` parameter. In a template the number is the position among the `ast` parameters of the function,
+// and in an instance a row of the quotations of the program. No body that a backend gets has this operation.
+export class Quoted implements ImplicitlyCopyable {
+    readonly result: SlotId;
+    readonly type: TypeId;
+    readonly quotation: QuotationId;
+
+    constructor(result: SlotId, type: TypeId, quotation: QuotationId) {
+        this.result = result;
+        this.type = type;
+        this.quotation = quotation;
+    }
+}
+
+export type Build = Begin | Complete | ArrayBuild | ArrayFill | ClosureBuild | InterfaceBuild | Widen | Join | Quoted;

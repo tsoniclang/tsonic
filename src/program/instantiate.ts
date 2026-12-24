@@ -3,10 +3,11 @@ import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Table } from "../base/table.js";
-import { type EvaluationTarget, type RequirementTarget, SlotTarget } from "../core/call.js";
+import { Call, type EvaluationTarget, type RequirementTarget, SlotTarget } from "../core/call.js";
 import type { Body } from "../core/body.js";
 import { CallableConstant, type Constant } from "../core/constant.js";
 import { type ClosureKey, DeliveryKey, type ExternalId, ExternalKey, type InstanceId, type InstanceKey, ModuleConstantKey } from "../core/key.js";
+import type { OperationRow } from "../core/operation.js";
 import type { Run } from "../core/run.js";
 import { chargeSpecialization } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -22,6 +23,7 @@ import { Error, type ImplicitlyCopyable, is, move, type borrow, type mut, type u
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Bindings } from "../names/scopes.js";
 import type { Headers } from "../signatures/completed.js";
+import { Asked } from "../signatures/described.js";
 import { hasShape, shapeField } from "../signatures/shapes.js";
 import type { Specialization } from "../signatures/specialize.js";
 import type { Span } from "../source/span.js";
@@ -89,6 +91,21 @@ class Filling {
         this.site = site;
     }
 
+    // Where the definition calls the operation.
+    private written(demand: Demand, id: ExternalId): Span | null {
+        for (let position: uint32 = 0; position < this.part.count(); position += 1) {
+            const rows: borrow<Arena<OperationRow>> = this.part.body(position).rows.operations;
+            for (let i: uint32 = 0; i < rows.count(); i += 1) {
+                const row = rows.at(new Id<OperationRow>(i));
+                const operation = row.operation;
+                if (!is<Call>(operation)) continue;
+                const target = operation.target;
+                if (is<Id<ExternalKey>>(target) && target.same(id)) return demand.span(row.origin.node);
+            }
+        }
+        return null;
+    }
+
     private calls(headers: mut<Headers>, context: Specialization, demand: mut<Demand>, map: mut<Relocation>,
         reports: mut<Reports>): boolean {
         const calls: borrow<IdList<InstanceKey>> = this.part.references.calls;
@@ -111,7 +128,8 @@ class Filling {
             const key = project(headers, context, this.shared.externals.at(id), this.site, reports);
             const header = key === null ? null : signature(demand.bindings, headers, key, this.site, reports);
             if (key === null || header === null) return false;
-            const target = demand.external(headers, new Selected(key.declaration, key.owner, key.actuals, header, null), reports);
+            const asked = new Asked(this.site, demand.ofLanguage(key.declaration) ? this.written(demand, id) : null);
+            const target = demand.external(headers, new Selected(key.declaration, key.owner, key.actuals, header, null), asked, reports);
             if (target === null) return false;
             map.externals.insert(id.position, 0, target.position);
         }

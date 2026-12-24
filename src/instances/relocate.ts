@@ -6,6 +6,7 @@ import { type BodyId, type ClosureId, ClosureKey, type DeliveryId, DeliveryKey, 
 import type { Operand, Taken } from "../core/place.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import type { Types } from "../types/formation.js";
+import { OpenNumber } from "../types/open-numbers.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import { Witnesses } from "./witnesses.js";
 
@@ -123,6 +124,10 @@ export class Relocation {
             const domain = types.staticDomain(term);
             if (domain === null || !domain.same(type) || types.open(term)) throw new Error("Unresolved static operand");
             return new ScalarConstant(type, types.staticValue(term));
+        }
+        if (is<OpenNumber>(row)) {
+            const type = this.type(row.type);
+            return new ScalarConstant(type, row.value(types.numericDomain(type)));
         }
         if (is<TextConstant>(row)) return row;
         if (is<PatternConstant>(row)) return new PatternConstant(this.type(row.type), row.value);

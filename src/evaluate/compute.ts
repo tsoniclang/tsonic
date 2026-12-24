@@ -1,4 +1,4 @@
-import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Test, Unary } from "../core/compute.js";
+import { Arithmetic, Bound, Compare, type Compute, Convert, Find, OpenCompute, Test, Unary } from "../core/compute.js";
 import type { Operand } from "../core/place.js";
 import type { SlotId } from "../core/slot.js";
 import type { Verified } from "../core/verified.js";
@@ -140,6 +140,7 @@ export function compute(machine: mut<Machine>, source: Source, code: Verified, o
     if (is<Arithmetic>(operation)) return arithmetic(machine, source, code, operation);
     if (is<Unary>(operation)) return unary(machine, source, code, operation);
     if (is<Convert>(operation)) return convert(machine, source, code, operation);
+    if (is<OpenCompute>(operation)) throw new Error("Evaluation of a template");
     if (is<Bound>(operation)) return bound(machine, source, code, operation.index, operation.length);
     if (is<Compare>(operation)) {
         if (positions(operation.subject)) return places(machine, source, code, operation);

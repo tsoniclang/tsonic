@@ -1,0 +1,584 @@
+{
+  "rules": [
+    {
+      "rule": "a type that an AST cannot show is refused with the way to it",
+      "cases": [
+        {
+          "name": "task-in-a-list-of-a-record",
+          "library": true,
+          "source": [
+            "class Job { run: Task<int32>; constructor(run: owned<Task<int32>>) { this.run = move(run); } }",
+            "function count(type: TypeAst): uint32 { return 1; }",
+            "export function run(): uint32 { return comptime(count(ast<{ jobs: Job[] }>())); }"
+          ],
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "ast<{ jobs: Job[] }>()",
+              "start": 201,
+              "end": 223,
+              "related": [],
+              "spelling": "Task<int32>",
+              "reason": "This type of the language is not shown. The way to it: field jobs, element, field run."
+            }
+          ]
+        },
+        {
+          "name": "directly",
+          "library": true,
+          "source": [
+            "@reference class Shape { n: int32; constructor() { this.n = 1; } }",
+            "interface Named { name(): string; }",
+            "function count(type: TypeAst): uint32 { return 1; }",
+            "const a = comptime(count(ast<Task<int32>>()));",
+            "const b = comptime(count(ast<Sequence<int32>>()));",
+            "const c = comptime(count(ast<AsyncSequence<int32>>()));",
+            "const d = comptime(count(ast<Shared<int32>>()));",
+            "const e = comptime(count(ast<Weak<int32>>()));",
+            "const f = comptime(count(ast<Mutex<int32>>()));",
+            "const g = comptime(count(ast<Atomic<int32>>()));",
+            "const h = comptime(count(ast<Unknown>()));",
+            "const i = comptime(count(ast<Set<string>>()));",
+            "const j = comptime(count(ast<Error>()));",
+            "const k = comptime(count(ast<RegExp>()));",
+            "const l = comptime(count(ast<Match>()));",
+            "const m = comptime(count(ast<Position>()));",
+            "const n = comptime(count(ast<Shape>()));",
+            "const o = comptime(count(ast<Named>()));",
+            "const p = comptime(count(ast<() => int32>()));",
+            "export function run(): uint32 { return a; }"
+          ],
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "ast<Task<int32>>()",
+              "start": 180,
+              "end": 198,
+              "related": [],
+              "spelling": "Task<int32>",
+              "reason": "This type of the language is not shown."
+            },
+            {
+              "code": "AST02",
+              "at": "ast<Sequence<int32>>()",
+              "start": 227,
+              "end": 249,
+              "related": [],
+              "spelling": "Sequence<int32>",
+              "reason": "This type of the language is not shown."
+            },
+            {
+              "code": "AST02",
+              "at": "ast<AsyncSequence<int32>>()",
+              "start": 278,
+              "end": 305,
+              "related": [],
+              "spelling": "AsyncSequence<int32>",
+              "reason": "This type of the language is not shown."
+            },
+            {
+              "code": "AST02",
+              "at": "ast<Shared<int32>>()",
+              "start": 334,
+              "end": 354,
+              "related": [],
+              "spelling": "Shared<int32>",
+              "reason": "This type of the language is not shown."
+            },
+            {
+              "code": "AST02",
+              "at": "ast<Weak<int32>>()",
+              "start": 383,
+              "end": 401,
+              "related": [],
+              "spelling": "Weak<int32>",
+              "reason": "This type of the language is not shown."
+            },
+            {
+              "code": "AST02",
+              "at": "ast<Mutex<int32>>()",
+              "start": 430,
+              "end": 449,
+              "related": [],
+              "spelling": "Mutex<int32>",
+              "reason": "This type of the language is not shown."
+            },
+            {
+              "code": "AST02",
+              "at": "ast<Atomic<int32>>()",
+              "start": 478,
+              "end": 498,
+              "related": [],
+              "spelling": "Atomic<int32>",
+              "reason": "This type of the language is not shown."
+            },
+            {
+              "code": "AST02",
+              "at": "ast<Unknown>()",
+              "start": 527,
+              "end": 541,
+              "related": [],
+              "spelling": "Unknown",
+              "reason": "This type of the language is not shown."
+            },
+            {
+              "code": "AST02",
+              "at": "ast<Set<string>>()",
+              "start": 570,
+              "end": 588,
+              "related": [],
+              "spelling": "Set<string>",
+              "reason": "This type of the language is not shown."
+            },
+            {
+              "code": "AST02",
+              "at": "ast<Error>()",
+              "start": 617,
+              "end": 629,
+              "related": [],
+              "spelling": "Error",
+              "reason": "This type of the language is not shown."
+            },
+            {
+              "code": "AST02",
+              "at": "ast<RegExp>()",
+              "start": 658,
+              "end": 671,
+              "related": [],
+              "spelling": "RegExp",
+              "reason": "This type of the language is not shown."
+            },
+            {
+              "code": "AST02",
+              "at": "ast<Match>()",
+              "start": 700,
+              "end": 712,
+              "related": [],
+              "spelling": "Match",
+              "reason": "This type of the language is not shown."
+            },
+            {
+              "code": "AST02",
+              "at": "ast<Position>()",
+              "start": 741,
+              "end": 756,
+              "related": [],
+              "spelling": "Position",
+              "reason": "This type of the language is not shown."
+            },
+            {
+              "code": "AST02",
+              "at": "ast<Shape>()",
+              "start": 785,
+              "end": 797,
+              "related": [],
+              "spelling": "Shape",
+              "reason": "It has an identity, and a copy of its data would be another object."
+            },
+            {
+              "code": "AST02",
+              "at": "ast<Named>()",
+              "start": 826,
+              "end": 838,
+              "related": [],
+              "spelling": "Named",
+              "reason": "An interface does not say which class is behind it."
+            },
+            {
+              "code": "AST02",
+              "at": "ast<() => int32>()",
+              "start": 867,
+              "end": 885,
+              "related": [],
+              "spelling": "() => int32",
+              "reason": "A function is no data."
+            }
+          ]
+        },
+        {
+          "name": "behind-every-public-way",
+          "library": true,
+          "source": [
+            "class Box<T> { inside: T[]; constructor() { this.inside = []; } }",
+            "function count(type: TypeAst): uint32 { return 1; }",
+            "const a = comptime(count(ast<Atomic<int32>[]>()));",
+            "const b = comptime(count(ast<Atomic<int32>[2]>()));",
+            "const c = comptime(count(ast<Map<string, Atomic<int32>>>()));",
+            "const d = comptime(count(ast<{ a: Atomic<int32> }>()));",
+            "const e = comptime(count(ast<string | Atomic<int32>>()));",
+            "const f = comptime(count(ast<Box<Atomic<int32>>>()));",
+            "export function run(): uint32 { return a; }"
+          ],
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "ast<Atomic<int32>[]>()",
+              "start": 143,
+              "end": 165,
+              "related": [],
+              "spelling": "Atomic<int32>",
+              "reason": "This type of the language is not shown. The way to it: element."
+            },
+            {
+              "code": "AST02",
+              "at": "ast<Atomic<int32>[2]>()",
+              "start": 194,
+              "end": 217,
+              "related": [],
+              "spelling": "Atomic<int32>",
+              "reason": "This type of the language is not shown. The way to it: element."
+            },
+            {
+              "code": "AST02",
+              "at": "ast<Map<string, Atomic<int32>>>()",
+              "start": 246,
+              "end": 279,
+              "related": [],
+              "spelling": "Atomic<int32>",
+              "reason": "This type of the language is not shown. The way to it: value."
+            },
+            {
+              "code": "AST02",
+              "at": "ast<{ a: Atomic<int32> }>()",
+              "start": 308,
+              "end": 335,
+              "related": [],
+              "spelling": "Atomic<int32>",
+              "reason": "This type of the language is not shown. The way to it: field a."
+            },
+            {
+              "code": "AST02",
+              "at": "ast<string | Atomic<int32>>()",
+              "start": 364,
+              "end": 393,
+              "related": [],
+              "spelling": "Atomic<int32>",
+              "reason": "This type of the language is not shown. The way to it: member."
+            },
+            {
+              "code": "AST02",
+              "at": "ast<Box<Atomic<int32>>>()",
+              "start": 422,
+              "end": 447,
+              "related": [],
+              "spelling": "Atomic<int32>",
+              "reason": "This type of the language is not shown. The way to it: field inside, element."
+            }
+          ]
+        },
+        {
+          "name": "loan-in-a-private-field-three-levels-down",
+          "library": true,
+          "source": [
+            "class Inner { private act: () => int32; constructor(act: owned<() => int32>) { this.act = move(act); } }",
+            "class Middle { private inner: Inner[]; constructor(inner: owned<Inner[]>) { this.inner = move(inner); } }",
+            "class Outer { middle: Middle; constructor(middle: owned<Middle>) { this.middle = move(middle); } }",
+            "function count(type: TypeAst): uint32 { return 1; }",
+            "export function run(): uint32 { return comptime(count(ast<{ list: Outer[] }>())); }"
+          ],
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "ast<{ list: Outer[] }>()",
+              "start": 416,
+              "end": 440,
+              "related": [],
+              "spelling": "Middle",
+              "reason": "It holds a loan, or something that can hold one, where nobody else can see it. The way to it: field list, element, field middle."
+            }
+          ]
+        },
+        {
+          "name": "private-field-that-an-argument-makes-a-function",
+          "library": true,
+          "source": [
+            "class Box<T> { private inside: T[]; constructor() { this.inside = []; } }",
+            "function count(type: TypeAst): uint32 { return 1; }",
+            "const fine = comptime(count(ast<Box<Task<int32>>>()));",
+            "const wrong = comptime(count(ast<Box<() => int32>>()));",
+            "export function run(): uint32 { return fine + wrong; }"
+          ],
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "ast<Box<() => int32>>()",
+              "start": 210,
+              "end": 233,
+              "related": [],
+              "spelling": "Box<() => int32>",
+              "reason": "It holds a loan, or something that can hold one, where nobody else can see it."
+            }
+          ]
+        },
+        {
+          "name": "object-with-an-identity-in-a-private-field",
+          "library": true,
+          "source": [
+            "@reference class Listener { act: () => int32; constructor(act: owned<() => int32>) { this.act = move(act); } }",
+            "class Button { private listener: Listener | null; n: int32; constructor() { this.listener = null; this.n = 1; } }",
+            "function text(type: TypeAst): string {",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<ListType>(type)) return \"[\" + next(type.element) + \"]\";",
+            "    if (is<ArrayType>(type)) return \"[\" + next(type.element) + ` * ${type.length}]`;",
+            "    if (is<MapType>(type)) return \"map \" + next(type.key) + \" to \" + next(type.value);",
+            "    let all = \"\";",
+            "    if (is<UnionType>(type)) { for (const member of type.members) all += next(member) + \" | \"; return \"(\" + all + (type.absent ? \"null)\" : \")\"); }",
+            "    if (is<RecordType>(type)) { for (const field of type.fields) all += field.name + \": \" + next(field.type) + \", \"; return \"{ \" + all + \"}\"; }",
+            "    if (!is<ClassType>(type)) throw new Error(\"later\");",
+            "    for (const field of type.fields) all += field.name + \": \" + next(field.type) + \", \";",
+            "    return \"class { \" + all + \"}\";",
+            "}",
+            "function next(reference: TypeReference): string {",
+            "    const type = ast(reference);",
+            "    return is<ClassType>(type) ? `class with ${type.fields.count}` : text(type);",
+            "}",
+            "const shown: string = comptime(text(ast<Button>()));",
+            "export function run(): string { return shown; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "class { n: int32, }" }]
+        },
+        {
+          "name": "public-loan",
+          "library": true,
+          "source": [
+            "class View { readonly text: borrow<string, text>; constructor(text: string) { this.text = text; } }",
+            "function count(type: TypeAst): uint32 { return 1; }",
+            "export function run(): uint32 { return comptime(count(ast<View>())); }"
+          ],
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "ast<View>()",
+              "start": 206,
+              "end": 217,
+              "related": [],
+              "spelling": "string",
+              "reason": "It is a loan. The way to it: field text."
+            }
+          ]
+        },
+        {
+          "name": "first-of-two-fields",
+          "library": true,
+          "source": [
+            "class Both { a: int32; b: Task<int32>; c: () => int32; constructor(b: owned<Task<int32>>, c: owned<() => int32>) { this.a = 1; this.b = move(b); this.c = move(c); } }",
+            "function count(type: TypeAst): uint32 { return 1; }",
+            "export function run(): uint32 { return comptime(count(ast<Both>())); }"
+          ],
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "ast<Both>()",
+              "start": 273,
+              "end": 284,
+              "related": [],
+              "spelling": "Task<int32>",
+              "reason": "This type of the language is not shown. The way to it: field b."
+            }
+          ]
+        },
+        {
+          "name": "members-in-their-order",
+          "library": true,
+          "source": [
+            "class First { f: Task<string>; constructor(f: owned<Task<string>>) { this.f = move(f); } }",
+            "class Second { f: Task<int32>; constructor(f: owned<Task<int32>>) { this.f = move(f); } }",
+            "function count(type: TypeAst): uint32 { return 1; }",
+            "const one = comptime(count(ast<Second | First>()));",
+            "const two = comptime(count(ast<First | Second | null>()));",
+            "export function run(): uint32 { return one + two; }"
+          ],
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "ast<Second | First>()",
+              "start": 260,
+              "end": 281,
+              "related": [],
+              "spelling": "Task<string>",
+              "reason": "This type of the language is not shown. The way to it: member, field f."
+            },
+            {
+              "code": "AST02",
+              "at": "ast<First | Second | null>()",
+              "start": 312,
+              "end": 340,
+              "related": [],
+              "spelling": "Task<string>",
+              "reason": "This type of the language is not shown. The way to it: member, field f."
+            }
+          ]
+        },
+        {
+          "name": "two-calls-of-one-function",
+          "library": true,
+          "source": [
+            "function count(type: TypeAst): uint32 { return 1; }",
+            "export function run(): uint32 { return comptime(count(ast<{ x: Task<int32> }>()) + count(ast<{ y: Sequence<string> }>())); }"
+          ],
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "ast<{ x: Task<int32> }>()",
+              "start": 106,
+              "end": 131,
+              "related": [],
+              "spelling": "Task<int32>",
+              "reason": "This type of the language is not shown. The way to it: field x."
+            },
+            {
+              "code": "AST02",
+              "at": "ast<{ y: Sequence<string> }>()",
+              "start": 141,
+              "end": 171,
+              "related": [],
+              "spelling": "Sequence<string>",
+              "reason": "This type of the language is not shown. The way to it: field y."
+            }
+          ]
+        },
+        {
+          "name": "closed-type-in-a-generic-function",
+          "library": true,
+          "source": [
+            "function count(type: TypeAst): uint32 { return 1; }",
+            "function fields<T>(): uint32 { return comptime(count(ast<{ f: () => T }>()) + count(ast<{ f: () => int32 }>())); }",
+            "export function run(): uint32 { return fields<string>(); }"
+          ],
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "ast<{ f: () => int32 }>()",
+              "start": 136,
+              "end": 161,
+              "related": [],
+              "spelling": "() => int32",
+              "reason": "A function is no data. The way to it: field f."
+            }
+          ]
+        },
+        {
+          "name": "instance-names-its-call-and-the-place-in-the-library",
+          "library": true,
+          "source": [
+            "function count(type: TypeAst): uint32 { return is<RecordType>(type) ? type.fields.count : 0; }",
+            "function fields<T>(): uint32 { return comptime(count(ast<T>())); }",
+            "function lists<T>(): uint32 { return fields<T[]>(); }",
+            "export function run(): uint32 { return lists<{ a: int32 }>() + lists<{ a: int32, b: () => string }>(); }"
+          ],
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "lists<{ a: int32, b: () => string }>()",
+              "start": 279,
+              "end": 317,
+              "related": [{ "at": "ast<T>()", "start": 148, "end": 156 }],
+              "spelling": "() => string",
+              "reason": "A function is no data. The way to it: element, field b."
+            }
+          ]
+        },
+        {
+          "name": "a-node-has-an-identity",
+          "library": true,
+          "source": [
+            "function count(type: TypeAst): uint32 { return 1; }",
+            "export function run(): uint32 { return comptime(count(ast<TypeAst>())); }"
+          ],
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "ast<TypeAst>()",
+              "start": 106,
+              "end": 120,
+              "related": [],
+              "spelling": "ArrayType",
+              "reason": "It has an identity, and a copy of its data would be another object. The way to it: member."
+            }
+          ]
+        },
+        {
+          "name": "class-of-another-module-that-is-not-exported",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "c.ts",
+              "logical": "c.ts",
+              "path": "src/c.ts",
+              "text": [
+                "class Inner { n: int32; constructor() { this.n = 1; } }",
+                "class Bad { run: Task<int32>; constructor(run: owned<Task<int32>>) { this.run = move(run); } }",
+                "export class Good { inner: Inner[]; constructor() { this.inner = []; } }",
+                "export class Wrong { bad: Bad[]; constructor() { this.bad = []; } }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "a.ts",
+              "logical": "a.ts",
+              "path": "src/a.ts",
+              "text": [
+                "import { Good, Wrong } from \"./c.ts\";",
+                "function count(type: TypeAst): uint32 { return 1; }",
+                "const good = comptime(count(ast<Good>()));",
+                "const wrong = comptime(count(ast<Wrong>()));",
+                "export function run(): uint32 { return good + wrong; }"
+              ]
+            }
+          ],
+          "roots": [["app", "a.ts"]],
+          "refused": [
+            {
+              "code": "AST02",
+              "module": ["app", "a.ts"],
+              "at": "ast<Wrong>()",
+              "start": 162,
+              "end": 174,
+              "related": [],
+              "spelling": "Task<int32>",
+              "reason": "This type of the language is not shown. The way to it: field bad, element, field run."
+            }
+          ]
+        },
+        {
+          "name": "instance-of-a-library-names-the-place-in-the-library",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "lib.ts",
+              "logical": "lib.ts",
+              "path": "src/lib.ts",
+              "text": [
+                "function count(type: TypeAst): uint32 { return 1; }",
+                "export function fields<T>(): uint32 { return comptime(count(ast<T>())); }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "a.ts",
+              "logical": "a.ts",
+              "path": "src/a.ts",
+              "text": ["import { fields } from \"./lib.ts\";", "export function run(): uint32 { return fields<{ a: () => int32 }>(); }"]
+            }
+          ],
+          "roots": [["app", "a.ts"]],
+          "refused": [
+            {
+              "code": "AST02",
+              "module": ["app", "a.ts"],
+              "at": "fields<{ a: () => int32 }>()",
+              "start": 74,
+              "end": 102,
+              "related": [{ "module": ["app", "lib.ts"], "at": "ast<T>()", "start": 112, "end": 120 }],
+              "spelling": "() => int32",
+              "reason": "A function is no data. The way to it: field a."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

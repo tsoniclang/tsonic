@@ -133,3 +133,4 @@ return a === b;
 - `+` does not join strings.
 - `**`, `>>>`, `++` and `--` do not exist.
 - An operation on `uint8` gives a `uint8`. Small types are not widened to `int32` first.
+- One function for several number types needs a [type parameter with these types as its bound](generics.md#numbers-of-several-types).

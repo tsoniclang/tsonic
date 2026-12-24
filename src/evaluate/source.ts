@@ -8,7 +8,9 @@ import type { Cleanup, CleanupPart, Field } from "../core/layout.js";
 import type { Run } from "../core/run.js";
 import type { Verified } from "../core/verified.js";
 import type { borrow, mut, uint32 } from "../platform/core.js";
+import type { Descriptions } from "../types/described.js";
 import type { Types } from "../types/formation.js";
+import type { Quotations } from "../types/quotations.js";
 import type { TypeId } from "../types/type-rows.js";
 
 // What the interpreter reads about the program. The driver decides what is ready.
@@ -30,6 +32,11 @@ export interface Source {
     component(run: Run<Constant>, position: uint32): ConstantId;
     change(run: Run<ChangedElement>, position: uint32): ChangedElement;
     target(delivery: Delivery, position: uint32): InstanceId;
+    className(type: TypeId): string;
+    // What a call of `ast` can show.
+    descriptions(): borrow<Descriptions, this>;
+    // Their types are closed.
+    quotations(): borrow<Quotations, this>;
     types(): borrow<Types, this>;
 }
 

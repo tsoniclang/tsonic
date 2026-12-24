@@ -1,7 +1,9 @@
 import { appendNumber } from "../base/digits.js";
+import { compareScalars } from "../base/text-order.js";
 import type { DeclarationId } from "../names/declaration.js";
 import { NumericDomain, Library } from "../names/standard.js";
 import { type borrow, is, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import { appendText, createText, finishText, type TextPieces } from "../platform/unicode.js";
 import { kindAbsence, kindArray, kindBoolean, kindCallable, kindInterface, kindList, kindNever, kindNominal, kindStaticValue,
     kindString, kindRecord, kindUnion, kindVariable, kindVoid, kindEntry } from "./domains.js";
@@ -12,7 +14,7 @@ import { ConstructorType, type PassingMode, type TypeId, type Variable } from ".
 import type { Scalar } from "./value.js";
 
 // A type can have a text that is much longer than the program, so only this many types are written.
-const most: uint32 = 64;
+export const longestText: uint32 = 64;
 
 // Where the text of a type gets its rows and names from.
 export interface TypeSource {
@@ -21,13 +23,27 @@ export interface TypeSource {
     nameOfParameter(variable: Variable): string;
 }
 
+// How many of the texts come before this one. Of equal ones the first does.
+function textsBefore(texts: List<string>, position: uint32): uint32 {
+    let count: uint32 = 0;
+    for (let other: uint32 = 0; other < rowCount(texts); other += 1) {
+        const order = compareScalars(rowAt(texts, other), rowAt(texts, position));
+        if (order < 0 || (order === 0 && other < position)) count += 1;
+    }
+    return count;
+}
+
 export class TypeWriter<S extends TypeSource> {
     private output: TextPieces;
     private left: uint32;
+    // Whether the members of a union stand in the order of their texts, so that the text of a type does not depend on what the
+    // compiler has met first.
+    private readonly settled: boolean;
 
-    constructor() {
+    constructor(longest: uint32, settled: boolean) {
         this.output = createText();
-        this.left = most;
+        this.left = longest;
+        this.settled = settled;
     }
 
     text(this: mut<TypeWriter<S>>, text: string): void { appendText(this.output, text); }
@@ -73,6 +89,10 @@ export class TypeWriter<S extends TypeSource> {
 
     // With `null` at the end, as programs write it.
     private union(this: mut<TypeWriter<S>>, source: S, type: TypeId): void {
+        if (this.settled) {
+            this.members(source, type);
+            return;
+        }
         let absent = false;
         let first = true;
         for (let arm: uint32 = 0; arm < source.types().alternativeCount(type); arm += 1) {
@@ -87,6 +107,36 @@ export class TypeWriter<S extends TypeSource> {
             if (grouped) this.text("(");
             this.type(source, alternative);
             if (grouped) this.text(")");
+        }
+        if (absent) this.text(" | null");
+    }
+
+    // Each member can have the same part of what is left, whatever the order.
+    private members(this: mut<TypeWriter<S>>, source: S, type: TypeId): void {
+        const types: borrow<Types> = source.types();
+        const count = types.alternativeCount(type);
+        const share = (this.left - this.left % count) / count;
+        let texts = createList<string>();
+        let absent = false;
+        for (let arm: uint32 = 0; arm < count; arm += 1) {
+            const alternative = types.alternative(type, arm);
+            if (types.kind(alternative).same(kindAbsence)) {
+                absent = true;
+                continue;
+            }
+            const grouped = types.kind(alternative).same(kindCallable);
+            let member = new TypeWriter<S>(share, true);
+            if (grouped) member.text("(");
+            member.type(source, alternative);
+            if (grouped) member.text(")");
+            this.left -= share - member.left;
+            appendRow(texts, member.result());
+        }
+        for (let place: uint32 = 0; place < rowCount(texts); place += 1) {
+            if (place !== 0) this.text(" | ");
+            for (let position: uint32 = 0; position < rowCount(texts); position += 1) {
+                if (textsBefore(texts, position) === place) this.text(rowAt(texts, position));
+            }
         }
         if (absent) this.text(" | null");
     }
@@ -165,7 +215,14 @@ export class TypeWriter<S extends TypeSource> {
 
 // The type as a program writes it, for people. It is no identity: two classes of different modules can have the same text.
 export function writtenType<S extends TypeSource>(source: S, type: TypeId): string {
-    let writer = new TypeWriter<S>();
+    let writer = new TypeWriter<S>(longestText, false);
+    writer.type(source, type);
+    return writer.result();
+}
+
+// The same text for every order of the files and of what is in them.
+export function settledType<S extends TypeSource>(source: S, type: TypeId): string {
+    let writer = new TypeWriter<S>(longestText, true);
     writer.type(source, type);
     return writer.result();
 }

@@ -3,9 +3,9 @@ import { IdList } from "../base/id-list.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Block } from "../core/block.js";
 import type { BodyRows } from "../core/body.js";
-import { ArrayBuild, ArrayFill, Begin, type Build, Capture, ClosureBuild, Complete, InterfaceBuild, Join, Widen } from "../core/build.js";
+import { ArrayBuild, ArrayFill, Begin, type Build, Capture, ClosureBuild, Complete, InterfaceBuild, Join, Quoted, Widen } from "../core/build.js";
 import { Call, type Target, ValueTarget } from "../core/call.js";
-import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Not, Test, Unary } from "../core/compute.js";
+import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Not, OpenCompute, Test, Unary } from "../core/compute.js";
 import type { Constant } from "../core/constant.js";
 import { Advance, Await, BreakExit, Choose, ContinueExit, type Control, type Exit, Finalizer, Handler, Leave, Loop, Protect,
     ReturnExit, Scope, ThrowExit, Yield } from "../core/control.js";
@@ -148,6 +148,10 @@ export class Renumbering {
         if (is<Convert>(op)) {
             return new Convert(result, new NumericConversion(op.from, op.to, op.policy), this.operand(op.operand), op.fails);
         }
+        if (is<OpenCompute>(op)) {
+            const right = op.right === null ? null : this.operand(op.right);
+            return new OpenCompute(result, op.operation, this.operand(op.left), right, op.fails);
+        }
         if (is<Find>(op)) return new Find(result, this.place(op.map), this.operand(op.key), op.fails);
         // The arms are types, and those have no new numbers.
         return new Test(result, this.place(op.place), pool.copyRun(this.rows.pool, op.arms), op.shape, op.view);
@@ -161,6 +165,7 @@ export class Renumbering {
         if (is<ArrayBuild>(op)) return new ArrayBuild(result, op.type, this.run(pool, this.taken, op.elements));
         if (is<Join>(op)) return new Join(result, this.run(pool, this.taken, op.parts));
         if (is<InterfaceBuild>(op)) return new InterfaceBuild(result, op.delivery, this.value(op.value), op.access);
+        if (is<Quoted>(op)) return new Quoted(result, op.type, op.quotation);
         if (is<Widen>(op)) return new Widen(result, op.from, op.to, this.value(op.value));
         return new ClosureBuild(result, op.body, this.run(pool, this.captures, op.captures));
     }

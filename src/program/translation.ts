@@ -14,7 +14,7 @@ import { appendRow, createList, type List, popRow, rowAt, rowCount, swapRows } f
 import type { InstanceKey } from "../core/key.js";
 import type { Headers } from "../signatures/completed.js";
 import type { ReturnSource } from "../signatures/results.js";
-import { Constructor, ModuleConstant, Routine } from "../syntax/declaration.js";
+import { ComputedFunction, Constructor, ModuleConstant, Routine } from "../syntax/declaration.js";
 import { routineFunction, routineMethod, routineStaticMethod } from "../syntax/declaration-roles.js";
 import { kindVoid } from "../types/domains.js";
 import type { NodeId } from "../syntax/node.js";
@@ -180,7 +180,7 @@ export function check(bindings: Bindings, headers: mut<Headers>, id: Declaration
     if (is<Routine>(data)) {
         const role = data.modifiers.role;
         if (!role.same(routineFunction) && !role.same(routineMethod) && !role.same(routineStaticMethod)) throw new Error("Expected a function with a body");
-    } else if (!is<Constructor>(data)) throw new Error("Expected a function with a body");
+    } else if (!is<Constructor>(data) && !is<ComputedFunction>(data)) throw new Error("Expected a function with a body");
     const result = headers.bodyResult(id);
     if (result === null && !headers.openResult(id)) throw new Error("Missing result of a function");
     const bodies = new ArrowBodies();

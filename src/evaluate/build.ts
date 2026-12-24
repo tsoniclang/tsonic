@@ -1,4 +1,4 @@
-import { ArrayBuild, ArrayFill, Begin, type Build, ClosureBuild, Complete, InterfaceBuild, Join,
+import { ArrayBuild, ArrayFill, Begin, type Build, ClosureBuild, Complete, InterfaceBuild, Join, Quoted,
     type Widen } from "../core/build.js";
 import type { Verified } from "../core/verified.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
@@ -7,6 +7,7 @@ import { kindArray, kindList } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { Account } from "./account.js";
+import { quote } from "./describe.js";
 import { isUnion, zeroOf } from "./constants.js";
 import { armAt, give, includes, lentConstant, put, Spot, take } from "./location.js";
 import type { Machine } from "./machine.js";
@@ -140,5 +141,8 @@ export function build(machine: mut<Machine>, source: Source, account: mut<Accoun
     else if (is<ClosureBuild>(operation)) close(machine, source, account, code, operation);
     else if (is<InterfaceBuild>(operation)) show(machine, source, account, code, operation);
     else if (is<Join>(operation)) join(machine, source, account, code, operation);
-    else if (!is<Complete>(operation)) widen(machine, source, account, code, operation);
+    else if (is<Quoted>(operation)) {
+        const cell = quote(machine, source, account, operation);
+        if (cell !== null) give(machine, operation.result, cell);
+    } else if (!is<Complete>(operation)) widen(machine, source, account, code, operation);
 }

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { least, programs as bodies } from "./bodies.mjs";
 import { programs as conditions, small } from "./conditions.mjs";
+import { programs as described } from "./described.mjs";
 import { programs as functionHolders } from "./function-holders.mjs";
 import { programs as functionSlots } from "./function-slots.mjs";
 import { programs as givenAway } from "./given-away.mjs";
@@ -12,10 +13,11 @@ import { programs as led } from "./led.mjs";
 import { withLibrary } from "./library.mjs";
 import { programs as noOwner } from "./no-owner.mjs";
 import { programs as shapes } from "./open-shapes.mjs";
+import { programs as numberBounds, random } from "./number-bounds.mjs";
 import { programs as openTypes } from "./open-types.mjs";
 import { programs as openWays } from "./open-ways.mjs";
 import { programs as results } from "./results.mjs";
-import { agree, check, compare, cover, decide, outcome } from "./outcomes.mjs";
+import { agree, check, compare, cover, decide, outcome, repeat } from "./outcomes.mjs";
 import { programs as threadBodies } from "./thread-bodies.mjs";
 import { programs as threads } from "./threads.mjs";
 import { programs as waysIn } from "./ways-in.mjs";
@@ -55,6 +57,29 @@ test("a body can have several results that nobody gets", () => {
     const refused = [];
     for (const { name, text } of results(...some(61))) if (outcome(alone(text)) !== "accepted") refused.push(name);
     assert.deepEqual(refused, []);
+});
+test("the members of a union have the order of the design in every text, or have none in every text", () => {
+    const { count, accepted } = repeat(described(400, 3), alone);
+    assert.ok(count > 300 && accepted > 150 && count - accepted > 40, `${accepted} of ${count}`);
+});
+test("a T of numeric types has an operation exactly if every type of its bound has it", () => {
+    const [every, from] = some(19), wrong = [], known = new Map();
+    const once = text => { if (!known.has(text)) known.set(text, String(outcome(alone(text)))); return known.get(text); };
+    let position = 0;
+    for (const { name, generic, closed, codes, code } of numberBounds()) {
+        position += 1;
+        if (position % every !== from) continue;
+        const found = [String(outcome(alone(generic))), ...closed.map(once)], wanted = [code, ...codes].map(expected => expected ?? "accepted");
+        if (String(found) !== String(wanted)) wrong.push(`${name}: ${found}, the rules say ${wanted}`);
+    }
+    assert.deepEqual(wrong.slice(0, 20), [], `${wrong.length} of ${position}`);
+    assert.equal(position, 36090);
+});
+test("a random function with a bound of numeric types is accepted", () => {
+    for (let seed = 1; seed <= 60; seed += 1) {
+        const { name, source } = random(seed);
+        assert.equal(outcome(alone(source)), "accepted", name);
+    }
 });
 // One of so many conditions with up to three tests: STEP=1 for all of them.
 const step = Number(process.env.STEP ?? 61);

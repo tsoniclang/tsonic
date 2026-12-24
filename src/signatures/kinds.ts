@@ -1,6 +1,6 @@
 import type { TypeId } from "../types/type-rows.js";
 import { is, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
-import { GroupedType, TypeSequence } from "../syntax/type-syntax.js";
+import { GroupedType, TypeSequence, UnionType } from "../syntax/type-syntax.js";
 import { type StaticAtom, staticIntegerArgument, typeNameRole } from "../syntax/leaves.js";
 import { Identifier } from "../syntax/production.js";
 import { contractInterface, sequenceRecord } from "../syntax/declaration-roles.js";
@@ -85,15 +85,15 @@ export class Kinds {
         return this.shapes.insert(shape, input, step) ?? step;
     }
 
-    // A bound that is no name of the language: a record type, the name of an alias or that of an interface. False if no finding is
+    // A bound that is no name of the language: a record type, a union, the name of an alias or that of an interface. False if no finding is
     // taken any more.
     private declared(this: mut<Kinds>, bindings: Bindings, owner: DeclarationId, bound: NodeId, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
         const form = syntax.production(bound);
         const source = bindings.sourceType(headOf(syntax, bound));
         const declaration = source === null ? null : syntax.production(typeSource(source).site);
-        // Only the formed type says whether an alias is a record.
-        if ((is<TypeSequence>(form) && form.role.same(sequenceRecord)) || is<TypeAlias>(declaration)
+        // Only the formed type says whether an alias is a record, and whether a union has numeric types only.
+        if (is<UnionType>(form) || (is<TypeSequence>(form) && form.role.same(sequenceRecord)) || is<TypeAlias>(declaration)
             || (is<Aggregate>(declaration) && declaration.role.same(contractInterface))) this.constrained.insert(owner.position, 0, 0);
         else if (declaration !== null) return reports.report(Finding.plain(issueKIND01, syntax.span(bound), null));
         return true;

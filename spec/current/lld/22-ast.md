@@ -13,13 +13,14 @@ Three programs decide what is in it: JSON, XML, and conditions for SQL. What non
 | File | Owns | Must not |
 | --- | --- | --- |
 | names/ast-source | the text of the classes below and of the two functions `ast`, as the second part of the source of the language ([part 15](15-iteration-and-async.md)), and the list of its names | be seen by a program as a module |
-| core/described (not written yet) | what an evaluation can ask about a type: rows for classes and unions, and for each call of `ast` whose AST it is | know a declaration |
-| signatures/described (not written yet) | which types an AST can show, the path to the first one that it cannot, and the rows of the others | make nodes |
-| signatures/described-order (not written yet) | the order of the members of a union | use the number of a type or of a file |
-| evaluate/describe (not written yet) | the objects of a node, from a type or from rows | decide what is permitted |
+| types/described | what an evaluation can ask about a type: rows for classes and unions, and for each call of `ast` whose AST it is | know a declaration |
+| signatures/described | which types an AST can show, the path to the first one that it cannot, and the rows of the others | make nodes |
+| signatures/described-order | the order of the members of a union | use the number of a type or of a file |
+| evaluate/describe | the objects of a node, from a type or from rows | decide what is permitted |
 | typing/compiling (not written yet) | which expressions and types stand only where the compiler runs code | ask what is reached |
 | typing/quotations (not written yet) | the arrow of an `ast` parameter, from the typed expression to rows | run or lower the arrow |
-| core/quotation (not written yet) | the rows of such an arrow, and the operation `Quoted` | reach a backend |
+| types/quotations | the rows of such an arrow, and the same rows with the types of an instance | hold an arrow that somebody can call |
+| core/build | `Quoted`, the operation that reads an `ast` parameter | reach a backend |
 
 ## 2. The classes
 
@@ -147,7 +148,10 @@ The comparison knows no other kind of type:
 - For a pair of members the first part in which they differ decides. If one of the two there has a kind that is not in the first row, the pair cannot be decided. Equal parts are skipped, also of such a kind: `Pair<Task<string>, int32> | Pair<Task<string>, string>` has an order.
 - The kind of the type counts, and not whether a public field has it. So the comparison looks at the arguments `int32` and `string` of `Key`, which nothing shows.
 - Before a union is sorted, every pair of its members is compared. If one pair cannot be decided, the union is AST02. So the answer does not depend on the comparisons that a sort happens to make. The place of a member is the number of members before it, so the pairs are compared once and nothing is sorted afterwards. Each comparison is paid.
-- The finding names the two members and the position of the argument, and no private name. Of several such pairs it is the first one by the texts of its members.
+- Two unions are compared by their members in order. So if one of them has none, the pair of unions cannot be decided either.
+- The finding names the two members and the type arguments in which they differ, and no private name. Of several such pairs it is the first one by the texts of its members. In such a text the members of a union stand in the order of their own texts, so every finding of this part has the same words for every order of the source.
+
+A member whose own kind is not in the first row, as in `string | Task<int32>`, is a type that is not shown, and the finding names it and not the union. Of several it is the first one by its text.
 
 Two examples of AST02 are `Key<Task<int32>> | Key<string>` and `Key<Read> | Key<Take>`, where `Read` and `Take` are function types that pass their input in two ways. **Reason:** an order for every difference between two types would be a lot of code that no program here needs. A later version can order them, and no program changes by it.
 
@@ -256,11 +260,12 @@ One call in the source is one place, and the place is a part of the identity of 
 So overloads, type arguments, templates and instances treat a call of them like every call of an external function, and no table of the checker or of core has a case for it. `names/language` gives them their contract: they need nothing, never fail and can be called on every thread.
 
 - **Whose AST.** `Demand.external` closes the call of `ast<T>()` in an instance, like every other one. For a function of the language it asks `signatures/described` for the rows of `T` and of everything that `T` leads to. In the definition of a generic function an open `T` waits for the instance, and a closed one, as in `ast<User>()`, is checked there.
-- **Rows.** `core/described` has a row for each class (the public fields, `construction` and the flags) and for each union (the members in their order, and `absent`). For the other kinds the table of the types says everything. The rows go with the program that an evaluation gets. `ast(reference)` finds them there, because every type that a reference leads to was followed before.
+- **Rows.** `types/described` has a row for each class (the public fields, `construction` and the flags) and for each union (the members in their order, and `absent`). For the other kinds the table of the types says everything. The rows go with the program that an evaluation gets. `ast(reference)` finds them there, because every type that a reference leads to was followed before.
 - **Nodes.** `evaluate/call` gives a call of `ast` to `evaluate/describe`. It builds the objects from the layout of the classes of the source of the language, by the names of the classes and the fields. The nodes are made again for each call, and each time they count in the account of the evaluation: the fields of the node, the elements of its lists and the length of its texts.
 - A `TypeReference` holds the number of the type in a private field. No text, no order and no result can come from it.
 - No body that a backend gets has such a call, because of section 7, and the check of a finished program says so.
-- `Quoted { quotation: QuotationId }` reads an `ast` parameter. It is an operation of core in `core/quotation`, and `evaluate/describe` makes its objects in the same way.
+- **Quotations.** `types/quotations` has a row for each arrow of an `ast` parameter: its node, which is its place, the types of its parameters, and its terms. A term stands behind those that it reads, so nothing that goes through them needs recursion. The rows of a call belong to the body of the caller, and `DirectCall.quotes` says which they are. They are no arguments of the call. The program has the same rows with closed types, for the instances of the functions with such a parameter.
+- `Quoted { type, quotation: QuotationId }` reads an `ast` parameter. In a template the number is its position among the `ast` parameters of the function, and in an instance a row of the program. `evaluate/describe` makes its objects in the same way, all of the arrow at once.
 
 ## 12. Findings
 
@@ -279,12 +284,16 @@ The three libraries are programs of the tests and of the handbook. None is publi
 
 | File | Contents |
 | --- | --- |
-| `test/cases/corpus/ast/types.json` | every row of section 4, `construction`, flags, order, `same` |
+| `test/cases/corpus/ast/types.json` | the rows of section 4 that are shown, `construction`, flags |
+| `test/cases/corpus/ast/nodes.json` | nodes and references, `same`, and what nobody can do with a node |
+| `test/cases/corpus/ast/order.json` | section 5, with modules and with members that have no order |
+| `test/cases/corpus/ast/not-shown.json` | the rows of section 4 that are not shown, under every public way |
+| `test/cases/corpus/ast/type-limits.json` | the limit for types: exactly, one less, one more, AST06 |
+| `test/escapes/described.mjs` | made unions with a model of section 5, each in several texts, and those without an order |
 | `test/cases/corpus/ast/arrows.json` | every row of section 3, each refused form, narrowing |
 | `test/cases/corpus/ast/places.json` | section 7 |
 | `test/cases/corpus/ast/json.json`, `xml.json`, `sql.json` | the three libraries |
 | `test/evaluate/described.test.mjs` | the later forms |
-| `test/evaluate/described-order.test.mjs` | the order of members with the files and the aliases in every order |
 
 - **JSON**, writer and parser: each row of section 4 that is shown, a class with a list of itself, `int64` beyond 2^53, escapes, a quote and a control character in a text, `NaN` as an error, fields in any order, an unknown and a missing one, a union of two records, and the same names with other types. Refused by the library: a class with `missing` or `hidden`, and one with `finish` in the parser.
 - **XML**: elements for fields, a list as repeated elements, escapes in texts, a nested record.
@@ -297,8 +306,8 @@ These cases belong to single rules:
 | --- | --- | --- |
 | an `ast<F>` parameter and the function that runs | `where` with inputs before and after the arrow, whose order is seen in marks, in a function that runs; its parameter read outside of `comptime`; a helper with a `FunctionAst` called there | places.json |
 | an arrow in a place of the compiler | an object that is changed and gets a reference, a local callback that calls `ast<User>()`, a helper that takes a callback, and a callback as the result of `comptime`, alone and in a record | places.json |
-| the order | `(int32 \| null)[] \| (int32 \| string)[]`, `Key<int32> \| Key<string>`, records whose names begin alike, two classes of one name in two modules. Refused: `Key<int32> \| Key<Task<int32>> \| Key<string>` in every order, alone and inside of a list, a record and an argument, and `Key` of two function types that pass their input in two ways. An equal part of a kind that is not shown | types.json, described-order.test.mjs |
-| owners | two trees of one type of which one ends first, and a field in `fields` and in `missing` | types.json |
+| the order | `(int32 \| null)[] \| (int32 \| string)[]`, `Key<int32> \| Key<string>`, records whose names begin alike, two classes of one name in two modules. Refused: `Key<int32> \| Key<Task<int32>> \| Key<string>` in every order, alone and inside of a list, a record and an argument, and `Key` of two function types that pass their input in two ways. An equal part of a kind that is not shown | order.json, `test/escapes/described.mjs` |
+| owners | two trees of one type of which one ends first, and a field in `fields` and in `missing` | nodes.json |
 | later forms | a class and an operation that the libraries do not know. A test of the frontend gives them to all three, and each has to throw | `test/evaluate/described.test.mjs` |
 | names and numbers | an own function `int64`, `-0.0`, a written number in a place of each number type | arrows.json |
-| the account and the first finding | `Stable` with a limit of exactly its types, one less and one more, many fields and deep types, long texts, two fields that are not shown, with the files in both orders | types.json |
+| the account and the first finding | `Stable` with a limit of exactly its types, one less and one more, many fields and deep types, long texts, two fields that are not shown, with the files in both orders | type-limits.json, not-shown.json |

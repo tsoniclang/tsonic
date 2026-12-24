@@ -7,15 +7,22 @@ import type { Reports } from "../diagnostics/reports.js";
 import { is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Siblings } from "../syntax/children.js";
-import { Constructor, Contract, Routine, TypeAlias } from "../syntax/declaration.js";
+import { ComputedFunction, Constructor, Contract, Routine, TypeAlias } from "../syntax/declaration.js";
 import { routineStaticMethod } from "../syntax/declaration-roles.js";
 import { Arrow } from "../syntax/expression.js";
-import type { NameId, Node, NodeId } from "../syntax/node.js";
+import type { NameId, Node, NodeId, NodeList } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
 import { FunctionType, TypeApplication, TypeParameter } from "../syntax/type-syntax.js";
 import type { CoreDeclaration } from "./core.js";
 import { nameId, type DeclarationId } from "./declaration.js";
 import { DeclaredType, LocalValue, StaticInput, TypeBinder, type InputSource, type TypeTarget } from "./symbol.js";
+
+// The names in `<…>`. Those of a text stand for closed types, so such a function is not generic.
+export function typeNames(syntax: Syntax, node: NodeId): NodeId | null {
+    const data = syntax.production(node);
+    if (is<ComputedFunction>(data)) return data.names === null ? null : data.names.of(node);
+    return typeParameters(syntax, node);
+}
 
 export function typeParameters(syntax: Syntax, node: NodeId): NodeId | null {
     const data = syntax.production(node);
@@ -38,6 +45,7 @@ export function parameters(syntax: Syntax, node: NodeId): Siblings | null {
     if (is<Constructor>(data)) return data.parameters;
     if (is<Routine>(data)) return data.parameters.inputs;
     if (is<Arrow>(data)) return data.parameters;
+    if (is<ComputedFunction>(data)) return data.parameters;
     if (is<FunctionType>(data)) return data.parameters;
     return null;
 }
@@ -67,6 +75,8 @@ export class Inputs {
     private formals: PairIndex;
     private extents: PairIndex;
     private wildcards: PairIndex;
+    // The type parameter around a text, by the node that stands for it there.
+    private outer: PairIndex;
 
     constructor() {
         this.types = new Table<Node, TypeTarget | null>();
@@ -80,6 +90,19 @@ export class Inputs {
         this.formals = new PairIndex();
         this.extents = new PairIndex();
         this.wildcards = new PairIndex();
+        this.outer = new PairIndex();
+    }
+
+    // Behind the names that a text writes are those of the function around.
+    surround(this: mut<Inputs>, syntax: Syntax, list: NodeId, own: uint32, binders: NodeList): void {
+        for (let slot: uint32 = 0; slot < binders.count(); slot += 1) {
+            this.outer.insert(syntax.child(list, own + slot).position, 0, binders.at(slot).position);
+        }
+    }
+
+    private bound(syntax: Syntax, binder: NodeId): NodeId | null {
+        const outer = this.outer.lookup(binder.position, 0);
+        return boundOf(syntax, outer === null ? binder : new Id<Node>(outer));
     }
 
     declare(this: mut<Inputs>, syntax: Syntax, owner: DeclarationId, list: NodeId, reports: mut<Reports>): boolean {
@@ -109,7 +132,7 @@ export class Inputs {
     }
 
     staticBound(syntax: Syntax, binder: NodeId): NodeId | null {
-        const bound = boundOf(syntax, binder);
+        const bound = this.bound(syntax, binder);
         if (bound === null) return null;
         const head = headOf(syntax, bound);
         if (head.position >= this.types.count()) return null;
@@ -127,8 +150,15 @@ export class Inputs {
         const variable = this.variable(syntax, owner, name);
         if (variable === null) return false;
         const site = variable.declaration.site;
-        const bound = boundOf(syntax, site);
+        const bound = this.bound(syntax, site);
         return bound !== null && (headOf(syntax, bound).position >= this.types.count() || this.staticBound(syntax, site) !== null);
+    }
+
+    // A number between `<` and `>` of the function itself. An input or a local cannot have its name.
+    ownStatic(syntax: Syntax, owner: DeclarationId, name: NameId): NodeId | null {
+        const input = this.staticParameter(syntax, owner, name);
+        if (input === null || !input.owner.same(owner) || this.outer.lookup(input.site.position, 0) !== null) return null;
+        return input.site;
     }
 
     valueParameter(syntax: Syntax, owner: DeclarationId, name: NameId): NodeId | null {
@@ -136,8 +166,7 @@ export class Inputs {
         const slot = this.parameters.lookup(definition.position, name.position);
         const list = parameters(syntax, definition);
         if (slot !== null && list !== null) return syntax.child(definition, list.first + slot);
-        const input = this.staticParameter(syntax, owner, name);
-        return input !== null && input.owner.same(owner) ? input.site : null;
+        return this.ownStatic(syntax, owner, name);
     }
 
     markWildcard(this: mut<Inputs>, site: NodeId, call: NodeId): void {

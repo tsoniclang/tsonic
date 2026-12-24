@@ -1,4 +1,5 @@
 import { Id } from "../base/id.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import { Location } from "../diagnostics/location.js";
 import { move, Error, type borrow, type owned, type uint32 } from "../platform/core.js";
 import type { SourceCursor } from "../source/cursor.js";
@@ -39,17 +40,41 @@ export class ParsedFile {
     copiedLines(): Lines { return this.cursor.copiedLines(); }
 }
 
+// Where the names of a text of `code` are looked up: the file with the `code`, and the number there of each word of the text.
+export class Scope {
+    readonly home: uint32;
+    readonly words: Uint32Vector;
+
+    constructor(home: uint32, words: owned<Uint32Vector>) {
+        this.home = home;
+        this.words = move(words);
+    }
+}
+
 export class SyntaxFile {
     readonly parsed: ParsedFile;
     readonly position: uint32;
     readonly start: uint32;
     readonly nameBase: uint32;
+    private readonly scope: Scope | null;
 
-    constructor(parsed: owned<ParsedFile>, position: uint32, start: uint32, nameBase: uint32) {
+    constructor(parsed: owned<ParsedFile>, position: uint32, start: uint32, nameBase: uint32, scope: owned<Scope | null>) {
         this.parsed = move(parsed);
         this.position = position;
         this.start = start;
         this.nameBase = nameBase;
+        this.scope = move(scope);
+    }
+
+    // The file whose names are visible here.
+    home(): uint32 {
+        const scope: borrow<Scope | null> = this.scope;
+        return scope === null ? this.position : scope.home;
+    }
+
+    nameOf(word: uint32): NameId {
+        const scope: borrow<Scope | null> = this.scope;
+        return new Id<string>(scope === null ? this.nameBase + word : scope.words.at(word));
     }
 
     root(): NodeId { return new Id<Node>(this.start); }
@@ -57,6 +82,6 @@ export class SyntaxFile {
 
     findName(text: string): NameId | null {
         const index = this.parsed.rows.words.lookup(text);
-        return index === null ? null : new Id<string>(this.nameBase + index);
+        return index === null ? null : this.nameOf(index);
     }
 }

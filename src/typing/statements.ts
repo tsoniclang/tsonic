@@ -1,7 +1,7 @@
 import type { Id } from "../base/id.js";
 import { type ImplicitlyCopyable, is, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
-import type { NumericOperation } from "../types/operators.js";
+import type { SelectedOperation } from "../types/open-numbers.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { ExpressionId } from "./expressions.js";
 import type { LocalId } from "./locals.js";
@@ -132,11 +132,11 @@ export class Store implements ImplicitlyCopyable {
 
 export class Update implements ImplicitlyCopyable {
     readonly target: ExpressionId;
-    readonly operation: NumericOperation;
+    readonly operation: SelectedOperation;
     readonly value: ExpressionId;
     readonly fails: boolean;
 
-    constructor(target: ExpressionId, operation: NumericOperation, value: ExpressionId, fails: boolean) {
+    constructor(target: ExpressionId, operation: SelectedOperation, value: ExpressionId, fails: boolean) {
         this.target = target;
         this.operation = operation;
         this.value = value;

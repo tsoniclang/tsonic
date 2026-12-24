@@ -155,7 +155,7 @@ export class Answers implements Evidence, SourceIndex {
         this.releasing = role === "drop";
         this.bodyForm = role === "suspend" ? sequenceForm : role === "wait" ? taskForm : ordinaryForm;
         const paths = new SourcePaths("a.ts", "a.ts");
-        this.unit = new UnitSource(new Id<ModuleKey>(0), new ModuleKey("app", "a"), paths, new SourceText(text, 2 * names), null);
+        this.unit = new UnitSource(new Id<ModuleKey>(0), new ModuleKey("app", "a", 0), paths, new SourceText(text, 2 * names), null);
     }
 
     at(position: uint32): Span { return new Span(this.unit.key(), position, position); }

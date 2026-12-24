@@ -4,7 +4,7 @@ import type { Bindings } from "../names/scopes.js";
 import { type borrow, Error } from "../platform/core.js";
 import type { Types } from "../types/formation.js";
 import type { TypeId, Variable } from "../types/type-rows.js";
-import { type TypeSource, writtenType } from "../types/type-text.js";
+import { settledType, type TypeSource, writtenType } from "../types/type-text.js";
 import type { Headers } from "./completed.js";
 
 class DeclaredSource implements TypeSource {
@@ -30,4 +30,9 @@ class DeclaredSource implements TypeSource {
 // The type as its program writes it, for a finding.
 export function declaredText(bindings: Bindings, headers: Headers, type: TypeId): string {
     return writtenType(new DeclaredSource(bindings, headers), type);
+}
+
+// The same text for every order of the files and of what is in them.
+export function settledText(bindings: Bindings, headers: Headers, type: TypeId): string {
+    return settledType(new DeclaredSource(bindings, headers), type);
 }

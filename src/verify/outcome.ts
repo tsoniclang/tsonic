@@ -1,6 +1,6 @@
 import { Id } from "../base/id.js";
 import { bodyOfTarget, BuiltInTarget, Call, EvaluationTarget, externalOfTarget } from "../core/call.js";
-import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Unary } from "../core/compute.js";
+import { Arithmetic, Bound, Compare, type Compute, Convert, Find, OpenCompute, Unary } from "../core/compute.js";
 import { Advance, Await } from "../core/control.js";
 import type { Operation } from "../core/operation.js";
 import type { Slot } from "../core/slot.js";
@@ -34,6 +34,7 @@ export function computeFails(operation: Compute): boolean {
     if (is<Arithmetic>(operation)) return operation.fails;
     if (is<Unary>(operation)) return operation.fails;
     if (is<Convert>(operation)) return operation.fails;
+    if (is<OpenCompute>(operation)) return operation.fails;
     // The texts of two positions can be different.
     if (is<Compare>(operation)) return positions(operation.subject);
     if (is<Find>(operation)) return operation.fails;

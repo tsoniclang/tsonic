@@ -6,7 +6,7 @@ import { limitsOf } from "./project.ts";
 
 export function unitOf(text: string, position = 0): UnitSource {
     const source = leftValue(decodeSource(new TextEncoder().encode(text), 0xffff_ffff));
-    return new UnitSource(new ModuleId(position), new ModuleKey("app", "entry"), "entry.ts", "src/entry.ts", source, null);
+    return new UnitSource(new ModuleId(position), new ModuleKey("app", "entry", 0), "entry.ts", "src/entry.ts", source, null);
 }
 
 export function reportsFor(unit: UnitSource, nodes = 0xffff_ffff, diagnostics = 0xffff_ffff): Reports {

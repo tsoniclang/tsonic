@@ -15,7 +15,7 @@
 
 `a += b` is `a = a + b`, but the place `a` is worked out only once, before `b`. It is in use for changing from then on, so `b` cannot read it: `x += x`, `row[0] += row[1]` and `p.x += p.sum()` are refused with `ACCESS03`. Write `x = x + x`, or put the right side into a `const` first. The same goes for `-=`, `*=`, `/=`, `%=`, `&=`, `|=`, `^=`, `<<=` and `>>=`.
 
-[Numbers](numbers.md) describes overflow and division.
+[Numbers](numbers.md) describes overflow and division. The operators for numbers also work on two values of a type parameter if its bound names [numeric types that all have the operator](generics.md#numbers-of-several-types).
 
 ## Your own
 

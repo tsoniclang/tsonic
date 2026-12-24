@@ -7,7 +7,7 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
-import { kindAbsence, kindApplication, kindNever, kindVariable } from "../types/domains.js";
+import { kindAbsence, kindNever, kindVariable } from "../types/domains.js";
 import { includes } from "../types/patterns.js";
 import { explicitCopy, implicitCopy, supportsCopy } from "../types/relations.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
@@ -237,7 +237,7 @@ export class Grant implements ImplicitlyCopyable {
         const related = parameter === null ? null : syntax.span(parameter);
         const kind = context.headers.types().kind(value.type);
         // A type parameter can be a union with a tag of its own, or absence.
-        const divided = kind.same(kindAbsence) || kind.same(kindVariable) || kind.same(kindApplication);
+        const divided = kind.same(kindAbsence) || context.headers.types().arbitrary(value.type);
         const view = is<View>(meaning) && (!meaning.payload || divided);
         if (this.mode.mutable() && access.writable && (!value.type.same(this.type) || view)) {
             reports.report(Finding.plain(issueACCESS02, site, related));

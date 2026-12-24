@@ -53,7 +53,7 @@ function asked(context: mut<Context>, rows: mut<TypedRows>, source: ExpressionId
     const node = rows.expressions.at(source).node;
     const target = callee.select(context, node, source, reports);
     if (target === null || is<PartialCall>(target)) return null;
-    const call = rows.call(target, source, new IdList<TypedExpression>());
+    const call = rows.call(target, source, new IdList<TypedExpression>(), null);
     const id = rows.expression(node, context.headers.types().resultType(target.header.signature), call);
     rows.fail(id);
     return id;

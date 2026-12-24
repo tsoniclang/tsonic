@@ -7,7 +7,7 @@ import { NamespaceValue } from "./symbol.js";
 
 // A module name is found among the names of the file. No local name can hide it in the place of a type.
 export function namespaceNamed(syntax: Syntax, links: Links, heads: Heads, site: NodeId, space: string): NamespaceValue | null {
-    const key = syntax.fileOf(site).findName(space);
+    const key = syntax.file(syntax.homeOf(site)).findName(space);
     const value = key === null ? null : links.value(heads, key, false);
     return is<NamespaceValue>(value) ? value : null;
 }

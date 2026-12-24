@@ -4,10 +4,11 @@ import { Headers, Members } from "./completed.js";
 import { AliasHeader, CallableHeader, ClassHeader, ConstantHeader, Declarations, FieldHeader,
     InterfaceHeader, OpenFunction, type Header } from "./publication.js";
 import { definitionName, spelling, type DeclarationList, type DeclarationId } from "../names/declaration.js";
-import { Contract as Aggregate, Constructor, externalOperation, TypeAlias, ModuleConstant, Routine, Field } from "../syntax/declaration.js";
+import { ComputedFunction, Contract as Aggregate, Constructor, externalOperation, TypeAlias, ModuleConstant, Routine, Field } from "../syntax/declaration.js";
 import { checkOverloads } from "./overloads.js";
-import { StaticValue, type TypeId, type PassingMode } from "../types/type-rows.js";
+import { StaticValue, type TypeId, type TypeList, type TypeRow, type PassingMode } from "../types/type-rows.js";
 import { Id } from "../base/id.js";
+import { PairIndex } from "../base/pair-index.js";
 import { chargeDependency, chargeHeaders } from "../diagnostics/dimensions.js";
 import { issueKIND03 } from "../diagnostics/codes.js";
 import { kindVoid } from "../types/domains.js";
@@ -18,7 +19,8 @@ import { contractOf, ExternalHead } from "./external.js";
 import { endingTypes } from "./growth.js";
 import type { Application } from "./kinds.js";
 import { checkShapes } from "./shape-bounds.js";
-import { declareLayouts } from "./origin-paths.js";
+import { declareNumbers } from "./numeric-bounds.js";
+import { declareLayouts, declareRecords } from "./origin-paths.js";
 import { typeOrder } from "../names/type-order.js";
 import type { Bindings } from "../names/scopes.js";
 import type { StaticInput } from "../names/symbol.js";
@@ -48,12 +50,15 @@ export class HeaderTasks {
     private inputs: HeaderInputs;
     private claimed: List<ThreadClaim>;
     private claims: List<Claim> | null;
+    // The signatures of the texts of `code`, by their declaration.
+    private given: PairIndex;
     at(id: DeclarationId): Header | null { return this.rows.at(id); }
     constructor(syntax: Syntax) {
         this.members = new Members();
         this.inputs = new HeaderInputs();
         this.claimed = createList<ThreadClaim>();
         this.claims = null;
+        this.given = new PairIndex();
         this.rows = new Declarations(syntax.definitionCount());
         this.signatures = new SignatureFormation(syntax.count());
         this.table = new Types();
@@ -78,7 +83,8 @@ export class HeaderTasks {
                 if (!this.signatures.declareAggregate(bindings, definition, id, this.table, reports)) return false;
             }
         }
-        if (!declareLayouts(bindings, this.table, reports)) return false;
+        // A parameter with numeric types as its bound has no loan inside, so the layouts have to know it.
+        if (!declareNumbers(bindings, this.table, reports) || !declareLayouts(bindings, this.table, reports)) return false;
         // The contract of an external operation asks which classes are copied.
         this.claims = declareCapabilities(bindings, this.table, reports);
         if (this.claims === null) return false;
@@ -99,6 +105,43 @@ export class HeaderTasks {
         if (!this.collect(bindings, reports)
             || !provide(bindings, this.table, this.signatures, this.members, reports)) return false;
         if (this.inputs.count() === 0 && !this.validate(bindings, reports)) return false;
+        return true;
+    }
+
+    // The header of a text of `code`, whose names stand for these types and whose signature is the closed function type. It can
+    // wait for a constant.
+    append(this: mut<HeaderTasks>, bindings: Bindings, id: DeclarationId, closed: TypeList, signature: TypeId, reports: mut<Reports>): boolean {
+        const syntax = bindings.syntax();
+        const definition = bindings.definition(id);
+        this.rows.extend(bindings.count());
+        this.given.insert(id.position, 0, signature.position);
+        if (!this.signatures.append(syntax, definition, closed, this.table, reports)) return false;
+        const first = syntax.fileOf(definition).start;
+        if (!declareRecords(bindings, this.table, first, reports) || !this.inputs.declaration(bindings, id, reports)) return false;
+        return this.inputs.pending(id) || this.form(bindings, id, reports);
+    }
+
+    // How many applications of types the headers and the bodies have.
+    applicationCount(): uint32 { return rowCount(this.signatures.work().kinds.applications); }
+
+    // What the types need that a group of texts writes, from this application on.
+    settle(this: mut<HeaderTasks>, bindings: Bindings, first: uint32, reports: mut<Reports>): boolean {
+        return this.bounds(bindings, first, reports)
+            && this.signatures.substitutions.requirements().finishRequirements(this.table, reports);
+    }
+
+    private bounds(this: mut<HeaderTasks>, bindings: Bindings, first: uint32, reports: mut<Reports>): boolean {
+        let applications = new Applications(bindings.syntax(), this.members.contracts, this.claimed);
+        return applications.check(this.table, this.signatures, first, reports) && this.shapes(bindings, first, reports);
+    }
+
+    private computed(this: mut<HeaderTasks>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
+        const position = this.given.lookup(id.position, 0);
+        if (position === null) throw new Error("Missing signature of a text");
+        const signature = new Id<TypeRow>(position);
+        const before = reports.findingCount();
+        if (!this.signatures.computed(bindings, id, signature, this.table, reports) || reports.findingCount() !== before) return !reports.stopped();
+        this.rows.publish(id, new CallableHeader(signature, null, this.table.resultType(signature), null));
         return true;
     }
 
@@ -124,6 +167,7 @@ export class HeaderTasks {
             }
             return true;
         }
+        if (is<ComputedFunction>(data)) return this.computed(bindings, id, reports);
         const before = reports.findingCount();
         if (is<Routine>(data) && data.result === null) return this.unwritten(bindings, id, data, reports);
         const type = this.signatures.header(bindings, id, this.table, reports);
@@ -313,10 +357,10 @@ export class HeaderTasks {
     }
 
     // The type arguments that are written for a parameter with a bound by shape.
-    private shapes(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
+    private shapes(this: mut<HeaderTasks>, bindings: Bindings, first: uint32, reports: mut<Reports>): boolean {
         let written = createList<Application>();
         const applications: borrow<List<Application>> = this.signatures.work().kinds.applications;
-        for (let index: uint32 = 0; index < rowCount(applications); index += 1) appendRow(written, rowAt(applications, index));
+        for (let index = first; index < rowCount(applications); index += 1) appendRow(written, rowAt(applications, index));
         let headers = this.view();
         return checkShapes(bindings, headers, written, reports);
     }
@@ -325,8 +369,7 @@ export class HeaderTasks {
         const syntax = bindings.syntax();
         this.inputs.assertComplete();
         if (this.claims !== null) throw new Error("Unchecked header set");
-        let applications = new Applications(syntax, this.members.contracts, this.claimed);
-        if (!applications.check(this.table, this.signatures, reports) || !this.shapes(bindings, reports)) return false;
+        if (!this.bounds(bindings, 0, reports)) return false;
         let values = this.signatures.substitutions.requirements();
         if (!values.finishRequirements(this.table, reports)
             || !this.members.conformance.checkDomains(syntax, this.table, values, this.members.contracts, reports)) return false;
