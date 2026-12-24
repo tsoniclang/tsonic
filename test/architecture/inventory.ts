@@ -8,7 +8,7 @@ export const standalone = ["platform/catalog.ts"];
 export const portable = [
     "index.ts",
     "base/arena.ts", "base/circles.ts", "base/digits.ts", "base/graph.ts", "base/id-list.ts", "base/id-sets.ts", "base/id.ts",
-    "base/order.ts", "base/pair-index.ts", "base/range.ts", "base/stack.ts", "base/table.ts",
+    "base/order.ts", "base/pair-index.ts", "base/range.ts", "base/scalar-rows.ts", "base/stack.ts", "base/table.ts",
     "base/text-index.ts", "base/text-order.ts", "base/uint32-vector.ts",
     "core/block.ts", "core/body.ts", "core/build.ts", "core/builder.ts", "core/call.ts", "core/compute.ts",
     "core/constant.ts", "core/control.ts", "core/delivery.ts", "core/edge.ts", "core/fillers.ts", "core/function.ts",
@@ -42,7 +42,7 @@ export const portable = [
     "names/heads.ts", "names/inputs.ts", "names/language.ts", "names/links.ts", "names/locals.ts", "names/members.ts", "names/namespaces.ts",
     "names/outline.ts", "names/paths.ts", "names/quoted.ts", "names/relative.ts", "names/resolution.ts", "names/resolve-names.ts", "names/scopes.ts",
     "names/standard.ts", "names/symbol.ts", "names/type-order.ts",
-    "patterns/characters.ts", "patterns/flags.ts", "patterns/pattern.ts", "patterns/properties.ts", "patterns/reader.ts",
+    "patterns/characters.ts", "patterns/flags.ts", "patterns/name-rows.ts", "patterns/pattern.ts", "patterns/properties.ts", "patterns/property-names.ts", "patterns/reader.ts",
     "platform/bits.ts", "platform/text.ts", "platform/vocabulary.ts",
     "program/activations.ts", "program/answers.ts", "program/applications.ts", "program/bodies.ts", "program/body-list.ts",
     "program/bonds.ts", "program/boundary.ts", "program/callers.ts", "program/compile.ts", "program/constants.ts",

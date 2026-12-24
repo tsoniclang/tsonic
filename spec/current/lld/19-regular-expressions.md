@@ -72,8 +72,8 @@ State: built for JavaScript. Not built: an engine for another platform. This par
 | --- | --- | --- |
 | patterns/characters | which characters a name and a class of characters can have | the source of a program |
 | patterns/properties | whether a name for `\p{…}` belongs to the edition | the characters that have it |
-| patterns/property-names (not written yet) | the names themselves, one text for each kind, without an import | |
-| patterns/name-rows (not written yet) | which characters begin a name and which go on with it, for Unicode 15.1. `scripts/letters.mjs` writes this file. | |
+| patterns/property-names | the names themselves, one text for each kind, without an import | |
+| patterns/name-rows | which characters begin a name and which go on with it, for Unicode 15.1. `scripts/letters.mjs` writes this file. | |
 | patterns/pattern | the text and the flags of a pattern, and a mistake with its place and reason, as data | whether a pattern is right |
 | patterns/flags | the flags and what is wrong with a letter | the pattern |
 | patterns/reader | the grammar of a pattern, and the first mistake with its place | matching |

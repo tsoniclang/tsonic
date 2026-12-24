@@ -14,7 +14,7 @@
   "entries": 63,
   "manifest": "12f3e26d0c82025f9ce25893beaa6224c9a1d2dc3245baba5eb2968042622b83",
   "providers": "572431a54f12312d6dcc4d5dd24182dc7feb917937321dcc5d305d9f143d6396",
-  "frontendContracts": "337c7463af79c4928c9d9d1f765d3ea5b73cc153f2e4a473cf3eddbcf53176b7",
+  "frontendContracts": "b9c48dcf37194eabb8137c7709541e53db1c9fbfe9345713260c56c73fe5ae3b",
   "files": [
     "platform/bits.js",
     "platform/choice.js",

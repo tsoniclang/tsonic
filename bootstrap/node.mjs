@@ -11,7 +11,7 @@ export { concat, decimal, binaryDigits, integerDigits } from "./platform/format.
 export { createFloatCodec } from "./platform/ieee.js";
 export { createNames, nameCount, findName, nameAt } from "./platform/names.js";
 export * from "./platform/strings.js";
-export { unicodeStart, unicodeContinue, createText, finishText } from "./platform/unicode.js";
+export { createText, finishText } from "./platform/unicode.js";
 export * from "./platform/wide.js";
 
 export function packFloat(base, key, value, single) { return floats.packFloat(base[key], value, single); }
