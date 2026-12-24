@@ -41,6 +41,7 @@ const sentences = [
     "LINK08", "The file for this target has to offer what the file for all targets says, with the same types and values.",
     "LINK09", "This module exists for one target only, and a module for all targets imports it.",
     "LINK10", "The library has this, but it cannot be used from Tsonic, or this call could mean a form of it that cannot be used.",
+    "LINK11", "A target describes only the names that a program asks for, so export * cannot pass on all names of its module. Name them, as in export { File } from.",
     "ENTRY01", "Export a main function from the application root.",
     "ENTRY02", "The application entry must return void or Task<void>.",
     "ENTRY03", "The application entry cannot take parameters.",

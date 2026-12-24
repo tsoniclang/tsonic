@@ -41,7 +41,7 @@ export const portable = [
     "names/discovery.ts", "names/fields.ts",
     "names/heads.ts", "names/inputs.ts", "names/language.ts", "names/links.ts", "names/locals.ts", "names/members.ts", "names/namespaces.ts",
     "names/outline.ts", "names/paths.ts", "names/quoted.ts", "names/relative.ts", "names/resolution.ts", "names/resolve-names.ts", "names/scopes.ts",
-    "names/standard.ts", "names/symbol.ts", "names/type-order.ts",
+    "names/standard.ts", "names/stars.ts", "names/symbol.ts", "names/type-order.ts",
     "patterns/characters.ts", "patterns/flags.ts", "patterns/name-rows.ts", "patterns/pattern.ts", "patterns/properties.ts", "patterns/property-names.ts", "patterns/reader.ts",
     "platform/bits.ts", "platform/text.ts", "platform/vocabulary.ts",
     "program/activations.ts", "program/answers.ts", "program/applications.ts", "program/bodies.ts", "program/body-list.ts",

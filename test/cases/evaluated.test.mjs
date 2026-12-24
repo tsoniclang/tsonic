@@ -176,6 +176,7 @@ const left = [
         "code/reached:skip-in-a-builder",
         "constants/evaluated-applications:for-a-text-with-a-right-width",
     ]],
+    ["The constant for the call stands in the root, which passes the function on and has no name for it.", ["modules/all-names:the-root-has-only-stars"]],
     ["An `Unknown` is made only at run time.", ["unknown/values"]],
     ["The power of a float comes from the platform.", ["numbers/power:types", "numbers/power:float"]],
 ];
@@ -211,7 +212,8 @@ test("every call of a case has the same result in the compiler, or a reason why 
         count += content.calls.length;
         for (const { code, at } of findings) {
             // The result of an `async` function is a task and no number.
-            const late = ((code === "CONST03" || code === "CODE03") && /^checked\d+$/.test(at)) || (code === "BODY03" && /^answer\d+$/.test(at));
+            // A root that only passes a function on has no name for it.
+            const late = code === "BIND04" || ((code === "CONST03" || code === "CODE03") && /^checked\d+$/.test(at)) || (code === "BODY03" && /^answer\d+$/.test(at));
             if (late && reason !== undefined) {
                 used.add(reason);
                 count -= 1;

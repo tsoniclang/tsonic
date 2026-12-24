@@ -2,7 +2,7 @@ import type { Expectation, Production } from "../platform/vocabulary.js";
 import { assignment, stepping } from "./assignment.js";
 import type { Scanner } from "./scan.js";
 import { tokenAssign, tokenBang, tokenColon, tokenComma, tokenDot, tokenInteger, tokenLBracket, tokenOther, tokenQuestion, tokenSpread,
-    tokenLParen, tokenStar, tokenString, tokenWord, tokenPower, type Terminal } from "./terminals.js";
+    tokenLParen, tokenString, tokenWord, tokenPower, type Terminal } from "./terminals.js";
 
 // Forms of TypeScript that the language does not have, and what to write instead. The place in the grammar and the token there
 // decide. Each sentence is true at this place, also if the author wanted something else.
@@ -51,11 +51,11 @@ export function refusedForm(scanner: Scanner, production: Production): string | 
     if (kind.same(tokenOther)) return ofSign(scanner);
     if (kind.same(tokenPower)) return "Say what the sign belongs to: (-a) ** b, or -(a ** b).";
     if (production === "Declaration") {
-        if (kind.same(tokenStar)) return "There is no export *. Name what the module gives, as in export { a, b } from.";
         if (scanner.wordIs("default")) return noDefault;
         return ofWord(scanner) ?? inModule;
     }
-    return production === "ModuleList" ? noDefault : ofWord(scanner);
+    if (production !== "ModuleList") return ofWord(scanner);
+    return scanner.wordIs("as") ? "A module is no value and has no name for others. Write export * from, or export { a, b } from." : noDefault;
 }
 
 // Behind the name of a member or an input.

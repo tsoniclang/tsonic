@@ -135,12 +135,16 @@ function names(scanner: mut<Scanner>, events: mut<Completions>, form: ModuleActi
 
 export function readModuleList(scanner: mut<Scanner>, builder: mut<SyntaxBuilder>, start: uint32,
     form: ModuleAction, reports: mut<Reports>): boolean {
-    const whole = imports(form) && scanner.kind().same(tokenStar);
-    if (!whole && !scanner.kind().same(tokenLBrace)) return unsupported(scanner, reports, "ModuleList");
+    const star = scanner.kind().same(tokenStar);
+    if (!star && !scanner.kind().same(tokenLBrace)) return unsupported(scanner, reports, "ModuleList");
     if (!reports.admitNodes(chargeLink, 1, scanner.range(start, scanner.end()))) return false;
     let events = new Completions();
     let end = start;
-    if (whole) {
+    if (star && !imports(form)) {
+        if (!scanner.scan(reports)) return false;
+        if (keyword(scanner, "as")) return unsupported(scanner, reports, "ModuleList");
+        if (!keyword(scanner, "from")) return failure(scanner, reports, "From", "ModuleList");
+    } else if (star) {
         if (!namespace(scanner, events, form, reports)) return false;
     } else {
         const closed = names(scanner, events, form, reports);
@@ -160,7 +164,7 @@ export function readModuleList(scanner: mut<Scanner>, builder: mut<SyntaxBuilder
     if (!semicolon && !scanner.kind().same(tokenEnd) && !scanner.lineBefore()) {
         return failure(scanner, reports, "Semicolon", "ModuleList");
     }
-    const data = moduleList(new Children(events, 0), form, path);
+    const data = moduleList(new Children(events, 0), form, path, star && !imports(form));
     events.close(data, scanner.range(start, semicolon ? scanner.end() : end), 0);
     if (!builder.appendItem(move(events), reports)) return false;
     return !semicolon || scanner.scan(reports);

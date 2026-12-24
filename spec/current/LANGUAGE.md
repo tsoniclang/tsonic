@@ -180,8 +180,8 @@ import type * as kinds from "./kinds.ts";
 export { print, type Handle, openFile as open };
 export { area } from "./area.ts";
 export type { Shape } from "shapes";
-export * from "./area.ts";    // not built
-export type * from "./area.ts";    // not built
+export * from "./area.ts";
+export type * from "./shapes.ts";
 export const limit: uint32 = 1_000;
 const { low, high: top } = bounds;
 type Table<T> = Map<string, T[]>;

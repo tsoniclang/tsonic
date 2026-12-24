@@ -6,10 +6,11 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { is, move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
+import { appendText, createText, finishText } from "../platform/unicode.js";
 import { Link, ModuleList } from "../syntax/declaration.js";
-import { moduleExportList, moduleTypeExport, moduleTypeImport, namespaceLink, typeOnlyLink } from "../syntax/declaration-roles.js";
+import { type LinkRole, moduleExportList, moduleTypeExport, moduleTypeImport, namespaceLink, typeOnlyLink } from "../syntax/declaration-roles.js";
 import type { SyntaxFile } from "../syntax/file.js";
-import type { NameId, NodeId } from "../syntax/node.js";
+import type { NameId, Node, NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
 import { AmbientConflict, ambientFinding, AmbientFailure, type AmbientMatch, type AmbientModule, AmbientOmission, AmbientRestriction,
     Ambients } from "./ambient.js";
@@ -20,30 +21,45 @@ import type { Heads } from "./heads.js";
 import { DeclaredType, Family, firstSource, NamedLink, NamespaceValue, sameType, sameValue, Targets, type TypeTarget,
     type ValueBinding } from "./symbol.js";
 
-class Edge implements ImplicitlyCopyable {
-    readonly node: NodeId;
+// What a link asks for: a name, or with `* as n` the module.
+class Asked implements ImplicitlyCopyable {
     readonly requested: NodeId;
     readonly bound: NodeId;
-    readonly source: ModuleTarget;
-    readonly external: boolean;
+    readonly name: string;
     readonly typeOnly: boolean;
     readonly whole: boolean;
-    readonly key: NameId | null;
+    // The name comes from `export * from`, which is the place of both.
+    readonly star: boolean;
 
-    constructor(syntax: Syntax, node: NodeId, source: ModuleTarget, external: boolean, typeOnly: boolean) {
+    constructor(requested: NodeId, bound: NodeId, name: string, role: LinkRole | null, typeOnly: boolean) {
+        this.requested = requested;
+        this.bound = bound;
+        this.name = name;
+        this.typeOnly = typeOnly || (role !== null && role.same(typeOnlyLink));
+        this.whole = role !== null && role.same(namespaceLink);
+        this.star = role === null;
+    }
+
+    static link(syntax: Syntax, node: NodeId, typeOnly: boolean): Asked {
         const link = syntax.production(node);
         if (!is<Link>(link)) throw new Error("Expected a module link");
         const requested = link.name.of(node);
         const alias = link.alias;
-        this.node = node;
-        this.requested = requested;
-        this.bound = alias === null ? requested : alias.of(node);
+        return new Asked(requested, alias === null ? requested : alias.of(node), spelling(syntax, requested), link.role, typeOnly);
+    }
+}
+
+class Edge implements ImplicitlyCopyable {
+    readonly asked: Asked;
+    readonly source: ModuleTarget;
+    readonly external: boolean;
+    readonly key: NameId | null;
+
+    constructor(syntax: Syntax, asked: Asked, source: ModuleTarget, external: boolean) {
+        this.asked = asked;
         this.source = source;
         this.external = external;
-        this.typeOnly = typeOnly || link.role.same(typeOnlyLink);
-        this.whole = link.role.same(namespaceLink);
-        this.key = this.whole || source === null ? null
-            : syntax.file(source.position).findName(spelling(syntax, requested));
+        this.key = asked.whole || source === null ? null : syntax.file(source.position).findName(asked.name);
     }
 }
 
@@ -72,6 +88,8 @@ class Group {
     answer: Targets;
     typeSite: NodeId | null;
     private valueSite: NodeId | null;
+    // The first `export * from` that gives this name.
+    private star: NodeId | null;
 
     constructor(syntax: Syntax, answer: Targets) {
         this.edges = createList<Edge>();
@@ -81,6 +99,7 @@ class Group {
         this.typeSite = is<DeclaredType>(type) ? definitionName(syntax, type.site) : null;
         const first = firstSource(answer.value);
         this.valueSite = first === null ? null : definitionName(syntax, syntax.definition(first.position));
+        this.star = null;
     }
 
     site(): NodeId | null { return this.typeSite ?? this.valueSite; }
@@ -103,7 +122,7 @@ class Group {
         this.state = new Active(0, null);
     }
 
-    first(): NodeId { return rowAt(this.edges, 0).bound; }
+    first(): NodeId { return rowAt(this.edges, 0).asked.bound; }
 
     current(): Edge | null {
         const state = this.state;
@@ -134,41 +153,68 @@ class Group {
         this.answer = new Targets(link.type ?? this.answer.type, link.value ?? this.answer.value);
         return null;
     }
+
+    // A name from `export * from`. All of them have to lead to one declaration, and `place` is where its file exports it.
+    join(this: mut<Group>, site: NodeId, link: NamedLink, place: NodeId | null): NodeId | null {
+        const prior = this.star;
+        const given = new Targets(link.type, link.value);
+        const both = prior === null ? given : shared(this.answer, given);
+        if (both === null) return prior;
+        this.answer = both;
+        if (prior !== null) return null;
+        this.star = site;
+        this.typeSite = place;
+        return null;
+    }
 }
 
 function missing(syntax: Syntax, heads: Heads, edge: Edge, source: Id<SyntaxFile>, reports: mut<Reports>): void {
     if (!syntax.file(source.position).parsed.complete()) return;
-    const name = spelling(syntax, edge.requested);
+    const name = edge.asked.name;
     const left = syntax.items.left(syntax.file(source.position).parsed.unit().key(), name);
     if (left !== null) {
-        reports.report(Finding.unavailable(issueLINK10, syntax.span(edge.requested), name, syntax.items.omission(left).reason));
+        reports.report(Finding.unavailable(issueLINK10, syntax.span(edge.asked.requested), name, syntax.items.omission(left).reason));
         return;
     }
     const hidden = edge.key === null ? null : heads.definition(syntax, edge.key);
     const related = hidden === null ? null : syntax.span(definitionName(syntax, hidden));
-    reports.report(Finding.named(issueLINK03, syntax.span(edge.requested), name, related));
+    reports.report(Finding.named(issueLINK03, syntax.span(edge.asked.requested), name, related));
 }
 
+// `export type *` does not pass on a name that is no type.
+class LeftOut implements ImplicitlyCopyable {}
+
 function select(syntax: Syntax, heads: Heads, edge: Edge, available: Targets | null,
-    reports: mut<Reports>): NamedLink | null {
+    reports: mut<Reports>): NamedLink | LeftOut | null {
     const source = edge.source;
     if (source === null) return null;
+    if (edge.asked.star && edge.asked.typeOnly && available !== null && available.type === null) return new LeftOut();
     if (available === null || (available.type === null && available.value === null)) {
         missing(syntax, heads, edge, source, reports);
         return null;
     }
     if (is<NamespaceValue>(available.value)) {
-        reports.report(Finding.expected(issueBODY05, syntax.span(edge.requested), syntax.span(available.value.site), "Callable"));
+        reports.report(Finding.expected(issueBODY05, syntax.span(edge.asked.requested), syntax.span(available.value.site), "Callable"));
         return null;
     }
-    if (edge.typeOnly && available.type === null) {
+    if (edge.asked.typeOnly && available.type === null) {
         const first = firstSource(available.value);
         const name = first === null ? null : definitionName(syntax, syntax.definition(first.position));
-        reports.report(Finding.named(issueLINK05, syntax.span(edge.requested),
-            spelling(syntax, edge.requested), name === null ? null : syntax.span(name)));
+        reports.report(Finding.named(issueLINK05, syntax.span(edge.asked.requested),
+            edge.asked.name, name === null ? null : syntax.span(name)));
         return null;
     }
-    return new NamedLink(available.type, edge.typeOnly ? null : available.value);
+    return new NamedLink(available.type, edge.asked.typeOnly ? null : available.value);
+}
+
+function twice(name: string): string {
+    let text = createText();
+    appendText(text, "Both modules export ");
+    appendText(text, name);
+    appendText(text, ". Say which one is meant, as in export { ");
+    appendText(text, name);
+    appendText(text, " } from.");
+    return finishText(text);
 }
 
 // The meaning of both, or null if they are different declarations. One of them can offer the type only.
@@ -192,6 +238,8 @@ export class Links {
     // The names that lists export, and the functions behind them by their first declaration.
     private lists: IdList<Group>;
     private passed: PairIndex;
+    // The files where a finding at `export * from` says why names can be missing.
+    private unsure: PairIndex;
     // The first list that passes on a name from the source of the language.
     language: NodeId | null;
     private ambients: Ambients;
@@ -203,6 +251,7 @@ export class Links {
         this.groups = createList<Group>();
         this.lists = new IdList<Group>();
         this.passed = new PairIndex();
+        this.unsure = new PairIndex();
         this.language = null;
     }
 
@@ -253,19 +302,32 @@ export class Links {
             for (let slot: uint32 = 0; slot < data.links.count; slot += 1) {
                 const node = syntax.child(item, data.links.first + slot);
                 if (!closure.follows(file.parsed, position, data, node.position - file.start)) continue;
-                const edge = new Edge(syntax, node, source, remote, typed);
-                const name = nameId(syntax, edge.bound);
-                const next = rowCount(this.groups);
-                const prior = exporting ? this.exports.insert(name.position, 0, next)
-                    : this.imports.insert(name.position, 0, next);
-                if (prior === null) {
-                    appendRow(this.groups, new Group(syntax, heads.direct(syntax, name, exporting)));
-                    if (exporting) this.lists.append(new Id<Group>(next));
-                }
-                editRow(this.groups, prior ?? next).add(edge);
+                const edge = new Edge(syntax, Asked.link(syntax, node, typed), source, remote);
+                const name = nameId(syntax, edge.asked.bound);
+                this.add(edge, name, exporting, new Group(syntax, heads.direct(syntax, name, exporting)));
             }
         }
         if (path !== file.parsed.pathCount()) throw new Error("Missing module edge");
+        if (closure.unsure(position)) this.unsure.insert(position, 0, 0);
+        for (let next = closure.firstPassed(position); next < closure.firstPassed(position + 1); next += 1) {
+            const row = closure.passedAt(next);
+            const name = file.nameOf(row.word);
+            const site = new Id<Node>(file.start + row.site);
+            const asked = new Asked(site, site, file.parsed.rows.words.key(row.word), null, row.typeOnly);
+            const edge = new Edge(syntax, asked, new Id<SyntaxFile>(row.source), true);
+            this.add(edge, name, true, new Group(syntax, new Targets(null, null)));
+        }
+    }
+
+    // `fresh` is for a name that has no link yet.
+    private add(this: mut<Links>, edge: Edge, name: NameId, exporting: boolean, fresh: owned<Group>): void {
+        const next = rowCount(this.groups);
+        const prior = exporting ? this.exports.insert(name.position, 0, next) : this.imports.insert(name.position, 0, next);
+        if (prior === null) {
+            appendRow(this.groups, move(fresh));
+            if (exporting) this.lists.append(new Id<Group>(next));
+        }
+        editRow(this.groups, prior ?? next).add(edge);
     }
 
     private resolve(this: mut<Links>, syntax: Syntax, heads: Heads, stack: mut<IdList<Group>>,
@@ -293,44 +355,53 @@ export class Links {
             const link = this.follow(syntax, heads, edge, target, reports);
             if (reports.stopped()) return false;
             if (link === null) {
-                editRow(this.groups, position).advance(edge.requested);
+                editRow(this.groups, position).advance(edge.asked.requested);
                 continue;
             }
-            const prior = editRow(this.groups, position).install(edge.bound, link);
+            if (is<LeftOut>(link)) {
+                editRow(this.groups, position).advance(null);
+                continue;
+            }
+            const asked = edge.asked;
+            const place = asked.star && edge.key !== null ? this.exportSite(syntax, heads, edge.key) : null;
+            const prior = asked.star ? editRow(this.groups, position).join(asked.bound, link, place)
+                : editRow(this.groups, position).install(asked.bound, link);
             if (prior !== null) {
-                editRow(this.groups, position).advance(edge.bound);
-                if (!reports.report(Finding.plain(issueBIND01, syntax.span(edge.bound), syntax.span(prior)))) return false;
+                editRow(this.groups, position).advance(asked.bound);
+                const reason = asked.star ? twice(asked.name) : null;
+                if (!reports.report(Finding.hinted(issueBIND01, syntax.span(asked.bound), syntax.span(prior), reason))) return false;
                 continue;
             }
             editRow(this.groups, position).advance(null);
-            if (this.language === null && heads.ofLanguage(syntax, link.type, link.value)) this.language = edge.requested;
+            if (this.language === null && heads.ofLanguage(syntax, link.type, link.value)) this.language = edge.asked.requested;
         }
         return true;
     }
 
-    private follow(syntax: Syntax, heads: Heads, edge: Edge, target: uint32 | null, reports: mut<Reports>): NamedLink | null {
+    private follow(syntax: Syntax, heads: Heads, edge: Edge, target: uint32 | null, reports: mut<Reports>): NamedLink | LeftOut | null {
         const source = edge.source;
         if (source === null) return null;
-        if (edge.whole) return new NamedLink(null, new NamespaceValue(edge.bound, source, edge.typeOnly));
+        if (edge.asked.whole) return new NamedLink(null, new NamespaceValue(edge.asked.bound, source, edge.asked.typeOnly));
         if (target !== null) {
             const group = rowAt(this.groups, target);
             if (group.failed()) return null;
             if (group.resolving()) {
-                reports.report(Finding.named(issueLINK04, syntax.span(edge.requested),
-                    spelling(syntax, edge.requested), syntax.span(group.first())));
+                reports.report(Finding.named(issueLINK04, syntax.span(edge.asked.requested),
+                    edge.asked.name, syntax.span(group.first())));
                 return null;
             }
             return select(syntax, heads, edge, group.answer, reports);
         }
         const declared = edge.key === null ? null : heads.direct(syntax, edge.key, edge.external);
         const absent = declared === null || (declared.type === null && declared.value === null);
+        if (absent && edge.external && this.unsure.lookup(source.position, 0) !== null) return null;
         if (!absent || edge.external) return select(syntax, heads, edge, declared, reports);
         // A list without a path can pass on a name of the language or of an ambient module.
-        const name = spelling(syntax, edge.requested);
+        const name = edge.asked.name;
         const language = heads.language(syntax, name);
         const match: AmbientMatch | null = language ?? this.ambient(syntax, heads, source.position, name);
         if (match === null || is<Targets>(match)) return select(syntax, heads, edge, match, reports);
-        const finding = ambientFinding(match, syntax.span(edge.requested), name);
+        const finding = ambientFinding(match, syntax.span(edge.asked.requested), name);
         if (finding !== null) reports.report(move(finding));
         return null;
     }
@@ -349,7 +420,7 @@ export class Links {
         const found = position !== null ? rowAt(this.groups, position).answer
             : key === null ? null : heads.direct(syntax, key, true);
         if (found !== null && (found.type !== null || found.value !== null)) return found;
-        if (!file.parsed.complete()) return null;
+        if (!file.parsed.complete() || this.unsure.lookup(source.position, 0) !== null) return null;
         const hidden = key === null ? null : heads.definition(syntax, key);
         return new MissingMember(hidden === null ? null : definitionName(syntax, hidden));
     }
@@ -358,7 +429,7 @@ export class Links {
     private unread(syntax: Syntax, edge: Edge): uint32 | null {
         const source = edge.source;
         if (source === null) return null;
-        const name = spelling(syntax, edge.requested);
+        const name = edge.asked.name;
         const key = syntax.file(source.position).parsed.unit().key();
         for (let position: uint32 = 0; position < this.ambients.count(); position += 1) {
             const row = this.ambients.among(position, source.position, key);

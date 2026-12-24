@@ -177,11 +177,14 @@ export class ModuleList implements ImplicitlyCopyable {
     readonly role: ModuleAction;
     readonly links: Siblings;
     readonly path: Child | null;
+    // `export * from`. There are no links.
+    readonly whole: boolean;
 
-    constructor(role: ModuleAction, links: Siblings, path: Child | null) {
+    constructor(role: ModuleAction, links: Siblings, path: Child | null, whole: boolean) {
         this.role = role;
         this.links = links;
         this.path = path;
+        this.whole = whole;
     }
 }
 

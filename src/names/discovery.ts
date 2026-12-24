@@ -24,6 +24,7 @@ import { languageModule, type LanguageParts, mentionedParts } from "./language.j
 import { Outline } from "./outline.js";
 import { Address, type AddressId, type ModulePaths } from "./paths.js";
 import { relative, sourcePath, validPackagePath } from "./relative.js";
+import { passNames } from "./stars.js";
 
 // The text of an import has an address, leads to a module that a description names, or has a finding (null).
 export type Request = AddressId | ModuleId | null;
@@ -230,6 +231,7 @@ export class Discovery {
             for (let time: uint32 = 0; time < chosen.at(position); time += 1) closure.roots.append(position);
         }
         let files = ordered(this.files, order);
+        if (!passNames(files, closure, reports)) return null;
         const parts = mentionedParts(files);
         if (!parts.empty()) appendRow(files, languageFile(parts, catalog.count()));
         return new Syntax(move(files), move(items));

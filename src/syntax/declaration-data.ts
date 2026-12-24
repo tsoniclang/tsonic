@@ -48,9 +48,9 @@ export function parameter(parts: Children, role: ParameterRole): Parameter {
     return new Parameter(role, parts.at(0), parts.optional(1));
 }
 
-export function moduleList(parts: Children, action: ModuleAction, path: Child | null): ModuleList {
+export function moduleList(parts: Children, action: ModuleAction, path: Child | null, whole: boolean): ModuleList {
     const links = new Siblings(0, path === null ? parts.count : parts.count - 1);
-    return new ModuleList(action, links, path);
+    return new ModuleList(action, links, path, whole);
 }
 
 export function moduleLink(parts: Children, role: LinkRole): Link {

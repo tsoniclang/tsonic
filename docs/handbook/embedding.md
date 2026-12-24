@@ -112,8 +112,8 @@ An error leaves the function as a JavaScript exception. `throw new Error("no suc
 | --- | --- |
 | `category` | `ZeroDivisor` |
 | `operation` | `Divide` |
-| `source` | `lib.ts` |
-| `start`, `end` | The position of the expression in the source, counted in characters |
+| `source` | `src/lib.ts`, seen from the package |
+| `start`, `end` | The position of the expression in the source, counted as JavaScript counts in a text: `text.slice(start, end)` gives the expression |
 
 ## Workers
 

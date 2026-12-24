@@ -65,6 +65,7 @@ See [modules and programs](modules.md).
 | `LINK08` | A module with a file for this target has to offer what its file for all targets says. Change one of the two so that names, types and values agree. |
 | `LINK09` | This module exists for one target only, and a module for all targets imports it. |
 | `LINK10` | The library has this, but it cannot be used from Tsonic, or this call could mean a form of it that cannot be used. The message has the reason. |
+| `LINK11` | `export *` stands before a module of the target, such as `"System.IO"`. The target describes only the names that a program asks for, so there is no list of all of them. Name them, as in `export { File } from "System.IO"`. |
 | `ENTRY01` | Export a main function from the application root. |
 | `ENTRY02` | The application entry must return `void` or `Task<void>`. |
 | `ENTRY03` | The application entry cannot take parameters. |

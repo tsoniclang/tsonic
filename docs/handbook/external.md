@@ -87,7 +87,36 @@ A list of functions and an object with a function in a field need `calls` and `a
 
 The native file has to keep to the types too. It may change only what the declaration lets it change. It does not change an object after it has returned it, unless the declared result is a loan. An object whose declared fields are `readonly` stays as it is, also after the native file has returned it, because the program can use the object itself in several places.
 
-For a `mut` parameter of a number, a text or another value without a place of its own, the function gets two arguments: an object, and the name or index of the place in it. If the result is `mut<T>`, it returns the object and puts the name into an array, which is an additional last argument.
+If the result of an external function is `mut<T>`, it returns an object and puts the name or the index of the place into an array, which is an additional last argument.
+
+## Values in a native file
+
+A native file in JavaScript knows nothing of the output and imports nothing from it. It gets and returns these values:
+
+| Type | On the side of JavaScript |
+| --- | --- |
+| integers up to 32 bits, floats | `number` |
+| `int64`, `uint64` | `bigint` |
+| `string`, `boolean` | the same |
+| `null` | `null`, never `undefined` |
+| `void` as the result | whatever the function returns is ignored |
+| `uint8[]`, a fixed array of `uint8` | `Uint8Array`. A `Buffer` is one too. |
+| `Slice<uint8>`, `mut<Slice<uint8>>` | a `Uint8Array` on the bytes of the part |
+| another list, another fixed array | an ordinary array |
+| another slice | `{ data, start, count }`: the elements of the array `data` from `start` on |
+| a record type | an object with these fields |
+| a function | a function |
+| `Task<T>` | a `Promise` |
+| `Sequence<T>` | a generator |
+| `AsyncSequence<T>` | what `for await` takes, such as an async generator or a readable stream of Node |
+| a class without a body | the object that the file made |
+| an error | an `Error` |
+| `mut<T>` of any other type | two arguments: an object, and the name or the index of the place in it |
+| everything else, such as a class of the program, a map or a `Shared` | the object of the program. The file only passes it on. |
+
+The bytes are not copied. A file keeps an array only if the input is `owned`, and what it returns belongs to the program afterwards.
+
+A method of a class that has the category `"value"` in the rules is `static` in the native file and gets the value first: `static sum(point) { return point.x + point.y; }` for `point.sum()`.
 
 ## Unsafe
 

@@ -169,7 +169,7 @@ class Parser {
         }
         const types = keyword(this.scanner, "type");
         if (types && !this.scanner.scan(reports)) return false;
-        if (exported && this.scanner.kind().same(tokenLBrace)) {
+        if (exported && (this.scanner.kind().same(tokenLBrace) || this.scanner.kind().same(tokenStar))) {
             return readModuleList(this.scanner, builder, start, types ? moduleTypeExport : moduleExportList, reports);
         }
         if (types) {

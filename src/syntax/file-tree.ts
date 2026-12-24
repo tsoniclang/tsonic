@@ -36,7 +36,7 @@ export class FileTree {
         this.productions = new Table<Node, Production>();
         this.offsets = new Uint32Vector(width);
         this.paths = new Uint32Vector(width);
-        this.words = new TextIndex(extent.end() + 1);
+        this.words = new TextIndex(0xffff_ffff);
         this.append(extent, width, 0, new Module(new Siblings(0, items)));
         this.childCounts.replace(0, items);
     }

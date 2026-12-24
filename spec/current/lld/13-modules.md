@@ -164,13 +164,11 @@ There is no fifth case, and no list of replacements in a configuration file.
 | N3 | The language has no module and is never imported. Its names are always there (section 6). |
 | N4 | Every other text is a library name, also `a/b` without `./`. It can have any form on every target, for example `x/y`, `@x/y` or `x:y`, because an installed library can have a name of any form (section 6). What no library has is passed on unchanged. A target accepts every form that is natural on its platform and decides alone what it means: `"fs"` and `"@scope/name/part"` on JavaScript, `"System.IO"` on .NET, `"std.os.path"` on Mojo, `"std::fs"` on Rust. No form is prescribed or forbidden by the compiler. |
 | N5 | `import { a }`, `import { a as b }`, `import type`, `export { a } from` and `import * as n` work for paths and for library names. There is no `import a from`. If a library exports something without a name, as a module of JavaScript with a default export, its target gives it a name ([part 14](14-descriptions.md), section 7). |
-| N5a | `export * from "./a.ts"` passes on all names, see [below](#passing-on-all-names) (not built). |
+| N5a | `export * from "./a.ts"` passes on all names, see [below](#passing-on-all-names). |
 | N6 | `import * as n` makes `n` a name for a module, not a value. It can stand only before a point: `n.read()`, `n.File`. It has no type and cannot be passed on, also not with `export { n }` (BODY05). A local name `n` hides it in expressions, but not in the place of a type. `import type * as n` gives only types. It costs nothing when the program runs. |
 | N7 | An import of a Tsonic module runs nothing. `import "x"` does not exist. |
 
 ### Passing on all names
-
-State: not built.
 
     export * from "./shapes.ts";
     export * from "./colours.ts";
@@ -179,24 +177,24 @@ State: not built.
 
 - Every name that the other module exports is an export of this one, with its type and its value. With `export type *` only the types, and this holds along the whole way: if `b` has `export type * from "./a.ts"` and `c` has `export * from "./b.ts"`, a class of `a` is only a type in `c`, and `new C()` is LINK06 there. A function or a constant is left out by it without a finding. What the other module itself has from a `*` belongs to it. A `*` gives no name to the file in which it stands, as `export { a } from` does not.
 - **A name that the file exports itself wins** over one from a `*`, with its type and its value together. This is what JavaScript and TypeScript do, and it is the way to replace one name.
-- **Two `*` with the same name** are BIND01 at the second one, with the first one as the related place and the name in the text, unless both lead to the same declaration. The declaration decides, and not the file or the name on the way: if `b` and `c` both have `export { C as X } from "./a.ts"`, a `*` for each gives one `X`, and if they give two declarations of `a` the name `X`, that is BIND01. JavaScript leaves such a name out without a word.
+- **Two `*` with the same name** are BIND01 at the second statement, with the first one as the related place and the name in the text, unless both lead to the same declaration. The declaration decides, and not the file or the name on the way: if `b` and `c` both have `export { C as X } from "./a.ts"`, a `*` for each gives one `X`, and if they give two declarations of `a` the name `X`, that is BIND01. JavaScript leaves such a name out without a word.
 - If two ways lead to one declaration and one of them gives only the type, the name has what both give together.
-- Modules can pass on each other's names in a circle. Each file is looked at once for its types, and once for everything.
-- The other module is one of Tsonic: a path, or an installed Tsonic package. For a module that a target describes it is LINK11, because a target is asked only for names that a program uses, and `"System.IO"` has no list that would be complete. `export { File } from "System.IO"` stays.
-- `export * as n from` stays refused, because a module is no value (N6).
+- Modules can pass on each other's names in a circle. A name goes from one file to another at most once as a type only, and once with everything.
+- The other module is one of Tsonic: a path, or an installed Tsonic package. For a module that a target describes it is LINK11 at the statement, because a target is asked only for names that a program uses, and `"System.IO"` has no list that would be complete. `export { File } from "System.IO"` stays.
+- `export * as n from` stays refused, because a module is no value (N6). If a `*` has a finding, a name that is missing in its file or in one that passes this on has none.
 - In a file for all targets the names count as exports of the module (F2, section 4), so a `*` is always followed.
 
 **How it is made.** A `*` becomes edges of `names/links`, so nothing after it knows about it: entries, the comparison of the forms of a module, descriptions and backends.
 
 1. `ModuleList` gets the mark `whole` for exports. It has a path and no `Link`.
-2. When discovery has all files and before they get their final numbers, `names/stars` collects the candidates. From each file with a `*` it goes along the `*` and remembers whether one on the way was an `export type *`. At a file that exports a name itself, by a declaration or in a list, the way of this name ends. So a file is visited at most twice, and a circle ends by itself. For each name that the first file does not export itself there is a row `Passed { file, name, source, site, typeOnly }`: `source` is the file that exports the name itself, and `site` the `*` of the first file. The word is added to the words of the file, if it does not have it. Several rows for one name stay, because here nobody knows what a name means.
-3. `names/links` reads these rows as edges beside those of the written links, and resolves each of them as it resolves `export { name } from`. The edges of one name that come from a `*` then have to lead to one declaration. Their sides, type and value, are put together. BIND01 and LINK11 stand at the `*`. Where another finding names the place of the export, it is the name in `source`.
+2. When discovery has all files and before their names get their final numbers, `names/stars` collects the candidates. It starts with the names that each file exports itself, by a declaration or in a list. A name goes from a file to those that have a `*` for it, and from there on, until nothing new comes. It ends at a file that exports the name itself, and it remembers whether one of the statements was an `export type *`. So each file has each pair of a name and its source at most twice, and a circle ends by itself. The result is a row `Passed { word, source, site, typeOnly }` for a file: `source` is the file that exports the name itself, and `site` the first statement of this file that gives it. The word is added to the words of the file, if it does not have it. Several rows for one name stay, because here nobody knows what a name means. `names/closure` keeps the rows.
+3. `names/links` reads these rows as edges beside those of the written links, and resolves each of them as it resolves `export { name } from`. The edges of one name that come from a `*` then have to lead to one declaration. Their sides, type and value, are put together. BIND01 and LINK11 stand at the statement. Where another finding names the place of the export, it is the name in `source`.
 
-The work is one unit for each file that a way visits and for each row. A file without a `*` costs nothing.
+The work is one unit for each name that goes from one file to another. A file without a `*` costs nothing.
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| names/stars (not written yet) | the candidates that a `*` passes on, with the restriction to types, and LINK11 | what a name means, and whether two of them are the same. Both are in `names/links` |
+| names/stars | the candidates that a `*` passes on, with the restriction to types, and LINK11 | what a name means, and whether two of them are the same. Both are in `names/links` |
 
 **Proof:** types, values and functions with several declarations; a `*` behind a `*`; an `export type *` at the beginning, in the middle and at the end of a way, and `new` behind it; two ways to the same declaration, also if one gives only the type, and in the other order; one declaration renamed twice to the same name, and two declarations renamed to one; a circle of three files; a name of the file that wins, also if only its type has the name; two libraries; a module of a target; a file for all targets with a `*` and its file for one target; a root of a library that consists only of `*`; the same project with the files in another order.
 
