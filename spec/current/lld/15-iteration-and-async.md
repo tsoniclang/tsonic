@@ -44,9 +44,9 @@ State: built for JavaScript.
 
 **Lowering.** `lowering/iteration` makes the one loop of core. For an array or a list:
 
-    source = Borrow place              // a `LoopSlot`
-    count  = the size, or Call count   // a constant, or a `LoopSlot`
-    index  = 0                         // a `LoopSlot`
+    source = Borrow place              // a `loopSlot`
+    count  = the size, or Call count   // a constant, or a `loopSlot`
+    index  = 0                         // a `loopSlot`
     Loop {
         Choose(index < count) else Leave(break)
         item = Borrow source[index]    // no Bound: the count is still right
@@ -64,7 +64,7 @@ For a sequence:
 
 The scope of the item is that of one round. The source, the count and the index have the scope of the loop, and so do the temporaries of a source that is lent. Those of an expression that gives a sequence end before the first round, because a sequence contains no loans.
 
-**The loan of the source** is certain until its scope ends. So the loan in a `LoopSlot` is not one that is good until something breaks it: whatever would break it is wrong itself. That is LOAN02 at the change, with the source, as it is for the mutex of a guard. An `await` or a `yield` in the loop is SUSPEND03 with the source, also if the loop is left directly after it.
+**The loan of the source** is certain until its scope ends. So the loan in a `loopSlot` is not one that is good until something breaks it: whatever would break it is wrong itself. That is LOAN02 at the change, with the source, as it is for the mutex of a guard. An `await` or a `yield` in the loop is SUSPEND03 with the source, also if the loop is left directly after it.
 
 **`Advance`** is the step of a sequence ([part 0](00-core-and-program.md#3-operations)). It takes the sequence. If there is an item, both are there afterwards. Its block is what happens at the end: the sequence is gone, and the block has to leave. On its error edge the sequence is gone too. So a `break` closes the sequence by the release of its slot, and after the end there is nothing left to release. If a `break` leaves the loop, a flag tells the two ways apart. It is set on the `completed` edge of the step, and cleared on `ended` and `failed`. No rule needs to know this from the type.
 
