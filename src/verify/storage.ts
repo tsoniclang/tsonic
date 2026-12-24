@@ -290,6 +290,12 @@ export class Storage {
         return field.content.owned() ? this.some(field.type) : field.content.mutable();
     }
 
+    // Whether only an instance knows the loans that the caller has put into the cell.
+    unsaid(cell: RegionId): boolean {
+        const type = this.typeOf(cell);
+        return type !== null && this.evidence.openLoans(type);
+    }
+
     private some(type: TypeId): boolean {
         for (let position: uint32 = 0; position < this.evidence.loanCount(type); position += 1) {
             if (!this.evidence.loan(type, position).access.read()) return true;

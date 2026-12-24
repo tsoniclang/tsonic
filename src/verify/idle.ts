@@ -7,9 +7,10 @@ import type { Operation, OperationId, OperationRow } from "../core/operation.js"
 import { type Operand, Place, type PlaceId, TargetStep } from "../core/place.js";
 import { Slot, type SlotId } from "../core/slot.js";
 import { Borrow, Write } from "../core/transfer.js";
-import { is, type mut, type uint32 } from "../platform/core.js";
+import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
 import { named } from "./arms.js";
-import { dutyNothing, type Evidence } from "./evidence.js";
+import { dutyFinish, dutyNothing, type Evidence } from "./evidence.js";
+import { idle, loose, type StateId } from "./state.js";
 import { wholeSlot } from "./suppliers.js";
 
 function answers(body: Body, operand: Operand, answer: SlotId | null): boolean {
@@ -33,7 +34,18 @@ function behind(body: Body, id: PlaceId, loan: SlotId): boolean {
     return is<TargetStep>(body.rows.steps.at(body.rows.pool.at(place.steps, 0)));
 }
 
-// Which owner is in an arm of its union that owes nothing, in one arm of a choice. The test and the choice follow each other
+// The place that a test has asked about, and the state of a value in the arms that are left.
+export class Found implements ImplicitlyCopyable {
+    readonly place: PlaceId;
+    readonly state: StateId;
+
+    constructor(place: PlaceId, state: StateId) {
+        this.place = place;
+        this.state = state;
+    }
+}
+
+// What the arms of a union can need that a test leaves in one arm of a choice. The test and the choice follow each other
 // directly, so nothing changes the owner in between.
 export class Idleness {
     private loan: Borrow | null;
@@ -96,8 +108,8 @@ export class Idleness {
         this.opposites.replace(choice.position, this.opposite ? 1 : 0);
     }
 
-    // The tested place, if all arms that are possible in this arm of the choice owe nothing.
-    without(body: Body, evidence: Evidence, choice: OperationId, taken: boolean): PlaceId | null {
+    // Null if somebody has to finish the value in one of the arms that are possible in this arm of the choice.
+    without(body: Body, evidence: Evidence, choice: OperationId, taken: boolean): Found | null {
         const position = this.tests.at(choice.position);
         if (position === 0) return null;
         const test = body.rows.operations.at(new Id<OperationRow>(position - 1)).operation;
@@ -105,12 +117,16 @@ export class Idleness {
         // Only the instance knows which arms have a shape.
         if (test.shape !== null) return null;
         const holds = taken !== (this.opposites.at(choice.position) !== 0);
-        const type = body.rows.places.at(test.place).type;
+        const type = test.view;
         const count = evidence.armCount(type);
+        let state = idle();
         for (let next: uint32 = 0; next < count; next += 1) {
             const arm = evidence.arm(type, next);
-            if (named(body, test, arm) === holds && !evidence.duty(arm).same(dutyNothing)) return null;
+            if (named(body, test, arm) !== holds) continue;
+            const duty = evidence.duty(arm);
+            if (duty.same(dutyFinish)) return null;
+            if (!duty.same(dutyNothing)) state = loose();
         }
-        return count === 0 ? null : new Id<Place>(this.places.at(choice.position) - 1);
+        return count === 0 ? null : new Found(new Id<Place>(this.places.at(choice.position) - 1), state);
     }
 }

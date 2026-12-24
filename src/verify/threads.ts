@@ -20,6 +20,7 @@ import { Callers } from "./callers.js";
 import type { Course } from "./course.js";
 import { bodyOf, Owner, ownerOf } from "./demands.js";
 import { dutyRelease } from "./evidence.js";
+import { remainder } from "./remainder.js";
 import { captured } from "./fallible.js";
 import { ForkStep, type ListStep, OwnerStep } from "./lists.js";
 import type { Outcome } from "./outcome.js";
@@ -41,16 +42,6 @@ class Need implements ImplicitlyCopyable {
     constructor(site: Span, runner: RunnerId) {
         this.site = site;
         this.runner = runner;
-    }
-}
-
-class Refusal implements ImplicitlyCopyable {
-    readonly site: Span;
-    readonly reason: Span;
-
-    constructor(site: Span, reason: Span) {
-        this.site = site;
-        this.reason = reason;
     }
 }
 
@@ -84,7 +75,6 @@ export class Threads {
     private callees: IdList<Runner>;
     private calls: PairIndex;
     private needs: List<Need>;
-    private refusals: List<Refusal>;
 
     constructor() {
         this.known = new PairIndex();
@@ -93,7 +83,6 @@ export class Threads {
         this.callees = new IdList<Runner>();
         this.calls = new PairIndex();
         this.needs = createList<Need>();
-        this.refusals = createList<Refusal>();
     }
 
     private runner(this: mut<Threads>, owner: Owner): RunnerId {
@@ -123,9 +112,6 @@ export class Threads {
         const runner = this.runner(ownerOf(body));
         appendRow(this.needs, new Need(site, runner));
     }
-
-    // SEND01 at the site for a reason that is known already.
-    refuse(this: mut<Threads>, site: Span, reason: Span): void { appendRow(this.refusals, new Refusal(site, reason)); }
 
     // The calls by their caller. A stage that joins graphs follows them.
     outgoing(): Callers<Runner> { return new Callers<Runner>(rowCount(this.reasons), this.callers); }
@@ -171,10 +157,6 @@ export class Threads {
     solve(this: mut<Threads>, reports: mut<Reports>): boolean {
         const before = reports.findingCount();
         let sites = new Sites();
-        for (let position: uint32 = 0; position < rowCount(this.refusals); position += 1) {
-            const row: Refusal = rowAt(this.refusals, position);
-            if (!sites.report(row.site, row.reason, reports)) return false;
-        }
         this.spread();
         for (let position: uint32 = 0; position < rowCount(this.needs); position += 1) {
             const need: Need = rowAt(this.needs, position);
@@ -269,8 +251,11 @@ class Reader {
 
     // The release of something in the slot: all of it, a part, or a value that is replaced.
     type(this: mut<Reader>, records: Records, type: TypeId, root: SlotId): void {
-        if (this.course.evidence.conceals(type)) this.threads.tie(this.owner, declaration(records, root));
-        this.clean(type);
+        const types = remainder(this.course.evidence, type);
+        for (let position: uint32 = 0; position < types.count(); position += 1) {
+            if (this.course.evidence.conceals(types.at(position))) this.threads.tie(this.owner, declaration(records, root));
+            this.clean(types.at(position));
+        }
     }
 
     // A function that is known releases what it owns.
@@ -311,7 +296,7 @@ export function relate(threads: mut<Threads>, owner: Owner, records: Records, ou
         if (is<ForkStep>(step)) continue;
         if (is<OwnerStep>(step)) {
             const subject = step.subject;
-            if (!records.subjects.duty(subject).same(dutyRelease)) continue;
+            if (!records.subjects.lenient(subject).same(dutyRelease)) continue;
             const root = records.subjects.root(subject);
             if (records.subjects.slot(root).same(subject)) reader.slot(records, root);
             else reader.type(records, records.subjects.type(subject), root);

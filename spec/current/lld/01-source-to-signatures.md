@@ -393,6 +393,6 @@ The written nesting ceiling is 128. A smaller project depth wins. On default Nod
 
 ## 11. Origins and restrictions after substitution
 
-A shared origin of a union or fixed array can come from an open type. Project it when the result closes. For example, the result of `next(): T | null` keeps no provider for `int32 | null`. It still carries a shared origin if the non-null arm contains a loan. Compare the applied signature with the signature of the implementation after projecting both the result and its origins.
+A shared origin of a union or fixed array can come from an open type. Project it when the result gets a type that is not a type parameter itself. If this type is still open, as `Box<T>` for `U`, its open parts keep the origin, and the next application projects them. For example, the result of `next(): T | null` keeps no provider for `int32 | null`. It still carries a shared origin if the non-null arm contains a loan. Compare the applied signature with the signature of the implementation after projecting both the result and its origins.
 
 Retain each pair of a generic requirement and its implementation. Check the relation between their value domains once the headers are complete and again when the proofs have propagated restrictions through calls. An implementation that now needs a value where the requirement permits `void` receives IMPL02 at its method name, related to the interface method.

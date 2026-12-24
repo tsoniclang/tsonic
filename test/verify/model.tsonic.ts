@@ -75,10 +75,10 @@ export function modeOf(content: string): PassingMode {
     return content === "mut" ? mutablePassing : ownedPassing;
 }
 
-export function addPromise(types: mut<Types>, instance: uint32, result: uint32 | null, input: uint32, source: uint32 | null, access: string): void {
+export function addPromise(types: mut<Types>, instance: uint32, result: uint32, input: uint32, source: uint32 | null, access: string): void {
     while (rowCount(types.promises) <= instance) appendRow(types.promises, createList<OriginPromise>());
     let rows: mut<List<OriginPromise>> = editRow(types.promises, instance);
-    appendRow(rows, new OriginPromise(result, input, source, modeOf(access)));
+    appendRow(rows, new OriginPromise(result, input, source, modeOf(access), true));
 }
 
 export function addType(types: mut<Types>, duty: string, array: boolean, trait: string): void {
@@ -222,8 +222,10 @@ export class Answers implements Evidence, SourceIndex {
     loan(type: TypeId, position: uint32): LoanPosition {
         const found = waysOf(this.types, type);
         const way: borrow<Way> = rowAt(found, position);
-        return new LoanPosition(way.access, way.cleanup, way.steps.count());
+        return new LoanPosition(way.access, way.cleanup, way.steps.count(), false);
     }
+
+    openLoans(type: TypeId): boolean { return false; }
 
     loanField(type: TypeId, position: uint32, depth: uint32): uint32 {
         const found = waysOf(this.types, type);
@@ -241,7 +243,7 @@ export class Answers implements Evidence, SourceIndex {
     }
 
     promise(target: Target | null, callee: TypeId | null, position: uint32): OriginPromise {
-        if (is<BuiltInTarget>(target)) return new OriginPromise(0, 0, null, readPassing);
+        if (is<BuiltInTarget>(target)) return new OriginPromise(0, 0, null, readPassing, true);
         if (!is<Id<InstanceKey>>(target)) throw new Error("No promises");
         return rowAt(rowAt(this.types.promises, target.position), position);
     }

@@ -58,12 +58,13 @@ export function promised(ledger: mut<Ledger>, held: Lending, row: Call, loans: m
     ledger.work += count;
     for (let position: uint32 = 0; position < count; position += 1) {
         const promise = ledger.evidence.promise(row.target, callee, position);
+        if (!promise.certain) continue;
         const value = inputOf(ledger.body, row, promise.input);
         if (!is<Id<Slot>>(value)) continue;
         // An operation of the language lends the place itself, or a part of a list.
         const exact = is<BuiltInTarget>(row.target);
         const support = provided(ledger, held, value, promise.source, new Handed(promise.access.read(), exact));
-        join(ledger, loans, promise.result ?? 0, support);
+        join(ledger, loans, promise.result, support);
     }
 }
 

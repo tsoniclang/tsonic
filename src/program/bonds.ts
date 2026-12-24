@@ -2,7 +2,7 @@ import { type InstanceId, InstanceKey } from "../core/key.js";
 import { Id } from "../base/id.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { ThreadClaim } from "../signatures/threads.js";
-import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
+import { type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
 import type { Span } from "../source/span.js";
@@ -35,12 +35,12 @@ class Tie implements ImplicitlyCopyable {
     }
 }
 
-// The body must be able to run in any thread, or it is known already why it cannot.
+// The body must be able to run in any thread.
 class Want implements ImplicitlyCopyable {
     readonly site: Span;
-    readonly body: InstanceId | Span;
+    readonly body: InstanceId;
 
-    constructor(site: Span, body: InstanceId | Span) {
+    constructor(site: Span, body: InstanceId) {
         this.site = site;
         this.body = body;
     }
@@ -129,9 +129,7 @@ export class Bonds {
         }
         for (let i: uint32 = 0; i < rowCount(this.wants); i += 1) {
             const want = rowAt(this.wants, i);
-            const body = want.body;
-            if (is<Id<InstanceKey>>(body)) threads.need(want.site, body);
-            else threads.refuse(want.site, body);
+            threads.need(want.site, want.body);
         }
     }
 }

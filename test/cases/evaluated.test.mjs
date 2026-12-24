@@ -4,6 +4,7 @@ import { test } from "node:test";
 import ts from "typescript";
 import { current } from "./current.mjs";
 import { projectOf, readCases } from "./read.mjs";
+import { bitsOf, halves, numberOf, shortestText } from "./shortest.mjs";
 
 const quoted = value => JSON.stringify(value);
 const float = type => /^float(32|64)/.test(type);
@@ -87,6 +88,7 @@ const left = [
         "records/inputs:the-order-of-release",
         "records/parts:a-default-that-fails-releases-everything",
         "records/parts:the-order-of-release-of-names",
+        "ownership/known-arms",
         "ownership/scope-ends:three-fields-count-in-two-orders",
         "ownership/scope-ends:two-fields-count-in-both-orders",
         "records/places:the-old-value-ends",
@@ -102,6 +104,8 @@ const left = [
         "failure/released-handlers",
         "failure/several-lost-results",
         "generics/cleanup-methods:an-error-of-a-release",
+        "ownership/known-arms:an-arm-whose-error-is-caught",
+        "ownership/known-arms:a-lost-result-that-is-null",
         "failure/releases-in-hooks",
         "failure/releases-in-tasks",
         "records/instance-members:a-protected-region-in-a-handler-that-only-an-instance-reaches",
@@ -169,14 +173,17 @@ const view = new DataView(new ArrayBuffer(8));
 function double([high, low]) { view.setUint32(0, high); view.setUint32(4, low); return view.getFloat64(0); }
 function single([high]) { view.setUint32(0, high); return view.getFloat32(0); }
 
-// The fewest digits that are read as the same number of 32 bits.
-function shortSingle(value) {
-    for (let digits = 1; digits < 10; digits += 1) {
-        const text = value.toPrecision(digits);
-        if (Math.fround(Number(text)) === value) return String(Number(text));
-    }
-    return String(value);
-}
+test("the text that the tests expect of a number is that of JavaScript", () => {
+    const random = bits(7), wrong = [];
+    const check = value => { if (Number.isFinite(value) && shortestText("double", value) !== (Object.is(value, -0) ? "-0" : String(value))) wrong.push(String(value)); };
+    for (const value of halves("double", 40)) check(value);
+    for (let bit = 0n; bit < 64n; bit += 1n) for (const by of [-1n, 0n, 1n]) check(numberOf("double", (1n << bit) + by));
+    for (let i = 0; i < 20000; i += 1) check(double(random.next().value));
+    // Two texts with equally many digits, and the even one is the text.
+    for (const [value, text] of [[2097152.25, "2097152.2"], [2097152.75, "2097152.8"]]) assert.equal(shortestText("single", value), text);
+    assert.equal(numberOf("single", bitsOf("single", 0.5)), 0.5);
+    assert.deepEqual(wrong, []);
+});
 
 test("a number as text has the digits of JavaScript, and is read back as the same number", () => {
     const random = bits(20261223), rows = [];
@@ -184,12 +191,19 @@ test("a number as text has the digits of JavaScript, and is read back as the sam
         if (Number.isFinite(value)) rows.push(`    if (shown${type}("${text}") !== "${text}") throw new Error("${text}");`);
     };
     for (const value of [1, 10, 1e21, 1e20, 1e-6, 1e-7, 5e-324, 2 ** 1023, 2 ** -1022, 2 ** 53, 2 ** 89, 9007199254740993, 4.35, 0.3]) add("Double", value, String(value));
-    for (let i = 0; i < 600; i += 1) {
+    // The limits of the types, the powers of two, where the next number is nearer on one side, and the middle between two texts.
+    const singles = [...halves("single", 12), 1e-45, 2 ** -126, 3.4028234663852886e38], doubles = [...halves("double", 12)];
+    for (let power = -149; power < 128; power += 5) singles.push(2 ** power);
+    for (let power = -1074; power < 1024; power += 31) doubles.push(2 ** power);
+    for (const value of singles) add("Single", value, shortestText("single", value));
+    for (const value of doubles) add("Double", value, String(value));
+    for (let i = 0; i < 2000; i += 1) {
         const pair = random.next().value, wide = double(pair), narrow = single(pair);
         add("Double", wide, String(wide));
         add("Double", pair[0] / 1000, String(pair[0] / 1000));
-        add("Single", narrow, Number.isFinite(narrow) ? shortSingle(narrow) : "");
+        add("Single", narrow, Number.isFinite(narrow) ? shortestText("single", narrow) : "");
     }
+    assert.ok(singles.length > 150 && doubles.length > 150);
     const parts = [];
     for (let i = 0; i < rows.length; i += 100) {
         parts.push(`function check${i}(): boolean {\n${rows.slice(i, i + 100).join("\n")}\n    return true;\n}\nconst checked${i}: boolean = check${i}();`);

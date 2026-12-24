@@ -9,6 +9,7 @@ import { Slot, type SlotId } from "../core/slot.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { ownedPassing, type TypeId } from "../types/type-rows.js";
 import { type Duty, dutyFinish, dutyNothing, dutyRelease, type Evidence } from "./evidence.js";
+import { leniency } from "./remainder.js";
 
 // A slot has the same position as its subject.
 export class SlotSubject implements ImplicitlyCopyable {
@@ -183,6 +184,19 @@ export class Subjects {
         const row = this.at(id);
         if (is<SlotSubject>(row)) return row.duty;
         return is<FieldSubject>(row) ? row.duty : dutyNothing;
+    }
+
+    // What the subject needs if nobody has to finish the value in it.
+    lenient(id: SubjectId): Duty {
+        const duty = this.duty(id);
+        return duty.same(dutyFinish) ? leniency(this.evidence, this.type(id)) : duty;
+    }
+
+    // Whether the value can be in an arm of a union that needs less than the type says. The walk for the effects asks this too: a
+    // value that is known to need nothing does not fail there.
+    varies(id: SubjectId): boolean {
+        const type = this.type(id);
+        return !this.duty(id).same(dutyNothing) && this.evidence.armCount(type) !== 0 && this.evidence.duty(type).same(dutyFinish);
     }
 
     fieldCount(id: SubjectId): uint32 { return this.evidence.fieldCount(this.type(id)); }

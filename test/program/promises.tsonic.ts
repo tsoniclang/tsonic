@@ -7,7 +7,7 @@ import { appendRow, createList, type List } from "../../src/platform/list.js";
 import { Demand } from "../../src/program/demand.js";
 import { BodyEvidence } from "../../src/program/sites.js";
 import { resolveHeaders } from "../../src/signatures/headers.js";
-import { ClassHeader } from "../../src/signatures/publication.js";
+import { CallableHeader, ClassHeader } from "../../src/signatures/publication.js";
 import { Constructor } from "../../src/syntax/declaration.js";
 import type { TypeId } from "../../src/types/type-rows.js";
 import type { Bindings } from "../../src/names/scopes.js";
@@ -15,14 +15,15 @@ import type { OriginPromise } from "../../src/verify/evidence.js";
 import { readSource } from "./expressions.tsonic.js";
 
 class Observation {
-    readonly result: uint32 | null;
+    readonly result: uint32;
     readonly input: uint32;
     readonly source: uint32 | null;
     readonly mutable: boolean;
     readonly cleanup: boolean;
     readonly path: List<uint32>;
 
-    constructor(evidence: BodyEvidence, type: TypeId, row: OriginPromise) {
+    // `type` is null if the result is a loan itself.
+    constructor(evidence: BodyEvidence, type: TypeId | null, row: OriginPromise) {
         this.result = row.result;
         this.input = row.input;
         this.source = row.source;
@@ -30,7 +31,8 @@ class Observation {
         const slot = row.result;
         let path = createList<uint32>();
         let cleanup = false;
-        if (slot !== null) {
+        if (type === null && slot !== 0) throw new Error("A loan has one position");
+        if (type !== null) {
             if (slot >= evidence.loanCount(type)) throw new Error("Missing loan");
             const loan = evidence.loan(type, slot);
             cleanup = loan.cleanup;
@@ -45,13 +47,13 @@ function same(left: uint32 | null, right: uint32 | null): boolean {
     return left === null ? right === null : right !== null && left === right;
 }
 
-function observe(evidence: BodyEvidence, instance: InstanceId, type: TypeId): List<Observation> {
+function observe(evidence: BodyEvidence, instance: InstanceId, type: TypeId | null): List<Observation> {
     let observations = createList<Observation>();
     if (evidence.ownPromiseCount() !== evidence.promiseCount(instance, null)) throw new Error("Wrong number of origins");
     for (let i: uint32 = 0; i < evidence.ownPromiseCount(); i += 1) {
         const self = evidence.ownPromise(i);
         const target = evidence.promise(instance, null, i);
-        if (self.input !== target.input || !same(self.result, target.result) || !same(self.source, target.source)
+        if (self.input !== target.input || self.result !== target.result || !same(self.source, target.source)
             || !self.access.same(target.access)) throw new Error("Body and caller disagree on an origin");
         appendRow(observations, new Observation(evidence, type, self));
     }
@@ -79,5 +81,7 @@ export function promises(bytes: owned<InputBytes>): List<Observation> {
         type = owner.type;
     }
     if (type === null) throw new Error("No result");
-    return observe(evidence, instance, type);
+    const callable = headers.at(id);
+    const lent = is<CallableHeader>(callable) && callable.bodyResult !== null && !headers.types().resultBinding(callable.signature).access.value();
+    return observe(evidence, instance, lent ? null : type);
 }

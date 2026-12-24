@@ -44,3 +44,53 @@ export function agree(programs, project, texts) {
     assert.deepEqual(failed.slice(0, 20), [], `${failed.length} of ${count} pairs`);
     return { count, accepted };
 }
+
+// Checks programs in three forms: with a class, with a type parameter in its place, and with an instance that has this class. All
+// have the same findings, and those with something wrong in them have one.
+export function compare(programs, project) {
+    const failed = [];
+    let count = 0;
+    for (const { name, wrong, closed, open, instance } of programs) {
+        count += 1;
+        const first = outcome(project(closed));
+        if (wrong ? !Array.isArray(first) || first.length !== 1 : first !== "accepted") failed.push(`${name}: with a class it is ${first}`);
+        for (const [form, source] of [["open", open], ["instance", instance]]) {
+            const other = outcome(project(source));
+            if (String(other) !== String(first)) failed.push(`${name}: ${form} is ${other}, with a class it is ${first}`);
+        }
+    }
+    assert.deepEqual(failed.slice(0, 20), [], `${failed.length} of ${count} programs`);
+    return count;
+}
+
+// Checks programs in pairs: one with a slot for two values, and one in which each value has a name. What is refused with names is refused
+// with the slot. With `exact` the slot has one value, and both programs have the same outcome. The result is the number of pairs and
+// that of the refused ones among those with names.
+export function cover(programs, project) {
+    const failed = [];
+    let count = 0, refused = 0;
+    for (const { name, exact, slot, named } of programs) {
+        count += 1;
+        const first = outcome(project(slot)), second = outcome(project(named));
+        if (typeof first === "string" && first !== "accepted" || typeof second === "string" && second !== "accepted") failed.push(`${name}: ${first} / ${second}`);
+        if (second !== "accepted") refused += 1;
+        const right = exact ? String(first) === String(second) : second === "accepted" || second.every(code => first.includes(code));
+        if (!right) failed.push(`${name}: with a slot it is ${first}, with names it is ${second}`);
+    }
+    assert.deepEqual(failed.slice(0, 20), [], `${failed.length} of ${count} programs`);
+    return [count, refused];
+}
+
+// Checks programs one by one. A wrong one is refused with some of these codes and no other, and a right one is accepted. The result is the
+// number of right ones and that of wrong ones.
+export function decide(programs, project, codes) {
+    const failed = [], count = [0, 0];
+    for (const { name, source, wrong } of programs) {
+        count[wrong ? 1 : 0] += 1;
+        const found = outcome(project(source));
+        const fits = wrong ? Array.isArray(found) && found.every(code => codes.includes(code)) : found === "accepted";
+        if (!fits) failed.push(`${name}: it is ${found}, and it is ${wrong ? "wrong" : "right"}`);
+    }
+    assert.deepEqual(failed.slice(0, 20), [], `${failed.length} of ${count[0] + count[1]} programs`);
+    return count;
+}

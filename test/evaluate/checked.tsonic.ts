@@ -78,6 +78,7 @@ class Answers implements Evidence {
     // The objects of a test hold loans of one list, and all write to it. The source language refuses that, so these loans
     // are not named here.
     loanCount(type: TypeId): uint32 { return 0; }
+    openLoans(type: TypeId): boolean { return false; }
     loan(type: TypeId, position: uint32): LoanPosition { throw new Error("The type has no loans"); }
     loanField(type: TypeId, position: uint32, depth: uint32): uint32 { throw new Error("The type has no loans"); }
     promiseCount(target: Target | null, callee: TypeId | null): uint32 { return 0; }

@@ -4,11 +4,11 @@ import { OrderedPositions } from "../base/order.js";
 import { Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
 import type { ScopeId, ScopeMark } from "../core/marks.js";
-import { isResult, type Slot, type SlotId } from "../core/slot.js";
+import { type Slot, type SlotId } from "../core/slot.js";
 import { move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt } from "../platform/list.js";
-import { dutyRelease } from "./evidence.js";
-import { stateOf } from "./holdings.js";
+import { dutyFinish, dutyNothing } from "./evidence.js";
+import { needOf, stateOf } from "./holdings.js";
 import { type ListId, type ListRow, noReleases } from "./lists.js";
 import type { Holdings, Records } from "./records.js";
 import { admitted, contribution, given, type Request, terminal } from "./release.js";
@@ -120,8 +120,7 @@ export class Standing {
         if (!admitted(records, 1 + records.subjects.parts(subject), call)) return null;
         const own = given(records, subject, call.edge) ? noReleases() : contribution(records, held, subject, call);
         if (own === null) return null;
-        const varies = own.same(noReleases()) || state.same(unfinished()) || terminal(records, subject)
-            || isResult(records.body.rows.slots.at(slot));
+        const varies = own.same(noReleases()) || state.same(unfinished()) || terminal(records, subject);
         if (varies) this.ask(slot, call.scope);
         return own;
     }
@@ -185,7 +184,8 @@ export class Standing {
         if (!there || this.ranks.at(result.position) === 0) return noReleases();
         if (!admitted(records, 1 + records.subjects.parts(subject), call)) return null;
         // An error that comes from a region further inside has released it there.
-        const lost = records.returns.loses(call.edge.operation) && records.subjects.duty(subject).same(dutyRelease);
+        const need = needOf(records.subjects, held, subject);
+        const lost = records.returns.loses(call.edge.operation) && !need.same(dutyNothing) && !need.same(dutyFinish);
         return lost ? records.lists.owner(subject, true) : contribution(records, held, subject, call);
     }
 }

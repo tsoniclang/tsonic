@@ -37,12 +37,13 @@ const maps = "0.2.0 has no `Map` and no `Set` (low-level design 18, section 4)."
 const places = "a loan from a call can refer to any place of its type in the object. 0.2.0 refused each write of a loan there. Now the "
     + "object keeps it, and the finding is where the object leaves. In an object that stays, the finding names the local";
 const replaced = "a hook can replace a part of its object also through a method that lends the part";
+const copied = "0.2.0 also refuses to drop a value of a type parameter that can be copied (low-level design 05, section 5).";
 const united = "0.2.0 finds no type argument in a member of a union (low-level design 05, section 3).";
 const waits = "0.2.0 asks for Sendable at a suspension. A task stays on its thread (low-level design 09, section 6).";
 const keeps = "0.2.0 refuses the input because it is not sendable. The input is kept, and its loan is the reason (low-level design 09, section 9).";
 const releases = "0.2.0 does not see that a release can fail inside of a `try` (low-level design 08, section 3).";
 const copyable = "0.2.0 asks for the end of a value that can be copied. It never has to be finished (high-level design, section 11).";
-const left = "0.2.0 accepts it. The test of a union ends the duty only for the choice that it decides, if no arm that is left has a release (high-level design, section 11).";
+const left = "0.2.0 accepts it. The test of a union ends the duty only for the choice that it decides (high-level design, section 11).";
 const tasks = "0.2.0 has no `main` that gives a task (low-level design 15).";
 const result = "0.2.0 has no `main` that gives a task, and names only the kind of the result in ENTRY02 (low-level design 15).";
 const indexes = "0.2.0 has no `Indexed` (low-level design 15, section 1).";
@@ -75,6 +76,7 @@ const lent = "0.2.0 accepts a closure that is lent for change but has no output 
 const fields = "classes/fields:constructor-completion-read-authority-visibility-";
 const branches = "functions/branches:constructor-field-order-read-permission-";
 const idle = "ownership/idle-owners:";
+const known = "ownership/known-arms:";
 const terminal = "ownership/terminal-ownership:";
 
 const numbered = (name, count, reason) => Array.from({ length: count }, (_, i) => [name + "-" + (i + 1), reason]);
@@ -286,7 +288,13 @@ export const intended = new Map([
         "an-unknown-class-with-a-type-that-can-be-copied"].map(name => [idle + name, brace]),
     ...["dropped", "overwritten", "a-copy-that-nobody-uses", "inside-of-an-object", "its-release-is-still-a-use-of-a-loan"]
         .map(name => [idle + name, copyable]),
-    ...["an-arm-with-a-release", "one-side-of-and"].map(name => [idle + name, left]),
+    [idle + "one-side-of-and", left],
+    [known + "with-a-second-condition", left],
+    [known + "an-arm-that-nobody-asked-for", brace],
+    [known + "in-a-loop", overwritten],
+    [known + "one-value-on-some-paths", arms],
+    [known + "local-that-has-a-value-on-one-path", "0.2.0 also reports the end of the block, where the new value is `null`. A value is lost once, where it is overwritten (high-level design, section 11)."],
+    [known + "a-release-that-fails", "0.2.0 does not follow the path on which closing a task fails (high-level design, section 11)."],
     [idle + "a-temporary", "0.2.0 names the comparison. The place is the operation that made the temporary (high-level design, section 11)."],
     [idle + "a-method-that-can-change-the-object-around-it", member],
     [idle + "an-arrow-that-can-change-it", broken],
@@ -380,8 +388,11 @@ export const intended = new Map([
     ...["a-local-in-a-map", "for-a-result-and-a-field", "another-input-in-the-field"].map(name => ["loans/filled-fields:" + name, maps]),
     ...["overloads", "one-of-two-constructors"].map(name => ["generics/union-arguments:" + name, united]),
     ...["method", "behind-two-loans", "behind-an-interface-value", "a-member-of-a-union", "a-loan-of-a-field", "a-loan-from-a-call",
-        "a-loan-behind-a-lock", "the-caller-knows-the-object"].map(name => ["loans/lent-places:" + name, places]),
+        "a-loan-behind-a-lock", "the-caller-knows-the-object", "another-type-behind-the-same-interface"].map(name => ["loans/lent-places:" + name, places]),
     ["loans/lent-places:a-hook-replaces-a-part", replaced],
+    ["loans/open-types:a-function-value-lends-a-place", places],
+    ...["goes-on-in-a-result-of-the-same-type", "a-result-of-another-open-type", "a-result-made-from-a-loan-is-a-number", "a-result-made-from-a-loan-keeps-it",
+        "the-function-that-makes-the-result-has-a-loan", "the-function-that-makes-the-result-gives-its-loan"].map(name => ["loans/open-types:" + name, copied]),
     ...["one-of-two-inputs", "a-field-two-deep"].map(name => ["loans/lent-places:" + name, places]),
     ...["in-a-lent-object", "two-objects-deep", "in-an-object-that-is-given-away", "moved-on-before-the-change", "handed-on-to-another-function",
         "in-a-union-through-two-functions"].map(name => ["ownership/hook-receivers:" + name, given]),
