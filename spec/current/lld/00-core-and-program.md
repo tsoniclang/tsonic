@@ -416,7 +416,7 @@ An edge without a place comes from an operation that names no place. It is `same
 | a release of a function value | the capture that owns its value | `released` of its type | a part |
 | a release of a value of an interface | `released` of the interface | `released` of the class | a part |
 
-`InterfaceBuild` with a value that is no loan makes no edge, because nothing is lent: the value of the interface has its object itself from then on. `owned(view)` says that there is such a value. So each `InterfaceBuild` makes either an edge that is `same` or this mark. A function of the interface gets the object in both cases as one that is lent, and an edge alone would not say that some of these objects have no owner outside of the value.
+`InterfaceBuild` with a value that is no loan makes no edge, because nothing is lent: the value of the interface has its object itself from then on. `owned(view)` says that there is at least one such value. So each `InterfaceBuild` makes either an edge that is `same` or this mark. A `view` is one node for all values of its interface and can have both: in `send(d, p); const other: Pick = new Reader();` the first value of `Pick` is a loan of `d`, and the second has its object itself. So a backend that asks what a view can show takes what the edges say and what `owned` says together, and never one instead of the other. A function of the interface gets the object in both cases as one that is lent.
 
 `crosses` is true if the edge goes into another object: a field of a `@reference` object, an element of a list, a value of a map, or the value in a `Shared` or in a guard. A field, an element of an array, an element of a slice and an arm stay in the same object. The part of a list or a map crosses, that of an array or a slice does not. An edge that is `same` never crosses. A target that stores an array apart from its owner adds its own edges to those that cross.
 
@@ -427,7 +427,7 @@ An edge without a place comes from an operation that names no place. It is `same
 | `replaced` | a write, or a move out, concerns everything that the loan refers to. An arm counts as everything. |
 | `changed` | it concerns a part, or an operation of a list changes the list |
 | `compared` | it is compared with another object for identity |
-| `owned` | a value of the interface has its object itself and does not lend it. Only a `view` has this mark. |
+| `owned` | a value of the interface has its object itself and does not lend it. Only a `view` has this mark. It says nothing about the other values of the interface, which can come from edges. |
 
 Each of them is about this node only. A backend marks the nodes for which one holds and goes towards the origins. The functions that a library exports get loans from callers that the graph does not know. They are in `rows.entries`, and a backend marks their inputs itself.
 

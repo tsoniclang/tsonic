@@ -371,6 +371,24 @@ test("a value of an interface that has its object itself has a mark and no edge"
     assert.equal(lent.owned("view Sink"), false);
 });
 
+test("a view has the mark and an edge if one value lends its object and another one has it", () => {
+    const flow = flowOf(point + `
+interface Pick { pick(p: mut<Point>): mut<int32, p>; }
+class Reader implements Pick { constructor() {} pick(p: mut<Point>): mut<int32, p> { return p.y; } }
+function put(n: mut<int32>, v: int32): void { n = v; }
+function send(d: Pick, p: mut<Point>): void { put(d.pick(p), 8); }
+export function run(): int32 {
+    let p = new Point(1, 2); let q = new Point(3, 4); let d = new Reader();
+    const other: Pick = new Reader();
+    send(d, p); send(other, q);
+    return p.y * 10 + q.y;
+}
+`);
+    assert.equal(flow.owned("view Pick"), true);
+    assert.deepEqual(flow.origins("view Pick"), ["run.d"]);
+    assert.deepEqual(flow.origins("put.n").filter(name => name.startsWith("run.")), ["run.p", "run.q"]);
+});
+
 // `run` is looked at. Slots have their names, and a slot without one is left out.
 function sourcesOf(text) {
     const program = compile(text);
