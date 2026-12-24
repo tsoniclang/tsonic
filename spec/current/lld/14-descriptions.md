@@ -185,7 +185,7 @@ The command that reads the file refuses another field or another value. Everythi
 - No program can use a private field. Its name is free, as long as no member has it. If the class has constructors, the origin of a loan follows from their inputs, as in every class. Without one it needs no name.
 - In `Program` the fields of an owner say what it contains. They are no layout: the category says that the form belongs to the target.
 
-**Release and copy of an owner.** The release cannot fail, and it may read every loan inside. A library that can fail there has an ordinary method for it. `implements Copyable` says that `copy(x)` calls the library and gives an independent value. A clone that can see the same object is no copy: it is a method, or it is left out. Neither the release nor the copy can be acknowledged, so a condition leaves the class or its `Copyable` out.
+**Release and copy of an owner.** The release cannot fail, and it may read every loan inside. A library that can fail there has an ordinary method for it. `implements Copyable` says that `copy(x)` calls the library and gives an independent value. The platform copies a list in a private field, so there `Copyable` is asked of its items. A clone that can see the same object is no copy: it is a method, or it is left out. Neither the release nor the copy can be acknowledged, so a condition leaves the class or its `Copyable` out.
 
 **Handles.** `let b = a` gives two names for one object, and the library can have more. So:
 - a handle has no visible fields, and nothing gives out a loan of the inside of its object. A method that returns a reference to the inside is left out.
@@ -198,9 +198,9 @@ The command that reads the file refuses another field or another value. Everythi
 
 **Values that cross.** On a platform that shares and copies freely, only these can be passed and returned: numbers, truth values, texts, handles, functions, and values made of these. A value of a class is copied field by field on the way in and on the way out, so a change afterwards on one side is not seen on the other. This copy is an operation in the core program and not hidden in the backend.
 
-The same holds for `T` of a library type with `takes: plain`: its argument has to be one of these, after all type arguments are put in, also inside fields, captures and interface values. It has no loan and no duty. So a `List<T>` of .NET takes numbers, texts, handles and plain values, but no owner.
+The same holds for `T` of a library type with `takes: plain`: its argument has to be one of these, after all type arguments are put in, also inside fields, captures and interface values. It has no loan and no duty. So a `List<T>` of .NET takes numbers, texts, handles and plain values, but no owner. This is the careful value for a description. In a file of a program the author sees the `T` and answers for it, so there only a `takes` that is written restricts something.
 
-**On a platform with owners**, as Rust and Mojo, the reader states `takes: any`. The library then owns what it gets, as a function of the program does, and its bounds stand in the text: a library that copies a `T` has `T extends Copyable`. Only a value that somebody has to finish is refused, because the library would drop it. What the platform asks of a type beyond that, such as a release that cannot fail, the target compares with its link.
+**On a platform with owners**, as Rust and Mojo, the reader states `takes: any`. The library then owns what it gets, as a function of the program does, and its bounds stand in the text: a library that copies a `T` has `T extends Copyable`. Only a value that somebody has to finish is refused, because the library would drop it. An item that goes into the receiver, as in `push`, is kept: `keeps` is `yes`. So a call is refused for an item with a loan exactly where it is refused for a method with a body that stores its input. What the platform asks of a type beyond that, such as a release that cannot fail, the target compares with its link.
 
 ## 6. What each platform says
 
@@ -502,7 +502,7 @@ The third one is right if the handle has a variable. The language has no signatu
 **Classes.** A class of a library takes the way of every class, and what has no body takes the way of every external operation. No stage has a second way for it.
 
 1. *Text.* `declareType` gives the head, `declareMember` the members. `project/descriptions` writes `head { members }`. A member has its own `Item`, and its place is the beginning of its text, as for a function.
-2. *Syntax.* `declare class` is a `Contract` with the role `contractExternalClass`. Its methods, static methods and constructors have no body and end with `;`. `body` of a `Constructor` can be null. A member with a body, a decorator, or `private` on anything but a constructor is a finding of the grammar. In a file of a program it needs statements, as a function without a body does; otherwise it is EXTERNAL01.
+2. *Syntax.* `declare class` is a `Contract` with the role `contractExternalClass`. Its methods, static methods and constructors have no body and end with `;`. `body` of a `Constructor` can be null. A member with a body, a decorator, or `private` on anything but a constructor or a field is a finding of the grammar. In a file of a program it needs statements, as a function without a body does; otherwise it is EXTERNAL01.
 3. *What is external.* A routine without a body that is no requirement of an interface, and a constructor without a body. One question answers it, `externalOperation` in `syntax/declaration`. The role `routineExternalFunction` is gone, because it said the same a second time.
 4. *Header.* `ClassHeader` has the `Category` of the class or null for a class of the program. The category is stated, and the head has to agree: `implements ImplicitlyCopyable` for a handle and a value, not for an owner. Otherwise the declaration is EXTERNAL02, which is IN10 for a library.
 5. *Contract.* `signatures/external` makes it as for a function. The receiver has a rule of its own (`subject` is `"receiver"`). It is lent, so it is never kept, and it can be changed only if it is `mut`. A constructor has no receiver, and its result is a new value.
@@ -516,7 +516,7 @@ The statements about the receiver have the subject `"receiver"`. It needs `escap
 
 A reader can also describe a class for the types that the library names, as one class without type parameters for each choice of types, with the types in its name: `Box_string` for `Box<string>`. The frontend sees nothing special in it.
 
-**Interfaces in the head.** The methods of the class supply the requirements, as in every class. A supplier needs no acknowledgement and no list of values, because a call through the interface could not show them: otherwise the declaration is EXTERNAL02. A type argument with a bound, a value of the interface and `Indexed` in a loop work as for a class of the program. Where a delivery or a generic function needs a function with a body, `lowering/forwarding` makes one that calls the external operation with its own inputs. So a backend sees an ordinary instance.
+**Interfaces in the head.** The methods of the class supply the requirements, as in every class. A supplier needs no acknowledgement and no list of values, because a call through the interface could not show them: otherwise the declaration is EXTERNAL02. A type argument with a bound, a value of the interface and `Indexed` in a loop work as for a class of the program. Where a delivery or a generic function needs a function with a body, `typing/forwarding` makes one that calls the external operation with its own inputs. So a backend sees an ordinary instance. The contract of the supplier is checked with the types of that instance, and what it cannot keep, such as an input that no function may fail in, is LINK10 at the place that asks for the instance.
 
 `new C(…)` of a class of a library without a constructor in its description is CALL05, or LINK10 if constructors were left out. It has no constructor of its own accord, as a class of the program has. A member that is not described is FIELD04, or LINK10 if it was left out: an omission with an `owner` has the name `Owner.member`, that of a constructor is `constructor`, and that of an operator is `operators.add`, as in the text of a class. A method with the name `add` is something else.
 
@@ -535,8 +535,8 @@ A reader can also describe a class for the types that the library names, as one 
 | project/descriptions | the form of an answer, the text of a module, the place of each id | meaning of a fact |
 | typing/omissions | whether a call could mean something that was left out | the choice of an overload |
 | signatures/categories | the category of each class of a library, whether its head and its fields agree | layout |
-| signatures/crossing (not written yet) | which types a library can be given for a type parameter | functions as inputs: `signatures/callbacks` |
-| lowering/forwarding (not written yet) | the body of a method of a library that supplies an interface | |
+| signatures/crossing | which types a library can be given for a type parameter | functions as inputs: `signatures/callbacks` |
+| typing/forwarding | the body of a method of a library that supplies an interface | |
 | signatures/applied | the contract of one application, from that of the declaration and the types that are given | the statements |
 | signatures/callbacks | which functions a library gets through an input or its result, and whether the statement about their calls permits it | the calls inside of the program |
 | signatures/places | the parts of a result in the order of its declaration, with a number for each input of a function | statements |
