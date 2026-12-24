@@ -9,7 +9,7 @@ type Statement = (project: SourceProject) => void;
 
 // The function that gets the statement can be called during the operation and later, and its calls can overlap.
 const overlaps = (subject: "input" | "result", position: number): Statement => project => {
-    stateCalls(project, "op", subject, position, true, true, true, false, true);
+    for (const how of ["during", "later", "repeated", "overlapping"]) stateCalls(project, "op", subject, position, how);
     stateFact(project, "op", subject, position, "accepts", "native");
 };
 

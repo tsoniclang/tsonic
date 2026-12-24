@@ -8,7 +8,7 @@ import { type BuiltIn, builtAdd, builtAfter, builtAt16, builtByteCount, builtCha
     builtContains, builtCount, builtEnd, builtEndsWith, builtErrorText, builtFind, builtFindLast, builtFromBytes, builtFromCode,
     builtIsEmpty, builtJoin, builtLoad, builtLock, builtLower, builtNext, builtOffset16, builtParse, builtPop, builtPrevious,
     builtRemove, builtReserve, builtResize, builtSlice, builtSplit, builtStart, builtStartsWith, builtStore, builtToBytes,
-    builtExchange, builtTrim, builtUpgrade, builtUpper, builtWeaken, builtPart, builtPut, builtGet, builtReplace, builtTake, builtHas, builtHalves,
+    builtExchange, builtTrim, builtUpgrade, builtUpper, builtWeaken, builtPart, builtPut, builtGet, builtReplace, builtTake, builtHas, builtHalves, builtLook,
     builtInclude, builtExclude, builtTest, builtMatch, builtMatches, builtSwap, builtSwapAll, builtRewrite, builtRewriteAll,
     builtDivide, builtMatchText, builtMatchStart, builtMatchEnd, builtGroup, builtGroupStart, builtGroupEnd, builtNamed,
     builtNamedStart, builtNamedEnd, builtAsNumber, builtAsText, builtAsTruth, builtIsAbsent } from "../types/operations.js";
@@ -162,6 +162,9 @@ function ofMap(name: string): Offer | null {
     if (name === "replace") return method(builtReplace, entry, new Result(shapeInside, true));
     return name === "remove" ? method(builtTake, key, new Result(shapeInside, true)) : null;
 }
+
+// The `get` whose result is a loan.
+export const looking: Offer = method(builtLook, key, new Result(shapeInside, true));
 
 function ofEntries(kind: Kind, name: string): Offer | null {
     if (name === "count") return property(builtCount, count);

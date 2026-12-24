@@ -6,8 +6,8 @@ import type { Reports } from "../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowCount } from "../platform/list.js";
 import { CallRule, ExternalRules, InputRules, OperationRule, ParameterRule, Passing, PlaceRule } from "../source/external.js";
-import { AboveMinimum, Accepts, AllowedNumber, AllowedText, AllowedTruth, type AllowedValue, AnyThread, Calls, Ends, Escapes,
-    Fails, InputThread, Keeps, ofClass, ProgramThread, Requires, Residual, type Statement, type Subject, subjectInput, subjectReceiver, subjectResult,
+import { AboveMinimum, Accepts, AllowedNumber, AllowedText, AllowedTruth, type AllowedValue, AnyThread, calledDuring, calledForeign,
+    calledLater, calledOverlapping, CallTime, Ends, Escapes, Fails, InputThread, Keeps, ofClass, ProgramThread, Requires, Residual, type Statement, type Subject, subjectInput, subjectReceiver, subjectResult,
     subjectWhole, Writes, writesNothing, writesWhole } from "../source/facts.js";
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
@@ -56,6 +56,28 @@ class Whole {
     }
 }
 
+// All rows of one place about its calls. Nothing is true if the function is never called.
+class Calls implements ImplicitlyCopyable {
+    readonly during: boolean;
+    readonly later: boolean;
+    readonly foreign: boolean;
+    readonly overlapping: boolean;
+
+    constructor(during: boolean, later: boolean, foreign: boolean, overlapping: boolean) {
+        this.during = during;
+        this.later = later;
+        this.foreign = foreign;
+        this.overlapping = overlapping;
+    }
+
+    and(time: CallTime): Calls {
+        return new Calls(this.during || time.same(calledDuring), this.later || time.same(calledLater),
+            this.foreign || time.same(calledForeign), this.overlapping || time.same(calledOverlapping));
+    }
+}
+
+const noCalls = new Calls(false, false, false, false);
+
 // What is stated about one input.
 class Stated {
     writes: Writes | null;
@@ -92,7 +114,7 @@ class Stated {
         else if (is<Keeps>(fact)) this.keeps = fact.possible;
         else if (is<Escapes>(fact)) this.escapes = fact.result;
         else if (is<Accepts>(fact)) this.accepts = fact;
-        else if (is<Calls>(fact)) this.calls = fact;
+        else if (is<CallTime>(fact)) this.calls = (this.calls ?? noCalls).and(fact);
         else if (is<Requires>(fact)) this.requires = fact;
         else if (is<AllowedText>(fact)) {
             this.texts = true;

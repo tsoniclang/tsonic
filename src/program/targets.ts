@@ -6,7 +6,7 @@ import { Error, type borrow, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/completed.js";
 import type { Span } from "../source/span.js";
 import type { NodeId } from "../syntax/node.js";
-import { type Kind, kindInterface } from "../types/domains.js";
+import { insideAt, type Kind, kindInterface } from "../types/domains.js";
 import { passing } from "../types/keys.js";
 import type { BuiltIn } from "../types/operations.js";
 import { type Input, PassingMode, type TypeId } from "../types/type-rows.js";
@@ -96,6 +96,12 @@ export class ResolvedTargets implements Targets {
         const size = this.headers.types().size(extent);
         if (size === null) throw new Error("Missing closed extent");
         return size;
+    }
+
+    inside(type: TypeId): TypeId {
+        const position = insideAt(this.kind(type));
+        if (position === null) throw new Error("Expected a type with values inside");
+        return this.headers.types().argument(type, position);
     }
 
     open(type: TypeId): boolean { return this.headers.types().open(type); }

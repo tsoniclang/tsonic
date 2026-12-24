@@ -69,13 +69,13 @@
           "calls": [{ "call": "run", "with": [], "gives": 123 }]
         },
         {
-          "name": "get-needs-a-value-that-is-copied",
+          "name": "get-lends-a-value-that-is-not-copied",
           "source": [
             "class Item { n: int32; constructor() { this.n = 0; } }",
             "export function run(items: Map<string, Item>): boolean { return items.get(\"a\") === null; }"
           ],
           "library": true,
-          "refused": [{ "code": "CAP04", "at": "items", "start": 119, "end": 124 }]
+          "accepted": ["run"]
         },
         {
           "name": "a-value-that-can-be-null-has-no-get",

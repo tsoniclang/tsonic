@@ -79,7 +79,7 @@ export class Libraries {
     private read<T extends Target>(this: mut<Libraries>, asks: uint32, target: T, findings: mut<Findings>): void {
         const folder = this.packages[asks].folder;
         let found: uint32[] = [];
-        for (const row of target.installed(folder, !this.packages[asks].library)) {
+        for (const row of target.installed(folder, !this.packages[asks].installed)) {
             this.folders.add(row.folder);
             const known = this.places.get(row.instance);
             if (known !== null) {
@@ -108,7 +108,7 @@ function libraryIn(instance: string, folder: string, target: string, findings: m
     const settings = readSettings(move(file), target, own, findings);
     if (settings === null) return null;
     if (settings.uses.name === null) findings.at(settings.file, "SET03", settings.targets.at, "A library needs the field name.");
-    const library = new Package(instance, folder, true, move(settings));
+    const library = new Package(instance, folder, true, true, move(settings));
     checkInternal(library, findings);
     return move(library);
 }

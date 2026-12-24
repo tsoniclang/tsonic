@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import * as host from "@tsonic/host";
-import { build } from "../cases/current.mjs";
+import { build, current } from "../cases/current.mjs";
 import { cases } from "./cases.mjs";
 import { closureText } from "./closures.mjs";
 import { chosen } from "./catalog.mjs";
@@ -15,6 +15,7 @@ import { divided, owners } from "./profile.mjs";
 import { counts, growthTable } from "./report.mjs";
 import { samples } from "./samples.mjs";
 import { shape, shapeNames, shapeSize } from "./shapes.mjs";
+import { variants } from "./variants.mjs";
 
 const made = { outcome: { accepted: true }, output: { files: 1, bytes: 9 }, exports: [], runs: [{ status: 0, output: "1\n", error: null }] };
 const finding = (code, start) => ({ code, module: ["app", "a"], start, end: start + 1, related: [], expected: null });
@@ -53,6 +54,14 @@ test("every case and every sample of the handbook is a project, and names choose
         const { modules, roots, files, runs } = await projects.get(name)();
         assert.ok(modules.length > 0 && roots.length > 0, name);
         for (const { arguments: words } of runs) assert.ok(files[words[0]] !== undefined || words[0].startsWith("out/"), name);
+    }
+});
+
+test("the text in front of a source moves the places of the applications, and none in a text of code", async () => {
+    const projects = await variants(["variants"]);
+    for (const name of ["code/text-positions:two-wrappers-behind-astral-text", "code/findings:a-related-place-in-the-text"]) {
+        const project = projects.get("variants/" + name)();
+        assert.equal(project.observe({ outcome: current.check(project) }), null, name);
     }
 });
 

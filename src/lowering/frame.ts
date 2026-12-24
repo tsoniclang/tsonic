@@ -88,6 +88,8 @@ export interface Targets {
     input(type: TypeId, position: uint32): Input;
     output(type: TypeId): PassingMode;
     size(extent: TypeId): uint32;
+    // The type of the values of a map.
+    inside(type: TypeId): TypeId;
     kind(type: TypeId): Kind;
     open(type: TypeId): boolean;
     delivery(from: TypeId, seen: TypeId): DeliveryId;

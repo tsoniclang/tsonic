@@ -327,7 +327,7 @@ export const intended = new Map([
         .map(name => ["maps/loans:" + name, maps]),
     ...["a-key-of-another-type", "a-loan-for-reading-does-not-change-it", "a-member-that-there-is-not", "a-set-has-no-get",
         "a-union-of-values", "a-value-of-another-type", "a-value-that-can-be-null-has-no-get", "every-operation-of-a-map",
-        "every-operation-of-a-set", "get-needs-a-value-that-is-copied", "it-is-gone-afterwards", "nor-remove", "nor-replace",
+        "every-operation-of-a-set", "get-lends-a-value-that-is-not-copied", "it-is-gone-afterwards", "nor-remove", "nor-replace",
         "the-value-moves"]
         .map(name => ["maps/operations:" + name, maps]),
     ...["a-function-does-not", "a-number-does", "an-entry-without-a-value-to-release", "clearing-can-fail", "in-generic-code",

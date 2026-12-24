@@ -127,7 +127,7 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
         return misused;
     }
     const application = settings.main !== null;
-    let collecting = new Collecting(application, new Libraries(new Package("project", folder, false, move(settings))), request.findings);
+    let collecting = new Collecting(application, new Libraries(new Package("project", folder, false, !writes, move(settings))), request.findings);
     checkInternal(collecting.libraries.packages[0], collecting.findings);
     addRoots(collecting, plan, target);
     if (collecting.findings.none()) collecting.run(target);
