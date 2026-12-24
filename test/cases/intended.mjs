@@ -1,4 +1,5 @@
 // Cases for which 0.2.0 gives another outcome on purpose: the name and the reason.
+// If 0.2.0 stops with an internal error, the entry is `{ error, reason }` with the text of the error.
 const breaks = "0.2.0 joins the value of a return with the next line. The language refuses it since the change after 0.2.0.";
 const escapes = "0.2.0 accepts an unknown escape in a text. The language refuses it since the change after 0.2.0.";
 
@@ -484,5 +485,6 @@ export const intended = new Map([
     ...["never", "never-catch", "maybe", "maybe-catch", "maybe-reverse", "maybe-reverse-catch", "plain-control", "plain-control-catch", "maybe-control",
         "maybe-control-catch", "normal-control", "normal-control-catch", "finished-after-the-call"].map(name => ["ownership/lent-values:" + name, tested]),
     ["constants/later-instances:one-cleanup-method", cleanup],
-    ["constants/later-instances:in-an-arrow-that-another-function-calls", "The evaluation of 0.2.0 stops with an error of its own when an arrow of a generic function fails."],
+    ["constants/later-instances:in-an-arrow-that-another-function-calls",
+        { error: "Expired activation", reason: "The evaluation of 0.2.0 stops with an error of its own when an arrow of a generic function fails." }],
 ]);

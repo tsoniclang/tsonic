@@ -29,12 +29,16 @@ function difference(one, other) {
     return null;
 }
 
-// `result` is "agree", "intended", "differ", "not comparable" or "no reference". `reason` is null without an entry.
-export function judge(released, current, reason, places = true) {
-    if (released.unknown) return current.failed === undefined ? { result: "no reference", text: null } : { result: "differ", text: current.failed };
-    if (released.failed !== undefined) return { result: "not comparable", text: released.failed };
-    const text = current.failed ?? difference(facts(released, places), facts(current, places));
-    if (text === null) return { result: "agree", text: reason === null ? null : "agrees and is still listed as intended" };
-    if (current.failed === undefined && reason !== null) return { result: "intended", text: reason };
-    return { result: "differ", text };
+// `result` is "agree", "intended", "differ", "not comparable" or "no reference". `listed` is the entry of the project, or null.
+export function judge(released, current, listed, places = true) {
+    if (current.failed !== undefined) return { result: "differ", text: current.failed };
+    if (released.unknown) return { result: "no reference", text: null };
+    const error = listed?.error ?? null;
+    if (released.failed !== undefined) {
+        if (error === null || !released.failed.includes(error)) return { result: "not comparable", text: released.failed };
+        return { result: "intended", text: listed.reason };
+    }
+    const text = difference(facts(released, places), facts(current, places));
+    if (text === null) return { result: "agree", text: listed === null ? null : "agrees and is still listed as intended" };
+    return listed === null || error !== null ? { result: "differ", text } : { result: "intended", text: listed.reason };
 }
