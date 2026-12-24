@@ -262,6 +262,7 @@ export class HeaderTasks {
     term(id: DeclarationId): TypeId | null { return this.rows.term(id); }
 
     learn(this: mut<HeaderTasks>, node: NodeId, term: TypeId): void { this.rows.learn(node, term); }
+    refuseAnswer(this: mut<HeaderTasks>, node: NodeId): void { this.rows.refuseAnswer(node); }
 
     taskCount(): uint32 { return this.inputs.count(); }
     consumer(site: NodeId): uint32 | null { return this.inputs.consumer(site); }

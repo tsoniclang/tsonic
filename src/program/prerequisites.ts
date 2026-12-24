@@ -26,7 +26,7 @@ import { Entry, Found, Helper, Marks, Named, NeedResult, NeedType, origin, Path,
 import { Early } from "./fragments.js";
 import type { Initializers } from "./initializers.js";
 import type { Intact } from "./intact.js";
-import { decides, Needs, outlook, running } from "./needs.js";
+import { decides, Needs, outlook, refuseQuestions, running } from "./needs.js";
 import type { Evaluations } from "./outcomes.js";
 import { Asked, OnlyCalls, Reached, requestsIn } from "./private.js";
 import { ask, check, generic, request } from "./translation.js";
@@ -475,6 +475,7 @@ export class Order {
     // What failed was only proposed. It has its own finding, and what proposed it goes on without it.
     private recovered(this: mut<Order>, tasks: mut<HeaderTasks>, reports: Reports): boolean {
         const proposal = reports.stopped() ? null : this.path.proposal();
+        refuseQuestions(this.work, proposal === null ? 0 : this.path.at(proposal).depth - 1, tasks);
         if (proposal === null) return false;
         this.fail(tasks, proposal);
         const entry = this.path.at(proposal);

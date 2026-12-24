@@ -66,6 +66,14 @@ function immutable(syntax: Syntax, node: NodeId): boolean {
     return is<Local>(data) && data.role.same(localConst);
 }
 
+// What waits in the work from here on gets no answer after a failure.
+export function refuseQuestions(work: List<Step>, first: uint32, tasks: mut<HeaderTasks>): void {
+    for (let i = first; i < rowCount(work); i += 1) {
+        const step: Step = rowAt(work, i);
+        if (is<Question>(step) && step.needed) tasks.refuseAnswer(step.node);
+    }
+}
+
 // Only these values can decide a test or stand in a type.
 export function decides(tasks: HeaderTasks, type: TypeId): boolean {
     const kind = tasks.types().kind(type);

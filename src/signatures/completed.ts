@@ -80,6 +80,7 @@ export class Headers {
 
     learn(this: mut<Headers>, node: NodeId, term: TypeId): void { this.declarations.learn(node, term); }
     learned(node: NodeId): TypeId | null { return this.declarations.learned(node); }
+    unanswered(node: NodeId): boolean { return this.declarations.unanswered(node); }
 
     annotationMark(): uint32 { return this.formation.mark(); }
     rewindAnnotations(this: mut<Headers>, mark: uint32): void { this.formation.rewind(mark, this.table); }

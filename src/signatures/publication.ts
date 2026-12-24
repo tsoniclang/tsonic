@@ -280,6 +280,10 @@ export class Declarations {
         return position === null ? null : new Id<TypeRow>(position);
     }
 
+    // The question about the node failed, or something before it did. There is a finding for that.
+    refuseAnswer(this: mut<Declarations>, node: NodeId): void { this.answers.insert(node.position, 1, 0); }
+    unanswered(node: NodeId): boolean { return this.answers.lookup(node.position, 1) !== null; }
+
     dropHook(id: DeclarationId): DeclarationId | null {
         const hook = this.hooks.lookup(id.position, 0);
         return hook === null ? null : new Id<Declaration>(hook);
