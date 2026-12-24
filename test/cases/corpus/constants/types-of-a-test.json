@@ -139,6 +139,7 @@
           ],
           "library": true,
           "refused": [
+            { "code": "SIG06", "at": "F<Self<F>> | null", "start": 56, "end": 73, "related": [{ "at": "Self", "start": 22, "end": 26 }] },
             { "code": "SIG06", "at": "F<Other<F>> | null", "start": 177, "end": 195, "related": [{ "at": "Other", "start": 142, "end": 147 }] }
           ]
         },
