@@ -9,7 +9,7 @@ import { Needs } from "./needs.js";
 import { check } from "./translation.js";
 
 // The project is refused already. A body that mentions only intact declarations still gets its type findings.
-export function checkRemaining(bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): void {
+function checkRemaining(bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): void {
     const intact = Intact.after(bindings, tasks, reports);
     if (reports.stopped()) return;
     for (let i: uint32 = 0; i < bindings.count(); i += 1) {
@@ -27,4 +27,15 @@ export function checkRemaining(bindings: Bindings, tasks: mut<HeaderTasks>, repo
         check(bindings, headers, id, reports);
         if (reports.stopped()) return;
     }
+}
+
+// What is left to check in a refused project. The types that were waiting come first, so that a body with one of these findings is
+// not checked again.
+export function checkRefused(bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): void {
+    let before = tasks.view();
+    if (!before.finishRequirements(reports)) return;
+    checkRemaining(bindings, tasks, reports);
+    if (reports.stopped()) return;
+    let headers = tasks.view();
+    if (headers.finishRequirements(reports)) headers.contained(bindings, reports);
 }

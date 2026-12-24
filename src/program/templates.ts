@@ -250,8 +250,9 @@ export class Templates {
         let representatives = new ProofWork();
         const saving = this.sources.saving;
         this.sources.saving = true;
-        if (!proof.prove(headers, group, representatives, this.sources, reports)) return false;
+        const sound = proof.prove(headers, group, representatives, this.sources, reports);
         this.sources.saving = saving;
+        if (!sound) return false;
         const position = this.groups.add(move(proof)).position;
         for (let i: uint32 = 0; i < representatives.roots.count(); i += 1) {
             const root = representatives.roots.at(i);

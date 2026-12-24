@@ -23,7 +23,7 @@ import { Evaluations } from "./outcomes.js";
 import { Made } from "./made.js";
 import { Order } from "./prerequisites.js";
 import { Program, ProgramRows } from "./program.js";
-import { checkRemaining } from "./remaining.js";
+import { checkRefused } from "./remaining.js";
 import { Rounds } from "./rounds.js";
 import { lines, sites } from "./sites.js";
 
@@ -153,10 +153,7 @@ export function compile(bindings: mut<Bindings>, roots: Roots, reports: mut<Repo
     let rows = new ProgramRows();
     const start = build(bindings, tasks, roots, rows, reports);
     if (start === null) {
-        if (reports.stopped()) return null;
-        checkRemaining(bindings, tasks, reports);
-        let headers = tasks.view();
-        if (!reports.stopped()) headers.contained(bindings, reports);
+        if (!reports.stopped()) checkRefused(bindings, tasks, reports);
         return null;
     }
     const locations = sites(bindings.syntax(), start.places, rows.modules, reports);

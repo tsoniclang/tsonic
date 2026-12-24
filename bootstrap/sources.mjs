@@ -12,6 +12,7 @@ export const sources = [
     "diagnostics/admission.ts", "diagnostics/charge.ts", "diagnostics/codes.ts", "diagnostics/counter.ts",
     "diagnostics/detail.ts", "diagnostics/diagnostics.ts", "diagnostics/dimensions.ts", "diagnostics/finding.ts",
     "diagnostics/input.ts", "diagnostics/location.ts", "diagnostics/made.ts", "diagnostics/refusal.ts", "diagnostics/reports.ts",
+    "diagnostics/withheld.ts",
     "evaluate/account.ts", "evaluate/activity.ts", "evaluate/build.ts", "evaluate/call.ts", "evaluate/computed.ts",
     "evaluate/compute.ts", "evaluate/constants.ts", "evaluate/control.ts", "evaluate/describe.ts", "evaluate/digits.ts", "evaluate/entries.ts",
     "evaluate/flags.ts",

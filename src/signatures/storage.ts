@@ -12,6 +12,7 @@ import { type DeclarationId } from "../names/declaration.js";
 import { type TypeId, type TypeRow } from "../types/type-rows.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
+import { Withheld } from "../diagnostics/withheld.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../base/stack.js";
 import { PairIndex } from "../base/pair-index.js";
@@ -128,8 +129,7 @@ export class Storage {
     private schemas: List<Schema>;
     private visited: PairIndex;
     private substitutions: Substitutions;
-    // What a trial found. A type is checked once, so its findings stay until they are reported.
-    private kept: List<Finding>;
+    private withheld: Withheld;
     // All fields have a type. From then on a body can bring new instances.
     complete: boolean;
 
@@ -139,7 +139,7 @@ export class Storage {
         this.schemas = createList<Schema>();
         this.visited = new PairIndex();
         this.substitutions = new Substitutions(null);
-        this.kept = createList<Finding>();
+        this.withheld = new Withheld();
     }
 
     private project(this: mut<Storage>, bindings: Bindings, types: mut<Types>, annotations: Annotations,
@@ -250,12 +250,8 @@ export class Storage {
             if (instance === null) break;
             if (!this.check(bindings, types, annotations, instance, reports)) return false;
         }
-        if (reports.trying()) {
-            reports.withdraw(before, this.kept);
-            return rowCount(this.kept) === 0;
-        }
-        while (rowCount(this.kept) !== 0) if (!reports.report(popRow(this.kept))) return false;
-        return true;
+        // Code with such a type has no layout, so a trial cannot run it.
+        return this.withheld.settle(before, reports) && this.withheld.none();
     }
 
     private stored(this: mut<Storage>, types: mut<Types>, current: TypeId, item: Projection,
