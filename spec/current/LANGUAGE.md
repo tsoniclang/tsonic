@@ -184,6 +184,7 @@ export const limit: uint32 = 1_000;
 const { low, high: top } = bounds;
 type Table<T> = Map<string, T[]>;
 type Pairs<K, V = K, N extends comptime<uint32> = 4> = Map<K, V[N]>;    // proposed
+type Ranks<F extends typefn<[Shape & Copyable, _]>> = F<Row, int32>;    // proposed
 export type Row = { name: string, sizes: int32[2][], next: Row | null };
 export declare function open(path: string): Handle;
 declare class Handle { private constructor(); static make(): Handle; readonly id: int32; close(this: owned<Handle>): void; }
@@ -312,6 +313,7 @@ type A = { f(): void };
 type A = { readonly size: int32 };
 type A = { [name: string]: int32 };
 function f<T = int32>(): void { }
+function f<F extends typefn<[T: Shape]>>(): void { }
 let a = 1;
 f();
 function f(): void { var a = 1; }

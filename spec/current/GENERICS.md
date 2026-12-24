@@ -201,6 +201,38 @@ type arguments. Supplying it directly instead of `PairWithText` is invalid.
   inline containment of positive extent has no finite layout. A zero-length
   fixed array stores no element; its element type must still be well formed.
 
+### Bounds for the arguments of a type constructor
+
+State: proposed. Not decided and not built.
+
+```ts
+interface Ordered { rank(): int32; }
+class Sorted<T extends Ordered> { }
+interface Mapper<F extends typefn<[Ordered]>> { }
+```
+
+`Sorted` fits `F` in `Mapper`. It does not fit `typefn<1>`.
+
+- `typefn<[Ordered, _]>` is a bound with one entry for each argument. An entry
+  is an interface, a shape or a capability, or several with `&`. `_` is an
+  entry without a bound. If no entry has one, the form is `typefn<N>`, and
+  `typefn<[_]>` is KIND01, as are an empty list, `comptime` and `typefn` in
+  an entry, and one that names a parameter of the same list.
+  An entry has no name, no `?` and no `...` (SYN03).
+- In a body, `F<X>` needs an `X` that fulfils the entry (BOUND01). This is
+  checked in the definition, also if nobody uses it. Nothing follows from an
+  entry for `F<X>` itself.
+- A class or an alias fits `typefn<[...]>` if it accepts every argument that
+  the entries permit, proved from declared claims, fields and capabilities and
+  never from the uses in a program (KIND02). So a parameter
+  `F extends typefn<[Ordered]>` can be given on for
+  `typefn<[Ordered & Copyable]>`, and not for `typefn<1>`. A method that
+  implements another one accepts each `F` that the interface permits (IMPL02).
+
+**Open:** whether an entry can also be a set of
+[numeric types](#bounds-of-numeric-types), as in `typefn<[int32 | float64]>`.
+A class with such a bound fits no `typefn` today.
+
 ## Default types
 
 State: proposed. Not decided and not built.
