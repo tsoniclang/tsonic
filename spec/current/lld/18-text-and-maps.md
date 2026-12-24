@@ -123,7 +123,7 @@ The compiler does not use this type for its own source positions. They stay in U
 - whether the operation can fail,
 - whether it stores its inputs in shared storage, and what it does with elements ([part 17](17-arrays.md#7-the-frontend)),
 - whether `null` as the result says that there was no element: `pop`, `get`, `replace` and `take`,
-- its family: resource, list or text. The evaluator uses it to find the code.
+- its family: resource, list, text, map, pattern, unknown or place. The evaluator uses it to find the code. `replace value` is the only one of the family `place`.
 
 An operation with a second input that can be left out, such as `find(b, from)`, is one constant. The number of inputs of the `Call` says which form it is.
 

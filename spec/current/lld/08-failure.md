@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Core and Program](00-core-and-program.md) · [Functions](02-functions.md) · [Ownership](03-ownership.md) · [Evaluation](07-evaluation.md)
 
-This part adds `throw`, `try`, `catch` and `finally`, and completes the checks of `@drop` and `@finish` on paths with an error. `using` needs a lock, a task or a sequence and is in part 9. So are the edges `closed` and `released`.
+This part adds `throw`, `try`, `catch` and `finally`, and completes the checks of `@drop` and `@finish` on paths with an error. `using` needs a lock and is in part 9. So are the edges `closed` and `released`.
 
 ## 1. Files
 
@@ -31,11 +31,15 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 | `Call` of an instance | if its body can let an error out |
 | `Call` of a function value whose body is known (part 6) | if this body can let an error out |
 | `Call` of another function value, an interface or an open target | always |
-| `Call` of a built-in operation | if its constant in `types/operations` says so: `lock`, `remove` of a list, `slice` of an array, a list or a slice, `split`, and `slice` and `offset16` of a text |
+| `Call` of a built-in operation | if its constant in `types/operations` says so, which is the only place that decides it. It can depend on the number of inputs: `find` of a text fails only with a start, and a `slice` of a whole array never. |
+| `Call` of an operation of a library | if its contract does not say that it cannot ([part 14](14-descriptions.md)) |
+| `Find` of a map, `Split` | if the field `fails` is true: `m[key]` of a map, and `split` with a place that is not known to be inside |
+| the step of a sequence (`Advance`) | always ([part 15](15-iteration-and-async.md)) |
 | `Compare` of two positions | always, because their texts can be different |
 | `Await` | always |
-| `Bound` | When `fails` is true. Typing skips this operation for a known valid index. An open length keeps the failure edge. After substitution both operands can be known. A valid index clears the flag in the closed body, an invalid one gives INDEX01. |
+| `Bound` | if the field `fails` is true. Typing skips this operation for a known valid index. An open length keeps the failure edge. After substitution both operands can be known. A valid index clears the flag in the closed body, an invalid one gives INDEX01. |
 | `Arithmetic`, `Unary`, `Convert` | what `types/faults` says |
+| `OpenCompute` | if the operation can fail for one member of the bound ([part 5](05-generics.md)) |
 | a release: of a value whose scope ends, of a temporary at the end of its statement, of a value that is replaced, of the elements that a list, a map or a set loses | if the release of its type can fail, see below |
 
 `Arithmetic`, `Unary` and `Convert` in core get a field `fails`. Typing decides it, because only typing knows the constant locals, and lowering copies it. Verify reads it. A target can leave out the test of a divisor if `fails` is false. The interpreter treats a fault of such an operation as a fault of the compiler.

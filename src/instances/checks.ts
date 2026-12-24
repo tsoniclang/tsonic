@@ -178,7 +178,7 @@ export function checks(types: mut<Types>, rows: BodyRows, map: mut<Relocation>, 
             else if (size !== null && at !== null) map.prove(i);
         }
         if (is<Find>(op) && op.misses) {
-            const target = new BuiltInTarget(builtLook, rows.places.at(op.map).type);
+            const target = new BuiltInTarget(builtLook, rows.places.at(op.map).type, null);
             if (!dimensions.builtIn(types, map, target, row.origin, reports)) valid = false;
         }
         if (is<ArrayBuild>(op) && !dimensions.array(types, map, op, row.origin, reports)) valid = false;

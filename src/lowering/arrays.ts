@@ -52,7 +52,7 @@ function countOf(frame: mut<Frame>, node: NodeId, list: PlaceId, type: TypeId): 
     const count = frame.temporary(domain);
     const operation = frame.targets.kind(type).same(kindString) ? builtUnits : builtCount;
     const taken = frame.builder.rows.pool.run(inputs);
-    frame.emit(new Origin(node, roleWritten), new Call(count, new BuiltInTarget(operation, type), taken));
+    frame.emit(new Origin(node, roleWritten), new Call(count, new BuiltInTarget(operation, type, null), taken));
     return count;
 }
 

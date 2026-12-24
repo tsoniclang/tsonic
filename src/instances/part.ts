@@ -95,7 +95,11 @@ export class References {
             const target = op.target;
             if (is<Id<InstanceKey>>(target)) appendRow(this.calls, new BodyUse(target, row.origin));
             else if (is<Id<ExternalKey>>(target)) appendRow(this.externals, new ExternalUse(target, row.origin));
-            else if (is<BuiltInTarget>(target)) this.type(target.type);
+            else if (is<BuiltInTarget>(target)) {
+                this.type(target.type);
+                const view = target.view;
+                if (view !== null) this.type(view);
+            }
             const open = openTarget(target);
             if (is<RequirementTarget>(open)) appendRow(this.requirements, new RequirementUse(open, row.origin));
             if (is<EvaluationTarget>(open)) appendRow(this.evaluations, open);

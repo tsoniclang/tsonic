@@ -24,6 +24,7 @@ const shapeOperation = new Operation("has");
 const unsafeOperation = new Operation("unsafe");
 const moveOperation = new Operation("move");
 const copyOperation = new Operation("copy");
+const replaceOperation = new Operation("replace");
 // The name of a type of the syntax. As a value it has only members, such as `string.fromCode`.
 const textMembers = new Operation("string");
 
@@ -107,6 +108,7 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isUnsafeOperation(): boolean { return this.operation(unsafeOperation); }
     isMoveOperation(): boolean { return this.operation(moveOperation); }
     isCopyOperation(): boolean { return this.operation(copyOperation); }
+    isReplaceOperation(): boolean { return this.operation(replaceOperation); }
     // Whether a member can stand after the name.
     hasMembers(): boolean { return this.isScalar() || this.operation(textMembers) || this.denotes(libraryUnknown); }
 
@@ -191,6 +193,7 @@ export class CoreCatalog {
         this.declare(comptimeOperation);
         this.declare(codeOperation);
         this.declare(moveOperation);
+        this.declare(replaceOperation);
         this.declare(libraryIndex);
         this.declare(librarySlice);
         this.declare(ownedAccess);

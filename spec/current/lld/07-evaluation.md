@@ -20,7 +20,7 @@ This file describes the interpreter: it runs one closed, verified body and gives
 | evaluate/activity | the unions `Activity` and `Goal`, `Departure` | |
 | evaluate/machine | `Machine`: what an evaluation keeps while it waits | running it |
 | evaluate/location | the step from a place to its location, and reading and writing there; the inputs and the result of a call | |
-| evaluate/transfer | `Move`, `Copy`, `Borrow`, `Write` | releases |
+| evaluate/transfer | `Move`, `Copy`, `Borrow`, `Write`, `replace value` | releases |
 | evaluate/compute | `Arithmetic` to `Test` | arithmetic itself, which is in `types` |
 | evaluate/build | `Begin` to `Widen` | |
 | evaluate/entries | the numbers of keys, and where the entry with a key is | the values of the entries |
@@ -78,7 +78,7 @@ A `trail` is a list of origins: the operation, then the calls that led to it, fr
 
 ## 3. Values and storage
 
-    type Value = Scalar | TextValue | ObjectId | FunctionValue | ShownValue | ErrorValue | Location;
+    type Value = Scalar | TextValue | PatternValue | PositionValue | EntryValue | ObjectId | FunctionValue | ShownValue | ErrorValue | Location;
 
     class Cell { value: Value | null; arm: TypeId | null; }
 
@@ -86,6 +86,9 @@ A `trail` is a list of origins: the operation, then the calls that led to it, fr
 | --- | --- |
 | `Scalar` | number, truth value, index, absence |
 | `TextValue` | the text |
+| `PatternValue` | the text of a pattern. No evaluation asks what it matches. |
+| `PositionValue` | a text and the offset in it |
+| `EntryValue` | the position of an entry in a map or a set, or none |
 | `ObjectId` | an object of a class, an array |
 | `FunctionValue` | instance, closure or external function, and the environment object or null |
 | `ShownValue` | an interface value: delivery, the location of the object, and whether it owns the object |
@@ -97,7 +100,8 @@ A **cell** holds a value or is empty. If its type is a union, `arm` names the ac
 **Everything that can be lent is a cell of an object.** An object is a list of cells: the fields of a class, the elements of an array, the slots of a frame, the captures of a closure, or one cell for the object that an interface value owns. A `Location` is an object and a position. A module constant is not copied to be read. So `Location` is the union of
 - `CellPlace(object, position)`,
 - `ConstantPlace(constant)`, a part of a module constant,
-- `ZeroPlace(type)`, an element of a module constant that is not listed because it is zero.
+- `ZeroPlace(type)`, an element of a module constant that is not listed because it is zero,
+- `SlicePlace(whole, start, count)`, a part of the elements that one of the other three has.
 
 `Widen` can work on a loan: a `Circle` that was lent is passed as `Circle | null`. Then the cell that holds the loan has the arm, and whoever follows the loan sees the referent with this arm. A cell that holds a location has no other use for its arm.
 
@@ -161,6 +165,8 @@ The machine never works out what to release. It looks for the row `(scope, edge)
 
 **Order.** An operation reads its operands when it runs. Inputs of a call are taken from left to right. The callee of a `ValueTarget` is read and not taken: a function value can be called again.
 
+**`replace value`** gives the result the cell of the place and stores the new one there. It pays like a `Move` and a `Write`. `exchange` pays the same for two elements.
+
 **A constant where a loan for reading is expected** becomes a loan of this constant. Nothing is made or copied. The content decides: of the input slot of the called body, of the slot or field that a `Write` stores into, of the result of a `Widen`, and the access of an `InterfaceBuild`. The value of a capture always comes from an operation before.
 
 ## 5. Releases
@@ -221,7 +227,7 @@ These numbers differ from version 0.2.0, which charged for syntax nodes. The lim
 | --- | --- |
 | CONST02 | driver, from `NeededInstance` and `NeededConstant` |
 | CONST03 | `Prohibited` |
-| CONST04 | `Escaped`: `ZeroDivisor`, `Overflow`, `ShiftRange`, `Bounds`, `ConversionRange`, `Throw` |
+| CONST04 | `Escaped`, with every fault of `types/operators` except `LockReentry` and `Group`: no evaluation takes a lock or asks a match |
 | evaluationSteps, evaluationFrames, evaluationBytes | `Refused` |
 
 ## 11. Tests

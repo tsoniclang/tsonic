@@ -1,0 +1,100 @@
+{
+  "rules": [
+    {
+      "rule": "The call begins to change the place only when the value is there, so the value can read it.",
+      "cases": [
+        {
+          "name": "an-index-reads-the-count",
+          "library": true,
+          "source": ["export function run():int32{let a:int32[]=[2,7];a.exchange(0,a.count-1);return a[0];}"],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 7 }]
+        },
+        {
+          "name": "name-replace-and-read",
+          "library": true,
+          "source": ["class Box{n:int32;constructor(n:int32){this.n=n;}}", "export function run():int32{let x:int32=3;const before=replace(x,x+4);return before*10+x;}"],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 37 }]
+        },
+        {
+          "name": "loan-replace-and-read",
+          "library": true,
+          "source": [
+            "class Box{n:int32;constructor(n:int32){this.n=n;}}",
+            "export function run():int32{let v:int32=3;let x:mut<int32>=v;const before=replace(x,x+4);return before*10+x;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 37 }]
+        },
+        {
+          "name": "field-replace-and-read",
+          "library": true,
+          "source": [
+            "class Box{n:int32;constructor(n:int32){this.n=n;}}",
+            "export function run():int32{let x=new Box(3);const before=replace(x.n,x.n+4);return before*10+x.n;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 37 }]
+        },
+        {
+          "name": "array-replace-and-read",
+          "library": true,
+          "source": [
+            "class Box{n:int32;constructor(n:int32){this.n=n;}}",
+            "export function run():int32{let x:int32[1]=[3];const before=replace(x[0],x[0]+4);return before*10+x[0];}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 37 }]
+        },
+        {
+          "name": "list-replace-and-read",
+          "library": true,
+          "source": [
+            "class Box{n:int32;constructor(n:int32){this.n=n;}}",
+            "export function run():int32{let x:int32[]=[3];const before=replace(x[0],x[0]+4);return before*10+x[0];}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 37 }]
+        },
+        {
+          "name": "slice-replace-and-read",
+          "library": true,
+          "source": [
+            "class Box{n:int32;constructor(n:int32){this.n=n;}}",
+            "export function run():int32{let a:int32[]=[3];let x:mut<Slice<int32>>=a.slice(0);const before=replace(x[0],x[0]+4);return before*10+x[0];}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 37 }]
+        },
+        {
+          "name": "map-replace-and-read",
+          "library": true,
+          "source": [
+            "class Box{n:int32;constructor(n:int32){this.n=n;}}",
+            "export function run():int32{let x=new Map<int32,int32>();x.set(1,3);const before=replace(x[1],x[1]+4);return before*10+x[1];}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 37 }]
+        },
+        {
+          "name": "constant-replace",
+          "library": true,
+          "source": ["function changed():int32{let x:int32=2;const old=replace(x,x+5);return old*10+x;}", "export function run():int32{return comptime(changed());}"],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 27 }]
+        },
+        {
+          "name": "ordinary-replacement-of-two-owners",
+          "library": true,
+          "source": [
+            "class Box{n:int32;constructor(n:int32){this.n=n;}}",
+            "export function run():int32{let a=new Box(3);const old=replace(a,new Box(a.n+2));return old.n*10+a.n;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 35 }]
+        }
+      ]
+    }
+  ]
+}

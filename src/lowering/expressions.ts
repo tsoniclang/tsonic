@@ -181,7 +181,7 @@ class Expressions {
     }
 
     private operands(this: mut<Expressions>, frame: Frame, rows: TypedRows, call: ResourceCall): void {
-        const to = call.input;
+        const to = call.input === null ? null : call.input.type;
         for (let i: uint32 = call.count; i > 0; i -= 1) {
             const id = rows.argument(call.first, i - 1);
             const mode = frame.targets.passing(call.operation, call.type, i - 1);

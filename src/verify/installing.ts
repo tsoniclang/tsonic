@@ -1,0 +1,93 @@
+import type { IdList } from "../base/id-list.js";
+import { noMembers } from "../base/id-sets.js";
+import type { OperationId } from "../core/operation.js";
+import type { SlotId } from "../core/slot.js";
+import type { Region } from "../flow/regions.js";
+import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { type List, rowAt, rowCount } from "../platform/list.js";
+import type { Ledger, Reach } from "./access.js";
+import { by, Reached } from "./entries.js";
+import { Cells } from "./inside.js";
+import { settled } from "./origins.js";
+import { type Lending, noSupport, type SupportId } from "./supports.js";
+
+// One place that gets a value. If it is exact, the value replaces what was there.
+class Goal implements ImplicitlyCopyable {
+    readonly at: Reached;
+    readonly exact: boolean;
+
+    constructor(at: Reached, exact: boolean) {
+        this.at = at;
+        this.exact = exact;
+    }
+}
+
+// The arms of a choice store different loans in one temporary. The operation has made the value in the slot.
+export function chosen(ledger: mut<Ledger>, loans: List<SupportId>, reach: Reach, value: SlotId, filler: OperationId): void {
+    if (!reach.direct() || rowCount(reach.ends) !== 1) return;
+    const region = rowAt(reach.ends, 0).region;
+    if (ledger.storage.loose(region)) return;
+    if (ledger.body.rows.slots.at(ledger.rootOf(region)).name !== null) return;
+    const cells = ledger.storage.all(region, reach.type, reach.content.owned());
+    const sources = ledger.storage.ofSlot(value);
+    for (let position: uint32 = 0; position < rowCount(loans); position += 1) {
+        ledger.makers.made(ledger.supports, cells.at(position), rowAt(loans, position), sources.at(position), filler);
+    }
+}
+
+// The value goes to each of the places.
+export function install(ledger: mut<Ledger>, held: mut<Lending>, loans: List<SupportId>, reach: Reach): void {
+    const only = rowCount(reach.ends) === 1;
+    for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
+        const end = rowAt(reach.ends, position);
+        if (ledger.storage.loose(end.region)) {
+            scatter(ledger, held, loans, end, reach);
+            continue;
+        }
+        const cells = ledger.storage.all(end.region, reach.type, reach.content.owned());
+        const exact = only && ledger.storage.exact(end.region);
+        put(ledger, held, loans, cells, new Goal(end, exact));
+    }
+}
+
+// The value goes to the slot of a result.
+export function fill(ledger: mut<Ledger>, held: mut<Lending>, loans: List<SupportId>, result: SlotId): void {
+    const region = ledger.storage.slot(result);
+    const cells = ledger.storage.ofSlot(result);
+    put(ledger, held, loans, cells, new Goal(new Reached(region, by(noMembers<Region>())), true));
+}
+
+// Every loan of the value can be in every cell of a place that is not known. Nothing is gone there.
+function scatter(ledger: mut<Ledger>, held: mut<Lending>, loans: List<SupportId>, at: Reached, reach: Reach): void {
+    let all = noSupport();
+    for (let position: uint32 = 0; position < rowCount(loans); position += 1) {
+        all = ledger.supports.union(all, rowAt(loans, position));
+    }
+    const support = settled(ledger, all, at);
+    const cells = new Cells(ledger.storage, at.region, reach.type, reach.content.owned());
+    if (cells.count(0) === 0 && ledger.supports.entryCount(support) !== 0 && !ledger.storage.stays(at.region)) {
+        throw new Error("A loan has no cell in this place");
+    }
+    for (let next: uint32 = 0; next < cells.count(0); next += 1) {
+        const before = ledger.supportOf(held, cells.at(0, next));
+        const both = ledger.supports.union(before, support);
+        ledger.store(held, cells.at(0, next), both);
+    }
+}
+
+// Several positions can have the same cell. They follow each other.
+function put(ledger: mut<Ledger>, held: mut<Lending>, loans: List<SupportId>, cells: IdList<Region>, goal: Goal): void {
+    for (let position: uint32 = 0; position < cells.count(); position += 1) {
+        const cell = cells.at(position);
+        const known = position < rowCount(loans) ? rowAt(loans, position) : noSupport();
+        const support = settled(ledger, known, goal.at);
+        const again = position !== 0 && cells.at(position - 1).same(cell);
+        if (goal.exact && !again) {
+            ledger.store(held, cell, support);
+            continue;
+        }
+        const before = ledger.supportOf(held, cell);
+        const both = ledger.supports.union(before, support);
+        ledger.store(held, cell, both);
+    }
+}

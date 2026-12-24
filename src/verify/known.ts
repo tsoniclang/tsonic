@@ -2,6 +2,7 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import { Complete, Widen } from "../core/build.js";
+import { BuiltInTarget, Call } from "../core/call.js";
 import type { Operation } from "../core/operation.js";
 import type { Taken } from "../core/place.js";
 import { Slot } from "../core/slot.js";
@@ -46,6 +47,14 @@ export class Known {
         } else if (is<Widen>(row)) this.value(records, held, row.value);
         else if (is<Complete>(row)) this.inside(records, held, records.subjects.slot(row.object));
         else if (is<Move>(row)) this.moved(records, held, row);
+        else if (is<Call>(row)) this.replaced(records, row);
+    }
+
+    // The value that was replaced. Another call says nothing about its result.
+    private replaced(this: mut<Known>, records: Records, row: Call): void {
+        const target = row.target;
+        const view = is<BuiltInTarget>(target) ? target.view : null;
+        if (view !== null) this.state = allowed(records.evidence.duty(view));
     }
 
     // Nobody has to finish a constant.

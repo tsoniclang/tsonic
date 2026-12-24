@@ -282,12 +282,14 @@ export class Execution {
         const done = popRow(this.work);
         this.active.pop();
         if (!is<Produced>(result)) return this.stopped(headers, evaluations, done, result, reports);
-        if (result.type === null) {
+        // Nothing of an AST leaves the compiler, also not a reference to a type.
+        const text = this.requests.isText(position);
+        if (result.type === null || (!text && headers.leadsToAst(this.bindings, result.type))) {
             reports.report(Finding.plain(issueCONST03, site, null));
             this.failed.insert(position, 0, 0);
             return false;
         }
-        if (this.requests.isText(position)) {
+        if (text) {
             appendRow<ComputedText | null>(this.computed, computedText(done.machine, headers.types(), result, textField, typesField));
             return true;
         }

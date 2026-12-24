@@ -133,7 +133,15 @@ exchange(row[i], row[j]);    // i and j could be equal
                  ^ ACCESS03 Two parts of this statement use the same value, and one of them changes it or takes it away.
 ```
 
-Read both values and write them back instead.
+`exchange` lets two elements change places. The two positions can be equal, and both are checked before anything changes.
+
+```ts run example() = 31
+export function example(): int32 {
+    let row: int32[2] = [1, 3];
+    row.exchange(0, 1);
+    return row[0] * 10 + row[1];
+}
+```
 
 ## Arrays of arrays
 

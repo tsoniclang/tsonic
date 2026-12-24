@@ -143,6 +143,8 @@ export interface Evidence {
     field(type: TypeId, position: uint32): Field;
     // The type of what is inside of a list, a map or a set. Null for any other type.
     element(type: TypeId): TypeId | null;
+    // The same, and that of an array and a slice.
+    inside(type: TypeId): TypeId | null;
     // The type is a slice. The numbers of its elements are not those of its source.
     partial(type: TypeId): boolean;
     // The arms of a union. Other types have none.

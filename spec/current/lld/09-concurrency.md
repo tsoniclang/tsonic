@@ -370,4 +370,4 @@ Differences from 0.2.0:
 - The interpreter does not run tasks. The backend runs the emitted programs: completion, error, closing before the first advance, closing at each suspension, an error while closing, and a lock that is taken twice.
 - 1,000 suspensions with 1,000 locals, of which few are used later, with the work that is charged.
 
-Async methods, async arrows, async generators and `for … of` are not part of the language.
+Methods and arrows with `async`, generators and `for … of` follow the same rules for suspensions, threads and lifetimes. [Part 15](15-iteration-and-async.md) has what is special about them.

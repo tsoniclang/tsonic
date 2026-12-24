@@ -1,0 +1,343 @@
+{
+  "rules": [
+    {
+      "rule": "Both index expressions run from left to right. Check both bounds before exchanging two elements of a mutable array, list or slice.",
+      "cases": [
+        {
+          "name": "array-reverse",
+          "library": true,
+          "source": [
+            "function first(x:mut<int32>,n:uint32):uint32{x=x*10+1;return n;}",
+            "function second(x:mut<int32>,n:uint32):uint32{x=x*10+2;return n;}",
+            "export function run():int32{let a:int32[2]=[2,7];let n:int32=0;try{a.exchange(first(n,0),second(n,1));}catch(e){return -(n*100+a[0]*10+a[1]);}return n*100+a[0]*10+a[1];}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1272 }]
+        },
+        {
+          "name": "array-self",
+          "library": true,
+          "source": [
+            "function first(x:mut<int32>,n:uint32):uint32{x=x*10+1;return n;}",
+            "function second(x:mut<int32>,n:uint32):uint32{x=x*10+2;return n;}",
+            "export function run():int32{let a:int32[2]=[2,7];let n:int32=0;try{a.exchange(first(n,1),second(n,1));}catch(e){return -(n*100+a[0]*10+a[1]);}return n*100+a[0]*10+a[1];}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1227 }]
+        },
+        {
+          "name": "array-bad-first",
+          "library": true,
+          "source": [
+            "function first(x:mut<int32>,n:uint32):uint32{x=x*10+1;return n;}",
+            "function second(x:mut<int32>,n:uint32):uint32{x=x*10+2;return n;}",
+            "export function run():int32{let a:int32[2]=[2,7];let n:int32=0;try{a.exchange(first(n,2),second(n,0));}catch(e){return -(n*100+a[0]*10+a[1]);}return n*100+a[0]*10+a[1];}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": -1227 }]
+        },
+        {
+          "name": "array-bad-second",
+          "library": true,
+          "source": [
+            "function first(x:mut<int32>,n:uint32):uint32{x=x*10+1;return n;}",
+            "function second(x:mut<int32>,n:uint32):uint32{x=x*10+2;return n;}",
+            "export function run():int32{let a:int32[2]=[2,7];let n:int32=0;try{a.exchange(first(n,1),second(n,2));}catch(e){return -(n*100+a[0]*10+a[1]);}return n*100+a[0]*10+a[1];}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": -1227 }]
+        },
+        {
+          "name": "array-bad-both",
+          "library": true,
+          "source": [
+            "function first(x:mut<int32>,n:uint32):uint32{x=x*10+1;return n;}",
+            "function second(x:mut<int32>,n:uint32):uint32{x=x*10+2;return n;}",
+            "export function run():int32{let a:int32[2]=[2,7];let n:int32=0;try{a.exchange(first(n,3),second(n,3));}catch(e){return -(n*100+a[0]*10+a[1]);}return n*100+a[0]*10+a[1];}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": -1227 }]
+        },
+        {
+          "name": "list-reverse",
+          "library": true,
+          "source": [
+            "function first(x:mut<int32>,n:uint32):uint32{x=x*10+1;return n;}",
+            "function second(x:mut<int32>,n:uint32):uint32{x=x*10+2;return n;}",
+            "export function run():int32{let a:int32[]=[2,7];let n:int32=0;try{a.exchange(first(n,0),second(n,1));}catch(e){return -(n*100+a[0]*10+a[1]);}return n*100+a[0]*10+a[1];}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1272 }]
+        },
+        {
+          "name": "list-self",
+          "library": true,
+          "source": [
+            "function first(x:mut<int32>,n:uint32):uint32{x=x*10+1;return n;}",
+            "function second(x:mut<int32>,n:uint32):uint32{x=x*10+2;return n;}",
+            "export function run():int32{let a:int32[]=[2,7];let n:int32=0;try{a.exchange(first(n,1),second(n,1));}catch(e){return -(n*100+a[0]*10+a[1]);}return n*100+a[0]*10+a[1];}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1227 }]
+        },
+        {
+          "name": "list-bad-first",
+          "library": true,
+          "source": [
+            "function first(x:mut<int32>,n:uint32):uint32{x=x*10+1;return n;}",
+            "function second(x:mut<int32>,n:uint32):uint32{x=x*10+2;return n;}",
+            "export function run():int32{let a:int32[]=[2,7];let n:int32=0;try{a.exchange(first(n,2),second(n,0));}catch(e){return -(n*100+a[0]*10+a[1]);}return n*100+a[0]*10+a[1];}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": -1227 }]
+        },
+        {
+          "name": "list-bad-second",
+          "library": true,
+          "source": [
+            "function first(x:mut<int32>,n:uint32):uint32{x=x*10+1;return n;}",
+            "function second(x:mut<int32>,n:uint32):uint32{x=x*10+2;return n;}",
+            "export function run():int32{let a:int32[]=[2,7];let n:int32=0;try{a.exchange(first(n,1),second(n,2));}catch(e){return -(n*100+a[0]*10+a[1]);}return n*100+a[0]*10+a[1];}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": -1227 }]
+        },
+        {
+          "name": "list-bad-both",
+          "library": true,
+          "source": [
+            "function first(x:mut<int32>,n:uint32):uint32{x=x*10+1;return n;}",
+            "function second(x:mut<int32>,n:uint32):uint32{x=x*10+2;return n;}",
+            "export function run():int32{let a:int32[]=[2,7];let n:int32=0;try{a.exchange(first(n,3),second(n,3));}catch(e){return -(n*100+a[0]*10+a[1]);}return n*100+a[0]*10+a[1];}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": -1227 }]
+        },
+        {
+          "name": "slice-reverse",
+          "library": true,
+          "source": [
+            "function first(x:mut<int32>,n:uint32):uint32{x=x*10+1;return n;}",
+            "function second(x:mut<int32>,n:uint32):uint32{x=x*10+2;return n;}",
+            "export function run():int32{let xs:int32[]=[9,2,7,5];let a:mut<Slice<int32>>=xs.slice(1,3);let n:int32=0;try{a.exchange(first(n,0),second(n,1));}catch(e){return -(n*100+a[0]*10+a[1]);}return n*100+a[0]*10+a[1];}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1272 }]
+        },
+        {
+          "name": "slice-self",
+          "library": true,
+          "source": [
+            "function first(x:mut<int32>,n:uint32):uint32{x=x*10+1;return n;}",
+            "function second(x:mut<int32>,n:uint32):uint32{x=x*10+2;return n;}",
+            "export function run():int32{let xs:int32[]=[9,2,7,5];let a:mut<Slice<int32>>=xs.slice(1,3);let n:int32=0;try{a.exchange(first(n,1),second(n,1));}catch(e){return -(n*100+a[0]*10+a[1]);}return n*100+a[0]*10+a[1];}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1227 }]
+        },
+        {
+          "name": "slice-bad-first",
+          "library": true,
+          "source": [
+            "function first(x:mut<int32>,n:uint32):uint32{x=x*10+1;return n;}",
+            "function second(x:mut<int32>,n:uint32):uint32{x=x*10+2;return n;}",
+            "export function run():int32{let xs:int32[]=[9,2,7,5];let a:mut<Slice<int32>>=xs.slice(1,3);let n:int32=0;try{a.exchange(first(n,2),second(n,0));}catch(e){return -(n*100+a[0]*10+a[1]);}return n*100+a[0]*10+a[1];}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": -1227 }]
+        },
+        {
+          "name": "slice-bad-second",
+          "library": true,
+          "source": [
+            "function first(x:mut<int32>,n:uint32):uint32{x=x*10+1;return n;}",
+            "function second(x:mut<int32>,n:uint32):uint32{x=x*10+2;return n;}",
+            "export function run():int32{let xs:int32[]=[9,2,7,5];let a:mut<Slice<int32>>=xs.slice(1,3);let n:int32=0;try{a.exchange(first(n,1),second(n,2));}catch(e){return -(n*100+a[0]*10+a[1]);}return n*100+a[0]*10+a[1];}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": -1227 }]
+        },
+        {
+          "name": "slice-bad-both",
+          "library": true,
+          "source": [
+            "function first(x:mut<int32>,n:uint32):uint32{x=x*10+1;return n;}",
+            "function second(x:mut<int32>,n:uint32):uint32{x=x*10+2;return n;}",
+            "export function run():int32{let xs:int32[]=[9,2,7,5];let a:mut<Slice<int32>>=xs.slice(1,3);let n:int32=0;try{a.exchange(first(n,3),second(n,3));}catch(e){return -(n*100+a[0]*10+a[1]);}return n*100+a[0]*10+a[1];}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": -1227 }]
+        },
+        {
+          "name": "sort-only-the-middle",
+          "library": true,
+          "source": [
+            "export function run():int32{let a:int32[]=[8,7,2,5];{let s:mut<Slice<int32>>=a.slice(1,3);s.exchange(0,1);}return a[0]*1000+a[1]*100+a[2]*10+a[3];}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 8275 }]
+        },
+        {
+          "name": "throw-in-second-wins-over-bad-first",
+          "library": true,
+          "source": [
+            "function fail():uint32{throw new Error(\"second\");}",
+            "export function run():string{let a:int32[]=[4];try{a.exchange(2,fail());}catch(e){return e.message;}return \"no\";}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "second" }]
+        },
+        {
+          "name": "throw-in-first-skips-second",
+          "library": true,
+          "source": [
+            "function fail():uint32{throw new Error(\"first\");}",
+            "function second(x:mut<int32>,n:uint32):uint32{x=x*10+2;return n;}",
+            "export function run():int32{let a:int32[]=[4];let n:int32=0;try{a.exchange(fail(),second(n,0));}catch(e){return n*10+a[0];}return 0;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 4 }]
+        },
+        {
+          "name": "readonly-list-cannot-exchange",
+          "library": true,
+          "source": ["export function run():int32{const a:int32[]=[2,7];a.exchange(0,1);return a[0];}"],
+          "refused": [{ "code": "ACCESS01", "at": "a", "start": 50, "end": 51, "related": [] }]
+        },
+        {
+          "name": "index-may-not-mutate-the-receiver",
+          "library": true,
+          "source": ["function grow(x:mut<int32[]>):uint32{x.add(7);return 1;}", "export function run():int32{let a:int32[]=[1,2];a.exchange(0,grow(a));return a[0];}"],
+          "refused": [
+            {
+              "code": "ACCESS03",
+              "at": "a",
+              "start": 123,
+              "end": 124,
+              "reason": "Get this value in a statement before, and put it into a const.",
+              "related": [{ "at": "a", "start": 105, "end": 106 }]
+            }
+          ]
+        },
+        {
+          "name": "constant-exchange",
+          "library": true,
+          "source": [
+            "function switchIt():int32{let a:int32[2]=[2,7];a.exchange(0,1);return a[0];}",
+            "const k:int32=switchIt();",
+            "export function run():int32{return k;}"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 7 }]
+        },
+        {
+          "name": "empty-list-at-zero",
+          "library": true,
+          "source": ["export function run():int32{let a:int32[]=[];try{a.exchange(0,0);}catch(e){return 1;}return 0;}"],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        }
+      ]
+    },
+    {
+      "rule": "The positions of `exchange` are independent of what the elements are, and every element keeps its owner.",
+      "cases": [
+        {
+          "name": "elements-with-an-owner",
+          "source": "class Box { n: int32; constructor(n: int32) { this.n = n; } } export function run(): int32 { let a = [new Box(1), new Box(2), new Box(3)]; a.exchange(0, 2); return a[0].n * 100 + a[1].n * 10 + a[2].n; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 321 }]
+        },
+        {
+          "name": "elements-of-an-open-type",
+          "source": "function turn<T>(xs: mut<T[]>): void { for (let i: uint32 = 0; i < xs.count / 2; i += 1) { const j = xs.count - 1 - i; xs.exchange(i, j); } } export function run(): int32 { let a: int32[] = [1, 2, 3]; turn(a); return a[0] * 100 + a[1] * 10 + a[2]; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 321 }]
+        },
+        {
+          "name": "elements-that-can-be-absent",
+          "source": "export function run(): int32 { let a: (int32 | null)[] = [null, 4]; a.exchange(0, 1); return (a[0] ?? 0) * 10 + (a[1] ?? 7); }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 47 }]
+        },
+        {
+          "name": "rows-of-a-grid",
+          "source": "export function run(): int32 { let a: int32[2][2] = [[1, 2], [3, 4]]; a.exchange(0, 1); a[0].exchange(0, 1); return a[0][0] * 1000 + a[0][1] * 100 + a[1][0] * 10 + a[1][1]; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 4312 }]
+        },
+        {
+          "name": "a-list-in-a-field",
+          "source": "class Heap { rows: int32[]; constructor() { this.rows = [3, 1]; } top(this: mut<Heap>): int32 { this.rows.exchange(0, this.last()); return this.rows[0]; } private last(): uint32 { return 1; } } export function run(): int32 { let heap = new Heap(); return 0; }",
+          "library": true,
+          "refused": [
+            {
+              "code": "ACCESS03",
+              "at": "this",
+              "start": 118,
+              "end": 122,
+              "reason": "Get this value in a statement before, and put it into a const.",
+              "related": [{ "at": "this.rows", "start": 96, "end": 105 }]
+            }
+          ]
+        },
+        {
+          "name": "a-list-in-a-field-with-a-position-from-before",
+          "source": "class Heap { rows: int32[]; constructor() { this.rows = [3, 1]; } top(this: mut<Heap>): int32 { const end = this.rows.count - 1; this.rows.exchange(0, end); return this.rows[0]; } } export function run(): int32 { let heap = new Heap(); return heap.top(); }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "when-the-program-is-built",
+          "source": "function sorted(): int32 { let a: int32[] = [2, 1]; if (a[0] > a[1]) a.exchange(0, 1); return a[0] * 10 + a[1]; } export function run(): int32 { return comptime(sorted()); }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 12 }]
+        },
+        {
+          "name": "a-position-is-no-signed-number",
+          "source": "export function run(): int32 { let a: int32[] = [1]; const i: int32 = 0; a.exchange(i, 0); return 0; }",
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "i", "start": 84, "end": 85, "related": [] }]
+        },
+        {
+          "name": "one-position-is-not-enough",
+          "source": "export function run(): int32 { let a: int32[] = [1]; a.exchange(0); return 0; }",
+          "library": true,
+          "refused": [{ "code": "CALL02", "at": "a.exchange(0)", "start": 53, "end": 66, "related": [{ "at": "a.exchange", "start": 53, "end": 63 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "After `exchange` each element can hold what the other one held.",
+      "cases": [
+        {
+          "name": "the-loans-of-elements-stay-inside-of-the-list",
+          "source": "class Box { n: int32; constructor(n: int32) { this.n = n; } } class View { box: borrow<Box>; constructor(box: Box) { this.box = box; } } export function run(): int32 { let one = new Box(1); let two = new Box(2); let a = [new View(one), new View(two)]; a.exchange(0, 1); return a[0].box.n * 10 + a[1].box.n; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 21 }]
+        },
+        {
+          "name": "what-an-element-holds-is-in-use",
+          "source": "class Box { n: int32; constructor(n: int32) { this.n = n; } } class View { box: borrow<Box>; constructor(box: Box) { this.box = box; } } export function run(): int32 { let one = new Box(1); let two = new Box(2); let a = [new View(one), new View(two)]; a.exchange(0, 1); one.n = 5; return a[0].box.n; }",
+          "library": true,
+          "refused": [
+            {
+              "code": "LOAN02",
+              "at": "a[0].box.n",
+              "start": 288,
+              "end": 298,
+              "related": [{ "at": "let a = [new View(one), new View(two)];", "start": 212, "end": 251 }]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
