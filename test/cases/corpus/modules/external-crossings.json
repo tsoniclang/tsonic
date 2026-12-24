@@ -278,14 +278,14 @@
           "accepted": true
         },
         {
-          "name": "generic-an-unsupported-class",
+          "name": "generic-a-class-that-is-not-taken",
           "modules": [
             {"instance": "app", "module": "entry.ts", "text": ["import { size } from \"./native.ts\";", "import { Owner } from \"files\";", "function wrap<T>(): int32 { return size<T>(); }", "export function run(): int32 { return wrap<Owner>(); }"]},
-            {"instance": "app", "module": "native.ts", "text": "export declare function size<T>(): int32;", "named": [{"id": "size", "name": "size", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}]}
+            {"instance": "app", "module": "native.ts", "text": "export declare function size<T>(): int32;", "named": [{"id": "size", "name": "size", "facts": {"fails": false, "thread": "any", "requires": "nothing", "types": [{"takes": "plain"}], "inputs": []}}]}
           ],
           "maps": [["app", "files", ["sys", "files"]]],
           "libraries": [
-            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Owner", "name": "Owner", "text": "export declare class Owner", "members": [], "facts": {"category": "owner", "contains": [["nothing"]]}}]}
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Owner", "name": "Owner", "text": "export declare class Owner", "members": [], "facts": {"category": "owner", "release": "platform"}}]}
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
@@ -297,11 +297,11 @@
           "name": "generic-in-an-arrow",
           "modules": [
             {"instance": "app", "module": "entry.ts", "text": ["import { size } from \"./native.ts\";", "import { Owner } from \"files\";", "function use(f: () => int32): int32 { return f(); }", "function wrap<T>(): int32 { return use(() => size<T>()); }", "export function run(): int32 { return wrap<Owner>(); }"]},
-            {"instance": "app", "module": "native.ts", "text": "export declare function size<T>(): int32;", "named": [{"id": "size", "name": "size", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}]}
+            {"instance": "app", "module": "native.ts", "text": "export declare function size<T>(): int32;", "named": [{"id": "size", "name": "size", "facts": {"fails": false, "thread": "any", "requires": "nothing", "types": [{"takes": "plain"}], "inputs": []}}]}
           ],
           "maps": [["app", "files", ["sys", "files"]]],
           "libraries": [
-            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Owner", "name": "Owner", "text": "export declare class Owner", "members": [], "facts": {"category": "owner", "contains": [["nothing"]]}}]}
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Owner", "name": "Owner", "text": "export declare class Owner", "members": [], "facts": {"category": "owner", "release": "platform"}}]}
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
@@ -313,11 +313,11 @@
           "name": "generic-in-a-method-of-a-generic-class",
           "modules": [
             {"instance": "app", "module": "entry.ts", "text": ["import { size } from \"./native.ts\";", "import { Owner } from \"files\";", "class Box<T> { size(): int32 { return size<T>(); } }", "export function run(): int32 { return new Box<Owner>().size(); }"]},
-            {"instance": "app", "module": "native.ts", "text": "export declare function size<T>(): int32;", "named": [{"id": "size", "name": "size", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}]}
+            {"instance": "app", "module": "native.ts", "text": "export declare function size<T>(): int32;", "named": [{"id": "size", "name": "size", "facts": {"fails": false, "thread": "any", "requires": "nothing", "types": [{"takes": "plain"}], "inputs": []}}]}
           ],
           "maps": [["app", "files", ["sys", "files"]]],
           "libraries": [
-            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Owner", "name": "Owner", "text": "export declare class Owner", "members": [], "facts": {"category": "owner", "contains": [["nothing"]]}}]}
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Owner", "name": "Owner", "text": "export declare class Owner", "members": [], "facts": {"category": "owner", "release": "platform"}}]}
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
@@ -384,7 +384,7 @@
           ],
           "maps": [["app", "files", ["sys", "files"]]],
           "libraries": [
-            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "same", "name": "same", "text": "export declare function same<T>(x: owned<T>): T;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"keeps": true, "escapes": "result"}]}}, {"id": "Handle", "name": "Handle", "text": "export declare class Handle implements ImplicitlyCopyable", "members": [], "facts": {"category": "handle", "contains": [["nothing"]]}}]}
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "same", "name": "same", "text": "export declare function same<T>(x: owned<T>): T;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"keeps": true, "escapes": "result"}]}}, {"id": "Handle", "name": "Handle", "text": "export declare class Handle implements ImplicitlyCopyable", "members": [], "facts": {"category": "handle"}}]}
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,

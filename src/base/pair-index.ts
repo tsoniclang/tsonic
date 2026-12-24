@@ -30,6 +30,7 @@ export class PairIndex {
 
     leftAt(row: uint32): uint32 { return this.lefts.at(row); }
     rightAt(row: uint32): uint32 { return this.rights.at(row); }
+    valueAt(row: uint32): uint32 { return this.values.at(row); }
 
     lookup(left: uint32, right: uint32): uint32 | null {
         const width = this.heads.count();

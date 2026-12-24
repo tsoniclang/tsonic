@@ -1,6 +1,6 @@
 import { type borrow, Error, is, move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
-import { contractExternalClass, routineMethod } from "../syntax/declaration-roles.js";
-import { Contract, Routine, Field } from "../syntax/declaration.js";
+import { routineMethod } from "../syntax/declaration-roles.js";
+import { Routine, Field } from "../syntax/declaration.js";
 import { chargeRelation } from "../diagnostics/dimensions.js";
 import { kindApplication, kindCallable, kindArray, kindGuard, kindInterface, kindMutex, kindNominal, kindSelf, kindShared,
     kindStaticValue, kindTypeConstructor, kindRecord, kindUnion, kindVariable, kindVoid, kindWeak, kindWildcard, lengthVaries, kindMap,
@@ -15,6 +15,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";
+import { externalClass } from "../syntax/production.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import type { Annotations } from "./type-syntax.js";
@@ -198,7 +199,7 @@ class Derivation {
         const target = types.nominalOwner(demand.type);
         const declared = syntax.definition(target.position);
         const contract = syntax.production(declared);
-        if (is<Contract>(contract) && contract.role.same(contractExternalClass) && syntax.outlined(declared)) {
+        if (externalClass(contract) && syntax.outlined(declared)) {
             this.stated = false;
             return true;
         }

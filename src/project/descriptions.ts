@@ -19,9 +19,10 @@ import type { Catalog } from "../source/catalog.js";
 import { AllowedNumber, AllowedText, AllowedTruth, type Fact } from "../source/facts.js";
 import { inputFormNamed, Item, Items, itemMember, ItemPlace, itemType, itemWhole, memberName, Omission } from "../source/items.js";
 import { DescribedUnit, type ModuleId, ModuleKey, SourcePaths } from "../source/project.js";
-import { classRole, contractExternalClass } from "../syntax/declaration-roles.js";
+import { classRole } from "../syntax/declaration-roles.js";
 import { Constructor, Contract, externalOperation, Parameter, Routine } from "../syntax/declaration.js";
 import type { NodeId } from "../syntax/node.js";
+import { externalClass } from "../syntax/production.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { DescribedInput, OmissionInput, OmittedRow, ProjectInput, ReferenceInput, StatementInput } from "./input-data.js";
 
@@ -395,8 +396,7 @@ function written(syntax: Syntax, node: NodeId): string {
 // What stands in a file for something of the platform.
 function external(syntax: Syntax, node: NodeId): boolean {
     const data = syntax.production(node);
-    if (is<Contract>(data)) return data.role.same(contractExternalClass);
-    return (is<Routine>(data) || is<Constructor>(data)) && externalOperation(data);
+    return externalClass(data) || (is<Routine>(data) || is<Constructor>(data)) && externalOperation(data);
 }
 
 // A function or a class of the program. A library is described and has no code here.

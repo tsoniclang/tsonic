@@ -68,7 +68,6 @@ test("the text of a description declares what its row says, and has no code", ()
         api.describeModule(project, "sys", "files", "Files", "1");
         api.declareType(project, "S", "S", "S", text);
         api.stateFact(project, "S", "whole", 0, "category", "handle");
-        api.stateContains(project, "S", "nothing", null, null);
     };
     assert.equal(invalid(run, type(head)), null);
     for (const text of ["export declare class T", "export class S"]) assert.deepEqual(invalid(run, type(text)), ["IN10", "declaration", "S"], text);

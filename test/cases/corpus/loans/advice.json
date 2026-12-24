@@ -221,7 +221,7 @@
               "at": "borrow<string>",
               "start": 13,
               "end": 27,
-              "related": [],
+              "related": [{ "at": "constructor", "start": 29, "end": 40 }],
               "reason": "It can come from more than one input. Write origins<T, a | b>, or borrow<T, a> and mut<T, a>, with the names of the inputs that it comes from."
             }
           ]

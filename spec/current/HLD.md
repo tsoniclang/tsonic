@@ -296,7 +296,7 @@ It makes no ownership decision. Release, copy, move and borrow come from the pro
 3. No mode flags that change what a function does. Different work is a different type or function.
 4. If a type can exclude a state, no runtime check for it. An internal `throw` needs a reason that the type system cannot express.
 5. Generic code where the same algorithm serves several types (Arena, Table, drivers). Interfaces where several implementations exist (Rule, Merge). Nowhere else.
-6. Recursion over trees is allowed. Written nesting has a limit that the parser enforces; the limit is the same in every compiler, because each has to accept the same programs. It is the highest value that is safe on Node and on a 1 MB native stack, and it has a test. Lists, modules, forwarding chains, instances and evaluation do not use the host stack. Long left-hand chains (`a + b + c`, `a.b.c`) are walked by one shared spine loop.
+6. Recursion over trees is allowed. Written nesting has a limit that the parser enforces; the limit is the same in every compiler, because each has to accept the same programs. It is the highest value that is safe on Node and on a 1 MB native stack, and it has a test. Lists, modules, forwarding chains, instances and evaluation do not use the host stack. There is one exception: a chain of local constants that a question reads goes one call deep for each constant ([evaluation](lld/07-evaluation.md)). Long left-hand chains (`a + b + c`, `a.b.c`) are walked by one shared spine loop.
 7. No JavaScript-only features. No `Object.freeze`, no `undefined`.
 8. Comments say why. Names are whole words.
 

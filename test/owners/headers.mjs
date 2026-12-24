@@ -4,7 +4,7 @@ const queries = new Map([
     ["Pending.constant", "const need = view.input; return is<NeedConstant>(need) ? need.constant : null;"],
     ["Pending.dependency", "const need = view.input; return is<NeedHeader>(need) ? need.header : null;"],
     ["HeaderState.pending", "return is<Pending>(view) ? view : null;"],
-    ["HeaderState.finished", "return is<Finished>(view) ? ownerOf(view.header) : null;"],
+    ["HeaderState.finished", "return is<Finished>(view) ? view.header.declaration : null;"],
     ["HeaderState.failure", "return is<Failed>(view) ? view.site : null;"],
     ["PrerequisiteAnswer.constant", "return new PrerequisiteAnswer(request, new ConstantAnswer(id, term));"],
     ["PrerequisiteAnswer.dependency", "return new PrerequisiteAnswer(request, key);"],

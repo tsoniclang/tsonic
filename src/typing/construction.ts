@@ -8,9 +8,9 @@ import type { Bindings } from "../names/scopes.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/completed.js";
 import { CallableHeader, ClassHeader } from "../signatures/publication.js";
-import { type ComputedFunction, Constructor, Contract, Parameter, Routine } from "../syntax/declaration.js";
-import { contractExternalClass } from "../syntax/declaration-roles.js";
+import { type ComputedFunction, Constructor, Parameter, Routine } from "../syntax/declaration.js";
 import type { NodeId } from "../syntax/node.js";
+import { externalClass } from "../syntax/production.js";
 import { ownedPassing, PassingMode, type TypeId } from "../types/type-rows.js";
 import { BodyResult, type TypedRows } from "./body.js";
 import type { Context, Output } from "./context.js";
@@ -26,7 +26,7 @@ export function checkConstructors(bindings: Bindings, headers: Headers, reports:
         if (!is<ClassHeader>(header) || header.fields === 0 || bindings.initializer(owner) !== null) continue;
         // The platform fills the fields of its values.
         const data = syntax.production(bindings.definition(owner));
-        if (header.rule !== null || (is<Contract>(data) && data.role.same(contractExternalClass))) continue;
+        if (header.rule !== null || externalClass(data)) continue;
         const name = syntax.span(bindings.nameNode(owner));
         for (let slot: uint32 = 0; slot < header.fields; slot += 1) {
             const field = bindings.fieldAt(owner, slot);

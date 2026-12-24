@@ -15,7 +15,7 @@ import { type EntryRow, entryRows, type ModuleRow, moduleRows } from "./public/p
 import { Wanted } from "./public/wanted.js";
 import { Route } from "./source/catalog.js";
 import { AllowedNumber, AllowedText, AllowedTruth, callTimeNamed, type Fact, factNamed, requiresNamed, Statement, type Subject,
-    containsNamed, subjectInput, subjectNamed, subjectWhole, threadNamed, writesNamed } from "./source/facts.js";
+    subjectInput, subjectNamed, subjectWhole, threadNamed, writesNamed } from "./source/facts.js";
 import { AnalysisLimits, EvaluationLimits, SourceLimits } from "./source/limits.js";
 import { ModuleKey, SourcePaths } from "./source/project.js";
 
@@ -179,11 +179,6 @@ export function stateRequires(project: mut<SourceProject>, id: string, subject: 
 
 export function stateThread(project: mut<SourceProject>, id: string, place: string, position: uint32): void {
     state(project, id, "thread", stated(subjectWhole, 0, threadNamed(place, position)));
-}
-
-// One row for each part that a value of the class has inside, or one that says that there is none.
-export function stateContains(project: mut<SourceProject>, id: string, part: string, name: string | null, access: string | null): void {
-    state(project, id, "contains", stated(subjectWhole, 0, containsNamed(part, name, access)));
 }
 
 // One more value that the input can have. Without such a row it can have every value.

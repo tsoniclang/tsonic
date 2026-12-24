@@ -127,13 +127,12 @@ IN10 text native.ts
 | --- | --- |
 | `stateRequires(project, id, subject, position, condition, text)` | What the caller has to make sure of: `"nothing"`, `"minimum"` if the smallest number of the type is not allowed, or `"text"` with a text. It has to be stated for the whole. |
 | `stateThread(project, id, place, position)` | Where it can be called: `"any"`, or `"program"` for the thread of the program. It has to be stated. |
-| `stateFact(project, id, subject, position, fact, value)` | For the whole: `fails`, `ends`, `reenters`. For an input: `keeps`, `escapes`, `accepts`. For the receiver: `escapes`. For a class: `category`, `identity`, `sendable`, `shareable`. |
-| `stateContains(project, id, part, name, access)` | What a class has inside. A `handle` states `"nothing"`, `null`, `null`. |
+| `stateFact(project, id, subject, position, fact, value)` | For the whole: `fails`, `ends`, `reenters`. For an input: `keeps`, `escapes`, `accepts`. For the receiver: `escapes`. For a class: `category`, `release` (of an owner), `identity`, `sendable`, `shareable`. For a type parameter: `takes`. |
 | `stateWrites(project, id, subject, position, success, error)` | What happens to a `mut` input after success and after an error: `"none"`, `"contents"` or `"replace"` |
 | `stateCalls(project, id, subject, position, how)` | When a function that is passed can be called: `"during"`, `"later"`, `"repeated"`, `"foreign"` or `"overlapping"`, one row for each, or one row `"never"`. The subject is `"input"`, or `"result"` for an input of a function that the operation gives. These are counted from 0 in the order of the declaration. |
 | `stateText`, `stateNumber`, `stateTruth` `(project, id, position, value)` | One value that the input can have. Without such a row it can have every value. |
 
-`subject` is `"whole"`, `"receiver"` or `"input"`, and `position` is the number of the input, or 0. What is not stated has the most careful value, for example `fails` is `yes`. Where this is not possible, the declaration is refused with `EXTERNAL02`.
+`subject` is `"whole"`, `"receiver"`, `"input"` or `"type"`, and `position` is the number of the input or of the type parameter, or 0. What a class contains stands in its text as private fields. What is not stated has the most careful value, for example `fails` is `yes`. Where this is not possible, the declaration is refused with `EXTERNAL02`.
 
 ### Libraries without a source
 
@@ -200,7 +199,6 @@ api.declareType(project, "File", "File", "File", "export declare class File impl
 api.declareMember(project, "File.new", "File", "constructor(path: string);");
 api.declareMember(project, "File.size", "size", "size(): int32;");
 api.stateFact(project, "File", "whole", 0, "category", "handle");
-api.stateContains(project, "File", "nothing", null, null);
 for (const id of ["File.new", "File.size"]) {
     api.stateRequires(project, id, "whole", 0, "nothing", null);
     api.stateThread(project, id, "any", 0);

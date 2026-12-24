@@ -4,11 +4,11 @@
 const word = value => typeof value === "boolean" ? value ? "yes" : "no" : value;
 const condition = value => typeof value === "string" ? [value, null] : ["text", value.text];
 
-const wholeFacts = ["fails", "ends", "reenters", "category", "identity", "sendable", "shareable"];
+const wholeFacts = ["fails", "ends", "reenters", "category", "identity", "release", "sendable", "shareable"];
 
-function* statementsOf(id, { inputs = [], result = [], receiver, contains, ...whole }) {
+function* statementsOf(id, { inputs = [], result = [], types = [], receiver, ...whole }) {
     for (const name of wholeFacts) if (whole[name] !== undefined) yield ["stateFact", id, "whole", 0, name, word(whole[name])];
-    for (const [part, name = null, access = null] of contains ?? []) yield ["stateContains", id, part, name, access];
+    for (const [i, { takes }] of types.entries()) if (takes !== undefined) yield ["stateFact", id, "type", i, "takes", takes];
     if (whole.requires !== undefined) yield ["stateRequires", id, "whole", 0, ...condition(whole.requires)];
     if (whole.thread !== undefined) yield ["stateThread", id, ...typeof whole.thread === "string" ? [whole.thread, 0] : ["input", whole.thread.input]];
     for (const [subject, position, input] of [...receiver === undefined ? [] : [["receiver", 0, receiver]], ...inputs.map((input, i) => ["input", i, input]),

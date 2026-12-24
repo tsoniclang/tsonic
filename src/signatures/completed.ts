@@ -319,6 +319,12 @@ export class Headers {
         return owner === null || !is<InterfaceHeader>(this.at(owner));
     }
 
+    // Whether an instance of it can run: it has a body, or it calls something without one.
+    runs(bindings: Bindings, id: DeclarationId): boolean {
+        const header = this.at(id);
+        return (is<CallableHeader>(header) && header.external !== null) || this.hasBody(bindings, id);
+    }
+
     // The contract of a function without a body.
     rules(id: owned<RulesId>): borrow<ExternalRules> { return this.declarations.rules(id); }
     refuse(this: mut<Headers>, id: RulesId, reason: string): void { this.declarations.refuse(id, reason); }

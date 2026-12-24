@@ -20,7 +20,7 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargeHeaders } from "../diagnostics/dimensions.js";
 import { issueKIND01, issueKIND03, issueORIGIN01, issueSIG07, issueSIG03 } from "../diagnostics/codes.js";
-import { Identifier } from "../syntax/production.js";
+import { externalClass, Identifier } from "../syntax/production.js";
 import type { CoreDeclaration } from "../names/core.js";
 import { conventionRoot } from "./origins.js";
 import type { Bindings } from "../names/scopes.js";
@@ -434,7 +434,8 @@ export class SignatureFormation {
             : is<ModuleConstant>(kind) && kind.annotation !== null ? kind.annotation.of(definition) : null;
         if (annotation === null) return null;
         if (!constant && parent !== null && this.annotations.loans.permits(syntax, conventionRoot(syntax, annotation))
-            && (bindings.initializer(parent) === null || bindings.hasReferenceDecorator(parent))) {
+            && (bindings.hasReferenceDecorator(parent) || (bindings.initializer(parent) === null
+                && !externalClass(syntax.production(bindings.definition(parent)))))) {
             const advice = bindings.initializer(parent) === null ? withoutConstructor : sharedObject;
             reports.report(Finding.hinted(issueORIGIN01, syntax.span(annotation), syntax.span(bindings.nameNode(parent)), advice));
             return null;
