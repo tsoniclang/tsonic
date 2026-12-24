@@ -18,7 +18,7 @@ A case is a program and what the language says about it: accepted, refused with 
 | `test/cases/emitted.mjs` | the folder for the output of a case, and running calls with the functions of an output | who made the output |
 | `test/cases/released.mjs` | the functions of 0.2.0: project, outcome, output of a module | |
 | `test/cases/current.mjs` | the functions of `index.ts` of this repository: project, outcome. A backend is an input. | a backend |
-| `test/cases/intended.mjs` | names of the cases for which 0.2.0 gives another outcome on purpose, with the reason | differences that nobody decided |
+| `test/cases/intended.mjs` | names of the cases for which 0.2.0 gives another outcome on purpose, with the reason. Where 0.2.0 stops with an internal error, the entry has the text of this error too. | differences that nobody decided |
 | `test/cases/forms.mjs` | the forms that 0.2.0 does not have, each with the sentence that brings it, and whether a finding of 0.2.0 stands at one | whether the outcome of today is right |
 | `test/cases/run.mjs` | the command | |
 | `test/projects` | the comparison of whole projects ([section 6](#6-whole-projects)) | |
@@ -326,9 +326,9 @@ node test/projects/run.mjs scale CURRENT [SHAPE ...]
 | Result | Meaning |
 | --- | --- |
 | agree | no difference |
-| intended | a difference that is listed, or a form that 0.2.0 does not have |
-| differ | any other difference, also if a compiler fails with an internal error |
-| not comparable | 0.2.0 failed, so there is nothing to compare with |
+| intended | a difference that is listed, an internal error of 0.2.0 whose text is listed for the project, or a form that 0.2.0 does not have |
+| differ | any other difference, and every internal error of the new compiler |
+| not comparable | 0.2.0 failed with an error that is not listed for the project. A reason for another outcome does not count. |
 | no reference | the project has a form that 0.2.0 does not have, as in section 3 |
 
 The command prints each difference, then a table by group with the five numbers. A second table has for the projects that both compiled: time of the check, time of the emission, bytes of the output, each for 0.2.0, for the new compiler, and their quotient. `--list` prints this for each project. The output is all modules and the runtime files beside them, without the files of providers. The status is 1 if a project differs or is not comparable, or if no project was compiled by both. The command loads 0.2.0 once before the first project, so a wrong `RELEASED` ends it at once.
