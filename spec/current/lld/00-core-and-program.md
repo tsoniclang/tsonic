@@ -143,7 +143,13 @@ An `OpenNumber(type, whole, single, double)` belongs only to a template as well.
 
 **Union conversion.** In `Widen`, `from` describes the storage of the incoming value and `to` describes the destination. Every arm that can be active here belongs to `to`. For example, after a test excludes `A`, storage of type `A | B | C` can supply `B | C`. A target converts only the arms that both types have. The interpreter treats an active arm outside `to` as a compiler fault.
 
-An owned input gives an owned result. A read loan gives a read loan. The backing cannot change during that loan, so a target may lend a converted value for its duration. A loan for change must preserve storage and cannot pass through `Widen`.
+An owned input gives an owned result. A loan for change must keep its storage and cannot pass through `Widen`.
+
+A loan for reading gives a loan for reading. It names which arm is there and lends the value of this arm where it is:
+
+    function either(x: A): borrow<A | B, x> { return x; }
+
+No union has to exist anywhere, and the arm cannot change while the loan lives. The loan refers to the original, because a program can see which value it is: a `@reference` object has an identity, and an `Atomic` or a `Mutex` behind `A | B` has to be the one that was lent. A target may put a copy there only if no program can tell it from the original, as for a number. How a loan names the arm belongs to the target: a native one can keep a number beside the loan of the value.
 
 A compound assignment uses a `Borrow` for change. Evaluate each index into a slot once before borrowing. Only places with a `TargetStep` name this loan temporary. No operation takes it. The [`replace value`](17-arrays.md#7-the-frontend) of the language does the same with the loan that is its first input: it writes the whole place and passes the loan on to nobody. While the loan lives, no other access can change the place or the path to it. Until the `Write` others can read the place, because the loan [waits](03-ownership.md#a-loan-that-waits). A target needs no storage for this loan. It reads and writes the original place directly.
 
@@ -505,7 +511,7 @@ Each one is built before the first part of a backend that needs it. A backend do
 | Who made this task or sequence? | the one call that fills the slot, or unknown |
 | Which functions can start a task? | yes or no for each instance and for the body of each arrow, with everything that it calls and every release in it, transitively. A call or a release through a function type or an interface always counts as yes, so that both sides of it agree. This includes an ordinary body that only releases an interface value that it owns. |
 | Which functions that wait contain themselves? | the groups |
-| Can the environment of an arrow exist after the function that made it has ended? | yes or no for each `ClosureBuild` and each `InterfaceBuild` that owns its object. Yes is always correct. |
+| Does the environment of an arrow need storage outside of the frame? | yes or no for each `ClosureBuild` and each `InterfaceBuild` that owns its object. It does if it can exist after the function that made it has ended, or if a second one of the same operation can be alive beside it, as in a loop that adds an arrow to a list in each round. Yes is always correct. |
 | Which releases can come back to the same type? | the groups of types, also through a function value, an interface value and a `Shared` |
 | Which requirement does a slot of a delivery fulfil? | the id that the target gave to the requirement, for an interface of a library. One that is `provided` and has no function of the class is listed as missing. |
 | Can an owner of this `Shared` reach another thread? | yes or no for the whole program. Everything that goes to external code counts, and a `Weak` counts as an owner. |

@@ -87,7 +87,7 @@ If the number is a static parameter, the count is checked for each closed use.
 | --- | --- | --- | --- |
 | JavaScript | an array | an array | the array with start and count |
 | .NET | a value with 3 elements in place | an `int[]` and a count, in place at the owner | `Span<int>`, `ReadOnlySpan<int>` |
-| Mojo | `InlineArray` | `List` | `Span` |
+| Mojo | `Array` | `List` | `Span` |
 | Rust | `[i32; 3]` | `Vec<i32>` | `&[i32]`, `&mut [i32]` |
 
 - The size from which a fixed array has a block belongs to the target. It follows from the type alone, so every part of a program agrees on it, and it changes the place and no rule of the language.

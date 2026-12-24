@@ -173,7 +173,7 @@ The conversion of an arrow is its `ClosureBuild`. The conversion of a declared f
 
 For each capture the operation before is a `Borrow` or a `Move`. `Builder` gets `capture(type, content, name)`. The slot of a borrowed capture holds the loan.
 
-The slot of a capture and its `Capture` say what the closure does with the place: a `Borrow` that reads, a `Borrow` that changes, or a `Move`. Whether the environment can outlive the frame that made it is no fact in core. JavaScript has no choice and does not ask. For other targets `Program` answers it for each `ClosureBuild` ([Core and Program](00-core-and-program.md), section 7).
+The slot of a capture and its `Capture` say what the closure does with the place: a `Borrow` that reads, a `Borrow` that changes, or a `Move`. Whether the environment can lie in the frame that made it is no fact in core. JavaScript has no choice and does not ask. For other targets `Program` answers it for each `ClosureBuild` ([Core and Program](00-core-and-program.md), section 7).
 
 A closure releases its owned captures, the last one first (03, section 3). A type that contains a function has a release with an empty `Cleanup`, because only the value knows what it owns. `evaluate` has all operations already.
 
