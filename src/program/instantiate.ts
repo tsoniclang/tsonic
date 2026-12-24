@@ -268,27 +268,43 @@ export class Expansion {
     private readonly template: borrow<Template, template>;
     private readonly shared: borrow<Shared, shared>;
     private readonly site: Span;
+    // What the application contains, if that is not the whole template.
+    private own: Part | null;
 
     constructor(template: Template, shared: Shared, site: Span) {
         this.template = template;
         this.shared = shared;
         this.site = site;
+        this.own = null;
     }
 
-    // The tests are decided before anything is demanded.
-    build(headers: mut<Headers>, key: InstanceKey, demand: mut<Demand>, output: mut<Arena<Constant>>,
-        reports: mut<Reports>): List<Body> | null {
+    private part(): borrow<Part, this> {
+        const own: borrow<Part | null> = this.own;
+        return own === null ? this.template.whole : own;
+    }
+
+    // The requests of the application.
+    requests(): borrow<List<EvaluationTarget>, this> { return this.part().references.evaluations; }
+
+    // Reserves what the application needs. The tests are decided before that. Null after a finding or if the work is refused.
+    reach(this: mut<Expansion>, headers: mut<Headers>, key: InstanceKey, demand: mut<Demand>, reports: mut<Reports>): Relocation | null {
         const context = bind(headers, key, this.site, reports);
         if (context === null) return null;
         const before = reports.findingCount();
         let decisions = new Decisions(demand.bindings, headers, context, this.site);
-        const own = this.template.part(decisions, this.shared.constants, reports);
+        this.own = this.template.part(decisions, this.shared.constants, reports);
         if (reports.stopped() || reports.findingCount() !== before) return null;
-        const part: borrow<Part> = own === null ? this.template.whole : own;
         const start = demand.layouts.count();
-        const filling = new Filling(part, this.shared, this.site);
+        const filling = new Filling(this.part(), this.shared, this.site);
         let map = filling.relocate(headers, context, demand, reports);
-        if (map === null || !demand.expand(headers, key.declaration, start, reports)) return null;
+        return map !== null && demand.expand(headers, key.declaration, start, reports) ? move(map) : null;
+    }
+
+    build(this: mut<Expansion>, headers: mut<Headers>, key: InstanceKey, demand: mut<Demand>, output: mut<Arena<Constant>>,
+        reports: mut<Reports>): List<Body> | null {
+        let map = this.reach(headers, key, demand, reports);
+        if (map === null) return null;
+        const filling = new Filling(this.part(), this.shared, this.site);
         filling.supply(headers, new Application(key, this.template.range.conversions), demand, map, output);
         return filling.bodies(headers, demand, map, reports);
     }

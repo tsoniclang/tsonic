@@ -1,6 +1,7 @@
 import { intended as cases } from "../cases/intended.mjs";
 
 const section = "high-level design, section 11";
+const union = "Code outside cannot tell the arms of such a union apart, so the export is refused (JS_ENTRY, design of the output, section 5).";
 
 // Projects for which 0.2.0 does something else on purpose: the name and the reason. A case is listed with the cases.
 const projects = new Map([
@@ -15,6 +16,9 @@ const projects = new Map([
     ["cases/loans/absent-arms:place-without-the-payload-17", "A changeable input is a `Location` in the list of exports (design of the output, section 5)."],
     ["cases/interfaces/interface-duties:choice-changeable-6", "An object is passed itself if the function does not replace it (design of the layout, section 3)."],
     ["recorded/borrows/example-selector-writes-through-a-callable", "An object is passed itself if the function does not replace it (design of the output, section 5)."],
+    ["cases/ownership/idle-owners:an-arm-with-a-release", union],
+    ["cases/ownership/known-arms:one-test-after-another", union],
+    ["cases/ownership/known-arms:a-failure-in-the-other-arm", union],
     ["handbook/async/4", "A loan that a suspension has ended is reported with the whole place (" + section + ")."],
     ["handbook/maps/2", "0.2.0 has no `Map` (low-level design 18, section 4)."],
     ["handbook/ownership/15", "0.2.0 has no `Map` (low-level design 18, section 4)."],
@@ -27,8 +31,8 @@ const projects = new Map([
     ["handbook/finish/2", "A value that is not finished is reported at the closing brace (" + section + ")."],
     ["handbook/functions/9", "0.2.0 asks an arrow for every input of its place (low-level design 05, section 3)."],
     ["handbook/functions/11", "0.2.0 joins a return with the next line (" + section + ")."],
-    ["handbook/generics/7", "A value that is overwritten relates to the declaration of the field (" + section + ")."],
-    ["handbook/generics/8", "0.2.0 asks for the end of a value that can be copied (" + section + ")."],
+    ["handbook/generics/10", "A value that is overwritten relates to the declaration of the field (" + section + ")."],
+    ["handbook/generics/11", "0.2.0 asks for the end of a value that can be copied (" + section + ")."],
     ["handbook/unions/6", "0.2.0 refuses a field that all members of a union have (low-level design 20, section 4)."],
     ["handbook/text/3", "0.2.0 has no operations of a text (low-level design 18, section 1)."],
     ["recorded/language/a-type-error-together-with-an-ownership-error", "0.2.0 also reports ownership in a function with a type error (" + section + ")."],

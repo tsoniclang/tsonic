@@ -30,7 +30,7 @@ export class ResolvedTargets implements Targets {
         const term = this.headers.learned(node);
         const type = term === null ? null : this.headers.types().staticDomain(term);
         if (term !== null && type !== null) return new ScalarConstant(type, this.headers.types().staticValue(term));
-        return this.demand.symbolic ? new EvaluationTarget(node) : this.demand.answers.at(node, null);
+        return this.demand.asks ? new EvaluationTarget(node) : this.demand.answers.at(node, null);
     }
 
     call(target: Selected): Target {

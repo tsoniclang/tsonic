@@ -1,10 +1,11 @@
-import { Error, type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
+import { Error, type borrow, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { MemberEvidence } from "./publication.js";
 import { definitionName, type DeclarationId } from "../names/declaration.js";
 import { routineMethod } from "../syntax/declaration-roles.js";
 import { Routine } from "../syntax/declaration.js";
 import { typeParameterCount } from "../names/inputs.js";
 import { IdList } from "../base/id-list.js";
+import { PairIndex } from "../base/pair-index.js";
 import { chargeConformance } from "../diagnostics/dimensions.js";
 import { issueIMPL01, issueIMPL02 } from "../diagnostics/codes.js";
 import { kindNominal } from "../types/domains.js";
@@ -36,15 +37,19 @@ class MethodPair {
 export class Conformance {
     evidence: MemberEvidence;
     private methods: List<MethodPair>;
+    // The members with a finding. They are not looked at again.
+    private refused: PairIndex;
     private checked: uint32;
 
     constructor() {
         this.evidence = new MemberEvidence();
         this.methods = createList<MethodPair>();
+        this.refused = new PairIndex();
         this.checked = 0;
     }
 
     answered(head: NodeId, required: DeclarationId, concrete: boolean): boolean {
+        if (this.refused.lookup(head.position, required.position) !== null) return true;
         return concrete ? this.evidence.implementation(head, required) !== null
             : this.evidence.requirement(head, required) !== null;
     }
@@ -52,6 +57,11 @@ export class Conformance {
     finished(): borrow<MemberEvidence> {
         if (rowCount(this.methods) !== this.checked) throw new Error("Incomplete method conformance");
         return this.evidence;
+    }
+
+    refuse(this: mut<Conformance>, head: NodeId, required: DeclarationId, finding: owned<Finding>, reports: mut<Reports>): boolean {
+        this.refused.insert(head.position, required.position, 0);
+        return !reports.stopped() && reports.report(move(finding));
     }
 
     implement(this: mut<Conformance>, head: NodeId, required: DeclarationId, candidate: DeclarationId, generic: boolean): void {
@@ -185,15 +195,15 @@ export class Witnesses {
             return true;
         }
         const candidate = bindings.instanceMember(owner, name);
-        if (candidate === null) return reports.report(Finding.plain(issueIMPL01, site, syntax.span(name)));
+        if (candidate === null) return this.results.refuse(head, required, Finding.plain(issueIMPL01, site, syntax.span(name)), reports);
         const member = bindings.definition(candidate);
         const data = syntax.production(member);
         if (is<Routine>(data) && data.modifiers.role.same(routineMethod) && !data.modifiers.restricted
             && formation.annotations.get(member) === null) return true;
         if (bindings.hasDropDecorator(candidate)
             || !this.matches(types, formation, new MemberMatch(required, candidate, signature), contract, reports)) {
-            return !reports.stopped() && reports.report(Finding.plain(issueIMPL02,
-                syntax.span(bindings.nameNode(candidate)), syntax.span(name)));
+            const finding = Finding.plain(issueIMPL02, syntax.span(bindings.nameNode(candidate)), syntax.span(name));
+            return this.results.refuse(head, required, move(finding), reports);
         }
         this.results.implement(head, required, candidate, typeParameterCount(syntax, member) !== 0);
         return true;

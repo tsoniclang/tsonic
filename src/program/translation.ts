@@ -69,8 +69,8 @@ export function stored(headers: mut<Headers>, demand: mut<Demand>, declaration: 
 
 // An ordinary helper of a template can enter two effect graphs. Check its source only once.
 export class Source {
-    private readonly declaration: DeclarationId;
-    private readonly body: TypedBody;
+    readonly declaration: DeclarationId;
+    readonly body: TypedBody;
 
     constructor(declaration: DeclarationId, body: owned<TypedBody>) {
         this.declaration = declaration;

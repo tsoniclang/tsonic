@@ -2,7 +2,7 @@ import type { IdList } from "../base/id-list.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
 import type { Bounds } from "../typing/bounds.js";
 import type { Activations } from "./activations.js";
-import type { Operand, Requests } from "./requests.js";
+import type { Operand } from "./requests.js";
 import type { Body } from "../core/body.js";
 import { type List } from "../platform/list.js";
 import { type Source, symbolic, written } from "./translation.js";
@@ -94,16 +94,15 @@ export class Bodies {
         this.bonds = new Bonds();
     }
 
-    expand(this: mut<Bodies>, headers: mut<Headers>, group: mut<Demand>, inputs: mut<Requests>,
-        keys: mut<Activations>, reports: mut<Reports>): boolean {
-        return keys.expand(headers, group, inputs, this.templates, reports);
+    expand(this: mut<Bodies>, headers: mut<Headers>, group: mut<Demand>, search: mut<Activations>, reports: mut<Reports>): boolean {
+        return search.expand(headers, group, this.templates, reports);
     }
 
     appliedOperand(this: mut<Bodies>, headers: mut<Headers>, group: mut<Demand>, input: Operand,
         rows: mut<ProgramRows>, reports: mut<Reports>): boolean {
         const first = group.arrows.count();
         const proof = this.templates.at(input.owner);
-        const closed = new Expansion(proof.operand(input.site), proof.shared, group.requested(input.root.position));
+        let closed = new Expansion(proof.operand(input.site), proof.shared, group.requested(input.root.position));
         const key = group.key(input.root.position);
         const body = closed.build(headers, key, group, rows.constants, reports);
         if (body === null) return false;

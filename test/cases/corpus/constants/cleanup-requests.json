@@ -1,0 +1,379 @@
+{
+  "rules": [
+    {
+      "rule": "a cleanup method answers its requests for each of its types, wherever a value of the class ends",
+      "cases": [
+        {
+          "name": "list",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class Box<N extends comptime<int32>> { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<Box<N>>): void { if (comptime(N === 0)) add(this.log, 1); else add(this.log, comptime(N + 1)); } }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); { const l: Box<3>[] = [new Box<3>(log), new Box<3>(log)]; } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 44 }]
+        },
+        {
+          "name": "array",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class Box<N extends comptime<int32>> { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<Box<N>>): void { if (comptime(N === 0)) add(this.log, 1); else add(this.log, comptime(N + 1)); } }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); { const l: Box<3>[2] = [new Box<3>(log), new Box<3>(log)]; } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 44 }]
+        },
+        {
+          "name": "map",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class Box<N extends comptime<int32>> { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<Box<N>>): void { if (comptime(N === 0)) add(this.log, 1); else add(this.log, comptime(N + 1)); } }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); { let m = new Map<int32, Box<3>>(); m.set(1, new Box<3>(log)); } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 4 }]
+        },
+        {
+          "name": "union",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class Box<N extends comptime<int32>> { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<Box<N>>): void { if (comptime(N === 0)) add(this.log, 1); else add(this.log, comptime(N + 1)); } }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); { let u: Box<3> | Box<4> | null = new Box<4>(log); u = null; } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 5 }]
+        },
+        {
+          "name": "optional",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class Box<N extends comptime<int32>> { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<Box<N>>): void { if (comptime(N === 0)) add(this.log, 1); else add(this.log, comptime(N + 1)); } }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); { let b: Box<3> | null = new Box<3>(log); } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 4 }]
+        },
+        {
+          "name": "record",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class Box<N extends comptime<int32>> { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<Box<N>>): void { if (comptime(N === 0)) add(this.log, 1); else add(this.log, comptime(N + 1)); } }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); { const r = { a: new Box<3>(log), b: 1 }; } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 4 }]
+        },
+        {
+          "name": "shared",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class Box<N extends comptime<int32>> { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<Box<N>>): void { if (comptime(N === 0)) add(this.log, 1); else add(this.log, comptime(N + 1)); } }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); { const s = new Shared<Box<3>>(new Box<3>(log)); const t = copy(s); } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 4 }]
+        },
+        {
+          "name": "closure",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class Box<N extends comptime<int32>> { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<Box<N>>): void { if (comptime(N === 0)) add(this.log, 1); else add(this.log, comptime(N + 1)); } }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); { const b = new Box<3>(log); const f = (): int32 => { const c = new Box<5>(log); return 1; }; f(); } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 64 }]
+        },
+        {
+          "name": "argument",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class Box<N extends comptime<int32>> { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<Box<N>>): void { if (comptime(N === 0)) add(this.log, 1); else add(this.log, comptime(N + 1)); } }",
+            "function take(b: owned<Box<3>>): void {}",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); { take(new Box<3>(log)); } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 4 }]
+        },
+        {
+          "name": "field-of-a-type",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class Box<N extends comptime<int32>> { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<Box<N>>): void { if (comptime(N === 0)) add(this.log, 1); else add(this.log, comptime(N + 1)); } }",
+            "class Held<T> { t: T; constructor(t: owned<T>) { this.t = move(t); } }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); { const h = new Held<Box<3>>(new Box<3>(log)); } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 4 }]
+        },
+        {
+          "name": "result-of-a-task",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class Box<N extends comptime<int32>> { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<Box<N>>): void { if (comptime(N === 0)) add(this.log, 1); else add(this.log, comptime(N + 1)); } }",
+            "async function job(log: Shared<Log>): Task<Box<3>> { return new Box<3>(log); }",
+            "export async function run(): Task<int32> { const log = new Shared<Log>(new Log()); { const t = await job(log); } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 4 }]
+        },
+        {
+          "name": "across-a-suspension",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class Box<N extends comptime<int32>> { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<Box<N>>): void { if (comptime(N === 0)) add(this.log, 1); else add(this.log, comptime(N + 1)); } }",
+            "async function job(log: Shared<Log>): Task<void> { const b = new Box<3>(log); await wait(); add(b.log, 9); }",
+            "async function wait(): Task<void> {}",
+            "export async function run(): Task<int32> { const log = new Shared<Log>(new Log()); { await job(log); } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 94 }]
+        },
+        {
+          "name": "interface",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class Box<N extends comptime<int32>> { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<Box<N>>): void { if (comptime(N === 0)) add(this.log, 1); else add(this.log, comptime(N + 1)); } }",
+            "interface I { n(): int32; }",
+            "class Im<N extends comptime<int32>> implements I { b: Box<N>; constructor(log: Shared<Log>) { this.b = new Box<N>(log); } n(): int32 { return comptime(N + 1); } @drop end(this: mut<Im<N>>): void { add(this.b.log, comptime(N + 2)); } }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); { const i: I = new Im<3>(log); } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 54 }]
+        }
+      ]
+    },
+    {
+      "rule": "the requests of a cleanup method can need others",
+      "cases": [
+        {
+          "name": "nested",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "function inc<N extends comptime<int32>>(): int32 { return comptime(N + 1); }",
+            "class Nest<N extends comptime<int32>> { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<Nest<N>>): void { add(this.log, comptime(comptime(N + 1) + inc<N>())); } }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); { const a = new Nest<1>(log); } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 4 }]
+        },
+        {
+          "name": "other-class",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class Box<N extends comptime<int32>> { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<Box<N>>): void { if (comptime(N === 0)) add(this.log, 1); else add(this.log, comptime(N + 1)); } }",
+            "class Other<N extends comptime<int32>> { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<Other<N>>): void { const b = new Box<N>(this.log); add(this.log, comptime(N + 5)); } }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); { const a = new Other<1>(log); } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 62 }]
+        },
+        {
+          "name": "class-that-only-the-method-makes",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class Box<N extends comptime<int32>> { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<Box<N>>): void { if (comptime(N === 0)) add(this.log, 1); else add(this.log, comptime(N + 1)); } }",
+            "class Deep<N extends comptime<int32>> { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<Deep<N>>): void { const b = new Box<N>(this.log); const c = new Box<7>(this.log); } }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); { const a = new Deep<1>(log); } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 82 }]
+        },
+        {
+          "name": "for-a-type",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "function size<T>(): int32 { return 4; }",
+            "class T1<T> { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<T1<T>>): void { add(this.log, comptime(size<T>())); } }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); { const a = new T1<string>(log); } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 4 }]
+        },
+        {
+          "name": "type-tests",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class Typed<T> { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<Typed<T>>): void { const t: T | null = null; if (t === null) add(this.log, comptime(size<T>())); if (is<string | null>(t)) add(this.log, 2); } }",
+            "function size<T>(): int32 { return 4; }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); { const a = new Typed<int32>(log); const b = new Typed<string>(log); } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 4242 }]
+        },
+        {
+          "name": "finish-method",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class Fin<N extends comptime<int32>> { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @finish end(this: owned<Fin<N>>): void { if (comptime(N === 0)) add(this.log, 1); else add(this.log, comptime(N + 1)); } }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); { const c = new Fin<4>(log); move(c).end(); } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 5 }]
+        },
+        {
+          "name": "field-of-a-class-with-finish",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class Box<N extends comptime<int32>> { log: Shared<Log>; constructor(log: Shared<Log>) { this.log = copy(log); } @drop end(this: mut<Box<N>>): void { if (comptime(N === 0)) add(this.log, 1); else add(this.log, comptime(N + 1)); } }",
+            "class Fin<N extends comptime<int32>> { b: Box<N>; constructor(log: Shared<Log>) { this.b = new Box<N>(log); } @finish end(this: owned<Fin<N>>): void { add(this.b.log, comptime(N + 2)); } }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); { const c = new Fin<4>(log); move(c).end(); } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 65 }]
+        }
+      ]
+    },
+    {
+      "rule": "a cleanup method that is not reached asks for nothing",
+      "cases": [
+        {
+          "name": "branch-that-is-left-out",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class Bad<N extends comptime<int32>> { x: int32; constructor() { this.x = 0; } @drop end(this: mut<Bad<N>>): void { this.x = comptime(1 / N); } }",
+            "function p<T>(x: T, log: Shared<Log>): void { if (is<string>(x)) { const b = new Bad<0>(); } add(log, 6); }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); { p<int32>(1, log); } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 6 }]
+        },
+        {
+          "name": "local-without-a-value",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class Bad<N extends comptime<int32>> { x: int32; constructor() { this.x = 0; } @drop end(this: mut<Bad<N>>): void { this.x = comptime(1 / N); } }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); { let z: Bad<0>; } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 0 }]
+        }
+      ]
+    },
+    {
+      "rule": "a value that is computed while compiling ends like any other",
+      "cases": [
+        {
+          "name": "in-a-request",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class Plain<N extends comptime<int32>> { x: int32; constructor() { this.x = 0; } @drop end(this: mut<Plain<N>>): void { if (comptime(N === 3)) this.x = 2; } }",
+            "function made(): int32 { const c = new Plain<3>(); return 4; }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); { add(log, comptime(made())); } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 4 }]
+        },
+        {
+          "name": "in-a-constant",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class Plain<N extends comptime<int32>> { x: int32; constructor() { this.x = 0; } @drop end(this: mut<Plain<N>>): void { if (comptime(N === 3)) this.x = 2; } }",
+            "function made(): int32 { const c = new Plain<3>(); return 4; }",
+            "const m: uint32 = uint32(made());",
+            "function z(): int32[m] { return new int32[m](); }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); { add(log, int32(m)); } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 4 }]
+        },
+        {
+          "name": "in-a-generic-function",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "class Plain<N extends comptime<int32>> { x: int32; constructor() { this.x = 0; } @drop end(this: mut<Plain<N>>): void { if (comptime(N === 3)) this.x = 2; } }",
+            "function made<N extends comptime<int32>>(): int32 { const c = new Plain<N>(); return N; }",
+            "const m: uint32 = uint32(made<3>());",
+            "function z(): int32[m] { return new int32[m](); }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); { add(log, int32(m)); } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "without-type-parameters",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "const four: int32 = two() + 2; function two(): int32 { return 2; }",
+            "class Plain { x: int32; constructor() { this.x = 0; } @drop end(this: mut<Plain>): void { if (comptime(four === 4)) this.x = four; } }",
+            "function made(): int32 { const c = new Plain(); return 4; }",
+            "const m: uint32 = uint32(made());",
+            "function z(): int32[m] { return new int32[m](); }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); { add(log, int32(m)); } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 4 }]
+        },
+        {
+          "name": "field-in-a-list",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "function add(log: Shared<Log>, d: int32): void { log.value.n.store(log.value.n.load() * 10 + d); }",
+            "const four: int32 = two() + 2; function two(): int32 { return 2; }",
+            "class Plain { x: int32; constructor() { this.x = 0; } @drop end(this: mut<Plain>): void { if (comptime(four === 4)) this.x = four; } }",
+            "class Around { p: Plain; constructor(p: owned<Plain>) { this.p = move(p); } }",
+            "function mk(): Around { return new Around(new Plain()); }",
+            "function made(): int32 { const c: Around[] = [mk()]; return 4; }",
+            "const m: uint32 = uint32(made());",
+            "function z(): int32[m] { return new int32[m](); }",
+            "export function run(): int32 { const log = new Shared<Log>(new Log()); { add(log, int32(m)); } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 4 }]
+        }
+      ]
+    }
+  ]
+}

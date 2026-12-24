@@ -1,6 +1,7 @@
 import { Id } from "../../src/base/id.js";
-import { type Uint32Vector, zeros } from "../../src/base/uint32-vector.js";
+import { Uint32Vector, zeros } from "../../src/base/uint32-vector.js";
 import type { Body } from "../../src/core/body.js";
+import { InterfaceBuild } from "../../src/core/build.js";
 import type { ClassLayout, Field } from "../../src/core/layout.js";
 import type { InstanceKey } from "../../src/core/key.js";
 import type { OperationRow } from "../../src/core/operation.js";
@@ -14,6 +15,7 @@ import { Outline } from "../../src/program/outline.js";
 import type { Program } from "../../src/program/program.js";
 import { TypeContents } from "../../src/program/type-contents.js";
 import { textOfInstance, textOfType } from "../../src/program/type-text.js";
+import { kindCallable } from "../../src/types/domains.js";
 import type { TypeRow } from "../../src/types/type-rows.js";
 
 export function bodyCount(program: Program): uint32 { return new BodyList(program).count; }
@@ -41,6 +43,13 @@ export function typeText(program: Program, type: uint32): string | null {
     const id = new Id<TypeRow>(type);
     return program.types.open(id) || program.types.at(id).patterned ? null : textOfType(program, id);
 }
+// Null for what is no function type.
+export function parameterCount(program: Program, type: uint32): uint32 | null {
+    const id = new Id<TypeRow>(type);
+    return program.types.kind(id).same(kindCallable) ? program.types.parameterCount(id) : null;
+}
+// The result comes after the inputs.
+export function functionNode(flow: LoanFlow, type: uint32, position: uint32): uint32 { return flow.nodes.functionInput(new Id<TypeRow>(type), position); }
 export function guardNode(flow: LoanFlow, type: uint32): uint32 | null { return flow.nodes.guard(new Id<TypeRow>(type)); }
 export function viewNode(flow: LoanFlow, type: uint32): uint32 | null { return flow.nodes.view(new Id<TypeRow>(type)); }
 export function releasedNode(flow: LoanFlow, type: uint32): uint32 | null { return flow.nodes.released(new Id<TypeRow>(type)); }
@@ -57,6 +66,21 @@ export function fieldNode(program: Program, flow: LoanFlow, position: uint32, fi
 
 export function replaced(flow: LoanFlow, node: uint32): boolean { return flow.replaced(node); }
 export function changed(flow: LoanFlow, node: uint32): boolean { return flow.changed(node); }
+export function owned(flow: LoanFlow, node: uint32): boolean { return flow.owned(node); }
+
+// The edges that go to a node.
+export function edgesTo(flow: LoanFlow, node: uint32): Uint32Vector {
+    let found = new Uint32Vector(0xffff_ffff);
+    for (let edge = flow.firstTo(node); edge !== 0; edge = flow.nextTo(edge)) found.append(edge - 1);
+    return move(found);
+}
+export function beginning(flow: LoanFlow, edge: uint32): uint32 { return flow.edge(edge).from; }
+// `lends` for an edge with a place, else `same`, `part`, or `crossing part`.
+export function kindOf(flow: LoanFlow, edge: uint32): string {
+    const row = flow.edge(edge);
+    if (row.place !== null) return "lends";
+    return row.same ? "same" : row.crosses ? "crossing part" : "part";
+}
 
 // Whether something that comes from the node, in the same object, is compared.
 export function comparedLater(flow: LoanFlow, node: uint32): boolean {
@@ -89,15 +113,18 @@ export function sound(program: Program, flow: LoanFlow): boolean {
         const edge = flow.edge(position);
         const place = edge.place;
         if (edge.from >= flow.nodes.count() || edge.to >= flow.nodes.count()) return false;
+        if (edge.same && edge.crosses) return false;
         if (place === null) continue;
+        if (edge.same) return false;
         const code: borrow<Body> = bodies.code(program, place.body).body;
-        if (edge.steps > code.rows.places.at(place.place).steps.count) return false;
+        if (place.steps > code.rows.places.at(place.place).steps.count) return false;
     }
     for (let body: uint32 = 0; body < bodies.count; body += 1) {
         const code: borrow<Body> = bodies.code(program, body).body;
         for (let position: uint32 = 0; position < code.rows.operations.count(); position += 1) {
             const operation = code.rows.operations.at(new Id<OperationRow>(position)).operation;
             if (is<Borrow>(operation) && !lends(flow, body, operation)) return false;
+            if (is<InterfaceBuild>(operation) && !shows(flow, code, body, operation)) return false;
         }
     }
     return true;
@@ -114,6 +141,17 @@ function lends(flow: LoanFlow, body: uint32, borrowed: Borrow): boolean {
     return false;
 }
 
+// Whether the value lends its object, and an edge says so, or has it itself, and the mark says so.
+function shows(flow: LoanFlow, code: Body, body: uint32, build: InterfaceBuild): boolean {
+    const view = flow.nodes.view(code.rows.slots.at(build.result).type);
+    if (view === null) return true;
+    const value = build.value;
+    if (!is<Id<Slot>>(value) || code.rows.slots.at(value).content.owned()) return flow.owned(view);
+    const lent = flow.nodes.slot(body, value);
+    for (let edge = flow.firstTo(view); edge !== 0; edge = flow.nextTo(edge)) if (flow.edge(edge - 1).from === lent && flow.edge(edge - 1).same) return true;
+    return false;
+}
+
 export function loanSources(program: Program, body: uint32): LoanSources {
     return new LoanSources(program, new TypeContents(program), new BodyList(program).code(program, body));
 }
@@ -127,6 +165,7 @@ export function lastUses(program: Program, sources: LoanSources, body: uint32): 
     const outline = new Outline(code.body);
     return sources.lastUses(code, outline);
 }
+export function size(rows: Uint32Vector): uint32 { return rows.count(); }
 export function value(rows: Uint32Vector, position: uint32): uint32 { return rows.at(position); }
 
 // The size of the block of the scope of a slot.
