@@ -456,17 +456,26 @@ function snapshot(value: owned<int32>): () => int32 {
 The result of `reader` cannot be registered with an unrestricted retaining API. A
 closure over an expiring local cannot be returned by borrowing it. To
 transfer captures at creation write `move(() => value)`, as in `snapshot`.
-This form of the intrinsic takes a literal arrow and consumes each captured
-owner in first lexical occurrence order. It requires owned captures, folds
-duplicate uses of one capture and applies the ordinary rules for partial
-moves. So an arrow that uses only `pixel.red` takes this field out of
-`pixel`, also if it is an `int32`. `pixel` has to be a `let`, and the field
-has to be filled again, or it is `MOVE02`. For a value that is copied, put
-the field into a local first: `const red = pixel.red;` and then
-`move(() => red)`. An arrow that calls a method of `pixel` takes it as a
-whole.
-Capturing an owned view still carries its loans. A borrowed input cannot be
-turned into an owner. Make an explicit copy into a local first if needed.
+This form of the intrinsic takes a literal arrow and gives it a value of its
+own for each captured place, in first lexical occurrence order. Duplicate uses
+of one place are one capture.
+
+- A place whose type is copied implicitly is copied when the arrow is made, and
+  stays usable: `move(() => pixel.red)` with an `int32`, and an object of a
+  library that two callbacks use. It can be a `const`, or lie behind a loan.
+  What the arrow does to its copy does not reach the place. So a place behind a
+  loan that the arrow changes is `ARROW02`: `move(() => { this.count += 1; })`
+  would count for nobody.
+- Everything else is taken from its owner by the ordinary rules for partial
+  moves. An arrow that uses only `pixel.name` takes this field out of `pixel`.
+  `pixel` has to be a `let`, and the field has to be filled again, or it is
+  `MOVE02`. An arrow that calls a method of `pixel` takes or copies it as a
+  whole.
+
+The bounds decide for an open type, also in an instance.
+Capturing an owned view still carries its loans. A borrowed input that is not
+copied implicitly cannot be turned into an owner. Make an explicit copy into a
+local first if needed.
 Capture mode never changes because an optimizer discovered an escape.
 When a callback replaces an outer binding, its borrowed captures must
 remain live through their last use in the outer scope. A moved snapshot
