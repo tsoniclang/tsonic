@@ -405,7 +405,7 @@ If the evaluation itself fails, the finding is at the cause, if a check can find
 2. If it is generic, the application that failed is checked once more: `function f<N extends comptime<uint32>>(x: int32): int32 { return x << comptime(N); }` with `const j = f<32>(1)` is NUM04 at `comptime(N)`.
 3. If the error came out of a cleanup method on its way, that method is DROP03. The code of a `comptime` operand in a cleanup method does not belong to the method: `comptime(1 / 0)` there is CONST04 at the operand.
 
-Each cause has one finding, however many constants fail through it. If a function, an application or a method was found wrong in this way, a later failure in it says nothing more. Another application of the same function has its own finding.
+Each cause has one finding, however many constants fail through it. If a function, an application or a method was found wrong in this way, a later failure in it says nothing more. Each other application that runs and fails has its own finding.
 
 ### Independent failures
 
@@ -433,6 +433,8 @@ function wrong(x: Missing): void {}     // BIND02, and nothing else
 ```
 
 A member that was refused is not compared again. The constants that are left run with the functions that they reach, which `program/prerequisites` has followed, so that the requests in these functions have their answers.
+
+Being intact is enough for typing: the header of a function with a finding in its body can still be used. It is not enough for running: a module initializer that is left does not run if a function that it needs has a finding in its body. The functions with explicit requests are asked only if every header and every initializer is right; among them, a refused one does not stop the others. So a refused project does not always show every cause at once. It has at least one finding, and no finding is only a consequence of another one.
 
 `program/remaining` then checks the types of each body that has not been checked, whose own header is published, that has no finding from the names, and that together with its header and its class mentions only intact declarations. A module initializer follows the same rule before it gets a request. A body that is not checked says nothing, also not that it was left out. For example, in
 
@@ -479,7 +481,7 @@ One work list runs the whole order, before the headers are closed and after it. 
 | In the range | Needed first | If it cannot be had |
 | --- | --- | --- |
 | A static argument that names a module constant | Its value | A finding |
-| A static argument that names an immutable local | The value of the initializer of the local | KIND03 at the argument, or the finding of a cycle or a fault |
+| A static argument that names an immutable local | The value of the initializer of the local | KIND03 at the argument, or the finding of a cycle or a fault. Nothing, if the project was refused before the value was asked for |
 | A module constant without a written type | Its type | A finding |
 | In a test, a divisor, a shift count or an index: a module constant | Its value | The body is checked without it |
 | In a test: an immutable local, or a `comptime` operand | Its value | The body is checked without it |
