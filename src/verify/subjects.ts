@@ -8,7 +8,7 @@ import { FieldStep, type Place, type PlaceId, type Step } from "../core/place.js
 import { Slot, type SlotId } from "../core/slot.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { ownedPassing, type TypeId } from "../types/type-rows.js";
-import { type Duty, dutyNothing, type Evidence } from "./evidence.js";
+import { type Duty, dutyFinish, dutyNothing, dutyRelease, type Evidence } from "./evidence.js";
 
 // A slot has the same position as its subject.
 export class SlotSubject implements ImplicitlyCopyable {
@@ -65,14 +65,22 @@ export class Target implements ImplicitlyCopyable {
     }
 }
 
+// What the end of a value of this type asks for. A template says of an open type that somebody has to finish the value. An instance
+// can have a type that is released, so it counts as a release where nobody asks for findings.
+export function dutyOf(evidence: Evidence, judges: boolean, type: TypeId): Duty {
+    const duty = evidence.duty(type);
+    return !judges && duty.same(dutyFinish) ? dutyRelease : duty;
+}
+
 // What a loan refers to is not released here. The closure owns its captures. The body releases only what it replaces.
-function slotDuty(slot: Slot, evidence: Evidence): Duty {
-    return slot.content.same(ownedPassing) ? evidence.duty(slot.type) : dutyNothing;
+function slotDuty(slot: Slot, evidence: Evidence, judges: boolean): Duty {
+    return slot.content.same(ownedPassing) ? dutyOf(evidence, judges, slot.type) : dutyNothing;
 }
 
 export class Subjects {
     private readonly body: borrow<Body, body>;
     private readonly evidence: borrow<Evidence, evidence>;
+    private readonly judges: boolean;
     private rows: Arena<Subject>;
     private fields: PairIndex;
     private arrivals: PairIndex;
@@ -82,7 +90,7 @@ export class Subjects {
     // How many parts below each subject are known. A question about all of them costs this much.
     private sizes: Uint32Vector;
 
-    constructor(body: Body, evidence: Evidence) {
+    constructor(body: Body, evidence: Evidence, judges: boolean) {
         let rows = new Arena<Subject>();
         let below = new Uint32Vector(0xffff_ffff);
         let rest = new Uint32Vector(0xffff_ffff);
@@ -93,10 +101,11 @@ export class Subjects {
         for (let position: uint32 = 0; position < body.rows.slots.count(); position += 1) {
             const id = new Id<Slot>(position);
             const slot: Slot = body.rows.slots.at(id);
-            rows.add(new SlotSubject(id, slot.type, slotDuty(slot, evidence)));
+            rows.add(new SlotSubject(id, slot.type, slotDuty(slot, evidence, judges)));
         }
         this.body = body;
         this.evidence = evidence;
+        this.judges = judges;
         this.rows = move(rows);
         this.fields = new PairIndex();
         this.arrivals = new PairIndex();
@@ -142,7 +151,7 @@ export class Subjects {
         const known = this.fields.lookup(object.position, position);
         if (known !== null) return new Id<Subject>(known);
         const field = this.evidence.field(this.type(object), position);
-        const duty = field.content.same(ownedPassing) ? this.evidence.duty(field.type) : dutyNothing;
+        const duty = field.content.same(ownedPassing) ? dutyOf(this.evidence, this.judges, field.type) : dutyNothing;
         const id = this.add(new FieldSubject(object, position, field.type, duty, field.origin), object);
         this.fields.insert(object.position, position, id.position);
         return id;

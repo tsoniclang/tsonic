@@ -7,6 +7,7 @@ import type { ScopeId, ScopeMark } from "../core/marks.js";
 import { isResult, type Slot, type SlotId } from "../core/slot.js";
 import { move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt } from "../platform/list.js";
+import { dutyRelease } from "./evidence.js";
 import { stateOf } from "./holdings.js";
 import { type ListId, type ListRow, noReleases } from "./lists.js";
 import type { Holdings, Records } from "./records.js";
@@ -182,6 +183,9 @@ export class Standing {
         const subject = records.subjects.slot(result);
         const there = present(stateOf(records.subjects, held, subject));
         if (!there || this.ranks.at(result.position) === 0) return noReleases();
-        return admitted(records, 1 + records.subjects.parts(subject), call) ? contribution(records, held, subject, call) : null;
+        if (!admitted(records, 1 + records.subjects.parts(subject), call)) return null;
+        // An error that comes from a region further inside has released it there.
+        const lost = records.returns.loses(call.edge.operation) && records.subjects.duty(subject).same(dutyRelease);
+        return lost ? records.lists.owner(subject, true) : contribution(records, held, subject, call);
     }
 }

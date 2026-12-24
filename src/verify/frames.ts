@@ -1,11 +1,13 @@
 import type { Block } from "../core/block.js";
-import type { Loop, Protect, Scope } from "../core/control.js";
+import type { Body } from "../core/body.js";
+import { type Loop, type Protect, Scope } from "../core/control.js";
+import type { ScopeId } from "../core/marks.js";
 import type { OperationId } from "../core/operation.js";
-import { after as afterwards, type Cursor, enterStep, loopBody, type LoopNext, type LoopPart } from "../core/walk.js";
+import { after as afterwards, type Cursor, enterStep, last, loopBody, type LoopNext, type LoopPart } from "../core/walk.js";
 import type { Facts } from "../flow/facts.js";
 import { Delta } from "../flow/deltas.js";
 import { type Merge, Paths, pathsOutside } from "../flow/paths.js";
-import { type ImplicitlyCopyable, move, type mut, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Recording } from "./recording.js";
 import { Waiting } from "./waiting.js";
@@ -189,6 +191,15 @@ export class GuardFrame<K, V> {
 
     handles(failing: boolean): boolean {
         return failing && this.part.same(guardBody) && this.protect.handler !== null;
+    }
+
+    // The scope of the body or of the handler, where an edge that ends here comes from.
+    inside(body: Body): ScopeId {
+        const handler = this.protect.handler;
+        const operation = last(body, handler === null || this.part.same(guardBody) ? this.protect.body : handler.body);
+        const row = operation === null ? null : body.rows.operations.at(operation).operation;
+        if (row === null || !is<Scope>(row)) throw new Error("A protected region without a scope");
+        return row.mark;
     }
 
     // How much the state of an edge that waits costs, if all changes in force are looked at.

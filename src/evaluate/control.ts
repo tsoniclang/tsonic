@@ -232,12 +232,15 @@ function throughBody(machine: mut<Machine>, protect: Protect, departure: Departu
     run(machine, handler.body);
 }
 
-// A release has failed after the body had returned. Nobody gets the result, so it is released too. False if there is nothing
-// to do.
-function abandonResult(machine: mut<Machine>, source: Source, departure: Departure): boolean {
+// A release has failed after a return, and the error has left this scope, where a region or the body ends. Nobody gets the
+// result, so it is released too. False if there is nothing to do.
+function abandonResult(machine: mut<Machine>, source: Source, scope: ScopeId, departure: Departure): boolean {
     if (!is<Breaking>(departure.goal) || !departure.edge.way.same(wayLeft)) return false;
+    const code = codeOf(source, machine.frame().code);
+    const operation = code.body.rows.operations.at(departure.edge.operation).operation;
+    if (!is<Leave>(operation) || !is<ReturnExit>(operation.exit)) return false;
     const edge = new Edge(departure.edge.operation, wayReleased);
-    const exit = exitOf(codeOf(source, machine.frame().code), rootScope(), edge);
+    const exit = exitOf(code, scope, edge);
     if (exit === null || exit.releases === null) return false;
     machine.departure = null;
     machine.push(new Draining(exit.releases, new Departure(edge, departure.goal), null));
@@ -247,7 +250,7 @@ function abandonResult(machine: mut<Machine>, source: Source, departure: Departu
 // An error leaves the body that runs, or the body returns.
 function outOfBody(machine: mut<Machine>, source: Source, account: mut<Account>, activity: Calling | Hooked | Requested,
     departure: Departure): Outcome | null {
-    if (abandonResult(machine, source, departure)) return null;
+    if (abandonResult(machine, source, rootScope(), departure)) return null;
     const failure = error(departure);
     if (failure === null) {
         const goal = departure.goal;
@@ -280,6 +283,19 @@ function outOfBody(machine: mut<Machine>, source: Source, account: mut<Account>,
     return null;
 }
 
+function handlerOf(protect: Protect): Block | null {
+    const handler = protect.handler;
+    return handler === null ? null : handler.body;
+}
+
+// The only operation of a protected region.
+function scopeIn(code: Verified, region: Block): ScopeId {
+    const id = last(code.body, region);
+    const operation = id === null ? null : code.body.rows.operations.at(id).operation;
+    if (operation === null || !is<Scope>(operation)) throw new Error("A protected region without a scope");
+    return operation.mark;
+}
+
 // Takes the last activity away and lets the departure through it.
 export function through(machine: mut<Machine>, source: Source, account: mut<Account>,
     departure: Departure): Outcome | null {
@@ -287,6 +303,11 @@ export function through(machine: mut<Machine>, source: Source, account: mut<Acco
     if (is<Calling>(activity)) return outOfBody(machine, source, account, activity, departure);
     if (is<Hooked>(activity)) return outOfBody(machine, source, account, activity, departure);
     if (is<Requested>(activity)) return outOfBody(machine, source, account, activity, departure);
+    const region = is<InBody>(activity) ? activity.protect.body : is<InHandler>(activity) ? handlerOf(activity.protect) : null;
+    if (region !== null) {
+        const scope = scopeIn(codeOf(source, machine.frame().code), region);
+        if (abandonResult(machine, source, scope, departure)) return null;
+    }
     machine.pop();
     if (is<InScope>(activity)) {
         const code = codeOf(source, machine.frame().code);

@@ -15,12 +15,12 @@ export async function start() {
 // always one.
 export function effectsOf(given) {
     const instances = given.length === 0 ? [{ fails: false, completes: true }] : given;
-    const summaries = client.createSummaries(instances.length);
+    const summaries = client.createSummaries(instances.length, known);
     for (const { completes } of instances) client.declare(summaries, completes, false);
     instances.forEach(({ fails }, instance) => {
         const operations = [{ kind: "set", to: 0 }];
         if (fails) operations.push({ kind: "throw", error: 0 });
-        assert.equal(client.scanBody(summaries, instance, build(client, known, { slots: [{ kind: "temporary" }], operations }), known), true);
+        client.giveBody(summaries, instance, build(client, known, { slots: [{ kind: "temporary" }], operations }), known);
     });
     return client.solveAll(summaries);
 }

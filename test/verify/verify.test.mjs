@@ -124,9 +124,9 @@ test("failure goes from callee to caller through recursion, and not from calls t
         [call(1)], [call(2)], [call(1), call(3)], [{ kind: "set", to: 0 }, { kind: "throw", error: 0 }],
         [call(4)], [{ kind: "fixed", test: false, yes: [call(3)], no: [] }], [{ kind: "return" }, call(3)], [call(8), call(3)], [],
     ];
-    const summaries = client.createSummaries(bodies.length);
+    const summaries = client.createSummaries(bodies.length, known);
     bodies.forEach((_, instance) => client.declare(summaries, instance !== 8, false));
-    bodies.forEach((operations, instance) => client.scanBody(summaries, instance, build(client, known, { slots: [temporary], operations }), known));
+    bodies.forEach((operations, instance) => client.giveBody(summaries, instance, build(client, known, { slots: [temporary], operations })), known);
     const effects = client.solveAll(summaries);
     assert.deepEqual(bodies.map((_, instance) => client.instanceFails(effects, instance)), [true, true, true, true, false, false, false, false, false]);
 });
@@ -371,7 +371,7 @@ test("a handler that nothing reaches is not walked, and its error is there once"
 });
 
 test("an error that a handler catches does not leave the function", () => {
-    const summaries = client.createSummaries(7), make = operations => {
+    const summaries = client.createSummaries(7, known), make = operations => {
         const it = guards(0, "input");
         return { slots: it.slots, scopes: 6, operations: operations(it) };
     };
@@ -381,7 +381,7 @@ test("an error that a handler catches does not leave the function", () => {
         it => [it.guard({ body: [it.fail(1)], handler: it.throws() })], it => [it.guard({ body: [it.fail(0)], last: [{ kind: "return" }] })],
     ];
     bodies.forEach(() => client.declare(summaries, true, false));
-    bodies.forEach((operations, instance) => client.scanBody(summaries, instance, build(client, known, make(operations)), known));
+    bodies.forEach((operations, instance) => client.giveBody(summaries, instance, build(client, known, make(operations))), known);
     const effects = client.solveAll(summaries);
     // A handler counts as reached if anything in the body is called.
     assert.deepEqual(bodies.map((_, instance) => client.instanceFails(effects, instance)), [true, false, false, true, true, true, false]);

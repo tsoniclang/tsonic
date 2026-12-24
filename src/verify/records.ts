@@ -22,6 +22,8 @@ export class Records {
     readonly evidence: borrow<Evidence, evidence>;
     subjects: origins<Subjects, body | evidence>;
     readonly scopes: Scopes;
+    // Whether the findings count.
+    readonly judges: boolean;
     lists: Lists;
     journal: Journal;
     // The last edge on which a hole was reported. One is enough for each edge.
@@ -32,11 +34,12 @@ export class Records {
     // What stored the results that wait for a finalizer.
     returns: Returns;
 
-    constructor(body: Body, evidence: Evidence) {
-        const subjects = new Subjects(body, evidence);
+    constructor(body: Body, evidence: Evidence, judges: boolean) {
+        const subjects = new Subjects(body, evidence, judges);
         this.scopes = new Scopes(body, subjects);
         this.body = body;
         this.evidence = evidence;
+        this.judges = judges;
         this.subjects = move(subjects);
         this.lists = new Lists();
         this.journal = new Journal();

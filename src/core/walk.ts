@@ -7,7 +7,7 @@ import type { Call } from "./call.js";
 import type { Compute } from "./compute.js";
 import { Advance, Await, BreakExit, Choose, ContinueExit, type Exit, Leave, Loop, Protect, Scope, Start,
     Yield } from "./control.js";
-import { Edge, wayReleased } from "./edge.js";
+import { Edge, wayLeft, wayReleased } from "./edge.js";
 import type { ScopeId } from "./marks.js";
 import type { Operation, OperationId } from "./operation.js";
 import type { Parts } from "./parts.js";
@@ -126,9 +126,10 @@ export function exitOf(verified: Verified, scope: ScopeId, edge: Edge): ScopeExi
     return null;
 }
 
-// An error during release can reach scopes the original departure would not have crossed.
+// An error during release can reach scopes the original departure would not have crossed. Where the departure itself has gone, its
+// own list goes on. For a return that is every scope: its exit after a failed release has only the result.
 export function afterRelease(verified: Verified, scope: ScopeId, edge: Edge): ScopeExit | null {
-    const original = exitOf(verified, scope, edge);
+    const original = exitOf(verified, scope, edge.way.same(wayReleased) ? new Edge(edge.operation, wayLeft) : edge);
     if (original !== null) return original;
     return exitOf(verified, scope, new Edge(edge.operation, wayReleased));
 }

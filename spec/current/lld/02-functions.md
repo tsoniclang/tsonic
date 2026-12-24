@@ -49,7 +49,8 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | verify/evidence | `Evidence`: what verify asks about the source and about constants | Reports |
 | verify/effects | The summary for each instance, and how a failure, or in a template the doubt about one, gets from callee to caller | Target code |
 | verify/outcome | Whether one operation can fail and whether it can complete, given the effects | Reachability |
-| verify/scan | Notes the own failures and the calls of one body, and in a template what it can release | Propagation |
+| verify/scan | [The errors that leave one body](08-failure.md#5-effects), and the bodies that it names | Order of the bodies |
+| verify/escapes | What one edge out of the root scope lets out | Whether the edge is reached |
 | verify/ways | [How control can leave](05-generics.md#what-an-instance-takes-from-its-template) each operation of a template for some type | Which type an instance has |
 | verify/rule | What a rule does when an operation takes its inputs, gives its result, or control leaves a scope | Order of operations |
 | verify/forward | One walk along control: joins, rounds of loops, ends of scopes, and [protected regions](08-failure.md#6-the-walk-through-a-protected-region) | Decisions of a rule |
@@ -116,8 +117,8 @@ The input is a finished `Body`, the output a `Verified`. Verify knows no syntax 
 
 **Interface.** The caller works through all bodies three times:
 
-1. When it reserves an instance: `summaries.declare(completes)`. `completes` is false if the declared result is `never`. The order is the order of the instances.
-2. When every body exists: `scan(summaries, instance, body, evidence, reports): boolean` for each. It keeps the own failures and the calls of the body, not the body. Then `solve(summaries): Effects`, which takes the summaries over. Only failure is propagated. A body whose calls never return because they are recursive still completes: only a declaration says that a function does not.
+1. When it reserves an instance: `summaries.effects.declare(completes, contained)`. `completes` is false if the declared result is `never`, and `contained` says that the errors stay in a task or a sequence. The order is the order of the instances.
+2. When every body exists: `link(summaries, instance, body, evidence)` for each, which notes the bodies that it names. Then `solve(summaries, bodies, reports): Effects | null`, which takes the summaries over and asks `bodies` to walk one body with the effects that are known so far. `program/pending` has the bodies and answers with `scan(course, reports): Escaped | null` ([part 8, section 5](08-failure.md#5-effects)). Only failure is propagated. A body whose calls never return because they are recursive still completes: only a declaration says that a function does not.
 3. `verify(body, effects, evidence, reports): Verified | null`, which takes the body over. Null after a finding or a refused charge.
 
 `Effects` answers `fails(instance)` and `completes(instance)`. `Evidence` is an interface with two queries: `span(origin): Span`, and `truth(constant): boolean` for a test that is a constant. [03](03-ownership.md#1-files) adds queries about types. The same object serves both calls.

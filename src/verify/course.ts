@@ -4,29 +4,49 @@ import { type Call, SlotTarget, ValueTarget } from "../core/call.js";
 import type { BodyId } from "../core/key.js";
 import type { Taken } from "../core/place.js";
 import type { Slot } from "../core/slot.js";
-import { type borrow, is, type uint32 } from "../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, is, type uint32 } from "../platform/core.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { Effects } from "./effects.js";
 import type { Evidence } from "./evidence.js";
+
+// Why a body is walked.
+export class Asking implements ImplicitlyCopyable {
+    private readonly label: string;
+
+    constructor(label: string) { this.label = label; }
+    same(other: Asking): boolean { return this.label === other.label; }
+}
+
+// Whether the body is right. Only here do the findings count.
+export const askRight = new Asking("right");
+// Which errors leave the body. The effects are not known yet, so every call of a function leads to the handler around it.
+export const askEffects = new Asking("effects");
+// What some type can do, and not only what is certain without the open types.
+export const askWays = new Asking("ways");
 
 // What a walk reads and nothing changes.
 export class Course {
     readonly body: borrow<Body, body>;
     readonly effects: borrow<Effects, effects>;
     readonly evidence: borrow<Evidence, evidence>;
-    // Whether it asks what some type can do, and not only what is certain without the open types.
-    readonly possible: boolean;
+    private readonly asking: Asking;
 
-    constructor(body: Body, effects: Effects, evidence: Evidence, possible: boolean) {
+    constructor(body: Body, effects: Effects, evidence: Evidence, asking: Asking) {
         this.body = body;
         this.effects = effects;
         this.evidence = evidence;
-        this.possible = possible;
+        this.asking = asking;
     }
 
-    fails(body: BodyId): boolean { return this.effects.fails(body) || (this.possible && this.effects.doubtful(body)); }
+    // Whether a refused operation is a finding. In the other walks it can be right in the program: the way to it does not
+    // exist, or a type does not take it. So nothing may follow from it.
+    judges(): boolean { return this.asking.same(askRight); }
+    // Whether the release of a value of an open type counts as one that can fail.
+    opens(): boolean { return this.asking.same(askWays); }
+
+    fails(body: BodyId): boolean { return this.leaks(body) || (this.asking.same(askEffects) && !this.effects.contained(body)); }
     // Whether a cleanup method lets an error out.
-    leaks(hook: BodyId): boolean { return this.effects.leaks(hook) || (this.possible && this.effects.doubtful(hook)); }
+    leaks(hook: BodyId): boolean { return this.effects.fails(hook) || (this.opens() && this.effects.doubtful(hook)); }
 }
 
 export function inputOf(body: Body, row: Call, position: uint32): Taken {

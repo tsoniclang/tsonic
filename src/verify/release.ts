@@ -20,7 +20,7 @@ import { type ListId, type ListRow, noReleases } from "./lists.js";
 import type { Holdings, Records } from "./records.js";
 import { givenBy, returnOf } from "./returns.js";
 import { empty, maybe, present, settled, type State, type StateId, unfinished, whole } from "./state.js";
-import type { Subject, SubjectId } from "./subjects.js";
+import { dutyOf, type Subject, type SubjectId } from "./subjects.js";
 import type { TypeId } from "../types/type-rows.js";
 
 const anyClass = "A value of a type parameter can have a @finish method, so it is neither dropped nor overwritten. Hand it on with move, or write <T extends Copyable>.";
@@ -227,7 +227,7 @@ function owner(records: mut<Records>, held: Holdings, subject: SubjectId, call: 
     const missing = hole(records.subjects, held, subject);
     if (missing === null) return single(records, held, subject, call);
     lost(records, missing, call);
-    return noReleases();
+    return records.judges ? noReleases() : single(records, held, subject, call);
 }
 
 // One hole is enough for each edge.
@@ -292,7 +292,7 @@ export function replaced(records: mut<Records>, held: Holdings, subject: Subject
 
 // The same for a part that has no state of its own.
 export function replacedPart(records: mut<Records>, place: PlaceId, operation: OperationId): ListId {
-    const duty = records.evidence.duty(records.body.rows.places.at(place).type);
+    const duty = dutyOf(records.evidence, records.judges, records.body.rows.places.at(place).type);
     if (duty.same(dutyNothing)) return noReleases();
     if (!duty.same(dutyFinish)) return records.lists.part(place, duty.same(dutyPlain));
     const root = records.body.rows.places.at(place).root;

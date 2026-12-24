@@ -4,9 +4,10 @@ import { Block } from "../core/block.js";
 import type { Body } from "../core/body.js";
 import type { Constant } from "../core/constant.js";
 import { Advance, BreakExit, Choose, ContinueExit, Leave, Loop, Protect, ReturnExit, Scope, ThrowExit } from "../core/control.js";
-import { Edge, wayClosed, wayCompleted, wayFailed, wayLeft } from "../core/edge.js";
+import { Edge, wayClosed, wayCompleted, wayFailed, wayLeft, wayReleased } from "../core/edge.js";
 import { rootScope, type ScopeId } from "../core/marks.js";
 import type { OperationId } from "../core/operation.js";
+import type { SlotId } from "../core/slot.js";
 import { afterLoop, control, Cursor, last, loopBody, type LoopNext, loopStep, propagate } from "../core/walk.js";
 import { chargeFlow } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -21,6 +22,7 @@ import { ChooseFrame, Entry, type Frame, guardBody, guardFinalizer, GuardFrame, 
     ScopeFrame } from "./frames.js";
 import { entered, nowhere, Outcome, outcomeOf } from "./outcome.js";
 import { everything, nothing } from "./recording.js";
+import { returnOf } from "./returns.js";
 import type { Rule } from "./rule.js";
 import { Departing, gather, type Passage, passage, released, Wait } from "./waiting.js";
 
@@ -252,7 +254,10 @@ export class Forward<K, V> {
                 if (!to.same(propagate)) return this.arrive(course, depth - 1, to, rule, reports);
             } else if (is<GuardFrame<K, V>>(frame)) {
                 if (frame.closes()) way = passage(course.body, way.edge, true);
-                if (frame.holds(way.failing && !way.closing)) return this.hold(course, depth - 1, way, rule, reports);
+                if (frame.holds(way.failing && !way.closing)) {
+                    const scope = frame.inside(course.body);
+                    return this.lose(course, scope, way.edge, rule, reports) && this.hold(course, depth - 1, way, rule, reports);
+                }
                 const finalizer = frame.protect.finalizer;
                 if (finalizer === null || !frame.part.same(guardFinalizer)) continue;
                 const scope = course.body.rows.slots.at(finalizer.pending).scope;
@@ -266,6 +271,14 @@ export class Forward<K, V> {
         if (!rule.leave(this.facts, rootScope(), way.edge, reports)) return false;
         if (!way.whole() || !rule.spills(rootScope(), way.edge.operation)) return true;
         return rule.leave(this.facts, rootScope(), released(way.edge.operation, way.closing).edge, reports);
+    }
+
+    // The error of a release has taken the place of a return. It stops at a region of this body, and the result does not go with it.
+    private lose<R extends Rule<K, V> & Merge<K, V>>(this: mut<Forward<K, V>>, course: Course, scope: ScopeId, edge: Edge,
+        rule: mut<R>, reports: mut<Reports>): boolean {
+        const exit = edge.way.same(wayReleased) ? returnOf(course.body, edge.operation) : null;
+        const slot: SlotId | null = exit === null ? null : exit.value;
+        return slot === null || rule.lose(this.facts, scope, edge, slot, reports);
     }
 
     // A release of the scope has failed. The scope is gone, and the error takes the place of the edge.

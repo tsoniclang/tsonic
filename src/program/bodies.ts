@@ -202,7 +202,7 @@ export class Bodies {
         const syntax = bindings.syntax();
         for (let i: uint32 = 0; i < demand.count(); i += 1) {
             const id = demand.at(i);
-            if (!demand.layouts.hooked(id) || !effects.written(effects.row(new Id<InstanceKey>(i)))) continue;
+            if (!demand.layouts.hooked(id) || !effects.written(new Id<InstanceKey>(i))) continue;
             const node = bindings.definition(id);
             const data = syntax.production(node);
             if (!is<Routine>(data) || data.body === null) throw new Error("Expected the block of a cleanup method");

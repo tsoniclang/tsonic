@@ -105,7 +105,7 @@ FINISH02 needs no new code: an exit of the `closed` edge lists what is still own
     { const t = start(); }        // FINISH02: closing `t` can fail, and then `k` is lost
     move(k).end();
 
-0.2.0 accepts this. `Effect` gets the field `written`: the body fails by an operation of the source, or by such a failure in something that it calls. DROP03 asks for it. `fails` includes the releases. To know them, `scan` runs the rule for ownership without findings, but only for a body that can release a type whose release can fail ([part 8, section 5](08-failure.md#5-effects)). A cleanup method that itself releases something of this kind can fail without a written failure. Nobody knows this before `solve`. So if a body can release a type with cleanup methods, the rule runs once more with every one of them as one that can fail. If an error gets out then, the body fails as soon as one of these methods does. A body that catches the error, or that only passes the value on, does not depend on them.
+0.2.0 accepts this. `Effect` gets the field `written`: the body fails by an operation of the source, or by such a failure in something that it calls. DROP03 asks for it. `fails` includes the releases. Both come from one walk along all edges ([part 8, section 5](08-failure.md#5-effects)): a `throw` in a handler that only a release leads to is a written failure. A body that catches the error of a release, or that only passes the value on, does not fail by it.
 
 The errors of a task or a sequence stay inside of it, so nothing of this passes from such a body to its callers.
 

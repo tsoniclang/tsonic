@@ -563,6 +563,11 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         return !this.closing.abandon(this.ledger, this.blame, held, slot) || this.charge(edge.operation, reports);
     }
 
+    lose(this: mut<Loans>, held: mut<Lending>, scope: ScopeId, edge: Edge, slot: SlotId, reports: mut<Reports>): boolean {
+        this.closing.lose(this.ledger, this.blame, held, slot, edge);
+        return this.charge(edge.operation, reports);
+    }
+
     end(key: Id<Region>): OperationId | null {
         return this.scopes.end(this.body.rows.slots.at(this.ledger.rootOf(key)).scope);
     }

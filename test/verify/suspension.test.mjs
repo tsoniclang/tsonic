@@ -14,7 +14,7 @@ before(async () => {
         client.addType(types, duty, false, trait);
         for (const [type, content] of fields) client.addField(types, type, content);
     }
-    const summaries = client.createSummaries(10);
+    const summaries = client.createSummaries(10, types);
     // Instance 9 never completes.
     for (let i = 0; i < 20; i += 1) client.declare(summaries, i !== 9, false);
     effects = client.solveAll(summaries);

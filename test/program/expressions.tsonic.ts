@@ -24,7 +24,8 @@ import { Trials } from "../../src/typing/trials.js";
 import { DirectCall, Read } from "../../src/typing/expressions.js";
 import { Return, Sequence } from "../../src/typing/statements.js";
 
-import { solve, Summaries } from "../../src/verify/effects.js";
+import { askEffects, Course } from "../../src/verify/course.js";
+import { Effects } from "../../src/verify/effects.js";
 import { scan } from "../../src/verify/scan.js";
 import { Handover } from "../../src/verify/handover.js";
 import { Demands, instanceOwner } from "../../src/verify/demands.js";
@@ -42,15 +43,17 @@ function verified(context: mut<Context>, body: TypedBody, demand: mut<Demand>, r
     if (bodies === null) throw new Error("Stopped lowering a function");
     if (rowCount(bodies) !== 1) throw new Error("Unexpected arrow");
     const lowered = popRow(bodies);
-    let summaries = new Summaries(count);
+    let effects = new Effects(count);
     for (let i: uint32 = 0; i < count; i += 1) {
         const result = context.headers.bodyResult(demand.at(i));
         if (result === null) throw new Error("Missing result");
-        summaries.declare(!context.headers.types().kind(result).same(kindNever), false);
+        effects.declare(!context.headers.types().kind(result).same(kindNever), false);
     }
     const evidence = new BodyEvidence(constants, demand, context.headers, instance);
-    if (!scan(summaries, instance, lowered, evidence, reports)) throw new Error("Stopped collecting effects");
-    const effects = solve(move(summaries));
+    const row = effects.row(instance);
+    const escaped = scan(new Course(lowered, effects, evidence, askEffects), reports);
+    if (escaped === null) throw new Error("Stopped collecting effects");
+    effects.fail(row, escaped);
     let demands = new Demands();
     let threads = new Threads();
     let handover = new Handover(instanceOwner(instance), demands, threads, null);

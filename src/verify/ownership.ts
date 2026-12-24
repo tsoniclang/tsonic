@@ -28,6 +28,7 @@ import { Fallible } from "./fallible.js";
 import { hole, setState, settle, stateOf, usual } from "./holdings.js";
 import { Idleness } from "./idle.js";
 import { Departure, Drain, Fill, Misuse, Pause, Replacement } from "./journal.js";
+import { Escapes } from "./escapes.js";
 import { type ListId, noReleases } from "./lists.js";
 import type { Recording } from "./recording.js";
 import { type Holdings, Records } from "./records.js";
@@ -55,9 +56,9 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     private readonly body: borrow<Body, course>;
     records: origins<Records, course>;
     fallible: origins<Fallible, course | suppliers>;
-    // Whether the last releases can fail, and whether some release lets an error out of the body.
+    escapes: origins<Escapes, course>;
+    // Whether the last releases can fail.
     private spilling: boolean;
-    escapes: boolean;
     private standing: Standing;
     private idleness: Idleness;
     private inputs: Inputs;
@@ -74,12 +75,12 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     constructor(course: Course, suppliers: Suppliers) {
         const body: borrow<Body> = course.body;
         this.body = body;
-        this.records = new Records(body, course.evidence);
+        this.records = new Records(body, course.evidence, course.judges());
         this.fallible = new Fallible(course, suppliers);
         this.standing = new Standing(body, this.records.scopes);
         this.idleness = new Idleness(body);
+        this.escapes = new Escapes(course);
         this.spilling = false;
-        this.escapes = false;
         this.inputs = new Inputs();
         this.lacking = false;
         this.refused = false;
@@ -302,7 +303,9 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
 
     // The store is refused as it was reached here. It can be right for a type that does not take one of the ways.
     private presume(this: mut<Ownership>, row: Write, operation: OperationId): void {
-        if (this.fallible.type(this.body.rows.places.at(row.place).type)) this.fallible.note(null, operation);
+        if (!this.fallible.type(this.body.rows.places.at(row.place).type)) return;
+        if (this.records.judges) this.fallible.note(null, operation);
+        else this.spillAt(operation);
     }
 
     private supersede(this: mut<Ownership>, operation: OperationId, releases: ListId): void {
@@ -467,7 +470,10 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         this.abandoned = noReleases();
         const result = this.records.scopes.builds ? givenBy(this.body, edge) : null;
         if (result !== null && this.body.rows.slots.at(result).scope.same(scope)) this.complete(held, result, edge.operation);
-        if (scope.same(rootScope())) this.keepCaptures(held, edge);
+        if (scope.same(rootScope())) {
+            this.keepCaptures(held, edge);
+            this.escapes.leave(edge);
+        }
         let call = new Request(scope, edge, reports);
         const own = this.standing.departing(this.records, held, call);
         if (own === null) return false;
@@ -483,15 +489,12 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     // Notes that a release can fail while no error is on its way.
     private spill(this: mut<Ownership>, scope: ScopeId, edge: Edge, releases: ListId): void {
         this.spilling = false;
-        const root = scope.same(rootScope());
-        if (root && edge.way.same(wayReleased)) this.escapes = true;
         if (!edge.way.same(wayCompleted) && !edge.way.same(wayLeft)) return;
         if (!this.fallible.any || !this.fallible.list(this.records, releases)) return;
         this.fallible.note(scope, edge.operation);
         this.records.spilled = edge.way.same(wayCompleted)
             ? this.records.evidence.span(this.records.scopes.closing(this.body, scope)) : this.records.span(edge.operation);
         this.spilling = true;
-        if (root) this.escapes = true;
     }
 
     spills(scope: ScopeId | null, operation: OperationId): boolean { return this.spilling; }
@@ -533,6 +536,24 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         setState(this.records.subjects, held, subject, empty());
         settle(this.records.subjects, held, subject);
         return true;
+    }
+
+    // The exit of the scope releases what is left after its own list, as that of the root scope does without a region. An error can
+    // also come from further out, when the result has gone through the region, so the release asks a flag. An object that the body
+    // builds is still there.
+    lose(this: mut<Ownership>, held: mut<Holdings>, scope: ScopeId, edge: Edge, slot: SlotId, reports: mut<Reports>): boolean {
+        if (this.records.scopes.builds) return true;
+        const subject = this.records.subjects.slot(slot);
+        if (!present(stateOf(this.records.subjects, held, subject))) return true;
+        const kept = this.records.recording;
+        if (!this.readable(held, slot)) this.records.recording = kept.withoutFindings();
+        const own = abandoning(this.records, subject, edge);
+        this.records.recording = kept;
+        this.records.returns.lose(edge.operation);
+        if (!own.same(noReleases())) this.records.note(new Departure(scope, edge, own));
+        setState(this.records.subjects, held, subject, empty());
+        settle(this.records.subjects, held, subject);
+        return this.charge(1 + this.records.subjects.parts(subject), edge.operation, reports);
     }
 
     end(key: SubjectId): OperationId | null {

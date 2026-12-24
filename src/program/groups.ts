@@ -15,7 +15,7 @@ import { type Conversion, GroupCode } from "../instances/template.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import { kindNominal } from "../types/domains.js";
-import { Course } from "../verify/course.js";
+import { askWays, Course } from "../verify/course.js";
 import { type Demands, ownerOf } from "../verify/demands.js";
 import type { Effects } from "../verify/effects.js";
 import { Handover } from "../verify/handover.js";
@@ -98,7 +98,7 @@ export class Groups {
             if (reports.stopped() || !traced(before, request, reports)) return null;
             if (code === null) continue;
             if (demand.symbolic) {
-                const possible = waysOf(new Course(code.body, this.effects, evidence, true), reports);
+                const possible = waysOf(new Course(code.body, this.effects, evidence, askWays), reports);
                 if (possible === null) return null;
                 appendRow(ways, move(possible));
             }

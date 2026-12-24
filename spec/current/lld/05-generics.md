@@ -295,10 +295,12 @@ Only a verified body can supply an instance. Use the body and discard the open p
 
 **What is kept is checked.** All that an instance has counts, also a handler that this instance never enters: it can request a further instance, use up a limit, and have a finding that comes only with the closed types. For example `try { x.clear(); } catch (e) { return v << N; }` with `N` = 32 is refused, also if the elements have nothing to release. The same body with written types is refused there too, because typing checks what cannot run.
 
-**`Ways`.** The verification of a template asks what is certain without the open types: a finding must hold for the source, so the release of a `T` is no error there. That answer must not cut anything. So `verify/ways` walks each accepted body of a template once more, with a `Course` that asks for what is *possible*. It is the same walk with the same rule for ownership and the same `outcome`. Only two answers differ:
+**`Ways`.** The verification of a template asks what is certain without the open types: a finding must hold for the source, so the release of a `T` is no error there. That answer must not cut anything. So `verify/ways` walks each accepted body of a template once more, with a `Course` that asks for what is *possible*. It is the same walk with the same rule for ownership and the same `outcome`. Only these answers differ:
 
 - the release of a value whose type is open, or has an open part, can fail;
-- a call of a body, or of a cleanup method, can fail if the body is in **doubt**.
+- a call of a body, or of a cleanup method, can fail if the body is in **doubt**;
+- a value of an open type that somebody would have to finish counts as one that is released. The template must refuse to lose it, but in an instance the type can be `int32` or a class with a `@drop`;
+- the release of an object that has lost a part counts as one that can fail. An object cannot end with a hole, but the way that leads there may exist only for some types.
 
 **What this walk covers.** For every choice of types that the bounds allow and for every operation: each state in which the instance gets there is covered by a state of this walk, and each way out of the operation in the instance (it ends, fails, is closed, has an element or the end, or jumps) is a way here. A state says for each place that it surely has no value, or that it can have one. Only "surely none" lets a release or a way go. So a state covers another one if each place that surely has no value in it surely has none in the other one either. This holds step by step:
 
@@ -306,7 +308,7 @@ Only a verified body can supply an instance. Use the body and discard the open p
 - An operation keeps this order between two states. Where ways meet, a place surely has no value only if it has none on each of them. So a way that only this walk takes can take away a "surely none" and never makes one.
 - A loop is walked until the state at its head no longer changes. So all rounds of the instance are covered, also a value that a later round finds in a place outside.
 - A finalizer is entered from each way that waits for it, and each one goes on from there by itself. The instance has the same ways or fewer.
-- A finding is thrown away, but nothing is concluded from it. An operation that is refused here can be right in an instance that takes fewer ways. So a store that is refused still counts as one that can replace a value, and its place can have a value afterwards. A move that is refused leaves the place as it was.
+- A finding is thrown away, but nothing is concluded from it. An operation that is refused here can be right in an instance that takes fewer ways. So a store that is refused still counts as one that can replace a value, and its place can have a value afterwards. A move that is refused leaves the place as it was. And a release that is refused still counts as one that can fail, so the handler around it is reached.
 
 So the walk also knows where a `Write` replaces a value and what a scope still owns. Its findings do not count, because an instance is verified in full by itself. `Ways` has the result: for each operation whether it is reached, whether it can fail and whether it completes, and for each scope the first exit whose release can fail. No other fact of the template about what can run goes to an instance.
 
@@ -314,7 +316,7 @@ So the walk also knows where a `Write` replaces a value and what a scope still o
 
 "Reached" is a fact of its own, and does not follow from the ways. A call of a function that neither fails nor returns is reached, and no way leads on from it. What stands behind it is not reached.
 
-**Doubt.** `Effects` keeps it beside `fails`, and `solve` gives it from callee to caller with the same table of calls. A body is in doubt if it can release a value of an open type, if it calls a body in doubt, or if it has a value whose cleanup method is in doubt. Which way leads to the call or to the release does not count, and neither does a handler around it. So it passes any number of generic functions, also in a circle. It does not pass the border of a task or a sequence: their errors stay inside until an `await`, a step or the closing, and those can always fail.
+**Doubt.** `Effects` keeps it beside `fails`, and `solve` gives it from callee to caller along the same links. A body is in doubt if it can release a value of an open type, if it calls a body in doubt, or if it has a value whose cleanup method is in doubt. Which way leads to the call or to the release does not count, and neither does a handler around it. So it passes any number of generic functions, also in a circle. It does not pass the border of a task or a sequence: their errors stay inside until an `await`, a step or the closing, and those can always fail.
 
     function clear<U>(x: mut<U[]>): void { x.clear(); }                       // in doubt: an element of U can fail
     function f<T>(x: mut<T[]>): int32 { try { clear(x); return 1; } catch (e) { return 2; } }    // the handler stays

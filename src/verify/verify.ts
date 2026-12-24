@@ -11,7 +11,7 @@ import type { Region } from "../flow/regions.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";
-import { Course } from "./course.js";
+import { askRight, Course } from "./course.js";
 import { bodyOf } from "./demands.js";
 import type { Effects } from "./effects.js";
 import type { Evidence } from "./evidence.js";
@@ -135,7 +135,7 @@ export function verify(body: owned<Body>, effects: Effects, evidence: Evidence, 
     let facts = new Facts();
     const owner = bodyOf(handover.owner);
     facts.fails = effects.fails(owner);
-    const places = analyse(new Course(body, effects, evidence, false), handover, facts, reports);
+    const places = analyse(new Course(body, effects, evidence, askRight), handover, facts, reports);
     if (places === null) return null;
     addPlaces(body, places);
     return new Verified(move(body), move(facts));

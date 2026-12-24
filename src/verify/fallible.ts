@@ -25,7 +25,7 @@ function releaseFails(course: Course, type: TypeId): boolean {
     for (let position: uint32 = 0; position < hooks.count(); position += 1) {
         if (course.leaks(hooks.at(position))) return true;
     }
-    return course.possible && course.evidence.doubtful(type);
+    return course.opens() && course.evidence.doubtful(type);
 }
 
 // The types, each once, of what the body can own.

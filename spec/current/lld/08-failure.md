@@ -167,16 +167,32 @@ Two returns with one slot are never alive together. A `return` leaves the finali
 
 ## 5. Effects
 
-`verify/scan` walks each body once and asks what can get out of it. The walk skips a transfer, a computation or a construction that cannot fail. The releases need a second walk, and only if the body can release a type whose release can fail. These are the types of its owned slots, of the places that a `Write` changes, and of the elements that a call removes, also behind a loan: `x.clear()` and `x = null` release something that no slot of the body owns. For that walk every call of an instance can fail. When an edge leaves the root scope, the operation of the edge decides:
+Which errors leave a body has one answer. It counts every edge out of the root scope, whatever has made it: an operation, a call, or a release. A handler or a finalizer that only a failed release leads to is part of the body like any other one: what it throws leaves the body, and what it moves, lends, keeps, finishes or calls counts.
 
-- A call of an instance is recorded as a dependency: the body can fail if that instance can.
-- Any other operation makes the body one that can fail.
+    async function tick(): Task<void> {}
+    async function bad(): Task<void> { try { await tick(); } finally { throw new Error("close"); } }
+    function f(): void { try { bad(); } catch { throw new Error("again"); } }     // fails: the release of the task leads to the handler
 
-A failure that a handler catches does not get out, so it is not recorded. A handler counts as reached if a call in the body could fail. `solve` stays as it is.
+**How it is found.** The answer for one body depends on those for the bodies that it calls and for the cleanup methods that its releases run. So it is a fixed point:
+
+1. `link` notes once for each body what it names: the bodies of its calls, and the cleanup methods of every type that it can release. These are the types of its owned slots, of the places that a `Write` changes, and of the elements that a call removes, also behind a loan: `x.clear()` and `x = null` release something that no slot of the body owns. A link says nothing about the way that leads there.
+2. `solve` walks every body with what is known so far. At first nothing fails except by itself. `scan` walks one body along all its edges and gives an `Escaped`: `written`, if an error of an operation gets out, here or in something that is called, and `fails`, if that or the error of a release does.
+3. If the answer for a body grows, all that name it are walked again. An answer only grows, from nothing to a release and then to an operation, so each body changes at most twice.
+
+`scan` is the walk for ownership without findings, because only that one knows what a release still finds. If nothing that the body can release fails, there is no such edge, and a walk without facts gives the same answer for less work. The choice is made from the same `Course` in each round.
+
+At an edge out of the root scope the operation decides. The error of a release counts as `fails`. A `throw`, and an operation that fails and is no call of a known body, count as `written`. The call of a known body has the answer of that body. An edge that closes the body does not count, because nobody inside of the program gets its error.
+
+**What is not known yet.** The walks before the end of `solve` ask with `askEffects`. Two things follow:
+
+- A handler counts as reached if a call of a function is in the body, whether or not this function can fail. A task or a sequence does not count, since its errors stay inside until an `await`, a step or the closing. The error itself gets out only if the function can fail.
+- A refused operation concludes nothing. It has its finding when the body is verified.
+
+The bodies of tasks and of sequences are not walked here, because their errors do not go to the caller. Verification walks every body in the end, with all answers, and finds the moves, loans, threads and demands on the same edges.
 
 **`@drop`.** A hook that can let an error out is DROP03 at its block, related to the method. This is asked after `solve`, for each hook that is used.
 
-**Tests.** `failure/releases-in-tasks` and `failure/releases-in-hooks` have values whose release fails two levels below them, by a task or by a cleanup method that closes one: in a class, an optional value, a union, a record, a list, an array and a map, released by `clear`, `remove`, `set`, an assignment to an element, a field and a whole value, and the end of a scope, in a called function and one further. The caller has an owner in its `try`, which is released. `failure/failed-releases` has an owner that must be finished in its place, which is refused, a cleanup method that fails before other releases, and handlers that read the new value after the release of the old one has failed.
+**Tests.** `failure/releases-in-tasks` and `failure/releases-in-hooks` have values whose release fails two levels below them, by a task or by a cleanup method that closes one: in a class, an optional value, a union, a record, a list, an array and a map, released by `clear`, `remove`, `set`, an assignment to an element, a field and a whole value, and the end of a scope, in a called function and one further. The caller has an owner in its `try`, which is released. `failure/failed-releases` has an owner that must be finished in its place, which is refused, a cleanup method that fails before other releases, and handlers that read the new value after the release of the old one has failed. `failure/released-handlers` and the programs of `test/escapes/led.mjs` ([part 12](12-cases.md#programs-that-are-made)) have every kind of operation in a handler or a finalizer that only a release leads to.
 
 ## 6. The walk through a protected region
 
