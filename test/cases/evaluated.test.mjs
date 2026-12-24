@@ -144,6 +144,8 @@ const left = [
         "code/texts:a-parameter-and-a-name-of-the-list",
         "code/requests",
         "code/later-values",
+        "code/bounds",
+        "code/effects",
         "code/quotes:a-text-from-an-arrow",
         "code/rounds",
     ]],
