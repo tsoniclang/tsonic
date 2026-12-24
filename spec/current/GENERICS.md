@@ -230,7 +230,8 @@ interface Scale<F extends typefn<[int32 | float64]>> { }
   entry for `F<X>` itself.
 - A class or an alias fits `typefn<[...]>` if it accepts every argument that
   the entries permit, proved from declared claims, fields and capabilities and
-  never from the uses in a program (KIND02). So a parameter
+  never from the uses in a program (KIND02, with the bound that asks for
+  more). So a parameter
   `F extends typefn<[Ordered]>` can be given on for
   `typefn<[Ordered & Copyable]>`, and not for `typefn<1>`. A method that
   implements another one accepts each `F` that the interface permits (IMPL02).

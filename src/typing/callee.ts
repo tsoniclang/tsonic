@@ -1,4 +1,4 @@
-import { GivenConstructor, misfit } from "../signatures/constructor-bounds.js";
+import { GivenConstructor, takesAll } from "../signatures/constructor-bounds.js";
 import { meetsShape } from "../signatures/shape-bounds.js";
 import { IdList } from "../base/id-list.js";
 import { issueBOUND01, issueKIND02, issueKIND03, issueSIG03 } from "../diagnostics/codes.js";
@@ -44,14 +44,8 @@ export class Argument implements ImplicitlyCopyable {
 
     // A type constructor with the right number of arguments, if it accepts all that the parameter permits.
     private fitting(context: mut<Context>, actual: TypeId, site: NodeId, reports: mut<Reports>): TypeId | null {
-        const syntax = context.bindings.syntax();
         const given = new GivenConstructor(actual, new Variable(this.declaration, this.index, false));
-        const unmet = misfit(context.bindings, context.headers, given, syntax.span(site), reports);
-        if (reports.stopped()) return null;
-        if (unmet === null) return actual;
-        const arity = context.headers.types().constructorArity(actual);
-        reports.report(Finding.difference(issueKIND02, syntax.span(site), syntax.span(unmet), arity, 0));
-        return null;
+        return takesAll(context.bindings, context.headers, given, site, reports) ? actual : null;
     }
 
     check(context: mut<Context>, actual: TypeId, site: NodeId, binder: NodeId, reports: mut<Reports>): TypeId | null {

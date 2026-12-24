@@ -139,7 +139,7 @@ export function example(value: OfNumbers<Sorted>): void {}
 
 ```errors
 export function example(value: OfNumbers<Sorted>): void {}
-                                         ^ KIND02 expected 1 found 0 The type constructor does not match the required kind or arity.
+                                         ^ KIND02 The type constructor does not match the required kind or arity. It does not take every type that can be given to it here. Its bound asks for more.
 ```
 
 ## In functions

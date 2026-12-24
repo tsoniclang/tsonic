@@ -85,14 +85,20 @@ export class Suppliers {
 
     // Whether the loan in this slot stays while the body waits: it is that of a loop over what the body owns, or goes through one.
     // Such a source stays in the frame, and a change of it breaks the loan as always.
-    lasts(slot: SlotId): boolean {
+    lasts(slot: SlotId): boolean { return this.leads(slot, false); }
+
+    // Whether only an index that is no constant is in the way of that.
+    movable(slot: SlotId): boolean { return !this.lasts(slot) && this.leads(slot, true); }
+
+    // `any` permits every index on the way.
+    private leads(slot: SlotId, any: boolean): boolean {
         let at = slot;
         let loop = false;
         for (let step: uint32 = 0; step < this.rows.slots.count(); step += 1) {
             const row: Slot = this.rows.slots.at(at);
             if (row.content.owned()) return loop && !is<CaptureSlot>(row.role);
             const loan = this.fillers.lent(at);
-            if (loan === null || loan.access.mutable() || !this.fixed(loan.place)) return false;
+            if (loan === null || loan.access.mutable() || !this.fixed(loan.place, any)) return false;
             const root = this.rows.places.at(loan.place).root;
             if (!is<Id<Slot>>(root)) return false;
             loop = isLoop(row);
@@ -103,12 +109,12 @@ export class Suppliers {
 
     // Whether the place is the same one until its loan ends: no other loan and nothing shared is on the way, and only a loop
     // changes an index.
-    private fixed(id: PlaceId): boolean {
+    private fixed(id: PlaceId, any: boolean): boolean {
         const steps = this.rows.places.at(id).steps;
         for (let position: uint32 = 0; position < steps.count; position += 1) {
             const step: Step = this.rows.steps.at(this.rows.pool.at(steps, position));
             if (is<PayloadStep>(step) || (is<TargetStep>(step) && position !== 0)) return false;
-            const index = indexOf(step);
+            const index = any ? null : indexOf(step);
             if (index !== null && !isLoop(this.rows.slots.at(index))) return false;
         }
         return true;

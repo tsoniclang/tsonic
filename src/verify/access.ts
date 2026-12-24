@@ -51,7 +51,7 @@ export class Ledger {
     readonly body: borrow<Body, body>;
     readonly evidence: borrow<Evidence, evidence>;
     readonly scopes: borrow<Scopes, scopes>;
-    private readonly suppliers: borrow<Suppliers, suppliers>;
+    readonly suppliers: borrow<Suppliers, suppliers>;
     storage: origins<Storage, body | evidence>;
     supports: Supports;
     // The cells whose loans can depend on each root: one more than the first and the last pair of root and cell, and than the

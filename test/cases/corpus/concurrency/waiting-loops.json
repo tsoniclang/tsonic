@@ -458,6 +458,38 @@
           "refused": [{ "code": "SUSPEND03", "at": "f", "start": 241, "end": 242, "related": [{ "at": "const f = (): int32 => a.n;", "start": 193, "end": 220 }] }]
         }
       ]
+    },
+    {
+      "rule": "A source at an index that is no constant can wait after it was taken out.",
+      "cases": [
+        {
+          "name": "a-source-at-an-index",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "export async function run(rows: owned<int32[][]>, index: uint32): Task<int32> { let total: int32 = 0; for (const value of rows[index]) { await pause(); total += value; } return total; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SUSPEND03", "at": "await pause()", "start": 175, "end": 188, "related": [{ "at": "rows[index]", "start": 160, "end": 171 }], "reason": "The source is at an index that is no constant. Take it out before the loop, with remove or replace, and put it into a const." }]
+        },
+        {
+          "name": "a-source-that-was-removed",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "export async function run(rows: owned<int32[][]>, index: uint32): Task<int32> { let total: int32 = 0; const row = rows.remove(index); for (const value of row) { await pause(); total += value; } return total; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-source-that-was-replaced",
+          "source": [
+            "async function pause(): Task<void> {}",
+            "export async function run(rows: owned<int32[][]>, index: uint32): Task<int32> { let total: int32 = 0; const row = replace(rows[index], []); for (const value of row) { await pause(); total += value; } return total; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        }
+      ]
     }
   ]
 }

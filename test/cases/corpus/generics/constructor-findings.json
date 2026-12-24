@@ -1,0 +1,33 @@
+{
+  "rules": [
+    {
+      "rule": "The finding points at the bound that asks for more.",
+      "cases": [
+        {
+          "name": "the-bound-in-a-type",
+          "source": [
+            "interface Left { left(): int32; }",
+            "interface Right { right(): int32; }",
+            "class OnlyLeft<T extends Left> {}",
+            "type Use<F extends typefn<[Right]>> = int32;",
+            "export function run(): int32 { const x: Use<OnlyLeft> = 1; return x; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "KIND02", "at": "OnlyLeft", "start": 193, "end": 201, "related": [{ "at": "Left", "start": 95, "end": 99 }], "reason": "It does not take every type that can be given to it here. Its bound asks for more." }]
+        },
+        {
+          "name": "the-second-bound-in-a-call",
+          "source": [
+            "interface Left { left(): int32; }",
+            "interface Right { right(): int32; }",
+            "class Both<T extends Left & Right> {}",
+            "function use<F extends typefn<[Left]>>(): int32 { return 1; }",
+            "export function run(): int32 { return use<Both>(); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "KIND02", "at": "Both", "start": 212, "end": 216, "related": [{ "at": "Right", "start": 98, "end": 103 }], "reason": "It does not take every type that can be given to it here. Its bound asks for more." }]
+        }
+      ]
+    }
+  ]
+}

@@ -23,6 +23,7 @@ import { Endings, Search, Window } from "./uses.js";
 const readFirst = "Get this value in a statement before, and put it into a const.";
 const ownInput = "Write owned<T> for this input. Then the function has the value itself while it waits.";
 const ownSource = "Only a loop over a value that this function owns can wait. Take the source as owned<T>.";
+const takeOut = "The source is at an index that is no constant. Take it out before the loop, with remove or replace, and put it into a const.";
 const awaitFirst = "Await it in a statement before, and put the result into a const.";
 
 export function spanOf(ledger: Ledger, operation: OperationId): Span {
@@ -220,7 +221,8 @@ export class Blame {
         const waits = code.name === issueSUSPEND03.name;
         for (let position: uint32 = 0; position < ledger.unlocked.count(); position += 1) {
             const holder = ledger.unlocked.at(position);
-            const advice = waits && isLoop(ledger.body.rows.slots.at(holder)) ? ownSource : null;
+            const loop = waits && isLoop(ledger.body.rows.slots.at(holder));
+            const advice = !loop ? null : ledger.suppliers.movable(holder) ? takeOut : ownSource;
             this.add(Misuse.advised(code, site, declared(ledger, holder, site), advice));
         }
     }

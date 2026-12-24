@@ -191,7 +191,7 @@
             "export function f(x: Of<Sorted>): void { }"
           ],
           "library": true,
-          "refused": [{ "code": "KIND02", "at": "Sorted", "start": 287, "end": 293, "related": [{ "at": "T extends Ordered", "start": 86, "end": 103 }] }]
+          "refused": [{ "code": "KIND02", "at": "Sorted", "start": 287, "end": 293, "related": [{ "at": "Ordered", "start": 96, "end": 103 }] }]
         },
         {
           "name": "a-smaller-set",
@@ -212,7 +212,7 @@
             "export function f(x: One<Sorted>): void { }"
           ],
           "library": true,
-          "refused": [{ "code": "KIND02", "at": "Sorted", "start": 247, "end": 253, "related": [{ "at": "T extends Ordered", "start": 50, "end": 67 }] }]
+          "refused": [{ "code": "KIND02", "at": "Sorted", "start": 247, "end": 253, "related": [{ "at": "Ordered", "start": 60, "end": 67 }] }]
         },
         {
           "name": "a-free-entry",
@@ -223,7 +223,7 @@
             "export function f(x: Use<P>): void { }"
           ],
           "library": true,
-          "refused": [{ "code": "KIND02", "at": "P", "start": 158, "end": 159, "related": [{ "at": "B extends Ordered", "start": 48, "end": 65 }] }]
+          "refused": [{ "code": "KIND02", "at": "P", "start": 158, "end": 159, "related": [{ "at": "Ordered", "start": 58, "end": 65 }] }]
         },
         {
           "name": "a-field-is-missing",
@@ -266,7 +266,7 @@
             "export function f(a: Two<P>, b: Same<P>): void { }"
           ],
           "library": true,
-          "refused": [{ "code": "KIND02", "at": "P", "start": 190, "end": 191, "related": [{ "at": "B extends Eq<A>", "start": 52, "end": 67 }] }, { "code": "KIND02", "at": "P", "start": 202, "end": 203, "related": [{ "at": "B extends Eq<A>", "start": 52, "end": 67 }] }]
+          "refused": [{ "code": "KIND02", "at": "P", "start": 190, "end": 191, "related": [{ "at": "Eq", "start": 62, "end": 64 }] }, { "code": "KIND02", "at": "P", "start": 202, "end": 203, "related": [{ "at": "Eq", "start": 62, "end": 64 }] }]
         },
         {
           "name": "a-parameter-that-is-given-on",
@@ -278,7 +278,7 @@
             "type Less<F extends typefn<[Ordered & Copyable]>> = Asks<F>;"
           ],
           "library": true,
-          "refused": [{ "code": "KIND02", "at": "F", "start": 121, "end": 122, "related": [{ "at": "F extends typefn<[Ordered]>", "start": 86, "end": 113 }] }, { "code": "KIND02", "at": "F", "start": 230, "end": 231, "related": [{ "at": "F extends typefn<[Ordered & Copyable]>", "start": 183, "end": 221 }] }]
+          "refused": [{ "code": "KIND02", "at": "F", "start": 121, "end": 122, "related": [{ "at": "Ordered", "start": 104, "end": 111 }] }, { "code": "KIND02", "at": "F", "start": 230, "end": 231, "related": [{ "at": "F extends typefn<[Ordered & Copyable]>", "start": 183, "end": 221 }] }]
         },
         {
           "name": "an-argument-of-a-call",
@@ -291,7 +291,7 @@
             "export function f(x: Sorted<A>): void { top<Sorted>(x); }"
           ],
           "library": true,
-          "refused": [{ "code": "KIND02", "at": "Sorted", "start": 463, "end": 469, "related": [{ "at": "T extends Ordered", "start": 236, "end": 253 }] }]
+          "refused": [{ "code": "KIND02", "at": "Sorted", "start": 463, "end": 469, "related": [{ "at": "Ordered", "start": 246, "end": 253 }] }]
         },
         {
           "name": "a-value-and-a-constructor-as-parameters",

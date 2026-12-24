@@ -18,6 +18,8 @@ import type { Headers } from "./completed.js";
 import { Application, ConstructorUse } from "./kinds.js";
 import { meetsShape } from "./shape-bounds.js";
 
+const asksMore = "It does not take every type that can be given to it here. Its bound asks for more.";
+
 // Whether the type fulfils all bounds of its parameter. Also false if the work is refused.
 function fulfils(bindings: Bindings, headers: mut<Headers>, filled: Filled, site: Span, reports: mut<Reports>): boolean {
     const owner = filled.parameter.declaration;
@@ -42,8 +44,9 @@ export class GivenConstructor implements ImplicitlyCopyable {
     }
 }
 
-// The type parameter of the constructor that does not take every argument that its place permits. Null if there is none.
-export function misfit(bindings: Bindings, headers: mut<Headers>, use: GivenConstructor, site: Span, reports: mut<Reports>): NodeId | null {
+// The bound of the constructor that not every argument fulfils that its place permits: the interface in it, otherwise the whole type
+// parameter. Null if there is none.
+function misfit(bindings: Bindings, headers: mut<Headers>, use: GivenConstructor, site: Span, reports: mut<Reports>): NodeId | null {
     const given = use.type;
     const asked = use.parameter;
     const count = headers.types().constructorArity(given);
@@ -66,9 +69,20 @@ export function misfit(bindings: Bindings, headers: mut<Headers>, use: GivenCons
         const filled = new Filled(new Variable(owner, position, false), hidden.at(slot), scope, null);
         if (fulfils(bindings, headers, filled, site, reports)) continue;
         if (reports.stopped()) return null;
-        return bindings.syntax().child(list, parameter === null ? slot : parameter.position);
+        const bound = headers.missing(filled, site, reports);
+        return bound ?? bindings.syntax().child(list, parameter === null ? slot : parameter.position);
     }
     return null;
+}
+
+// Whether the constructor takes every argument that its place permits. Also false if the work is refused.
+export function takesAll(bindings: Bindings, headers: mut<Headers>, use: GivenConstructor, site: NodeId, reports: mut<Reports>): boolean {
+    const syntax = bindings.syntax();
+    const unmet = misfit(bindings, headers, use, syntax.span(site), reports);
+    if (reports.stopped()) return false;
+    if (unmet === null) return true;
+    reports.report(Finding.hinted(issueKIND02.diagnostic, syntax.span(site), syntax.span(unmet), asksMore));
+    return false;
 }
 
 function checkUse(bindings: Bindings, headers: mut<Headers>, use: ConstructorUse, reports: mut<Reports>): boolean {
@@ -110,10 +124,8 @@ export function checkConstructors(bindings: Bindings, headers: mut<Headers>, app
             const node = application.site(syntax, slot);
             const given = headers.typeAt(node);
             if (given === null || headers.types().constructorArity(given) !== arity) continue;
-            const unmet = misfit(bindings, headers, new GivenConstructor(given, new Variable(owner, slot, false)), syntax.span(node), reports);
-            if (reports.stopped()) return false;
-            if (unmet !== null
-                && !reports.report(Finding.difference(issueKIND02, syntax.span(node), syntax.span(unmet), arity, 0))) return false;
+            const use = new GivenConstructor(given, new Variable(owner, slot, false));
+            if (!takesAll(bindings, headers, use, node, reports) && reports.stopped()) return false;
         }
     }
     return true;
