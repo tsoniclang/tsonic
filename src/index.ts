@@ -78,11 +78,16 @@ export function wantedModules(project: mut<SourceProject>): Wanted { return new 
 export function spelledMembers(project: mut<SourceProject>): List<string> { return project.spelled(); }
 
 export function answerMissing(project: mut<SourceProject>, instance: string, path: string): void {
-    project.input.refuse(new Refusal(instance, path, false, null));
+    project.input.refuse(new Refusal(instance, path, false, null, false));
 }
 
 export function answerUnknown(project: mut<SourceProject>, instance: string, specifier: string, reason: string): void {
-    project.input.refuse(new Refusal(instance, specifier, true, reason));
+    project.input.refuse(new Refusal(instance, specifier, true, reason, false));
+}
+
+// More than one library has this name.
+export function answerSeveral(project: mut<SourceProject>, instance: string, specifier: string, reason: string): void {
+    project.input.refuse(new Refusal(instance, specifier, true, reason, true));
 }
 
 // A module of a library. `native` is its name for messages, and `content` is the state of the library that was read.

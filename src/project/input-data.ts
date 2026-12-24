@@ -157,12 +157,15 @@ export class Refusal {
     readonly text: string;
     readonly library: boolean;
     readonly reason: string | null;
+    // Whether more than one library has the name.
+    readonly several: boolean;
 
-    constructor(owner: string, text: string, library: boolean, reason: string | null) {
+    constructor(owner: string, text: string, library: boolean, reason: string | null, several: boolean) {
         this.owner = owner;
         this.text = text;
         this.library = library;
         this.reason = reason;
+        this.several = several;
     }
 }
 

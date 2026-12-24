@@ -13,14 +13,13 @@ import { FileText, Findings } from "./output/finding";
 import { CopiedFile, Output } from "./output/output";
 import { checkLines, findingLines } from "./output/report";
 import { writeOutput } from "./output/write";
-import { Package, checkInternal, modulesOf } from "./package/files";
+import { Package, checkInternal, modulesOf, nativePath } from "./package/files";
 import { Libraries } from "./package/libraries";
 import { Sources, isFile, shown } from "./package/sources";
 import { Collecting } from "./project/collect";
-import { Plan, nativePattern } from "./project/plan";
+import { Plan } from "./project/plan";
 import { Fields } from "./settings/fields";
 import { Settings, noFields, readSettings, settingsName } from "./settings/package";
-import { cleaned, holds, staysInside, within } from "./settings/paths";
 import { Span, TextValue } from "./settings/value";
 import type { Target } from "./target";
 
@@ -115,7 +114,7 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
     let own = noFields();
     const settings = settingsHere(folder, target.name(), own, findings);
     if (settings === null) return report(findings);
-    let plan = new Plan(folder, join(folder, settings.layout.output));
+    let plan = new Plan(folder, settings.layout.source, join(folder, settings.layout.output));
     target.configure(own, plan);
     const writes = settings.main !== null || plan.entries.count > 0;
     checkEntries(settings, plan, own);
@@ -140,8 +139,7 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
         return found;
     }
     for (const row of collecting.libraries.packages) {
-        const layout = row.settings.layout;
-        plan.natively(row.instance, nativePattern(row.folder, layout.source, layout.patterns.native, target.name(), target.ending()));
+        plan.natively(row.instance, nativePath(row, "{path}", target.name(), target.ending()));
     }
     if (writes) return finish(target, check.program, plan, collecting, build);
     say(`Checked ${collecting.modules()} modules`);
@@ -207,15 +205,8 @@ function refused(program: Program, output: Output): Findings {
 
 // The functions for callers in the language of the platform are in files of the package, and only a package without `main` has them.
 function checkEntries(settings: Settings, plan: Plan, own: mut<Fields>): void {
-    for (const entry of plan.entries) {
-        if (settings.main !== null) own.refuse(entry.at, "A package with main has no functions for other callers.");
-        else if (moduleIn(settings.layout.source, entry.module) === null) own.refuse(entry.at, "This is no file in the folder of the sources.");
-    }
-}
-
-function moduleIn(source: string, path: string): string | null {
-    const clean = cleaned(path);
-    return staysInside(path) && clean !== source && holds(source, clean) && clean.endsWith(".ts") ? within(source, clean) : null;
+    if (settings.main !== null) for (const entry of plan.entries) own.refuse(entry.at, "A package with main has no functions for other callers.");
+    for (const at of plan.strays) own.refuse(at, "This is no file in the folder of the sources.");
 }
 
 // Adds the modules that everything else follows from.
@@ -230,9 +221,8 @@ function addRoots<T extends Target>(collecting: mut<Collecting>, plan: Plan, tar
     } else if (plan.entries.count > 0) {
         let known = new Set<string>();
         for (const entry of plan.entries) {
-            const module = moduleIn(settings.layout.source, entry.module) ?? entry.module;
-            if (!known.add(module)) continue;
-            modules.add(module);
+            if (!known.add(entry.module)) continue;
+            modules.add(entry.module);
             places.add(entry.at);
         }
     } else {

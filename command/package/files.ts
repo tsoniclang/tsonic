@@ -35,6 +35,11 @@ export function patterned(pattern: string, target: string, name: string): string
     return replaced(replaced(pattern, "{target}", target), "{path}", name);
 }
 
+// The place of the native file of a module without its ending. It need not be there.
+export function nativePath(owner: Package, name: string, target: string, ending: string): string {
+    return join(owner.sources(), patterned(owner.settings.layout.patterns.native, target, name) + ending);
+}
+
 export class Stand {
     readonly module: string;
     readonly target: string;

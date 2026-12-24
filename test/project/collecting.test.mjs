@@ -89,6 +89,15 @@ test("a refused library has the reason of the caller, and a question without an 
     assert.equal(api.checkSource(complete).diagnostics.length, 4);
 });
 
+test("a name with several owners is told so by the caller, and no module is needed for it", () => {
+    const project = start('import { a } from "x:one"; import { b } from "x:two"; export function main(): void {}');
+    api.wantedModules(project);
+    api.answerSeveral(project, "app", "x:one", "one and two have it");
+    api.answerUnknown(project, "app", "x:two", "none");
+    assert.equal(stateOf(project), "complete");
+    assert.deepEqual(codes(api.checkSource(project)), [["LINK02", "main.ts", "x:one", "one and two have it"], ["LINK07", "main.ts", "x:two", "none"]]);
+});
+
 test("a finding in a source stops the questions, and the open ones are not findings", () => {
     const project = start('import { a } from "./a"; import { b } from "x:b"; export function main( {');
     assert.equal(stateOf(project), "stopped");

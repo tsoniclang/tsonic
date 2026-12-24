@@ -1,13 +1,13 @@
 // Makes a project from the roots and from everything that they import, in rounds of questions and answers.
-import { addForm, addModule, addRoot, answerMissing, answerUnknown, createProject, limitAnalysis, limitEvaluation, limitSource, mapModule,
-    nameModule, restrictModule, spelledMembers, useAmbient, wantedModules } from "@index";
+import { addForm, addModule, addRoot, answerMissing, answerSeveral, answerUnknown, createProject, limitAnalysis, limitEvaluation, limitSource,
+    mapModule, nameModule, restrictModule, spelledMembers, useAmbient, wantedModules } from "@index";
 import { List, rowAt, rowCount } from "@platform/list";
 import type { SourceProject } from "@project/project";
 import type { WantedRow } from "@public/wanted";
 import { join } from "node:path";
 import { Findings } from "../output/finding";
-import { Located, Package, locate, withoutEnding } from "../package/files";
-import { Libraries, Meaning } from "../package/libraries";
+import { Located, Package, locate, nativePath, withoutEnding } from "../package/files";
+import { Libraries, Meaning, NoMeaning } from "../package/libraries";
 import { Sources, isFile, mostBytes, shown } from "../package/sources";
 import { Settings, settingsName } from "../settings/package";
 import { Span } from "../settings/value";
@@ -95,15 +95,14 @@ export class Collecting {
     }
 
     private mean<T extends Target>(this: mut<Collecting>, row: WantedRow, meaning: Meaning, target: T): void {
-        const reason = meaning.reason;
-        if (reason !== null) {
-            answerUnknown(this.project, row.instance, row.specifier, reason);
+        if (is<NoMeaning>(meaning)) {
+            // LINK02 or LINK07.
+            if (meaning.several) answerSeveral(this.project, row.instance, row.specifier, meaning.reason);
+            else answerUnknown(this.project, row.instance, row.specifier, meaning.reason);
             return;
         }
-        for (const meant of meaning.modules) {
-            this.add(meant.owner, meant.module, meant.file, target);
-            mapModule(this.project, row.instance, row.specifier, this.libraries.packages[meant.owner].instance, meant.module);
-        }
+        this.add(meaning.owner, meaning.module, meaning.file, target);
+        mapModule(this.project, row.instance, row.specifier, this.libraries.packages[meaning.owner].instance, meaning.module);
     }
 
     private found<T extends Target>(this: mut<Collecting>, owner: uint32, module: string, target: T): boolean {
@@ -117,6 +116,7 @@ export class Collecting {
         const instance = this.libraries.packages[owner].instance;
         if (!this.added.add(`${instance} ${module}`)) return;
         this.open(owner, instance);
+        if (this.libraries.packages[owner].isCommon()) this.refuseNative(owner, module, target);
         const content = this.sources.bytes(file.path, this.findings);
         if (content === null) return;
         const text = string.fromBytes(content);
@@ -140,6 +140,11 @@ export class Collecting {
         if (!this.opened.add(owner)) return;
         const settings: borrow<Settings> = this.libraries.packages[owner].settings;
         for (const row of settings.uses.ambient) useAmbient(this.project, instance, row.text, settings.file.path, row.at.start, row.at.end);
+    }
+
+    private refuseNative<T extends Target>(this: mut<Collecting>, owner: uint32, module: string, target: T): void {
+        const path = nativePath(this.libraries.packages[owner], withoutEnding(module), target.name(), target.ending());
+        if (isFile(path)) this.findings.add(shown(path), "FILE02", "The library is made for several targets and has a native file for one of them.");
     }
 
     private rules(this: mut<Collecting>, owner: uint32, ruled: owned<Ruled>, path: string): void {

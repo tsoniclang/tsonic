@@ -1,7 +1,7 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
-import { issueBIND01, issueBODY05, issueLINK02, issueLINK03, issueLINK04, issueLINK05, issueLINK10 } from "../diagnostics/codes.js";
+import { issueBIND01, issueBODY05, issueLINK03, issueLINK04, issueLINK05, issueLINK10 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { is, move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
@@ -422,7 +422,7 @@ export class Links {
                 const key = file.findName(name);
                 const site = key === null ? null : this.exportSite(syntax, heads, key);
                 const related = site === null ? null : syntax.span(site);
-                if (!reports.report(Finding.named(issueLINK02, row.place, name, related))) return false;
+                if (!reports.report(Finding.ambiguous(row.place, name, null, related))) return false;
             }
         }
         return true;
