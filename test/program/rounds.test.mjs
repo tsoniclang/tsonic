@@ -6,10 +6,10 @@ let api;
 before(async () => { api = await compileClient("test/program/loans.tsonic.ts", { roots: ["src/index.ts"] }); });
 
 // The modules and the roots in the order in which they stand here.
-function check(modules, roots, depth = 128) {
+function check(modules, roots, depth = 128, work = 100000000) {
     const project = api.createProject(false);
     api.limitSource(project, 20, 1000000, 100000, 100);
-    api.limitAnalysis(project, depth, 100000000, 1000);
+    api.limitAnalysis(project, depth, work, 1000);
     api.limitEvaluation(project, 1000000, 128, 1000000);
     for (const [name, source] of modules) api.addModule(project, "app", name + ".ts", Buffer.from(source));
     for (const root of roots) api.addRoot(project, "app", root + ".ts");
@@ -65,13 +65,46 @@ test("the first finding is the same in every order", () => {
     for (const list of orders(wrong)) for (const entry of orders(roots)) assert.deepEqual(found(list, entry), wanted);
 });
 
+// Each step needs the text of the next one.
+const down = "function down<N extends comptime<int32>>(): int32 { return code<() => int32>({ text: N === 0 ? '() => 0' : `() => down<${N - 1}>()`, types: [] })(); }\n";
+const steps = (count, depth) => check([["down", down + `export function run(): int32 { return down<${count}>(); }`]], ["down"], depth);
+
 test("each round counts one for the depth", () => {
-    // Each step needs the text of the next one. The search that finds nothing more does not count.
-    const down = "function down<N extends comptime<int32>>(): int32 { return code<() => int32>({ text: N === 0 ? '() => 0' : `() => down<${N - 1}>()`, types: [] })(); }\n";
-    const steps = (count, depth) => check([["down", down + `export function run(): int32 { return down<${count}>(); }`]], ["down"], depth);
+    // The search that finds nothing more does not count.
     assert.ok(steps(23, 24).program);
     for (const [count, depth] of [[24, 24], [23, 23]]) {
         const { limit, program } = steps(count, depth);
         assert.deepEqual([program, limit.dimension, limit.ceiling], [null, "depth", depth]);
     }
+});
+
+// The work that the compiler charges for a program.
+function workOf(source) {
+    let [low, high] = [0, 100000000];
+    while (high - low > 1) {
+        const middle = (low + high) >> 1;
+        if (check([["entry", source]], ["entry"], 128, middle).program) high = middle;
+        else low = middle;
+    }
+    return high;
+}
+
+const long = Array.from({ length: 40 }, (_, i) => `n = n * 3 + ${i};`).join(" ");
+
+test("a body that no text needs costs the same whatever the number of the rounds is", () => {
+    const other = `function other(): int32 { let n = 1; ${long} return n; } `;
+    const cost = count => workOf(other + down + `export function run(): int32 { return down<${count}>() + other(); }`)
+        - workOf("function other(): int32 { return 1; } " + down + `export function run(): int32 { return down<${count}>() + other(); }`);
+    assert.ok(cost(2) > 0);
+    assert.equal(cost(9), cost(2));
+});
+
+test("a function that computes texts costs the same whatever the number of the types in the round is", () => {
+    const source = (lines, types) => `type Text = { text: string, types: TypeReference[] };
+        function writer(): Text { if (false) { let n = 1; ${lines} } return { text: "x => 1", types: [] }; }
+        function f<T>(x: T): int32 { return code<(x: T) => int32>(writer())(x); }
+        export function run(): int32 { return ${types.map(type => `f<${type}>(1)`).join(" + ")}; }`;
+    const cost = types => workOf(source(long, types)) - workOf(source("", types));
+    assert.ok(cost(["int32"]) > 0);
+    assert.equal(cost(["int32", "int64", "uint8", "uint16"]), cost(["int32"]));
 });
