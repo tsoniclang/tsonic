@@ -108,7 +108,7 @@ export function example(): string { return describe("bird"); }
 
 `comptime` is needed in `describe`, because `describe` runs with the program and `kind` does not. Without it the compiler reports AST01.
 
-```ts fails AST01
+```ts fails AST01 AST01
 function kind(type: TypeAst): string {
     if (is<BasicType>(type)) return type.name;
     throw new Error("only basic types");
