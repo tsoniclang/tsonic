@@ -5,18 +5,19 @@ import type { InstanceId, InstanceKey } from "../core/key.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
-import { type borrow, Error, move, type mut, type owned, type uint32 } from "../platform/core.js";
-import { createList, type List } from "../platform/list.js";
+import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { type List, rowAt, rowCount } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
 import type { NodeId } from "../syntax/node.js";
+import type { TypedRows } from "../typing/body.js";
 import { Activations } from "./activations.js";
 import type { Bodies } from "./bodies.js";
 import type { Demand } from "./demand.js";
 import type { Initializers } from "./initializers.js";
 import type { ProgramRows } from "./program.js";
-import { type Applied, Requests } from "./requests.js";
+import { type Applied, AppliedRequests, placeOf, Requests, Texts } from "./requests.js";
 import { generic, type Source } from "./translation.js";
-import type { Waiting } from "./waiting.js";
+import { hasApplication, type Waiting } from "./waiting.js";
 
 // The value of one local or request of a function.
 export class Asked {
@@ -31,23 +32,28 @@ export class Asked {
     }
 }
 
+// What a private group follows: only the calls, or also what the claims of threads ask for, as the program does.
+export type Extent = OnlyCalls | CallsAndClaims;
+export class OnlyCalls {}
+export class CallsAndClaims {}
+
 // What the roots of a group can reach, as far as it is checked.
 export class Reached {
     readonly constants: IdList<Declaration>;
     readonly helpers: IdList<Declaration>;
-    // Whether a generic function among them has requests of its own.
+    // Whether an application of a generic function can ask for a value.
     readonly applied: boolean;
-    // Whether the program follows, which also answers the claims of threads.
-    readonly claims: boolean;
-    // The texts of one round of `code`. Empty for every other group.
-    waiting: List<Waiting>;
+    // The places of `code` whose texts the group computes.
+    readonly waiting: List<Waiting>;
+    readonly extent: Extent;
 
-    constructor(constants: owned<IdList<Declaration>>, helpers: owned<IdList<Declaration>>, applied: boolean, claims: boolean) {
+    constructor(constants: owned<IdList<Declaration>>, helpers: owned<IdList<Declaration>>, applied: boolean, waiting: owned<List<Waiting>>,
+        extent: owned<Extent>) {
         this.constants = move(constants);
         this.helpers = move(helpers);
-        this.applied = applied;
-        this.claims = claims;
-        this.waiting = createList<Waiting>();
+        this.applied = applied || hasApplication(waiting);
+        this.waiting = move(waiting);
+        this.extent = move(extent);
     }
 }
 
@@ -69,6 +75,8 @@ export class PrivateGroup {
     private readonly asked: borrow<Asked | null, asked>;
     private roots: PairIndex;
     private operands: Requests;
+    private applied: AppliedRequests;
+    private texts: Texts;
 
     constructor(bindings: Bindings, inputs: Initializers, reached: Reached, asked: Asked | null) {
         this.bindings = bindings;
@@ -76,14 +84,17 @@ export class PrivateGroup {
         this.reached = reached;
         this.asked = asked;
         this.roots = new PairIndex();
-        this.operands = new Requests(inputs.count(), false);
+        this.operands = new Requests(inputs.count());
+        this.applied = new AppliedRequests(inputs.count());
+        this.texts = new Texts();
     }
 
     count(): uint32 { return this.inputs.count(); }
-    end(): uint32 { return this.operands.end(); }
+    end(): uint32 { return this.applied.end(); }
     // The position of a text by its number in the round, and whether a position is that of a text.
-    text(number: uint32): uint32 { return this.operands.text(number); }
-    isText(position: uint32): boolean { return position >= this.count() && this.operands.isText(position); }
+    text(number: uint32): uint32 { return this.texts.at(number); }
+    textCount(): uint32 { return this.texts.count(); }
+    isText(position: uint32): boolean { return position >= this.count() && this.texts.has(position); }
     refused(id: DeclarationId): boolean { return this.inputs.refused(id); }
     has(id: DeclarationId): boolean { return this.inputs.has(id); }
     // The request whose code gives the value of this one.
@@ -91,21 +102,21 @@ export class PrivateGroup {
     caller(site: NodeId): NodeId | null { return this.operands.caller(site); }
 
     application(position: uint32): Applied | null {
-        return position < this.count() || position === this.end() ? null : this.operands.at(position).application;
+        return position < this.operands.end() || position === this.end() ? null : this.applied.at(position).application;
     }
 
     at(position: uint32): DeclarationId {
         if (position < this.count()) return this.inputs.at(position);
         const asked: borrow<Asked | null> = this.asked;
         if (position === this.end() && asked !== null) return asked.owner;
-        return this.operands.at(position).owner;
+        return position < this.operands.end() ? this.operands.at(position).origin.owner : this.applied.at(position).application.key.declaration;
     }
 
     site(bindings: Bindings, position: uint32): NodeId {
         if (position < this.count()) return bindings.nameNode(this.at(position));
         const asked: borrow<Asked | null> = this.asked;
         if (position === this.end() && asked !== null) return asked.node;
-        return this.operands.at(position).site;
+        return position < this.operands.end() ? this.operands.at(position).site : this.applied.at(position).site;
     }
 
     // Nothing has asked for this constant.
@@ -113,7 +124,8 @@ export class PrivateGroup {
 
     // Null for a constant that is not in this group.
     root(position: uint32): InstanceId | null {
-        if (position >= this.count() && position < this.end()) return this.operands.at(position).root;
+        if (position >= this.count() && position < this.operands.end()) return this.operands.at(position).root;
+        if (position >= this.operands.end() && position < this.end()) return this.applied.at(position).root;
         const root = this.roots.lookup(position < this.count() ? position : this.count(), 0);
         return root === null ? null : new Id<InstanceKey>(root);
     }
@@ -135,34 +147,67 @@ export class PrivateGroup {
         this.roots.insert(position, 0, root.position);
     }
 
-    private search(headers: mut<Headers>, bodies: mut<Bodies>, group: mut<Demand>, search: mut<Activations>, reports: mut<Reports>): boolean {
+    // The requests that no application of a generic function has.
+    private numbers(headers: Headers, bodies: Bodies, group: mut<Demand>): Requests {
+        let result = new Requests(this.count());
         const constants: borrow<IdList<Declaration>> = this.reached.constants;
-        for (let i: uint32 = 0; i < constants.count(); i += 1) {
-            if (!search.fragment(headers, group, this.inputs.source(constants.at(i)), reports)) return false;
-        }
+        for (let i: uint32 = 0; i < constants.count(); i += 1) result.collect(headers, group, constants.at(i), this.inputs.source(constants.at(i)).rows());
         const asked: borrow<Asked | null> = this.asked;
-        if (asked !== null && !search.fragment(headers, group, asked.source, reports)) return false;
+        if (asked !== null) result.collect(headers, group, asked.owner, asked.source.rows());
         const helpers: borrow<IdList<Declaration>> = this.reached.helpers;
         for (let i: uint32 = 0; i < helpers.count(); i += 1) {
             const id = helpers.at(i);
             // The proof of a generic function keeps its requests. An application asks for them.
-            if (generic(this.bindings, headers, id)) continue;
-            if (!search.definition(headers, group, bodies.source(id), reports)) return false;
+            if (!generic(this.bindings, headers, id)) result.collect(headers, group, id, bodies.source(id).rows());
         }
-        return bodies.expand(headers, group, search, this.reached.waiting, reports);
+        const waiting: borrow<List<Waiting>> = this.reached.waiting;
+        for (let i: uint32 = 0; i < rowCount(waiting); i += 1) {
+            const row = rowAt(waiting, i);
+            if (row.application !== null) continue;
+            const rows: borrow<TypedRows> = bodies.source(row.owner).rows();
+            result.computed(headers, group, row.owner, rows, placeOf(rows, row.place));
+        }
+        return move(result);
+    }
+
+    private search(headers: mut<Headers>, bodies: mut<Bodies>, group: mut<Demand>, search: mut<Activations>, reports: mut<Reports>): boolean {
+        const constants: borrow<IdList<Declaration>> = this.reached.constants;
+        for (let i: uint32 = 0; i < constants.count(); i += 1) {
+            if (!search.fragment(headers, this.inputs.source(constants.at(i)), reports)) return false;
+        }
+        const asked: borrow<Asked | null> = this.asked;
+        if (asked !== null && !search.fragment(headers, asked.source, reports)) return false;
+        const helpers: borrow<IdList<Declaration>> = this.reached.helpers;
+        for (let i: uint32 = 0; i < helpers.count(); i += 1) {
+            const id = helpers.at(i);
+            if (generic(this.bindings, headers, id)) continue;
+            if (!search.definition(headers, bodies.source(id), reports)) return false;
+        }
+        if (!bodies.texts(headers, group, search, this.reached.waiting, reports)) return false;
+        return is<CallsAndClaims>(this.reached.extent) ? bodies.expandAll(headers, group, search, reports)
+            : bodies.expand(headers, group, search, reports);
     }
 
     // The group and the program have the findings of the search again.
     private collect(this: mut<PrivateGroup>, headers: mut<Headers>, bodies: mut<Bodies>, group: mut<Demand>,
         reports: mut<Reports>): boolean {
-        reports.beginSearch();
-        const quiet = reports.beginTrial();
-        let search = new Activations(this.bindings, this.count(), this.reached.applied, this.reached.claims);
-        const complete = this.search(headers, bodies, group, search, reports);
-        reports.discardTrial(quiet);
-        reports.endSearch();
-        if (!complete) return false;
-        this.operands = move(search).finish();
+        this.operands = this.numbers(headers, bodies, group);
+        this.applied = new AppliedRequests(this.operands.end());
+        if (this.reached.applied) {
+            reports.beginSearch();
+            const quiet = reports.beginTrial();
+            let search = new Activations(this.bindings, this.operands, this.count());
+            const complete = this.search(headers, bodies, group, search, reports);
+            reports.discardTrial(quiet);
+            reports.endSearch();
+            if (!complete) return false;
+            this.applied = move(search).finish();
+        }
+        const waiting: borrow<List<Waiting>> = this.reached.waiting;
+        for (let i: uint32 = 0; i < rowCount(waiting); i += 1) {
+            const row = rowAt(waiting, i);
+            this.texts.mark(group, row.place, row.key());
+        }
         return true;
     }
 
@@ -188,12 +233,8 @@ export class PrivateGroup {
     private lower(this: mut<PrivateGroup>, headers: mut<Headers>, bodies: mut<Bodies>, group: mut<Demand>, rows: mut<ProgramRows>,
         reports: mut<Reports>): boolean {
         const asked: borrow<Asked | null> = this.asked;
-        for (let i = this.count(); i < this.end(); i += 1) {
-            const input = this.operands.at(i);
-            if (input.application !== null) {
-                if (!bodies.appliedOperand(headers, group, input, rows, reports)) return false;
-                continue;
-            }
+        for (let i = this.count(); i < this.operands.end(); i += 1) {
+            const input = this.operands.at(i).origin;
             const first = group.arrows.count();
             // An owner that is neither a constant nor the question is a function whose source is checked.
             const owner = input.owner;
@@ -204,6 +245,9 @@ export class PrivateGroup {
                     : input.lower(headers, group, bodies.source(owner).rows(), rows.constants, reports);
             if (body === null) return false;
             bodies.operand(first, move(body));
+        }
+        for (let i = this.operands.end(); i < this.end(); i += 1) {
+            if (!bodies.appliedOperand(headers, group, this.applied.at(i), rows, reports)) return false;
         }
         return true;
     }
