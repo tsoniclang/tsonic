@@ -216,6 +216,92 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "A cause in one application says nothing about another one.",
+      "cases": [
+        {
+          "name": "wrong-operand-before-another-failure",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32): int32 { return (x << comptime(N)) + (1 / x); }",
+            "export const a = f<32>(1);",
+            "export const b = f<1>(0);"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(N)", "start": 71, "end": 82, "related": [{ "at": "x", "start": 66, "end": 67 }, { "at": "f<32>(1)", "start": 114, "end": 122 }] },
+            { "code": "CONST04", "at": "b", "start": 137, "end": 138, "related": [{ "at": "f<1>(0)", "start": 141, "end": 148 }, { "at": "1 / x", "start": 87, "end": 92 }] }
+          ]
+        },
+        {
+          "name": "wrong-operand-after-another-failure",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32): int32 { return (x << comptime(N)) + (1 / x); }",
+            "export const b = f<1>(0);",
+            "export const a = f<32>(1);"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(N)", "start": 71, "end": 82, "related": [{ "at": "x", "start": 66, "end": 67 }, { "at": "f<32>(1)", "start": 140, "end": 148 }] },
+            { "code": "CONST04", "at": "b", "start": 110, "end": 111, "related": [{ "at": "f<1>(0)", "start": 114, "end": 121 }, { "at": "1 / x", "start": 87, "end": 92 }] }
+          ]
+        },
+        {
+          "name": "wrong-operand-twice-before-another-failure",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32): int32 { return (x << comptime(N)) + (1 / x); }",
+            "export const a = f<32>(1);",
+            "export const c = f<32>(2);",
+            "export const b = f<1>(0);"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(N)", "start": 71, "end": 82, "related": [{ "at": "x", "start": 66, "end": 67 }, { "at": "f<32>(1)", "start": 114, "end": 122 }] },
+            { "code": "CONST04", "at": "b", "start": 164, "end": 165, "related": [{ "at": "f<1>(0)", "start": 168, "end": 175 }, { "at": "1 / x", "start": 87, "end": 92 }] }
+          ]
+        },
+        {
+          "name": "in-an-arrow-that-another-function-calls",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32): () => int32 { return () => (x << comptime(N)) + (1 / x); }",
+            "function call(g: () => int32): int32 { return g(); }",
+            "export const a = call(f<32>(1));",
+            "export const c = call(f<32>(2));",
+            "export const b = call(f<1>(0));"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(N)", "start": 83, "end": 94, "related": [{ "at": "x", "start": 78, "end": 79 }, { "at": "f<32>(1)", "start": 184, "end": 192 }] },
+            { "code": "CONST04", "at": "b", "start": 241, "end": 242, "related": [{ "at": "call(f<1>(0))", "start": 245, "end": 258 }, { "at": "g()", "start": 155, "end": 158 }, { "at": "1 / x", "start": 99, "end": 104 }] }
+          ]
+        },
+        {
+          "name": "in-a-method-of-a-generic-class",
+          "source": [
+            "class A<N extends comptime<uint32>> { x: int32; constructor(x: owned<int32>) { this.x = x; } get(): int32 { return (this.x << comptime(N)) + (1 / this.x); } }",
+            "export const a = new A<32>(1).get();",
+            "export const b = new A<1>(0).get();"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(N)", "start": 126, "end": 137, "related": [{ "at": "this.x", "start": 116, "end": 122 }, { "at": "new A<32>(1).get()", "start": 176, "end": 194 }] },
+            { "code": "CONST04", "at": "b", "start": 209, "end": 210, "related": [{ "at": "new A<1>(0).get()", "start": 213, "end": 230 }, { "at": "1 / this.x", "start": 142, "end": 152 }] }
+          ]
+        },
+        {
+          "name": "operand-that-fails-for-two-constants",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32): int32 { return x << comptime(1 / N); }",
+            "export const a = f<0>(1);",
+            "export const b = f<0>(2);",
+            "export const c = f<1>(2);"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "comptime(1 / N)", "start": 70, "end": 85, "related": [{ "at": "1 / N", "start": 79, "end": 84 }, { "at": "f<0>(1)", "start": 106, "end": 113 }] }
+          ]
+        }
+      ]
     }
   ]
 }

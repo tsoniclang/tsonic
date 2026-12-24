@@ -88,7 +88,9 @@ export function publishClosure(headers: Headers, arrows: Arrows, code: owned<Ver
     const row = arrows.at(id);
     const form = formOf(row.suspension);
     const contract = signature(headers, row.type, code.body, form, rows);
-    rows.closures.append(new Closure(new Origin(row.node, roleWritten), form, contract, move(code)));
+    // The arrows follow their function.
+    const owner = new Id<InstanceKey>(rows.instances.count() - 1);
+    rows.closures.append(new Closure(owner, new Origin(row.node, roleWritten), form, contract, move(code)));
 }
 
 export function publishExternal(bindings: Bindings, headers: Headers, key: InstanceKey, header: CallableHeader,

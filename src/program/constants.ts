@@ -1,8 +1,7 @@
-import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { AggregateConstant, type ConstantId, FilledConstant, ScalarConstant } from "../core/constant.js";
-import { type InstanceId, InstanceKey } from "../core/key.js";
+import type { InstanceId } from "../core/key.js";
 import { issueCONST03 } from "../diagnostics/codes.js";
 import { chargeDependency } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -200,7 +199,8 @@ export class Execution {
             else if (this.requests.has(id)) request(this.bindings, headers, id, reports);
             this.blame(id, 0, start, reports);
         }
-        if (reports.findingCount() === before && this.applications(headers, node, reports)) return false;
+        const failed = trail.instance ?? rootAt(this.requests, done.position);
+        if (reports.findingCount() === before && this.application(headers, failed, reports)) return false;
         // The code of an operand in a cleanup method is not a part of the method.
         const calls = done.position < this.requests.count() ? trail.count() : trail.count() - 1;
         for (let i: uint32 = 0; i < calls && reports.findingCount() === before; i += 1) {
@@ -218,25 +218,17 @@ export class Execution {
         if (reports.findingCount() !== start) this.faulty.insert(id.position, application, 0);
     }
 
-    // An instance can say what is wrong where its definition cannot. True if one has said it before.
-    private applications(this: mut<Execution>, headers: mut<Headers>, node: NodeId, reports: mut<Reports>): boolean {
-        let said = false;
-        const count = this.calls.count();
-        for (let i: uint32 = 0; i < count; i += 1) {
-            // The operands of a function have its key.
-            if (this.calls.answers.operand(new Id<InstanceKey>(i)) !== null) continue;
-            const key = this.calls.key(i);
-            if (!this.contains(key.declaration, node) || !generic(this.bindings, headers, key.declaration)) continue;
-            if (symbolic(this.bindings, headers, key)) continue;
-            if (this.faulty.lookup(key.declaration.position, i + 1) !== null) {
-                said = true;
-                continue;
-            }
-            const start = reports.findingCount();
-            this.bodies.review(headers, this.calls, i, reports);
-            this.blame(key.declaration, i + 1, start, reports);
-        }
-        return said;
+    // An instance can say what is wrong where its definition cannot. True if this one has said it before.
+    private application(this: mut<Execution>, headers: mut<Headers>, failed: InstanceId, reports: mut<Reports>): boolean {
+        // The operands of a function have its key.
+        const key = this.calls.key(failed.position);
+        const id = this.calls.instance(key);
+        if (id === null || !generic(this.bindings, headers, key.declaration) || symbolic(this.bindings, headers, key)) return false;
+        if (this.faulty.lookup(key.declaration.position, id.position + 1) !== null) return true;
+        const start = reports.findingCount();
+        this.bodies.review(headers, this.calls, id.position, reports);
+        this.blame(key.declaration, id.position + 1, start, reports);
+        return false;
     }
 
     // The error came out of this cleanup method. True if it was said before.

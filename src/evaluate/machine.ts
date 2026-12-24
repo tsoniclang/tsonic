@@ -11,7 +11,7 @@ import { appendRow, createList, type List, popRow, replaceRow, rowAt, rowCount }
 import { Calculation } from "../types/arithmetic.js";
 import { type Activity, type Departure, Draining, InScope, Steps } from "./activity.js";
 import { Flags } from "./flags.js";
-import { type CodeId, codeOf, Frame } from "./frame.js";
+import { type CodeId, codeOf, Frame, instanceOf } from "./frame.js";
 import { Memory } from "./memory.js";
 import { Trail } from "./outcome.js";
 import type { Source } from "./source.js";
@@ -116,6 +116,7 @@ export class Machine {
         for (let position = this.depth(); position > 0; position -= 1) {
             const frame = rowAt(this.frames, position - 1);
             if (operation === null) throw new Error("A body without a current operation");
+            if (position === this.depth()) trail.instance = instanceOf(source, frame.code);
             trail.add(codeOf(source, frame.code).body.rows.operations.at(operation).origin);
             operation = frame.caller;
         }
