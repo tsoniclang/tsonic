@@ -198,7 +198,7 @@ export class Proof {
         const facts = new Facts(headers, group);
         const effects = work.pending.effects(facts, constants, constants, false, reports);
         if (effects === null) return false;
-        if (!this.cleanups(facts, group, work, effects, reports)) return false;
+        if (sources.settled && !this.cleanups(facts, group, work, effects, reports)) return false;
         const groups = new Groups(facts, effects);
         let demands = new Demands();
         let threads = new Threads();
@@ -284,6 +284,15 @@ export class Templates {
         if (this.has(id)) return true;
         let group = new Demand(bindings, demandProof);
         return group.reserveDefinition(headers, id, reports) !== null && this.verify(headers, group, reports);
+    }
+
+    // Checks an application of the evaluation again, with the values that are there now.
+    review(headers: mut<Headers>, demand: mut<Demand>, index: uint32, reports: mut<Reports>): void {
+        const key = demand.key(index);
+        const proof = this.at(key.declaration);
+        let expansion = new Expansion(proof.template(key.declaration), proof.shared, demand.requested(index));
+        let output = new Arena<Constant>();
+        expansion.build(headers, key, demand, output, reports);
     }
 
     body(this: mut<Templates>, headers: mut<Headers>, demand: mut<Demand>, index: uint32, output: mut<Arena<Constant>>,

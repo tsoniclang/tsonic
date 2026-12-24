@@ -1,0 +1,116 @@
+{
+  "rules": [
+    {
+      "rule": "the ends of a slice of a fixed array are checked in the instance",
+      "cases": [
+        {
+          "name": "a-start",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32[4]): uint32 { return x.slice(N).count; }",
+            "export function run(): uint32 { return f<5>([1, 2, 3, 4]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "N", "start": 77, "end": 78, "related": [{ "at": "x.slice(N)", "start": 69, "end": 79 }, { "at": "f<5>([1, 2, 3, 4])", "start": 128, "end": 146 }] }
+          ]
+        },
+        {
+          "name": "a-start-at-the-end",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32[4]): uint32 { return x.slice(N).count; }",
+            "export function run(): uint32 { return f<4>([1, 2, 3, 4]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 0 }]
+        },
+        {
+          "name": "an-end",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32[4]): uint32 { return x.slice(0, N).count; }",
+            "export function run(): uint32 { return f<5>([1, 2, 3, 4]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "N", "start": 80, "end": 81, "related": [{ "at": "x.slice(0, N)", "start": 69, "end": 82 }, { "at": "f<5>([1, 2, 3, 4])", "start": 131, "end": 149 }] }
+          ]
+        },
+        {
+          "name": "an-end-that-is-right",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32[4]): uint32 { return x.slice(0, N).count; }",
+            "export function run(): uint32 { return f<4>([1, 2, 3, 4]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 4 }]
+        },
+        {
+          "name": "an-operand",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32[4]): uint32 { return x.slice(0, comptime(N)).count; }",
+            "export function run(): uint32 { return f<5>([1, 2, 3, 4]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "comptime(N)", "start": 80, "end": 91, "related": [{ "at": "x.slice(0, comptime(N))", "start": 69, "end": 92 }, { "at": "f<5>([1, 2, 3, 4])", "start": 141, "end": 159 }] }
+          ]
+        },
+        {
+          "name": "a-name",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32[4]): uint32 { const n: uint32 = N; return x.slice(0, n).count; }",
+            "export function run(): uint32 { return f<5>([1, 2, 3, 4]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "n", "start": 101, "end": 102, "related": [{ "at": "x.slice(0, n)", "start": 90, "end": 103 }, { "at": "f<5>([1, 2, 3, 4])", "start": 152, "end": 170 }] }
+          ]
+        },
+        {
+          "name": "in-an-arrow",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32[4]): uint32 { const g = (): uint32 => { const y: int32[4] = [1, 2, 3, 4]; return y.slice(N).count; }; return g(); }",
+            "export function run(): uint32 { return f<5>([1, 2, 3, 4]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "N", "start": 137, "end": 138, "related": [{ "at": "y.slice(N)", "start": 129, "end": 139 }, { "at": "f<5>([1, 2, 3, 4])", "start": 203, "end": 221 }] }
+          ]
+        },
+        {
+          "name": "a-place-that-is-not-reached",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32[4]): uint32 { if (x[0] === 1) return 7; return x.slice(N).count; }",
+            "export function run(): uint32 { return f<5>([1, 2, 3, 4]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "N", "start": 103, "end": 104, "related": [{ "at": "x.slice(N)", "start": 95, "end": 105 }, { "at": "f<5>([1, 2, 3, 4])", "start": 154, "end": 172 }] }
+          ]
+        },
+        {
+          "name": "the-length-is-a-parameter",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32[N]): uint32 { return x.slice(3).count; }",
+            "export function run(): uint32 { return f([1, 2]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "3", "start": 77, "end": 78, "related": [{ "at": "x.slice(3)", "start": 69, "end": 79 }, { "at": "f([1, 2])", "start": 128, "end": 137 }] }
+          ]
+        },
+        {
+          "name": "a-list-has-no-known-length",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32[]): uint32 { try { return x.slice(N).count; } catch { return 7; } }",
+            "export function run(): uint32 { return f<5>([1, 2]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 7 }]
+        }
+      ]
+    }
+  ]
+}

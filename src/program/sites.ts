@@ -145,10 +145,10 @@ export class DimensionSites implements Sites {
         return new Locations(this.syntax.span(ungroup(this.syntax, data.index.of(node))), base);
     }
 
-    split(origin: Origin): Locations {
+    part(origin: Origin, input: uint32): Locations {
         const call = this.syntax.production(origin.node);
-        if (!is<Call>(call)) throw new Error("Expected the call of a split");
-        const position = this.syntax.child(origin.node, call.inputs.first);
+        if (!is<Call>(call)) throw new Error("Expected the call for a part");
+        const position = this.syntax.child(origin.node, call.inputs.first + input);
         return new Locations(this.syntax.span(position), this.syntax.span(origin.node));
     }
 

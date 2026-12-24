@@ -179,6 +179,17 @@ export class Brackets {
         return domain === null ? null : new Alone(context.headers.types().existingPrimitive(new Kind(domain)), false);
     }
 
+    // Each number goes to a member of a union that has it, and only the others say something about the parameter.
+    private taker(context: Context, solution: Inference, pattern: TypeId, depth: uint32, reports: mut<Reports>): uint32 | null {
+        for (let i: uint32 = 0; i < rowCount(this.parts); i += 1) {
+            const part: Part = rowAt(this.parts, i);
+            if (part.depth !== depth || part.domain === null) continue;
+            const slot = solution.taker(context, pattern, part.node, reports);
+            if (slot !== null) return slot;
+        }
+        return null;
+    }
+
     // What the elements say about the parameter, or only the defaults of the numbers. False if it contradicts an earlier argument.
     tell(context: mut<Context>, solution: mut<Inference>, input: TypeId, defaults: boolean, reports: mut<Reports>): boolean {
         const node = this.node(0);
@@ -195,7 +206,11 @@ export class Brackets {
             if (array === null) {
                 const own = type === null ? this.whole(context, level) : null;
                 if (own === null || own.said === defaults) return true;
-                if (defaults) return solution.literal(context.headers.types(), pattern, own.type, node);
+                if (defaults) {
+                    const slot = literal !== null ? solution.taker(context, pattern, node, reports)
+                        : this.taker(context, solution, pattern, depth, reports);
+                    return solution.literal(slot, own.type, node);
+                }
                 return solution.match(context, pattern, own.type, node, reports);
             }
             if (literal === null) return true;

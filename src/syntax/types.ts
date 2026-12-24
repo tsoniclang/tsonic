@@ -60,6 +60,8 @@ class TypeParser {
     private reports: mut<Reports, reports>;
     private readonly production: TypeProduction;
     private readonly expected: Expectation;
+    // A member of a bound at this depth has no parentheses.
+    private bare: uint32 | null;
 
     constructor(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>,
         production: TypeProduction, expected: Expectation) {
@@ -68,6 +70,7 @@ class TypeParser {
         this.reports = reports;
         this.production = production;
         this.expected = expected;
+        this.bare = null;
     }
 
     private next(this: mut<TypeParser>): boolean { return this.scanner.scan(this.reports); }
@@ -185,6 +188,7 @@ class TypeParser {
 
     // The bound of a type parameter. A union can begin with `|`, and its first member is written like a bound alone.
     limit(this: mut<TypeParser>, depth: uint32): boolean {
+        this.bare = depth;
         if (this.scanner.kind().same(tokenPipe)) return this.read(depth);
         const first = this.events.count();
         const start = this.scanner.start();
@@ -197,7 +201,8 @@ class TypeParser {
     private atom(this: mut<TypeParser>, depth: uint32, primitive: Atom | null): boolean {
         const token = this.scanner.kind();
         if (token.same(tokenLBrace)) return this.record(depth);
-        if (token.same(tokenLParen)) return this.parentheses(depth);
+        const bare = this.bare;
+        if (token.same(tokenLParen) && (bare === null || bare !== depth)) return this.parentheses(depth);
         if (primitive === null) {
             if (!token.same(tokenWord) || reserved(this.scanner)) {
                 if (word(token)) return unsupported(this.scanner, this.reports, this.production);
@@ -334,8 +339,9 @@ export function typeParameters(scanner: mut<Scanner>, events: mut<Completions>, 
         const parameter = events.count() - 1;
         if (keyword(scanner, "extends")) {
             if (!scanner.scan(reports)) return false;
-            if (scanner.kind().same(tokenAmp) && !scanner.scan(reports)) return false;
-            let free = scanner.kind().same(tokenPipe);
+            const joined = scanner.kind().same(tokenAmp);
+            if (joined && !scanner.scan(reports)) return false;
+            let free = !joined && scanner.kind().same(tokenPipe);
             while (true) {
                 if (scanner.kind().same(tokenLBrace)) free = true;
                 if (!free && (!scanner.kind().same(tokenWord) || reserved(scanner) || builtin(scanner) !== null)) {

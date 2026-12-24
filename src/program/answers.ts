@@ -1,3 +1,4 @@
+import type { NumericBits } from "../platform/bits.js";
 import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { Constant } from "../core/constant.js";
@@ -14,6 +15,9 @@ export class Answers {
     private roots: PairIndex;
     private sites: PairIndex;
     private values: List<ModuleConstantId | Constant>;
+    // The numbers of requests that have run, by the position of the request.
+    private known: PairIndex;
+    private numbers: List<NumericBits>;
     // The functions that `code` made. A private body has none.
     made: Made;
 
@@ -22,12 +26,23 @@ export class Answers {
         this.roots = new PairIndex();
         this.sites = new PairIndex();
         this.values = createList<ModuleConstantId | Constant>();
+        this.known = new PairIndex();
+        this.numbers = createList<NumericBits>();
         this.made = new Made();
     }
 
     reserve(this: mut<Answers>, site: NodeId, position: uint32, root: InstanceId, key: InstanceKey | null): void {
         this.roots.insert(root.position, 0, position);
         this.add(site, new Id<ModuleConstantKey>(position), key);
+    }
+
+    learn(this: mut<Answers>, position: uint32, bits: NumericBits): void {
+        if (this.known.insert(position, 0, rowCount(this.numbers)) === null) appendRow(this.numbers, bits);
+    }
+
+    number(position: uint32): NumericBits | null {
+        const row = this.known.lookup(position, 0);
+        return row === null ? null : rowAt(this.numbers, row);
     }
 
     operand(id: InstanceId): uint32 | null { return this.roots.lookup(id.position, 0); }
