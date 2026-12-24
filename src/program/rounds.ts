@@ -32,28 +32,6 @@ class Closed {
     }
 }
 
-// The type parameters around have the types of the instance. Null if the work is refused.
-function closedAt(bindings: Bindings, tasks: mut<HeaderTasks>, bodies: Bodies, waiting: Waiting, text: ComputedText, around: Surroundings,
-    reports: mut<Reports>): Closed | null {
-    let types = new IdList<TypeRow>();
-    for (let i: uint32 = 0; i < text.types.count(); i += 1) types.append(text.types.at(i));
-    const written = formOf(bodies.source(waiting.owner).rows(), waiting.place);
-    const applied = waiting.application;
-    if (applied === null) return new Closed(move(types), written);
-    let headers = tasks.view();
-    const context = bind(headers, applied.key, applied.site, reports);
-    if (context === null) return null;
-    for (let i: uint32 = 0; i < around.binders.count(); i += 1) {
-        const parameter = headers.typeAt(around.binders.at(i));
-        if (parameter === null) throw new Error("Missing type parameter");
-        const type = context.project(headers, parameter, applied.site, reports);
-        if (type === null) return null;
-        types.append(type);
-    }
-    const form = context.project(headers, written, applied.site, reports);
-    return form === null ? null : new Closed(move(types), form);
-}
-
 // Makes the functions of all places of `code` that the program can come to. A round takes the places that are known, computes
 // their texts in one group, and adds the functions. These can lead to more places.
 export class Rounds {
@@ -101,11 +79,32 @@ export class Rounds {
         return this.check(added, reports);
     }
 
+    // The type parameters around have the types of the instance. Null if the work is refused.
+    private closed(this: mut<Rounds>, waiting: Waiting, text: ComputedText, around: Surroundings, reports: mut<Reports>): Closed | null {
+        let types = new IdList<TypeRow>();
+        for (let i: uint32 = 0; i < text.types.count(); i += 1) types.append(text.types.at(i));
+        const written = formOf(this.bodies.source(waiting.owner).rows(), waiting.place);
+        const applied = waiting.application;
+        if (applied === null) return new Closed(move(types), written);
+        let headers = this.tasks.view();
+        const context = bind(headers, applied.key, applied.site, reports);
+        if (context === null) return null;
+        for (let i: uint32 = 0; i < around.binders.count(); i += 1) {
+            const parameter = headers.typeAt(around.binders.at(i));
+            if (parameter === null) throw new Error("Missing type parameter");
+            const type = context.project(headers, parameter, applied.site, reports);
+            if (type === null) return null;
+            types.append(type);
+        }
+        const form = context.project(headers, written, applied.site, reports);
+        return form === null ? null : new Closed(move(types), form);
+    }
+
     // The function of one text, without its body. Null after a finding.
     private add(this: mut<Rounds>, waiting: Waiting, text: ComputedText, reports: mut<Reports>): DeclarationId | null {
         const before = reports.findingCount();
         const around = Surroundings.of(this.bindings, waiting.owner);
-        const closed = closedAt(this.bindings, this.tasks, this.bodies, waiting, text, around, reports);
+        const closed = this.closed(waiting, text, around, reports);
         if (closed === null) return null;
         const unit = this.bindings.nextText(around.home, new SourceText(text.text, unitLength(text.text)));
         const file = parseComputed(move(unit), around.names(this.bindings), reports);

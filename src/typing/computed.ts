@@ -3,7 +3,7 @@ import { IdList } from "../base/id-list.js";
 import { issueCODE01, issueCODE03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, Error, is, type mut, type uint32 } from "../platform/core.js";
 import { rowAt } from "../platform/list.js";
 import { ClassHeader } from "../signatures/publication.js";
 import type { NodeId } from "../syntax/node.js";
@@ -18,7 +18,7 @@ import type { Context } from "./context.js";
 import { ArrowValue, type ExpressionId, Required, type TypedExpression } from "./expressions.js";
 import { Destination, faulty } from "./findings.js";
 import { resolve } from "./static.js";
-import type { Require } from "./tasks.js";
+import { MadeForm, type Require } from "./tasks.js";
 import { Call } from "../syntax/expression.js";
 
 const wantedForm = "`code` needs the type of the function that it makes, for example `code<(x: int32) => string>(…)`.";
@@ -28,17 +28,6 @@ const early = "This is computed while the compiler runs, and no function is made
 // The names of the record that `code` takes.
 export const textField = "text";
 export const typesField = "types";
-
-// `code<F>(…)`: the function type, and the type of the argument.
-export class MadeForm implements ImplicitlyCopyable {
-    readonly form: TypeId;
-    readonly argument: TypeId;
-
-    constructor(form: TypeId, argument: TypeId) {
-        this.form = form;
-        this.argument = argument;
-    }
-}
 
 // The one type that stands in the brackets, if it is a type of functions.
 function written(context: mut<Context>, callee: NodeId, supplied: NodeId | null, reports: mut<Reports>): TypeId | null {

@@ -22,7 +22,7 @@ import { type Kind, kindArray, kindCallable, kindInterface, kindList, kindMap, k
     kindVoid, kindNever } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { expandOrigins } from "../types/origin-projection.js";
-import type { TypeId, TypeRow } from "../types/type-rows.js";
+import type { TypeId } from "../types/type-rows.js";
 import type { Headers } from "./completed.js";
 import { settledText } from "./declared-text.js";
 import { basic, DescribedOrder, ranked, type Unordered } from "./described-order.js";

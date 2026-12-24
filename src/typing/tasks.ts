@@ -9,7 +9,6 @@ import type { ArrayLiteral, Binary, RecordLiteral, Unary } from "../syntax/expre
 import type { NodeId } from "../syntax/node.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { Invocation, LiteralInput } from "./calls.js";
-import type { MadeForm } from "./computed.js";
 import type { Context, Expectation } from "./context.js";
 import type { ExpressionId } from "./expressions.js";
 import type { SelectField } from "./members.js";
@@ -200,6 +199,17 @@ export class Arms {
         const answers = move(this.answers);
         this.answers = move(empty);
         context.flow.remember(id, move(answers), context.headers.editTypes(), this.site, reports);
+    }
+}
+
+// `code<F>(…)`: the function type, and the type of the argument.
+export class MadeForm implements ImplicitlyCopyable {
+    readonly form: TypeId;
+    readonly argument: TypeId;
+
+    constructor(form: TypeId, argument: TypeId) {
+        this.form = form;
+        this.argument = argument;
     }
 }
 
