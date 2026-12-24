@@ -23,6 +23,7 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | typing/updates | A compound write through an arithmetic operation or a declared operator | A plain assignment |
 | typing/attempt | One trial, its local rows, findings and changes to facts, commit or discard | Ranking |
 | typing/equations | Equations between two types, and the solution so far with the source of each | Choosing the member of a union |
+| typing/claims | What the claims of an argument, or of a type that was found for a bounded parameter, say about open parameters | Whether a claim is right, in which choice it is asked |
 | typing/unions | What the members of a union in a parameter say about those of the argument, and what they leave | Binding a parameter to what is left |
 | typing/inference | The solution of one call: functions that wait, unions and defaults, in their order | Checking a contextual body |
 | typing/static | Read an ordinary, constructor or static argument in the current context | Evaluating a fragment |
@@ -72,7 +73,7 @@ An origin subtree may come from a field of type `F<T>`. Its field type is the re
 
 `select(invocation, family, context, rows, reports)` gives one checked application or a finding. Use the same path for a single declaration, an overload, a constructor and a declared operator. A built-in with its own grammar still uses the same operand checks. The expression spine schedules nested trials.
 
-1. Form the visible family. Look on both owners for a declared binary operator, visiting a shared declaration once. Reject a wrong runtime count first. Match explicit arguments to the binder count and sorts of each remaining candidate. A name can be a type for one candidate and a known value for another.
+1. Form the visible family. A private constructor belongs to it only inside of its class. Look on both owners for a declared binary operator, visiting a shared declaration once. Reject a wrong runtime count first. Match explicit arguments to the binder count and sorts of each remaining candidate. A name can be a type for one candidate and a known value for another.
 2. An `Attempt` reads the caller's rows and facts and owns an overlay of new rows, a substitution, findings and changes to facts. A nested attempt reads its parent's overlay. Its ids follow the visible prefix. Keep deltas using the existing marks for facts, locals and expression rows. An attempt spends work even on failure. A limit stops selection. A trial cannot register a failure in `context.exits`, append to the write log of `Narrowing` or set a bit in `rows.failing`. Read possible failure, writes and noncompletion from the committed rows once, in evaluation order, so a discarded candidate contributes no edge to a handler. No speculative instance, evaluation result, layout, capture or loan enters the program.
 3. A solution entry is a type and its evidence site. Bind explicit inputs, then collect equations from typed operands and written components of arrows. Match applications structurally through nested arguments, extents, callable modes and constructor applications. Equal evidence coalesces. A contradiction points to both inputs. A union with an open member waits ([Unions in a parameter](#unions-in-a-parameter)). Retry waiting equations when a slot is filled.
 4. Supply the defaults of numbers, also of those in array literals, after the typed evidence and retry pending equations. A written part of an arrow is evidence. A desired outer result cannot solve a missing input. The body of an arrow can, if the arrow has no written result and the types of its inputs are found ([the order of a call with arrows](20-records-and-patterns.md#the-order-of-a-call-with-arrows)). If the candidates that fit so far want different signatures of a waiting arrow, its body decides which of them stay ([Arrows that wait](#arrows-that-wait)). Part 6 owns the body and captures.
@@ -84,6 +85,44 @@ A declared operator is found from the types of its operands and has no way of it
 A compound write lends its target for change before it reads the old value and holds it until the new value is installed. The old value is the first input. The loan [waits](03-ownership.md#a-loan-that-waits), so `cell += cell` is accepted, and an operator or a right side that changes `cell` is ACCESS03. The result is checked against the target. A mismatch is BODY02 at the write with the target as related place, and a result that is only a loan is LOAN01.
 
 Arguments independent of context are a common prefix of the candidates' work. Schedule them once in source order. Keep pure numeric literals pending. For each declaration, mark the rows, annotation answers, requirements and findings before attempting to form a signature and fit those literals. Roll back these changes after comparing the types. Preserve all charges. Apply the winner to the common inputs and fit its literals once in the committed rows. On a numeric argument prefer the literal's default domain before comparing exact match with union inclusion. On other arguments prefer exact match to inclusion. Compare these grades pointwise. A candidate must beat every other applicable candidate. A grant never settles a tie.
+
+### Types from claims
+
+State: not built.
+
+The rules are in [GENERICS](../GENERICS.md#types-from-claims). `typing/candidates` makes up to four choices, in [the order below](#the-order-of-the-choices): for each family first without claims and then with them. `typing/inference` has the mark whether it can ask `typing/claims`, and only the second choice of a family sets it. With one candidate it is the same. CALL06 names the claims that were possible.
+
+- **Trials.** A call inside of the body that a trial checks goes through all its choices in order, whatever the choice of the call around it is. So it selects in the trial what it selects in the final check. If it was selected with claims, the answer of the trial says that the body needs a claim. A choice without claims takes this answer as no fit, and one with claims as a fit. Without this rule another overload of the outer call would fit through an inner claim, and a call that is accepted today would become ambiguous. The answer does not depend on the choice of the outer call, so its key in `typing/trials` has nothing about it.
+- **Rounds.** All questions of a round see the solution from before the round. Two answers of one round that disagree rule the candidate out. A round without a new type is the last one, so there is at most one round more than there are open parameters. Each claim that is looked at is charged.
+- **Order.** The equations of typed arguments and of written parts of arrows come first, then the claims, then the defaults of numbers. A type from a claim gives the inputs of a waiting arrow. The body of an arrow gives no type to a claim.
+- **Restrictions.** A type from a claim is checked against all bounds like any other one, also against a [numeric bound](#9-bounds-of-numeric-types).
+- **Grades** are those of the first choice.
+
+### The order of the choices
+
+State: not built.
+
+| Choice | Functions | Claims |
+| --- | --- | --- |
+| 1 | without an [input for the remaining arguments](17-arrays.md#10-an-input-for-the-remaining-arguments) | no |
+| 2 | the same | yes |
+| 3 | with such an input | no |
+| 4 | the same | yes |
+
+The next one begins only if no candidate of the one before was applicable. A tie, a later finding or a limit ends the selection. A call with `...list` begins with the third. The number of arguments is counted before those for `ast` parameters are taken away. If nothing fits, the finding is that of the first choice that had a candidate with a possible number of arguments.
+
+```ts
+interface Source<T> { next(): T; }
+class One implements Source<int32> { next(): int32 { return 1; } }
+
+function outer<T>(s: Source<T>, f: () => int32): int32 { return f(); }
+function inner<T>(s: Source<T>): int32 { return 1; }
+function inner(...s: Slice<One>): int32 { return 2; }
+
+outer(new One(), () => inner(new One()));      // 1
+```
+
+`inner(new One())` is decided by its second choice, everywhere and also in a trial of the arrow. It never comes to the third.
 
 ### Unions in a parameter
 
@@ -164,7 +203,7 @@ A trial asks only about types. These findings are no reason against a candidate,
 
 **Repeated trials.** `choose(x => choose(y => choose(z => …)))` would check the innermost body once for each combination of the outer signatures. The answer depends only on the signature, on the types of the names from outside and on what is known about their values. `Trials` belongs to one function and keeps the answer with the arrow, the signature, and the types and known values of the captured names. What a body gives is kept in the same way, with the types and accesses of its inputs. An answer is used again if all of them are the same. So a body that uses only the arrow next to it is checked a fixed number of times, whatever the depth.
 
-A partial application keeps the original callee, receiver, written count and the signature after substituting the owner and supplied prefix. For example, `read<Box>(box)` where the parameter is `F<T>` first expands `Box<T>` and then matches the argument. A nominal argument alone cannot identify an unwritten `F`. A parameter that the call has to find is a type of its own (`Variable.asked`) and never the parameter of the declaration. In the body of `two<T, U>` a call `two<U>(y, 5)` has the known type `U` of the caller in the place of `T`, and asks for another `U`. The types found so far go into the pattern through an environment that replaces only what is asked for. Share a work list of pairs of types for one input. Visit a pair at most once and charge before expanding the children. A typed solution fixes the domain of every sibling literal. With only literal evidence, repeated binders must agree on the default domain. Once all equations are solved, form the signature from the original declaration and the complete vector. Fit the literals at their original argument positions.
+A partial application keeps the original callee, receiver, written count and the signature after substituting the owner and supplied prefix. For example, `read<Box>(box)` where the parameter is `F<T>` first expands `Box<T>` and then matches the argument. A nominal argument alone cannot identify an unwritten `F`. Only a claim that names the constructor can, in the [second choice](#types-from-claims). A parameter that the call has to find is a type of its own (`Variable.asked`) and never the parameter of the declaration. In the body of `two<T, U>` a call `two<U>(y, 5)` has the known type `U` of the caller in the place of `T`, and asks for another `U`. The types found so far go into the pattern through an environment that replaces only what is asked for. Share a work list of pairs of types for one input. Visit a pair at most once and charge before expanding the children. A typed solution fixes the domain of every sibling literal. With only literal evidence, repeated binders must agree on the default domain. Once all equations are solved, form the signature from the original declaration and the complete vector. Fit the literals at their original argument positions.
 
 A local with a known immutable scalar has a flow fact on the root of its storage. A move invalidates that fact and an incoming path without the fact precludes static use at a join. A static use of a moved local gives LOCAL01 with the name at the declaration. The operand of a `comptime(…)` takes the value of a constant local from its initializer, so it asks the same fact for each local that it names. In a function with requests the flow therefore keeps a fact for every local whose value is settled, also for a text, and also if the value is not known yet. A runtime parameter or an unknown scalar cannot supply a static argument and gives KIND03.
 
@@ -515,7 +554,7 @@ At a completed call, project each bound of the callable in the receiver and call
 
 **The set.** `types/open-numbers` has `NumberSet`, one bit for each of the ten numeric types in the order of the rules. `types/bounds` keeps one for a parameter, beside its claims and its shape. A set contains another one if it has all its bits. The first bit that is set is the first member that a finding names.
 
-**Forming it.** In the bound of a type parameter the parser takes `|` after a type. `signatures/kinds` lets a union and an alias pass. `signatures/numeric-bounds` reads the sets before any type is formed: a union of at least two numeric types that is the only bound of its parameter. The layouts come later and have to know that such a parameter has no loan inside (`signatures/loan-contents`, `signatures/origins`), and no type can be formed without the layouts. So it expands the aliases itself, over the written types. For each alias it has a frame with the node of the arguments and the frame in which they stand. A type parameter for a type constructor, as in `F<X>`, is followed to the name that was given for it. The order of the aliases (`names/type-order`) shows one that names itself, and nothing is expanded there. `signatures/contracts` collects the claims later. It leaves a parameter with a set alone, takes a record as a shape and an interface as a claim, and reports every other union as KIND01, also one of numeric types that stands beside another bound.
+**Forming it.** In the bound of a type parameter, and in an entry of [`typefn<[…]>`](../GENERICS.md#bounds-for-the-arguments-of-a-type-constructor), the parser takes `|` after a type. `signatures/kinds` lets a union and an alias pass. `signatures/numeric-bounds` reads the sets before any type is formed: a union of at least two numeric types that is the only bound of its parameter. The layouts come later and have to know that such a parameter has no loan inside (`signatures/loan-contents`, `signatures/origins`), and no type can be formed without the layouts. So it expands the aliases itself, over the written types. For each alias it has a frame with the node of the arguments and the frame in which they stand. A type parameter for a type constructor, as in `F<X>`, is followed to the name that was given for it. The order of the aliases (`names/type-order`) shows one that names itself, and nothing is expanded there. `signatures/contracts` collects the claims later. It leaves a parameter with a set alone, takes a record as a shape and an interface as a claim, and reports every other union as KIND01, also one of numeric types that stands beside another bound.
 
 **Checking an application.** A written application, a call and a construction ask the same question: is the argument a member, or a parameter whose set is contained? Otherwise it is BOUND01 at the argument, related to the bound. `signatures/interfaces` compares the set of a method with the one of its requirement, and `signatures/form` compares two forms of a module.
 

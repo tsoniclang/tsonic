@@ -45,6 +45,7 @@ import type { Suppliers } from "./suppliers.js";
 import type { Rule } from "./rule.js";
 import { Arms } from "./arms.js";
 import type { Scopes } from "./scopes.js";
+import { Spares } from "./spares.js";
 import { join, pooled, promised } from "./supply.js";
 import { type Lending, noSupport, type Support, type SupportId } from "./supports.js";
 import { loansIn } from "./uses.js";
@@ -75,6 +76,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     private closing: origins<Closing, course | scopes>;
     private arms: Arms;
     private readonly quiet: Quiet;
+    spares: Spares;
 
     constructor(course: Course, scopes: Scopes, handover: mut<Handover>, fallible: Fallible, suppliers: Suppliers) {
         const body: borrow<Body> = course.body;
@@ -97,7 +99,8 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         const closing = new Closing(course, scopes);
         const asked = closing.asked();
         this.closing = move(closing);
-        this.quiet = new Quiet(body, evidence, fallible, asked);
+        this.spares = new Spares(this.ledger, suppliers.fillers);
+        this.quiet = new Quiet(body, evidence, fallible, this.spares, asked);
     }
 
     private charge(this: mut<Loans>, operation: OperationId, reports: mut<Reports>): boolean {
@@ -121,7 +124,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         this.refused = false;
         if (is<Unpin>(row)) this.blame.unpin(this.ledger, held, row.pin, operation);
         else this.useInputs(held, operation);
-        if (is<Copy>(row)) this.read(held, row.place, false, operation);
+        if (is<Copy>(row)) this.read(held, row.place, row.result, operation);
         else if (is<Test>(row)) {
             this.arms.tested(row.result, operation);
             this.test(held, row.place, operation);
@@ -138,7 +141,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         else if (is<Unary>(row)) this.operand(held, row.operand, operation);
         else if (is<Not>(row)) this.operand(held, row.operand, operation);
         else if (is<Convert>(row)) this.operand(held, row.operand, operation);
-        else if (is<Move>(row)) this.read(held, row.place, true, operation);
+        else if (is<Move>(row)) this.read(held, row.place, null, operation);
         else if (is<Borrow>(row)) this.lend(held, row, operation);
         else if (is<Pin>(row)) this.pin(held, row, operation);
         else if (is<Write>(row)) this.write(held, row, operation);
@@ -162,7 +165,9 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
             pooled(this.ledger, held, this.inputs, row, this.moved);
         }
         this.drain(held);
+        if (is<Call>(row)) this.spares.end(this.ledger, held, operation);
         if (suspends(row)) {
+            this.spares.suspend(this.ledger, held);
             this.ledger.suspend(held, this.handover.crossings);
             this.blame.certain(this.ledger, issueSUSPEND03, operation);
         }
@@ -359,10 +364,13 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         this.strike(held, reach, false, operation);
     }
 
-    private read(this: mut<Loans>, held: mut<Lending>, place: PlaceId, moving: boolean, operation: OperationId): void {
-        if (this.idle(place)) return;
+    // `copied` is the slot of the copy, and null if the place is emptied.
+    private read(this: mut<Loans>, held: mut<Lending>, place: PlaceId, copied: SlotId | null, operation: OperationId): void {
+        const watched = copied !== null && this.spares.watches(copied);
+        if (!watched && this.idle(place)) return;
         const reach = this.go(held, place, operation);
         if (reach === null) return;
+        const moving = copied === null;
         this.examine(held, reach, operation);
         this.strike(held, reach, moving, operation);
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
@@ -370,6 +378,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
             if (!moving || cells.loose) continue;
             for (let next: uint32 = 0; next < cells.positions; next += 1) this.ledger.store(held, cells.at(next, 0), noSupport());
         }
+        if (copied !== null && watched) this.spares.begin(this.ledger, held, copied, reach);
     }
 
     private collect(this: mut<Loans>, held: Lending, cells: IdList<Region>): void {

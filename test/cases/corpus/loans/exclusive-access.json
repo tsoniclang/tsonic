@@ -11,9 +11,12 @@
         {
           "name": "read-grants-reject-moved-owner-2",
           "source": "function pair(left:int32,right:int32):void{}export function main():void{let value:int32=1;pair(value,move(value));}",
-          "refused": [
-            { "code": "ACCESS03", "at": "value", "start": 106, "end": 111, "related": [{ "at": "value", "start": 95, "end": 100 }] }
-          ]
+          "accepted": true
+        },
+        {
+          "name": "read-grants-reject-moved-owner-2-lent",
+          "source": "function pair(left:int32,right:int32):borrow<int32,left>{return left;}export function main():void{let value:int32=1;pair(value,move(value));}",
+          "refused": [{ "code": "ACCESS03", "at": "value", "start": 132, "end": 137, "related": [{ "at": "value", "start": 121, "end": 126 }] }]
         },
         {
           "name": "read-grants-reject-moved-owner-3",

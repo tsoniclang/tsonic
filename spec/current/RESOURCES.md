@@ -468,7 +468,8 @@ advance. Check deferred bodies even if not advanced. Distinguish entry
 preparation failure from failure delivered through a task or a later advance.
 A deferred invocation cannot borrow a caller stack frame up to first entry:
 the inputs and the receiver of a generator must be owned and independently storable. A task may use
-synchronous borrowed inputs only in its nonsuspending prefix.
+synchronous borrowed inputs only in its nonsuspending prefix. An input that is
+[copied](OWNERSHIP.md#inputs-that-are-copied) belongs to the task.
 
 ```ts
 async function addReading(pixel: Pixel, reading: owned<Task<int32>>): Task<int32> {

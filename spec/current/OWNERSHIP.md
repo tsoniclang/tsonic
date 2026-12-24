@@ -72,7 +72,7 @@ have their actual inventoried operations, never a guessed capability.
 
 | Form | Callee receives | Caller supplies |
 | --- | --- | --- |
-| `p: T` | Shared read access; no transfer. | Readable place or temporary valid for the call. |
+| `p: T` | Shared read access; no transfer. | [A copy](#inputs-that-are-copied) if `T` is copied implicitly, otherwise a readable place or temporary valid for the call. |
 | `p: mut<T>` | Exclusive access, may modify, must leave initialized even on error. | Ordinary expression naming a writable place. No extra marker or implicit copy. |
 | `p: owned<T>` | A new mutable owner. | Fresh owned value, implicit copy when allowed, `move(place)` or `copy(place)`. |
 | Result `T` | Caller owns the result. | Callee must produce it by the same ownership rules. |
@@ -134,6 +134,51 @@ loans and **can** be an ordinary type argument subject to its restrictions.
   holds goes into the result, and what the new one holds into the place.
   **Reason:** behind a loan nothing can be moved out, because the place would
   be empty between two steps.
+
+### Inputs that are copied
+
+```ts
+class Counter {
+    n: int32;
+    constructor() { this.n = 1; }
+    add(this: mut<Counter>, k: int32): void { this.n += k; }
+}
+
+let c = new Counter();
+c.add(c.n);      // k is a copy of c.n
+```
+
+An input `x: T` gets a copy if `T` is `ImplicitlyCopyable`: a number, a
+`boolean`, a text, a record or a union of such types, a class that declares it.
+Every other input is lent.
+
+1. The copy is made when the argument has its turn, also of a place behind a
+   loan, such as the result of a call. What a later argument or
+   the call does to the place does not change it. So `pair(x, x)` is right if
+   the second input is `mut<int32>`, and `f(x, move(x))` and
+   `f(x, await step())` are too.
+2. The function can only read its input, as before. It takes an input to change
+   or to move as `owned<T>`.
+3. If an origin of the result names the input, the input is lent. The signature
+   says this, as in `pick(a: int32, b: int32): borrow<int32, a | b>`, in
+   `adder(k: int32): (x: int32) => int32`, whose result can hold `k`, and in a
+   constructor that stores a loan. **Reason:** a copy ends with the call, and
+   the result would refer to nothing. A function that keeps the value itself
+   takes `owned<int32>` and returns `move(x => x + k)`.
+4. The type of the input decides, where the call is written and with the type
+   arguments of this call. For an open type its bounds decide, also in an
+   instance. So `see(k: T)` of a `Cell<T>` gets a copy in `cell.see(cell.item)`
+   for a `Cell<int32>`, and a loan (`ACCESS03`) in a generic function for a
+   `Cell<T>` without a bound for `T`.
+5. The same holds for a call of a function value or of a method of an interface,
+   by the type that is called. The declaration behind it need not agree. In its
+   body nothing shows whether an input is a copy or a loan.
+6. A receiver is always lent.
+7. An async function can use such an input also after an `await`, if its
+   declared type is copied implicitly.
+
+A copy that nobody can notice need not be made. A target passes the place itself
+where nothing changes it before the call ends.
 
 ### Writable storage and narrowed payloads
 
@@ -326,11 +371,33 @@ function pair(a: Camera, b: Camera): origins<StereoView, { left: a; right: b }> 
 ```
 
 A loan field binds on initialization. Its origin name on a field resolves
-in the class's single constructor signature, not the module. If unambiguous
+in the constructor's signature, not the module. If unambiguous
 omit the name. The same field map applies to a nested view field. Subsequent
 operations on a loan field address its referent, not an assignable reference
 slot. Ordinary `readonly` does not grant mutable access. A stored exclusive
 loan requires mutable access to the containing value to mutate through it.
+
+A class with [several constructors](GENERICS.md#several-constructors) has the
+names of its fields once, and each constructor reads them by itself:
+
+```ts
+class Crop {
+    image: borrow<Image, source>;
+    constructor(source: Image, mask: Image) { this.image = source; }
+    constructor(only: Image) { this.image = only; }
+}
+```
+
+- A name counts for each constructor that has an input with it. Of `a | b`
+  those count that the constructor has.
+- For a constructor that has none of them, the field is as one without a name:
+  the one possible input, or `ORIGIN01` at the field, which names this
+  constructor.
+- A name that no constructor has is `ORIGIN01` at the name.
+
+A loan in a new object comes from the inputs of the constructor that was
+chosen. A type that stands without a call, as in `crop: Crop`, says which
+fields hold a loan and never which constructor made the value.
 
 `origins` is a compile-time annotation on a result (or constructed field),
 not a wrapper. Its map mirrors the **loan-bearing** paths of the returned
@@ -409,17 +476,26 @@ function snapshot(value: owned<int32>): () => int32 {
 The result of `reader` cannot be registered with an unrestricted retaining API. A
 closure over an expiring local cannot be returned by borrowing it. To
 transfer captures at creation write `move(() => value)`, as in `snapshot`.
-This form of the intrinsic takes a literal arrow and consumes each captured
-owner in first lexical occurrence order. It requires owned captures, folds
-duplicate uses of one capture and applies the ordinary rules for partial
-moves. So an arrow that uses only `pixel.red` takes this field out of
-`pixel`, also if it is an `int32`. `pixel` has to be a `let`, and the field
-has to be filled again, or it is `MOVE02`. For a value that is copied, put
-the field into a local first: `const red = pixel.red;` and then
-`move(() => red)`. An arrow that calls a method of `pixel` takes it as a
-whole.
-Capturing an owned view still carries its loans. A borrowed input cannot be
-turned into an owner. Make an explicit copy into a local first if needed.
+This form of the intrinsic takes a literal arrow and gives it a value of its
+own for each captured place, in first lexical occurrence order. Duplicate uses
+of one place are one capture.
+
+- A place whose type is copied implicitly is copied when the arrow is made, and
+  stays usable: `move(() => pixel.red)` with an `int32`, and an object of a
+  library that two callbacks use. It can be a `const`, or lie behind a loan.
+  What the arrow does to its copy does not reach the place. So a place behind a
+  loan that the arrow changes is `ARROW02`: `move(() => { this.count += 1; })`
+  would count for nobody.
+- Everything else is taken from its owner by the ordinary rules for partial
+  moves. An arrow that uses only `pixel.name` takes this field out of `pixel`.
+  `pixel` has to be a `let`, and the field has to be filled again, or it is
+  `MOVE02`. An arrow that calls a method of `pixel` takes or copies it as a
+  whole.
+
+The bounds decide for an open type, also in an instance.
+Capturing an owned view still carries its loans. A borrowed input that is not
+copied implicitly cannot be turned into an owner. Make an explicit copy into a
+local first if needed.
 Capture mode never changes because an optimizer discovered an escape.
 When a callback replaces an outer binding, its borrowed captures must
 remain live through their last use in the outer scope. A moved snapshot

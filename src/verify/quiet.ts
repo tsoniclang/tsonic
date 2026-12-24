@@ -10,11 +10,12 @@ import type { Operation, OperationId, OperationRow } from "../core/operation.js"
 import type { Parts } from "../core/parts.js";
 import type { PlaceId } from "../core/place.js";
 import { CaptureSlot, InputSlot, type Slot } from "../core/slot.js";
-import { Borrow, type Copy, type Move, Pin, type Write } from "../core/transfer.js";
+import { Borrow, Copy, type Move, Pin, type Write } from "../core/transfer.js";
 import { is, type mut, type uint32 } from "../platform/core.js";
 import type { Evidence } from "./evidence.js";
 import type { Fallible } from "./fallible.js";
 import { computeFails } from "./outcome.js";
+import type { Spares } from "./spares.js";
 
 // Whether no operation can use or break a loan with this slot, as long as the body does not lend the slot itself.
 function silent(slot: Slot, evidence: Evidence): boolean {
@@ -40,7 +41,7 @@ export class Quiet {
     private operations: Uint32Vector;
 
     // `asked` is false if nobody asks which loans hold when an operation fails.
-    constructor(body: Body, evidence: Evidence, fallible: Fallible, asked: boolean) {
+    constructor(body: Body, evidence: Evidence, fallible: Fallible, spares: Spares, asked: boolean) {
         this.slots = new Uint32Vector(body.rows.slots.count());
         this.operations = new Uint32Vector(body.rows.operations.count());
         for (let position: uint32 = 0; position < body.rows.slots.count(); position += 1) {
@@ -51,6 +52,7 @@ export class Quiet {
             const operation = body.rows.operations.at(new Id<OperationRow>(row)).operation;
             if (is<Borrow>(operation)) this.lend(body, operation.place);
             else if (is<Pin>(operation)) this.lend(body, operation.place);
+            else if (is<Copy>(operation) && spares.watches(operation.result)) this.lend(body, operation.place);
         }
         let inputs = new Inputs();
         for (let row: uint32 = 0; row < body.rows.operations.count(); row += 1) {

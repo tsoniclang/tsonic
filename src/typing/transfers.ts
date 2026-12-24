@@ -6,6 +6,7 @@ import { chargeAccess } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import type { Span } from "../source/span.js";
 import type { NodeId } from "../syntax/node.js";
 import { kindAbsence, kindNever, kindVariable } from "../types/domains.js";
 import { explicitCopy, implicitCopy, supportsCopy } from "../types/relations.js";
@@ -163,6 +164,19 @@ export function lasting(context: Context, rows: TypedRows, source: ExpressionId,
         }
         reports.report(Finding.plain(issueLOAN01, site, null));
         return false;
+    }
+    return true;
+}
+
+// Whether a call gives this reading input a copy. The copy ends with the call, so an input that the result names is lent.
+export function copiesInput(context: Context, signature: TypeId, position: uint32, site: Span, reports: mut<Reports>): boolean {
+    const types = context.headers.types();
+    const input = types.input(signature, position);
+    if (!input.access.read() || !supportsCopy(types, input.type, implicitCopy, reports, site)) return false;
+    const binding = types.resultBinding(signature);
+    for (let n: uint32 = 0; n < binding.count(); n += 1) {
+        const parameter = binding.at(n).parameter;
+        if (parameter !== null && parameter === position) return false;
     }
     return true;
 }

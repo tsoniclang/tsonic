@@ -109,7 +109,7 @@ No program sees it ([part 13, section 6](13-modules.md)). The alternative is a k
 ## 2. Async methods and arrows
 
 - Instance methods, static methods and arrows can be `async`. The result is `Task<T>`, and the rules are those of an async function.
-- A receiver, a capture and an input that are lent can be used up to the first `await`. A use after it is SUSPEND03. A method can take its receiver `owned`. What an arrow has captured belongs to the arrow and not to the task, also after a move. So an arrow makes a copy of its own before the first `await`, also for what only cleanup needs. A copy that contains a loan does not help.
+- A receiver, a capture and an input that are lent can be used up to the first `await`. A use after it is SUSPEND03. An input that is [copied](../OWNERSHIP.md#inputs-that-are-copied) can be used after it too. A method can take its receiver `owned`. What an arrow has captured belongs to the arrow and not to the task, also after a move. So an arrow makes a copy of its own before the first `await`, also for what only cleanup needs. A copy that contains a loan does not help.
 - Each call of an async arrow leaves its captures whole, so two tasks of one arrow can run at the same time.
 - A generator method `*items(this: owned<Bag>)` needs an owned receiver, like the inputs of every generator.
 - Constructors, `@drop` and `@finish` cannot be `async`. Arrows cannot be generators.

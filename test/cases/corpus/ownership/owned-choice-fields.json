@@ -6,16 +6,22 @@
         {
           "name": "projected-conditional-reads-retain-selected-1",
           "source": "class Inner{value:int32;other:int32;constructor(value:int32,other:int32){this.value=value;this.other=other;}}class Item{value:int32;other:int32;inner:Inner;constructor(value:int32,other:int32){this.value=value;this.other=other;this.inner=new Inner(value,other);}}function pair(first:int32,second:int32):void{}function use(flag:boolean):void{let left=new Item(1,2);let right=new Item(3,4);pair((flag?left:right).value,move(left.value));left.value=1;}export function main(): void {}",
-          "refused": [
-            { "code": "ACCESS03", "at": "left.value", "start": 422, "end": 432, "related": [{ "at": "left", "start": 399, "end": 403 }] }
-          ]
+          "accepted": true
+        },
+        {
+          "name": "projected-conditional-reads-retain-selected-1-lent",
+          "source": "class Inner{value:int32;other:int32;constructor(value:int32,other:int32){this.value=value;this.other=other;}}class Item{value:int32;other:int32;inner:Inner;constructor(value:int32,other:int32){this.value=value;this.other=other;this.inner=new Inner(value,other);}}function pair(first:int32,second:int32):borrow<int32,first>{return first;}function use(flag:boolean):void{let left=new Item(1,2);let right=new Item(3,4);pair((flag?left:right).value,move(left.value));left.value=1;}export function main(): void {}",
+          "refused": [{ "code": "ACCESS03", "at": "left.value", "start": 450, "end": 460, "related": [{ "at": "left", "start": 427, "end": 431 }] }]
         },
         {
           "name": "projected-conditional-reads-retain-selected-2",
           "source": "class Inner{value:int32;other:int32;constructor(value:int32,other:int32){this.value=value;this.other=other;}}class Item{value:int32;other:int32;inner:Inner;constructor(value:int32,other:int32){this.value=value;this.other=other;this.inner=new Inner(value,other);}}function pair(first:int32,second:int32):void{}function use(flag:boolean):void{let left=new Item(1,2);let right=new Item(3,4);pair((flag?left:right).inner.value,move(left.inner.value));left.inner.value=1;}export function main(): void {}",
-          "refused": [
-            { "code": "ACCESS03", "at": "left.inner.value", "start": 428, "end": 444, "related": [{ "at": "left", "start": 399, "end": 403 }] }
-          ]
+          "accepted": true
+        },
+        {
+          "name": "projected-conditional-reads-retain-selected-2-lent",
+          "source": "class Inner{value:int32;other:int32;constructor(value:int32,other:int32){this.value=value;this.other=other;}}class Item{value:int32;other:int32;inner:Inner;constructor(value:int32,other:int32){this.value=value;this.other=other;this.inner=new Inner(value,other);}}function pair(first:int32,second:int32):borrow<int32,first>{return first;}function use(flag:boolean):void{let left=new Item(1,2);let right=new Item(3,4);pair((flag?left:right).inner.value,move(left.inner.value));left.inner.value=1;}export function main(): void {}",
+          "refused": [{ "code": "ACCESS03", "at": "left.inner.value", "start": 456, "end": 472, "related": [{ "at": "left", "start": 427, "end": 431 }] }]
         }
       ]
     },
@@ -40,16 +46,22 @@
         {
           "name": "coalesced-receivers-retain-possible-fallback-1",
           "source": "class Inner{value:int32;other:int32;constructor(value:int32,other:int32){this.value=value;this.other=other;}}class Item{value:int32;other:int32;inner:Inner;constructor(value:int32,other:int32){this.value=value;this.other=other;this.inner=new Inner(value,other);}}function take(input:int32,writer:mut<int32>):void{}function run(value:owned<Item|null>,fallback:owned<Item>):void{take((value??fallback).value,fallback.value);}export function main(): void {}",
-          "refused": [
-            { "code": "ACCESS03", "at": "fallback.value", "start": 406, "end": 420, "related": [{ "at": "fallback", "start": 390, "end": 398 }] }
-          ]
+          "accepted": true
+        },
+        {
+          "name": "coalesced-receivers-retain-possible-fallback-1-lent",
+          "source": "class Inner{value:int32;other:int32;constructor(value:int32,other:int32){this.value=value;this.other=other;}}class Item{value:int32;other:int32;inner:Inner;constructor(value:int32,other:int32){this.value=value;this.other=other;this.inner=new Inner(value,other);}}function take(input:int32,writer:mut<int32>):borrow<int32,input>{return input;}function run(value:owned<Item|null>,fallback:owned<Item>):void{take((value??fallback).value,fallback.value);}export function main(): void {}",
+          "refused": [{ "code": "ACCESS03", "at": "fallback.value", "start": 434, "end": 448, "related": [{ "at": "fallback", "start": 418, "end": 426 }] }]
         },
         {
           "name": "coalesced-receivers-retain-possible-fallback-2",
           "source": "class Inner{value:int32;other:int32;constructor(value:int32,other:int32){this.value=value;this.other=other;}}class Item{value:int32;other:int32;inner:Inner;constructor(value:int32,other:int32){this.value=value;this.other=other;this.inner=new Inner(value,other);}}function take(input:int32,writer:mut<int32>):void{}function run(value:owned<Item|null>,fallback:owned<Item>):void{if(value===null)take((value??fallback).value,fallback.value);}export function main(): void {}",
-          "refused": [
-            { "code": "ACCESS03", "at": "fallback.value", "start": 422, "end": 436, "related": [{ "at": "fallback", "start": 406, "end": 414 }] }
-          ]
+          "accepted": true
+        },
+        {
+          "name": "coalesced-receivers-retain-possible-fallback-2-lent",
+          "source": "class Inner{value:int32;other:int32;constructor(value:int32,other:int32){this.value=value;this.other=other;}}class Item{value:int32;other:int32;inner:Inner;constructor(value:int32,other:int32){this.value=value;this.other=other;this.inner=new Inner(value,other);}}function take(input:int32,writer:mut<int32>):borrow<int32,input>{return input;}function run(value:owned<Item|null>,fallback:owned<Item>):void{if(value===null)take((value??fallback).value,fallback.value);}export function main(): void {}",
+          "refused": [{ "code": "ACCESS03", "at": "fallback.value", "start": 450, "end": 464, "related": [{ "at": "fallback", "start": 434, "end": 442 }] }]
         },
         {
           "name": "coalesced-receivers-retain-possible-fallback-3",

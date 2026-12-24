@@ -143,7 +143,9 @@ A named local is not a temporary, also if it is lent through one: `use(k, await 
 | in a value with a release, which the `closed` edge runs | at the suspension | the declaration |
 | in a named value or an input that is used later | at that use | the declaration |
 
-    async function f(x: int32): Task<int32> { const y = await pause(); return x + y; }     // SUSPEND03 at x
+    async function f(x: Counter): Task<int32> { const y = await pause(); return x.n + y; } // SUSPEND03 at x.n
+    async function f(x: int32): Task<int32> { const y = await pause(); return x + y; }     // accepted: x is a copy
+    return add(n, await pause());                                                          // accepted for add(a: int32, b: int32)
     return read(new View(x), await pause());                                               // SUSPEND03 at the await
     using g = m.lock();  return await pause();                                             // SUSPEND03 at the await
     return use(new P(1), await pause());                                                   // accepted

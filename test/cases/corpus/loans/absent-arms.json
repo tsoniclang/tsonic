@@ -28,7 +28,16 @@
             "export function f(flag: boolean, input: int32 | null, other: int32): void { let x = input; if (x === null || flag) pair((flag ? x : other) ?? 0, x); }"
           ],
           "library": true,
-          "refused": [{ "code": "ACCESS03", "at": "x", "start": 200, "end": 201, "related": [{ "at": "x", "start": 183, "end": 184 }] }]
+          "accepted": ["f"]
+        },
+        {
+          "name": "place-without-the-payload-3-lent",
+          "source": [
+            "function pair(a: int32, b: mut<int32 | null>): borrow<int32, a> { return a; }",
+            "export function f(flag: boolean, input: int32 | null, other: int32): void { let x = input; if (x === null || flag) pair((flag ? x : other) ?? 0, x); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "x", "start": 223, "end": 224, "related": [{ "at": "x", "start": 206, "end": 207 }] }]
         },
         {
           "name": "place-without-the-payload-4",
@@ -47,7 +56,17 @@
             "export function f(flag: boolean, input: int32 | null, other: int32): void { let x = input; if (x === null) { set(x); pair((flag ? x : other) ?? 0, x); } }"
           ],
           "library": true,
-          "refused": [{ "code": "ACCESS03", "at": "x", "start": 254, "end": 255, "related": [{ "at": "x", "start": 237, "end": 238 }] }]
+          "accepted": ["f"]
+        },
+        {
+          "name": "place-without-the-payload-5-lent",
+          "source": [
+            "function pair(a: int32, b: mut<int32 | null>): borrow<int32, a> { return a; }",
+            "function set(b: mut<int32 | null>): void { b = 1; }",
+            "export function f(flag: boolean, input: int32 | null, other: int32): void { let x = input; if (x === null) { set(x); pair((flag ? x : other) ?? 0, x); } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "x", "start": 277, "end": 278, "related": [{ "at": "x", "start": 260, "end": 261 }] }]
         },
         {
           "name": "place-without-the-payload-6",
@@ -75,7 +94,16 @@
             "export function f(flag: boolean, input: int32 | null, other: int32): void { let x = input; if (x === null) whole(flag ? x : other, x); }"
           ],
           "library": true,
-          "refused": [{ "code": "ACCESS03", "at": "x", "start": 194, "end": 195, "related": [{ "at": "x", "start": 183, "end": 184 }] }]
+          "accepted": ["f"]
+        },
+        {
+          "name": "place-without-the-payload-8-lent",
+          "source": [
+            "function whole(a: int32 | null, b: mut<int32 | null>): borrow<int32 | null, a> { return a; }",
+            "export function f(flag: boolean, input: int32 | null, other: int32): void { let x = input; if (x === null) whole(flag ? x : other, x); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "ACCESS03", "at": "x", "start": 224, "end": 225, "related": [{ "at": "x", "start": 213, "end": 214 }] }]
         },
         {
           "name": "place-without-the-payload-9",

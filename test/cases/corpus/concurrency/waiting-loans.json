@@ -139,9 +139,17 @@
             "async function f(q: boolean, x: int32): Task<int32> { if (q) { await pau(); } return see(x); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SUSPEND03", "at": "x", "start": 181, "end": 182, "related": [{ "at": "x: int32", "start": 121, "end": 129 }] }
-          ]
+          "accepted": true
+        },
+        {
+          "name": "loans-suspension-meets-3-lent",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "function see(n: int32[]): int32 { return n[0]; }",
+            "async function f(q: boolean, x: int32[]): Task<int32> { if (q) { await pau(); } return see(x); }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "SUSPEND03", "at": "x", "start": 188, "end": 189, "related": [{ "at": "x: int32[]", "start": 126, "end": 136 }] }]
         },
         {
           "name": "loans-suspension-meets-4",
@@ -152,9 +160,18 @@
             "function ask(): boolean { return true; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SUSPEND03", "at": "x", "start": 166, "end": 167, "related": [{ "at": "x: int32", "start": 121, "end": 129 }] }
-          ]
+          "accepted": true
+        },
+        {
+          "name": "loans-suspension-meets-4-lent",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "function see(n: int32[]): int32 { return n[0]; }",
+            "async function f(q: boolean, x: int32[]): Task<int32> { while (ask()) { see(x); await pau(); } return 1; }",
+            "function ask(): boolean { return true; }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "SUSPEND03", "at": "x", "start": 173, "end": 174, "related": [{ "at": "x: int32[]", "start": 126, "end": 136 }] }]
         },
         {
           "name": "loans-suspension-meets-5",

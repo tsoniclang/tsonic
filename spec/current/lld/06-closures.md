@@ -33,7 +33,7 @@ Each arrow has its own `TypedBody` with its own rows. Nothing in it refers to an
 
 A known body is a `Selected` function or the node of an arrow. `typing/known` keeps it for a `const`, next to the known value. `lowering/closures` turns the node into the position in the group.
 
-The names from outside follow the parameters in `Locals`, with the outer local that each one stands for. `this` is always among them if the outer body has a receiver. A name that the body does not use is not captured.
+The names from outside follow the parameters in `Locals`, with the outer local that each one stands for. `this` is always among them if the outer body has a receiver. A name that the body does not use is not captured. A request alone makes no capture: the operand of a `comptime(…)` runs while the compiler runs, and the arrow has only its answer ([section 5](#5-captures)).
 
 `TypedRows` gets three more tables next to `failing`, with the same `rewind`: the places that are changed, the function expressions whose call changes a capture, and the arrows. An attempt discards all of them with its rows.
 
@@ -64,10 +64,14 @@ The value of a `const` outside is known inside. An expression as the body is a `
 
 ## 5. Captures
 
-A capture is a place, not a name. For every use of an outer name the place is the longest path of fields and known elements that the expression has. It ends before an index that is not known and before an arm of a union. If the body also uses a parent of this place, the parent is captured and covers both. Captures are in the order of their first use in the source.
+A capture is a place, not a name. Only a use when the arrow runs makes one. For every such use of an outer name the place is the longest path of fields and known elements that the expression has. It ends before an index that is not known and before an arm of a union. If the body also uses a parent of this place, the parent is captured and covers both. Captures are in the order of their first use in the source.
 
     let k = (): void => { p.n = 2; };  p.m = 3;  k();              // allowed: only p.n is captured
     let k = (): void => { p.n = 2; see(p.n); };  see(p.n);  k();   // LOAN02 at k()
+    const f = (): uint32 => comptime(p(n));  take(move(n));  f();        // allowed: f has the answer, and nothing of n
+    const f = (): uint32 => comptime(p(n)) + n;  take(move(n));  f();    // LOAN02 at f(), for the second n
+
+The operand of a request is checked as everywhere: a constant local that it names must still have its value where the request stands (LOCAL01, [part 7](07-evaluation.md#ordinary-functions)), and a move, a loan or a call in it follows its rules.
 
 The access is the strongest one that the body needs:
 
@@ -83,7 +87,7 @@ After the body, `typing/captures` makes one expression in the outer body for eac
 
 **A plain arrow** borrows each place. A loan for change follows the rules of `mut` arguments in the outer body. Taking is ARROW02 at the `move`, with the declaration of the name.
 
-**`move(arrow)`** takes every place by a `Move`, also a number. It needs an owner that may be moved: MOVE01's condition, but with ARROW02 at the place and the declaration of the name. A place below a name must not go through a loan, a readonly field or an element. If a field is taken, the object has a hole like after any move of a field.
+**`move(arrow)`** gives the arrow an owned capture for every place. A place whose type is copied implicitly (`supportsCopy`) is copied by a `Transfer` that does not move. This asks only that it can be read. If the arrow changes the capture, the place must not go through a loan (ARROW02 at the place, with the declaration of the name). Every other place is taken by a `Move`. It needs an owner that may be moved: MOVE01's condition, but with ARROW02 at the place and the declaration of the name. A place below a name must not go through a loan, a readonly field or an element. If a field is taken, the object has a hole like after any move of a field.
 
 **A value that has to be finished cannot be taken**, because a closure has no point where somebody finishes it. Only the instance knows this for every type, for example for `W<T>` with a field `T`. So it is a rule of `verify/unfinished` at the `ClosureBuild`: each owned capture whose type names a class that has to be finished is ARROW02 at the use that decided its access, with the declaration of the name. `Capture` has the origin of this use. If the place is itself a capture of the arrow around it, that arrow has the finding and this one has none.
 

@@ -61,7 +61,7 @@ A test compares the selected with the full description: the same program has the
 | --- | --- | --- |
 | names | is a name a type, a value, a module, static, a constructor, hidden, omitted or absent | text, omissions |
 | names | the same type under another name | text: re-export |
-| types | type parameters, static parameters, bounds. The types of a [numeric bound](../GENERICS.md#bounds-of-numeric-types) are written in their fixed order. | text |
+| types | type parameters, static parameters, bounds, [defaults](../GENERICS.md#default-types). The types of a [numeric bound](../GENERICS.md#bounds-of-numeric-types) are written in their fixed order. | text |
 | types | visible fields; which can be written; exact numeric type; absence | text |
 | types | value of a constant | text |
 | types | **category**: value, owner, handle, view | fact `category` |
@@ -480,7 +480,7 @@ The third one is right if the handle has a variable. The language has no signatu
 3. *What is external.* A routine without a body that is no requirement of an interface, and a constructor without a body. One question answers it, `externalOperation` in `syntax/declaration`. The role `routineExternalFunction` is gone, because it said the same a second time.
 4. *Header.* `ClassHeader` has the `Category` of the class or null for a class of the program. The category is stated, and the head has to agree: `implements ImplicitlyCopyable` for a handle and a value, nothing for an owner and a view. Otherwise the declaration is EXTERNAL02, which is IN10 for a library.
 5. *Contract.* `signatures/external` makes it as for a function. The receiver has a rule of its own (`subject` is `"receiver"`). It is lent, so it is never kept, and it can be changed only if it is `mut`. A constructor has no receiver, and its result is a new value.
-6. *Overloads.* Several constructors, methods or static methods of one name are a `Family` if none of them has a body, and one is chosen as for a function. `names/members` finds the family from its first member, so everything that asks for a member by name is unchanged. With a body a second one is BIND01, as before. `Overloads` in `typing` holds the receiver or the constructed type for all its candidates.
+6. *Overloads.* Several constructors, methods or static methods of one name are a `Family` if none of them has a body, and one is chosen as for a function. `names/members` finds the family from its first member, so everything that asks for a member by name is unchanged. With a body only constructors are a family ([several constructors](../GENERICS.md#several-constructors)), and a second method or static method is BIND01. `Overloads` in `typing` holds the receiver or the constructed type for all its candidates.
 7. *Use.* `new C(…)` without a body is a `Call` of the external operation and no construction in core. `x.m(…)` is a `Call` with the receiver as first input. Both ask the one contract, also for a condition and for what is not supported yet.
 8. *Storage.* A handle is one opaque value: no fields, copied without a hook, no release, `===` only with `identity`. `ClassLayout` names the category, so a target knows that the form is its own. A value has the fields of its text, and each has to be a number, a text, a truth value, a handle or such a value.
 

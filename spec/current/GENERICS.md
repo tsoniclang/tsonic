@@ -58,7 +58,8 @@ union together with another bound (KIND01). A bound has no parentheses.
 2. A `T` can be copied without a release, sent and shared, and it holds no
    loan. So it meets the bounds that ask for this, and a result `T` needs no
    origin. A class or a type alias whose parameter has such a bound does not
-   fit `typefn<1>` (KIND02).
+   fit `typefn<1>` (KIND02), but it can fit an
+   [entry with a set](#bounds-for-the-arguments-of-a-type-constructor).
 3. Arithmetic, bit operations, comparison and `===` are allowed on two values
    of the same `T` if every member has the operator. The result is `T`, for
    comparisons `boolean`. Two different parameters, or a `T` and a closed
@@ -201,6 +202,80 @@ type arguments. Supplying it directly instead of `PairWithText` is invalid.
   inline containment of positive extent has no finite layout. A zero-length
   fixed array stores no element; its element type must still be well formed.
 
+### Bounds for the arguments of a type constructor
+
+State: not built.
+
+```ts
+interface Ordered { rank(): int32; }
+class Sorted<T extends Ordered> { }
+interface Mapper<F extends typefn<[Ordered]>> { }
+
+class Vector<T extends int32 | float64 | uint32> { }
+interface Scale<F extends typefn<[int32 | float64]>> { }
+```
+
+`Sorted` fits `F` in `Mapper`. It does not fit `typefn<1>`. `Vector` fits `F` in
+`Scale`, because its set contains the set of the entry. With
+`T extends int32 | uint32` it would not (KIND02).
+
+- `typefn<[Ordered, _]>` is a bound with one entry for each argument. An entry
+  is an interface, a shape or a capability, several of these with `&`, or a
+  union of [numeric types](#bounds-of-numeric-types). `_` is an entry without
+  a bound. If no entry has one, the form is `typefn<N>`, and
+  `typefn<[_]>` is KIND01, as are an empty list, `comptime` and `typefn` in
+  an entry, and one that names a parameter of the same list.
+  An entry has no name, no `?` and no `...` (SYN03).
+- In a body, `F<X>` needs an `X` that fulfils the entry (BOUND01). This is
+  checked in the definition, also if nobody uses it. Nothing follows from an
+  entry for `F<X>` itself.
+- A class or an alias fits `typefn<[...]>` if it accepts every argument that
+  the entries permit, proved from declared claims, fields and capabilities and
+  never from the uses in a program (KIND02). So a parameter
+  `F extends typefn<[Ordered]>` can be given on for
+  `typefn<[Ordered & Copyable]>`, and not for `typefn<1>`. A method that
+  implements another one accepts each `F` that the interface permits (IMPL02).
+
+## Default types
+
+State: not built.
+
+```ts
+class Box<T = int32> {
+    item: T;
+    constructor(item: owned<T>) {
+        this.item = move(item);
+    }
+}
+
+type Table<K, V = K> = Map<K, V>;
+class Buffer<N extends comptime<uint32> = 64> { }
+```
+
+A type parameter of a class, an interface or an alias can have a default. A
+function and a method have none, because a call finds their types.
+
+- The parameters with a default are the last ones. A default can use the
+  parameters before it, and nothing after it (KIND01). For a `comptime`
+  parameter it is a written value, or a parameter before it with the same
+  type. A parameter `F extends typefn<...>` has no default.
+- A default fulfils the bound of its parameter for all arguments that the
+  parameters before it permit, also if nobody uses it (BOUND01).
+  `class Good<T extends Ordered, U extends Ordered = T>` is right, and
+  `class Bad<T, U extends Ordered = T>` is not.
+- Where type arguments are written, the last ones can be left out if they have
+  a default. If all have one, `Box` is `Box<int32>`, also in `is<Box>(x)`,
+  after `implements` and after `new`. The arguments of a constructor do not
+  choose: `new Box("x")` is CALL03. `Box<>` and a hole are no forms, and `_`
+  never means a default.
+- `Box` and `Box<int32>` are one type. Where a type constructor is asked for,
+  as in `Twice<Box, int32>`, `Box` is the constructor with all its parameters.
+- A default that needs itself through arguments that are left out is an error
+  (BIND03): `class Loop<T = Loop>`, and `class More<T, U = More<T[]>>`.
+  `class Good<T = Good<int32>>` is right, because it leaves nothing out.
+- The names in a default are those of its declaration, also for a user in
+  another package. It belongs to the public description of the declaration.
+
 ## Overloads
 
 Overloads are named functions or static operator methods in a single
@@ -226,11 +301,14 @@ distinguish signatures. Imports of the same declaration do not add candidates.
    of a declared operator does not wait: it is a fixed array.
    No inference from the desired result alone,
    inversion of arbitrary static computations or guessing a type constructor.
+   If no candidate fits, a second choice also reads
+   [written claims](#types-from-claims).
 3. Substitute, check constraints, then type pending expressions under each
    remaining candidate, including typed arrow expectations. An established
    value must match exactly, by union inclusion, or by delivery to a
    declared interface as above. Test delivery against a fixed destination,
-   not as a way of guessing generic arguments. No numeric conversions,
+   not as a way of guessing generic arguments. In the second choice
+   only a [written claim](#types-from-claims) gives a type. No numeric conversions,
    coercions or optional parameters invented during applicability.
    An arrow missing annotations needs one callable expectation. In a
    union consider only callable arms of that arity consistent with every
@@ -254,8 +332,14 @@ distinguish signatures. Imports of the same declaration do not add candidates.
    a fixed array is better than a list or a slice, because it is what the
    literal is without a place. Those two tie, so a call that only they
    distinguish is ambiguous. It can become accepted later. A preference that
-   changed later would give existing programs another meaning.
-   One surviving nondominated
+   changed later would give existing programs another meaning. The arguments
+   of an [input for the remaining arguments](lld/17-arrays.md#10-an-input-for-the-remaining-arguments)
+   are compared one by one, and the form of its array does not count: the call
+   has no literal. So `f(1, 2)` is ambiguous between `int32[2]` and
+   `Slice<int32>` there.
+   If none of the functions fits, those with an
+   [input for the remaining arguments](lld/17-arrays.md#10-an-input-for-the-remaining-arguments)
+   are asked in the same way. One surviving nondominated
    candidate is required. A generic does not lose merely for being generic.
 5. Only then enforce the actual selection's move, access, loan, safety and
    contextual result requirements. Neither nonexact fit is a
@@ -276,6 +360,81 @@ function run(): int32 {
 `tag(10)` ties. Adding an exact `int32` overload selects it. Swapping source
 or import order cannot affect either result. An explicit conversion in the
 argument is the selection signal, not a cast on the result.
+
+### Types from claims
+
+State: not built.
+
+```ts
+interface Source<T> { next(): T; }
+class Ones implements Source<int32> { next(): int32 { return 1; } }
+
+function first<T>(source: Source<T>): T { return source.next(); }
+function all<T, S extends Source<T>>(source: S): T { return source.next(); }
+```
+
+`first(new Ones())` finds `T = int32`, because `Ones` says that it implements
+`Source<int32>`. `all(new Ones())` finds `S = Ones`, and then `T` from the bound
+of `S`.
+
+1. A call is first chosen without claims, as the steps above say, with all
+   findings after the choice. Only if no candidate fits, it is chosen a second
+   time with claims. So a claim never changes the meaning of a call that fits
+   without it, and never decides a tie. This is done for the functions without
+   an input for the remaining arguments, and after that for those with one. A
+   function that fits only because a call in the body of an arrow needs a
+   claim is one that needs a claim itself.
+2. If a parameter is an application of an interface with open arguments and
+   the argument is a class, the claims of the class for this interface are
+   read, after substitution. Equal ones count once. If exactly one agrees with
+   what is known, it gives the open arguments. If several do, they wait for the
+   other arguments. An interface value gives its own application, and a type
+   parameter the applications in its bounds.
+3. A bound of a type parameter that is found is read in the same way. This
+   gives a static argument that stands there itself, as `N` in `Size<N>`, and
+   never one that is computed.
+4. A type constructor is found only as it is written in a claim:
+   `implements Functor<Box>` gives `F = Box`. It is never found by comparing
+   `F<X>` with a class, because `Box<Box<int32>>` can come from `Box` and from
+   an alias.
+5. What is still open is CALL06, which names the claims that are possible.
+
+### Several constructors
+
+State: not built.
+
+```ts
+class Moment {
+    readonly milliseconds: int64;
+    constructor() { this.milliseconds = now(); }
+    constructor(milliseconds: int64) { this.milliseconds = milliseconds; }
+    constructor(year: int32, month: int32, day: int32) {
+        this.milliseconds = daysBefore(year, month, day) * 86_400_000;
+    }
+}
+```
+
+A class can have several constructors. They are one family, and `new` chooses
+from it as a call chooses from the functions with one name.
+
+- The type comes first: the written type arguments and the
+  [defaults](#default-types) fix the class, and no argument of `new` changes
+  it. A constructor has no type parameters of its own. So nothing has to be
+  found, and a claim is never needed for the choice itself. An
+  [input for the remaining arguments](lld/17-arrays.md#10-an-input-for-the-remaining-arguments)
+  counts as in a function.
+- Two constructors with the same inputs are BIND01, by the same comparison as
+  for functions.
+- Each one is `private` or public by itself. A private one takes part in the
+  choice only inside of the class. If a user has no constructor that they can
+  see, `new` is FIELD02.
+- Each one fills all fields by the ordinary rules (FIELD01, FIELD03, FIELD06),
+  and has its own errors and its own [loans](OWNERSHIP.md#views-and-generic-storage).
+  None calls another one. Work that they share goes into a function.
+- A class with constructors has no empty constructor besides them.
+- Only constructors, operators and functions of a module can share a name if
+  they have a body. A second method or static function with the same name is
+  still BIND01.
 
 ### When a selection is final
 
@@ -456,6 +615,20 @@ static input. Static requests on open
 parameters are recorded, then evaluated for each closed instance before
 publication to a concrete target. Faced with a static value and runtime
 data, an ordinary expression remains runtime; only the input is fixed.
+
+A request always runs, also in a place that is never reached. A test around it
+does not decide whether it runs, so `if (false) { comptime(p(0)); }` has the
+finding of `p(0)`. A constant local gives the value of its initializer. If a
+test before the request leaves only some members of its union, the value has to
+be one of them:
+
+```ts
+const x: uint32 | null = 3;
+if (x !== null) use(comptime(p(x)));      // p gets 3
+const y: uint32 | null = null;
+if (y !== null) use(comptime(p(y)));      // CONST03 at y: y is null here
+use(comptime(y === null ? 1 : p(y)));     // 1: this test belongs to the request
+```
 
 The evaluator runs selected, checked operations with the same types, order,
 short circuiting, arithmetic, failure, move and cleanup semantics as ordinary

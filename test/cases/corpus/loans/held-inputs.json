@@ -31,10 +31,17 @@
           "refused": [{"code": "ACCESS03", "at": "x", "start": 152, "end": 153, "related": [{"at": "x", "start": 143, "end": 144}]}]
         },
         {
-          "name": "name-loan-stays",
+          "name": "name-itself",
           "library": true,
           "source": ["function put(a:mut<int32>,v:int32):void{a=v;}", "export function run():int32{let x:int32=3;put(x,x);return x;}"],
-          "refused": [{"code": "ACCESS03", "at": "x", "start": 94, "end": 95, "related": [{"at": "x", "start": 92, "end": 93}]}]
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "name-loan-stays",
+          "library": true,
+          "source": ["function put(a:mut<int32>,v:int32):borrow<int32,v>{a=v;return v;}", "export function run():int32{let x:int32=3;put(x,x);return x;}"],
+          "refused": [{ "code": "ACCESS03", "at": "x", "start": 114, "end": 115, "related": [{ "at": "x", "start": 112, "end": 113 }] }]
         },
         {
           "name": "name-read-to-value",
@@ -76,10 +83,17 @@
           "refused": [{"code": "ACCESS03", "at": "b.n", "start": 200, "end": 203, "related": [{"at": "b.n", "start": 189, "end": 192}]}]
         },
         {
-          "name": "field-loan-stays",
+          "name": "field-itself",
           "library": true,
           "source": ["class Box{n:int32;constructor(){this.n=3;}}", "function put(a:mut<int32>,v:int32):void{a=v;}", "export function run():int32{let b=new Box();put(b.n,b.n);return b.n;}"],
-          "refused": [{"code": "ACCESS03", "at": "b.n", "start": 142, "end": 145, "related": [{"at": "b.n", "start": 138, "end": 141}]}]
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "field-loan-stays",
+          "library": true,
+          "source": ["class Box{n:int32;constructor(){this.n=3;}}", "function put(a:mut<int32>,v:int32):borrow<int32,v>{a=v;return v;}", "export function run():int32{let b=new Box();put(b.n,b.n);return b.n;}"],
+          "refused": [{ "code": "ACCESS03", "at": "b.n", "start": 162, "end": 165, "related": [{ "at": "b.n", "start": 158, "end": 161 }] }]
         },
         {
           "name": "field-read-to-value",
@@ -121,10 +135,17 @@
           "refused": [{"code": "ACCESS03", "at": "a[0]", "start": 159, "end": 163, "related": [{"at": "a[0]", "start": 147, "end": 151}]}]
         },
         {
-          "name": "element-loan-stays",
+          "name": "element-itself",
           "library": true,
           "source": ["function put(a:mut<int32>,v:int32):void{a=v;}", "export function run():int32{let a:int32[]=[3];put(a[0],a[0]);return a[0];}"],
-          "refused": [{"code": "ACCESS03", "at": "a[0]", "start": 101, "end": 105, "related": [{"at": "a[0]", "start": 96, "end": 100}]}]
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "element-loan-stays",
+          "library": true,
+          "source": ["function put(a:mut<int32>,v:int32):borrow<int32,v>{a=v;return v;}", "export function run():int32{let a:int32[]=[3];put(a[0],a[0]);return a[0];}"],
+          "refused": [{ "code": "ACCESS03", "at": "a[0]", "start": 121, "end": 125, "related": [{ "at": "a[0]", "start": 116, "end": 120 }] }]
         },
         {
           "name": "element-read-to-value",
@@ -166,10 +187,17 @@
           "refused": [{"code": "ACCESS03", "at": "m[2]", "start": 181, "end": 185, "related": [{"at": "m[2]", "start": 169, "end": 173}]}]
         },
         {
-          "name": "map-loan-stays",
+          "name": "map-itself",
           "library": true,
           "source": ["function put(a:mut<int32>,v:int32):void{a=v;}", "export function run():int32{let m=new Map<int32,int32>();m.set(2,3);put(m[2],m[2]);return m[2];}"],
-          "refused": [{"code": "ACCESS03", "at": "m[2]", "start": 123, "end": 127, "related": [{"at": "m[2]", "start": 118, "end": 122}]}]
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "map-loan-stays",
+          "library": true,
+          "source": ["function put(a:mut<int32>,v:int32):borrow<int32,v>{a=v;return v;}", "export function run():int32{let m=new Map<int32,int32>();m.set(2,3);put(m[2],m[2]);return m[2];}"],
+          "refused": [{ "code": "ACCESS03", "at": "m[2]", "start": 143, "end": 147, "related": [{ "at": "m[2]", "start": 138, "end": 142 }] }]
         },
         {
           "name": "map-read-to-value",
@@ -211,10 +239,17 @@
           "refused": [{"code": "ACCESS03", "at": "p", "start": 171, "end": 172, "related": [{"at": "p", "start": 162, "end": 163}]}]
         },
         {
-          "name": "loan-loan-stays",
+          "name": "loan-itself",
           "library": true,
           "source": ["function put(a:mut<int32>,v:int32):void{a=v;}", "export function run():int32{let x:int32=3;let p:mut<int32>=x;put(p,p);return p;}"],
-          "refused": [{"code": "ACCESS03", "at": "p", "start": 113, "end": 114, "related": [{"at": "p", "start": 111, "end": 112}]}]
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "loan-loan-stays",
+          "library": true,
+          "source": ["function put(a:mut<int32>,v:int32):borrow<int32,v>{a=v;return v;}", "export function run():int32{let x:int32=3;let p:mut<int32>=x;put(p,p);return p;}"],
+          "refused": [{ "code": "ACCESS03", "at": "p", "start": 133, "end": 134, "related": [{ "at": "p", "start": 131, "end": 132 }] }]
         },
         {
           "name": "loan-read-to-value",
@@ -256,10 +291,17 @@
           "refused": [{"code": "ACCESS03", "at": "x", "start": 168, "end": 169, "related": [{"at": "x", "start": 159, "end": 160}]}]
         },
         {
-          "name": "capture-loan-stays",
+          "name": "capture-itself",
           "library": true,
           "source": ["function put(a:mut<int32>,v:int32):void{a=v;}", "export function run():int32{let x:int32=3;let f=():void=>{put(x,x);};f();return x;}"],
-          "refused": [{"code": "ACCESS03", "at": "x", "start": 110, "end": 111, "related": [{"at": "x", "start": 108, "end": 109}]}]
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "capture-loan-stays",
+          "library": true,
+          "source": ["function put(a:mut<int32>,v:int32):borrow<int32,v>{a=v;return v;}", "export function run():int32{let x:int32=3;let f=():void=>{put(x,x);};f();return x;}"],
+          "refused": [{ "code": "ACCESS03", "at": "x", "start": 130, "end": 131, "related": [{ "at": "x", "start": 128, "end": 129 }] }]
         },
         {
           "name": "capture-read-to-value",
@@ -298,10 +340,16 @@
           "refused": [{"code": "ACCESS03", "at": "g.value", "start": 189, "end": 196, "related": [{"at": "g.value", "start": 174, "end": 181}]}]
         },
         {
-          "name": "guard-loan-stays",
+          "name": "guard-itself",
           "library": true,
           "source": ["function put(a:mut<int32>,v:int32):void{a=v;}", "export function run():int32{const m=new Mutex<int32>(3);using g=m.lock();put(g.value,g.value);return g.value;}"],
-          "refused": [{"code": "ACCESS03", "at": "g.value", "start": 131, "end": 138, "related": [{"at": "g.value", "start": 123, "end": 130}]}]
+          "accepted": ["run"]
+        },
+        {
+          "name": "guard-loan-stays",
+          "library": true,
+          "source": ["function put(a:mut<int32>,v:int32):borrow<int32,v>{a=v;return v;}", "export function run():int32{const m=new Mutex<int32>(3);using g=m.lock();put(g.value,g.value);return g.value;}"],
+          "refused": [{ "code": "ACCESS03", "at": "g.value", "start": 151, "end": 158, "related": [{ "at": "g.value", "start": 143, "end": 150 }] }]
         },
         {
           "name": "guard-read-to-value",
