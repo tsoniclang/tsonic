@@ -252,7 +252,7 @@ export class HeaderTasks {
         return this.members.contracts.collect(bindings, this.table, this.signatures, id.position, reports);
     }
 
-    // For a source that mentions only completed records: a prerequisite, or a body after a stage was refused.
+    // For a source that mentions only completed records: a prerequisite, a round of `code`, or a body after a stage was refused.
     view(this: mut<HeaderTasks>): origins<Headers, this> {
         return new Headers(this.table, this.rows, this.signatures, this.members, this.claimed);
     }
@@ -396,6 +396,7 @@ export class HeaderTasks {
         return valid;
     }
 
+    // For the program. Every declaration is there and checked.
     publish(this: mut<HeaderTasks>, reports: Reports): origins<Headers, this> {
         this.inputs.assertComplete();
         if (this.claims !== null || !this.members.storage.complete || reports.hasErrors() || reports.stopped()) {

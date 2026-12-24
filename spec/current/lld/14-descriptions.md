@@ -109,7 +109,7 @@ A test compares the selected with the full description: the same program has the
 | `open` | a class of the program can implement the interface | no |
 | `copies` | an `owner` can be copied by a call of the library, and the copy is independent. A clone that can see the same object is no copy; it is a function of its own or is left out. No implicit copy, copy of the bits or right to cross threads follows. | no |
 
-**What is kept for a target.** No rule of the check reads `reenters`, `repeated` of `calls`, or the access of a loan in `contains`. The frontend checks their form and keeps them for the targets.
+**Facts that only a target uses.** The rules of the check hold whatever `reenters`, `repeated` of `calls`, and the access of a loan in `contains` say. The frontend checks their form and does not hand them on. A target can keep the facts that it states itself by the id of the operation, like a link.
 
 **To be stated.** There is no value that is safe for all. Without a statement the declaration is left out.
 
@@ -537,7 +537,7 @@ Everything whose first need is JavaScript is built. The other rows are not, and 
 | `uses` of a type parameter, owners in libraries | Rust, Mojo |
 | owners and views of a library | Rust, Mojo |
 
-**The interface has the rows that are built.** [Part 11](11-interface.md#with-parts-13-and-14) lists the others. A target leaves a declaration out that needs one of them, with the reason "not supported yet". A fact that the interface has and the checker does not use yet leaves the declaration out as well. So nothing is accepted without its proof. A target that needs a new row adds it, and no row that exists changes.
+**The interface has the rows that are built.** [Part 11](11-interface.md#with-parts-13-and-14) lists the others. A target leaves a declaration out that needs one of them, with the reason "not supported yet". A fact of the interface that needs a rule which the check does not have yet, such as a call on another thread, leaves the declaration out as well. So nothing is accepted without its proof. A target that needs a new row adds it, and no row that exists changes.
 
 ## 12. Loading, errors, and measurements
 
