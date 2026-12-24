@@ -312,7 +312,7 @@ Each kind of row has one lifetime:
 | Rows | Live as long as |
 | --- | --- |
 | the account of the evaluation | the project. Every request pays into it, whatever group it is in |
-| the checked source of a body | the project, and is shared by every group and the program. A body that waited for a value is the exception: it is checked again ([below](#bodies-that-were-checked-before-a-value-was-known)) |
+| the checked source of a body | the project, and is shared by every group and the program. There are two exceptions, which are checked again: a body that waited for a value ([below](#bodies-that-were-checked-before-a-value-was-known)), and one whose finding a search for `code` has dropped ([part 23](23-code.md#7-rounds)) |
 | the proof of a generic definition | until all values are known. The groups before that share it. Then all are given up, because a proof also has the effects of what it calls, and the program makes its own |
 | a private group: its instances, closures, layouts, effects and verified bodies | one evaluation. There are four kinds: a value that a header or a type needs early (`program/fragments`), the texts of one round of `code` ([part 23](23-code.md#7-rounds)), the constants and requests after the last round, and the constants of a refused project, for their findings only (all in `program/constants`) |
 | the program: its instances, closures, layouts, effects and verified bodies | the result |

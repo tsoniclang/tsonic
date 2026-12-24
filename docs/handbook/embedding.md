@@ -57,7 +57,7 @@ node call.mjs
 | A class | An object. Its form can change with any version of the compiler. |
 | A union | The value of its member. The members have to be different in JavaScript: `int32 \| string` can be passed, and `int32 \| float64` is `JS_ENTRY`. |
 
-The generated code trusts its caller. It does not check that an `int32` is a whole number in range. Check values from outside before you pass them.
+The generated code trusts its caller. It does not check that an `int32` is a whole number in range, or that a `float32` has a value of that type, as `Math.fround(x)` gives it. Check values from outside before you pass them.
 
 To give JavaScript access to an object, export functions that read it instead of relying on its form.
 

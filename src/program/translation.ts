@@ -12,7 +12,7 @@ import { type borrow, Error, is, move, type mut, type owned, type uint32 } from 
 import { appendRow, createList, type List, popRow, rowAt, rowCount, swapRows } from "../platform/list.js";
 import type { InstanceKey } from "../core/key.js";
 import type { Headers } from "../signatures/completed.js";
-import type { ReturnSource } from "../signatures/results.js";
+import { inferred, type ReturnSource } from "../signatures/results.js";
 import { ModuleConstant } from "../syntax/declaration.js";
 import { kindVoid } from "../types/domains.js";
 import type { NodeId } from "../syntax/node.js";
@@ -162,7 +162,7 @@ export function ask(bindings: Bindings, headers: mut<Headers>, owner: Declaratio
     return body === null || reports.stopped() ? null : new Source(owner, move(body));
 }
 
-// The body of a function. If its result is open, the body decides it.
+// The body of a function. If its result is not written, the body decides it, also if the header has it already.
 export function check(bindings: Bindings, headers: mut<Headers>, id: DeclarationId,
     reports: mut<Reports>): Source | Unresolved | null {
     const result = headers.bodyResult(id);
@@ -170,7 +170,7 @@ export function check(bindings: Bindings, headers: mut<Headers>, id: Declaration
     const bodies = new ArrowBodies();
     let trials = new Trials();
     const traces = new Traces(headers, reports);
-    let context = new Context(bindings, headers, bodies, trials, new Unit(id, null, result));
+    let context = new Context(bindings, headers, bodies, trials, new Unit(id, null, inferred(bindings.syntax(), bindings.definition(id)) ? null : result));
     const body = checkBody(context, reports);
     if (is<Unresolved>(body)) {
         traces.drop(headers, reports);

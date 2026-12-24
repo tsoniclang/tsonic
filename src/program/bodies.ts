@@ -123,6 +123,7 @@ export class Bodies {
         const found = waitingIn(bindings, headers, this.templates, progress, reports);
         reports.discardTrial(quiet);
         reports.endSearch();
+        this.templates.sources.forgetRefused();
         this.templates.retain(false);
         return move(found);
     }

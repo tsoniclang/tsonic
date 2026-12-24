@@ -32,8 +32,6 @@ const parameter = "0.2.0 relates the name of a parameter of an arrow. It is the 
 const language = "0.2.0 has the names of the language only by import, and passes them on as names of a module (low-level design 13, section 6).";
 const namespaces = "0.2.0 does not know `import * as` and imports without `.js` (low-level design 13).";
 const texts = "0.2.0 has no operations of a text (low-level design 18, section 1).";
-const slices = "0.2.0 has no `Slice` (low-level design 17, section 2).";
-const maps = "0.2.0 has no `Map` and no `Set` (low-level design 18, section 4).";
 const places = "a loan from a call can refer to any place of its type in the object. 0.2.0 refused each write of a loan there. Now the "
     + "object keeps it, and the finding is where the object leaves. In an object that stays, the finding names the local";
 const replaced = "a hook can replace a part of its object also through a method that lends the part";
@@ -53,8 +51,6 @@ const tested = "0.2.0 forgets at an assignment what a test says about the old va
 const constructed = "0.2.0 does not find that the result fits the type constructor of the interface (high-level design, section 11).";
 const tasks = "0.2.0 has no `main` that gives a task (low-level design 15).";
 const result = "0.2.0 has no `main` that gives a task, and names only the kind of the result in ENTRY02 (low-level design 15).";
-const indexes = "0.2.0 has no `Indexed` (low-level design 15, section 1).";
-const unknowns = "0.2.0 has no `Unknown` (low-level design 15, section 6).";
 const rounds = "0.2.0 does not look at the body of an arrow for a type parameter. The arrows of a call are checked in rounds, before the numbers get their default types (low-level design 20, section 9).";
 const absent = "0.2.0 does not name a missing member. FIELD04 has its name and the type of the value (high-level design, section 11).";
 const generic = applied + " And 0.2.0 does not look at the body of an arrow for a type parameter (low-level design 20, section 9).";
@@ -73,6 +69,12 @@ const locks = "concurrency/locks:";
 const operands = "concurrency/storage-operands:";
 const bounds = "concurrency/thread-bounds:";
 const grouped = "0.2.0 includes the parentheses around an operand (high-level design, section 11).";
+const awaited = "0.2.0 reports ACCESS03. The loan for change waits until the call or the write, so what comes before can read the place (high-level design, section 11).";
+const chosen = "0.2.0 asks for the origin. A number, a truth value or a text that is only read does not count beside another input (high-level design, section 11).";
+const absence = "0.2.0 reports LOAN01. A written `null` can be lent for reading (high-level design, section 11).";
+const stored = "0.2.0 refuses the store. The function is accepted, and a caller has to give a function that holds no loan (high-level design, section 11).";
+const reason = "0.2.0 relates the call. The related place is the first reason in the source, here the input that is released (high-level design, section 11).";
+const cleanup = "0.2.0 reports the constant. The cleanup method that lets the error out is DROP03 (high-level design, section 11).";
 const retention = "closures/retention:";
 const captures = "closures/captures:";
 const lifetimes = "closures/capture-lifetimes:";
@@ -263,7 +265,6 @@ export const intended = new Map([
         .map(name => ["concurrency/one-thread:" + name, keeps]),
     ...["a-method-of-an-interface", "a-function-value"].map(name => ["concurrency/one-thread:" + name,
         "0.2.0 relates the use in the arrow. The related place is the declaration of what is lent (high-level design, section 11)."]),
-    ["concurrency/one-thread:an-unknown-value", unknowns],
     ...["loan-inside-input-1", "loan-inside-input-2"].map(name => [threads + name,
         "0.2.0 reports SUSPEND03. The body keeps the input, and the place is its declaration (low-level design 09, section 9)."]),
     ["loans/absent-arms:arm-of-choice-1", hooks],
@@ -316,31 +317,6 @@ export const intended = new Map([
     ...["adding-a-variable-to-itself"].map(name => ["text/templates:" + name, texts]),
     ...["a-value-that-is-replaced", "an-old-value-that-is-null", "the-end-of-a-block", "a-block-left-with-continue",
         "a-block-left-at-its-end", "a-store-before-the-end-of-a-block"].map(name => ["failure/releases:" + name, releases]),
-    ["failure/releases:the-name-of-a-part-ends", slices],
-    ["slices/parts:only-an-operation-of-reading", slices],
-    ...["a-field-without-a-loan", "an-arm-of-a-union", "an-inferred-type-argument", "an-input-that-owns", "a-result-of-a-function-type",
-        "a-result-without-a-loan", "a-type-argument", "it-has-one-type-argument", "it-is-not-copied-and-not-made"]
-        .map(name => ["slices/types:" + name, slices]),
-    ...["a-map-is-no-constant", "it-grows-beyond-the-limit"]
-        .map(name => ["maps/evaluation:" + name, maps]),
-    ...["only-inside-of-a-class", "the-count-of-the-map-that-changes"]
-        .map(name => ["maps/loans:" + name, maps]),
-    ...["a-key-of-another-type", "a-loan-for-reading-does-not-change-it", "a-member-that-there-is-not", "a-set-has-no-get",
-        "a-union-of-values", "a-value-of-another-type", "a-value-that-can-be-null-has-no-get", "every-operation-of-a-map",
-        "every-operation-of-a-set", "get-lends-a-value-that-is-not-copied", "it-is-gone-afterwards", "nor-remove", "nor-replace",
-        "the-value-moves"]
-        .map(name => ["maps/operations:" + name, maps]),
-    ...["a-function-does-not", "a-number-does", "an-entry-without-a-value-to-release", "clearing-can-fail", "in-generic-code",
-        "it-is-set", "setting-a-number-cannot-fail", "setting-can-fail"]
-        .map(name => ["maps/release:" + name, maps]),
-    ...["a-map-in-a-union-with-itself", "it-can-move", "it-is-not-copied", "not-a-class", "not-a-fraction",
-        "not-a-type-parameter", "not-a-union", "not-with-copy-either", "numbers-texts-and-truth-values",
-        "of-a-name-for-the-type", "one-type-argument", "the-type-itself-does-not-contain-itself", "two-maps-are-not-compared",
-        "two-type-arguments", "with-an-input", "without-type-arguments"]
-        .map(name => ["maps/types:" + name, maps]),
-    ...["a-part-of-the-type", "a-set", "a-union-without-null", "get", "in-a-class", "only-one-of-two-instances", "remove", "replace",
-        "the-argument-is-found", "through-another-function", "unused-with-null", "without-a-bound-the-result-may-have-to-be-finished"]
-        .map(name => ["maps/generic:" + name, maps]),
     ["concurrency/async-arrows:without-async", once],
     ...["a-task-of-an-interface-value", "a-task-of-an-open-type"].map(name => ["concurrency/async-generator-items:" + name, waits]),
     ["modules/missing-names:only-logical-package-inventory-can-3", "0.2.0 refuses an import that ends in `.ts` (low-level design 13)."],
@@ -356,7 +332,6 @@ export const intended = new Map([
     ["closures/arrow-inputs:must-finish-named", whole],
     ...["the-value-for-a-field", "the-value-for-a-field-and-the-whole"].map(name => ["ownership/held:" + name, destination]),
     ["patterns/members:replace-a-text", texts],
-    ["closures/inferred-results:the-name-of-a-loan", slices],
     ["closures/inferred-results:one-round-gives-the-input-of-the-next", copyable],
     ["results/calls:a-method-of-a-generic-class", copyable],
     ["closures/contextual-calls:arrow-waits-5", rounds],
@@ -368,34 +343,16 @@ export const intended = new Map([
     ...["an-argument-calls-a-later-function", "a-later-function-is-the-argument", "an-arrow-chooses-with-a-later-function"]
         .map(name => ["results/calls:" + name, generic]),
     ["functions/parameters:illicit-parameter-root-forms-cannot-7", points],
-    ["constants/cleanup-requests:map", maps],
     ...["result-of-a-task", "across-a-suspension"].map(name => ["constants/cleanup-requests:" + name, waited]),
     ["constants/cleanup-requests:type-tests", "0.2.0 asks for the end of a `T | null` that is null. The arms count that the value can have there (high-level design, section 11)."],
     ...["branch-that-is-left-out", "local-without-a-value"].map(name => ["constants/cleanup-requests:" + name, unreached]),
     ["limits/instances:functions-that-nothing-uses", uncounted],
     ...[4, 6].map(number => ["modules/names:escaped-punctuation-incomplete-escapes-cannot-" + number, heads]),
     ...["a-class-around-a-class-with-little-work", "a-union-in-each-class"].map(name => ["limits/instances:" + name, nested]),
-    ...["other-types-of-the-language", "a-slice-has-no-size", "a-function-with-another-type",
-        "an-element-that-is-owned", "the-same-one-twice", "without-an-argument"]
-        .map(name => ["interfaces/indexed:" + name, indexes]),
     ...["main-with-a-result", "task-with-a-number", "task-that-never-ends", "task-of-a-task", "task-or-null",
         "main-that-never-returns", "generator", "name-for-a-task-with-a-number"]
         .map(name => ["modules/entries:" + name, result]),
     ["syntax/diagnostics:entry-selection-never-infers-winner-7", result],
-    ...["a-text-as-a-result", "a-number-as-an-argument", "null-in-a-variable", "object-of-a-class", "function",
-        "a-value-that-can-be-null", "an-unknown", "value-of-a-type-parameter", "error", "equality", "text",
-        "key-of-a-map", "nothing-named", "a-text", "two", "type-parameter", "type-argument-of-another-question",
-        "of-a-value", "of-the-name", "new", "called", "the-name-as-a-value", "without-a-value", "with-an-argument",
-        "sendable", "of-a-module"]
-        .map(name => ["unknown/refused:" + name, unknowns]),
-    ...["a-text", "a-truth-value", "a-number", "no-value", "from-float64", "from-integers",
-        "no-value-inside-is-present", "a-text-inside-is-not-the-string", "replaced", "in-a-shared"]
-        .map(name => ["unknown/values:" + name, unknowns]),
-    ...["container-classes:map-result", "container-classes:map-through", "container-classes:map-two-inputs", "container-functions:map-result",
-        "container-functions:map-through", "container-functions:map-two-inputs", "containers:in-a-field", "containers:the-result-is-an-input",
-        "containers:the-result-is-an-input-with-a-loan", "containers:two-inputs-need-a-written-origin", "containers:two-inputs-without-a-loan"]
-        .map(name => ["generics/" + name, maps]),
-    ...["a-local-in-a-map", "for-a-result-and-a-field", "another-input-in-the-field"].map(name => ["loans/filled-fields:" + name, maps]),
     ...["overloads", "one-of-two-constructors"].map(name => ["generics/union-arguments:" + name, united]),
     ...["method", "behind-two-loans", "behind-an-interface-value", "a-member-of-a-union", "a-loan-of-a-field", "a-loan-from-a-call",
         "a-loan-behind-a-lock", "the-caller-knows-the-object", "another-type-behind-the-same-interface"].map(name => ["loans/lent-places:" + name, places]),
@@ -414,7 +371,6 @@ export const intended = new Map([
     [contextual + "arrow-waits-11", united],
     [threads + "each-type-argument-use-own-3", united],
     ...["other-name", "class", "behind-a-name"].map(name => ["functions/written-types:" + name, absent]),
-    ...["map", "map-result"].map(name => ["constants/advice:" + name, maps]),
     ["constants/advice:running-name", once],
     ...["dropped", "class"].map(name => ["generics/advice:" + name, brace]),
     ["generics/advice:overwritten", overwritten],
@@ -467,4 +423,46 @@ export const intended = new Map([
     [bounds + "variable-that-gets-one-function", "0.2.0 takes a local with one arrow as a function that nobody knows (high-level design, section 11)."],
     ...["a-class", "an-alias-of-a-class", "through-a-bound", "from-an-owned-value"]
         .map(name => ["interfaces/interfaces:" + name, constructed]),
+    ["ast/arrows:ast-behind-a-module-name", namespaces],
+    ["ast/not-shown:instance-of-a-library-names-the-place-in-the-library", "0.2.0 refuses an import that ends in `.ts` (low-level design 13)."],
+    ["code/bounds:a-value-that-is-not-finished-in-a-function", brace],
+    ...["call-of-the-function-of-the-caller", "release-of-an-input-that-is-declared-before-a-call"].map(name => [bounds + name, reason]),
+    ...["a-shift-32", "a-shift-by-a-sum-32", "a-shift-that-nothing-reaches-32", "an-arrow-in-an-arrow-32", "an-arrow-in-an-arrow-with-a-sum-32"]
+        .map(name => ["constants/captured-values:" + name, broken]),
+    ["constants/later-values:an-operand-32", broken],
+    ...["a-divisor-of-zero-with-a-constant-that-runs-it", "a-divisor-of-zero-in-a-function-with-a-constant-that-runs-it",
+        "an-error-with-a-constant-that-runs-it"].map(name => ["constants/cleanup-in-constants:" + name, cleanup]),
+    ["constants/later-failures:the-value-is-zero", cleanup],
+    ["constants/cleanup-in-constants:a-generic-class-that-only-a-constant-uses-2", decided],
+    ["constants/later-failures:an-end-that-is-not-reached", exact],
+    ["constants/later-instances:a-shift-one-call-further",
+        "0.2.0 also relates the call that passes the type argument on. The application that names it is related (high-level design, section 11)."],
+    ["constants/text-costs:walk-with-next", texts],
+    ...["outside-1", "outside-2", "outside-3", "outside-4", "a-fraction"].map(name => ["generics/known-members:" + name, united]),
+    ...[5, 7, 8].map(number => ["loans/argument-order:lifetime-runs-through-all-arguments-" + number, awaited]),
+    ["loans/argument-order:destination-stability-protects-only-invalidating-3", awaited],
+    ...["three-kinds-of-read-scalar", "one-definition-two-scalar-instances", "closed-input-does-not-rescue-the-body",
+        "interface-value-that-holds-the-object", "interface-value-that-holds-the-text", "function-that-holds-the-object",
+        "field-of-a-constructor", "type-of-a-function", "one-to-read-and-one-to-write"].map(name => ["loans/chosen-inputs:" + name, chosen]),
+    ...["name", "field", "loan", "capture", "guard"].flatMap(place => [["loans/compound:read-int32-" + place, awaited],
+        ["loans/compound:read-string-" + place, texts], ["loans/compound:change-string-" + place, texts]]),
+    ["loans/compound:change-int32-capture", broken],
+    ["loans/compound:assignment-through-a-loan", awaited],
+    ["loans/compound:right-operand-through-a-read-loan", "0.2.0 reports LOAN02 at the right side. The loan for change waits until the write (high-level design, section 11)."],
+    ["loans/compound:joined-text-reads-the-place-twice", texts],
+    ...["name", "field", "loan", "capture", "guard"].flatMap(place => ["read", "read-through-call", "read-to-value"]
+        .map(way => ["loans/held-inputs:" + place + "-" + way, awaited])),
+    ...["method-read", "function-value-read", "interface-read", "two-places-before-a-read"].map(name => ["loans/held-inputs:" + name, awaited]),
+    ...["capture-change", "capture-loan-stays"].map(name => ["loans/held-inputs:" + name, broken]),
+    ...["part-of-an-input-that-is-lent-itself", "input-of-a-call-that-gives-a-loan", "stored-by-a-constructor", "given-back"]
+        .map(name => ["loans/waiting-loans:" + name, awaited]),
+    ...["local-field-independent", "local-field-lent"].map(name => ["loans/kept-inputs:" + name, stored]),
+    ["loans/kept-inputs:a-reference-owner-still-keeps-the-view", backing],
+    ["loans/lent-places:the-function-does-not-know-the-object", stored],
+    ["loans/open-types:an-input-of-the-same-function", stored],
+    ...["a-local-loan-of-null", "wrong-origin-even-with-null-branch"].map(name => ["loans/null-loans:" + name, absence]),
+    ...[4, 10, 12].map(number => [choices + "prior-exclusive-grant-blocks-only-" + number, awaited]),
+    [choices + "coalesce-tests-absent-conditional-leaf-3", awaited],
+    ["ownership/owned-grants:owned-formal-copies-independently-before-2", awaited],
+    ["ownership/replaced-values:the-old-value-ends-first-if-nobody-takes-it", texts],
 ]);
