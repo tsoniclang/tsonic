@@ -12,7 +12,7 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargeHeaders } from "../diagnostics/dimensions.js";
 import { issueORIGIN01 } from "../diagnostics/codes.js";
-import { kindCallable, kindInterface, kindNominal, kindRecord, kindUnion, insideAt } from "../types/domains.js";
+import { kindBoolean, kindCallable, kindInterface, kindNominal, kindRecord, kindString, kindUnion, insideAt, numeric } from "../types/domains.js";
 import { type NodeList } from "../syntax/node.js";
 import type { Bindings } from "../names/scopes.js";
 import { declaredField, declaredStep, namedStep, type StepId } from "../types/steps.js";
@@ -280,6 +280,21 @@ class Providers {
         return false;
     }
 
+    // Whether an input is a number, a truth value or a text that is only read.
+    private plain(slot: uint32): boolean {
+        if (slot === 0 || !this.callable.parameters.access(slot - 1).read()) return false;
+        const kind = this.types.kind(this.callable.parameters.types().at(slot - 1));
+        return kind.same(kindString) || kind.same(kindBoolean) || numeric(kind) !== null;
+    }
+
+    // Such inputs count if no other one can be the origin.
+    private plainCounts(path: LoanPath): boolean {
+        for (let slot: uint32 = 0; slot <= this.callable.parameters.types().count(); slot += 1) {
+            if (!this.plain(slot) && eligible(this.callable.receiver, this.callable.parameters, slot, path.access, this.transferable)) return false;
+        }
+        return true;
+    }
+
     // Adds the inputs that a loan at this path can come from: the chosen ones, or all that are possible. Gives their number.
     fill(site: Span, path: LoanPath, chosen: PairIndex | null, origins: mut<ResultBinding>, reports: mut<Reports>): uint32 | null {
         const types: borrow<Types> = this.types;
@@ -290,7 +305,9 @@ class Providers {
         const transferable: borrow<PairIndex> = this.transferable;
         const result = is<Constructor>(this.bindings.syntax().production(signature)) ? null : this.callable.result;
         const first = origins.count();
+        const counts = chosen !== null || this.plainCounts(path);
         for (let slot: uint32 = 0; slot <= parameters.types().count(); slot += 1) {
+            if (!counts && this.plain(slot)) continue;
             if (chosen === null ? eligible(receiver, parameters, slot, path.access, transferable) : chosen.lookup(slot, 0) !== null) {
                 const carried = transferable.lookup(slot, 0) !== null;
                 if (carried && !reports.admitWork(chargeHeaders, path.fields.count(), site)) return null;
