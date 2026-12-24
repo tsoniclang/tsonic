@@ -19,15 +19,15 @@ The [high-level design](../HLD.md) says what the compiler consists of. These fil
 | 12 | programs with their expected outcome, for every compiler | [12-cases.md](12-cases.md) | built |
 | 13 | modules, files of a target, libraries, building | [13-modules.md](13-modules.md) | built for JavaScript |
 | 14 | what a target tells the checker about a library | [14-descriptions.md](14-descriptions.md) | built for JavaScript, with the types of npm packages |
-| 15 | loops over values, async methods and generators, the text of an error, unknown values | [15-iteration-and-async.md](15-iteration-and-async.md) | built |
+| 15 | loops over values, async methods and generators, the text of an error, unknown values | [15-iteration-and-async.md](15-iteration-and-async.md) | built for JavaScript |
 | 16 | our libraries, ambient modules | [16-our-libraries.md](16-our-libraries.md) | built for JavaScript |
-| 17 | arrays, lists and slices | [17-arrays.md](17-arrays.md) | built |
-| 18 | text, maps and sets | [18-text-and-maps.md](18-text-and-maps.md) | built |
+| 17 | arrays, lists and slices | [17-arrays.md](17-arrays.md) | built for JavaScript |
+| 18 | text, maps and sets | [18-text-and-maps.md](18-text-and-maps.md) | built for JavaScript |
 | 19 | regular expressions | [19-regular-expressions.md](19-regular-expressions.md) | built for JavaScript |
 | 20 | records, shapes, `switch`, destructuring, inferred results | [20-records-and-patterns.md](20-records-and-patterns.md) | built for JavaScript |
 | 21 | the command line | [21-command.md](21-command.md) | built for JavaScript |
-| 22 | code as data: `ast`, its classes, where they can be | [22-ast.md](22-ast.md) | designed |
-| 23 | code from a text: `code`, rounds, made functions | [23-code.md](23-code.md) | designed |
+| 22 | code as data: `ast`, its classes, where they can be | [22-ast.md](22-ast.md) | built |
+| 23 | code from a text: `code`, rounds, made functions | [23-code.md](23-code.md) | built |
 | | JavaScript tree, printer, runtime, project | `docs/design/output.md` in tsonic-js | |
 | | reading npm packages | `docs/design/libraries.md` in tsonic-js | built |
 
