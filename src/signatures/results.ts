@@ -87,7 +87,7 @@ export function inferable(bindings: Bindings, id: DeclarationId, data: Routine, 
 }
 
 // Whether a `return` of the function itself has an expression. Without one the result is `void`, and no type has to be known.
-export function givesValue(syntax: Syntax, definition: NodeId): boolean {
+function givesValue(syntax: Syntax, definition: NodeId): boolean {
     const body = bodyOf(syntax, definition);
     if (body === null) return false;
     const end = syntax.subtreeEnd(body);
@@ -99,6 +99,12 @@ export function givesValue(syntax: Syntax, definition: NodeId): boolean {
         position = is<Arrow>(data) ? syntax.subtreeEnd(node) : position + 1;
     }
     return false;
+}
+
+// Whether the types of its `return` expressions give the result of a function.
+export function inferred(syntax: Syntax, definition: NodeId): boolean {
+    const data = syntax.production(definition);
+    return is<Routine>(data) && data.result === null && givesValue(syntax, definition);
 }
 
 // What a caller gets if the body gives this type. An `async` function gives a task of it.

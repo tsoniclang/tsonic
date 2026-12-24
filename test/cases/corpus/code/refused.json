@@ -237,6 +237,99 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "a function out of a text does not hide what is wrong in another function",
+      "cases": [
+        {
+          "name": "a-readonly-field-twice",
+          "library": true,
+          "source": [
+            "function made(): int32 { return code<(x: int32) => int32>({ text: \"x => x + 1\", types: [] })(2); }",
+            "class A { readonly x: int32; constructor() { this.x = 1; this.x = 2; } }",
+            "export function run(): int32 { return new A().x + made(); }"
+          ],
+          "refused": [
+            {
+              "code": "FIELD06",
+              "at": "this.x",
+              "start": 156,
+              "end": 162,
+              "related": [
+                {
+                  "at": "x",
+                  "start": 118,
+                  "end": 119
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "a-readonly-field-twice-with-a-comptime",
+          "library": true,
+          "source": [
+            "function made(): int32 { return code<(x: int32) => int32>({ text: \"x => x + 1\", types: [] })(2); }",
+            "function two(): int32 { return 2; }",
+            "class A { readonly x: int32; constructor() { this.x = 1; this.x = comptime(two()); } }",
+            "export function run(): int32 { return new A().x + made(); }"
+          ],
+          "refused": [
+            {
+              "code": "FIELD06",
+              "at": "this.x",
+              "start": 192,
+              "end": 198,
+              "related": [
+                {
+                  "at": "x",
+                  "start": 154,
+                  "end": 155
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "a-readonly-field-from-a-text",
+          "library": true,
+          "source": [
+            "class A { readonly x: int32; constructor() { this.x = 1; this.x = code<() => int32>({ text: \"() => 2\", types: [] })(); } }",
+            "export function run(): int32 { return new A().x; }"
+          ],
+          "refused": [
+            {
+              "code": "FIELD06",
+              "at": "this.x",
+              "start": 57,
+              "end": 63,
+              "related": [
+                {
+                  "at": "x",
+                  "start": 19,
+                  "end": 20
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "the-structure-of-a-type-in-a-variable",
+          "library": true,
+          "source": [
+            "function made(): int32 { return code<(x: int32) => int32>({ text: \"x => x + 1\", types: [] })(2); }",
+            "export function run(): int32 { const type = ast<int32>(); return made(); }"
+          ],
+          "refused": [
+            {
+              "code": "AST01",
+              "at": "ast<int32>()",
+              "start": 143,
+              "end": 155
+            }
+          ]
+        }
+      ]
     }
   ]
 }
