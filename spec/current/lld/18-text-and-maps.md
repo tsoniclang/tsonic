@@ -28,7 +28,12 @@ State: built for JavaScript.
 
 **Exact rules**
 - `find("")` gives the place where the search begins. `split("")` fails. `slice(p, q)` with `q` before `p` fails.
-- `upper` and `lower` follow the full default mapping of Unicode, so `ß` becomes `SS`, and `Σ` at the end of a word becomes `ς`. Nothing is normalized. The version of Unicode is 17.0 on every platform. A platform that can have another one, or other rules, brings a table for the difference, and a program has it only if it uses `upper` or `lower`. A new version of Unicode is a change of this part. `trim` does not depend on the version of a platform: the compiler and each runtime have the 25 characters written down. A pattern does ([part 19](19-regular-expressions.md), section 2).
+- **Upper and lower case.** `upper` and `lower` give what Unicode 17.0 says, on every target and in the compiler. This is a rule of the language and not of a platform.
+  - They follow the full default mapping, so `ß` becomes `SS`, and `Σ` at the end of a word becomes `ς`. Nothing is normalized.
+  - The result does not depend on a locale, a language or a setting of the computer.
+  - Another version of Unicode comes only with a new version of the language.
+  - The platform of a target can have an older or a newer version, or other rules. The target corrects the difference, and the result stays that of 17.0. A program contains the correction only if it uses `upper` or `lower`.
+- `trim` does not depend on the version of a platform: the compiler and each runtime have the 25 characters written down. A pattern does ([part 19](19-regular-expressions.md), section 2).
 - `compare` goes by scalar values, also where the platform stores UTF-16.
 - `parse` reads the whole text: a sign, digits, and for `float32` and `float64` a fraction and an exponent. No spaces, no other base, no words such as `NaN`. A number that does not fit gives `null`.
 - Numbers as text: whole numbers are exact, also with 64 bits. `float32` uses its own shortest digits, so `0.1` stays `0.1`. `-0` is `-0`, and there are `NaN`, `Infinity` and `-Infinity`. An evaluation in the compiler gives the same.

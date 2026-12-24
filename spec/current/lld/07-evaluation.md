@@ -183,7 +183,7 @@ An error in a release does not end the list. The rest runs, and then the departu
 
 ## 7. What may not run
 
-`Prohibited` with the origin of the operation: a call of an external function, a call of a body that is a task or a sequence, `Start`, `Await`, `Yield`, the operations of a resource, and `upper` and `lower`. Lists, texts and errors are allowed. The restriction counts when such an operation is reached, not when it is written.
+`Prohibited` with the origin of the operation: a call of an external function, a call of a body that is a task or a sequence, `Start`, `Await`, `Yield`, and the operations of a resource. Lists, texts and errors are allowed. The restriction counts when such an operation is reached, not when it is written.
 
 ## 8. Costs
 
