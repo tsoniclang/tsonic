@@ -99,7 +99,7 @@
           "limits": { "instances": 5 },
           "refused": [
             {
-              "code": "AST02",
+              "code": "AST06",
               "at": "ast<{ a: int8, b: int16, c: { d: int32, …",
               "start": 106,
               "end": 161,

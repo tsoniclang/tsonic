@@ -1,7 +1,9 @@
 import { inputOf } from "./course.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
+import { OrderedPositions } from "../base/order.js";
 import { PairIndex } from "../base/pair-index.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import type { BodyRows } from "../core/body.js";
 import { ClosureBuild } from "../core/build.js";
 import { BuiltInTarget, Call, EvaluationTarget, ValueTarget } from "../core/call.js";
@@ -68,8 +70,8 @@ class Sites {
 
 // Which bodies are tied to their thread, by themselves or through calls. Bodies add to it in any order.
 export class Threads {
-    private known: PairIndex;
-    // What ties each body: the first such operation, or a value whose release nobody knows.
+    private rows: PairIndex;
+    // What ties each body: the first such place in the source, an operation or a value whose release nobody knows.
     private reasons: List<Span | null>;
     private callers: IdList<Runner>;
     private callees: IdList<Runner>;
@@ -77,7 +79,7 @@ export class Threads {
     private needs: List<Need>;
 
     constructor() {
-        this.known = new PairIndex();
+        this.rows = new PairIndex();
         this.reasons = createList<Span | null>();
         this.callers = new IdList<Runner>();
         this.callees = new IdList<Runner>();
@@ -87,16 +89,17 @@ export class Threads {
 
     private runner(this: mut<Threads>, owner: Owner): RunnerId {
         const next = rowCount(this.reasons);
-        const known = this.known.insert(owner.number, 0, next);
+        const known = this.rows.insert(owner.number, 0, next);
         if (known !== null) return new Id<Runner>(known);
         appendRow<Span | null>(this.reasons, null);
         return new Id<Runner>(next);
     }
 
-    // Only the first reason of a body counts.
+    // Only the first reason of a body in the source counts. Its operations and its releases come in another order.
     tie(this: mut<Threads>, owner: Owner, reason: Span): void {
         const row = this.runner(owner);
-        if (rowAt(this.reasons, row.position) === null) exchangeRow<Span | null>(this.reasons, row.position, reason);
+        const known: Span | null = rowAt(this.reasons, row.position);
+        if (known === null || compareSpans(reason, known) < 0) exchangeRow<Span | null>(this.reasons, row.position, reason);
     }
 
     call(this: mut<Threads>, owner: Owner, body: BodyId): void {
@@ -118,13 +121,13 @@ export class Threads {
 
     // What ties the body by itself.
     reason(body: BodyId): Span | null {
-        const row = this.known.lookup(ownerOf(body).number, 0);
+        const row = this.rows.lookup(ownerOf(body).number, 0);
         return row === null ? null : rowAt(this.reasons, row);
     }
 
     called(body: BodyId, outgoing: Callers<Runner>): List<BodyId> {
         let bodies = createList<BodyId>();
-        const row = this.known.lookup(ownerOf(body).number, 0);
+        const row = this.rows.lookup(ownerOf(body).number, 0);
         if (row === null) return move(bodies);
         for (let link = outgoing.of(new Id<Runner>(row)); link !== 0; link = outgoing.after(link)) {
             appendRow<BodyId>(bodies, this.body(this.callees.at(link - 1)));
@@ -132,15 +135,34 @@ export class Threads {
         return move(bodies);
     }
 
-    private body(runner: RunnerId): BodyId { return bodyOf(new Owner(this.known.leftAt(runner.position))); }
+    private body(runner: RunnerId): BodyId { return bodyOf(new Owner(this.rows.leftAt(runner.position))); }
 
-    // From the bodies with a reason of their own to their callers, so each gets the reason with the fewest calls between.
+    private known(row: uint32): Span {
+        const reason: Span | null = rowAt(this.reasons, row);
+        if (reason === null) throw new Error("Expected a reason");
+        return reason;
+    }
+
+    // The bodies with a reason of their own, in the order of the reasons in the source.
+    private tied(): IdList<Runner> {
+        let rows = new Uint32Vector(0xffff_ffff);
+        for (let row: uint32 = 0; row < rowCount(this.reasons); row += 1) {
+            if (rowAt(this.reasons, row) !== null) rows.append(row);
+        }
+        const order = new OrderedPositions(rows.count(), (left, right) =>
+            compareSpans(this.known(rows.at(left)), this.known(rows.at(right))));
+        let result = new IdList<Runner>();
+        for (let position: uint32 = 0; position < rows.count(); position += 1) {
+            result.append(new Id<Runner>(rows.at(order.at(position))));
+        }
+        return move(result);
+    }
+
+    // From these bodies to their callers, so each gets the reason with the fewest calls between, and of several the first one
+    // in the source.
     private spread(this: mut<Threads>): void {
         const uses = new Callers<Runner>(rowCount(this.reasons), this.callees);
-        let pending = new IdList<Runner>();
-        for (let row: uint32 = 0; row < rowCount(this.reasons); row += 1) {
-            if (rowAt(this.reasons, row) !== null) pending.append(new Id<Runner>(row));
-        }
+        let pending = this.tied();
         for (let next: uint32 = 0; next < pending.count(); next += 1) {
             const callee = pending.at(next);
             const reason: Span | null = rowAt(this.reasons, callee.position);

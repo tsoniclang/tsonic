@@ -16,6 +16,7 @@ import { askRight, Course } from "./course.js";
 import { bodyOf } from "./demands.js";
 import type { Effects } from "./effects.js";
 import type { Evidence } from "./evidence.js";
+import { Fallible } from "./fallible.js";
 import { Forward } from "./forward.js";
 import type { Handover } from "./handover.js";
 import { type Journal, Misuse } from "./journal.js";
@@ -107,7 +108,8 @@ function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, rep
     const conditions = conditionsOf(course, reports);
     if (conditions === null) return null;
     const suppliers = new Suppliers(course.body);
-    let rule = new Ownership(course, suppliers, conditions);
+    let fallible = new Fallible(course, suppliers);
+    let rule = new Ownership(course, fallible, conditions);
     let walk = new Forward<Subject, State>(course.body, conditions);
     rule.begin(walk.facts);
     if (!walk.run(course, rule, reports)) return null;
