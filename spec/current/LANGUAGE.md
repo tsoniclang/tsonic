@@ -185,6 +185,7 @@ const { low, high: top } = bounds;
 type Table<T> = Map<string, T[]>;
 type Pairs<K, V = K, N extends comptime<uint32> = 4> = Map<K, V[N]>;    // not built
 type Ranks<F extends typefn<[Shape & Copyable, _]>> = F<Row, int32>;    // not built
+type Scales<F extends typefn<[int32 | float64]>> = F<int32>;    // not built
 export type Row = { name: string, sizes: int32[2][], next: Row | null };
 export declare function open(path: string): Handle;
 declare class Handle { private constructor(); static make(): Handle; readonly id: int32; close(this: owned<Handle>): void; }

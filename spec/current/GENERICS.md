@@ -58,7 +58,8 @@ union together with another bound (KIND01). A bound has no parentheses.
 2. A `T` can be copied without a release, sent and shared, and it holds no
    loan. So it meets the bounds that ask for this, and a result `T` needs no
    origin. A class or a type alias whose parameter has such a bound does not
-   fit `typefn<1>` (KIND02).
+   fit `typefn<1>` (KIND02), but it can fit an
+   [entry with a set](#bounds-for-the-arguments-of-a-type-constructor).
 3. Arithmetic, bit operations, comparison and `===` are allowed on two values
    of the same `T` if every member has the operator. The result is `T`, for
    comparisons `boolean`. Two different parameters, or a `T` and a closed
@@ -209,13 +210,19 @@ State: not built.
 interface Ordered { rank(): int32; }
 class Sorted<T extends Ordered> { }
 interface Mapper<F extends typefn<[Ordered]>> { }
+
+class Vector<T extends int32 | float64 | uint32> { }
+interface Scale<F extends typefn<[int32 | float64]>> { }
 ```
 
-`Sorted` fits `F` in `Mapper`. It does not fit `typefn<1>`.
+`Sorted` fits `F` in `Mapper`. It does not fit `typefn<1>`. `Vector` fits `F` in
+`Scale`, because its set contains the set of the entry. With
+`T extends int32 | uint32` it would not (KIND02).
 
 - `typefn<[Ordered, _]>` is a bound with one entry for each argument. An entry
-  is an interface, a shape or a capability, or several with `&`. `_` is an
-  entry without a bound. If no entry has one, the form is `typefn<N>`, and
+  is an interface, a shape or a capability, several of these with `&`, or a
+  union of [numeric types](#bounds-of-numeric-types). `_` is an entry without
+  a bound. If no entry has one, the form is `typefn<N>`, and
   `typefn<[_]>` is KIND01, as are an empty list, `comptime` and `typefn` in
   an entry, and one that names a parameter of the same list.
   An entry has no name, no `?` and no `...` (SYN03).
@@ -228,10 +235,6 @@ interface Mapper<F extends typefn<[Ordered]>> { }
   `F extends typefn<[Ordered]>` can be given on for
   `typefn<[Ordered & Copyable]>`, and not for `typefn<1>`. A method that
   implements another one accepts each `F` that the interface permits (IMPL02).
-
-**Open:** whether an entry can also be a set of
-[numeric types](#bounds-of-numeric-types), as in `typefn<[int32 | float64]>`.
-A class with such a bound fits no `typefn` today.
 
 ## Default types
 
