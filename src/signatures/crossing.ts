@@ -73,21 +73,24 @@ export function refusedType(bindings: Bindings, headers: Headers, given: Given, 
     const stated = taken(bindings, given.owner, given.slot);
     if (stated === null && !described) return null;
     if (stated !== null && stated.any) return owes(bindings, headers, type) ? reasonFinish : null;
-    if (kind.same(kindCallable)) return null;
-    if (!plain(bindings, types, type)) return reasonPlain;
-    return refusedInside(bindings, headers, type, described);
+    return refusedValue(bindings, headers, type, described);
 }
 
-// The same for the arguments of a class of a library in the type.
-function refusedInside(bindings: Bindings, headers: Headers, type: TypeId, described: boolean): string | null {
+// The same for a value that is copied. A function or a member of a union counts by itself, and so does each argument of a class
+// of a library.
+function refusedValue(bindings: Bindings, headers: Headers, type: TypeId, described: boolean): string | null {
     const types = headers.types();
-    if (types.kind(type).same(kindUnion)) {
+    const kind = types.kind(type);
+    if (kind.same(kindCallable)) return null;
+    if (kind.same(kindUnion)) {
         for (let arm: uint32 = 0; arm < types.alternativeCount(type); arm += 1) {
-            const reason = refusedInside(bindings, headers, types.alternative(type, arm), described);
+            const reason = refusedValue(bindings, headers, types.alternative(type, arm), described);
             if (reason !== null) return reason;
         }
+        return null;
     }
-    if (!types.kind(type).same(kindNominal)) return null;
+    if (!plain(bindings, types, type)) return reasonPlain;
+    if (!kind.same(kindNominal)) return null;
     for (let slot: uint32 = 0; slot < types.argumentCount(type); slot += 1) {
         const reason = refusedType(bindings, headers, new Given(types.nominalOwner(type), slot, types.argument(type, slot)), described);
         if (reason !== null) return reason;
