@@ -298,10 +298,10 @@ class Search {
         }
         const loan = this.loan;
         this.loan = is<Borrow>(row) && !row.access.mutable() ? row : null;
+        this.changes(row);
         const answer = this.follow(row, loan);
         this.answer = answer;
         if (answer !== null) return;
-        this.changes(row);
         if (is<Leave>(row)) {
             this.reached = false;
             return;

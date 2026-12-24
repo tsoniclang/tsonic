@@ -227,7 +227,7 @@
         {
           "name": "element-with-a-known-index",
           "source": [
-            "function stop(): never { while (true) {} }",
+            "function stop(): never { throw new Error(\"stop\"); }",
             "function set<T extends ImplicitlyCopyable>(a: mut<T | null>, n: int32): void { a = null; }",
             "function f<T extends ImplicitlyCopyable>(x: mut<(T | null)[]>): int32 { set<T>(x[0], x[0] === null ? stop() : 0); return x[0] === null ? 1 : 2; }",
             "export function run(): int32 { let x: (int32 | null)[] = [5]; return f<int32>(x); }"
@@ -239,7 +239,7 @@
         {
           "name": "element-beside-the-lent-one",
           "source": [
-            "function stop(): never { while (true) {} }",
+            "function stop(): never { throw new Error(\"stop\"); }",
             "function set<T extends ImplicitlyCopyable>(a: mut<T | null>, n: int32): void { a = null; }",
             "function f<T extends ImplicitlyCopyable>(x: mut<(T | null)[]>): int32 { if (x[1] === null) return 3; set<T>(x[0], x[0] === null ? stop() : 0); return x[1] === null ? 2 : x[0] === null ? 1 : 4; }",
             "export function run(): int32 { let x: (int32 | null)[] = [5, 6]; return f<int32>(x); }"
@@ -251,7 +251,7 @@
         {
           "name": "field-of-a-field",
           "source": [
-            "function stop(): never { while (true) {} }",
+            "function stop(): never { throw new Error(\"stop\"); }",
             "class A<T extends ImplicitlyCopyable> { v: T | null; constructor(v: T) { this.v = v; } }",
             "class B<T extends ImplicitlyCopyable> { a: A<T>; constructor(v: T) { this.a = new A<T>(v); } }",
             "function set<T extends ImplicitlyCopyable>(a: mut<A<T>>, n: int32): void { a.v = null; }",
@@ -265,7 +265,7 @@
         {
           "name": "receiver-of-a-method",
           "source": [
-            "function stop(): never { while (true) {} }",
+            "function stop(): never { throw new Error(\"stop\"); }",
             "class A<T extends ImplicitlyCopyable> { v: T | null; constructor(v: T) { this.v = v; } clear(this: mut<A<T>>, n: int32): void { this.v = null; } }",
             "function f<T extends ImplicitlyCopyable>(a: mut<A<T>>): int32 { a.clear(a.v === null ? stop() : 0); return a.v === null ? 1 : 2; }",
             "export function run(): int32 { let a = new A<int32>(5); return f<int32>(a); }"
@@ -288,7 +288,7 @@
         {
           "name": "one-loan-after-the-other",
           "source": [
-            "function stop(): never { while (true) {} }",
+            "function stop(): never { throw new Error(\"stop\"); }",
             "function set<T extends ImplicitlyCopyable>(a: mut<T | null>, v: T | null, n: int32): void { a = v; }",
             "function f<T extends ImplicitlyCopyable>(x: mut<T | null>, v: T): int32 { set<T>(x, null, x === null ? stop() : 0); set<T>(x, v, x === null ? 0 : stop()); return x === null ? 2 : 1; }",
             "export function run(): int32 { let x: int32 | null = 5; return f<int32>(x, 7); }"
@@ -300,7 +300,7 @@
         {
           "name": "two-loans-for-one-call",
           "source": [
-            "function stop(): never { while (true) {} }",
+            "function stop(): never { throw new Error(\"stop\"); }",
             "function set<T extends ImplicitlyCopyable>(a: mut<T | null>, b: mut<T | null>, n: int32): void { a = null; b = null; }",
             "function f<T extends ImplicitlyCopyable>(x: mut<T | null>, y: mut<T | null>): int32 { set<T>(x, y, x === null || y === null ? stop() : 0); return x === null && y === null ? 1 : 2; }",
             "export function run(): int32 { let x: int32 | null = 5; let y: int32 | null = 6; return f<int32>(x, y); }"
@@ -312,7 +312,7 @@
         {
           "name": "changed-before-the-function-fails",
           "source": [
-            "function stop(): never { while (true) {} }",
+            "function stop(): never { throw new Error(\"stop\"); }",
             "function set<T extends ImplicitlyCopyable>(a: mut<T | null>, n: int32): void { a = null; throw new Error(\"late\"); }",
             "function f<T extends ImplicitlyCopyable>(x: mut<T | null>): int32 { let n: int32 = 0; try { try { set<T>(x, x === null ? stop() : 0); } finally { n = x === null ? 1 : 2; } } catch (e) { return x === null ? n : 3; } return 4; }",
             "export function run(): int32 { let x: int32 | null = 5; return f<int32>(x); }"
@@ -336,7 +336,7 @@
         {
           "name": "loan-of-a-loan",
           "source": [
-            "function stop(): never { while (true) {} }",
+            "function stop(): never { throw new Error(\"stop\"); }",
             "function set<T extends ImplicitlyCopyable>(a: mut<T | null>, n: int32): void { a = null; }",
             "function f<T extends ImplicitlyCopyable>(v: T): int32 { let x: T | null = v; let r: mut<T | null> = x; set<T>(r, r === null ? stop() : 0); if (r !== null) return 2; return x === null ? 1 : 3; }",
             "export function run(): int32 { return f<int32>(5); }"
@@ -348,7 +348,7 @@
         {
           "name": "write-of-a-compound-assignment",
           "source": [
-            "function stop(): never { while (true) {} }",
+            "function stop(): never { throw new Error(\"stop\"); }",
             "class C<T extends ImplicitlyCopyable> { v: T | null; constructor(v: T | null) { this.v = v; } static [operators.add]<T extends ImplicitlyCopyable>(left: C<T>, right: int32): C<T> { return new C<T>(null); } }",
             "function f<T extends ImplicitlyCopyable>(c: mut<C<T>>): int32 { c += c.v === null ? stop() : 1; return c.v === null ? 1 : 2; }",
             "export function run(): int32 { let c = new C<int32>(5); return f<int32>(c); }"
@@ -360,7 +360,7 @@
         {
           "name": "replaced-value",
           "source": [
-            "function stop(): never { while (true) {} }",
+            "function stop(): never { throw new Error(\"stop\"); }",
             "function f<T extends ImplicitlyCopyable>(x: mut<T | null>, v: T): int32 { const old = replace(x, x === null ? stop() : null); if (x !== null) return 2; const none = replace(x, x === null ? v : null); return old !== null && none === null && x !== null ? 1 : 3; }",
             "export function run(): int32 { let x: int32 | null = 5; return f<int32>(x, 7); }"
           ],
@@ -371,7 +371,7 @@
         {
           "name": "arrow-that-has-captured-the-place",
           "source": [
-            "function stop(): never { while (true) {} }",
+            "function stop(): never { throw new Error(\"stop\"); }",
             "function call(f: mut<() => void>, n: int32): void { f(); }",
             "function f<T extends ImplicitlyCopyable>(v: T): int32 { let x: T | null = v; if (x === null) return 3; let clear = () => { x = null; }; call(clear, 0); return x === null ? 1 : 2; }",
             "export function run(): int32 { return f<int32>(5); }"
@@ -383,7 +383,7 @@
         {
           "name": "evaluated-by-the-compiler",
           "source": [
-            "function stop(): never { while (true) {} }",
+            "function stop(): never { throw new Error(\"stop\"); }",
             "function set<T extends ImplicitlyCopyable>(a: mut<T | null>, n: int32): void { a = null; }",
             "function f<T extends ImplicitlyCopyable>(v: T): int32 { let x: T | null = v; set<T>(x, x === null ? stop() : 0); return x === null ? 1 : 2; }",
             "const k: int32 = f<int32>(5);",
