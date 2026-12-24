@@ -22,7 +22,7 @@ export function example(): int32 {
 
 The compiler makes a version of the code for each set of types. An `int32` in a `Pair` is stored as an `int32`.
 
-`origins<A, first>` says that the value in this field came from the parameter `first`. A type argument can be a type that holds a [borrow](views.md), and then the compiler has to know which of the two parameters the borrow came from. A class whose constructor has only one input does not need this, because there is only one answer. Every other input that is lent counts, also a `name: string` or a `right: boolean`. The field then says where its value comes from, or the other input is taken as `owned<string>`.
+`origins<A, first>` says that the value in this field came from the parameter `first`. A type argument can be a type that holds a [borrow](views.md), and then the compiler has to know which of the two parameters the borrow came from. A class whose constructor has only one such input does not need this, because there is only one answer. Every input counts that is lent or that can hold a borrow itself, but beside another one a `name: string` or a `right: boolean` [does not](origins.md).
 
 ## What the body may do
 

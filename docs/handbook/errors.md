@@ -56,7 +56,7 @@ See [modules and programs](modules.md).
 | `BIND04` | No value with this name is visible here. |
 | `BIND05` | Check the decorator identity and where it is allowed. |
 | `LINK01` | The module path does not resolve to an available source. |
-| `LINK02` | More than one source matches this module path, or this name in the ambient modules. Import the name from the module that you want. In `tsonic.json`: an ambient module cannot have a name of the language. |
+| `LINK02` | More than one source matches this module path, or this name in the ambient modules. For a path, two [installed libraries](modules.md) have the name: remove one. For a name, import it from the module that you want. In `tsonic.json`: an ambient module cannot have a name of the language. |
 | `LINK03` | The selected module does not export this name. |
 | `LINK04` | Following this re-export leads back to the same binding. |
 | `LINK05` | The requested type-only binding supplies only a value. |
@@ -247,4 +247,12 @@ See [external functions and unsafe](external.md).
 | `UNSAFE02` | The unsafe acknowledgement must cover an eligible operation directly. |
 | `UNSAFE03` | A known argument violates the unsafe operation's precondition. |
 
-Codes that start with `JS_` come from the JavaScript target. See [Targets](targets.md).
+## Other codes
+
+- `SET` and a number: something in [`tsonic.json`](install.md#settings) or in a file with [rules](external.md#the-rules) is wrong.
+- `FILE` and a number: the files of the package do not fit its settings, or the output cannot be written. `FILE02` is about a [file for one target](targets.md#a-file-for-one-target).
+- `JS_` and a name: the JavaScript target cannot do this. See [Targets](targets.md#what-a-target-may-refuse).
+
+## Limits
+
+The work, the nesting and the number of types of a check are limited. If a limit is reached, there is no code. The message says which limit it was, and shows the place and the calls that led there. The compiler then knows nothing about the rest of the program.

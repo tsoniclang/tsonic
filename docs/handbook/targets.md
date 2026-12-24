@@ -19,7 +19,7 @@ The meaning of a program does not depend on the platform. The compiler checks th
 
 ## A file for one target
 
-A module of an application can have a file for one target beside the file for all targets: `sort.cil.ts` beside `sort.ts`. A build for .NET uses the first one, and every other build uses `sort.ts`. An import always names [`./sort.ts`](modules.md).
+A module can have a file for one target beside the file for all targets: `sort.cil.ts` beside `sort.ts`. A build for .NET uses the first one, and every other build uses `sort.ts`. An import always names [`./sort.ts`](modules.md), and so do `main` and `exports` in `tsonic.json`.
 
 ```ts sketch
 // sort.ts
@@ -32,6 +32,8 @@ export function sort(values: mut<int32[]>): void { /* for .NET */ }
 Both files export the same names with the same types, and the same values of constants. Anything else is `LINK08`. Private functions and private members can differ. The bodies of `sort.ts` are not read in a build that uses `sort.cil.ts`.
 
 A class of `sort.ts` is written in `sort.cil.ts` too, with the same name, and not passed on from another module. Its public fields stand in the same order, and the inputs of its public constructor have the same names. So the [structure of a type](ast.md) is the same for every target. Only `hidden` can differ, because it says whether there are private fields.
+
+A library that is made for several targets cannot have such a file, and no [native file or rules](external.md) either. That is `FILE02`, in the library itself and where it is installed. Make a library for each target, or put these files into the application.
 
 ## What a target may refuse
 

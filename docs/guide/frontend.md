@@ -280,7 +280,7 @@ Lines and columns begin at 0. `start` and `end` are positions in the text in uni
 | `dimension` | `modules`, `bytes`, `nodes`, `diagnostics`, `depth`, `work`, `instances`, `evaluationSteps`, `evaluationFrames` or `evaluationBytes` |
 | `used`, `requested`, `ceiling` | What was used before, what was asked for in addition, and the limit. `requested` is a `bigint`. |
 | `operation` | What the compiler was doing |
-| `trail` | The place where it stopped, and then the requests that led there. The fields are `null` where no place was known. |
+| `trail` | The place where it stopped, and then the requests that led there. The fields are `null` where no place was known. `text` is the place in the text of a `code`, or `null`. |
 
 ### Issues
 

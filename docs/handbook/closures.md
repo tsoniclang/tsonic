@@ -121,7 +121,7 @@ export function example(): string {
 }
 ```
 
- With several parameters, write `origins<() => int32, a | b>`. See [Origins](origins.md).
+If it can depend on several parameters, write `origins<() => int32, a | b>`. See [Origins](origins.md).
 
 ## Calling again
 
