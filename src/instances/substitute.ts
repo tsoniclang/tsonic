@@ -35,6 +35,7 @@ function call(map: Relocation, op: Call, rows: mut<BodyRows>): Operation {
     const target = op.target;
     if (!is<EvaluationTarget>(target)) return new Call(op.result, map.target(target), op.inputs);
     const value = map.answer(target);
+    if (value === null) return op;
     const result = op.result;
     if (result === null) throw new Error("A required expression must have a value");
     const type = rows.slots.at(result).type;

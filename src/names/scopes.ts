@@ -2,7 +2,7 @@ import { Id } from "../base/id.js";
 import { chargeBinding } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, invalidRange, is, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
-import { constructorNameRole, decoratorNameRole, operatorBaseName, typeHeadName, typeNameRole, valueNameRole } from "../syntax/leaves.js";
+import { constructorNameRole, decoratorNameRole, operatorBaseName, valueNameRole } from "../syntax/leaves.js";
 import type { ParsedFile } from "../syntax/file.js";
 import type { NameId, NodeId, NodeList } from "../syntax/node.js";
 import { ComputedFunction } from "../syntax/declaration.js";
@@ -12,17 +12,18 @@ import type { Syntax } from "../syntax/tree.js";
 import { missingValue } from "./ambient-names.js";
 import type { CaptureUse } from "./captures.js";
 import type { Closure } from "./closure.js";
-import { astName } from "./ast-source.js";
+import { astName, referenceName } from "./ast-source.js";
 import type { CoreDeclaration } from "./core.js";
-import { exported, nameId, type DeclarationId, type Declaration } from "./declaration.js";
+import { type Declaration, type DeclarationId, exported, nameId, spelling } from "./declaration.js";
 import { hasParts } from "./destructuring.js";
 import { stateLanguage } from "./language.js";
 import { Links } from "./links.js";
 import { Declarations, type OperatorGroup } from "./members.js";
 import { Resolution } from "./resolution.js";
 import { Resolver } from "./resolve-names.js";
-import { Family, type InputSource, type StaticInput, type TypeBinding, type TypeTarget,
-    type ValueBinding } from "./symbol.js";
+import { DeclaredType, Family, firstSource, type InputSource, type StaticInput, type TypeBinding, type TypeTarget, type ValueBinding } from "./symbol.js";
+import type { SourceText } from "../platform/text.js";
+import type { UnitSource } from "../source/project.js";
 
 export class Bindings {
     private tree: Syntax;
@@ -61,15 +62,15 @@ export class Bindings {
         return own || this.declared.heads.language(this.tree, label) !== null;
     }
 
-    // Whether the name at this node leads to the function `ast`, or the type, of the language.
-    namesAst(node: NodeId): boolean {
-        const data = this.tree.production(node);
-        if (!is<Identifier>(data) || this.tree.spelling(node, data) !== astName) return false;
-        const type = data.role.same(typeNameRole) || data.role.same(typeHeadName);
-        const target = type ? this.typeTarget(node) : null;
-        const value = type ? null : this.rows.values.at(node);
-        return this.declared.heads.ofLanguage(this.tree, target, value);
+    // Whether a name leads to `ast` of the language, also under another name.
+    isAst(type: TypeTarget | null, value: ValueBinding | null): boolean {
+        if (!this.declared.heads.ofLanguage(this.tree, type, value)) return false;
+        const owner = is<DeclaredType>(type) ? type.owner : firstSource(value);
+        return owner !== null && spelling(this.tree, this.nameNode(owner)) === astName;
     }
+
+    // The unit of the next text of `code` in the file `home`.
+    nextText(this: mut<Bindings>, home: uint32, text: SourceText): UnitSource { return this.tree.nextText(home, text); }
 
     syntax(): borrow<Syntax> { return this.tree; }
 
@@ -100,6 +101,14 @@ export class Bindings {
     indexed(): DeclarationId | null {
         const type = this.declared.heads.indexed;
         return type === null ? null : type.owner;
+    }
+
+    // The class of the language that names a type. A project whose names lead to `code` has it.
+    typeReference(): DeclarationId {
+        const found = this.declared.heads.language(this.tree, referenceName);
+        const type = found === null ? null : found.type;
+        if (!is<DeclaredType>(type)) throw new Error("Missing source of the language");
+        return type.owner;
     }
 
     exportedType(name: NameId): TypeTarget | null { return this.symbols.exportedType(this.tree, this.declared.heads, name); }
@@ -202,6 +211,9 @@ export class Bindings {
     decorator(id: DeclarationId): CoreDeclaration | null { return this.rows.decorators.at(id); }
 
     indexFactory(call: NodeId): CoreDeclaration | null { return this.rows.indexFactory(this.tree, call); }
+
+    // Whether a name of the program leads to `code`.
+    makes(): boolean { return this.rows.makes; }
 
     hasRequests(id: DeclarationId): boolean { return this.rows.required.lookup(id.position, 0) !== null; }
 

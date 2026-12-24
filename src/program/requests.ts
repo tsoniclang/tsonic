@@ -4,7 +4,7 @@ import type { Constant } from "../core/constant.js";
 import { Arrows } from "../lowering/closures.js";
 import { Fragment } from "../lowering/required.js";
 import { gather, operand } from "../lowering/lower.js";
-import { Range } from "../typing/requests.js";
+import { operandRows, Range } from "../typing/requests.js";
 import { ResolvedTargets } from "./targets.js";
 import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
@@ -18,7 +18,7 @@ import { appendRow, createList, type List, rowAt, rowCount } from "../platform/l
 import type { Headers } from "../signatures/completed.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import type { TypedRows } from "../typing/body.js";
-import { DirectCall, type ExpressionId, Required, type TypedExpression, ValueCall } from "../typing/expressions.js";
+import { ArrowValue, DirectCall, type ExpressionId, Required, type TypedExpression, ValueCall } from "../typing/expressions.js";
 import type { Demand } from "./demand.js";
 import { stored } from "./translation.js";
 
@@ -48,7 +48,7 @@ export function bodyCount(rows: TypedRows): uint32 {
     return count;
 }
 
-function bodyAt(rows: TypedRows, position: uint32): borrow<TypedRows, rows> {
+export function bodyAt(rows: TypedRows, position: uint32): borrow<TypedRows, rows> {
     let rest = position;
     if (rest === 0) return rows;
     rest -= 1;
@@ -59,6 +59,50 @@ function bodyAt(rows: TypedRows, position: uint32): borrow<TypedRows, rows> {
         rest -= count;
     }
     throw new Error("Missing body of a request");
+}
+
+// A request in the body of a function or of one of its arrows.
+export class RequestPlace implements ImplicitlyCopyable {
+    readonly body: uint32;
+    readonly row: ExpressionId;
+
+    constructor(body: uint32, row: ExpressionId) {
+        this.body = body;
+        this.row = row;
+    }
+}
+
+// Where the request at this node is. The function is the first body.
+export function placeOf(rows: TypedRows, node: NodeId): RequestPlace {
+    const count = bodyCount(rows);
+    for (let body: uint32 = 0; body < count; body += 1) {
+        const inner: borrow<TypedRows> = bodyAt(rows, body);
+        for (let i: uint32 = 0; inner.hasRequests && i < inner.expressions.count(); i += 1) {
+            const row = inner.expressions.at(inner.expressionAt(i));
+            if (row.node.same(node) && is<Required>(row.meaning)) return new RequestPlace(body, inner.expressionAt(i));
+        }
+    }
+    throw new Error("Missing request of a function");
+}
+
+// What the operand gives. A `code` gives a function, and its operand the record with the text.
+export function resultOf(rows: TypedRows, id: ExpressionId): TypeId {
+    const row = rows.expressions.at(id);
+    const form = row.meaning;
+    return is<Required>(form) && form.made ? rows.expressions.at(form.operand).type : row.type;
+}
+
+// The type of the function that a `code` gives.
+export function formOf(rows: TypedRows, node: NodeId): TypeId {
+    const place = placeOf(rows, node);
+    return bodyAt(rows, place.body).expressions.at(place.row).type;
+}
+
+// The distance of the body of this arrow from the one that has it.
+function arrowPosition(rows: TypedRows, arrow: uint32): uint32 {
+    let position: uint32 = 1;
+    for (let i: uint32 = 0; i < arrow; i += 1) position += bodyCount(rowAt(rows.arrows, i).rows);
+    return position;
 }
 
 export class Origin implements ImplicitlyCopyable {
@@ -112,10 +156,18 @@ export class Operand implements ImplicitlyCopyable {
 export class Requests {
     private operands: List<Operand>;
     private callers: PairIndex;
+    // The requests that give a text of `code`, in the order of the round.
+    private texts: List<uint32>;
+    private numbers: PairIndex;
     private readonly first: uint32;
+    // Each `code` counts as a request. Otherwise only a round asks for its text.
+    private readonly making: boolean;
 
-    constructor(first: uint32) {
+    constructor(first: uint32, making: boolean) {
         this.first = first;
+        this.making = making;
+        this.texts = createList<uint32>();
+        this.numbers = new PairIndex();
         this.operands = createList<Operand>();
         this.callers = new PairIndex();
     }
@@ -137,9 +189,53 @@ export class Requests {
     }
 
     applied(this: mut<Requests>, group: mut<Demand>, owner: Applied, node: NodeId, id: ExpressionId, type: TypeId): void {
+        if (group.answers.has(node, owner.key)) return;
         const root = group.reserveFragment(owner.key, type, owner.site);
         group.answers.reserve(node, this.end(), root, owner.key);
         appendRow(this.operands, new Operand(new Origin(owner.key.declaration, 0), node, id, root, owner));
+    }
+
+    // The last request gives the next text.
+    markText(this: mut<Requests>): void {
+        const position = this.end() - 1;
+        this.numbers.insert(position, 0, rowCount(this.texts));
+        appendRow(this.texts, position);
+    }
+
+    text(number: uint32): uint32 { return rowAt(this.texts, number); }
+    isText(position: uint32): boolean { return this.numbers.lookup(position, 0) !== null; }
+
+    private add(this: mut<Requests>, headers: Headers, group: mut<Demand>, origin: Origin, rows: TypedRows, id: ExpressionId): void {
+        const node = rows.expressions.at(id).node;
+        if (headers.learned(node) !== null || group.answers.has(node, null)) return;
+        const root = group.fragment(origin.owner, resultOf(rows, id));
+        group.answers.reserve(node, this.end(), root, null);
+        appendRow(this.operands, new Operand(origin, node, id, root, null));
+    }
+
+    // The text of a `code` in a function that is not generic, after the requests that it needs.
+    computed(this: mut<Requests>, headers: Headers, group: mut<Demand>, owner: DeclarationId, outer: TypedRows, place: RequestPlace): void {
+        const rows: borrow<TypedRows> = bodyAt(outer, place.body);
+        const needed = operandRows(rows, place.row);
+        for (let i: uint32 = 0; i < needed.count(); i += 1) {
+            if (needed.at(i) === 0) continue;
+            const id = rows.expressionAt(i);
+            const row = rows.expressions.at(id);
+            const operation = row.meaning;
+            this.called(rows, row);
+            if (is<ArrowValue>(operation)) this.arrow(headers, group, new Origin(owner, place.body + arrowPosition(rows, operation.body)), outer);
+            if (is<Required>(operation) && (!operation.made || i === place.row.position)) {
+                this.add(headers, group, new Origin(owner, place.body), rows, id);
+            }
+        }
+    }
+
+    // The arrow with this body and those inside of it.
+    private arrow(this: mut<Requests>, headers: Headers, group: mut<Demand>, first: Origin, outer: TypedRows): void {
+        const count = bodyCount(bodyAt(outer, first.body));
+        for (let i: uint32 = 0; i < count; i += 1) {
+            this.own(headers, group, new Origin(first.owner, first.body + i), bodyAt(outer, first.body + i));
+        }
     }
 
     // The requests of the function, then those of its arrows. A request with an answer has been checked and run.
@@ -152,14 +248,17 @@ export class Requests {
     private own(this: mut<Requests>, headers: Headers, group: mut<Demand>, origin: Origin, rows: TypedRows): void {
         if (!rows.hasRequests) return;
         for (let i: uint32 = 0; i < rows.expressions.count(); i += 1) {
-            const row = rows.expressions.at(new Id<TypedExpression>(i));
+            const id = rows.expressionAt(i);
+            const row = rows.expressions.at(id);
             const operation = row.meaning;
-            if (is<DirectCall>(operation)) this.inputs(rows, row.node, operation.first, operation.count);
-            if (is<ValueCall>(operation)) this.inputs(rows, row.node, operation.first, operation.count);
-            if (!is<Required>(operation) || headers.learned(row.node) !== null) continue;
-            const root = group.fragment(origin.owner, row.type);
-            group.answers.reserve(row.node, this.end(), root, null);
-            appendRow(this.operands, new Operand(origin, row.node, rows.expressionAt(i), root, null));
+            this.called(rows, row);
+            if (is<Required>(operation) && (!operation.made || this.making)) this.add(headers, group, origin, rows, id);
         }
+    }
+
+    private called(this: mut<Requests>, rows: TypedRows, row: TypedExpression): void {
+        const operation = row.meaning;
+        if (is<DirectCall>(operation)) this.inputs(rows, row.node, operation.first, operation.count);
+        if (is<ValueCall>(operation)) this.inputs(rows, row.node, operation.first, operation.count);
     }
 }

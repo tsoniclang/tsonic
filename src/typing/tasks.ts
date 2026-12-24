@@ -9,6 +9,7 @@ import type { ArrayLiteral, Binary, RecordLiteral, Unary } from "../syntax/expre
 import type { NodeId } from "../syntax/node.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { Invocation, LiteralInput } from "./calls.js";
+import type { MadeForm } from "./computed.js";
 import type { Context, Expectation } from "./context.js";
 import type { ExpressionId } from "./expressions.js";
 import type { SelectField } from "./members.js";
@@ -205,10 +206,13 @@ export class Arms {
 export class Require implements ImplicitlyCopyable {
     readonly node: NodeId;
     readonly first: uint32;
+    // Null for `comptime(…)`.
+    readonly made: MadeForm | null;
 
-    constructor(node: NodeId, first: uint32) {
+    constructor(node: NodeId, first: uint32, made: MadeForm | null) {
         this.node = node;
         this.first = first;
+        this.made = made;
     }
 }
 

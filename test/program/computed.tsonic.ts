@@ -83,7 +83,7 @@ function add(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, order: mut<Order>
     const own = closed.count();
     closedTypes(bindings, tasks, "Around", closed);
     const surroundings = Surroundings.of(bindings, place);
-    const unit = bindings.syntax().nextText(surroundings.home, new SourceText(text, unitLength(text)));
+    const unit = bindings.nextText(surroundings.home, new SourceText(text, unitLength(text)));
     const file = parseComputed(move(unit), surroundings.names(bindings), reports);
     if (file === null) return null;
     const task = tasks.taskCount();

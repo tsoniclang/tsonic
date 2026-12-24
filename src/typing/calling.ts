@@ -19,6 +19,7 @@ import { Collection, measured, placed, wanted, lentElement } from "./arrays.js";
 import { type Brackets, brackets } from "./brackets.js";
 import { FunctionValue, noteFunction } from "./callables.js";
 import { ArrowSite } from "./captures.js";
+import { madeForm } from "./computed.js";
 import { CheckedCall, DeclaredCall, Invocation, LiteralInput, OpenCall, type Selection } from "./calls.js";
 import { PartialCall } from "./callee.js";
 import type { Context } from "./context.js";
@@ -121,11 +122,8 @@ export class Calls {
                 this.acknowledge(context, rows, invocation, reports);
                 return;
             }
-            if (is<CoreDeclaration>(name) && name.isComptimeOperation()) {
-                if (invocation.arity(syntax, callee, 1, reports)) {
-                    this.stack.push(new Require(invocation.node, rows.expressions.count()));
-                    this.stack.push(new Request(invocation.argument(syntax, 0), invocation.expected, invocation.checked,false));
-                } else this.stack.results.append(faulty(context, rows, invocation.node));
+            if (is<CoreDeclaration>(name) && (name.isComptimeOperation() || name.isCodeOperation())) {
+                this.request(context, rows, invocation, name.isCodeOperation(), reports);
                 return;
             }
             const selected = invocation.select(context, callee, reports);
@@ -153,6 +151,21 @@ export class Calls {
             this.stack.push(new Method(invocation, site, name));
             this.stack.push(new Request(receiver, null, invocation.checked,false));
         }
+    }
+
+    // `comptime(…)` and `code<F>(…)`, whose operand runs while the compiler runs.
+    private request(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, invocation: Invocation, making: boolean,
+        reports: mut<Reports>): void {
+        const callee = invocation.callee(context.bindings.syntax());
+        const made = making ? madeForm(context, invocation, callee, reports) : null;
+        const syntax = context.bindings.syntax();
+        if (making ? made === null : !invocation.arity(syntax, callee, 1, reports)) {
+            this.stack.results.append(faulty(context, rows, invocation.node));
+            return;
+        }
+        const expected = made === null ? invocation.expected : made.argument;
+        this.stack.push(new Require(invocation.node, rows.expressions.count(), made));
+        this.stack.push(new Request(invocation.argument(syntax, 0), expected, invocation.checked, false));
     }
 
     // `unsafe(() => call)` is the call itself, at this place.

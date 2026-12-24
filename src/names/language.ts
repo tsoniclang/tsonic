@@ -13,6 +13,7 @@ import type { ParsedFile } from "../syntax/file.js";
 import { appendAst, appendAstNames } from "./ast-source.js";
 
 export const indexedName = "Indexed";
+export const codeName = "code";
 
 // Behind the interface are two functions for each type of the language that implements it, in the order of the functions of
 // the interface. The first input says for which type. Nothing else can stand behind it.
@@ -57,8 +58,7 @@ export class LanguageParts implements ImplicitlyCopyable {
 }
 
 // Whether a file has one of the words. The resolver decides whether a name leads there.
-function mentions(files: List<ParsedFile>, part: LanguageParts): boolean {
-    const names = part.names();
+function mentions(files: List<ParsedFile>, names: List<string>): boolean {
     for (let position: uint32 = 0; position < rowCount(files); position += 1) {
         const file: borrow<ParsedFile> = rowAt(files, position);
         for (let name: uint32 = 0; name < rowCount(names); name += 1) {
@@ -68,8 +68,12 @@ function mentions(files: List<ParsedFile>, part: LanguageParts): boolean {
     return false;
 }
 
+// A text of `code` can use both parts, and no file has its words.
 export function mentionedParts(files: List<ParsedFile>): LanguageParts {
-    return new LanguageParts(mentions(files, new LanguageParts(true, false)), mentions(files, new LanguageParts(false, true)));
+    let making = createList<string>();
+    appendRow(making, codeName);
+    if (mentions(files, making)) return new LanguageParts(true, true);
+    return new LanguageParts(mentions(files, new LanguageParts(true, false).names()), mentions(files, new LanguageParts(false, true).names()));
 }
 
 // `position` is that of a module that the project does not have. The text is ASCII.

@@ -1,6 +1,6 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { issueBODY05, issueLOCAL01 } from "../diagnostics/codes.js";
+import { issueBODY05, issueCODE01, issueLOCAL01 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { CoreDeclaration } from "../names/core.js";
@@ -36,6 +36,8 @@ import { noArguments, type TypeRow } from "../types/type-rows.js";
 import { CallableHeader, ConstantHeader } from "../signatures/publication.js";
 import { typeParameterCount } from "../names/inputs.js";
 import { arithmetic, ArithmeticRequest, binaryOperator, canFail, orderedRelation, shiftInRange, unaryOperator } from "./operators.js";
+
+const calledOnly = "`code` is not a value. It can only be called.";
 
 export class Request implements ImplicitlyCopyable {
     readonly node: NodeId;
@@ -95,6 +97,10 @@ export class Request implements ImplicitlyCopyable {
         if (!context.bindings.named(this.node)) throw new Error("Expected a name");
         const value = context.bindings.requireValue(this.node, reports);
         if (value === null) return faulty(context, rows, this.node);
+        if (is<CoreDeclaration>(value) && value.isCodeOperation()) {
+            reports.report(Finding.hinted(issueCODE01, syntax.span(this.node), null, calledOnly));
+            return faulty(context, rows, this.node);
+        }
         if (is<CoreDeclaration | NamespaceValue>(value)) {
             reports.report(Finding.expected(issueBODY05, syntax.span(this.node), null, "Callable"));
             return faulty(context, rows, this.node);

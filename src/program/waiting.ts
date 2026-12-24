@@ -1,0 +1,98 @@
+import { Id } from "../base/id.js";
+import { PairIndex } from "../base/pair-index.js";
+import { OrderedPositions } from "../base/order.js";
+import type { InstanceKey } from "../core/key.js";
+import type { Reports } from "../diagnostics/reports.js";
+import type { DeclarationId } from "../names/declaration.js";
+import type { Bindings } from "../names/scopes.js";
+import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
+import type { Headers } from "../signatures/completed.js";
+import type { NodeId } from "../syntax/node.js";
+import type { TypedRows } from "../typing/body.js";
+import { Required, type TypedExpression } from "../typing/expressions.js";
+import type { Made } from "./made.js";
+import { Applied } from "./requests.js";
+import { Search } from "./search.js";
+import type { Templates } from "./templates.js";
+import { generic, written } from "./translation.js";
+
+// A place of `code` that has no function yet, with the instance of the function around it.
+export class Waiting implements ImplicitlyCopyable {
+    readonly place: NodeId;
+    readonly owner: DeclarationId;
+    // Null if the function around is not generic.
+    readonly application: Applied | null;
+
+    constructor(place: NodeId, owner: DeclarationId, application: Applied | null) {
+        this.place = place;
+        this.owner = owner;
+        this.application = application;
+    }
+
+    key(): InstanceKey | null { return this.application === null ? null : this.application.key; }
+}
+
+class Found {
+    rows: List<Waiting>;
+    private seen: PairIndex;
+
+    constructor() {
+        this.rows = createList<Waiting>();
+        this.seen = new PairIndex();
+    }
+
+    // `instance` has the number of the instance after 0, which stands for a function that is not generic.
+    add(this: mut<Found>, made: Made, row: Waiting, instance: uint32): void {
+        if (made.find(row.place, row.key()) !== null || this.seen.insert(row.place.position, instance, 0) !== null) return;
+        appendRow(this.rows, row);
+    }
+
+    direct(this: mut<Found>, made: Made, owner: DeclarationId, rows: TypedRows): void {
+        for (let i: uint32 = 0; rows.hasRequests && i < rows.expressions.count(); i += 1) {
+            const row = rows.expressions.at(new Id<TypedExpression>(i));
+            const meaning = row.meaning;
+            if (is<Required>(meaning) && meaning.made) this.add(made, new Waiting(row.node, owner, null), 0);
+        }
+        for (let i: uint32 = 0; i < rowCount(rows.arrows); i += 1) this.direct(made, owner, rowAt(rows.arrows, i).rows);
+    }
+}
+
+// All places of `code` that the program can come to and that have no function yet: those of the functions that are not generic,
+// and those of the instances that these need. They have the order of the source, and at one place that of the search.
+export function waitingIn(bindings: Bindings, headers: mut<Headers>, templates: mut<Templates>, made: Made,
+    reports: mut<Reports>): List<Waiting> {
+    let found = new Found();
+    let search = new Search(bindings, true);
+    for (let i: uint32 = 0; i < bindings.count(); i += 1) {
+        const id = bindings.declarationAt(i);
+        if (!written(bindings, headers, id) || generic(bindings, headers, id)) continue;
+        search.demand.reserveDefinition(headers, id, reports);
+    }
+    while (true) {
+        const position = search.next(headers, templates, reports);
+        if (position === null) break;
+        const application = new Applied(search.demand.key(position), search.demand.requested(position), 0);
+        const requests = search.requests(headers, templates, application, null, reports);
+        if (requests === null) continue;
+        for (let i: uint32 = 0; i < rowCount(requests); i += 1) {
+            const target = rowAt(requests, i);
+            if (target.made) found.add(made, new Waiting(target.fragment, application.key.declaration, application), position + 1);
+        }
+    }
+    // The search has checked them. One with a finding is not there.
+    for (let i: uint32 = 0; i < bindings.count(); i += 1) {
+        const id = bindings.declarationAt(i);
+        if (!bindings.hasRequests(id) || !templates.sources.has(id) || generic(bindings, headers, id)) continue;
+        found.direct(made, id, templates.sources.at(id).rows());
+    }
+    const count = rowCount(found.rows);
+    const order = new OrderedPositions(count, (left, right) => {
+        const before = rowAt(found.rows, left).place.position;
+        const after = rowAt(found.rows, right).place.position;
+        return before === after ? 0 : before < after ? -1 : 1;
+    });
+    let result = createList<Waiting>();
+    for (let i: uint32 = 0; i < count; i += 1) appendRow(result, rowAt(found.rows, order.at(i)));
+    return move(result);
+}

@@ -6,10 +6,11 @@ import type { IdList } from "../base/id-list.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type Declaration, type DeclarationId, spelling } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
-import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
+import { is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { Counterparts } from "../signatures/counterpart.js";
 import { compareForms } from "../signatures/form.js";
 import { type HeaderTasks, resolveHeaders } from "../signatures/headers.js";
+import type { NodeList } from "../syntax/node.js";
 import type { Types } from "../types/formation.js";
 import { ClassType, ConstructorType, InterfaceType, type TypeRow } from "../types/type-rows.js";
 import { checkConstructors } from "../typing/construction.js";
@@ -18,9 +19,11 @@ import { Demand, demandCode } from "./demand.js";
 import { application, library, type Roots } from "./entries.js";
 import { Intact } from "./intact.js";
 import { Evaluations } from "./outcomes.js";
+import { Made } from "./made.js";
 import { Order } from "./prerequisites.js";
 import { Program, ProgramRows } from "./program.js";
 import { checkRemaining } from "./remaining.js";
+import { Rounds } from "./rounds.js";
 import { lines, sites } from "./sites.js";
 
 // Every value that a declaration needs, and the types of all initializers. False after a finding.
@@ -59,14 +62,19 @@ function constructors(bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<
 }
 
 // Where the program starts. A library has no main function.
-class Start implements ImplicitlyCopyable {
+class Start {
     readonly main: InstanceId | null;
+    // The places of `code`, in the order of the texts among the files.
+    readonly places: NodeList;
 
-    constructor(main: InstanceId | null) { this.main = main; }
+    constructor(main: InstanceId | null, places: owned<NodeList>) {
+        this.main = main;
+        this.places = move(places);
+    }
 }
 
 // Null after a finding.
-function build(bindings: Bindings, tasks: mut<HeaderTasks>, roots: Roots, rows: mut<ProgramRows>, reports: mut<Reports>): Start | null {
+function build(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, roots: Roots, rows: mut<ProgramRows>, reports: mut<Reports>): Start | null {
     let bodies = new Bodies();
     let constants = new Constants(new Evaluations(reports.evaluation()));
     if (!declarations(bindings, tasks, bodies, constants, reports)) return null;
@@ -82,6 +90,11 @@ function build(bindings: Bindings, tasks: mut<HeaderTasks>, roots: Roots, rows: 
     if (!constructors(bindings, tasks, reports)) return null;
     const helpers = reachable(bindings, tasks, bodies, constants, reports);
     if (helpers === null) return null;
+    let made = new Made();
+    if (!reports.hasErrors() && bindings.makes()) {
+        let rounds = new Rounds(bindings, tasks, bodies, constants, made);
+        if (!rounds.run(reports) && !reports.hasErrors()) return null;
+    }
     let headers = tasks.view();
     if (reports.hasErrors()) {
         constants.independent(bindings, headers, bodies, new Remains(move(helpers), true), reports);
@@ -98,10 +111,12 @@ function build(bindings: Bindings, tasks: mut<HeaderTasks>, roots: Roots, rows: 
     if (reports.stopped() || reports.hasErrors()) return null;
     if (!bodies.prove(bindings, headers, reports)) return null;
     if (!constants.finish(demand, headers, bodies, rows, reports)) return null;
+    const places = made.places();
+    demand.answers.made = move(made);
     if (!bodies.collect(bindings, headers, demand, rows, reports)) return null;
     if (!demand.contracts(headers, reports)) return null;
     bodies.finish(0, headers, demand, rows, reports);
-    return reports.hasErrors() || reports.stopped() ? null : new Start(main);
+    return reports.hasErrors() || reports.stopped() ? null : new Start(main, move(places));
 }
 
 function name(bindings: Bindings, id: DeclarationId, rows: mut<ProgramRows>): void {
@@ -122,7 +137,7 @@ function names(bindings: Bindings, types: Types, rows: mut<ProgramRows>): void {
     }
 }
 
-export function compile(bindings: Bindings, roots: Roots, reports: mut<Reports>): Program | null {
+export function compile(bindings: mut<Bindings>, roots: Roots, reports: mut<Reports>): Program | null {
     const resolved = resolveHeaders(bindings, reports);
     if (resolved === null || reports.stopped()) return null;
     let tasks: HeaderTasks = move(resolved);
@@ -133,7 +148,7 @@ export function compile(bindings: Bindings, roots: Roots, reports: mut<Reports>)
         if (!reports.stopped()) checkRemaining(bindings, tasks, reports);
         return null;
     }
-    const locations = sites(bindings.syntax(), rows.modules, reports);
+    const locations = sites(bindings.syntax(), start.places, rows.modules, reports);
     if (locations === null) return null;
     const types = move(tasks).intoTypes();
     names(bindings, types, rows);

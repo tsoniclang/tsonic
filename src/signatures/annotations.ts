@@ -93,8 +93,8 @@ export class SignatureFormation {
 
     mark(): uint32 { return this.pending.requests.mark(); }
 
-    rewind(this: mut<SignatureFormation>, mark: uint32): void {
-        this.pending.requests.rewind(mark, this.annotations);
+    rewind(this: mut<SignatureFormation>, mark: uint32, types: mut<Types>): void {
+        this.pending.requests.rewind(mark, this.annotations, types);
     }
 
     inputs(root: NodeId): uint32 {

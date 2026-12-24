@@ -11,6 +11,7 @@ import { CaptureSlot, InputSlot, type Slot, type SlotId, SlotUse, temporarySlot 
 import { Borrow, Copy, Move, Write } from "../core/transfer.js";
 import { type borrow, is, type mut, type uint32 } from "../platform/core.js";
 import { filled } from "./scopes.js";
+import { Call, EvaluationTarget } from "../core/call.js";
 
 const several: uint32 = 0xffff_ffff;
 
@@ -83,14 +84,16 @@ export class Suppliers {
         this.sources.replace(slot.position, before === 0 ? by.position + 1 : several);
     }
 
-    // The closure or the constant in the slot, or in the slot that a loan in it refers to. Null if it is not known.
-    of(slot: SlotId): ClosureBuild | ConstantId | null {
+    // The closure, the constant or the function of a `code` in the slot, or in the slot that a loan in it refers to. Null if it is
+    // not known.
+    of(slot: SlotId): ClosureBuild | ConstantId | EvaluationTarget | null {
         let at = slot;
         for (let step: uint32 = 0; step < this.sources.count(); step += 1) {
             const source = this.sources.at(at.position);
             if (source === 0 || source === several) return null;
             const operation = this.body.rows.operations.at(new Id<OperationRow>(source - 1)).operation;
             if (is<ClosureBuild>(operation)) return operation;
+            if (is<Call>(operation) && is<EvaluationTarget>(operation.target)) return operation.target;
             let next: Taken | null = null;
             if (is<Write>(operation)) next = operation.value;
             else if (is<Copy>(operation)) next = wholeSlot(this.body, operation.place);

@@ -1,0 +1,402 @@
+{
+  "rules": [
+    {
+      "rule": "a text becomes a function that is checked and called like a written one",
+      "cases": [
+        {
+          "name": "an-expression",
+          "library": true,
+          "source": [
+            "export function run(): int32 { return code<(x: int32) => int32>({ text: \"x => x + 1\", types: [] })(4); }"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 5
+            }
+          ]
+        },
+        {
+          "name": "a-block-with-an-error",
+          "library": true,
+          "source": [
+            "export function run(): string {",
+            "    const f = code<(x: int32) => int32>({ text: \"x => { if (x > 2) throw new Error('high'); return x; }\", types: [] });",
+            "    try { return `${f(2)} ${f(3)}`; } catch (e) { return e.message; }",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "high"
+            }
+          ]
+        },
+        {
+          "name": "no-value",
+          "library": true,
+          "source": [
+            "export function run(): string {",
+            "    let all: string[] = [];",
+            "    const add = code<(l: mut<string[]>) => void>({ text: \"l => l.add('one')\", types: [] });",
+            "    const more = code<(l: mut<string[]>) => void>({ text: \"(l) => { for (const x of [1, 2]) l.add(`${x}`); }\", types: [] });",
+            "    add(all);",
+            "    more(all);",
+            "    return all.join(\",\");",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "one,1,2"
+            }
+          ]
+        },
+        {
+          "name": "an-owned-input",
+          "library": true,
+          "source": [
+            "class Slot<T extends Copyable> {",
+            "    item: T;",
+            "    constructor(item: owned<T>) { this.item = move(item); }",
+            "    put(this: mut<Slot<T>>, next: owned<T>): int32 {",
+            "        return code<(d: mut<T>, n: owned<T>) => int32>({ text: \"(d, n) => { d = move(n); return 7; }\", types: [] })(this.item, move(next));",
+            "    }",
+            "}",
+            "export function run(): string { let slot = new Slot<int32>(5); const seven = slot.put(6); return `${seven} ${slot.item}`; }"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "7 6"
+            }
+          ]
+        },
+        {
+          "name": "a-borrowed-result",
+          "library": true,
+          "source": [
+            "class Point { readonly x: int32; constructor(x: int32) { this.x = x; } }",
+            "function pick(a: Point, b: Point, first: boolean): borrow<Point, a | b> {",
+            "    const f = code<(a: Point, b: Point, first: boolean) => borrow<Point, a | b>>({ text: \"(a, b, first) => first ? a : b\", types: [] });",
+            "    return f(a, b, first);",
+            "}",
+            "export function run(): int32 { const p = new Point(4); const q = new Point(5); return pick(p, q, false).x * 10 + pick(p, q, true).x; }"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 54
+            }
+          ]
+        },
+        {
+          "name": "a-value-to-finish-goes-through",
+          "library": true,
+          "source": [
+            "function same<T>(x: owned<T>): T { return code<(x: owned<T>) => T>({ text: \"x => move(x)\", types: [] })(move(x)); }",
+            "export function run(): int32 { return same<int32>(4); }"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4
+            }
+          ]
+        },
+        {
+          "name": "a-value-that-is-not-called",
+          "library": true,
+          "source": [
+            "export function run(): int32 { const f = code<(x: int32) => int32>({ text: \"x => x\", types: [] }); return 3; }"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 3
+            }
+          ]
+        },
+        {
+          "name": "an-own-function-with-this-name",
+          "library": true,
+          "source": [
+            "function code(x: int32): int32 { return x; }",
+            "export function run(): int32 { return code(4); }"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the text is computed from the structure of a type",
+      "cases": [
+        {
+          "name": "a-record",
+          "library": true,
+          "source": [
+            "type User = { name: string, age: int32 };",
+            "",
+            "function printer(type: TypeAst): { text: string, types: TypeReference[] } {",
+            "    if (!is<RecordType>(type)) throw new Error(\"only records can be printed\");",
+            "    let parts: string[] = [];",
+            "    for (const field of type.fields) parts.add(field.name + \"=${x.\" + field.name + \"};\");",
+            "    return { text: \"x => `\" + parts.join(\"\") + \"`\", types: [] };",
+            "}",
+            "",
+            "function print<T>(value: T): string {",
+            "    const write = code<(x: T) => string>(printer(ast<T>()));",
+            "    return write(value);",
+            "}",
+            "",
+            "export function run(): string {",
+            "    return print<User>({ name: \"Ada\", age: 36 });",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "age=36;name=Ada;"
+            }
+          ]
+        },
+        {
+          "name": "types-without-a-name",
+          "library": true,
+          "source": [
+            "type Pair = { first: int32[], second: { n: int32 } };",
+            "",
+            "function count(items: int32[]): uint32 { return items.count; }",
+            "",
+            "function both(type: TypeAst): { text: string, types: TypeReference[] } {",
+            "    if (!is<RecordType>(type) || type.fields.count !== 2) throw new Error(\"a pair has two fields\");",
+            "    return { text: \"<A, B>(x) => { const a: borrow<A> = x.first; const b: borrow<B> = x.second; return `${count(a)} ${b.n}`; }\",",
+            "        types: [type.fields[0].type, type.fields[1].type] };",
+            "}",
+            "",
+            "export function run(): string {",
+            "    const write = code<(x: Pair) => string>(both(ast<Pair>()));",
+            "    return write({ first: [4, 5], second: { n: 7 } });",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "2 7"
+            }
+          ]
+        },
+        {
+          "name": "a-text-that-needs-further-texts",
+          "library": true,
+          "source": [
+            "function printer(type: TypeAst): { text: string, types: TypeReference[] } {",
+            "    if (is<BasicType>(type) && type.name === \"string\") return { text: \"x => x\", types: [] };",
+            "    if (is<ListType>(type)) {",
+            "        return { text: `<E>(x) => { let all = \"[\"; for (const e of x) all += print<E>(e) + \",\"; return all + \"]\"; }`, types: [type.element] };",
+            "    }",
+            "    if (is<RecordType>(type)) {",
+            "        let parts: string[] = [];",
+            "        for (const field of type.fields) parts.add(`\"${field.name}=\" + print(x.${field.name}) + \";\"`);",
+            "        return { text: `x => \"{\" + ${parts.join(\" + \")} + \"}\"`, types: [] };",
+            "    }",
+            "    throw new Error(\"this type cannot be printed\");",
+            "}",
+            "",
+            "function print<T>(value: T): string {",
+            "    const write = code<(x: T) => string>(printer(ast<T>()));",
+            "    return write(value);",
+            "}",
+            "",
+            "export function run(): string {",
+            "    return print<{ name: string, tags: string[] }>({ name: \"Ada\", tags: [\"x\", \"y\"] });",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "{name=Ada;tags=[x,y,];}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a text uses what its file can use",
+      "cases": [
+        {
+          "name": "a-constant-as-a-size-and-a-constant-in-the-text",
+          "library": true,
+          "source": [
+            "function size(): uint32 { return 3; }",
+            "const k: uint32 = size();",
+            "const name: string = \"a\" + \"b\";",
+            "function text(): { text: string, types: TypeReference[] } {",
+            "    return { text: \"x => { const list = new uint8[k](); return x + '\" + name + \"' + `${list[0]}`; }\", types: [] };",
+            "}",
+            "export function run(): string { return code<(x: string) => string>(text())(\"q\"); }"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "qab0"
+            }
+          ]
+        },
+        {
+          "name": "a-request-in-the-argument",
+          "library": true,
+          "source": [
+            "function text(): string { return \"() => 'c'\"; }",
+            "export function run(): string { return code<() => string>({ text: comptime(text()), types: [] })(); }"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "c"
+            }
+          ]
+        },
+        {
+          "name": "a-made-function-in-a-condition",
+          "library": true,
+          "source": [
+            "function text(): string { return \"x => x + 1\"; }",
+            "export function run(): string {",
+            "    const f = code<(x: int32) => int32>({ text: comptime(text()), types: [] });",
+            "    if (f(1) > 1) return \"big\";",
+            "    return \"small\";",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "big"
+            }
+          ]
+        },
+        {
+          "name": "the-type-parameters-of-the-class-and-the-method",
+          "library": true,
+          "source": [
+            "class Pair<U extends Copyable> {",
+            "    value: U;",
+            "    constructor(value: owned<U>) { this.value = move(value); }",
+            "    show<T extends Copyable>(x: T): string {",
+            "        return code<(x: T, y: U) => string>({ text: \"(x, y) => { const a: T = copy(x); const b: U = copy(y); return 'g'; }\", types: [] })(x, this.value);",
+            "    }",
+            "}",
+            "export function run(): string { return new Pair<int32>(3).show<string>(\"s\"); }"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "g"
+            }
+          ]
+        },
+        {
+          "name": "a-method-of-a-bound",
+          "library": true,
+          "source": [
+            "interface Show { show(): string; }",
+            "class Cat implements Show { show(): string { return \"cat\"; } }",
+            "function call<T extends Show>(x: T): string { return code<(x: T) => string>({ text: \"x => x.show()\", types: [] })(x); }",
+            "export function run(): string { return call(new Cat()); }"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "cat"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a name behind new in a text stands for a class with its types",
+      "cases": [
+        {
+          "name": "a-parameter-and-a-name-of-the-list",
+          "library": true,
+          "source": [
+            "class Box<U> { value: U; constructor(value: owned<U>) { this.value = move(value); } }",
+            "class Two<U extends Copyable> { a: U; b: uint32; constructor(a: owned<U>) { this.a = move(a); this.b = 4; } }",
+            "class One { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function element(type: TypeAst): TypeReference {",
+            "    if (is<ListType>(type)) return type.element;",
+            "    throw new Error(\"no list\");",
+            "}",
+            "function make<T>(x: int32): T { return code<(x: int32) => T>({ text: \"x => new T(x)\", types: [] })(x); }",
+            "export function run(): string {",
+            "    const two = code<(x: int32) => Two<int32>>({ text: \"<A>(x) => new A(x)\", types: [element(ast<Two<int32>[]>())] })(3);",
+            "    return `${make<One>(5).n} ${make<Box<int32>>(6).value} ${two.a} ${two.b}`;",
+            "}"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": "5 6 3 4"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

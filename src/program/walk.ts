@@ -1,8 +1,10 @@
 import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
+import { issueLINK08 } from "../diagnostics/codes.js";
 import { chargeDependency } from "../diagnostics/dimensions.js";
+import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import type { DeclarationId } from "../names/declaration.js";
+import { type DeclarationId, spelling } from "../names/declaration.js";
 import { bodyOf } from "../names/locals.js";
 import type { Bindings } from "../names/scopes.js";
 import { type borrow, is, type mut, type uint32 } from "../platform/core.js";
@@ -16,12 +18,24 @@ import type { NodeId } from "../syntax/node.js";
 import { Application, ClassType, ConstructorType, InterfaceType, LibraryType, RecordType, Signature, type TypeId, type TypeRange,
     UnionType } from "../types/type-rows.js";
 import type { TypedBody, TypedRows } from "../typing/body.js";
-import { DirectCall, FunctionReference, ModuleRead, Shown, type TypedExpression } from "../typing/expressions.js";
+import { ArrowValue, DirectCall, FunctionReference, ModuleRead, Shown, type TypedExpression } from "../typing/expressions.js";
 import type { Local } from "../typing/locals.js";
+import { operandRows } from "../typing/requests.js";
 import type { Selected } from "../typing/targets.js";
 import { requirements } from "./deliveries.js";
 import { Helper, Named, NeedResult, Reach, type Step } from "./dependencies.js";
 import type { Initializers } from "./initializers.js";
+import { bodyAt, placeOf } from "./requests.js";
+import type { Waiting } from "./waiting.js";
+
+// A constant of a file for all targets calls a function of such a file. Its body does not count, so it cannot run.
+export function unread(bindings: Bindings, id: DeclarationId, site: NodeId | null, reports: mut<Reports>): boolean {
+    const syntax = bindings.syntax();
+    if (site === null || !syntax.outlined(bindings.definition(id))) return false;
+    const name = bindings.nameNode(id);
+    reports.report(Finding.named(issueLINK08, syntax.span(site), spelling(syntax, name), syntax.span(name)));
+    return true;
+}
 
 // The types that one body names, each once, with the place where it was first seen.
 class Names {
@@ -170,6 +184,29 @@ export class Walk {
         if (!this.body(names, body, code, reports)) return false;
         names.push(work);
         for (let i: uint32 = 0; i < rowCount(code); i += 1) appendRow<Step>(work, rowAt(code, i));
+        return true;
+    }
+
+    // The same for the text of one `code`. If the function around it is generic, its bounds can be used too.
+    text(this: mut<Walk>, outer: TypedRows, waiting: Waiting, work: mut<List<Step>>, reports: mut<Reports>): boolean {
+        let names = new Names();
+        const place = placeOf(outer, waiting.place);
+        const rows: borrow<TypedRows> = bodyAt(outer, place.body);
+        const needed = operandRows(rows, place.row);
+        for (let i: uint32 = 0; i < needed.count(); i += 1) {
+            if (needed.at(i) === 0) continue;
+            const row = rows.expressions.at(rows.expressionAt(i));
+            const value = row.meaning;
+            if (is<ArrowValue>(value) && !this.body(names, rowAt(rows.arrows, value.body), work, reports)) return false;
+            if (!this.row(names, row, work, reports)) return false;
+        }
+        const key = waiting.key();
+        if (key !== null) {
+            if (key.owner !== null) names.add(waiting.place, key.owner);
+            this.argumentsOf(names, waiting.place, key.actuals);
+            if (!this.bounded(waiting.place, key.declaration, key.actuals, work, reports)) return false;
+        }
+        names.push(work);
         return true;
     }
 

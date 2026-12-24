@@ -2,15 +2,15 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
-import { issueCONST01, issueCONST02, issueKIND03, issueLINK08 } from "../diagnostics/codes.js";
+import { issueCONST01, issueCONST02, issueKIND03 } from "../diagnostics/codes.js";
 import { chargeDependency } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports, TrialFindings } from "../diagnostics/reports.js";
-import { type Declaration, type DeclarationId, spelling } from "../names/declaration.js";
+import type { Declaration, DeclarationId } from "../names/declaration.js";
 import { bodyOf } from "../names/locals.js";
 import { evaluation } from "../names/destructuring.js";
 import type { Bindings } from "../names/scopes.js";
-import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
+import { is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
 import type { HeaderTasks } from "../signatures/headers.js";
@@ -19,11 +19,10 @@ import { ConstantAnswer, Failed, Finished, type HeaderId, type HeaderTask, NeedC
 import { circularResult } from "../signatures/results.js";
 import type { Span } from "../source/span.js";
 import { ModuleConstant, Routine } from "../syntax/declaration.js";
-import type { NodeId } from "../syntax/node.js";
 import { Local } from "../syntax/statement.js";
 import { Unresolved } from "../typing/returned.js";
 import type { Bodies } from "./bodies.js";
-import { Entry, Found, Helper, Marks, Named, NeedResult, NeedType, Path, Question, Reach, siteOf, type Step, Useful } from "./dependencies.js";
+import { Entry, Found, Helper, Marks, Named, NeedResult, NeedType, origin, Path, Question, Reach, siteOf, type Step, Useful } from "./dependencies.js";
 import { Early } from "./fragments.js";
 import type { Initializers } from "./initializers.js";
 import type { Intact } from "./intact.js";
@@ -31,19 +30,11 @@ import { decides, Needs, outlook, running } from "./needs.js";
 import type { Evaluations } from "./outcomes.js";
 import { Asked, Reached, requestsIn } from "./private.js";
 import { ask, check, generic, request, written } from "./translation.js";
-import { headersOf, Walk } from "./walk.js";
+import type { Waiting } from "./waiting.js";
+import { headersOf, unread, Walk } from "./walk.js";
 
 const typing: uint32 = 0;
 const asking: uint32 = 1;
-
-// A constant of a file for all targets calls a function of such a file. Its body does not count, so it cannot run.
-function unread(bindings: Bindings, id: DeclarationId, site: NodeId | null, reports: mut<Reports>): boolean {
-    const syntax = bindings.syntax();
-    if (site === null || !syntax.outlined(bindings.definition(id))) return false;
-    const name = bindings.nameNode(id);
-    reports.report(Finding.named(issueLINK08, syntax.span(site), spelling(syntax, name), syntax.span(name)));
-    return true;
-}
 
 // Gives every source what it needs before its types are checked. A step reads its state again after its needs.
 export class Order {
@@ -304,6 +295,23 @@ export class Order {
         return new Reached(move(constants), move(helpers), applied, false);
     }
 
+    // What the texts of one round of `code` can run. Null after a finding.
+    texts(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, waiting: owned<List<Waiting>>, reports: mut<Reports>): Reached | null {
+        this.begin();
+        const marks = this.marks();
+        for (let i: uint32 = 0; i < rowCount(waiting); i += 1) {
+            const row = rowAt(waiting, i);
+            let steps = createList<Step>();
+            let headers = tasks.view();
+            let code = new Walk(bindings, headers, this.inputs);
+            if (!code.text(this.bodies.source(row.owner).rows(), row, steps, reports)) return null;
+            while (rowCount(steps) !== 0) if (!this.run(bindings, tasks, popRow(steps), reports)) return null;
+        }
+        let reached = this.reached(bindings, tasks, marks);
+        reached.waiting = move(waiting);
+        return move(reached);
+    }
+
     private begin(this: mut<Order>): void {
         this.serial += 2;
         this.walks.append(this.serial);
@@ -454,7 +462,7 @@ export class Order {
             const depth = rowCount(this.work);
             const next: Step = rowAt(this.work, depth - 1);
             const site = siteOf(next);
-            const charged = site === null ? this.origin(bindings, next) : bindings.syntax().span(site);
+            const charged = site === null ? origin(bindings, next) : bindings.syntax().span(site);
             if (!reports.admitWork(chargeDependency, 1, charged)) return false;
             const marks = this.marks();
             const entering = this.path.enter(new Entry(depth, next, marks));
@@ -471,17 +479,6 @@ export class Order {
         this.fail(tasks, proposal);
         const entry = this.path.at(proposal);
         return this.giveUp(entry);
-    }
-
-    private origin(bindings: Bindings, step: Step): Span {
-        const syntax = bindings.syntax();
-        if (is<Question>(step)) return syntax.span(step.node);
-        if (is<Named>(step)) return syntax.span(step.site);
-        if (is<Helper>(step)) return syntax.span(bindings.nameNode(step.id));
-        if (is<Reach>(step)) return syntax.span(bindings.nameNode(step.id));
-        if (is<NeedType>(step)) return syntax.span(bindings.nameNode(step.id));
-        if (is<NeedResult>(step)) return syntax.span(bindings.nameNode(step.id));
-        throw new Error("Step without a site");
     }
 
     // The initializers and functions that waited for the failed one have no type either.

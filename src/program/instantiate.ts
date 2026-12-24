@@ -225,10 +225,33 @@ class Filling {
         return true;
     }
 
-    private answers(key: InstanceKey, demand: Demand, map: mut<Relocation>, output: mut<Arena<Constant>>): void {
+    // Reserves the functions that `code` made for this application. A private body has none.
+    private functions(key: InstanceKey, demand: mut<Demand>, reports: mut<Reports>): boolean {
         const sites: borrow<List<EvaluationTarget>> = this.part.references.evaluations;
         for (let i: uint32 = 0; i < rowCount(sites); i += 1) {
             const target = rowAt(sites, i);
+            const found = target.made ? demand.answers.made.find(target.fragment, key) : null;
+            if (found !== null && demand.request(found.key, this.site, reports) === null) return false;
+        }
+        return true;
+    }
+
+    private supplyMade(key: InstanceKey, demand: mut<Demand>, map: mut<Relocation>, target: EvaluationTarget, output: mut<Arena<Constant>>): void {
+        const found = demand.answers.made.find(target.fragment, key);
+        if (found === null || map.supplied(target)) return;
+        const body = demand.required(found.key);
+        map.supplyMade(target, body, output.add(new CallableConstant(found.form, body)));
+        appendRow(demand.conversions, new Conversion(body, found.form, this.site));
+    }
+
+    private answers(key: InstanceKey, demand: mut<Demand>, map: mut<Relocation>, output: mut<Arena<Constant>>): void {
+        const sites: borrow<List<EvaluationTarget>> = this.part.references.evaluations;
+        for (let i: uint32 = 0; i < rowCount(sites); i += 1) {
+            const target = rowAt(sites, i);
+            if (target.made) {
+                this.supplyMade(key, demand, map, target, output);
+                continue;
+            }
             const answer = demand.answers.at(target.fragment, key);
             if (is<Id<ModuleConstantKey>>(answer)) map.supply(target, answer);
             else map.supply(target, output.add(answer));
@@ -236,8 +259,9 @@ class Filling {
     }
 
     // The ids of all that the bodies name. Null if the work is refused.
-    relocate(headers: mut<Headers>, context: Specialization, demand: mut<Demand>, reports: mut<Reports>): Relocation | null {
+    relocate(headers: mut<Headers>, key: InstanceKey, context: Specialization, demand: mut<Demand>, reports: mut<Reports>): Relocation | null {
         let map = new Relocation();
+        if (!this.functions(key, demand, reports)) return null;
         if (!this.types(headers, context, demand, map, reports)) return null;
         if (!this.calls(headers, context, demand, map, reports)) return null;
         if (!this.requirements(headers, context, demand, map, reports)) return null;
@@ -314,7 +338,7 @@ export class Expansion {
         if (reports.stopped() || reports.findingCount() !== before) return null;
         const start = demand.layouts.count();
         const filling = new Filling(this.part(), this.shared, this.site);
-        let map = filling.relocate(headers, context, demand, reports);
+        let map = filling.relocate(headers, key, context, demand, reports);
         return map !== null && demand.expand(headers, key.declaration, start, reports) ? move(map) : null;
     }
 

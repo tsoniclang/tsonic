@@ -6,6 +6,7 @@ import { issueCONST03 } from "../diagnostics/codes.js";
 import { chargeDependency } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
+import { type ComputedText, computedText } from "../evaluate/computed.js";
 import { codeOf } from "../evaluate/frame.js";
 import { Machine } from "../evaluate/machine.js";
 import { Escaped, NeededConstant, NeededInstance, Produced, Prohibited, Refused, Trail } from "../evaluate/outcome.js";
@@ -18,11 +19,12 @@ import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } fr
 import type { Headers } from "../signatures/completed.js";
 import type { Span } from "../source/span.js";
 import { ModuleConstant } from "../syntax/declaration.js";
+import { Call } from "../syntax/expression.js";
 import type { NodeId } from "../syntax/node.js";
 import type { TypeId } from "../types/type-rows.js";
 import { kindBoolean } from "../types/domains.js";
 import type { Bodies } from "./bodies.js";
-import { Demand, demandCode } from "./demand.js";
+import { Demand, demandGroup } from "./demand.js";
 import { Evaluation } from "./evaluation.js";
 import { compareValues } from "./fixed-values.js";
 import { Initializers } from "./initializers.js";
@@ -31,6 +33,7 @@ import { argumentFailure, type Evaluations, failure } from "./outcomes.js";
 import { ProgramRows } from "./program.js";
 import { generic } from "./translation.js";
 import { Bounds } from "../typing/bounds.js";
+import { textField, typesField } from "../typing/computed.js";
 import { Results } from "./bounds.js";
 import { Answers } from "./answers.js";
 import { Values, Writer } from "./values.js";
@@ -73,6 +76,8 @@ export class Execution {
     private failed: PairIndex;
     private active: PairIndex;
     private work: List<Running>;
+    // The texts of `code`, each null after a finding.
+    private computed: List<ComputedText | null>;
 
     constructor(bindings: Bindings, requests: PrivateGroup, bodies: Bodies, rows: owned<ProgramRows>) {
         this.bodies = bodies;
@@ -85,6 +90,7 @@ export class Execution {
         this.failed = new PairIndex();
         this.active = new PairIndex();
         this.work = createList<Running>();
+        this.computed = createList<ComputedText | null>();
     }
 
     // An earlier request already paid for this value.
@@ -102,8 +108,10 @@ export class Execution {
     refused(position: uint32): boolean { return this.failed.lookup(this.requests.whole(position), 0) !== null; }
 
     private name(position: uint32): Span {
+        const syntax = this.bindings.syntax();
         const site = this.requests.site(this.bindings, position);
-        return this.bindings.syntax().span(site);
+        const data = this.requests.isText(position) ? syntax.production(site) : null;
+        return syntax.span(is<Call>(data) ? data.callee.of(site) : site);
     }
 
     // Gather the suspended calls only on failure. The machine stores a trail from the innermost operation out.
@@ -270,6 +278,10 @@ export class Execution {
             this.failed.insert(position, 0, 0);
             return false;
         }
+        if (this.requests.isText(position)) {
+            appendRow<ComputedText | null>(this.computed, computedText(done.machine, headers.types(), result, textField, typesField));
+            return true;
+        }
         const first = this.rows.constants.count();
         let output = new Writer(this.rows, headers.types());
         const value = constantOf(done.machine.memory, output, evaluations.account, result);
@@ -334,6 +346,25 @@ export class Execution {
             if (reports.stopped()) return false;
         }
         return true;
+    }
+
+    // Computes the texts of a round in their order. False if the work is refused.
+    texts(this: mut<Execution>, headers: mut<Headers>, evaluations: mut<Evaluations>, count: uint32, reports: mut<Reports>): boolean {
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const position = this.requests.text(i);
+            this.request(headers, evaluations, position, reports);
+            if (reports.stopped()) return false;
+            if (this.missing !== null) throw new Error("Missing constant of a text");
+            if (rowCount(this.computed) === i) appendRow<ComputedText | null>(this.computed, null);
+        }
+        return true;
+    }
+
+    takeTexts(this: owned<Execution>): List<ComputedText | null> {
+        const empty = createList<ComputedText | null>();
+        const found = move(this.computed);
+        this.computed = move(empty);
+        return move(found);
     }
 
     // The scalar of one request. Null if it has none, was refused, or reached a constant that is missing here.
@@ -419,10 +450,22 @@ export class Constants {
         this.evaluations = move(evaluations);
     }
 
+    // The texts of one round of `code`, each null after a finding. Null if none of them can run.
+    texts(this: mut<Constants>, bindings: Bindings, headers: mut<Headers>, bodies: mut<Bodies>, reached: Reached,
+        reports: mut<Reports>): List<ComputedText | null> | null {
+        let demand = new Demand(bindings, demandGroup);
+        let code = new ProgramRows();
+        const nothing: Asked | null = null;
+        let group = new PrivateGroup(bindings, this.requests, reached, nothing);
+        if (!group.verify(headers, bodies, demand, code, reports)) return null;
+        let execution = new Execution(bindings, group, bodies, move(code));
+        return execution.texts(headers, this.evaluations, rowCount(reached.waiting), reports) ? move(execution).takeTexts() : null;
+    }
+
     // What the constants of a refused project say for themselves.
     independent(this: mut<Constants>, bindings: Bindings, headers: mut<Headers>, bodies: mut<Bodies>, left: Remains,
         reports: mut<Reports>): void {
-        let demand = new Demand(bindings, demandCode);
+        let demand = new Demand(bindings, demandGroup);
         let code = new ProgramRows();
         let helpers = new IdList<Declaration>();
         for (let i: uint32 = 0; i < left.helpers.count(); i += 1) helpers.append(left.helpers.at(i));
@@ -438,7 +481,7 @@ export class Constants {
 
     finish(this: mut<Constants>, demand: mut<Demand>, headers: mut<Headers>, bodies: mut<Bodies>, rows: mut<ProgramRows>,
         reports: mut<Reports>): boolean {
-        let calls = new Demand(demand.bindings, demandCode);
+        let calls = new Demand(demand.bindings, demandGroup);
         let code = new ProgramRows();
         const reached = new Reached(this.requests.ready(), bodies.selected(), bodies.applied(), true);
         const nothing: Asked | null = null;

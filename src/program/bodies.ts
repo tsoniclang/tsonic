@@ -6,6 +6,8 @@ import type { Operand } from "./requests.js";
 import type { Body } from "../core/body.js";
 import { type List } from "../platform/list.js";
 import { type Source, symbolic, written } from "./translation.js";
+import type { Made } from "./made.js";
+import { type Waiting, waitingIn } from "./waiting.js";
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import type { Constant } from "../core/constant.js";
@@ -18,7 +20,7 @@ import type { Headers } from "../signatures/completed.js";
 import type { Selected } from "../typing/targets.js";
 import { Demands } from "../verify/demands.js";
 import { Threads } from "../verify/threads.js";
-import { publish, publishClosure } from "./declarations.js";
+import { publish, publishClosure, settled } from "./declarations.js";
 import { Bonds } from "./bonds.js";
 import { Demand } from "./demand.js";
 import { contained, Groups } from "./groups.js";
@@ -30,9 +32,13 @@ import { Templates } from "./templates.js";
 // The function, then its arrows in the order of their numbers.
 function deliver(bindings: Bindings, facts: Facts, target: Selected, code: owned<GroupCode>, rows: mut<ProgramRows>): void {
     let rest = move(code);
-    publish(bindings, facts.headers, target, rest.take(), rows);
+    const body = rest.take();
+    settled(body.body, facts.demand.early);
+    publish(bindings, facts.headers, target, move(body), rows);
     while (rest.count() !== 0) {
-        publishClosure(bindings, facts.headers, facts.demand.arrows, rest.take(), rows);
+        const arrow = rest.take();
+        settled(arrow.body, facts.demand.early);
+        publishClosure(bindings, facts.headers, facts.demand.arrows, move(arrow), rows);
     }
 }
 
@@ -94,9 +100,25 @@ export class Bodies {
         this.bonds = new Bonds();
     }
 
-    expand(this: mut<Bodies>, headers: mut<Headers>, group: mut<Demand>, search: mut<Activations>, reports: mut<Reports>): boolean {
-        return search.expand(headers, group, this.templates, reports);
+    expand(this: mut<Bodies>, headers: mut<Headers>, group: mut<Demand>, search: mut<Activations>, waiting: List<Waiting>,
+        reports: mut<Reports>): boolean {
+        return search.texts(headers, group, this.templates, waiting, reports) && search.expand(headers, group, this.templates, reports);
     }
+
+    // The places of `code` without a function. The findings of this search come again from the program.
+    waiting(this: mut<Bodies>, bindings: Bindings, headers: mut<Headers>, made: Made, reports: mut<Reports>): List<Waiting> {
+        this.templates.retain(true);
+        reports.beginSearch();
+        const quiet = reports.beginTrial();
+        const found = waitingIn(bindings, headers, this.templates, made, reports);
+        reports.discardTrial(quiet);
+        reports.endSearch();
+        this.templates.retain(false);
+        return move(found);
+    }
+
+    // A function that `code` made. It is checked, and what it calls can have requests.
+    add(this: mut<Bodies>, id: DeclarationId): void { this.templates.sources.mark(id); }
 
     appliedOperand(this: mut<Bodies>, headers: mut<Headers>, group: mut<Demand>, input: Operand,
         rows: mut<ProgramRows>, reports: mut<Reports>): boolean {
