@@ -2,7 +2,7 @@ import { mkdir, mkdtemp } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { catalog, chosen, read } from "./catalog.mjs";
 import { formOf } from "../cases/forms.mjs";
-import { listedHere, reasonFor } from "./intended.mjs";
+import { entryFor, listedHere } from "./intended.mjs";
 import { judge } from "./judge.mjs";
 import { released } from "./released.mjs";
 import { costTable, counts, growthTable, stageTable } from "./report.mjs";
@@ -61,7 +61,7 @@ async function compare([old, present, ...names]) {
         const released = was.get(name), current = is.get(name);
         const wrong = observe?.(current);
         if (wrong) return { name, released, current, result: "differ", text: wrong };
-        const row = { name, released, current, ...judge(released, current, reasonFor(name), !name.startsWith("closures/")) };
+        const row = { name, released, current, ...judge(released, current, entryFor(name), !name.startsWith("closures/")) };
         if (row.result !== "differ" || current.failed !== undefined || !released.outcome?.refused) return row;
         const reason = formOf((await read(catalogued, name)).modules, released.outcome, current.outcome);
         return reason === null ? row : { ...row, result: "intended", text: reason };

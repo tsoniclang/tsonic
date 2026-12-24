@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { current } from "./current.mjs";
 import { formOf } from "./forms.mjs";
-import { intended } from "./intended.mjs";
+import { intended, reasonOf } from "./intended.mjs";
 import { judge } from "./judge.mjs";
 import { readCases } from "./read.mjs";
 
@@ -10,6 +10,14 @@ const cases = new Map((await readCases()).map(({ name, content }) => [name, cont
 
 test("the differences of 0.2.0 are those of cases that exist", () => {
     assert.deepEqual([...intended.keys()].filter(name => !cases.has(name)), []);
+});
+
+test("an entry explains only the outcome of 0.2.0 that it lists", async () => {
+    const name = "constants/later-instances:in-an-arrow-that-another-function-calls", entry = intended.get(name);
+    const stopped = async text => (await judge({ check() { throw new Error(text); } }, cases.get(name))).failed;
+    assert.equal(reasonOf(entry, await stopped("Expired activation")), entry.reason);
+    assert.deepEqual([reasonOf(entry, await stopped("Unrelated error")), reasonOf(entry, undefined)], [null, null]);
+    assert.deepEqual([reasonOf("known", undefined), reasonOf("known", await stopped("Unrelated error")), reasonOf(undefined, undefined)], ["known", null, null]);
 });
 
 test("a form is the reason only where it stands, and with the code that 0.2.0 gives there", () => {

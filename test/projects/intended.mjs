@@ -41,9 +41,7 @@ const projects = new Map([
 // The entries for cases are checked by the command for cases, which compares more of a finding than this one.
 export function listedHere(name) { return projects.has(name); }
 
-// `error` is the text of the internal error of 0.2.0 that the entry is for, or null. Null without an entry.
-export function reasonFor(name) {
+export function entryFor(name) {
     const original = name.replace(/^variants\//, "cases/");
-    const entry = projects.get(original) ?? cases.get(original.replace(/^cases\//, "")) ?? null;
-    return typeof entry === "string" ? { error: null, reason: entry } : entry;
+    return projects.get(original) ?? cases.get(original.replace(/^cases\//, ""));
 }
