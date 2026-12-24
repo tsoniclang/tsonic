@@ -25,18 +25,15 @@ A program that imports such a package can only be built for JavaScript.
 
 ## Modules of Node
 
-There are two ways to get `node:fs`, `node:path` and the others.
-
-| Installed | What the program gets |
-| --- | --- |
-| `@tsonic/node-js` | A library in Tsonic with a part of the interface of Node. Its [scope](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md) lists the functions. |
-| `@types/node` | The types of Node itself, with everything that the compiler can use |
+The names `node:fs`, `node:path` and the others belong to a library in Tsonic, `@tsonic/node-js`. It has the same names and types on every platform.
 
 ```sh
 npm install @tsonic/node-js
 ```
 
-If `@tsonic/node-js` is installed, all names with `node:` come from it. A module that it does not have, such as `node:zlib`, is then `LINK07`. For such a module, use `@types/node` in a program without `@tsonic/node-js`. Both can be installed together, because other packages use `@types/node` for their types.
+Without it, an import of `node:fs` is `LINK07`, and the message names the library.
+
+Without the prefix, `"fs"` and `"path"` are the modules of Node itself, on JavaScript only. They need the types of Node, `npm install --save-dev @types/node`. A few modules of Node have only a name with the prefix, such as `node:sqlite`. If the library does not have such a module, a [native file](external.md) can import it.
 
 `console`, `Math` and `Date` are in the library `@tsonic/globals-js`. Its module is called `js:globals`.
 
@@ -82,7 +79,7 @@ An exported value and a field of an object of the package are read with a call. 
 
 ```ts sketch
 import { fetch } from "node-fetch";
-import { EOL } from "node:os";
+import { EOL } from "os";
 
 export async function status(url: owned<string>): Task<string> {
     const response = await fetch(url);

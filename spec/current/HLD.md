@@ -21,6 +21,10 @@ For a new decision of the design this means:
 
 **The one exception** is a pattern `/…/`. It means what ECMAScript says on every target. JavaScript uses the engine of its platform. Every other target has an engine that is written for its platform. ([Regular expressions](lld/19-regular-expressions.md))
 
+## Second condition: the tools of the platform build
+
+A backend gives ordinary sources or modules of its platform. The tools of the platform build, bundle and publish them, and connect them with everything else: packages, frameworks, other languages. We do nothing for that integration. Who needs a package writes a small wrapper for it, a module with a [native file](lld/13-modules.md#4-the-file-of-a-module).
+
 ## 1. Stages
 
     source text

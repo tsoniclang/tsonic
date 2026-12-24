@@ -193,7 +193,7 @@ This is the common mechanism, and it is in the compiler. No target has to know a
 - A name that begins like a path is refused. `tsonic`, and everything that begins with `tsonic/` or `tsonic:`, cannot be the name of a library, so none can look like a part of the language. An import of it is LINK07 and is not passed on.
 - **Two owners.** For each package its own direct libraries count. If two of them cover the same name, for example `acme` and `acme/db`, or `node:` and `node:fs`, that is LINK02 before the check, whether or not each of them has the module. There is no choice of the longer one. Two packages of one program can use different libraries or versions for the same name.
 - **After the owner is found, it stays.** If it does not have the module, is not made for the target or lacks the export, that is the error. The target is not asked then.
-- The rule is the same for all targets. The answer can differ, because the installed libraries differ. A library with the name `node:` is also taken on JavaScript, if it is installed there. Without one, `node:fs` reaches the target js, which knows it as Node's own module.
+- The rule is the same for all targets. The answer can differ, because the installed libraries differ. **One name has one meaning:** a target says which names are its own, and none of them belongs to a library of ours. For every other name the import is LINK07 with what has to be installed. So `node:fs` is the library that covers `node:` on every target, JavaScript included, and `"fs"` is Node's own module, on JavaScript only.
 
 **The language.** Its names can be used in every file of every package on every target, without an import. [LANGUAGE.md](../LANGUAGE.md#names-of-the-language) has the list.
 
@@ -202,7 +202,7 @@ This is the common mechanism, and it is in the compiler. No target has to know a
 - They have a low rank: a name that the file declares or imports comes first, so a class of a program can be called `Task`. A module can pass a name of the language on, also with another name: `export { Task as LanguageTask, move }`. It stays the same declaration, for types and for values. A file that needs both names imports it from there.
 - Syntax leads to the roles of the language directly, and a written name goes the ordinary way. In a file with a class `int32`, the brackets in `int32[3]` still make an array, and its elements are the class of the file. A message says "built-in `Task`" where a file has its own.
 
-An import without an owner is LINK07 with the reason, for example "no installed library has `node:fs`, and .NET does not know it".
+An import without an owner is LINK07 with the reason, for example "no installed library has `node:fs`".
 
 **One name, several libraries.** Everyone can publish a library with any name, also with one that another library has. The project decides by installing one of them. So a library for .NET and one for Mojo can both be `acme`, and somebody else can replace either. The code that imports `acme` does not change.
 
@@ -251,7 +251,7 @@ A stage before the check. The compiler says what it needs, and the caller suppli
 
 ## 8. Building
 
-Two compiles. Tsonic checks the program and translates it. The compiler of the platform makes the program from the output, the native files and the libraries. Tsonic does not start the second one.
+Two compiles. Tsonic checks the program and translates it. The compiler of the platform makes the program from the output, the native files and the libraries. Tsonic does not start the second one, and it does nothing for what comes after it: that is the [second condition](../HLD.md#second-condition-the-tools-of-the-platform-build) of the design.
 
 | Target | Before: install libraries | 1. `tsonic-<target> build` writes | 2. The tool of the platform |
 | --- | --- | --- | --- |
@@ -362,7 +362,7 @@ What stays in a backend: its settings, reading its libraries, the runtime, what 
 
 The settings are in `tsonic.json`; Tsonic packages come from the package manager of each platform; an npm package can be imported directly, and what it does while it is loaded is outside the promises of the language ([part 14](14-descriptions.md), section 12); the names of the language are always there and have no module; there is no standard library, only `node:` and `js:` as ordinary libraries; a project can make any module ambient; a closed type for unknown values ([part 15](15-iteration-and-async.md), section 6).
 
-A target accepts every form of name that is natural on its platform (N4), so `"fs"` on JavaScript is Node's own module.
+A target accepts every form of name that is natural on its platform (N4), except those of [section 6](#6-finding-a-library-name) that a library of ours covers.
 
 The three steps of section 6 are the common mechanism, and every target accepts names such as `x:y` beside its own forms; no library mixes languages of several platforms; our libraries are ordinary ones that anybody can replace; `./a/b` without an ending.
 

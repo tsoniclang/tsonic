@@ -4,7 +4,7 @@
 
 State: built for JavaScript, with the types of npm packages. [Section 11](#11-what-is-built-and-what-a-target-needs) says what is not built.
 
-A program uses a library of a platform that has no Tsonic source. The target reads the library and tells the checker everything that the checker needs. This part says what that is, for .NET, Rust, Mojo and npm, in one form.
+A program uses a library of a platform that has no Tsonic source. The target reads the library and tells the checker everything that the checker needs. This part says what that is, for .NET, Rust, Mojo and npm, in one form. It is about what the checker has to know. For building and connecting, the [second condition](../HLD.md#second-condition-the-tools-of-the-platform-build) of the design holds.
 
 ## 1. Principles
 

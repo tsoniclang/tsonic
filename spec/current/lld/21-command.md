@@ -23,7 +23,7 @@ The folder in which the command runs is the package. No other folder can be name
 
 - For a package that can be built, `check` and `build` find the same, because `check` also makes the output, and looks at the place where it would go. It writes, moves and removes nothing. An error of the disk while writing can only happen in `build`.
 - `N` in `Checked N modules` is the number of modules with a source, those of libraries included.
-- There is no `run`. The last lines of `build` say what to start next. They come from the target.
+- There is no `run`: the tools of the platform do what comes after `build`, by the [second condition](../HLD.md#second-condition-the-tools-of-the-platform-build) of the design. The last lines of `build` say what to start next. They come from the target.
 - `--diagnostics` is the greatest number of findings, 200 without it.
 - **Everything that changes the result is in `tsonic.json`.** A target has settings there and no options of its own. **Reason:** the same package gives the same output for everybody, and all commands have the same arguments.
 

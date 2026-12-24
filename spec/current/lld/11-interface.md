@@ -243,12 +243,12 @@ In the compiler each fact that is built is one class of the union `Fact`. A name
 
 Before it writes anything, the backend compares these ids with its own table: every id has exactly one link of the same instance, and the link supports the closed types. The target also compares the content that it described with the one that it links, both of which it has itself. A link that is missing, double, old or does not fit refuses the program. **Reason:** the compiler could only carry links from one side of the backend to the other.
 
-**Example.** `import { statSync } from "node:fs"` and `.size` in an application for JavaScript, without an installed library `node:`:
+**Example.** `import { statSync } from "fs"` and `.size` in an application for JavaScript:
 
-    wantedModules  ->  { state: "open", rows: [{ instance: "app", specifier: "node:fs", path: null, names: ["statSync"], module: "main.ts", … }] }
+    wantedModules  ->  { state: "open", rows: [{ instance: "app", specifier: "fs", path: null, names: ["statSync"], module: "main.ts", … }] }
     spelledMembers ->  ["size"]
 
-    describeModule(p, "node@26.13.1", "fs", "node:fs", "sha256:…")
+    describeModule(p, "node@26.13.1", "fs", "fs", "sha256:…")
     declareItem(p, "fs.statSync(string)", "statSync", "statSync", "export declare function statSync(path: string): Stats;")
     stateRequires(p, "fs.statSync(string)", "whole", 0, "nothing", null)
     stateThread(p, "fs.statSync(string)", "program", 0)
@@ -260,8 +260,8 @@ Before it writes anything, the backend compares these ids with its own table: ev
     stateThread(p, "fs.Stats.size", "program", 0)
     omitItem(p, "fs.statSync(string,StatOptions)", null, "statSync", 2, "the options decide between two results")
     omittedInput(p, "fs.statSync(string,StatOptions)", 0, "string")
-    mapModule(p, "app", "node:fs", "node@26.13.1", "fs")
+    mapModule(p, "app", "fs", "node@26.13.1", "fs")
 
-Nothing says whether `statSync` can fail, so it can. A call with a text and a second input is LINK10 with the reason. If `node:fs/promises` is described too and gives the same `Stats`, that module has `referTo(p, "Stats", "fs.Stats")` and no class of its own.
+Nothing says whether `statSync` can fail, so it can. A call with a text and a second input is LINK10 with the reason. If `"fs/promises"` is described too and gives the same `Stats`, that module has `referTo(p, "Stats", "fs.Stats")` and no class of its own.
 
 **Tests** on the invented target, beside those of part 14: the same version installed twice, with `referTo`, `passOn` and facts on both; two versions with the same spelling under two local names; two modules that refer to each other; a row for a file whose text has changed; `f(string)` given and `f(int32)` omitted, called with each, and with an omitted `f` whose input is unknown; a re-export in a later source that wants one more name; `"./x"` missing in one of two folders; a source with an error and an exhausted limit while collecting, with one and with five calls of `wantedModules`; a backend table with a missing, a double and an old link.
