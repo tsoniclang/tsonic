@@ -25,6 +25,8 @@ A case is a program and what the language says about it: accepted, refused with 
 | `test/cases/shortest.mjs` | the shortest text of a number, worked out with whole numbers only, and numbers in the middle between two texts. The tests of a backend use it too. | |
 | `test/cases/evaluated.test.mjs` | the test: the interpreter gives the results of the calls of all cases, and the digits of JavaScript for numbers | a backend |
 | `test/cases/order.test.mjs` | the test: the declarations, imports, modules and roots of a case can stand in another order, and the outcome is the same. `STEP=1` takes all cases. | the places of findings |
+| `test/cases/added.mjs` | the same project with a text of `code` added to it ([below](#a-case-with-a-text-added)) | what a text can have |
+| `test/cases/added.test.mjs` | the test: with the added text a case has the same outcome. `STEP=1` takes all cases. | the results of calls, which a backend compares |
 | `test/cases/cases.test.mjs` | the test: every file is well formed, `intended.mjs` names existing cases, and every case agrees with the current compiler. No list names the cases, so a new one cannot be left out. | |
 
 `released.mjs` and `current.mjs` make an object with the same two functions, `check(project)` and `call(project, calls)`. They are the only files that know a compiler.
@@ -144,6 +146,22 @@ node test/cases/run.mjs released PACKAGE [NAME ...]
 A name selects a case, a file or a group. Both print each difference and a table by group: agree, differ. The command ends with status 1 if a case differs that neither `intended.mjs` nor `forms.mjs` explains, or if a listed case agrees with 0.2.0.
 
 `npm test` runs `cases.test.mjs`. A case that does not agree with the compiler yet is committed together with the change that makes it agree.
+
+### A case with a text added
+
+A made function comes after the checks of the project, so each check has to be right for rows that are added later ([part 23](23-code.md#10-checks-that-run-once)). To find a check that is not, a case is checked once more with a [`code`](23-code.md) added. `added(compiler)` of `added.mjs` makes a compiler from a compiler, with the same two functions, so `judge.mjs` compares as always.
+
+- The project gets one more module beside the first root. It has a class with a bound and a function that calls a `code`. The text writes a record type and applies the class to it.
+- The first root gets one more line at its end, which imports this function. So the search comes to the text, and no place in the case moves. A finding at the end of the root, such as a missing `main`, is compared with the end as it was.
+- The outcome, all findings with their places, and the results of the calls have to be those of the case.
+- An accepted case has to have the finding of a wrong text, if the added text is wrong. So it is known that the text was read.
+
+Left out are
+
+- the cases with `limits`, `cuts` or `limited`, because the added module counts in every account,
+- the cases that are `invalid` or have a finding of the grammar (`SYN…`), because no text is read then. The line would also belong to a construct that has no end.
+
+A case whose first root is not UTF-8 stays as it is.
 
 ## 5. What is no case
 

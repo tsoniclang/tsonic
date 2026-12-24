@@ -540,6 +540,53 @@
           "calls": [{ "call": "run", "with": [true], "gives": 1 }, { "call": "run", "with": [false], "gives": 2 }]
         }
       ]
+    },
+    {
+      "rule": "A body that is checked twice has the same result both times",
+      "cases": [
+        {
+          "name": "a-value-that-came-later",
+          "library": true,
+          "source": [
+            "function size(): uint32 { return 3; }",
+            "function f(b: boolean, x: int32) { try { if (b) return x << comptime(size()); return \"a\"; } finally { return 5; } }",
+            "export function run(): int32 { return f(true, 1) + f(false, 1); }"
+          ],
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "gives": 10
+            }
+          ]
+        },
+        {
+          "name": "an-error-in-another-function",
+          "library": true,
+          "source": [
+            "function f(b: boolean) { try { if (b) return 1; return \"a\"; } finally { return true; } }",
+            "function bad(): int32 { return true; }",
+            "export function run(): boolean { return f(true); }"
+          ],
+          "refused": [
+            {
+              "code": "BODY02",
+              "at": "true",
+              "start": 120,
+              "end": 124,
+              "related": [
+                {
+                  "at": "int32",
+                  "start": 105,
+                  "end": 110
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }
