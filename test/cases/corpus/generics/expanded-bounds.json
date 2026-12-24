@@ -1,0 +1,447 @@
+{
+  "rules": [
+    {
+      "rule": "a bound is what is left after its aliases are expanded, also those that a type constructor stands for",
+      "cases": [
+        {
+          "name": "one-member",
+          "source": [
+            "type Id<X> = X;",
+            "type Apply<F extends typefn<1>, X> = F<X>;",
+            "type N = Apply<Id, int32> | float64;",
+            "function twice<T extends N>(x: T): T { return x + x; }",
+            "export function run(): float64[] { return [float64(twice(int32(3))), twice(1.5)]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [6, 3] }]
+        },
+        {
+          "name": "the-whole-set",
+          "source": [
+            "type Id<X> = X;",
+            "type Apply<F extends typefn<1>, X> = F<X>;",
+            "type N = Apply<Id, int32 | float64>;",
+            "function twice<T extends N>(x: T): T { return x + x; }",
+            "export function run(): float64[] { return [float64(twice(int32(3))), twice(1.5)]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [6, 3] }]
+        },
+        {
+          "name": "written-in-the-bound",
+          "source": [
+            "type Id<X> = X;",
+            "type Apply<F extends typefn<1>, X> = F<X>;",
+            "function twice<T extends Apply<Id, int32> | float64>(x: T): T { return x + x; }",
+            "export function run(): float64[] { return [float64(twice(int32(3))), twice(1.5)]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [6, 3] }]
+        },
+        {
+          "name": "applied-twice",
+          "source": [
+            "type Id<X> = X;",
+            "type Twice<F extends typefn<1>, X> = F<F<X>>;",
+            "type N = Twice<Id, int32> | float64;",
+            "function twice<T extends N>(x: T): T { return x + x; }",
+            "export function run(): float64[] { return [float64(twice(int32(3))), twice(1.5)]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [6, 3] }]
+        },
+        {
+          "name": "handed-on",
+          "source": [
+            "type Id<X> = X;",
+            "type Apply<F extends typefn<1>, X> = F<X>;",
+            "type Again<F extends typefn<1>, X> = Apply<F, X>;",
+            "type N = Again<Id, float64> | Again<Id, int32>;",
+            "function twice<T extends N>(x: T): T { return x + x; }",
+            "export function run(): float64[] { return [float64(twice(int32(3))), twice(1.5)]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [6, 3] }]
+        },
+        {
+          "name": "one-that-uses-the-same-alias-inside",
+          "source": [
+            "type Id<X> = X;",
+            "type Apply<F extends typefn<1>, X> = F<X>;",
+            "type Other<X> = Apply<Id, X>;",
+            "type N = Apply<Other, int32> | float64;",
+            "function twice<T extends N>(x: T): T { return x + x; }",
+            "export function run(): float64[] { return [float64(twice(int32(3))), twice(1.5)]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [6, 3] }]
+        },
+        {
+          "name": "one-that-adds-a-member",
+          "source": [
+            "type Id<X> = X;",
+            "type Apply<F extends typefn<1>, X> = F<X>;",
+            "type More<X> = X | float64;",
+            "type N = Apply<More, int32>;",
+            "function twice<T extends N>(x: T): T { return x + x; }",
+            "export function run(): float64[] { return [float64(twice(int32(3))), twice(1.5)]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [6, 3] }]
+        },
+        {
+          "name": "one-that-leaves-its-argument-out",
+          "source": [
+            "type Id<X> = X;",
+            "type Apply<F extends typefn<1>, X> = F<X>;",
+            "type Real<X> = float64;",
+            "type N = Apply<Real, string> | int32;",
+            "function twice<T extends N>(x: T): T { return x + x; }",
+            "export function run(): float64[] { return [float64(twice(int32(3))), twice(1.5)]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [6, 3] }]
+        },
+        {
+          "name": "with-two-arguments",
+          "source": [
+            "type Both<A, B> = A | B;",
+            "type Apply<F extends typefn<2>, A, B> = F<A, B>;",
+            "type N = Apply<Both, int32, float64>;",
+            "function twice<T extends N>(x: T): T { return x + x; }",
+            "export function run(): float64[] { return [float64(twice(int32(3))), twice(1.5)]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [6, 3] }]
+        },
+        {
+          "name": "one-number-twice",
+          "source": [
+            "type Id<X> = X;",
+            "type Apply<F extends typefn<1>, X> = F<X>;",
+            "type N = Apply<Id, int32> | int32 | float64 | Id<float64>;",
+            "function twice<T extends N>(x: T): T { return x + x; }",
+            "export function run(): float64[] { return [float64(twice(int32(3))), twice(1.5)]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [6, 3] }]
+        },
+        {
+          "name": "only-one-number-is-left",
+          "source": [
+            "type Id<X> = X;",
+            "type Apply<F extends typefn<1>, X> = F<X>;",
+            "type N = Apply<Id, int32> | int32;",
+            "function twice<T extends N>(x: T): T { return x + x; }",
+            "export function run(): float64[] { return [float64(twice(int32(3))), twice(1.5)]; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "KIND01", "at": "N", "start": 119, "end": 120, "related": [] }
+          ]
+        },
+        {
+          "name": "a-class-beside-a-number",
+          "source": [
+            "type Id<X> = X;",
+            "type Apply<F extends typefn<1>, X> = F<X>;",
+            "class Box<X> { x: X; constructor(x: owned<X>) { this.x = move(x); } }",
+            "type N = Apply<Box, int32> | float64;",
+            "function f<T extends N>(x: T): void { }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "KIND01", "at": "N", "start": 188, "end": 189, "related": [] }
+          ]
+        },
+        {
+          "name": "a-parameter-with-a-bound-is-no-constructor-for-every-type",
+          "source": [
+            "type Id<X> = X;",
+            "type Apply<F extends typefn<1>, X> = F<X>;",
+            "type Num<X extends int32 | float64> = X;",
+            "type N = Apply<Num, int32> | float64;",
+            "function f<T extends N>(x: T): void { }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "KIND02", "at": "Num", "start": 115, "end": 118, "related": [{ "at": "F extends typefn<1>", "start": 27, "end": 46 }] }
+          ]
+        },
+        {
+          "name": "aliases-in-a-circle",
+          "source": [
+            "type A = B | int32;",
+            "type B = A | float64;",
+            "function f<T extends A>(x: T): void { }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BIND03", "at": "A", "start": 29, "end": 30, "related": [{ "at": "A", "start": 5, "end": 6 }] }
+          ]
+        },
+        {
+          "name": "a-class-with-the-bound-has-no-loan-inside",
+          "source": [
+            "type Id<X> = X;",
+            "type Apply<F extends typefn<1>, X> = F<X>;",
+            "type N = Apply<Id, int32> | float64;",
+            "class Sum<T extends N> { v: T; constructor(v: T) { this.v = v; } get(): T { return this.v; } }",
+            "export function run(): float64[] { return [float64(new Sum<int32>(3).get()), new Sum<float64>(1.5).get()]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": [3, 1.5] }]
+        }
+      ]
+    },
+    {
+      "rule": "an interface that is left after the expansion is a bound like its own name",
+      "cases": [
+        {
+          "name": "written-twice",
+          "source": [
+            "interface I { v(): int32; }",
+            "class A implements I { constructor() {} v(): int32 { return 6; } }",
+            "function f<X extends I | I>(x: X): int32 { return x.v(); }",
+            "export function run(): int32 { return f(new A()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 6 }]
+        },
+        {
+          "name": "an-alias-with-it-twice",
+          "source": [
+            "interface I { v(): int32; }",
+            "class A implements I { constructor() {} v(): int32 { return 6; } }",
+            "type N = I | I;",
+            "function f<X extends N>(x: X): int32 { return x.v(); }",
+            "export function run(): int32 { return f(new A()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 6 }]
+        },
+        {
+          "name": "an-alias-of-it",
+          "source": [
+            "interface I { v(): int32; }",
+            "class A implements I { constructor() {} v(): int32 { return 6; } }",
+            "type N = I;",
+            "function f<X extends N>(x: X): int32 { return x.v(); }",
+            "export function run(): int32 { return f(new A()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 6 }]
+        },
+        {
+          "name": "by-a-type-constructor",
+          "source": [
+            "interface I { v(): int32; }",
+            "class A implements I { constructor() {} v(): int32 { return 6; } }",
+            "type Id<X> = X;",
+            "type Apply<F extends typefn<1>, X> = F<X>;",
+            "function f<X extends Apply<Id, I>>(x: X): int32 { return x.v(); }",
+            "export function run(): int32 { return f(new A()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 6 }]
+        },
+        {
+          "name": "with-arguments-twice",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "class A implements Source<int32> { constructor() {} next(): int32 { return 6; } }",
+            "function f<X extends Source<int32> | Source<int32>>(x: X): int32 { return x.next(); }",
+            "export function run(): int32 { return f(new A()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 6 }]
+        },
+        {
+          "name": "with-equal-arguments-by-an-alias",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "class A implements Source<int32> { constructor() {} next(): int32 { return 6; } }",
+            "type Id<X> = X;",
+            "type N<X> = Source<X> | Source<Id<X>>;",
+            "function f<X extends N<int32>>(x: X): int32 { return x.next(); }",
+            "export function run(): int32 { return f(new A()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 6 }]
+        },
+        {
+          "name": "with-the-parameter-itself-as-argument",
+          "source": [
+            "interface Less<T> { less(other: T): boolean; }",
+            "class A implements Less<A> { n: int32; constructor(n: int32) { this.n = n; } less(other: A): boolean { return this.n < other.n; } }",
+            "type N<X> = Less<X> | Less<X>;",
+            "function f<X extends N<X>>(x: X, y: X): boolean { return x.less(y); }",
+            "export function run(): boolean { return f(new A(1), new A(2)); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": true }]
+        },
+        {
+          "name": "beside-another-bound",
+          "source": [
+            "interface I { v(): int32; }",
+            "class A implements I { constructor() {} v(): int32 { return 6; } }",
+            "interface W { w(): int32; }",
+            "class B implements I, W { constructor() {} v(): int32 { return 1; } w(): int32 { return 2; } }",
+            "type N = I | I;",
+            "function f<X extends N & W>(x: X): int32 { return x.v() * 10 + x.w(); }",
+            "export function run(): int32 { return f(new B()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 12 }]
+        },
+        {
+          "name": "a-class-that-does-not-claim-it",
+          "source": [
+            "interface I { v(): int32; }",
+            "class A implements I { constructor() {} v(): int32 { return 6; } }",
+            "class B { constructor() {} v(): int32 { return 1; } }",
+            "type N = I | I;",
+            "function f<X extends N>(x: X): int32 { return x.v(); }",
+            "export function run(): int32 { return f(new B()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BOUND01", "at": "new B()", "start": 260, "end": 267, "related": [{ "at": "N", "start": 186, "end": 187 }] }
+          ]
+        },
+        {
+          "name": "an-argument-that-does-not-fit",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "class A implements Source<int32> { constructor() {} next(): int32 { return 6; } }",
+            "class B implements Source<string> { constructor() {} next(): string { return \"\"; } }",
+            "function f<X extends Source<int32> | Source<int32>>(x: X): int32 { return x.next(); }",
+            "export function run(): int32 { return f(new B()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BOUND01", "at": "new B()", "start": 328, "end": 335, "related": [{ "at": "Source<int32> | Source<int32>", "start": 223, "end": 252 }] }
+          ]
+        },
+        {
+          "name": "the-same-bound-in-two-ways",
+          "source": [
+            "interface I { v(): int32; }",
+            "class A implements I { constructor() {} v(): int32 { return 6; } }",
+            "type N = I;",
+            "function f<X extends I & N>(x: X): int32 { return x.v(); }",
+            "export function run(): int32 { return f(new A()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BIND01", "at": "N", "start": 132, "end": 133, "related": [{ "at": "I", "start": 128, "end": 129 }] }
+          ]
+        },
+        {
+          "name": "two-interfaces",
+          "source": [
+            "interface I { v(): int32; }",
+            "class A implements I { constructor() {} v(): int32 { return 6; } }",
+            "interface J { v(): int32; }",
+            "function f<X extends I | J>(x: X): int32 { return x.v(); }",
+            "export function run(): int32 { return f(new A()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "KIND01", "at": "I | J", "start": 144, "end": 149, "related": [] }
+          ]
+        },
+        {
+          "name": "one-interface-with-two-arguments",
+          "source": [
+            "interface Source<T> { next(): T; }",
+            "class A implements Source<int32> { constructor() {} next(): int32 { return 6; } }",
+            "function f<X extends Source<int32> | Source<string>>(x: X): int32 { return x.next(); }",
+            "export function run(): int32 { return f(new A()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "KIND01", "at": "Source<int32> | Source<string>", "start": 138, "end": 168, "related": [] }
+          ]
+        },
+        {
+          "name": "an-interface-or-null",
+          "source": [
+            "interface I { v(): int32; }",
+            "class A implements I { constructor() {} v(): int32 { return 6; } }",
+            "function f<X extends I | null>(x: X): int32 { return x.v(); }",
+            "export function run(): int32 { return f(new A()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "KIND01", "at": "I | null", "start": 116, "end": 124, "related": [] }
+          ]
+        },
+        {
+          "name": "a-method-that-asks-for-it-like-its-requirement",
+          "source": [
+            "interface I { v(): int32; }",
+            "class A implements I { constructor() {} v(): int32 { return 6; } }",
+            "type N = I | I;",
+            "interface P { get<X extends I>(x: X): int32; }",
+            "class Q implements P { constructor() {} get<X extends N>(x: X): int32 { return x.v(); } }",
+            "export function run(): int32 { return new Q().get(new A()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 6 }]
+        }
+      ]
+    },
+    {
+      "rule": "a record that is left after the expansion is a shape",
+      "cases": [
+        {
+          "name": "two-equal-shapes",
+          "source": [
+            "type P = { n: int32 };",
+            "type Id<X> = X;",
+            "type Apply<F extends typefn<1>, X> = F<X>;",
+            "type N = Apply<Id, P> | { n: Id<int32> };",
+            "function f<T extends N>(x: T): int32 { return x.n; }",
+            "export function run(): int32 { return f({ n: 4 }); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 4 }]
+        },
+        {
+          "name": "two-shapes",
+          "source": [
+            "type P = { n: int32 };",
+            "function f<T extends P | { n: string }>(x: T): void { }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "KIND01", "at": "P | { n: string }", "start": 44, "end": 61, "related": [] }
+          ]
+        }
+      ]
+    }
+  ]
+}

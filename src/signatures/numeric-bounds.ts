@@ -1,16 +1,17 @@
 import { IdList } from "../base/id-list.js";
-import { Uint32Vector } from "../base/uint32-vector.js";
+import { Uint32Vector, zeros } from "../base/uint32-vector.js";
 import { chargeHeaders } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
-import type { DeclarationId } from "../names/declaration.js";
+import type { DeclarationId, DeclarationList } from "../names/declaration.js";
 import { headOf, typeParameterCount, typeParameters } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
-import { TypeBinder } from "../names/symbol.js";
-import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { type DeclaredType, TypeBinder } from "../names/symbol.js";
+import { type borrow, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import { TypeAlias } from "../syntax/declaration.js";
 import { Primitive, primitiveNeverType } from "../syntax/leaves.js";
 import type { Node, NodeId } from "../syntax/node.js";
+import type { Syntax } from "../syntax/tree.js";
 import { GroupedType, TypeApplication, UnionType } from "../syntax/type-syntax.js";
 import { scalarDomain } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
@@ -30,6 +31,14 @@ class Frame implements ImplicitlyCopyable {
     }
 }
 
+// Whether each type can stand for each parameter, as `typefn` asks for.
+function takesEveryType(syntax: Syntax, site: NodeId): boolean {
+    const list = typeParameters(syntax, site);
+    if (list === null) return false;
+    for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) if (syntax.childCount(syntax.child(list, slot)) !== 1) return false;
+    return true;
+}
+
 // Reads the bound of one type parameter before any type is formed. What is no numeric type makes the answer null, also if it has
 // an error that is reported later.
 class Members {
@@ -37,8 +46,11 @@ class Members {
     private nodes: IdList<Node>;
     // The frame of each node.
     private places: Uint32Vector;
+    // The place of each alias in the order in which one that is named comes before the one that names it.
+    private readonly ranks: borrow<Uint32Vector, ranks>;
 
-    constructor() {
+    constructor(ranks: Uint32Vector) {
+        this.ranks = ranks;
         this.frames = createList<Frame>();
         this.nodes = new IdList<Node>();
         this.places = new Uint32Vector(0xffff_ffff);
@@ -51,31 +63,49 @@ class Members {
 
     private at(frame: uint32): Frame { return rowAt(this.frames, frame - 1); }
 
-    private enters(owner: DeclarationId, from: uint32): boolean {
-        let frame = from;
-        while (frame !== 0) {
-            if (this.at(frame).owner.same(owner)) return true;
-            frame = this.at(frame).outer;
+    // The alias that a name in this frame stands for. Null for everything else. An alias that names itself has a finding already.
+    private alias(syntax: Syntax, target: DeclaredType, frame: uint32): DeclaredType | null {
+        if (!is<TypeAlias>(syntax.production(target.site))) return null;
+        const last = frame === 0 ? null : this.at(frame);
+        return last === null || this.ranks.at(target.owner.position) < this.ranks.at(last.owner.position) ? target : null;
+    }
+
+    // The alias that is applied at this node. A type parameter for a type constructor stands for the name that was given for it.
+    private applied(bindings: Bindings, node: NodeId, from: uint32): DeclaredType | null {
+        const syntax = bindings.syntax();
+        let name = headOf(syntax, node);
+        let place = from;
+        while (true) {
+            const target = bindings.sourceType(name);
+            if (target === null) return null;
+            if (!is<TypeBinder>(target)) {
+                const found = this.alias(syntax, target, place);
+                return found === null || (place !== from && !takesEveryType(syntax, found.site)) ? null : found;
+            }
+            if (place === 0) return null;
+            const frame: Frame = this.at(place);
+            if (!frame.owner.same(target.declaration.owner)) return null;
+            name = syntax.child(frame.application, target.position + 1);
+            place = frame.outer;
         }
-        return false;
     }
 
     // What a name stands for. False if that is no numeric type.
     private name(this: mut<Members>, bindings: Bindings, node: NodeId, from: uint32): boolean {
         const syntax = bindings.syntax();
-        const target = bindings.sourceType(headOf(syntax, node));
-        if (target === null) return false;
         const count: uint32 = is<TypeApplication>(syntax.production(node)) ? syntax.childCount(node) - 1 : 0;
-        if (is<TypeBinder>(target)) {
-            if (from === 0 || count !== 0) return false;
+        const head = bindings.sourceType(headOf(syntax, node));
+        if (is<TypeBinder>(head) && count === 0) {
+            if (from === 0) return false;
             const frame: Frame = this.at(from);
-            if (!frame.owner.same(target.declaration.owner)) return false;
-            this.ask(syntax.child(frame.application, target.position + 1), frame.outer);
+            if (!frame.owner.same(head.declaration.owner)) return false;
+            this.ask(syntax.child(frame.application, head.position + 1), frame.outer);
             return true;
         }
+        const target = this.applied(bindings, node, from);
+        if (target === null || count !== typeParameterCount(syntax, target.site)) return false;
         const declaration = syntax.production(target.site);
-        if (!is<TypeAlias>(declaration) || this.enters(target.owner, from)) return false;
-        if (count !== typeParameterCount(syntax, target.site)) return false;
+        if (!is<TypeAlias>(declaration)) return false;
         appendRow(this.frames, new Frame(target.owner, node, from));
         const inside = rowCount(this.frames);
         this.ask(declaration.target.of(target.site), inside);
@@ -110,8 +140,10 @@ class Members {
 
 // Finds the type parameters whose bound is a union of numeric types. The rest of what a bound can be is formed with the
 // signatures. False if the work is refused.
-export function declareNumbers(bindings: Bindings, types: mut<Types>, reports: mut<Reports>): boolean {
+export function declareNumbers(bindings: Bindings, order: DeclarationList, types: mut<Types>, reports: mut<Reports>): boolean {
     const syntax = bindings.syntax();
+    let ranks = zeros(bindings.count());
+    for (let rank: uint32 = 0; rank < order.count(); rank += 1) ranks.replace(order.at(rank).position, rank);
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const owner = bindings.declarationAt(position);
         const parameters = typeParameters(syntax, bindings.definition(owner));
@@ -119,7 +151,7 @@ export function declareNumbers(bindings: Bindings, types: mut<Types>, reports: m
         for (let slot: uint32 = 0; slot < syntax.childCount(parameters); slot += 1) {
             const binder = syntax.child(parameters, slot);
             if (syntax.childCount(binder) !== 2) continue;
-            let members = new Members();
+            let members = new Members(ranks);
             const set = members.read(bindings, syntax.child(binder, 1), reports);
             if (reports.stopped()) return false;
             if (set === null || !set.several()) continue;

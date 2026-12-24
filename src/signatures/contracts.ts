@@ -14,6 +14,7 @@ import { matchPattern } from "../types/patterns.js";
 import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type NodeId, type Node } from "../syntax/node.js";
+import type { Syntax } from "../syntax/tree.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
@@ -176,6 +177,7 @@ export class Contracts {
         const syntax = bindings.syntax();
         const receiver = written.receiver;
         const claim = written.site;
+        if (types.kind(receiver).same(kindVariable) && writtenAsType(bindings, claim)) return this.formed(bindings, types, formation, written, reports);
         const head = headOf(syntax, claim);
         const role = bindings.sourceType(head);
         if (role === null) return true;
@@ -191,7 +193,27 @@ export class Contracts {
         const self = selfOf(bindings, types, formation, receiver);
         const argumentsList = formation.constraintArguments(bindings, types, claim, self, reports);
         if (argumentsList === null) return !reports.stopped();
-        const contract = formation.annotations.get(typeSource(role).site);
+        return this.add(syntax, types, formation, written, typeSource(role).site, argumentsList, reports);
+    }
+
+    // The claim of a bound that is an interface only after its aliases and its equal members are gone.
+    private formed(this: mut<Contracts>, bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,
+        written: WrittenClaim, reports: mut<Reports>): boolean {
+        const type = formation.formedBound(bindings, written.site);
+        if (type === null || !types.kind(type).same(kindInterface)) return true;
+        let argumentsList = new IdList<TypeRow>();
+        for (let slot: uint32 = 0; slot < types.argumentCount(type); slot += 1) argumentsList.append(types.argument(type, slot));
+        const declaration = bindings.definition(types.nominalOwner(type));
+        return this.add(bindings.syntax(), types, formation, written, declaration, argumentsList, reports);
+    }
+
+    private add(this: mut<Contracts>, syntax: Syntax, types: mut<Types>, formation: mut<SignatureFormation>,
+        written: WrittenClaim, declaration: NodeId, argumentsList: TypeList, reports: mut<Reports>): boolean {
+        const receiver = written.receiver;
+        const claim = written.site;
+        const head = headOf(syntax, claim);
+        const site = syntax.span(claim);
+        const contract = formation.annotations.get(declaration);
         if (contract === null) throw new Error("Missing interface header");
         const match = new Implementation(contract, receiver);
         const environment = formation.substitutions.implementation(types, match, argumentsList, reports, site);
@@ -224,7 +246,7 @@ export class Contracts {
             const type = formation.boundType(bindings, types, bound, self, reports);
             if (reports.stopped()) return false;
             // `signatures/numeric-bounds` has the set already.
-            if (type === null || numbers) continue;
+            if (type === null || numbers || types.kind(type).same(kindInterface)) continue;
             if (!types.kind(type).same(kindRecord)) {
                 if (!reports.report(Finding.plain(issueKIND01, syntax.span(bound), null))) return false;
                 continue;
