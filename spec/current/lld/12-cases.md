@@ -158,6 +158,7 @@ A made function comes after the checks of the project, so each check has to be r
 
 Left out are
 
+- a case with two causes of which the text brings the second to light earlier ([part 7](07-evaluation.md#independent-failures)); the corpus has none at present,
 - the cases with `limits`, `cuts` or `limited`, because the added module counts in every account,
 - the cases that are `invalid` or have a finding of the grammar (`SYN…`), because no text is read then. The line would also belong to a construct that has no end.
 
