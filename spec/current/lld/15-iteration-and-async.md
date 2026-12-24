@@ -171,7 +171,7 @@ A program that waits for something begins with a `main` that gives a task:
 - One item is asked for at a time. The next one is not prepared early.
 - Every step of the loop is a suspension with all its rules: no loan, no lock and no value that must be finished lives across it.
 - Items own what they contain. An item with a loan, or one that must be finished, is refused, also after type arguments are put in. For a plain `Sequence` of items that must be finished, the rule is: the loop has to finish each item, and leaving the loop early is refused, because the items that are left could not be finished.
-- Closing the loop ends the waiting. Whether the work of a library stops too, says its `protocol` (part 14). The `finally` blocks that closing reaches run once and cannot `await` or `yield` (CLOSE01).
+- Closing the loop ends the waiting. The work of a library can go on, and what it still gives is released ([part 9](09-concurrency.md#a-task-stays-on-its-thread)). The `finally` blocks that closing reaches run once and cannot `await` or `yield` (CLOSE01).
 - `yield*` in an async generator takes a `Sequence` or an `AsyncSequence`.
 - The states and their owners:
 

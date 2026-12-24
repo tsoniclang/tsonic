@@ -85,7 +85,7 @@ A test compares the selected with the full description: the same program has the
 | verify | can a value change thread or be shared, with all other handles of the same object in mind | facts `sendable`, `shareable` |
 | verify | on which thread a call is allowed | fact `thread` |
 | verify | does it end a duty, or make a loan invalid | `owned` inputs and `mut` in the text |
-| verify | asynchronous: what happens at the call, later, and at the close | fact `protocol` |
+| verify | asynchronous: what happens at the call, later, and at the close | nothing: the same for every operation, [part 9](09-concurrency.md#8-external-operations) |
 | evaluate | can it run in the compiler | always no; constants only |
 | instances | the same for a closed type, receiver, type arguments and static arguments | the contract with the arguments put in; the key contains them |
 | messages | name that the programmer knows, documentation | native name, fact `note` |
@@ -122,7 +122,6 @@ A test compares the selected with the full description: the same program has the
 | `release` | every `owner` | the platform does it; can it fail; can it reach a loan; must it be asked for |
 | `requires` | every operation | `nothing`, a condition that the compiler knows, or a text |
 | `thread` | every operation; the profile of the output can state it once for all | `any`; the thread of a named input; the thread on which the program runs |
-| `protocol` | every asynchronous result | section 7 |
 | `values` | every input for which the library takes only certain values | the list: texts, numbers, `true` or `false`. The argument is a constant of the program that is in it. |
 
 **Impossible combinations are IN10:** a function that is called later but not kept; a loan that is kept; `accepts passes` together with `fails no`. A function that changes what it has captured is refused where calls can overlap, also if it owns what it changes: section 9, "Calls that overlap".
@@ -209,7 +208,7 @@ Checked with a small library in each language and the platform's own tool: `Syst
 | .NET | Objects are handles. In a module that follows version 2 of the memory safety rules (.NET 11), `requires` is `nothing` for a function without `RequiresUnsafe`, and the rules of C# for references say where a loan goes. In every other module nothing is known from the attributes. The target states `nothing` in two cases: (1) the module belongs to the framework of the pinned version, for which the target itself states `nothing`, except for functions with a `ref`, a `Span`, a pointer or an address as a number and for the types whose purpose is unchecked memory, which it lists; (2) a C# file with `rules.json`. Every other module is described too, but each operation has a text in `requires`, such as "`Markdown.ToHtml` of Markdig 0.38: it is not known that it and the objects that it returns and keeps use memory correctly", so a call of it is acknowledged with `unsafe`. No reader can prove more: unchecked IL has no mark, and of 83 packages 3 could be verified completely. `out` is set if the call ends normally. `accepts` is `native`: a library can catch an exception. |
 | Rust | Safe functions need nothing. A loan escapes only if its lifetime also stands in the result, in another input, in the receiver or is `'static`. In the first case the origin is in the text. In the others the function is left out. |
 | Mojo | A loan goes only where its origin stands, as for Rust. Nothing says that a function is safe to call: a name with `unsafe` shows a condition, and a name without it shows nothing. So `requires` is `nothing` only with written rules, or for the functions of Mojo's own library of the pinned version that the target lists, each with the sentence of the documentation and a test at its limits. A type that cannot be moved is left out. |
-| Every target | `nothing` for an operation needs evidence: a guarantee of the platform, the library of the platform in the pinned version, or written rules. An operation without evidence is not left out for this reason alone. It has a text in `requires`, and the program acknowledges each call. The text names the operation, the library and its version, every condition that is known, and what the author of the program vouches for, including what the library keeps. It also covers later calls that the author writes on the objects that the operation returned, virtual ones included. A step that has no place in the source where it could be acknowledged is left out if it has a condition: an automatic release, a conversion, a default, a step of a protocol or of a loop, a function that supplies an interface. A native file with rules can offer it. A text never takes the place of a missing fact: where a loan goes, whether two inputs can be the same, how long something lives, calls of a function, release, thread and settling. Without these the operation is left out. `thread=any` needs evidence of its own, because an operation that uses memory correctly on one thread can still fail on two. No setting trusts a library as a whole. |
+| Every target | `nothing` for an operation needs evidence: a guarantee of the platform, the library of the platform in the pinned version, or written rules. An operation without evidence is not left out for this reason alone. It has a text in `requires`, and the program acknowledges each call. The text names the operation, the library and its version, every condition that is known, and what the author of the program vouches for, including what the library keeps. It also covers later calls that the author writes on the objects that the operation returned, virtual ones included. A step that has no place in the source where it could be acknowledged is left out if it has a condition: an automatic release, a conversion, a default, a step of a protocol or of a loop, a function that supplies an interface. A native file with rules can offer it. A text never takes the place of a missing fact: where a loan goes, whether two inputs can be the same, how long something lives, calls of a function, release and thread. Without these the operation is left out. `thread=any` needs evidence of its own, because an operation that uses memory correctly on one thread can still fail on two. No setting trusts a library as a whole. |
 | JavaScript | Objects are handles, `requires` is `nothing`, `accepts` is `native`. The profile states one thread for the program, which can be a worker. A function is called on it, but can overlap with itself. |
 
 **Differences that a target has to keep:**
@@ -254,8 +253,8 @@ Checked with a small library in each language and the platform's own tool: `Syst
 | base class | inherited members, and `asBase()` for the same handle as its base class |
 | static parameter | `N extends comptime<int64>` |
 | operator | the same operator, or a method with a name |
-| iteration | the interface that `for…of` uses. Without an index, a member with the result `Sequence<T>` or `AsyncSequence<T>`, such as `GetEnumerator()`. The link says how a step and the close are made, and a step can fail. |
-| asynchronous result | `Task<T>` with `protocol` |
+| iteration | the interface that `for…of` uses. Without an index, a member with the result `Sequence<T>` or `AsyncSequence<T>`, such as `GetEnumerator()`. The link says how it is made, how a step and how the close. Making it and a step can fail. The close runs once, when the sequence ends or is left early. If a step or the close has a condition, the member is left out. |
+| asynchronous result | `Task<T>` |
 | input with a fixed list of values, such as `"utf8" \| "hex"` | a `string`, a number or a `boolean` with the fact `values`. Such a function cannot be passed on as a value or fulfil an interface, because the list would be lost. |
 | type that has only fields, such as the options of a call | a class of the category `value` with these fields. The constructor takes the required ones. A field that can be left out is `T \| null`, and `null` means that it is not passed. If a field decides about the result, such as `withFileTypes: true`, each value of it is a class of its own, and the field is fixed there and cannot be written. |
 | value that a module exports and that can change, such as `process.exitCode` | a method that reads and one that writes the real place in the library |
@@ -264,7 +263,16 @@ Checked with a small library in each language and the platform's own tool: `Syst
 | `any`, `unknown`, `object` | `Unknown` |
 | text | `string`. The link says how it is converted. A loan never points into a converted text. |
 
-**`protocol`** says, for the call, for the settling and for the close: what runs, what can fail, which inputs are taken, on which thread it settles, and who owns a result that nobody received. A native result without a way to close it is accepted only where the program cannot close it. It is not built. JavaScript does not need it: every result arrives on the thread of the program, and closing a task ends the waiting and not the work of the library. The exact values are fixed with the first target whose libraries settle on other threads ([part 9](09-concurrency.md)).
+**An asynchronous result has no fact of its own.** The rules of the check are the same for each `Task`, whoever made it. What the library and the backend owe each other is the same for every operation and stands in [part 9, section 8](09-concurrency.md#8-external-operations). An operation that cannot keep it is left out.
+
+**What holds for native files on every target.** A native file is code of the platform. Its functions have the types of the platform that the target gives for the types in the declaration, and it uses nothing of the output.
+
+| | |
+| --- | --- |
+| a task and an async sequence | They have the form of the platform: a `Promise` and an async iterable on JavaScript, `Task<T>` on .NET, the pending form of the runtime on Mojo. The backend converts them at the call. The types of the declaration say everything about it, so the rules file says nothing. .NET leaves an async sequence out: closing an `IAsyncEnumerable<T>` can wait, and closing here ends at once. |
+| a task as an input | only `owned`, because it is waited for once. Another one is refused by the target. |
+| what happens when the file is loaded | nothing that can be noticed. It may prepare private data. |
+| what stays between two calls | On JavaScript and .NET it is a variable of the file. Mojo has no variables outside of functions. There the backend keeps a place for each thread and gives it to the functions that need it, before the inputs of the declaration, and the loop of the thread in the same way. The declaration does not show it. |
 
 **Several signatures of one function.** For each number of inputs and each kind of input that has a form, the reader asks the compiler of the platform which signature it takes. If it always takes the same one, that is the description, and signatures that say the same are one. An input that accepts several types is described with those types that have a form. If the answer is not the same for all values, the call is left out. An input is never made wider to get a result.
 
@@ -534,7 +542,6 @@ Everything whose first need is JavaScript is built. The other rows are not, and 
 | closed type arguments of external functions, with the check of section 5 for `T` | JavaScript, and the operations that the compiler owns, such as those of its lists. Static arguments with .NET or Mojo. |
 | functions as inputs: `calls`, `accepts`, `reenters`. Calls from another thread are refused. | JavaScript |
 | the supplier for iteration with `for…of` | JavaScript |
-| `protocol` | .NET. Asynchronous functions for JavaScript need none. |
 | conformance through external suppliers, `provided`, with the search for a claim that exists | .NET |
 | threads with aliases | .NET |
 | `uses` of a type parameter, owners in libraries | Rust, Mojo |
