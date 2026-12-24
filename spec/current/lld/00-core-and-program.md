@@ -143,13 +143,13 @@ An `OpenNumber(type, whole, single, double)` belongs only to a template as well.
 
 An owned input gives an owned result. A read loan gives a read loan. The backing cannot change during that loan, so a target may lend a converted value for its duration. A loan for change must preserve storage and cannot pass through `Widen`.
 
-A compound assignment uses a `Borrow` for change. Evaluate each index into a slot once before borrowing. Only places with a `TargetStep` name this loan temporary. No operation takes it. While the loan lives, no other access can change the place or the path to it. A target needs no storage for this loan. It reads and writes the original place directly.
+A compound assignment uses a `Borrow` for change. Evaluate each index into a slot once before borrowing. Only places with a `TargetStep` name this loan temporary. No operation takes it. While the loan lives, no other access can change the place or the path to it. Until the `Write` others can read the place, because the loan [waits](03-ownership.md#a-loan-that-waits). A target needs no storage for this loan. It reads and writes the original place directly.
 
 **Held places.** The language resolves the destination of an assignment before the right side, and an array before its index. A target can look for the place at the beginning or at the end, because the verifier shows with a pin that it is the same one: no operation between the two can change it, also no call through a loan that was made before. `s.red = value` is
 
     pin = Pin(s); value; Unpin(pin); Write(s.red, value)
 
-and `a[index]` is `Pin(a)`, the index, `Unpin`, `Bound`, then the access. There is no pin for a place without a field or an element, and none if what comes between is a literal, a name or a field of a name, because it cannot change anything. A compound assignment has its loan.
+and `a[index]` is `Pin(a)`, the index, `Unpin`, `Bound`, then the access. There is no pin for a place without a field or an element, and none if what comes between is a literal, a name or a field of a name, because it cannot change anything. A compound assignment has its loan, and an input for change has the loan that the call takes. Both wait. So a target can also make the loan directly before the operation that takes it: nothing has changed the place in between.
 
 `Complete` permits use of the whole object. The object that a constructor builds is its result and has no `Complete`: it is finished when a `Leave` with a return has left the body, after every finalizer on the way. Release of the whole object, including its hook, is already due on failure after the last field was installed.
 

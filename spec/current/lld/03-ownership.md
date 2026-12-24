@@ -462,7 +462,7 @@ An access of a region breaks a loan if one of its entries `e` fits and the loan 
 | Operation | Access |
 | --- | --- |
 | `Copy`, `Test`, an operand | reads. A `Test` and an operand use all loans of the value, like a copy. In `n === change(n)` with objects, the comparison uses the loan of the left `n` (ACCESS03). |
-| `Borrow` | reads or changes, as the loan that it makes |
+| `Borrow` | reads. If it is a `Borrow` for change, the place counts as changed when the loan [begins](#a-loan-that-waits). |
 | `Move`, `Write` | changes |
 | `Pin` | reads the place, but nothing inside of it (see above) |
 | the end of the scope of a slot | changes the slot, without a use. A temporary that is a loan itself is an exception: its end changes nothing. |
@@ -482,6 +482,22 @@ A loan also knows which arms its place has: the arm, if the place ends in an `Ar
     if (x === null) whole(flag ? x : other, x);           // ACCESS03, the first input can refer to the whole union
 
 A loan of a whole union for change has no view, because the place can get another arm through it. A loan of one arm cannot replace the arm. Where two paths bring different views of one place, the entry has none. A result of a call has none either: it can refer to something inside of the place.
+
+### A loan that waits
+
+A `Borrow` for change into a temporary **waits**, until an operation takes the loan or changes something through it. While it waits, it counts as a loan for reading: others can read the place and everything in it, and the entry of the loan breaks if something changes the place, moves it, or lends it for change and that loan begins. A read through the waiting loan is checked like every use and leaves it waiting.
+
+    c.set(c.x + 1);          // accepted: `c` is lent, read, and the call takes the loan
+    x += x;                  // accepted: the `Write` changes through the loan
+    c.set(change(c.x));      // ACCESS03 at the last `c.x`: its loan has begun before
+    set(x, x);               // ACCESS03 at the last `x`, if the second input is a loan
+
+- The loan **begins** at the operation that takes the temporary, such as a `Call`, or that writes through it. The beginning is a change of the place through the path of the loan. It breaks every other loan of it, with the exceptions that every access has for the loans that it goes through.
+- An operation checks all loans that it takes together. They begin in the order of the inputs, and after each one the others must still be usable. So two inputs for overlapping places are refused, in both orders, and a loan inside of an arrow or an object is found as well. The finding is ACCESS03 at the other input, with the place of the loan that has begun as the related site, or LOAN02 if the other input goes through a loan with a name.
+- What the beginning breaks counts as broken by the `Borrow`. So a later use of an older loan has the same finding as if the loan had begun there.
+- If a later input fails, the loan ends without having begun.
+- A loan that is stored, captured, given back, moved on or chosen has been taken, and does not go on waiting. A loan that comes from something else than a `Borrow`, such as the result of a call, does not wait either: a target has it as a value and cannot make it later.
+- A suspension breaks a waiting loan like every other one ([part 9](09-concurrency.md#5-what-lives-across-a-suspension)).
 
 ### Uses
 
@@ -624,8 +640,8 @@ The value of an arithmetic operand is captured before later operands run. In `x 
 A prepared place has a root and a run of steps in the body pool. Evaluate a computed root once. Map fields to `FieldStep(position, type)`. Follow a stored loan with a `TargetStep(type)` exactly when the source use goes through it. A read or transfer uses the origin of that use. A `Borrow` into a named loan uses the declaration as the related site for later diagnostics.
 
 - A simple assignment prepares its destination, evaluates the value, then writes it. It does not lend the destination for the duration of the value. It [pins](00-core-and-program.md) what is around the last field or element.
-- A compound assignment borrows the destination for change in the scope of the full expression. Copy the old value through that temporary, evaluate the right side, compute and write through the same temporary. Only paths through the temporary use the loan. No operation takes it. The loan ends on leaving the scope. `x += x` conflicts. `x = update(x)` does not.
-- For a method, evaluate the receiver before the written arguments. It is input zero of the core signature, slots and call. A static method has no receiver. Named inputs belong to the root scope in signature order. A terminal receiver is owned.
+- A compound assignment borrows the destination for change in the scope of the full expression. Copy the old value through that temporary, evaluate the right side, compute and write through the same temporary. Only paths through the temporary use the loan. No operation takes it, so it [waits](#a-loan-that-waits) until the write. The loan ends on leaving the scope. `x += x` is accepted. `x += change(x)` is not, although `x = x + change(x)` is, because a simple assignment does not hold the whole destination.
+- For a method, evaluate the receiver before the written arguments. An input for change is lent at its turn, also if later ones read the place: the loan waits for the call. It is input zero of the core signature, slots and call. A static method has no receiver. Named inputs belong to the root scope in signature order. A terminal receiver is owned.
 - A full expression with temporary owners or temporary loans has a scope. Install the result in its destination before leaving. For a return, write the result then leave through the return edge. The scope and the root use that same edge.
 
 ### Construction

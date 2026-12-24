@@ -271,6 +271,8 @@ the child's last required use (including cleanup). Shared children may
 coexist. Passing a loan does not transfer its owner. A call argument loan
 lasts through the call and any derived result, not merely evaluation of its
 own argument. A writable receiver and an argument alias conflict as well.
+A place that a call takes for change is only held until all inputs are
+evaluated ([Execution](LANGUAGE.md#execution)).
 
 ```ts
 function edit(left: mut<Camera>, right: mut<Camera>): void {

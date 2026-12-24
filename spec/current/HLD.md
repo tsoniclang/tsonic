@@ -308,6 +308,7 @@ The other differences:
 - A function with a type error no longer reports ownership errors at the same time.
 - Work limits count language events (nodes, selections, facts, operations, instances), not internal rows. Each limit keeps its meaning, dimension, place and trail and has an exact boundary test, with new numbers.
 - References from another program are no longer detected (REF01 to REF04).
+- An input of a call can read what the call changes, as in `items.remove(items.count - 1)`, and so can the right side of a compound assignment, as in `x += x`. The previous compiler reported ACCESS03. ([Loans that wait](lld/03-ownership.md#a-loan-that-waits))
 - A class can implement a generic requirement whose result becomes nullable after substitution, for example `next(): T | null` with `T = int32`. The previous compiler reported IMPL02.
 - Moving a releasable arm out of a union keeps its value. The previous compiler lost it.
 - A copy of a project object with the same fields, such as `{ ...project }`, is the same input. The previous compiler reported IN01. A missing argument is an error of the caller. ([Interface](lld/11-interface.md))
