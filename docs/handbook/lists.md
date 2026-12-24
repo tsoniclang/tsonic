@@ -58,6 +58,7 @@ export function example(): uint32 {
 | `a.add(value)` | puts a value at the end |
 | `a.pop()` | takes the last value out, or gives `null` if there is none |
 | `a.remove(i)` | takes the value at `i` out. The values after it move up. |
+| `a.exchange(i, j)` | lets the values at `i` and `j` change places. Both positions are checked first. |
 | `a.clear()` | releases all values and keeps the memory |
 | `a.reserve(n)` | makes room for `n` values in one step |
 | `a.resize(n, value)` | makes the number of values `n`. New ones are copies of `value`. |
