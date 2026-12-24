@@ -101,6 +101,11 @@ const members = "0.2.0 does not read a constant local that a test has narrowed. 
 const initialized = "0.2.0 relates the call and the name. The related place is the initializer that is known only when the program runs (low-level design 07, section 12).";
 const endless = "0.2.0 has no rule for a type that needs itself with a larger type argument (source to signatures, section 10)";
 
+const copying = "0.2.0 lends such an input. One that is copied implicitly is copied if its place changes meanwhile (low-level design 03, \"Copies for inputs\").";
+const arrows = "0.2.0 lends or moves the capture. An arrow with move copies what is copied implicitly (low-level design 06, section 5).";
+const claimed = "0.2.0 does not look at claims for the types of a call (low-level design 05, \"Types from claims\").";
+const bound = "0.2.0 relates the parameter that gets the type constructor. The related place is the bound that asks for more (generics, \"Bounds for the arguments of a type constructor\").";
+const several = "0.2.0 has one constructor for a class, so it asks for the loan at another place (generics, \"Several constructors\").";
 export const intended = new Map([
     ...["class-that-nobody-uses", "class-in-use", "class-in-a-function-type", "two-classes", "interface", "interface-in-use", "member-of-a-union-beside-the-parameter", "union-below-an-array"]
         .map(name => ["generics/endless-types:" + name, endless]),
@@ -130,7 +135,7 @@ export const intended = new Map([
     ...["failure/facts:code-no-path-reaches-says-1", "failure/constructors:readonly-field-stored-once-on-7"].map(name => [name, dead]),
     ["failure/paths:nothing-follows-operand-never-returns-9", "0.2.0 also reports the missing result behind an operand that never returns (high-level design, section 11)."],
     ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12].map(number => ["unions/moved-arms:moved-arm-keeps-its-value-" + number, arms]),
-    ["closures/capture-lifetimes:closure-sees-variable-not-copy-3", lent],
+    ["closures/capture-lifetimes:closure-sees-variable-not-copy-3", copying],
     ["ownership/field-loops:outer-for-initializer-field-owners-5", header],
     ...numbered("ownership/open-ownership:value-open-type-may-need", 3, brace),
     ...["arrays/build:only-length-decided-at-specialization-7", "generics/transfer-bounds:generic-requirements-cannot-gain-new-1"].map(name => [name,
@@ -552,6 +557,39 @@ export const intended = new Map([
     // The type of a call reaches a union with void in the called function.
     ...["call-in-a-test", "call-in-a-request", "call-in-a-test-and-a-wrong-body", "call-before-the-function-and-a-wrong-body"].map(name => ["constants/values-in-a-test:" + name,
         { error: "Void is not a value type", reason: "0.2.0 stops with an error of its own when a type argument is void and a function that the called one calls needs a value." }]),
+    ...["in-a-loop", "bound", "tested-arm", "caller-changes-the-place"].map(name => ["concurrency/own-inputs:" + name, copying]),
+    ...["number", "later-argument-changes", "later-argument-moves", "receiver-changes", "class", "text", "union", "arm-of-a-union", "place-behind-a-result",
+        "chosen-place", "in-a-loop", "function-value", "interface", "type-argument", "bound"].map(name => ["loans/copied-inputs:" + name, copying]),
+    ...["name-itself", "field-itself", "loan-itself", "capture-itself", "guard-itself"].map(name => ["loans/held-inputs:" + name, copying]),
+    ...["owned-copies-independent-read-temporaries-3", "prior-exclusive-grant-blocks-only-2", "read-coalesce-retains-both-possible", "read-coalesce-retains-local-input",
+        "coalesce-tests-absent-conditional-leaf-2", "read-coalesce-known-absence-retains"].map(name => ["ownership/owned-choices:" + name, copying]),
+    ...["concurrency/suspension:borrowed-parameter-cannot-move-from", "concurrency/waiting-loans:loans-suspension-meets-3",
+        "concurrency/waiting-loans:loans-suspension-meets-4", "concurrency/waiting-sequences:stores-around-suspension-1",
+        "functions/branches:exclusive-test-call-branches-share-2", "interfaces/bounds:project-requirement-s-own-arguments-4",
+        "loans/absent-arms:place-without-the-payload-3", "loans/absent-arms:place-without-the-payload-5", "loans/absent-arms:place-without-the-payload-8",
+        "loans/argument-order:lifetime-runs-through-all-arguments-2", "loans/argument-order:lifetime-runs-through-all-arguments-3",
+        "loans/argument-order:lifetime-runs-through-all-arguments-6", "loans/argument-order:receiver-access-precedes-positional-access-3",
+        "loans/exclusive-access:read-grants-reject-moved-owner-2", "loans/waiting-loans:a-number-passed-by-read-is-copied",
+        "ownership/field-grants:field-moves-preserve-independent-sibling-2", "ownership/owned-choice-fields:projected-conditional-reads-retain-selected-1",
+        "ownership/owned-choice-fields:projected-conditional-reads-retain-selected-2", "ownership/owned-choice-fields:coalesced-receivers-retain-possible-fallback-1",
+        "ownership/owned-choice-fields:coalesced-receivers-retain-possible-fallback-2"].map(name => [name, copying]),
+    ...["move-takes-every-used-variable-1", "move-takes-every-used-variable-3", "move-takes-every-used-variable-4", "move-takes-every-used-variable-6-taken",
+        "move-takes-every-used-variable-7-taken"].map(name => ["closures/captures:" + name, arrows]),
+    ...["class", "input-in-a-result", "bound", "changed-field", "behind-a-loan", "field-behind-a-loan-for-change", "changed-constant"].map(name => ["closures/moving-copies:" + name, arrows]),
+    ...["closures/capture-lifetimes:closure-without-move-cannot-take-2-taken", "closures/capture-lifetimes:this-in-arrow-receiver-around-3"].map(name => [name, arrows]),
+    ...["class-for-an-interface", "bound", "bound-of-a-written-argument", "type-parameter", "union-with-an-interface", "through-two-bounds", "union-in-a-claim",
+        "method-and-static-function", "bound-with-the-type-of-the-class", "in-the-compiler", "constructor", "constructor-of-another-class", "open",
+        "decided-by-another-argument", "two-that-disagree", "another-argument-does-not-fit", "second-choice", "exact-with-a-claim", "tie",
+        "other-function-without-a-claim", "both-need-one", "result-of-the-body", "result-in-an-overload", "arrow-in-an-arrow", "answer-does-not-depend-on-the-outer-call"].map(name => ["generics/claims:" + name, claimed]),
+    ...["generics/calls:constructor-identities-survive-equal-expanded-4", "generics/constructor-bounds:every-type", "generics/constructor-bounds:an-argument-of-a-call",
+        "generics/kinds:unrestricted-constructor-must-admit-arbitrary-1", "generics/kinds:unrestricted-constructor-must-admit-arbitrary-4",
+        "generics/transfer-bounds:strongest-resolved-transfer-constraint-wins-7"].map(name => [name, bound]),
+    ...["one-has-the-name-and-one-has-one-input", "the-input-that-is-not-named-is-free", "the-only-input-stays-lent", "without-the-name-and-with-two-inputs",
+        "two-names-and-one-is-there", "the-name-comes-only-in-the-second"].map(name => ["classes/several-constructors:" + name, several]),
+    ["classes/class-constants:class-without-a-body", "0.2.0 has no constants of a class, so it reports the class and what stands in it (low-level design 13)."],
+    ["generics/defaults:circle-through-an-alias", "0.2.0 reads no default of a type parameter, so it does not know the name behind it (generics, \"Default types\")."],
+    ...["without-a-bound", "loan-in-a-copy"].map(name => ["concurrency/own-inputs:" + name, "Each use that needs the lost loan is reported, with its whole place (high-level design, section 11)."]),
+    ["loans/advice:field", "0.2.0 relates nothing. The related place is the constructor that has to name the loan (high-level design, section 11)."],
 ]);
 
 // The reason of an entry if this outcome of 0.2.0 is the listed one, and otherwise null. `failed` is the text of its internal error.

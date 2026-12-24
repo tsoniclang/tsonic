@@ -30,6 +30,19 @@ function callsOpen(node, file) {
     return ts.isIdentifier(node) && file.statements.some(row => ts.isFunctionDeclaration(row) && isOpen(row) && row.name?.text === node.text);
 }
 
+const kind = ts.SyntaxKind;
+const signs = [kind.AsteriskAsteriskToken, kind.AsteriskAsteriskEqualsToken, kind.PlusPlusToken, kind.MinusMinusToken,
+    kind.GreaterThanGreaterThanGreaterThanToken, kind.GreaterThanGreaterThanGreaterThanEqualsToken];
+// 0.2.0 reads the beginning of these as another sign, and its finding is at the `=`.
+const isShort = node => [kind.QuestionQuestionEqualsToken, kind.AmpersandAmpersandEqualsToken, kind.BarBarEqualsToken].includes(node.kind);
+const nameOf = row => ts.isConstructorDeclaration(row) ? "constructor" : ts.isMethodDeclaration(row) || ts.isMethodSignature(row) ? row.name.getText() : null;
+
+// The name of a method, or the word `constructor`, of which the class or the interface has several.
+function isSeveral(node) {
+    const row = node.parent, name = row && nameOf(row);
+    return Boolean(name) && node.getText() === name && row.parent.members.filter(other => nameOf(other) === name).length > 1;
+}
+
 // The first one that fits is the reason. `now` is the code of the finding that takes the place of the old one.
 const forms = [
     { codes: ["SYN03"], at: node => ts.isTypeLiteralNode(node) && inBound(node),
@@ -53,6 +66,22 @@ const forms = [
     { codes: ["BIND04"], at: callsOpen, says: "0.2.0 refuses the function, because its result is not written (" + part + "8)." },
     { codes: ["ARROW01"], at: node => ts.isArrowFunction(node) && node.type === undefined && node.parameters.every(row => row.type !== undefined),
         says: "\"An arrow whose inputs are known, and that has no written and no expected result, gets it from its body\" (" + part + "8)." },
+    { codes: ["SYN03"], at: node => ts.isIdentifier(node) && ts.isPropertyDeclaration(node.parent) && node.parent.name === node && ts.isStatic(node.parent),
+        says: "A class can have constants (low-level design 13, \"Constants of a class\")." },
+    { codes: ["BIND01", "IMPL02"], at: isSeveral, says: "A class can have several constructors and methods of one name (generics, \"Several constructors\")." },
+    { codes: ["SYN06"], at: node => ts.isDoStatement(node), says: "0.2.0 has no `do` (low-level design 02, section 8)." },
+    { codes: ["SYN03"], at: node => ts.isLabeledStatement(node.parent) && node.kind === kind.ColonToken
+        || ts.isBreakOrContinueStatement(node.parent) && node.parent.label === node, says: "0.2.0 has no labels (low-level design 02, section 8)." },
+    { codes: ["SYN06"], at: node => signs.includes(node.kind), says: "0.2.0 has no `**`, `++`, `--` and `>>>` (low-level design 02, section 8)." },
+    { codes: ["SYN03"], at: (node, file, start) => isShort(node) && start === node.end - 1,
+        says: "0.2.0 has no `??=`, `&&=` and `||=` (low-level design 02, section 8)." },
+    { codes: ["SYN03"], at: node => node.kind === kind.DotDotDotToken, says: "0.2.0 has no `...` in inputs (generics, \"Remaining inputs\")." },
+    { codes: ["SYN03"], at: node => node.kind === kind.EqualsToken && ts.isTypeParameterDeclaration(node.parent),
+        says: "A type parameter can have a default (generics, \"Default types\")." },
+    { codes: ["SYN03", "SYN06"], at: node => node.kind === kind.AsteriskToken && [kind.ExportDeclaration, kind.NamespaceExport, kind.NamespaceImport].includes(node.parent.kind),
+        says: "0.2.0 has no `*` in imports and exports (low-level design 13)." },
+    { codes: ["FIELD04"], at: node => ts.isIdentifier(node) && ["replace", "replaceAll"].includes(node.text) && ts.isPropertyAccessExpression(node.parent),
+        says: "0.2.0 has no `replace` and `replaceAll` for texts (low-level design 18)." },
     { codes: ["LINK01"], now: "LINK07", at: node => ts.isStringLiteral(node) && ts.isImportDeclaration(node.parent),
         says: "\"An import without an owner is LINK07 with the reason\" (low-level design 13, section 6)." },
 ];
@@ -65,14 +94,34 @@ function* nodesAt(node, file, start) {
     for (const child of node.getChildren(file)) yield* nodesAt(child, file, start);
 }
 
+const parsed = ({ text, bytes }) => ts.createSourceFile("project.ts", text ?? Buffer.from(bytes).toString(), ts.ScriptTarget.Latest, true);
+
+function* allNodes(node, file) {
+    yield node;
+    for (const child of node.getChildren(file)) yield* allNodes(child, file);
+}
+
+// 0.2.0 stops at the import of a module that it cannot read, and does not say what it found there. So this is the first form of its syntax
+// that one of the other modules has.
+function unread(modules) {
+    const syntax = forms.filter(({ codes }) => codes.some(code => code.startsWith("SYN")));
+    for (const file of modules.filter(row => (row.text ?? row.bytes) !== undefined).map(parsed)) {
+        for (const node of file.statements.flatMap(row => [...allNodes(row, file)])) {
+            const found = syntax.find(({ at }) => at(node, file, node.getStart(file)));
+            if (found) return found.says;
+        }
+    }
+    return null;
+}
+
 // The sentence for the difference between two outcomes of a project, or null. A finding has the key of its module.
 export function formOf(modules, released, current) {
     const alone = released.refused?.find(row => !(current.refused ?? []).some(other => same(row, other)));
     const module = alone && modules.find(row => String([row.instance, row.module]) === String(alone.module));
     if (!module) return null;
-    const file = ts.createSourceFile("project.ts", module.text ?? Buffer.from(module.bytes).toString(), ts.ScriptTarget.Latest, true);
+    const file = parsed(module);
     const nodes = [...nodesAt(file, file, alone.start)], found = forms.find(({ codes, now, at }) => codes.includes(alone.code)
         && (now === undefined || current.refused?.some(row => row.code === now && row.start === alone.start))
-        && nodes.some(node => (node.getStart(file) === alone.start || isOpen(node)) && at(node, file, alone.start)));
-    return found?.says ?? null;
+        && nodes.some(node => (node.getStart(file) === alone.start || isOpen(node) || isShort(node)) && at(node, file, alone.start)));
+    return found?.says ?? (alone.code === "LINK01" ? unread(modules.filter(row => row !== module)) : null);
 }
