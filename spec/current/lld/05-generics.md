@@ -90,9 +90,9 @@ Arguments independent of context are a common prefix of the candidates' work. Sc
 
 State: not built.
 
-The rules are in [GENERICS](../GENERICS.md#types-from-claims). `typing/candidates` makes the choice at most twice. `typing/inference` has the mark whether it can ask `typing/claims`. The first choice never sets it. The second one begins only if no candidate was applicable, and not after a tie, a finding behind the choice, or a limit. With one candidate it is the same: first without claims, then with them. If the second one fails too, the finding is that of the first, except that CALL06 names the claims that were possible.
+The rules are in [GENERICS](../GENERICS.md#types-from-claims). `typing/candidates` makes up to four choices, in [the order below](#the-order-of-the-choices): for each family first without claims and then with them. `typing/inference` has the mark whether it can ask `typing/claims`, and only the second choice of a family sets it. With one candidate it is the same. CALL06 names the claims that were possible.
 
-- **Trials.** The mark belongs to the outermost call. A call inside of the body that a trial checks has the mark of the call around it, and its own second choice only if the outer one is in its second. The key of an answer in `typing/trials` contains the mark. Without this rule another overload of the outer call would fit through an inner claim, and a call that is accepted today would become ambiguous.
+- **Trials.** A call inside of the body that a trial checks goes through all its choices in order, whatever the choice of the call around it is. So it selects in the trial what it selects in the final check. If it was selected with claims, the answer of the trial says that the body needs a claim. A choice without claims takes this answer as no fit, and one with claims as a fit. Without this rule another overload of the outer call would fit through an inner claim, and a call that is accepted today would become ambiguous. The answer does not depend on the choice of the outer call, so its key in `typing/trials` has nothing about it.
 - **Rounds.** All questions of a round see the solution from before the round. Two answers of one round that disagree rule the candidate out. A round without a new type is the last one, so there is at most one round more than there are open parameters. Each claim that is looked at is charged.
 - **Order.** The equations of typed arguments and of written parts of arrows come first, then the claims, then the defaults of numbers. A type from a claim gives the inputs of a waiting arrow. The body of an arrow gives no type to a claim.
 - **Restrictions.** A type from a claim is checked against all bounds like any other one, also against a [numeric bound](#9-bounds-of-numeric-types).
@@ -109,7 +109,20 @@ State: not built.
 | 3 | with such an input | no |
 | 4 | the same | yes |
 
-The next one begins only if no candidate of the one before was applicable. A tie or a later finding ends the selection. A call with `...list` begins with the third. The number of arguments is counted before those for `ast` parameters are taken away. If nothing fits, the finding is that of the first choice that had a candidate with a possible number of arguments.
+The next one begins only if no candidate of the one before was applicable. A tie, a later finding or a limit ends the selection. A call with `...list` begins with the third. The number of arguments is counted before those for `ast` parameters are taken away. If nothing fits, the finding is that of the first choice that had a candidate with a possible number of arguments.
+
+```ts
+interface Source<T> { next(): T; }
+class One implements Source<int32> { next(): int32 { return 1; } }
+
+function outer<T>(s: Source<T>, f: () => int32): int32 { return f(); }
+function inner<T>(s: Source<T>): int32 { return 1; }
+function inner(...s: Slice<One>): int32 { return 2; }
+
+outer(new One(), () => inner(new One()));      // 1
+```
+
+`inner(new One())` is decided by its second choice, everywhere and also in a trial of the arrow. It never comes to the third.
 
 ### Unions in a parameter
 

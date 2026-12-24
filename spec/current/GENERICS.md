@@ -332,7 +332,11 @@ distinguish signatures. Imports of the same declaration do not add candidates.
    a fixed array is better than a list or a slice, because it is what the
    literal is without a place. Those two tie, so a call that only they
    distinguish is ambiguous. It can become accepted later. A preference that
-   changed later would give existing programs another meaning.
+   changed later would give existing programs another meaning. The arguments
+   of an [input for the remaining arguments](lld/17-arrays.md#10-an-input-for-the-remaining-arguments)
+   are compared one by one, and the form of its array does not count: the call
+   has no literal. So `f(1, 2)` is ambiguous between `int32[2]` and
+   `Slice<int32>` there.
    If none of the functions fits, those with an
    [input for the remaining arguments](lld/17-arrays.md#10-an-input-for-the-remaining-arguments)
    are asked in the same way. One surviving nondominated
@@ -376,7 +380,10 @@ of `S`.
 1. A call is first chosen without claims, as the steps above say, with all
    findings after the choice. Only if no candidate fits, it is chosen a second
    time with claims. So a claim never changes the meaning of a call that fits
-   without it, and never decides a tie.
+   without it, and never decides a tie. This is done for the functions without
+   an input for the remaining arguments, and after that for those with one. A
+   function that fits only because a call in the body of an arrow needs a
+   claim is one that needs a claim itself.
 2. If a parameter is an application of an interface with open arguments and
    the argument is a class, the claims of the class for this interface are
    read, after substitution. Equal ones count once. If exactly one agrees with
