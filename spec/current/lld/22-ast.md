@@ -19,7 +19,8 @@ Three programs decide what is in it: JSON, XML, and conditions for SQL. What non
 | evaluate/describe | the objects of a node, from a type or from rows | decide what is permitted |
 | typing/compiling (not written yet) | which expressions and types stand only where the compiler runs code | ask what is reached |
 | typing/quotations (not written yet) | the arrow of an `ast` parameter, from the typed expression to rows | run or lower the arrow |
-| core/quotation (not written yet) | the rows of such an arrow, and the operation `Quoted` | reach a backend |
+| types/quotations | the rows of such an arrow, and the same rows with the types of an instance | hold an arrow that somebody can call |
+| core/build | `Quoted`, the operation that reads an `ast` parameter | reach a backend |
 
 ## 2. The classes
 
@@ -263,7 +264,8 @@ So overloads, type arguments, templates and instances treat a call of them like 
 - **Nodes.** `evaluate/call` gives a call of `ast` to `evaluate/describe`. It builds the objects from the layout of the classes of the source of the language, by the names of the classes and the fields. The nodes are made again for each call, and each time they count in the account of the evaluation: the fields of the node, the elements of its lists and the length of its texts.
 - A `TypeReference` holds the number of the type in a private field. No text, no order and no result can come from it.
 - No body that a backend gets has such a call, because of section 7, and the check of a finished program says so.
-- `Quoted { quotation: QuotationId }` reads an `ast` parameter. It is an operation of core in `core/quotation`, and `evaluate/describe` makes its objects in the same way.
+- **Quotations.** `types/quotations` has a row for each arrow of an `ast` parameter: its node, which is its place, the types of its parameters, and its terms. A term stands behind those that it reads, so nothing that goes through them needs recursion. The rows of a call belong to the body of the caller, and `DirectCall.quotes` says which they are. They are no arguments of the call. The program has the same rows with closed types, for the instances of the functions with such a parameter.
+- `Quoted { type, quotation: QuotationId }` reads an `ast` parameter. In a template the number is its position among the `ast` parameters of the function, and in an instance a row of the program. `evaluate/describe` makes its objects in the same way, all of the arrow at once.
 
 ## 12. Findings
 

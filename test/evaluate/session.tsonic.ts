@@ -18,6 +18,7 @@ import type { ConstantRows, Source } from "../../src/evaluate/source.js";
 import type { TrailId } from "../../src/evaluate/value.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../src/platform/core.js";
 import type { Descriptions } from "../../src/types/described.js";
+import type { Quotations } from "../../src/types/quotations.js";
 import type { Types } from "../../src/types/formation.js";
 import type { TypeId } from "../../src/types/type-rows.js";
 import type { Builder } from "./builder.tsonic.js";
@@ -70,6 +71,7 @@ class Rows implements Source, ConstantRows {
     target(delivery: Delivery, position: uint32): InstanceId { return this.builder.rows.pool.at(delivery.functions, position); }
     className(type: TypeId): string { return this.builder.rows.className(type); }
     descriptions(): borrow<Descriptions, this> { return this.builder.rows.descriptions; }
+    quotations(): borrow<Quotations, this> { return this.builder.rows.quotations; }
     types(): borrow<Types, this> { return this.builder.types; }
 
     addConstant(this: mut<Rows>, row: Constant): ConstantId { return this.builder.rows.constants.add(row); }

@@ -20,7 +20,7 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/place | `Place`, the union `Step`, `Operand`, `Taken` | whether an access is allowed |
 | core/transfer | `Move`, `Copy`, `Borrow`, `Write` | |
 | core/compute | `Arithmetic`, `Unary`, `Compare`, `Not`, `Convert`, `OpenCompute`, `Bound`, `Test`, `Find` | the shared descriptors and arithmetic in `types` |
-| core/build | `Begin`, `Complete`, `ArrayBuild`, `ArrayFill`, `ClosureBuild`, `InterfaceBuild`, `Widen`, `Join` | layout of a target |
+| core/build | `Begin`, `Complete`, `ArrayBuild`, `ArrayFill`, `ClosureBuild`, `InterfaceBuild`, `Widen`, `Join`, `Quoted` | layout of a target |
 | core/call | `Call`, the union `Target` | choosing a target |
 | core/control | `Scope`, `Choose`, `Loop`, `Protect`, `Leave`, `Start`, `Await`, `Yield`, `Advance` | |
 | core/operation | the union `Operation`, and which operation can fail by itself | |

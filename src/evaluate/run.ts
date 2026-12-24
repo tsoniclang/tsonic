@@ -1,6 +1,6 @@
 import { CaptureSlot } from "../core/slot.js";
 import type { Id } from "../base/id.js";
-import { ArrayBuild, ArrayFill, Begin, ClosureBuild, Complete, InterfaceBuild, Join, Widen } from "../core/build.js";
+import { ArrayBuild, ArrayFill, Begin, ClosureBuild, Complete, InterfaceBuild, Join, Quoted, Widen } from "../core/build.js";
 import { Call } from "../core/call.js";
 import { Arithmetic, Bound, Compare, Convert, Find, Not, OpenCompute, Test, Unary } from "../core/compute.js";
 import { Advance, Await, Choose, Leave, Loop, Protect, Scope, Start, Yield } from "../core/control.js";
@@ -88,7 +88,7 @@ function simple(machine: mut<Machine>, source: Source, account: mut<Account>, co
     }
     if (is<Begin>(operation) || is<Complete>(operation) || is<ArrayBuild>(operation) || is<ArrayFill>(operation)
         || is<ClosureBuild>(operation) || is<InterfaceBuild>(operation) || is<Widen>(operation)
-        || is<Join>(operation)) {
+        || is<Join>(operation) || is<Quoted>(operation)) {
         build(machine, source, account, code, operation);
         return null;
     }

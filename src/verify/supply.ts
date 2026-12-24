@@ -1,6 +1,6 @@
 import { Id } from "../base/id.js";
 import { noMembers } from "../base/id-sets.js";
-import { ArrayBuild, ArrayFill, Begin, ClosureBuild, InterfaceBuild, Join, Widen } from "../core/build.js";
+import { ArrayBuild, ArrayFill, Begin, ClosureBuild, InterfaceBuild, Join, Quoted, Widen } from "../core/build.js";
 import { BuiltInTarget, type Call } from "../core/call.js";
 import { Advance, Await } from "../core/control.js";
 import { type Inputs, resultOf } from "../core/inputs.js";
@@ -26,8 +26,8 @@ export function join(ledger: mut<Ledger>, loans: mut<List<SupportId>>, position:
 // All loans of what the operation takes over can be anywhere in the result.
 export function pooled(ledger: mut<Ledger>, held: Lending, inputs: Inputs, row: Operation, loans: mut<List<SupportId>>): void {
     if (!is<ArrayBuild | ClosureBuild | InterfaceBuild | Widen>(row)) {
-        // A new object, a new text and zero values have no loan. What a task or a sequence gives was checked where it came from.
-        if (resultOf(row) === null || is<Begin | ArrayFill | Join | Await | Advance>(row)) return;
+        // A new object, a new text, an AST and zero values have no loan. What a task or a sequence gives was checked where it came from.
+        if (resultOf(row) === null || is<Begin | ArrayFill | Join | Quoted | Await | Advance>(row)) return;
         throw new Error("The loans of this operation are not known");
     }
     const hides = is<ClosureBuild | InterfaceBuild>(row);

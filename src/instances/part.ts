@@ -4,7 +4,7 @@ import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { Body, BodyRows } from "../core/body.js";
-import { ArrayBuild, ArrayFill, Begin, InterfaceBuild, Widen } from "../core/build.js";
+import { ArrayBuild, ArrayFill, Begin, InterfaceBuild, Quoted, Widen } from "../core/build.js";
 import { BuiltInTarget, Call, EvaluationTarget, RequirementTarget } from "../core/call.js";
 import { OpenCompute, Test } from "../core/compute.js";
 import { AbsentConstant, CallableConstant, type Constant, PatternConstant, ScalarConstant, StaticConstant, TextConstant } from "../core/constant.js";
@@ -78,6 +78,7 @@ export class References {
         else if (is<Begin>(op)) this.type(op.type);
         else if (is<ArrayFill>(op)) this.type(op.type);
         else if (is<ArrayBuild>(op)) this.type(op.type);
+        else if (is<Quoted>(op)) this.type(op.type);
         else if (is<Widen>(op)) {
             this.type(op.from);
             this.type(op.to);

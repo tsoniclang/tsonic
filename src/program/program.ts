@@ -20,6 +20,7 @@ import type { ModuleId, ModuleKey } from "../source/project.js";
 import type { Node } from "../syntax/node.js";
 import { Descriptions } from "../types/described.js";
 import type { Types } from "../types/formation.js";
+import { Quotations } from "../types/quotations.js";
 import { explicitCopy, offersCopy } from "../types/relations.js";
 import { type Entry, type External, type Module, type ModuleConstant, Site } from "./boundary.js";
 
@@ -43,6 +44,8 @@ export class ProgramRows {
     entries: Arena<Entry>;
     pool: Pool;
     descriptions: Descriptions;
+    // What the `ast` parameters of its instances stand for.
+    quotations: Quotations;
     private classOf: PairIndex;
     private recordOf: PairIndex;
     private interfaceOf: PairIndex;
@@ -72,6 +75,7 @@ export class ProgramRows {
         this.entries = new Arena<Entry>();
         this.pool = new Pool();
         this.descriptions = new Descriptions();
+        this.quotations = new Quotations();
         this.classOf = new PairIndex();
         this.recordOf = new PairIndex();
         this.interfaceOf = new PairIndex();

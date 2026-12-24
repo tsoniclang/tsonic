@@ -1,12 +1,14 @@
-// The objects of an AST, one level deep. They have the layout that the source of the language gives to its classes.
+// The objects of an AST: a type one level deep, or a whole quoted arrow. They have the layout that the source of the language gives to its classes.
 import { Id } from "../base/id.js";
 import { domainUInt32 } from "../names/standard.js";
+import type { Quoted } from "../core/build.js";
 import { NumericBits } from "../platform/bits.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../platform/core.js";
-import { type List, rowAt, rowCount } from "../platform/list.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import { unitLength } from "../platform/strings.js";
 import { type Construction, type DescribedClass, DescribedField, type DescribedInput, type DescribedUnion } from "../types/described.js";
 import { type Kind, kindArray, kindBoolean, kindList, kindMap, kindNominal, kindRecord, kindString, kindUnion, numeric } from "../types/domains.js";
+import { Named, type Quotation, type Quotations, ReadField, ReadInput, type Term, type TermId, termType, Written } from "../types/quotations.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
 import type { Account } from "./account.js";
@@ -226,4 +228,83 @@ export function describe(machine: mut<Machine>, source: Source, account: mut<Acc
     const node = create(machine, source, account, arm);
     if (node === null) return null;
     return fill(machine, source, account, node, subject) ? new Cell(node.object, arm) : null;
+}
+
+// The nodes of one quoted arrow. Each term stands behind those that it reads, and each node has one owner.
+class Quoting {
+    private readonly quotations: borrow<Quotations, quotations>;
+    private readonly quotation: Quotation;
+    // `ExpressionAst`.
+    private readonly union: TypeId;
+    private cells: List<Cell>;
+
+    constructor(quotations: Quotations, quotation: Quotation, union: TypeId) {
+        this.quotations = quotations;
+        this.quotation = quotation;
+        this.union = union;
+        this.cells = createList<Cell>();
+    }
+
+    private cell(id: TermId): Cell { return rowAt(this.cells, id.position - this.quotation.firstTerm); }
+
+    private named(machine: mut<Machine>, source: Source, account: mut<Account>, node: Node, term: Named): boolean {
+        const second = term.second;
+        const list = node.list(machine, source, account, "inputs", second === null ? 1 : 2);
+        if (list === null) return false;
+        machine.memory.write(list.object, 0, this.cell(term.first));
+        if (second !== null) machine.memory.write(list.object, 1, this.cell(second));
+        return node.text(machine, source, account, "name", term.name);
+    }
+
+    private part(machine: mut<Machine>, source: Source, account: mut<Account>, node: Node, term: Term): boolean {
+        if (is<Named>(term)) return this.named(machine, source, account, node, term);
+        if (is<Written>(term)) return node.text(machine, source, account, "text", term.text);
+        if (is<ReadField>(term)) {
+            node.put(machine, source, "object", this.cell(term.object));
+            return node.text(machine, source, account, "name", term.name);
+        }
+        node.put(machine, source, "position", plainCell(number(term.position)));
+        return true;
+    }
+
+    // The last term is the result.
+    result(this: mut<Quoting>, machine: mut<Machine>, source: Source, account: mut<Account>): Cell | null {
+        let last: Cell | null = null;
+        for (let position = this.quotation.firstTerm; position <= this.quotation.result.position; position += 1) {
+            const term = this.quotations.term(new Id<Term>(position));
+            const arm = memberOf(source, this.union, termName(term));
+            const node = create(machine, source, account, arm);
+            if (node === null || !this.part(machine, source, account, node, term)
+                || !node.reference(machine, source, account, "type", termType(term))) return null;
+            last = new Cell(node.object, arm);
+            appendRow(this.cells, last);
+        }
+        return last;
+    }
+}
+
+function termName(term: Term): string {
+    if (is<ReadInput>(term)) return "InputRead";
+    if (is<ReadField>(term)) return "FieldRead";
+    return is<Written>(term) ? "WrittenValue" : "OperationAst";
+}
+
+// The `FunctionAst` of an arrow. Null if the account does not have enough.
+export function quote(machine: mut<Machine>, source: Source, account: mut<Account>, operation: Quoted): Cell | null {
+    const node = create(machine, source, account, operation.type);
+    if (node === null) return null;
+    const quotations: borrow<Quotations> = source.quotations();
+    const quotation = quotations.at(operation.quotation);
+    const inputs = node.list(machine, source, account, "inputs", quotation.inputCount);
+    if (inputs === null) return null;
+    for (let position: uint32 = 0; position < quotation.inputCount; position += 1) {
+        const cell = referenceTo(machine, source, account, inputs.type, quotations.input(quotation, position));
+        if (cell === null) return null;
+        machine.memory.write(inputs.object, position, cell);
+    }
+    let terms = new Quoting(quotations, quotation, placeIn(source, operation.type, "result").type);
+    const result = terms.result(machine, source, account);
+    if (result === null) return null;
+    node.put(machine, source, "result", result);
+    return plainCell(node.object);
 }

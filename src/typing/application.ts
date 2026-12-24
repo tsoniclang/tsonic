@@ -175,7 +175,7 @@ export class Apply implements ImplicitlyCopyable {
             if (reports.stopped()) break;
         }
         if (!valid || !new ExternalUse(target.target, invocation).permitted(context, rows, inputs, reports)) return faulty(context, rows, node);
-        const selected = rows.call(target.target, target.receiver, inputs);
+        const selected = rows.call(target.target, target.receiver, inputs, null);
         const id = rows.expression(node, target.result, selected);
         return noteFunction(context, rows, id);
     }

@@ -1,6 +1,6 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { ArrayBuild, ArrayFill, Begin, type Build, type Capture, ClosureBuild, Complete, InterfaceBuild, Join, Widen } from "./build.js";
+import { ArrayBuild, ArrayFill, Begin, type Build, type Capture, ClosureBuild, Complete, InterfaceBuild, Join, Quoted, Widen } from "./build.js";
 import type { BodyRows } from "./body.js";
 import { Call, ValueTarget } from "./call.js";
 import { Arithmetic, Bound, Compare, type Compute, Convert, Not, OpenCompute, Test, Unary, Find } from "./compute.js";
@@ -156,7 +156,7 @@ export class Inputs {
 }
 
 // The last branch of each chain here names what is left, so that a new operation does not compile before it has its place.
-function withoutInputs(_operation: Begin | ArrayFill | Scope | Loop | Protect | Start): void {}
+function withoutInputs(_operation: Begin | ArrayFill | Quoted | Scope | Loop | Protect | Start): void {}
 function withoutResult(_operation: Write | Unpin | Bound | Complete | Parts | Scope | Choose | Loop | Protect | Leave | Start | Yield): null {
     return null;
 }
@@ -172,6 +172,7 @@ function builtSlot(operation: Build): SlotId | null {
     if (is<ClosureBuild>(operation)) return operation.result;
     if (is<InterfaceBuild>(operation)) return operation.result;
     if (is<Join>(operation)) return operation.result;
+    if (is<Quoted>(operation)) return operation.result;
     return is<Widen>(operation) ? operation.result : withoutResult(operation);
 }
 

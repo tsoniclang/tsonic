@@ -10,6 +10,7 @@ import type { Verified } from "../core/verified.js";
 import type { borrow, mut, uint32 } from "../platform/core.js";
 import type { Descriptions } from "../types/described.js";
 import type { Types } from "../types/formation.js";
+import type { Quotations } from "../types/quotations.js";
 import type { TypeId } from "../types/type-rows.js";
 
 // What the interpreter reads about the program. The driver decides what is ready.
@@ -34,6 +35,8 @@ export interface Source {
     className(type: TypeId): string;
     // What a call of `ast` can show.
     descriptions(): borrow<Descriptions, this>;
+    // Their types are closed.
+    quotations(): borrow<Quotations, this>;
     types(): borrow<Types, this>;
 }
 

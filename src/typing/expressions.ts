@@ -7,6 +7,7 @@ import type { NodeId } from "../syntax/node.js";
 import type { BuiltIn } from "../types/operations.js";
 import type { OpenNumber, OpenOperation } from "../types/open-numbers.js";
 import type { CompareSubject, NumericConversion, NumericOperation, Relation } from "../types/operators.js";
+import type { Quotes } from "../types/quotations.js";
 import type { Partition, PassingMode, TypeId } from "../types/type-rows.js";
 import type { Scalar } from "../types/value.js";
 import type { LocalId } from "./locals.js";
@@ -383,11 +384,14 @@ export class DirectCall implements ImplicitlyCopyable {
     readonly target: Selected;
     readonly first: uint32;
     readonly count: uint32;
+    // The arrows of the `ast` parameters, in the quotations of the rows. They are no arguments. Null without such a parameter.
+    readonly quotes: Quotes | null;
 
-    constructor(target: Selected, first: uint32, count: uint32) {
+    constructor(target: Selected, first: uint32, count: uint32, quotes: Quotes | null) {
         this.target = target;
         this.first = first;
         this.count = count;
+        this.quotes = quotes;
     }
 }
 

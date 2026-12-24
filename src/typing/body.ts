@@ -8,6 +8,7 @@ import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../pl
 import { shifts } from "../types/open-numbers.js";
 import type { NodeId } from "../syntax/node.js";
 import type { BuiltIn } from "../types/operations.js";
+import { Quotations, type Quotes } from "../types/quotations.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
 import { ArrayValue, ArrowValue, Calculation, type CapturedPlace, DirectCall, Element, type ExpressionId, type Meaning, Required,
     Joining, type Lesson, type RecordPart, RecordValue, type SharedMember, SharedName, OpenCalculation, ResourceCall, TypedExpression, ValueCall, View } from "./expressions.js";
@@ -34,6 +35,7 @@ export class Boundary implements ImplicitlyCopyable {
     readonly lessons: uint32;
     readonly ways: uint32;
     readonly positions: uint32;
+    readonly quotations: uint32;
 
     constructor(rows: TypedRows, inputs: uint32, actions: uint32, captures: uint32) {
         this.locals = rows.locals.count();
@@ -51,6 +53,7 @@ export class Boundary implements ImplicitlyCopyable {
         this.lessons = rowCount(rows.lessons);
         this.ways = rowCount(rows.ways);
         this.positions = rows.positions.count();
+        this.quotations = rows.quotations.count();
     }
 }
 
@@ -99,6 +102,8 @@ export class TypedRows {
     ways: List<Way>;
     // Of all lists that patterns take apart.
     positions: Uint32Vector;
+    // The arrows of all `ast` parameters.
+    quotations: Quotations;
     // The `return` statements that do not give the result, although their value is evaluated.
     private abandoned: PairIndex;
 
@@ -128,6 +133,7 @@ export class TypedRows {
         this.lessons = createList<Lesson>();
         this.ways = createList<Way>();
         this.positions = new Uint32Vector(0xffff_ffff);
+        this.quotations = new Quotations();
         this.abandoned = new PairIndex();
     }
 
@@ -142,6 +148,7 @@ export class TypedRows {
         while (rowCount(this.lessons) > mark.lessons) popRow(this.lessons);
         while (rowCount(this.ways) > mark.ways) popRow(this.ways);
         this.positions.truncate(mark.positions);
+        this.quotations.truncate(mark.quotations);
         discard(this.abandoned, mark.statements);
         this.places.discardFrom(mark.expressions);
         discard(this.failing, mark.expressions);
@@ -253,11 +260,11 @@ export class TypedRows {
     }
 
     call(this: mut<TypedRows>, target: Selected, receiver: ExpressionId | null,
-        inputs: IdList<TypedExpression>): DirectCall {
+        inputs: IdList<TypedExpression>, quotes: Quotes | null): DirectCall {
         const first = this.arguments.count();
         if (receiver !== null) this.arguments.append(receiver);
         this.append(inputs);
-        return new DirectCall(target, first, this.arguments.count() - first);
+        return new DirectCall(target, first, this.arguments.count() - first, quotes);
     }
 
     private append(this: mut<TypedRows>, inputs: IdList<TypedExpression>): void {
