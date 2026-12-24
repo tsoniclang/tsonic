@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { before, test } from "node:test";
+import ts from "typescript";
 import { field, load, Program, shared, target } from "./build.mjs";
 
-before(load);
+let client;
+before(async () => { client = await load(); });
 
 // Three classes: `age` is at another position in each of the first two, and the third one has a field of another type.
 class Zoo {
@@ -93,4 +96,21 @@ test("the common field of a constant is read in place", () => {
     const code = program.code(), out = code.output(int32);
     code.leave(out, code.copy(code.temporary(int32), code.constantPlace(row, either, shared("age", int32, [[cat, 0], [person, 1]]))));
     assert.equal(program.value(code.done("constant", out)), 40);
+});
+
+test("an instance translates each type that an operation has", () => {
+    // The types of an operation: those with a layout, 99, and those that only verify compares.
+    const types = {
+        Begin: ["type", 1099], ArrayBuild: ["type", 1099], ArrayFill: ["type", 1099], Widen: ["from to", 101199],
+        Write: ["view", 1099], BuiltInTarget: ["type", 1099], Test: ["arms shape view", 991011], Borrow: ["view", 9910],
+    };
+    for (const [name, [, expected]] of Object.entries(types)) assert.equal(client.translated(name), expected, name);
+    // `instances/activations` asks for the method of a constraint, with these types.
+    const known = { ...types, RequirementTarget: ["owner actuals signature"] };
+    const found = ["build", "call", "compute", "control", "parts", "transfer"].flatMap(name => {
+        const file = ts.createSourceFile(name, readFileSync(`src/core/${name}.ts`, "utf8"), ts.ScriptTarget.Latest, true);
+        return file.statements.filter(ts.isClassDeclaration).map(row => [row.name.text, row.members.filter(ts.isPropertyDeclaration)
+            .filter(field => /Type(Id|Row|Range)/.test(field.type.getText())).map(field => field.name.getText()).join(" ")]);
+    }).filter(([, fields]) => fields !== "");
+    assert.deepEqual(Object.fromEntries(found), Object.fromEntries(Object.entries(known).map(([name, [fields]]) => [name, fields])));
 });

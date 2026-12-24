@@ -21,7 +21,7 @@ export function test(fields: SharedFields, map: Relocation, row: Test, rows: mut
     const shape = row.shape;
     if (shape !== null) {
         const fitting = fields.arms(rows.places.at(row.place).type, map.type(shape));
-        return new Test(row.result, row.place, rows.pool.run(fitting), null, row.view);
+        return new Test(row.result, row.place, rows.pool.run(fitting), null, map.type(row.view));
     }
 
     const result = map.matches.lookup(row.result.position, 0);
@@ -31,7 +31,7 @@ export function test(fields: SharedFields, map: Relocation, row: Test, rows: mut
     if (types.kind(matched).same(kindUnion)) {
         for (let i: uint32 = 0; i < types.alternativeCount(matched); i += 1) arms.append(types.alternative(matched, i));
     } else if (!types.kind(matched).same(kindNever)) arms.append(matched);
-    return new Test(row.result, row.place, rows.pool.run(arms), null, row.view);
+    return new Test(row.result, row.place, rows.pool.run(arms), null, map.type(row.view));
 }
 
 // When the source and projected arm have become the same storage, there is no payload step.

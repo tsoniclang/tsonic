@@ -13,6 +13,7 @@ import type { Operation, OperationRow } from "../core/operation.js";
 import { type MemberField, type Place, type Step, stepType } from "../core/place.js";
 import type { Run } from "../core/run.js";
 import type { Slot } from "../core/slot.js";
+import { Borrow, Write } from "../core/transfer.js";
 import { Ways } from "../core/ways.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
@@ -28,7 +29,7 @@ import { Uses } from "./uses.js";
 // functions call each other.
 export class References {
     types: IdList<TypeRow>;
-    // The types that only a test asks about. No value has them, so they need no layout.
+    // The types that only a question of verify names. The type of the place has a layout with all of their members.
     asked: IdList<TypeRow>;
     calls: IdList<InstanceKey>;
     externals: IdList<ExternalKey>;
@@ -67,6 +68,11 @@ export class References {
             for (let i: uint32 = 0; i < op.arms.count; i += 1) this.asked.append(rows.pool.at(op.arms, i));
             const shape = op.shape;
             if (shape !== null) this.asked.append(shape);
+            this.asked.append(op.view);
+        } else if (is<Borrow>(op)) {
+            this.asked.append(op.view);
+        } else if (is<Write>(op)) {
+            if (op.view !== null) this.type(op.view);
         } else if (is<Begin>(op)) this.type(op.type);
         else if (is<ArrayFill>(op)) this.type(op.type);
         else if (is<ArrayBuild>(op)) this.type(op.type);

@@ -2,7 +2,7 @@ import { compileClient } from "../../bootstrap/client.mjs";
 
 let client, compiled;
 
-const parts = ["builder", "types", "bodies", "operations", "releases", "functions", "constants", "parts", "instances"];
+const parts = ["builder", "types", "bodies", "operations", "releases", "functions", "constants", "parts", "instances", "references"];
 
 // Compiles the client once for a test process, also if several files ask for it at the same time.
 export async function load() {
