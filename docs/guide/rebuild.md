@@ -112,14 +112,13 @@ Keep the variable set to use these bytes for subsequent builds.
 
 ## Check the frontend on its own
 
-After the build, run these commands. No backend is needed.
+After the build, run this command. No backend is needed.
 
 ```sh
-node scripts/check-portable.mjs
-node scripts/check-portable.mjs --changed
+node --test test/program/sources.test.mjs
 ```
 
-The first command checks the sources of the frontend with the compiler in `dist`. The second one changes one return
+The first test checks the sources of the frontend with the compiler in `dist`. The second one changes one return
 expression in a copy of [`base/range.ts`](../../src/base/range.ts). The compiler must refuse it with `BODY02` at this
 expression, and with nothing else.
 
