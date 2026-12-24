@@ -15,7 +15,7 @@ test("the specification lists every name of the language, and no other", () => {
     const source = read("src/names/ast-source.ts");
     const names = [...source.matchAll(/appendRow\(names, "(\w+)"\)/g)].map(([, name]) => name);
     const exported = [...source.matchAll(/"(?:@reference )?export (?:declare )?(?:class|type|function) (\w+)/g)].map(([, name]) => name);
-    names.push(/astName = "(\w+)"/.exec(source)[1]);
+    names.push(/astName = "(\w+)"/.exec(source)[1], /referenceName = "(\w+)"/.exec(source)[1]);
     assert.deepEqual([...new Set(exported)].sort(), [...names].sort());
     compiler.push(...names);
     const section = read("spec/current/LANGUAGE.md").split("\n## ").find(part => part.startsWith("Names of the language\n"));

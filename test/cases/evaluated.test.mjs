@@ -169,7 +169,7 @@ test("every call of a case has the same result in the compiler, or a reason why 
         count += content.calls.length;
         for (const { code, at } of findings) {
             // The result of an `async` function is a task and no number.
-            const late = (code === "CONST03" && /^checked\d+$/.test(at)) || (code === "BODY03" && /^answer\d+$/.test(at));
+            const late = ((code === "CONST03" || code === "CODE03") && /^checked\d+$/.test(at)) || (code === "BODY03" && /^answer\d+$/.test(at));
             if (late && reason !== undefined) {
                 used.add(reason);
                 count -= 1;

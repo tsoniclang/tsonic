@@ -167,7 +167,7 @@
                   "end": 114
                 },
                 {
-                  "at": "code<() => int32>({ text: \"() => 4\", types: [] })",
+                  "at": "code<() => int32>({ text: \"() => 4\", typ…",
                   "start": 34,
                   "end": 83
                 }
@@ -201,7 +201,7 @@
                   "end": 172
                 },
                 {
-                  "at": "code<() => int32>({ text: \"() => 4\", types: [] })",
+                  "at": "code<() => int32>({ text: \"() => 4\", typ…",
                   "start": 34,
                   "end": 83
                 }
