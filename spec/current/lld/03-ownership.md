@@ -30,6 +30,7 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | verify/makers | Which operation has made a loan, if several could, and which of them is broken | Findings |
 | verify/uses | Whether a loan can be used, and which loan is the cause | Findings |
 | verify/blame | The findings for a loan that cannot be used, also at the end of a scope: ACCESS03 and LOAN02 | Accesses |
+| verify/installing | Puts the loans of a value into the cells of the place that gets it | What an operation does |
 | verify/supply | The loans that a call, an array, a closure or an interface value takes over from its inputs | Accesses |
 | verify/origins | What a written value may depend on: ORIGIN02 | Inference of origins in a signature |
 | verify/closing | What the end of a scope, and a return that waits, do to the loans | Operations |
@@ -612,6 +613,7 @@ Resolve the callee before deciding the input modes. Each argument, including an 
 | Value of a named place in arithmetic, a return by value, an owned argument or an ordinary initializer | Copy when implicitly copyable. Require an explicit transfer otherwise |
 | Written `copy(p)` | Check explicit copy permission and preserve `Copy.written` |
 | Written `move(p)` | Check that this place can be taken and use `Move`, even for a scalar |
+| Written `replace(p, v)` | Check `p` as for an input `mut<T>` and `v` as for `owned<T>`, and call `replace value` |
 | Fresh owned value | Hand over its temporary once |
 | Read input | Lend the place for reading, pass a constant directly or lend the temporary of a computed value |
 | Mutable input | Lend a writable place for change |
@@ -625,6 +627,7 @@ A prepared place has a root and a run of steps in the body pool. Evaluate a comp
 
 - A simple assignment prepares its destination, evaluates the value, then writes it. It does not lend the destination for the duration of the value. It [pins](00-core-and-program.md) what is around the last field or element.
 - A compound assignment borrows the destination for change in the scope of the full expression. Copy the old value through that temporary, evaluate the right side, compute and write through the same temporary. Only paths through the temporary use the loan. No operation takes it. The loan ends on leaving the scope. `x += x` conflicts. `x = update(x)` does not.
+- `replace(p, v)` borrows the place for change into a temporary, evaluates the value, and then calls the built-in operation `replace value` with both. The loan waits until this call, as every loan for change that is an input. For verify the call is one step with a row of its own: exactly the loans of the old value go to the result, and exactly those of the new one into the place, by the rules of a `Write`. Nothing is released, and no hook runs. What the result owes is what the declared type says, or what `view` says if that is less. An ignored result is released, or refused if it has to be finished, as for every call.
 - For a method, evaluate the receiver before the written arguments. It is input zero of the core signature, slots and call. A static method has no receiver. Named inputs belong to the root scope in signature order. A terminal receiver is owned.
 - A full expression with temporary owners or temporary loans has a scope. Install the result in its destination before leaving. For a return, write the result then leave through the return edge. The scope and the root use that same edge.
 

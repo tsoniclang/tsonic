@@ -143,7 +143,7 @@ An `OpenNumber(type, whole, single, double)` belongs only to a template as well.
 
 An owned input gives an owned result. A read loan gives a read loan. The backing cannot change during that loan, so a target may lend a converted value for its duration. A loan for change must preserve storage and cannot pass through `Widen`.
 
-A compound assignment uses a `Borrow` for change. Evaluate each index into a slot once before borrowing. Only places with a `TargetStep` name this loan temporary. No operation takes it. While the loan lives, no other access can change the place or the path to it. A target needs no storage for this loan. It reads and writes the original place directly.
+A compound assignment uses a `Borrow` for change. Evaluate each index into a slot once before borrowing. Only places with a `TargetStep` name this loan temporary. No operation takes it. The [`replace value`](17-arrays.md#7-the-frontend) of the language does the same with the loan that is its first input: it writes the whole place and passes the loan on to nobody. While the loan lives, no other access can change the place or the path to it. A target needs no storage for this loan. It reads and writes the original place directly.
 
 **Held places.** The language resolves the destination of an assignment before the right side, and an array before its index. A target can look for the place at the beginning or at the end, because the verifier shows with a pin that it is the same one: no operation between the two can change it, also no call through a loan that was made before. `s.red = value` is
 
@@ -163,7 +163,7 @@ Not in core: a load of a constant, because a constant is an operand; `while`, `f
 | `SlotTarget` | position in the interface of the first input |
 | `ValueTarget` | a function value, as `Taken`, and `known`: the instance, the closure or the external operation that it is, in a template and in a body that the compiler runs also the place of a `code`, or null. Lowering reads the place before it evaluates the inputs, because they could change it. |
 | `ExternalId` | the external operation |
-| `BuiltInTarget` | one of the constants below, with the type it works on |
+| `BuiltInTarget` | one of the constants below, with the type it works on. For `replace value` that is the declared type of the place, and `view` says what the checker knows of the old value there, or null. Only verify reads `view`. |
 | `RequirementTarget` | Head of the selected bound, receiver type, requirement declaration, method arguments and projected signature. This target exists only inside a proof. |
 | `EvaluationTarget` | a compile-time request whose answer is not known in this body. Without the mark `made` it depends on open types, and only a template has it. With the mark it is a `code`, whose value is a function ([part 23](23-code.md)); a body that the compiler runs can have it too. |
 
