@@ -1,6 +1,7 @@
 import { ComputedFunction, Constructor, Contract, Field, ModuleConstant, OperatorKey, Routine, TypeAlias } from "../syntax/declaration.js";
+import { routineStaticMethod } from "../syntax/declaration-roles.js";
 import { PartName } from "../syntax/parts.js";
-import { Identifier } from "../syntax/production.js";
+import { Identifier, type Production } from "../syntax/production.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { Error, is, type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
@@ -57,6 +58,11 @@ export function definitionName(syntax: Syntax, node: NodeId): NodeId {
     const name = data.name.of(node);
     const key = syntax.production(name);
     return is<OperatorKey>(key) ? key.name.of(name) : name;
+}
+
+// Whether a member belongs to the class and not to its objects: a static function or a constant.
+export function beside(data: Production): boolean {
+    return is<ModuleConstant>(data) || (is<Routine>(data) && data.modifiers.role.same(routineStaticMethod));
 }
 
 export function exported(syntax: Syntax, node: NodeId): boolean {

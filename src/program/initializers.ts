@@ -4,7 +4,7 @@ import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
-import { ConstantValue } from "../names/symbol.js";
+import { ClassValue, ConstantValue } from "../names/symbol.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Headers } from "../signatures/completed.js";
@@ -21,6 +21,12 @@ function exportedConstants(bindings: Bindings): PairIndex {
         for (let word: uint32 = 0; word < file.parsed.rows.words.count(); word += 1) {
             const value = bindings.exportedValue(new Id<string>(file.nameBase + word));
             if (is<ConstantValue>(value)) result.insert(value.owner.position, 0, 0);
+            if (!is<ClassValue>(value)) continue;
+            const owner = value.owner.position;
+            for (let next = owner + 1; next < bindings.count() && syntax.belongsTo(next, owner); next += 1) {
+                const data = syntax.production(syntax.definition(next));
+                if (is<ModuleConstant>(data) && !data.restricted) result.insert(next, 0, 0);
+            }
         }
     }
     return move(result);

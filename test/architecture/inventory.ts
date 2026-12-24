@@ -37,7 +37,7 @@ export const portable = [
     "lowering/required.ts", "lowering/resources.ts", "lowering/splits.ts", "lowering/suspension.ts", "lowering/tasks.ts",
     "lowering/transfers.ts", "lowering/unions.ts", "lowering/values.ts",
     "names/ambient.ts", "names/ambient-names.ts", "names/ast-source.ts",
-    "names/captures.ts", "names/closure.ts", "names/components.ts", "names/computed.ts", "names/core.ts", "names/declaration.ts", "names/destructuring.ts",
+    "names/captures.ts", "names/class-constants.ts", "names/closure.ts", "names/components.ts", "names/computed.ts", "names/core.ts", "names/declaration.ts", "names/destructuring.ts",
     "names/discovery.ts", "names/fields.ts",
     "names/heads.ts", "names/inputs.ts", "names/language.ts", "names/links.ts", "names/locals.ts", "names/members.ts", "names/namespaces.ts",
     "names/outline.ts", "names/paths.ts", "names/quoted.ts", "names/relative.ts", "names/resolution.ts", "names/resolve-names.ts", "names/scopes.ts",

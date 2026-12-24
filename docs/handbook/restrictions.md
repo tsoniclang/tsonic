@@ -63,7 +63,7 @@ These depend on the object model of JavaScript, where anything can change while 
 | `export default` and `import a from` | Exports with a name. The default export of an npm package [has a name](packages.md#the-default-export) too. |
 | `export *` | `export { a, b } from` |
 | `import "./setup.ts"`, an import that only runs a module | A function that is called |
-| Static fields | Constants of the module |
+| Static fields that change | A field of an object that the functions get. [Constants](classes.md#constants) can be static. |
 | Arrow functions with type parameters | Functions and methods |
 | A function passed by its name with fewer inputs than its place asks for | An arrow function that calls it |
 | Defaults of type parameters | Write the type |

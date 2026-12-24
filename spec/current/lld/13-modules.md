@@ -202,8 +202,6 @@ The work is one unit for each file that a way visits and for each row. A file wi
 
 ### Constants of a class
 
-State: not built.
-
     export class Math {
         static readonly PI: float64 = 3.141592653589793;
         static readonly TAU = Math.PI * 2;
@@ -212,12 +210,12 @@ State: not built.
     const area = Math.PI * r * r;
 
 - **It is a constant of the module that has its name inside the class.** What holds for a `const` of a module holds for it: which types it can have, that the compiler works out the value, that the type can be left out, that the order of the declarations does not matter, CONST01 and CONST02 for a circle, and that nobody can write to it. There is no second rule for any of this.
-- **Form.** `static readonly name: T = value;` or without `: T`. `private` or `public` can stand before it, and the two words have this order, as in TypeScript. The value is always there. A static field without `readonly` or without a value stays refused (SYN06): the language has no variables of a module, and a class is no way around this. An interface has none, and a decorator cannot stand before one.
+- **Form.** `static readonly name: T = value;` or without `: T`. `private` or `public` can stand before it, and the two words have this order, as in TypeScript. The value is always there. A static field without `readonly` or without a value stays refused (SYN03): the language has no variables of a module, and a class is no way around this. An interface has none, and a decorator cannot stand before one.
 - **Access** is `Math.PI`, also inside of the class, as for a static function. The name alone is BIND04, `value.PI` and `this.PI` are FIELD04. A `private` one is FIELD02 outside of the class.
 - **Names.** Constants and static functions share the names of a class: a second one is BIND01. A field or a method can have the same name, because it is reached through a value.
 - **Behind a module** it is `n.Math.PI`, if `n` is `import * as n`.
-- **Where a constant of a module can stand,** it can too: in `comptime`, as the case of a `switch`, and as a static argument. In the place of a type it is written with the same point: `uint8[Packet.size]`. There a name has one point, so a class behind an `import * as` is imported by its name.
-- **A class with type parameters** has one constant for all its types, `Box.limit`, as it has one static function. The type parameters of the class are not visible in the constant (BIND04). **Reason:** a value for each `T` would have to be worked out for each instance, and a constant of a module has no such thing.
+- **Where a constant of a module can stand,** it can too: in `comptime`, as the case of a `switch`, and as a static argument. In the place of a type it is written with the same point: `uint8[Packet.size]`. There a name has one point, so a class behind an `import * as` is imported by its name. A local value with the name of the class does not hide it there, as it does not hide a type.
+- **A class with type parameters** has one constant for all its types, `Box.limit`, as it has one static function. The type parameters of the class are not visible in the constant (BIND02). **Reason:** a value for each `T` would have to be worked out for each instance, and a constant of a module has no such thing.
 - **Export.** It is seen with the class and has no export of its own. If the class is exported, a public one counts as an exported constant in a file for all targets (F1 to F5).
 - **A class without a body** (`declare class`) has none. TypeScript does not permit a value there. A property of a class of a platform is a method that reads it ([part 14](14-descriptions.md), section 7), and a value that a library knows can stand in a class of its own.
 - **The AST of a class** ([part 22](22-ast.md)) does not show it, as it does not show static functions.
@@ -226,7 +224,7 @@ State: not built.
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| syntax/members | the form, and what is refused in it | what a value can be |
+| `syntax/members` | the form, and what is refused in it | what a value can be |
 | names/class-constants | a name with a point that leads to a constant of a class, in an expression and in the place of a type, and FIELD02 for it | values |
 
 **Proof:** a number, a text, an array, an object of the class itself; without a written type; from another constant of the class, of another class and of the module, before and after it; both circles; `private` from inside, from outside and from another class of the module; a static function, a field and a method with the same name; a local that hides the class; in `comptime`, as a size, as a static argument, as a case; through `import`, `import * as`, `export { } from` and a library; a class with type parameters, and a constant that names one; two classes with the same name for a constant; a write, `mut` and `move`; a file for all targets with another value; each refused form.

@@ -209,7 +209,7 @@ export class Box<T> implements Shape, Table<T> {
     private readonly count: uint32;
     constructor(item: owned<T>) { this.item = move(item); }
     private static make(): int32 { return 1; }
-    static readonly limit: uint32 = 16;    // not built
+    static readonly limit: uint32 = 16;
     public async wait(this: owned<Box<T>>): Task<void> { }
     *items(): Sequence<int32> { }
     static [operators.add](left: Box<int32>, right: Box<int32>): Box<int32> { return left; }

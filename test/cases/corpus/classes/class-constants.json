@@ -1,0 +1,89 @@
+{
+  "rules": [
+    {
+      "rule": "a constant of a class is a constant of the module with its name in the class",
+      "cases": [
+        {"name":"number","library":true,"source":["class M { static readonly size: int32 = 3; }","export function run(): int32 { return M.size * 2; }"],"accepted":["run"],"calls":[{"call":"run","gives":6}]},
+        {"name":"without-a-written-type","library":true,"source":["class M { static readonly size = 3; static readonly twice = M.size * 2; }","export function run(): int32 { return M.twice; }"],"accepted":["run"],"calls":[{"call":"run","gives":6}]},
+        {"name":"text","library":true,"source":["class M { static readonly name: string = \"abc\"; }","export function run(): uint32 { return M.name.byteCount; }"],"accepted":["run"],"calls":[{"call":"run","gives":3}]},
+        {"name":"array","library":true,"source":["class M { static readonly rows: int32[] = [1, 2, 3]; }","export function run(): int32 { let sum = 0; for (const row of M.rows) sum += row; return sum; }"],"accepted":["run"],"calls":[{"call":"run","gives":6}]},
+        {"name":"object-of-the-class","library":true,"source":["class P { static readonly origin: P = new P(1, 2); readonly x: int32; readonly y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } }","export function run(): int32 { return P.origin.x + P.origin.y; }"],"accepted":["run"],"calls":[{"call":"run","gives":3}]},
+        {"name":"in-any-order","library":true,"source":["class A { static readonly a: int32 = B.b + 1; }","class B { static readonly b: int32 = c; }","const c: int32 = 5;","const d: int32 = A.a;","export function run(): int32 { return d; }"],"accepted":["run"],"calls":[{"call":"run","gives":6}]},
+        {"name":"private-inside","library":true,"source":["class A { private static readonly a: int32 = 4; static read(): int32 { return A.a; } own(): int32 { const f = (): int32 => A.a; return f(); } }","export function run(): int32 { return A.read() + new A().own(); }"],"accepted":["run"],"calls":[{"call":"run","gives":8}]},
+        {"name":"beside-a-field-and-a-method","library":true,"source":["class A { static readonly a: int32 = 1; static readonly b: int32 = 2; a: int32; constructor() { this.a = 10; } b(): int32 { return this.a + A.a + A.b; } }","export function run(): int32 { return new A().b(); }"],"accepted":["run"],"calls":[{"call":"run","gives":13}]},
+        {"name":"two-classes-with-one-name","library":true,"source":["class A { static readonly size: int32 = 1; }","class B { static readonly size: int32 = 2; }","const size: int32 = 3;","export function run(): int32 { return A.size * 100 + B.size * 10 + size; }"],"accepted":["run"],"calls":[{"call":"run","gives":123}]},
+        {"name":"class-with-type-parameters","library":true,"source":["class Box<T> { static readonly limit: uint32 = 3; readonly item: T; constructor(item: owned<T>) { this.item = move(item); } }","export function run(): uint32 { return Box.limit; }"],"accepted":["run"],"calls":[{"call":"run","gives":3}]},
+        {"name":"ends-with-the-line","library":true,"source":["class A {","  static readonly size = 1","  b: int32","  constructor() { this.b = A.size; }","}","export function run(): int32 { return new A().b; }"],"accepted":["run"],"calls":[{"call":"run","gives":1}]},
+        {"name":"field-named-static","library":true,"source":["class A { static: int32; readonly: int32; constructor() { this.static = 1; this.readonly = 2; } static readonly(): int32 { return 3; } }","export function run(): int32 { const a = new A(); return a.static + a.readonly + A.readonly(); }"],"accepted":["run"],"calls":[{"call":"run","gives":6}]}
+      ]
+    },
+    {
+      "rule": "it stands where a constant of the module can stand",
+      "cases": [
+        {"name":"size-of-an-array","library":true,"source":["class P { static readonly size: uint32 = 4; data: uint8[P.size]; constructor() { this.data = new uint8[P.size](); } }","export function run(): uint32 { let sum: uint32 = 0; for (const b of new P().data) sum += 1; return sum; }"],"accepted":["run"],"calls":[{"call":"run","gives":4}]},
+        {"name":"static-argument","library":true,"source":["function q<N extends comptime<uint32>>(): uint32 { return N; }","class P { static readonly size: uint32 = 4; }","export function run(): uint32 { return q<P.size>(); }"],"accepted":["run"],"calls":[{"call":"run","gives":4}]},
+        {"name":"request","library":true,"source":["class P { static readonly size: uint32 = 4; }","export function run(): uint32 { return comptime(P.size * 2); }"],"accepted":["run"],"calls":[{"call":"run","gives":8}]},
+        {"name":"arrow","library":true,"source":["class P { static readonly size: uint32 = 4; }","export function run(): uint32 { const f = (): uint32 => P.size; return f(); }"],"accepted":["run"],"calls":[{"call":"run","gives":4}]},
+        {"name":"test","library":true,"source":["class P { static readonly most: int32 | null = 4; }","export function run(): int32 { return P.most ?? 1; }"],"accepted":["run"],"calls":[{"call":"run","gives":4}]}
+      ]
+    },
+    {
+      "rule": "it is reached only by the name of the class",
+      "cases": [
+        {"name":"through-this","library":true,"source":["class A { static readonly a: int32 = 1; b(): int32 { return this.a; } }","export function run(): int32 { return 1; }"],"refused":[{"code":"FIELD04","at":"a","start":65,"end":66,"related":[{"at":"A","start":6,"end":7}]}]},
+        {"name":"alone","library":true,"source":["class A { static readonly size: int32 = 1; b(): int32 { return size; } }","export function run(): int32 { return 1; }"],"refused":[{"code":"BIND04","at":"size","start":63,"end":67}]},
+        {"name":"local-hides-the-class","library":true,"source":["class A { static readonly a: int32 = 1; }","class C { readonly a: int32; constructor() { this.a = 7; } }","export function run(): int32 { const A = new C(); return A.a; }"],"accepted":["run"],"calls":[{"call":"run","gives":7}]},
+        {"name":"private-from-outside","library":true,"source":["class A { private static readonly hidden: uint32 = 1; }","class B { static readonly b: uint32 = A.hidden; }","function f(x: uint8[A.hidden]): void {}","export function run(): uint32 { return 1; }"],"refused":[{"code":"FIELD02","at":"hidden","start":96,"end":102,"related":[{"at":"hidden","start":34,"end":40}]},{"code":"FIELD02","at":"A.hidden","start":126,"end":134,"related":[{"at":"hidden","start":34,"end":40}]}]},
+        {"name":"no-such-name","library":true,"source":["class A { static readonly size: int32 = 1; }","export function run(): int32 { return A.Size; }"],"refused":[{"code":"FIELD04","at":"Size","start":85,"end":89,"related":[{"at":"A","start":6,"end":7}]}]}
+      ]
+    },
+    {
+      "rule": "it follows the rules of a constant",
+      "cases": [
+        {"name":"write","library":true,"source":["class A { static readonly a: int32 = 1; }","export function run(): int32 { A.a = 3; return 1; }"],"refused":[{"code":"LOCAL02","at":"A.a","start":73,"end":76,"related":[{"at":"a","start":26,"end":27}]}]},
+        {"name":"circle","library":true,"source":["class A { static readonly first: int32 = B.second; }","class B { static readonly second: int32 = A.first; }","export function run(): int32 { return 1; }"],"refused":[{"code":"CONST02","at":"first","start":26,"end":31,"related":[{"at":"B.second","start":41,"end":49},{"at":"A.first","start":95,"end":102}]}]},
+        {"name":"function-as-value","library":true,"source":["class A { static readonly twice: (n: int32) => int32 = (n: int32) => n * 2; }","export function run(): int32 { return 1; }"],"refused":[{"code":"CONST03","at":"twice","start":26,"end":31,"related":[{"at":"(n: int32) => n * 2","start":55,"end":74}],"reason":"A constant of a module has numbers, texts, boolean, null, arrays, and classes and objects with only these. Make other values in a function."}]},
+        {"name":"type-parameter-of-the-class","library":true,"source":["class Box<T> { static readonly none: T | null = null; }","export function run(): int32 { return 1; }"],"refused":[{"code":"BIND02","at":"T","start":37,"end":38}]},
+        {"name":"this","library":true,"source":["class A { static readonly size: int32 = this.b; readonly b: int32; constructor() { this.b = 1; } }","export function run(): int32 { return 1; }"],"refused":[{"code":"FIELD03","at":"this","start":40,"end":44,"related":[]}]},
+        {"name":"static-function-with-the-name","library":true,"source":["class A { static readonly a: int32 = 1; static a(): int32 { return 2; } }","export function run(): int32 { return 1; }"],"refused":[{"code":"BIND01","at":"a","start":47,"end":48,"related":[{"at":"a","start":26,"end":27}]}]},
+        {"name":"twice","library":true,"source":["class A { static readonly size: int32 = 1; static readonly size: int32 = 2; }","export function run(): int32 { return 1; }"],"refused":[{"code":"BIND01","at":"size","start":59,"end":63,"related":[{"at":"size","start":26,"end":30}]}]}
+      ]
+    },
+    {
+      "rule": "other static fields do not exist",
+      "cases": [
+        {"name":"without-readonly","library":true,"source":["class A { static size: int32 = 1; }"],"refused":[{"code":"SYN03","at":":","start":21,"end":22,"reason":"An interface has only methods. In a class only a constant can be static, as in static readonly limit: uint32 = 16;"}]},
+        {"name":"without-readonly-and-type","library":true,"source":["class A { static size = 1; }"],"refused":[{"code":"SYN03","at":"=","start":22,"end":23,"reason":"An interface has only methods. In a class only a constant can be static, as in static readonly limit: uint32 = 16;"}]},
+        {"name":"without-a-value","library":true,"source":["class A { static readonly size: int32; }"],"refused":[{"code":"SYN03","at":";","start":37,"end":38,"reason":"A static readonly has its value here, as in static readonly limit: uint32 = 16;"}]},
+        {"name":"other-order","library":true,"source":["class A { readonly static size: int32 = 1; }"],"refused":[{"code":"SYN03","at":"size","start":26,"end":30}]},
+        {"name":"class-without-a-body","library":true,"source":["declare class A { static readonly size: int32 = 1; }"],"refused":[{"code":"SYN06","at":"readonly","start":25,"end":33}]},
+        {"name":"interface","library":true,"source":["interface A { static readonly size: int32 = 1; }"],"refused":[{"code":"SYN03","at":"readonly","start":21,"end":29}]},
+        {"name":"decorator","library":true,"source":["class A { @drop static readonly size: int32 = 1; }"],"refused":[{"code":"SYN06","at":"static","start":16,"end":22}]},
+        {"name":"two-on-a-line","library":true,"source":["class A { static readonly a: int32 = 1 static readonly b: int32 = 2; }"],"refused":[{"code":"SYN03","at":"static","start":39,"end":45}]}
+      ]
+    },
+    {
+      "rule": "it comes with its class from another module",
+      "cases": [
+        {"name":"import","modules":[{"instance":"app","module":"index","logical":"index.ts","path":"app/index.ts","text":"import { M } from \"./m\"; export function run(): int32 { return M.size; }"},{"instance":"app","module":"m","logical":"m.ts","path":"app/m.ts","text":"export class M { static readonly size: int32 = 3; }"}],"roots":[["app","index"]],"library":true,"accepted":["run"],"calls":[{"call":"run","gives":3}]},
+        {"name":"other-name","modules":[{"instance":"app","module":"index","logical":"index.ts","path":"app/index.ts","text":"import { M as N } from \"./m\"; export function run(): uint32 { let n: uint32 = 0; for (const b of new uint8[N.size]()) n += 1; return n; }"},{"instance":"app","module":"m","logical":"m.ts","path":"app/m.ts","text":"export class M { static readonly size: uint32 = 3; }"}],"roots":[["app","index"]],"library":true,"accepted":["run"],"calls":[{"call":"run","gives":3}]},
+        {"name":"behind-a-module","modules":[{"instance":"app","module":"index","logical":"index.ts","path":"app/index.ts","text":"import * as m from \"./m\"; export function run(): int32 { return m.M.size; }"},{"instance":"app","module":"m","logical":"m.ts","path":"app/m.ts","text":"export class M { static readonly size: int32 = 3; }"}],"roots":[["app","index"]],"library":true,"accepted":["run"],"calls":[{"call":"run","gives":3}]},
+        {"name":"private-behind-a-module","modules":[{"instance":"app","module":"index","logical":"index.ts","path":"app/index.ts","text":"import * as m from \"./m\"; export function run(): int32 { return m.M.size; }"},{"instance":"app","module":"m","logical":"m.ts","path":"app/m.ts","text":"export class M { private static readonly size: int32 = 3; }"}],"roots":[["app","index"]],"library":true,"refused":[{"code":"FIELD02","at":"size","start":68,"end":72,"related":[{"module":["app","m"],"at":"size","start":41,"end":45}]}]}
+      ]
+    },
+    {
+      "rule": "the file of the target has the public constants of the file for all targets",
+      "cases": [
+        {"name":"same","library":true,"modules":[{"instance":"app","module":"p.t.ts","logical":"p.ts","path":"src/p.t.ts","text":"export class A { static readonly a: int32 = 1 + 1; }"},{"instance":"app","module":"p.ts","form":true,"logical":"p.ts","path":"src/p.ts","text":"export class A { static readonly a: int32 = 2; }"}],"roots":[["app","p.t.ts"]],"accepted":true},
+        {"name":"private-in-both-files","library":true,"modules":[{"instance":"app","module":"p.t.ts","logical":"p.ts","path":"src/p.t.ts","text":"export class A { private static readonly a: int32 = 3; private static readonly b: int32 = 1; }"},{"instance":"app","module":"p.ts","form":true,"logical":"p.ts","path":"src/p.ts","text":"export class A { private static readonly a: int32 = 2; }"}],"roots":[["app","p.t.ts"]],"accepted":true},
+        {"name":"class-that-is-not-exported","library":true,"modules":[{"instance":"app","module":"p.t.ts","logical":"p.ts","path":"src/p.t.ts","text":"class A { static readonly a: int32 = 3; } export function f(): void {}"},{"instance":"app","module":"p.ts","form":true,"logical":"p.ts","path":"src/p.ts","text":"class A { static readonly a: int32 = 2; } export function f(): void {}"}],"roots":[["app","p.t.ts"]],"accepted":true},
+        {"name":"another-value","library":true,"modules":[{"instance":"app","module":"p.t.ts","logical":"p.ts","path":"src/p.t.ts","text":"export class A { static readonly a: int32 = 3; }"},{"instance":"app","module":"p.ts","form":true,"logical":"p.ts","path":"src/p.ts","text":"export class A { static readonly a: int32 = 2; }"}],"roots":[["app","p.t.ts"]],"refused":[{"code":"LINK08","at":"a","start":33,"end":34,"related":[{"module":["app","p.ts"],"at":"a","start":33,"end":34}]}]},
+        {"name":"another-type","library":true,"modules":[{"instance":"app","module":"p.t.ts","logical":"p.ts","path":"src/p.t.ts","text":"export class A { static readonly a: int64 = 2; }"},{"instance":"app","module":"p.ts","form":true,"logical":"p.ts","path":"src/p.ts","text":"export class A { static readonly a: int32 = 2; }"}],"roots":[["app","p.t.ts"]],"refused":[{"code":"LINK08","at":"a","start":33,"end":34,"related":[{"module":["app","p.ts"],"at":"a","start":33,"end":34}]}]},
+        {"name":"missing","library":true,"modules":[{"instance":"app","module":"p.t.ts","logical":"p.ts","path":"src/p.t.ts","text":"export class A { }"},{"instance":"app","module":"p.ts","form":true,"logical":"p.ts","path":"src/p.ts","text":"export class A { static readonly a: int32 = 2; }"}],"roots":[["app","p.t.ts"]],"refused":[{"code":"LINK08","at":"A","start":13,"end":14,"related":[{"module":["app","p.ts"],"at":"a","start":33,"end":34}]}]},
+        {"name":"one-more","library":true,"modules":[{"instance":"app","module":"p.t.ts","logical":"p.ts","path":"src/p.t.ts","text":"export class A { static readonly a: int32 = 2; }"},{"instance":"app","module":"p.ts","form":true,"logical":"p.ts","path":"src/p.ts","text":"export class A { }"}],"roots":[["app","p.t.ts"]],"refused":[{"code":"LINK08","at":"a","start":33,"end":34,"related":[{"module":["app","p.ts"],"at":"A","start":13,"end":14}]}]},
+        {"name":"static-function-instead","library":true,"modules":[{"instance":"app","module":"p.t.ts","logical":"p.ts","path":"src/p.t.ts","text":"export class A { static a(): int32 { return 2; } }"},{"instance":"app","module":"p.ts","form":true,"logical":"p.ts","path":"src/p.ts","text":"export class A { static readonly a: int32 = 2; }"}],"roots":[["app","p.t.ts"]],"refused":[{"code":"LINK08","at":"a","start":24,"end":25,"related":[{"module":["app","p.ts"],"at":"a","start":33,"end":34}]}]},
+        {"name":"private-in-the-target","library":true,"modules":[{"instance":"app","module":"p.t.ts","logical":"p.ts","path":"src/p.t.ts","text":"export class A { private static readonly a: int32 = 2; }"},{"instance":"app","module":"p.ts","form":true,"logical":"p.ts","path":"src/p.ts","text":"export class A { static readonly a: int32 = 2; }"}],"roots":[["app","p.t.ts"]],"refused":[{"code":"LINK08","at":"A","start":13,"end":14,"related":[{"module":["app","p.ts"],"at":"a","start":33,"end":34}]}]}
+      ]
+    }
+  ]
+}

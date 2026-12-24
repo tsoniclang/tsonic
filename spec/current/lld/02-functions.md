@@ -237,13 +237,13 @@ State: not built.
 
 | File | Change |
 | --- | --- |
-| syntax/terminals, syntax/punctuation | tokens for `++`, `--`, `**`, `>>>`, `**=`, `>>>=`, `??=`, `&&=`, `\|\|=`. In a type `>>>` is three closing brackets, as `>>` is two |
-| syntax/precedence, syntax/operators, syntax/operation-roles, syntax/assignment | their strength and meaning. `**` binds more strongly than `*` and a sign, and to the right |
+| `syntax/terminals`, `syntax/punctuation` | tokens for `++`, `--`, `**`, `>>>`, `**=`, `>>>=` and the three short assignments. In a type `>>>` is three closing brackets, as `>>` is two |
+| `syntax/precedence`, `syntax/operators`, `syntax/operation-roles`, `syntax/assignment` | their strength and meaning. `**` binds more strongly than `*` and a sign, and to the right |
 | syntax/labels (not written yet) | the labels of the open loops, and LOOP04 |
-| syntax/statements, syntax/statement, syntax/left-out | the statements; the sentences for forms that exist now go away |
+| `syntax/statements`, `syntax/statement`, `syntax/left-out` | the statements; the sentences for forms that exist now go away |
 | typing/settling (not written yet) | `??=`, `&&=` and `\|\|=` |
-| typing/operators, typing/peers, typing/updates, types/operators, types/arithmetic, types/faults | the two operators |
-| typing/check, typing/exits, flow/routes, instances/active, typing/installation | the late test, and jumps over several loops |
-| lowering/assignment, lowering/loops, lowering/lower | as above |
+| `typing/operators`, `typing/peers`, `typing/updates`, `types/operators`, `types/arithmetic`, `types/faults` | the two operators |
+| `typing/check`, `typing/exits`, `flow/routes`, `instances/active`, `typing/installation` | the late test, and jumps over several loops |
+| `lowering/assignment`, `lowering/loops`, `lowering/lower` | as above |
 
 **Proof.** For each operator every width, both signs, the counts and exponents 0, 1, the width and one less, `checked`, and constants against the running program. `2 ** 3 ** 2`, a sign on the left, `Map<string, Map<string, List<int32>>>`. For `??=`: a call, an index and a getter-like method in the place that count how often they run, and what is known afterwards about each of these places; a value that throws, a place that the value changes, an owner, a union with three members, a type parameter, a field of a constructor. For loops: `continue` in a `do`, a body that always leaves, a label over a `for…of` of a sequence with a release that is seen, over `try … finally`, over a `switch`, inside of an arrow, and each LOOP04.

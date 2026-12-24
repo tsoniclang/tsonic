@@ -1,7 +1,7 @@
 import { is, Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { TypeApplication, TypeSequence, UnionType } from "../syntax/type-syntax.js";
-import { routineStaticMethod, contractInterface, sequenceRecord } from "../syntax/declaration-roles.js";
-import { Contract as Aggregate, Routine, TypeAlias } from "../syntax/declaration.js";
+import { contractInterface, sequenceRecord } from "../syntax/declaration-roles.js";
+import { Contract as Aggregate, TypeAlias } from "../syntax/declaration.js";
 import { typeParameters, typeParameterCount, headOf } from "../names/inputs.js";
 import { type TypeId, type TypeRow, type TypeList } from "../types/type-rows.js";
 import { typeSource } from "../names/symbol.js";
@@ -12,7 +12,7 @@ import { issueBIND01, issueKIND01, issueSIG03, issueSIG04 } from "../diagnostics
 import { kindInterface, kindNominal, kindRecord, kindVariable } from "../types/domains.js";
 import { matchPattern } from "../types/patterns.js";
 import type { Bindings } from "../names/scopes.js";
-import { type DeclarationId } from "../names/declaration.js";
+import { beside, type DeclarationId } from "../names/declaration.js";
 import { type NodeId, type Node } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -91,7 +91,7 @@ function selfOf(bindings: Bindings, types: Types, formation: SignatureFormation,
     const declaration = types.variable(receiver).declaration;
     const parent = bindings.parent(declaration);
     const declaring = bindings.syntax().production(bindings.definition(declaration));
-    if (parent === null || (is<Routine>(declaring) && declaring.modifiers.role.same(routineStaticMethod))) return null;
+    if (parent === null || beside(declaring)) return null;
     return formation.annotations.get(bindings.definition(parent));
 }
 

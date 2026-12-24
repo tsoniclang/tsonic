@@ -5,7 +5,7 @@ import { Error, invalidRange, is, move, type borrow, type mut, type owned, type 
 import { constructorNameRole, decoratorNameRole, operatorBaseName, valueNameRole } from "../syntax/leaves.js";
 import type { ParsedFile } from "../syntax/file.js";
 import type { NameId, NodeId, NodeList } from "../syntax/node.js";
-import { ComputedFunction, Contract, Routine } from "../syntax/declaration.js";
+import { ComputedFunction, Contract, ModuleConstant, Routine } from "../syntax/declaration.js";
 import type { SlotOperator } from "../syntax/operators.js";
 import { Identifier } from "../syntax/production.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -105,7 +105,7 @@ export class Bindings {
         if (parent !== null) {
             const data = this.tree.production(node);
             return is<Contract>(this.tree.production(this.definition(parent))) && this.visible(parent)
-                && !(is<Routine>(data) && data.modifiers.restricted);
+                && !(is<Routine>(data) && data.modifiers.restricted) && !(is<ModuleConstant>(data) && data.restricted);
         }
         const type = this.exportedType(nameId(this.tree, this.nameNode(id)));
         return this.exportsFunction(id) || (is<DeclaredType>(type) && type.owner.same(id));

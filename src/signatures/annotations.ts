@@ -2,12 +2,12 @@ import { Ranges } from "./ranges.js";
 import { is, move, Error, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { Preparation, Requests, WrittenRange, type BodyAnnotation, argumentRole, localRole } from "./requests.js";
 import { isStaticLiteral } from "./static.js";
-import { type DeclarationId } from "../names/declaration.js";
+import { beside, type DeclarationId } from "../names/declaration.js";
 import { CaseTest, Local, Uninitialized } from "../syntax/statement.js";
 import { ArrayType, TypeApplication, TypeSequence } from "../syntax/type-syntax.js";
 import { type Primitive, primitiveSelfType } from "../syntax/leaves.js";
 import { Arrow, Call } from "../syntax/expression.js";
-import { routineStaticMethod, contractInterface, sequenceConstructorTarget, sequenceTypeArguments } from "../syntax/declaration-roles.js";
+import { contractInterface, sequenceConstructorTarget, sequenceTypeArguments } from "../syntax/declaration-roles.js";
 import { ComputedFunction, Contract as Aggregate, TypeAlias, ModuleConstant, Parameter, Routine, Field } from "../syntax/declaration.js";
 import { hasParts } from "../names/destructuring.js";
 import { bodyOf } from "../names/locals.js";
@@ -409,8 +409,7 @@ export class SignatureFormation {
     private self(bindings: Bindings, id: DeclarationId): TypeId | null {
         const kind = bindings.syntax().production(bindings.definition(id));
         const parent = bindings.parent(id);
-        const without = is<Routine>(kind) && kind.modifiers.role.same(routineStaticMethod);
-        return parent === null || without ? null : this.annotations.get(bindings.definition(parent));
+        return parent === null || beside(kind) ? null : this.annotations.get(bindings.definition(parent));
     }
 
     // The type of a declaration that writes it.

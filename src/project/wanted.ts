@@ -126,7 +126,10 @@ class Candidates {
             const type = data.role.same(typeNameRole) || data.role.same(typeHeadName);
             if (!type && !data.role.same(valueNameRole) && !data.role.same(constructorNameRole)) continue;
             const name = file.rows.words.key(data.name.position);
-            if ((type ? types.lookup(name) : values.lookup(name)) === null && pointed(name) === null) this.names.intern(name);
+            const behind = pointed(name);
+            // `Math.size` in the place of a type can be a constant of a class.
+            const head = behind === null ? name : behind.space;
+            if ((type && behind === null ? types.lookup(head) : values.lookup(head)) === null) this.names.intern(head);
         }
     }
 
