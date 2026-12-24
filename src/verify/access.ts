@@ -125,7 +125,7 @@ export class Ledger {
         this.unlocked.clear();
     }
 
-    waits(slot: SlotId): boolean { return this.suppliers.waits(slot); }
+    waits(slot: SlotId): boolean { return this.suppliers.fillers.waits(slot); }
 
     supportOf(this: mut<Ledger>, held: Lending, cell: RegionId): SupportId { return supportIn(this.storage, this.supports, held, cell); }
 

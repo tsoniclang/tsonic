@@ -2,25 +2,26 @@ import type { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { TextIndex } from "../base/text-index.js";
-import { Uint32Vector, zeros } from "../base/uint32-vector.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import type { BodyRows } from "../core/body.js";
 import { type Build, Widen } from "../core/build.js";
 import type { Call } from "../core/call.js";
 import type { Compute } from "../core/compute.js";
 import { type Constant, ScalarConstant, StaticConstant } from "../core/constant.js";
 import type { Control } from "../core/control.js";
-import { resultOf } from "../core/inputs.js";
+import { Fillers } from "../core/fillers.js";
+import { type Inputs, resultOf } from "../core/inputs.js";
 import type { Operation } from "../core/operation.js";
 import type { Parts } from "../core/parts.js";
-import { ArmStep, ElementStep, EntryStep, FieldStep, PayloadStep, type Place, type PlaceId, SharedStep, type Step, stepType, TargetStep } from "../core/place.js";
-import { isTemporary, Slot, type SlotId } from "../core/slot.js";
-import { Borrow, Copy, Move, type Pin, type Unpin, Write } from "../core/transfer.js";
+import { ArmStep, ElementStep, EntryStep, FieldStep, PayloadStep, type Place, type PlaceId, SharedStep, type Step, stepType } from "../core/place.js";
+import { Slot, type SlotId } from "../core/slot.js";
+import { type Borrow, Copy, Move, type Pin, type Unpin, Write } from "../core/transfer.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Facts } from "../flow/facts.js";
 import type { Merge } from "../flow/paths.js";
 import { type Region, type RegionId, Regions } from "../flow/regions.js";
 import type { Passage } from "../flow/routes.js";
-import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, Error, is, type mut, type origins, type uint32 } from "../platform/core.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import type { Question } from "./question.js";
 
@@ -46,25 +47,13 @@ export class Union<Q extends Question> implements Merge<Region, TypeRow>, Passag
     }
 }
 
-// The place that an operation changes, or that it lends for change. A move takes the value out of it.
-class Changed implements ImplicitlyCopyable {
-    readonly place: PlaceId;
-    readonly moved: boolean;
+// These change no place themselves. What they take and fill is in `core/inputs`, and `core/fillers` has the places whose loans
+// begin. A new operation does not compile before it is in one of the two groups.
+function untouched(_operation: Copy | Borrow | Pin | Unpin | Compute | Build | Parts | Call | Control): null { return null; }
 
-    constructor(place: PlaceId, moved: boolean) {
-        this.place = place;
-        this.moved = moved;
-    }
-}
-
-// These change no place. What they take and fill is in `core/inputs`. A new operation does not compile before it is in one of
-// the two groups.
-function untouched(_operation: Copy | Pin | Unpin | Compute | Build | Parts | Call | Control): null { return null; }
-
-function changed(operation: Operation): Changed | null {
-    if (is<Write>(operation)) return new Changed(operation.place, false);
-    if (is<Move>(operation)) return new Changed(operation.place, true);
-    if (is<Borrow>(operation)) return operation.access.mutable() ? new Changed(operation.place, false) : null;
+function changed(operation: Operation): PlaceId | null {
+    if (is<Write>(operation)) return operation.place;
+    if (is<Move>(operation)) return operation.place;
     return untouched(operation);
 }
 
@@ -76,8 +65,6 @@ function indexOf<Q extends Question>(question: mut<Q>, constant: Constant, repor
     return value === null ? null : value.bits.low;
 }
 
-const several: uint32 = 0xffff_ffff;
-
 // The members that are left at each place that a test has asked about.
 export class Members {
     private readonly rows: borrow<BodyRows, rows>;
@@ -88,8 +75,9 @@ export class Members {
     private watches: Uint32Vector;
     private regions: Regions;
     private names: TextIndex;
-    // One more than the element that each temporary for an index stands for, or `several`.
-    private lent: Uint32Vector;
+    private readonly fillers: origins<Fillers, rows>;
+    // The places that somebody else can write from the current operation on.
+    begun: IdList<Place>;
 
     constructor(rows: BodyRows, constants: Arena<Constant>) {
         this.rows = rows;
@@ -99,7 +87,8 @@ export class Members {
         this.watches = new Uint32Vector(0xffff_ffff);
         this.regions = new Regions();
         this.names = new TextIndex(0xffff_fff0);
-        this.lent = zeros(rows.slots.count());
+        this.fillers = new Fillers(rows);
+        this.begun = new IdList<Place>();
     }
 
     watch(this: mut<Members>): void { this.watches.append(this.written.count()); }
@@ -136,36 +125,19 @@ export class Members {
     place<Q extends Question>(this: mut<Members>, question: mut<Q>, id: PlaceId, reports: mut<Reports>): RegionId {
         const place: Place = this.rows.places.at(id);
         const root = place.root;
-        const lent: uint32 = is<Id<Slot>>(root) ? this.lent.at(root.position) : 0;
-        const direct = lent === 0 || lent === several;
-        let region = direct ? this.regions.root(is<Id<Slot>>(root) ? root.position * 2 : root.position * 2 + 1) : new Id<Region>(lent - 1);
+        // In the source there is only the place that a temporary has lent.
+        const loan = is<Id<Slot>>(root) && place.steps.count !== 0 ? this.fillers.loan(root) : null;
+        const direct = loan === null;
+        let region = loan !== null ? this.place(question, loan.place, reports)
+            : this.regions.root(is<Id<Slot>>(root) ? root.position * 2 : root.position * 2 + 1);
         let above: TypeId | null = is<Id<Slot>>(root) ? this.rows.slots.at(root).type : null;
         for (let i: uint32 = 0; i < place.steps.count; i += 1) {
             const step: Step = this.rows.steps.at(this.rows.pool.at(place.steps, i));
-            if (i !== 0 || direct || !is<TargetStep>(step)) region = this.step(question, region, above, step, reports);
+            // The first step goes through the loan.
+            if (i !== 0 || direct) region = this.step(question, region, above, step, reports);
             above = stepType(step);
         }
         return region;
-    }
-
-    // Lowering lends an element to a temporary to evaluate it once. In the source there is only the element.
-    lend<Q extends Question>(this: mut<Members>, question: mut<Q>, operation: Borrow, reports: mut<Reports>): void {
-        const slot = operation.result;
-        const steps = this.rows.places.at(operation.place).steps;
-        let indexed = false;
-        for (let i: uint32 = 0; i < steps.count; i += 1) if (is<ElementStep>(this.rows.steps.at(this.rows.pool.at(steps, i)))) indexed = true;
-        if (!indexed || !isTemporary(this.rows.slots.at(slot))) return;
-        const place = this.place(question, operation.place, reports);
-        const known = this.lent.at(slot.position);
-        this.lent.replace(slot.position, known === 0 || known === place.position + 1 ? place.position + 1 : several);
-    }
-
-    // The temporary was taken. A later loan can be another one.
-    empty(this: mut<Members>, slot: SlotId): void { this.lent.replace(slot.position, 0); }
-
-    // The slot got something else than a loan of an element.
-    redefine(this: mut<Members>, slot: SlotId): void {
-        if (this.lent.at(slot.position) !== 0) this.lent.replace(slot.position, several);
     }
 
     // An element whose index is not known has no entry.
@@ -177,15 +149,25 @@ export class Members {
         if (region !== null) this.end(question, region, false, reports);
     }
 
-    // Ends the entries of the place that the operation itself changes.
+    // Finds the places whose loans begin at the operation.
+    begins(this: mut<Members>, operation: Operation, inputs: Inputs): void { this.fillers.begins(operation, inputs, this.begun); }
+
+    // Ends the entries of the places that the operation changes, and of those that somebody else can change from here on.
     change<Q extends Question>(this: mut<Members>, question: mut<Q>, operation: Operation, reports: mut<Reports>): void {
-        const change = changed(operation);
-        if (change === null) return;
-        const steps = this.rows.places.at(change.place).steps;
+        for (let i: uint32 = 0; i < this.begun.count(); i += 1) {
+            const lent = this.begun.at(i);
+            this.lose(question, lent, false, reports);
+        }
+        const place = changed(operation);
+        if (place !== null) this.lose(question, place, is<Move>(operation), reports);
+    }
+
+    private lose<Q extends Question>(this: mut<Members>, question: mut<Q>, place: PlaceId, moved: boolean, reports: mut<Reports>): void {
+        const steps = this.rows.places.at(place).steps;
         const last: Step | null = steps.count === 0 ? null : this.rows.steps.at(this.rows.pool.at(steps, steps.count - 1));
         // A move out of a member empties the union.
-        const contents = !change.moved && last !== null && is<ArmStep>(last) && question.single(last.type, reports);
-        const region = this.place(question, change.place, reports);
+        const contents = !moved && last !== null && is<ArmStep>(last) && question.single(last.type, reports);
+        const region = this.place(question, place, reports);
         this.end(question, region, contents, reports);
     }
 

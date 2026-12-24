@@ -27,6 +27,7 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/block | `Block`: operations in order | |
 | core/body | `BodyRows`, which lowering fills, and `Body`, which owns them afterwards | facts found by verify |
 | core/builder | helpers of lowering that write common rows | |
+| core/fillers | the one operation that fills a slot, the place that a temporary has lent, which loans [wait](03-ownership.md#a-loan-that-waits), and the places whose loans begin at an operation | what follows from it |
 | core/inputs | the slots that an operation reads, in order, and the slots that `Unpack`, `UnpackList` and `Split` fill | what the blocks inside it read |
 | core/walk | execution order, the blocks of an operation, and whether a body can wait in it | |
 | core/edge | `Edge { operation, way }` | |

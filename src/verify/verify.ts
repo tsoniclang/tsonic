@@ -2,6 +2,7 @@ import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
+import { Fillers } from "../core/fillers.js";
 import { Place, type Step } from "../core/place.js";
 import type { Slot } from "../core/slot.js";
 import { Facts, Verified } from "../core/verified.js";
@@ -105,11 +106,12 @@ function checkSuspensions(course: Course, owners: Ownership, reports: mut<Report
 
 // The places that the facts name and that the body does not have yet. Null if there are no facts.
 function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, reports: mut<Reports>): List<NewPlace> | null {
-    const conditions = conditionsOf(course, reports);
+    const fillers = new Fillers(course.body.rows);
+    const conditions = conditionsOf(course, fillers, reports);
     if (conditions === null) return null;
-    const suppliers = new Suppliers(course.body);
+    const suppliers = new Suppliers(course.body.rows, fillers);
     let fallible = new Fallible(course, suppliers);
-    let rule = new Ownership(course, fallible, conditions);
+    let rule = new Ownership(course, fallible, conditions, fillers);
     let walk = new Forward<Subject, State>(course.body, conditions);
     rule.begin(walk.facts);
     if (!walk.run(course, rule, reports)) return null;

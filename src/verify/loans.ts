@@ -1,6 +1,7 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import type { Body } from "../core/body.js";
+import { wholeSlot } from "../core/fillers.js";
 import { ordinaryForm } from "../core/function.js";
 import { ClosureBuild } from "../core/build.js";
 import { type BuiltInTarget, Call, elementUse } from "../core/call.js";
@@ -40,7 +41,7 @@ import { halves } from "./splits.js";
 import { Quiet } from "./quiet.js";
 import type { Recording } from "./recording.js";
 import { enclosed, passed, persist, started, stored } from "./retention.js";
-import { type Suppliers, wholeSlot } from "./suppliers.js";
+import type { Suppliers } from "./suppliers.js";
 import type { Rule } from "./rule.js";
 import { Arms } from "./arms.js";
 import type { Scopes } from "./scopes.js";
@@ -335,7 +336,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
 
     // The whole of a slot without loans to which no loan refers.
     private idle(place: PlaceId): boolean {
-        const slot = wholeSlot(this.body, place);
+        const slot = wholeSlot(this.body.rows, place);
         return slot !== null && this.ledger.idle(slot);
     }
 
@@ -470,7 +471,9 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
                     if (found.same(admissionFits)) continue;
                     if (found.same(admissionIndependent) && stored(this.handover, this.ledger, entry.region)) continue;
                     const site = filledAt(this.ledger, value, spanOf(this.ledger, operation));
-                    const related = declared(this.ledger, this.ledger.rootOf(entry.region), site);
+                    // A loan that was made through the place itself cannot be put there, wherever it goes.
+                    const cause = returned || found.same(admissionIndependent) ? this.ledger.rootOf(entry.region) : root;
+                    const related = declared(this.ledger, cause, site);
                     this.blame.add(Misuse.plain(issueORIGIN02, site, related));
                     this.refused = true;
                     return;
@@ -494,7 +497,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
             const by = is<Id<Slot>>(value) ? this.scopes.filler(value) : null;
             if (is<Id<Slot>>(value) && by !== null) chosen(this.ledger, this.moved, reach, value, by);
             install(this.ledger, held, this.moved, reach);
-            const guard = is<Write>(row) ? wholeSlot(this.body, row.place) : null;
+            const guard = is<Write>(row) ? wholeSlot(this.body.rows, row.place) : null;
             if (guard !== null) this.lock(held, guard);
             if (result !== null) this.fill(held, result, true);
         }

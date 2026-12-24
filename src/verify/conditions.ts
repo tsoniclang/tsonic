@@ -7,6 +7,8 @@ import type { Body } from "../core/body.js";
 import { Not, Test } from "../core/compute.js";
 import type { Constant } from "../core/constant.js";
 import { Choose, Leave, Scope } from "../core/control.js";
+import { type Fillers, wholeSlot } from "../core/fillers.js";
+import { Inputs } from "../core/inputs.js";
 import type { Operation, OperationId } from "../core/operation.js";
 import { ArmStep, FieldStep, type Operand, Place, type PlaceId, type Step, stepType, type Taken, TargetStep } from "../core/place.js";
 import { Slot, type SlotId } from "../core/slot.js";
@@ -22,7 +24,6 @@ import type { Course } from "./course.js";
 import { dutyFinish, dutyNothing, type Evidence } from "./evidence.js";
 import { outcomeOf } from "./outcome.js";
 import { greater, idle, lesser, loose, type StateId } from "./state.js";
-import { wholeSlot } from "./suppliers.js";
 
 // The place that a test has asked about, and the state of a value in the arms that are left. The rows of a list are linked, and
 // lists share their ends.
@@ -180,13 +181,6 @@ function samePlace(body: Body, one: PlaceId, two: PlaceId): boolean {
     return true;
 }
 
-// The slot in which the operation can put another value somewhere.
-function changes(body: Body, row: Operation): SlotId | null {
-    if (is<Move>(row)) return rootOf(body, row.place);
-    if (is<Write>(row)) return rootOf(body, row.place);
-    return is<Borrow>(row) && row.access.mutable() ? rootOf(body, row.place) : null;
-}
-
 // For each choice which arms control can reach, and what the condition says there about the values in unions. Typing knows the
 // same. In core a condition of several parts is a tree of choices that write its answer to a slot without a name.
 export class Conditions {
@@ -234,6 +228,9 @@ export class Conditions {
 class Search {
     private readonly course: borrow<Course, course>;
     private readonly body: borrow<Body, course>;
+    private readonly fillers: borrow<Fillers, fillers>;
+    private inputs: Inputs;
+    private begun: IdList<Place>;
     found: Conditions;
     private at: Cursor;
     private levels: List<Level>;
@@ -245,10 +242,13 @@ class Search {
     private changed: IdList<Slot>;
     private work: uint32;
 
-    constructor(course: Course) {
+    constructor(course: Course, fillers: Fillers) {
         const body: borrow<Body> = course.body;
         this.course = course;
         this.body = body;
+        this.fillers = fillers;
+        this.inputs = new Inputs();
+        this.begun = new IdList<Place>();
         this.found = new Conditions(body);
         this.at = new Cursor(body.root, 0);
         this.levels = createList<Level>();
@@ -298,11 +298,10 @@ class Search {
         }
         const loan = this.loan;
         this.loan = is<Borrow>(row) && !row.access.mutable() ? row : null;
+        this.changes(row);
         const answer = this.follow(row, loan);
         this.answer = answer;
         if (answer !== null) return;
-        const slot = changes(this.body, row);
-        if (slot !== null) this.changed.append(slot);
         if (is<Leave>(row)) {
             this.reached = false;
             return;
@@ -318,6 +317,18 @@ class Search {
         this.at = new Cursor(rowAt(blocks, 0), 0);
     }
 
+    // Notes the slots in which the operation, or somebody who gets a loan, can put another value somewhere.
+    private changes(this: mut<Search>, row: Operation): void {
+        this.inputs.read(this.body.rows, row);
+        this.fillers.begins(row, this.inputs, this.begun);
+        if (is<Move>(row)) this.begun.append(row.place);
+        else if (is<Write>(row)) this.begun.append(row.place);
+        for (let position: uint32 = 0; position < this.begun.count(); position += 1) {
+            const slot = rootOf(this.body, this.begun.at(position));
+            if (slot !== null) this.changed.append(slot);
+        }
+    }
+
     // Null if the operation has nothing to do with a condition.
     private follow(this: mut<Search>, row: Operation, loan: Borrow | null): Answer | null {
         if (is<Test>(row)) {
@@ -329,13 +340,13 @@ class Search {
             return new Answer(row.result, new Ways(ways.no, ways.yes));
         }
         if (!is<Write>(row)) return null;
-        const slot = wholeSlot(this.body, row.place);
+        const slot = wholeSlot(this.body.rows, row.place);
         return slot === null || this.body.rows.slots.at(slot).name !== null ? null : new Answer(slot, this.waysOf(row.value));
     }
 
     private waysOf(value: Operand | Taken): Ways {
         if (is<Id<Constant>>(value)) return decided(this.course.evidence.truth(value));
-        const slot = is<Id<Place>>(value) ? wholeSlot(this.body, value) : value;
+        const slot = is<Id<Place>>(value) ? wholeSlot(this.body.rows, value) : value;
         const answer = this.answer;
         return slot !== null && answer !== null && answer.slot.same(slot) ? answer.ways : decided(null);
     }
@@ -470,8 +481,8 @@ class Search {
 }
 
 // Null if the work is refused. A walk that ends at the first branch asks for nothing.
-export function conditionsOf(course: Course, reports: mut<Reports>): Conditions | null {
-    let search = new Search(course);
+export function conditionsOf(course: Course, fillers: Fillers, reports: mut<Reports>): Conditions | null {
+    let search = new Search(course, fillers);
     if (!course.before() && !search.run(reports)) return null;
     const none = new Conditions(course.body);
     const found = move(search.found);

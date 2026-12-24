@@ -9,9 +9,14 @@ import type { Cell, TrailId } from "./value.js";
 
 // The operation, then the calls that led to it, from the inside out.
 export class Trail {
+    // The instance of the operation. Null for the body of the request.
+    instance: InstanceId | null;
     private origins: List<Origin>;
 
-    constructor() { this.origins = createList<Origin>(); }
+    constructor() {
+        this.instance = null;
+        this.origins = createList<Origin>();
+    }
 
     add(this: mut<Trail>, origin: Origin): void { appendRow(this.origins, origin); }
     count(): uint32 { return rowCount(this.origins); }

@@ -74,7 +74,7 @@ The interpreter reads `core`, `types` and `Source`. It knows no syntax, no spans
 
 So the interpreter calls nobody. A request inside a request is a second machine, and the driver has the list of machines that wait. No recursion of the host is involved, and no loan into the program is kept while the program grows.
 
-A `trail` is a list of origins: the operation, then the calls that led to it, from the inside out. The driver finds the spans. A hook is called by the operation whose edge releases the value.
+A `trail` is a list of origins: the operation, then the calls that led to it, from the inside out. The driver finds the spans. A trail also names the instance of its operation, for an arrow the one that the arrow is a part of. It is null for the body of the request. A hook is called by the operation whose edge releases the value.
 
 ## 3. Values and storage
 
@@ -402,8 +402,10 @@ An operand of a generic function has a value for each application. The instance 
 If the evaluation itself fails, the finding is at the cause, if a check can find it there. These are asked in this order, with the values that are there, and the first finding stands instead of the one for the request:
 
 1. The function or initializer that contains the failing operation is checked once more.
-2. If it is generic, its applications in this evaluation are checked once more: `function f<N extends comptime<uint32>>(x: int32): int32 { return x << comptime(N); }` with `const j = f<32>(1)` is NUM04 at `comptime(N)`.
+2. If it is generic, the application that failed is checked once more: `function f<N extends comptime<uint32>>(x: int32): int32 { return x << comptime(N); }` with `const j = f<32>(1)` is NUM04 at `comptime(N)`.
 3. If the error came out of a cleanup method on its way, that method is DROP03. The code of a `comptime` operand in a cleanup method does not belong to the method: `comptime(1 / 0)` there is CONST04 at the operand.
+
+Each cause has one finding, however many constants fail through it. If a function, an application or a method was found wrong in this way, a later failure in it says nothing more. Another application of the same function has its own finding.
 
 ### Independent failures
 

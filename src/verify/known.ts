@@ -4,18 +4,37 @@ import { Uint32Vector } from "../base/uint32-vector.js";
 import { Complete, Widen } from "../core/build.js";
 import { BuiltInTarget, Call } from "../core/call.js";
 import type { Operation } from "../core/operation.js";
-import type { Taken } from "../core/place.js";
+import type { PlaceId, Taken } from "../core/place.js";
 import { Slot } from "../core/slot.js";
 import { Move, Write } from "../core/transfer.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import { type Duty, dutyFinish, dutyNothing } from "./evidence.js";
 import { setState, stateOf } from "./holdings.js";
 import type { Holdings, Records } from "./records.js";
-import { full, idle, lesser, loose, type State, type StateId, whole } from "./state.js";
+import { full, greater, idle, lesser, loose, type State, type StateId, whole } from "./state.js";
 import { FieldSubject, type Subject, type SubjectId } from "./subjects.js";
 
 // The state of a value of which only the type is known.
 export function allowed(duty: Duty): StateId { return duty.same(dutyFinish) ? full() : duty.same(dutyNothing) ? idle() : loose(); }
+
+// Somebody else can store another value in the place. Then only the types say what is in it, and in every part of it.
+export function rouse(records: mut<Records>, held: mut<Holdings>, place: PlaceId): void {
+    const target = records.subjects.target(place);
+    if (target === null) return;
+    const seen = target.whole ? full() : allowed(records.evidence.duty(records.body.rows.places.at(place).type));
+    let open = new IdList<Subject>();
+    open.append(target.subject);
+    while (open.count() !== 0) {
+        const subject = open.pop();
+        const state = stateOf(records.subjects, held, subject);
+        if (whole(state)) setState(records.subjects, held, subject, greater(state, seen));
+        let part = records.subjects.firstBelow(subject);
+        while (part !== null) {
+            open.append(part);
+            part = records.subjects.next(part);
+        }
+    }
+}
 
 // What is known about the value that an operation puts into another place. It is read before the place where the value was is empty.
 export class Known {

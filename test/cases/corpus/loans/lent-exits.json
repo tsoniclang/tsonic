@@ -1,0 +1,299 @@
+{
+  "rules": [
+    {
+      "rule": "After the call the lent place is read again, on every way out of the call.",
+      "cases": [
+        {
+          "name": "open-value-read",
+          "source": [
+            "function stop():never{throw new Error(\"bad\");}",
+            "function set<T extends ImplicitlyCopyable>(a:mut<T|null>,n:int32):void{a=null;}",
+            "function f<T extends ImplicitlyCopyable>(x:mut<T|null>):int32{set<T>(x,x===null?stop():0);return x===null?1:2;}",
+            "export function run():int32{let x:int32|null=5;return f<int32>(x);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "open-value-replace",
+          "source": [
+            "function stop():never{throw new Error(\"bad\");}",
+            "function f<T extends ImplicitlyCopyable>(x:mut<T|null>):int32{replace(x,x===null?stop():null);return x===null?1:2;}",
+            "export function run():int32{let x:int32|null=5;return f<int32>(x);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "open-value-fail",
+          "source": [
+            "function stop():never{throw new Error(\"stop\");}",
+            "function set<T extends ImplicitlyCopyable>(a:mut<T|null>,n:int32):void{a=null;throw new Error(\"err\");}",
+            "function f<T extends ImplicitlyCopyable>(x:mut<T|null>):int32{try{set<T>(x,x===null?stop():0);}catch(e){return x===null?1:2;}return 3;}",
+            "export function run():int32{let x:int32|null=5;return f<int32>(x);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "open-value-finally",
+          "source": [
+            "function stop():never{throw new Error(\"bad\");}",
+            "function set<T extends ImplicitlyCopyable>(a:mut<T|null>,n:int32):void{a=null;}",
+            "function f<T extends ImplicitlyCopyable>(x:mut<T|null>):int32{let z:int32=0;try{set<T>(x,x===null?stop():0);}finally{z=x===null?1:2;}return z;}",
+            "export function run():int32{let x:int32|null=5;return f<int32>(x);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "open-fixed-read",
+          "source": [
+            "function stop():never{throw new Error(\"bad\");}",
+            "function set<T extends ImplicitlyCopyable>(a:mut<T|null>,n:int32):void{a=null;}",
+            "function f<T extends ImplicitlyCopyable>(x:mut<(T|null)[1]>):int32{set<T>(x[0],x[0]===null?stop():0);return x[0]===null?1:2;}",
+            "export function run():int32{let x:(int32|null)[1]=[5];return f<int32>(x);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "open-fixed-replace",
+          "source": [
+            "function stop():never{throw new Error(\"bad\");}",
+            "function f<T extends ImplicitlyCopyable>(x:mut<(T|null)[1]>):int32{replace(x[0],x[0]===null?stop():null);return x[0]===null?1:2;}",
+            "export function run():int32{let x:(int32|null)[1]=[5];return f<int32>(x);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "open-fixed-fail",
+          "source": [
+            "function stop():never{throw new Error(\"stop\");}",
+            "function set<T extends ImplicitlyCopyable>(a:mut<T|null>,n:int32):void{a=null;throw new Error(\"err\");}",
+            "function f<T extends ImplicitlyCopyable>(x:mut<(T|null)[1]>):int32{try{set<T>(x[0],x[0]===null?stop():0);}catch(e){return x[0]===null?1:2;}return 3;}",
+            "export function run():int32{let x:(int32|null)[1]=[5];return f<int32>(x);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "open-fixed-finally",
+          "source": [
+            "function stop():never{throw new Error(\"bad\");}",
+            "function set<T extends ImplicitlyCopyable>(a:mut<T|null>,n:int32):void{a=null;}",
+            "function f<T extends ImplicitlyCopyable>(x:mut<(T|null)[1]>):int32{let z:int32=0;try{set<T>(x[0],x[0]===null?stop():0);}finally{z=x[0]===null?1:2;}return z;}",
+            "export function run():int32{let x:(int32|null)[1]=[5];return f<int32>(x);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "open-field-read",
+          "source": [
+            "function stop():never{throw new Error(\"bad\");}",
+            "class Box<T extends ImplicitlyCopyable>{value:T|null;constructor(v:T){this.value=v;}}",
+            "function set<T extends ImplicitlyCopyable>(a:mut<T|null>,n:int32):void{a=null;}",
+            "function f<T extends ImplicitlyCopyable>(x:mut<Box<T>>):int32{set<T>(x.value,x.value===null?stop():0);return x.value===null?1:2;}",
+            "export function run():int32{let x:Box<int32>=new Box<int32>(5);return f<int32>(x);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "open-field-replace",
+          "source": [
+            "function stop():never{throw new Error(\"bad\");}",
+            "class Box<T extends ImplicitlyCopyable>{value:T|null;constructor(v:T){this.value=v;}}",
+            "function f<T extends ImplicitlyCopyable>(x:mut<Box<T>>):int32{replace(x.value,x.value===null?stop():null);return x.value===null?1:2;}",
+            "export function run():int32{let x:Box<int32>=new Box<int32>(5);return f<int32>(x);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "open-field-fail",
+          "source": [
+            "function stop():never{throw new Error(\"stop\");}",
+            "class Box<T extends ImplicitlyCopyable>{value:T|null;constructor(v:T){this.value=v;}}",
+            "function set<T extends ImplicitlyCopyable>(a:mut<T|null>,n:int32):void{a=null;throw new Error(\"err\");}",
+            "function f<T extends ImplicitlyCopyable>(x:mut<Box<T>>):int32{try{set<T>(x.value,x.value===null?stop():0);}catch(e){return x.value===null?1:2;}return 3;}",
+            "export function run():int32{let x:Box<int32>=new Box<int32>(5);return f<int32>(x);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "open-field-finally",
+          "source": [
+            "function stop():never{throw new Error(\"bad\");}",
+            "class Box<T extends ImplicitlyCopyable>{value:T|null;constructor(v:T){this.value=v;}}",
+            "function set<T extends ImplicitlyCopyable>(a:mut<T|null>,n:int32):void{a=null;}",
+            "function f<T extends ImplicitlyCopyable>(x:mut<Box<T>>):int32{let z:int32=0;try{set<T>(x.value,x.value===null?stop():0);}finally{z=x.value===null?1:2;}return z;}",
+            "export function run():int32{let x:Box<int32>=new Box<int32>(5);return f<int32>(x);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "closed-value-read",
+          "source": [
+            "function stop():never{throw new Error(\"bad\");}",
+            "function set(a:mut<int32|null>,n:int32):void{a=null;}",
+            "function f(x:mut<int32|null>):int32{set(x,x===null?stop():0);return x===null?1:2;}",
+            "export function run():int32{let x:int32|null=5;return f(x);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "closed-value-replace",
+          "source": [
+            "function stop():never{throw new Error(\"bad\");}",
+            "function f(x:mut<int32|null>):int32{replace(x,x===null?stop():null);return x===null?1:2;}",
+            "export function run():int32{let x:int32|null=5;return f(x);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "closed-value-fail",
+          "source": [
+            "function stop():never{throw new Error(\"stop\");}",
+            "function set(a:mut<int32|null>,n:int32):void{a=null;throw new Error(\"err\");}",
+            "function f(x:mut<int32|null>):int32{try{set(x,x===null?stop():0);}catch(e){return x===null?1:2;}return 3;}",
+            "export function run():int32{let x:int32|null=5;return f(x);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "closed-value-finally",
+          "source": [
+            "function stop():never{throw new Error(\"bad\");}",
+            "function set(a:mut<int32|null>,n:int32):void{a=null;}",
+            "function f(x:mut<int32|null>):int32{let z:int32=0;try{set(x,x===null?stop():0);}finally{z=x===null?1:2;}return z;}",
+            "export function run():int32{let x:int32|null=5;return f(x);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "closed-fixed-read",
+          "source": [
+            "function stop():never{throw new Error(\"bad\");}",
+            "function set(a:mut<int32|null>,n:int32):void{a=null;}",
+            "function f(x:mut<(int32|null)[1]>):int32{set(x[0],x[0]===null?stop():0);return x[0]===null?1:2;}",
+            "export function run():int32{let x:(int32|null)[1]=[5];return f(x);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "closed-fixed-replace",
+          "source": [
+            "function stop():never{throw new Error(\"bad\");}",
+            "function f(x:mut<(int32|null)[1]>):int32{replace(x[0],x[0]===null?stop():null);return x[0]===null?1:2;}",
+            "export function run():int32{let x:(int32|null)[1]=[5];return f(x);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "closed-fixed-fail",
+          "source": [
+            "function stop():never{throw new Error(\"stop\");}",
+            "function set(a:mut<int32|null>,n:int32):void{a=null;throw new Error(\"err\");}",
+            "function f(x:mut<(int32|null)[1]>):int32{try{set(x[0],x[0]===null?stop():0);}catch(e){return x[0]===null?1:2;}return 3;}",
+            "export function run():int32{let x:(int32|null)[1]=[5];return f(x);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "closed-fixed-finally",
+          "source": [
+            "function stop():never{throw new Error(\"bad\");}",
+            "function set(a:mut<int32|null>,n:int32):void{a=null;}",
+            "function f(x:mut<(int32|null)[1]>):int32{let z:int32=0;try{set(x[0],x[0]===null?stop():0);}finally{z=x[0]===null?1:2;}return z;}",
+            "export function run():int32{let x:(int32|null)[1]=[5];return f(x);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "closed-field-read",
+          "source": [
+            "function stop():never{throw new Error(\"bad\");}",
+            "class Box<T extends ImplicitlyCopyable>{value:T|null;constructor(v:T){this.value=v;}}",
+            "function set(a:mut<int32|null>,n:int32):void{a=null;}",
+            "function f(x:mut<Box<int32>>):int32{set(x.value,x.value===null?stop():0);return x.value===null?1:2;}",
+            "export function run():int32{let x:Box<int32>=new Box<int32>(5);return f(x);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "closed-field-replace",
+          "source": [
+            "function stop():never{throw new Error(\"bad\");}",
+            "class Box<T extends ImplicitlyCopyable>{value:T|null;constructor(v:T){this.value=v;}}",
+            "function f(x:mut<Box<int32>>):int32{replace(x.value,x.value===null?stop():null);return x.value===null?1:2;}",
+            "export function run():int32{let x:Box<int32>=new Box<int32>(5);return f(x);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "closed-field-fail",
+          "source": [
+            "function stop():never{throw new Error(\"stop\");}",
+            "class Box<T extends ImplicitlyCopyable>{value:T|null;constructor(v:T){this.value=v;}}",
+            "function set(a:mut<int32|null>,n:int32):void{a=null;throw new Error(\"err\");}",
+            "function f(x:mut<Box<int32>>):int32{try{set(x.value,x.value===null?stop():0);}catch(e){return x.value===null?1:2;}return 3;}",
+            "export function run():int32{let x:Box<int32>=new Box<int32>(5);return f(x);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "closed-field-finally",
+          "source": [
+            "function stop():never{throw new Error(\"bad\");}",
+            "class Box<T extends ImplicitlyCopyable>{value:T|null;constructor(v:T){this.value=v;}}",
+            "function set(a:mut<int32|null>,n:int32):void{a=null;}",
+            "function f(x:mut<Box<int32>>):int32{let z:int32=0;try{set(x.value,x.value===null?stop():0);}finally{z=x.value===null?1:2;}return z;}",
+            "export function run():int32{let x:Box<int32>=new Box<int32>(5);return f(x);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        }
+      ]
+    }
+  ]
+}

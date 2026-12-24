@@ -465,4 +465,24 @@ export const intended = new Map([
     [choices + "coalesce-tests-absent-conditional-leaf-3", awaited],
     ["ownership/owned-grants:owned-formal-copies-independently-before-2", awaited],
     ["ownership/replaced-values:the-old-value-ends-first-if-nobody-takes-it", texts],
+    ...["direct-clear-if", "direct-clear-choice", "direct-fill-if", "direct-fill-choice", "open-clear-if", "open-clear-choice", "open-fill-if",
+        "open-fill-choice"].map(name => ["loans/begun-loans:call-" + name, awaited]),
+    ...["closed-plain", "closed-catch"].map(name => ["loans/begun-loans:" + name, awaited]),
+    ...["call-generic-clear-if", "call-generic-clear-choice", "call-generic-fill-if", "call-generic-fill-choice", "generic-plain", "generic-catch",
+        "generic-replace", "field-of-a-field", "receiver-of-a-method", "each-round-of-a-loop", "one-loan-after-the-other", "two-loans-for-one-call",
+        "changed-before-the-function-fails", "input-that-fails-changes-nothing", "loan-of-a-loan", "evaluated-by-the-compiler"]
+        .map(name => ["loans/begun-loans:" + name, copyable]),
+    ...["read", "fail", "finally"].flatMap(way => [["loans/lent-exits:open-value-" + way, copyable], ["loans/lent-exits:open-field-" + way, copyable],
+        ["loans/lent-exits:closed-value-" + way, awaited], ["loans/lent-exits:closed-field-" + way, awaited]]),
+    ["loans/location-contracts:loan-of-something-that-ends-first", backing],
+    ...["local", "arg", "after"].flatMap(place => ["ctrl", "ctrl-fail", "test", "test-fail"].map(way => ["ownership/begun-loans:" + place + "-" + way, tested])),
+    ...["finish", "mixed"].flatMap(value => ["normal-exit", "normal-assign", "fail-exit", "fail-assign"]
+        .map(way => ["ownership/begun-loans:live-" + value + "-" + way, tested])),
+    ...["field", "receiver-with-a-field", "other-member-of-a-union", "in-a-handler", "in-a-loop", "loan-of-a-loan", "evaluated-by-the-compiler", "open-type"]
+        .map(name => ["ownership/begun-loans:" + name, tested]),
+    ...["at-the-end-of-the-scope", "where-it-is-overwritten", "after-the-call-failed"].map(name => ["ownership/lent-values:" + name, awaited]),
+    ...["never", "never-catch", "maybe", "maybe-catch", "maybe-reverse", "maybe-reverse-catch", "plain-control", "plain-control-catch", "maybe-control",
+        "maybe-control-catch", "normal-control", "normal-control-catch", "finished-after-the-call"].map(name => ["ownership/lent-values:" + name, tested]),
+    ["constants/later-instances:one-cleanup-method", cleanup],
+    ["constants/later-instances:in-an-arrow-that-another-function-calls", "The evaluation of 0.2.0 stops with an error of its own when an arrow of a generic function fails."],
 ]);

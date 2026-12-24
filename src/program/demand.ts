@@ -491,8 +491,11 @@ export class Demand {
         }
     }
 
+    // Null for the function of an operand that nothing has called.
+    instance(key: InstanceKey): InstanceId | null { return this.followed.keys.lookup(key); }
+
     required(key: InstanceKey): InstanceId {
-        const instance = this.followed.keys.lookup(key);
+        const instance = this.instance(key);
         if (instance === null) throw new Error("Call was not reserved");
         return instance;
     }

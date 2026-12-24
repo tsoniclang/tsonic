@@ -1,8 +1,7 @@
-import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { AggregateConstant, type ConstantId, FilledConstant, ScalarConstant } from "../core/constant.js";
-import { type InstanceId, InstanceKey } from "../core/key.js";
+import type { InstanceId } from "../core/key.js";
 import { issueCONST03 } from "../diagnostics/codes.js";
 import { chargeDependency } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -77,6 +76,8 @@ export class Execution {
     private rows: ProgramRows;
     private results: Values;
     private failed: PairIndex;
+    // The functions and applications in which the cause of a failure was found.
+    private faulty: PairIndex;
     private active: PairIndex;
     private work: List<Running>;
     // The texts of `code`, each null after a finding.
@@ -92,6 +93,7 @@ export class Execution {
         this.results = new Values(rows.constants.count());
         this.rows = move(rows);
         this.failed = new PairIndex();
+        this.faulty = new PairIndex();
         this.active = new PairIndex();
         this.work = createList<Running>();
         this.computed = createList<ComputedText | null>();
@@ -191,13 +193,19 @@ export class Execution {
         for (let i: uint32 = 0; i < this.bindings.count(); i += 1) {
             const id = this.bindings.declarationAt(i);
             if (!this.contains(id, node)) continue;
+            if (this.faulty.lookup(id.position, 0) !== null) return false;
+            const start = reports.findingCount();
             if (this.bodies.has(id)) check(this.bindings, headers, id, reports);
             else if (this.requests.has(id)) request(this.bindings, headers, id, reports);
+            this.blame(id, 0, start, reports);
         }
-        if (reports.findingCount() === before) this.applications(headers, node, reports);
+        const failed = trail.instance ?? rootAt(this.requests, done.position);
+        if (reports.findingCount() === before && this.application(headers, failed, reports)) return false;
         // The code of an operand in a cleanup method is not a part of the method.
         const calls = done.position < this.requests.count() ? trail.count() : trail.count() - 1;
-        for (let i: uint32 = 0; i < calls && reports.findingCount() === before; i += 1) this.uncontained(trail.at(i).node, reports);
+        for (let i: uint32 = 0; i < calls && reports.findingCount() === before; i += 1) {
+            if (this.uncontained(trail.at(i).node, reports)) return false;
+        }
         return !reports.stopped() && reports.findingCount() === before;
     }
 
@@ -205,26 +213,36 @@ export class Execution {
         return node.position >= this.bindings.definition(id).position && node.position < this.bindings.extent(id);
     }
 
-    // An instance can say what is wrong where its definition cannot.
-    private applications(this: mut<Execution>, headers: mut<Headers>, node: NodeId, reports: mut<Reports>): void {
-        const count = this.calls.count();
-        for (let i: uint32 = 0; i < count; i += 1) {
-            // The operands of a function have its key.
-            if (this.calls.answers.operand(new Id<InstanceKey>(i)) !== null) continue;
-            const key = this.calls.key(i);
-            if (!this.contains(key.declaration, node) || !generic(this.bindings, headers, key.declaration)) continue;
-            if (!symbolic(this.bindings, headers, key)) this.bodies.review(headers, this.calls, i, reports);
-        }
+    // Notes that this is the place of a cause, if there is a finding since `start`.
+    private blame(this: mut<Execution>, id: DeclarationId, application: uint32, start: uint32, reports: Reports): void {
+        if (reports.findingCount() !== start) this.faulty.insert(id.position, application, 0);
     }
 
-    // The error came out of this cleanup method.
-    private uncontained(node: NodeId, reports: mut<Reports>): void {
+    // An instance can say what is wrong where its definition cannot. True if this one has said it before.
+    private application(this: mut<Execution>, headers: mut<Headers>, failed: InstanceId, reports: mut<Reports>): boolean {
+        // The operands of a function have its key.
+        const key = this.calls.key(failed.position);
+        const id = this.calls.instance(key);
+        if (id === null || !generic(this.bindings, headers, key.declaration) || symbolic(this.bindings, headers, key)) return false;
+        if (this.faulty.lookup(key.declaration.position, id.position + 1) !== null) return true;
+        const start = reports.findingCount();
+        this.bodies.review(headers, this.calls, id.position, reports);
+        this.blame(key.declaration, id.position + 1, start, reports);
+        return false;
+    }
+
+    // The error came out of this cleanup method. True if it was said before.
+    private uncontained(this: mut<Execution>, node: NodeId, reports: mut<Reports>): boolean {
         for (let i: uint32 = 0; i < this.calls.count(); i += 1) {
             const id = this.calls.at(i);
             if (!this.calls.layouts.hooked(id) || !this.contains(id, node)) continue;
+            if (this.faulty.lookup(id.position, 0) !== null) return true;
+            const start = reports.findingCount();
             reports.report(uncontained(this.calls, id));
-            return;
+            this.blame(id, 0, start, reports);
+            return false;
         }
+        return false;
     }
 
     // A module that supplies a required generic operand is responsible for its own faults.

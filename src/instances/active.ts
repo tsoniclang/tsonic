@@ -7,13 +7,14 @@ import { Widen } from "../core/build.js";
 import { Not, Test } from "../core/compute.js";
 import { type Constant, ScalarConstant, StaticConstant } from "../core/constant.js";
 import { BreakExit, Choose, ContinueExit, type Exit, type Handler, Leave, Loop, Protect, ReturnExit, Scope } from "../core/control.js";
+import { wholeSlot } from "../core/fillers.js";
 import { Inputs, partSlots, resultOf, returnedTo } from "../core/inputs.js";
 import type { LoopId } from "../core/marks.js";
 import type { Operation, OperationId, OperationRow } from "../core/operation.js";
 import { Parts } from "../core/parts.js";
 import { type Operand, type PlaceId } from "../core/place.js";
 import { isTemporary, Slot, type SlotId } from "../core/slot.js";
-import { Borrow, Copy, Move, Write } from "../core/transfer.js";
+import { Copy, Move, Write } from "../core/transfer.js";
 import { blocksOf, suspends } from "../core/walk.js";
 import type { Ways } from "../core/ways.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -64,13 +65,6 @@ class Holder implements ImplicitlyCopyable {
         this.frame = frame;
         this.exit = exit;
     }
-}
-
-// The slot, if the place is all of it.
-function whole(rows: BodyRows, id: PlaceId): SlotId | null {
-    const place = rows.places.at(id);
-    const root = place.root;
-    return is<Id<Slot>>(root) && place.steps.count === 0 ? root : null;
 }
 
 // Follows the blocks of a verified body in the order in which they run. `ways` says how control can leave
@@ -156,7 +150,7 @@ class Walk<Q extends Question> {
 
     private operand(this: mut<Walk<Q>>, value: Operand): uint32 {
         if (is<Id<Constant>>(value)) return this.constant(value);
-        const slot = whole(this.rows, value);
+        const slot = wholeSlot(this.rows, value);
         return slot === null ? undecided : this.held(slot);
     }
 
@@ -225,14 +219,14 @@ class Walk<Q extends Question> {
 
     private copies(this: mut<Walk<Q>>, place: PlaceId, result: SlotId): void {
         const truth = this.operand(place);
-        const from = whole(this.rows, place);
+        const from = wholeSlot(this.rows, place);
         this.pass(from, result, truth);
     }
 
     private negate(this: mut<Walk<Q>>, operation: Not): void {
         const inner = this.operand(operation.operand);
         const place = operation.operand;
-        const from = is<Id<Constant>>(place) ? null : whole(this.rows, place);
+        const from = is<Id<Constant>>(place) ? null : wholeSlot(this.rows, place);
         if (!this.pass(from, operation.result, inner === undecided ? undecided : undecided - inner)) return;
         let last: mut<Answer> = editRow(this.latest, 0);
         last.answers.reverse();
@@ -241,16 +235,20 @@ class Walk<Q extends Question> {
     // What the operation takes is gone, also if it fails afterwards.
     private takes(this: mut<Walk<Q>>, operation: Operation): void {
         this.carried = null;
+        let inputs = new Inputs();
+        inputs.read(this.rows, operation);
+        this.members.begins(operation, inputs);
+        for (let i: uint32 = 0; i < this.members.begun.count(); i += 1) {
+            const lent = wholeSlot(this.rows, this.members.begun.at(i));
+            if (lent !== null) this.note(lent, undecided);
+        }
         // Without an entry nothing can end, and only a smaller type says something about a value.
         if (!this.asks || (this.members.facts.count() === 0 && !is<Widen>(operation))) return;
         const carried = this.members.carried(this.question, operation, this.reports);
         this.carried = carried;
-        let inputs = new Inputs();
-        inputs.read(this.rows, operation);
         for (let i: uint32 = 0; i < inputs.count(); i += 1) {
             const input = inputs.at(i);
             if (!input.taken) continue;
-            this.members.empty(input.slot);
             this.members.refill(this.question, input.slot, this.reports);
         }
         this.members.change(this.question, operation, this.reports);
@@ -262,8 +260,6 @@ class Walk<Q extends Question> {
             this.test(operation);
             return;
         }
-        const filled = is<Borrow>(operation) ? null : is<Write>(operation) ? whole(this.rows, operation.place) : resultOf(operation);
-        if (filled !== null) this.members.redefine(filled);
         if (this.members.facts.count() !== 0) this.refills(operation);
         const carried = this.carried;
         if (carried !== null) this.members.install(this.question, operation, carried, this.reports);
@@ -271,7 +267,7 @@ class Walk<Q extends Question> {
         else if (is<Copy>(operation)) this.copies(operation.place, operation.result);
         else if (is<Move>(operation)) this.copies(operation.place, operation.result);
         else if (is<Write>(operation)) {
-            const slot = whole(this.rows, operation.place);
+            const slot = wholeSlot(this.rows, operation.place);
             const value = operation.value;
             if (slot === null) return;
             const truth = is<Id<Slot>>(value) ? this.held(value) : this.constant(value);
@@ -279,14 +275,7 @@ class Walk<Q extends Question> {
         } else {
             const slot = resultOf(operation);
             if (slot !== null) this.note(slot, undecided);
-            if (is<Borrow>(operation)) this.lends(operation);
         }
-    }
-
-    private lends(this: mut<Walk<Q>>, operation: Borrow): void {
-        const lent = operation.access.mutable() ? whole(this.rows, operation.place) : null;
-        if (lent !== null) this.note(lent, undecided);
-        if (this.asks) this.members.lend(this.question, operation, this.reports);
     }
 
     private refills(this: mut<Walk<Q>>, operation: Operation): void {
@@ -328,7 +317,7 @@ class Walk<Q extends Question> {
         this.kept.keep(id, list);
         const first = this.kept.open(id, 2);
         const asked = operation.test;
-        const slot = is<Id<Constant>>(asked) ? null : whole(this.rows, asked);
+        const slot = is<Id<Constant>>(asked) ? null : wholeSlot(this.rows, asked);
         const known = this.answered();
         let test = this.open(undecided);
         if (slot !== null && known !== null && slot.same(known)) {
@@ -532,7 +521,7 @@ class Walk<Q extends Question> {
     private answers(operation: Operation): SlotId | null {
         const slot = is<Not>(operation) ? operation.result : is<Copy>(operation) ? operation.result
             : is<Move>(operation) ? operation.result
-            : is<Write>(operation) ? whole(this.rows, operation.place) : null;
+            : is<Write>(operation) ? wholeSlot(this.rows, operation.place) : null;
         if (slot === null) return null;
         const known = this.held(slot);
         return known === surelyTrue || known === surelyFalse ? slot : null;
