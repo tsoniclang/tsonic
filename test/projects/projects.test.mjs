@@ -18,18 +18,25 @@ import { shape, shapeNames, shapeSize } from "./shapes.mjs";
 import { variants } from "./variants.mjs";
 
 const made = { outcome: { accepted: true }, output: { files: 1, bytes: 9 }, exports: [], runs: [{ status: 0, output: "1\n", error: null }] };
+const known = { error: null, reason: "known" }, crash = { error: "Lost place", reason: "known" };
 const finding = (code, start) => ({ code, module: ["app", "a"], start, end: start + 1, related: [], expected: null });
 
 test("a result is one of five, and the first difference is named", () => {
     assert.equal(judge(made, made, null).result, "agree");
-    assert.equal(judge({ failed: "Error" }, made, null).result, "not comparable");
-    assert.deepEqual(judge(made, { failed: "Error: x" }, "known"), { result: "differ", text: "Error: x" });
-    assert.equal(judge({ unknown: true }, made, "known").result, "no reference");
+    for (const listed of [null, known, crash]) {
+        assert.deepEqual(judge({ failed: "Error: Other" }, made, listed), { result: "not comparable", text: "Error: Other" });
+        assert.deepEqual(judge({ failed: "Error: Lost place" }, { failed: "Error: x" }, listed), { result: "differ", text: "Error: x" });
+    }
+    assert.equal(judge({ failed: "Error: Lost place" }, made, known).result, "not comparable");
+    assert.deepEqual(judge({ failed: "Error: Lost place at f" }, made, crash), { result: "intended", text: "known" });
+    assert.deepEqual(judge(made, { failed: "Error: x" }, known), { result: "differ", text: "Error: x" });
+    assert.equal(judge({ unknown: true }, made, known).result, "no reference");
     assert.equal(judge({ unknown: true }, { failed: "Error" }, null).result, "differ");
     const other = { ...made, runs: [{ status: 0, output: "2\n", error: null }] };
     assert.match(judge(made, other, null).text, /^run 1: .*1\\n.* was, .*2\\n.* is$/);
-    assert.deepEqual(judge(made, other, "known"), { result: "intended", text: "known" });
-    assert.match(judge(made, made, "known").text, /still listed/);
+    assert.deepEqual(judge(made, other, known), { result: "intended", text: "known" });
+    assert.equal(judge(made, other, crash).result, "differ");
+    assert.match(judge(made, made, known).text, /still listed/);
     const one = { outcome: { refused: [finding("BODY02", 1), finding("BODY02", 4)] } }, two = { outcome: { refused: [finding("BODY02", 1), finding("BODY02", 5)] } };
     assert.match(judge(one, two, null).text, /^finding 2: /);
     assert.deepEqual([judge(one, two, null, false).result, judge(made, two, null, false).result], ["agree", "differ"]);
@@ -49,7 +56,8 @@ test("every case and every sample of the handbook is a project, and names choose
     const projects = new Map([...await cases(), ...await samples()]), names = [...projects.keys()];
     assert.ok(chosen(names, ["handbook/example"]).length === 1 && chosen(names, ["cases/numbers"]).length > 100);
     assert.throws(() => chosen(names, ["handbook/exampl"]), /No such project/);
-    assert.equal(reasonFor("cases/syntax/source-surfaces:unknown-escapes-have-exact-source-1")?.includes("escape"), true);
+    assert.equal(reasonFor("cases/syntax/source-surfaces:unknown-escapes-have-exact-source-1")?.reason.includes("escape"), true);
+    assert.equal(reasonFor("cases/constants/later-instances:in-an-arrow-that-another-function-calls")?.error, "Expired activation");
     for (const name of [...chosen(names, ["handbook"]), "cases/failure/order:owners-end-between-error-handler"]) {
         const { modules, roots, files, runs } = await projects.get(name)();
         assert.ok(modules.length > 0 && roots.length > 0, name);
