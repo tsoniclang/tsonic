@@ -123,4 +123,4 @@ A limit that is reached in the text is shown in the same way.
 - `code` cannot be used in the value of a module constant, in a `comptime` or in the argument of another `code`. Nor can a function that the compiler runs come to a `code`, even if it does not call the made function (CODE03).
 - `F` is written, and has no type parameters of its own.
 - The text can use a member of an imported package only if the source of the program uses that member somewhere (CODE06). The compiler does not ask packages for more after it has begun to check.
-- If a made function fails while the program runs, the error has the place of the `code`. A text has no file, so there is no line in it to name.
+- If a made function fails while the program runs, the trace of the error shows it under the name `code`, with its place in the output. A text has no file, so there is no line in it to name.
