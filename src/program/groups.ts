@@ -4,6 +4,7 @@ import { PairIndex } from "../base/pair-index.js";
 import type { Body } from "../core/body.js";
 import { InterfaceBuild } from "../core/build.js";
 import type { Constant } from "../core/constant.js";
+import { SlotTarget } from "../core/call.js";
 import { type BodyId, ClosureKey, DeliveryKey, type InstanceId } from "../core/key.js";
 import type { OperationRow } from "../core/operation.js";
 import type { Verified } from "../core/verified.js";
@@ -21,13 +22,15 @@ import { kindNominal } from "../types/domains.js";
 import { askWays, Course } from "../verify/course.js";
 import { type Demands, ownerOf } from "../verify/demands.js";
 import type { Effects } from "../verify/effects.js";
+import type { Evidence } from "../verify/evidence.js";
 import { Handover } from "../verify/handover.js";
 import { Misuse } from "../verify/journal.js";
-import { convert } from "../verify/retention.js";
+import { convert, received, Seen } from "../verify/retention.js";
 import type { Threads } from "../verify/threads.js";
 import { verify } from "../verify/verify.js";
 import { waysOf } from "../verify/ways.js";
 import type { Demand } from "./demand.js";
+import { implementations } from "./deliveries.js";
 import type { Facts, Group } from "./pending.js";
 import { generic } from "./translation.js";
 import { BodyEvidence } from "./sites.js";
@@ -132,7 +135,26 @@ export class Groups {
         const conversions: borrow<List<Conversion>> = this.facts.demand.conversions;
         for (let i: uint32 = 0; i < rowCount(conversions); i += 1) {
             const row = rowAt(conversions, i);
-            convert(demands, evidence, row.target, row.type, row.site);
+            convert(demands, evidence, row.target, new Seen(row.type, row.type, null), row.site);
+        }
+        if (!this.facts.demand.symbolic) this.supply(evidence, demands);
+    }
+
+    // What a class shows through an interface is called like a function value. A template does not know its class.
+    private supply(evidence: Evidence, demands: mut<Demands>): void {
+        const demand: borrow<Demand> = this.facts.demand;
+        for (let i: uint32 = 0; i < demand.deliveries.count(); i += 1) {
+            const id = new Id<DeliveryKey>(i);
+            const key = demand.deliveries.at(id);
+            const claim = demand.deliveries.claim(id);
+            const holds = evidence.loanCount(key.concrete) !== 0;
+            const methods = implementations(demand.bindings, this.facts.headers, key, claim);
+            for (let slot: uint32 = 0; slot < rowCount(methods); slot += 1) {
+                const seen = new Seen(demand.promises.signatureOfSlot(key.seen, slot), key.seen, new SlotTarget(slot));
+                const method = demand.required(rowAt(methods, slot));
+                convert(demands, evidence, method, seen, demand.span(claim));
+                if (holds) received(demands, evidence, method, demand.span(claim));
+            }
         }
     }
 }

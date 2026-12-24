@@ -16,8 +16,7 @@
           "source": "export function run(items: mut<int32[]>): void { for (const item of items) items.add(item); }",
           "library": true,
           "refused": [
-            { "code": "LOAN02", "at": "items", "start": 75, "end": 80, "related": [{ "at": "items", "start": 68, "end": 73 }] },
-            { "code": "ACCESS03", "at": "item", "start": 85, "end": 89, "related": [{ "at": "items", "start": 75, "end": 80 }] }
+            { "code": "LOAN02", "at": "items", "start": 75, "end": 80, "related": [{ "at": "items", "start": 68, "end": 73 }] }
           ]
         },
         {

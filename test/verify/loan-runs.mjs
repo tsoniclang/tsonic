@@ -78,19 +78,19 @@ export function lendings(body, most = 4000, ruled = false) {
     // All loans of the state with their cells.
     const loans = state => [...state.cells].filter(([, loan]) => loan !== null).map(([name, loan]) => ({ cell: name.split(".").map(step => step === "*" || isHalf(step) || isElement(step) ? step : Number(step)), loan }));
 
-    function touch(state, place, changes, used, id, whole = true) {
-        for (const { loan } of loans(state)) {
-            if (used.includes(loan) || state.dead.has(loan)) continue;
+    function touch(state, place, changes, used, id, whole = true, since = null) {
+        for (const { cell, loan } of loans(state)) {
+            if (used.includes(loan) || state.dead.has(loan) || (loan.waits && !changes)) continue;
             // A held place breaks if it is changed as a whole or with something around it.
             const hit = loan.entries.some(entry => entry.pin ? changes && whole && (within(entry.place, place) || entry.through.some(link => overlap(link.cell, place))) : (changes || entry.changes) && (overlap(entry.place, place)
                 || (whole && entry.through.some(link => overlap(link.cell, place)))));
-            if (hit) state.dead.set(loan, id);
+            if (hit) state.dead.set(loan, since === null || filler(state, cell[0]) > since ? id : since);
         }
     }
     // A pin looks for its place: a loan for change of it, of what is around it or of a loan on the way does not allow that.
     function look(state, place, used, id) {
         for (const { loan } of loans(state)) {
-            if (used.includes(loan) || state.dead.has(loan)) continue;
+            if (used.includes(loan) || state.dead.has(loan) || loan.waits) continue;
             if (loan.entries.some(entry => entry.changes && within(place, entry.place))) state.dead.set(loan, id);
         }
     }
@@ -180,7 +180,7 @@ export function lendings(body, most = 4000, ruled = false) {
         const copy = loan => {
             if (loan === null) return null;
             if (made.has(loan)) return made.get(loan);
-            const other = { entries: [], root: loan.root, made: loan.made };
+            const other = { entries: [], root: loan.root, made: loan.made, waits: loan.waits };
             made.set(loan, other);
             other.entries = loan.entries.map(entry => ({ ...entry, through: entry.through.map(link => ({ cell: link.cell, loan: copy(link.loan) })) }));
             return other;
@@ -194,6 +194,28 @@ export function lendings(body, most = 4000, ruled = false) {
         const cells = inside(slot).map(path => [slot, ...path]);
         for (const cell of cells) use(state, state.at(cell), slot, id);
         return cells.map(cell => state.at(cell));
+    }
+    // A loan for change that `lend` has made counts as one for reading until an operation takes it. The loans begin in the order
+    // of the inputs, and each one must leave the others alive.
+    function begin(state, all, id) {
+        for (const slot of all) {
+            const loan = (slots[slot].content ?? "owned") === "owned" ? null : state.at([slot]);
+            if (!loan?.waits) continue;
+            const since = filler(state, slot);
+            loan.waits = false;
+            for (const { place, through } of loan.entries) {
+                const used = [loan, ...through.map(link => link.loan)];
+                for (const { cell } of through) touch(state, cell, true, used, id, false, since);
+                touch(state, place, true, used, id, true, since);
+            }
+            for (const other of all) {
+                if (other === slot) continue;
+                for (const path of inside(other)) {
+                    const dead = [...needs(state, state.at([other, ...path]))].filter(one => state.dead.get(one) >= since);
+                    if (dead.length !== 0) throw new Bad(dead.map(one => ({ kills: Math.max(since, filler(state, other)), use: String(filler(state, other)), root: one.root })));
+                }
+            }
+        }
     }
     const drop = (state, slot) => { for (const path of inside(slot)) state.cells.set(key([slot, ...path]), null); };
 
@@ -225,8 +247,8 @@ export function lendings(body, most = 4000, ruled = false) {
             return result;
         },
         lend: (state, row) => {
-            const changes = row.access === "mut", ends = visit(state, list(row.from), changes, row.id);
-            return [{ entries: ends.map(({ place, links }) => ({ place, changes, through: links })), root: row.to }];
+            const changes = row.access === "mut", ends = visit(state, list(row.from), false, row.id);
+            return [{ waits: changes, entries: ends.map(({ place, links }) => ({ place, changes, through: links })), root: row.to }];
         },
         pin: (state, row) => {
             const { ends, crossed } = reach(state, list(row.from), row.id);
@@ -242,7 +264,9 @@ export function lendings(body, most = 4000, ruled = false) {
             return null;
         },
         write: (state, row) => {
-            const loans = taken(state, row.value, row.id), to = list(row.to), { type, content } = typeAt(to);
+            const loans = taken(state, row.value, row.id);
+            begin(state, [row.value], row.id);
+            const to = list(row.to), { type, content } = typeAt(to);
             // The new value is not one of the loans that end with the old one.
             drop(state, row.value);
             const paths = content === "owned" ? positions(type) : [[]];
@@ -259,6 +283,7 @@ export function lendings(body, most = 4000, ruled = false) {
         },
         call: (state, row) => {
             const all = row.inputs.map(slot => taken(state, slot, row.id));
+            begin(state, row.inputs, row.id);
             for (const loan of all.flat()) hidden(state, loan, row.id);
             const result = row.to == null ? [] : inside(row.to).map(() => []);
             for (const [to, input, source, access] of row.to == null ? [] : promises[row.instance] ?? []) {
@@ -280,7 +305,9 @@ export function lendings(body, most = 4000, ruled = false) {
 
     // Every run has halves of its own.
     function split(state, row) {
-        const [loan] = taken(state, row.from, row.id), run = row.id + "-" + runs++;
+        const [loan] = taken(state, row.from, row.id);
+        begin(state, [row.from], row.id);
+        const run = row.id + "-" + runs++;
         drop(state, row.from);
         [row.first, row.second].forEach((to, side) => {
             state.cells.set(key([to]), loan && { entries: loan.entries.map(entry => ({ ...entry, place: [...entry.place, "/" + run + ":" + side] })), root: to });
@@ -376,7 +403,10 @@ export function lendings(body, most = 4000, ruled = false) {
             split(state, row);
             after(state);
         } else if (["break", "return", "throw"].includes(row.kind)) {
-            if (row.kind === "throw") taken(state, row.error, row.id);
+            if (row.kind === "throw") {
+                taken(state, row.error, row.id);
+                begin(state, [row.error], row.id);
+            }
             depart(state, scopes, row);
         } else {
             const loans = act[row.kind](state, row);

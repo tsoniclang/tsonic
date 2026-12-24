@@ -2,12 +2,12 @@ import { IdList } from "../base/id-list.js";
 import type { SetId } from "../base/id-sets.js";
 import { CaptureSlot, type Slot, type SlotId } from "../core/slot.js";
 import type { Region, RegionId } from "../flow/regions.js";
-import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
-import type { Ledger } from "./access.js";
+import type { Ledger, Reach } from "./access.js";
 import { Entry, type Reached, Way } from "./entries.js";
-import { noSupport, type SupportId } from "./supports.js";
-import { type Cells } from "./inside.js";
+import { type Cells, loanCells } from "./inside.js";
+import { type Lending, noSupport, type SupportId } from "./supports.js";
 
 // The declared origin of a position of the result.
 class Allowed implements ImplicitlyCopyable {
@@ -31,24 +31,24 @@ export class Origins {
         this.result = null;
     }
 
-    // The first entry of a loan that must not come into this cell of the place. Null if there is none.
-    private refused(this: mut<Origins>, ledger: mut<Ledger>, call: Installation, place: Reached, cell: RegionId): Entry | null {
-        for (let position: uint32 = 0; position < ledger.supports.entryCount(call.support); position += 1) {
-            const entry = ledger.supports.entryAt(call.support, position);
-            // Nobody outside of this body knows that a release uses the loan.
-            if (entry.access.cleans && (call.returned || outlives(ledger, cell))) return entry;
-            if (call.returned ? !this.promised(ledger, cell, entry) : !fits(ledger, call, place, cell, entry)) return entry;
-        }
-        return null;
+    // Whether the entry can come into this cell of the place.
+    private fine(ledger: mut<Ledger>, call: Installation, place: Reached, cell: RegionId): boolean {
+        const entry: Entry = call.entry;
+        // Nobody outside of this body knows that a release uses the loan.
+        if (entry.access.cleans && (call.returned || outlives(ledger, cell))) return false;
+        return call.returned ? this.promised(ledger, cell, entry) : fits(ledger, call, place, cell, entry);
     }
 
     // The same for all cells in which this loan of the value can be.
-    unfit(this: mut<Origins>, ledger: mut<Ledger>, call: Installation, place: Reached, cells: Cells, position: uint32): Entry | null {
+    admits(ledger: mut<Ledger>, call: Installation, place: Reached, cells: Cells, position: uint32): Admission {
+        let result = admissionFits;
         for (let next: uint32 = 0; next < cells.count(position); next += 1) {
-            const entry = this.refused(ledger, call, place, cells.at(position, next));
-            if (entry !== null) return entry;
+            const cell = cells.at(position, next);
+            if (this.fine(ledger, call, place, cell)) continue;
+            if (call.returned || !outlives(ledger, cell)) return admissionNever;
+            result = admissionIndependent;
         }
-        return null;
+        return result;
     }
 
     private promised(ledger: Ledger, cell: RegionId, entry: Entry): boolean {
@@ -94,15 +94,28 @@ function provided(ledger: mut<Ledger>, input: SlotId, source: uint32 | null): Re
     return ledger.storage.target(cell);
 }
 
+// Whether a loan can come into a place: as it is, if the caller promises that there is none, or not at all.
+export class Admission implements ImplicitlyCopyable {
+    private readonly rank: uint32;
+
+    constructor(rank: uint32) { this.rank = rank; }
+
+    same(other: Admission): boolean { return this.rank === other.rank; }
+}
+
+export const admissionFits = new Admission(0);
+export const admissionIndependent = new Admission(1);
+export const admissionNever = new Admission(2);
+
 // A loan on its way into a place.
 export class Installation implements ImplicitlyCopyable {
-    readonly support: SupportId;
+    readonly entry: Entry;
     readonly returned: boolean;
     // No loan leads to the place.
     readonly direct: boolean;
 
-    constructor(support: SupportId, returned: boolean, direct: boolean) {
-        this.support = support;
+    constructor(entry: Entry, returned: boolean, direct: boolean) {
+        this.entry = entry;
         this.returned = returned;
         this.direct = direct;
     }
@@ -160,4 +173,28 @@ function kept(ledger: mut<Ledger>, cells: SetId<Region>, place: Reached): SetId<
         if (!gone) result.append(cell);
     }
     return ledger.supports.cells.intern(result);
+}
+
+// A write into a filled loan goes through the loan, so this one installs the first loan.
+export function fresh(ledger: mut<Ledger>, held: Lending, reach: Reach): void {
+    for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
+        const cells = loanCells(ledger.storage, rowAt(reach.ends, position).region);
+        for (let next: uint32 = 0; next < cells.count(); next += 1) {
+            const support = ledger.supportOf(held, cells.at(next));
+            if (ledger.supports.entryCount(support) !== 0) throw new Error("A loan is installed twice");
+        }
+    }
+}
+
+// The arms of a choice store different loans in one temporary.
+export function chosen(ledger: mut<Ledger>, reach: Reach, value: SlotId, loans: List<SupportId>): void {
+    const by = ledger.scopes.filler(value);
+    if (by === null || !reach.direct() || rowCount(reach.ends) !== 1) return;
+    const region = rowAt(reach.ends, 0).region;
+    if (ledger.storage.loose(region) || ledger.body.rows.slots.at(ledger.rootOf(region)).name !== null) return;
+    const cells = ledger.storage.all(region, reach.type, reach.content.owned());
+    const sources = ledger.storage.ofSlot(value);
+    for (let position: uint32 = 0; position < rowCount(loans); position += 1) {
+        ledger.makers.made(ledger.supports, cells.at(position), rowAt(loans, position), sources.at(position), by);
+    }
 }

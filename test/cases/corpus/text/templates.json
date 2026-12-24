@@ -70,7 +70,7 @@
       ]
     },
     {
-      "rule": "Other values and forms are refused",
+      "rule": "Other values and forms are refused, but a text can be added to itself",
       "cases": [
         {
           "name": "a-class",
@@ -97,9 +97,8 @@
           "name": "adding-a-variable-to-itself",
           "source": "export function run(): string { let text = \"a\"; text += text; return text; }",
           "library": true,
-          "refused": [
-            { "code": "ACCESS03", "at": "text", "start": 56, "end": 60, "related": [{ "at": "text", "start": 48, "end": 52 }] }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":"aa"}]
         },
         {
           "name": "an-empty-value",

@@ -185,9 +185,7 @@
         {
           "name": "each-explicit-element-transfers-value-4",
           "source": "function touch(first:mut<uint32>,second:uint32[1]):void{}function run(value:mut<uint32>):void{touch(value,[value]);}export function main(): void {}",
-          "refused": [
-            { "code": "ACCESS03", "at": "value", "start": 107, "end": 112, "related": [{ "at": "value", "start": 100, "end": 105 }] }
-          ]
+          "accepted": []
         },
         {
           "name": "zero-filled-and-explicit-elements",

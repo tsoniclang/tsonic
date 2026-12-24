@@ -60,15 +60,14 @@
           ]
         },
         {
-          "name": "the-count-of-the-source-needs-a-name",
+          "name": "the-count-of-the-source-is-its-end",
           "source": [
-            "function fill(data: mut<Slice<int32>>): void { data[0] = 1; }",
-            "export function run(): void { let items: int32[] = [1, 2]; fill(items.slice(1, items.count)); const end = items.count; fill(items.slice(1, end)); }"
+            "function fill(data: mut<Slice<int32>>): void { data[0] = 5; }",
+            "export function run(): int32 { let items: int32[] = [1, 2]; fill(items.slice(1, items.count)); return items[1]; }"
           ],
           "library": true,
-          "refused": [
-            { "code": "ACCESS03", "at": "items", "start": 141, "end": 146, "related": [{ "at": "items", "start": 126, "end": 131 }] }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":5}]
         },
         {
           "name": "not-over-a-suspension",
@@ -112,12 +111,12 @@
           "name": "the-check-of-an-index-reads-the-count",
           "source": [
             "function swap(a: mut<int32>, b: mut<int32>): void { const old = a; a = b; b = old; }",
-            "export function run(data: mut<Slice<int32>>): void { swap(data[0], data[1]); }"
+            "function turn(data: mut<Slice<int32>>): void { swap(data[0], data[1]); }",
+            "export function run(): int32 { let items: int32[] = [1, 2]; turn(items); return items[0]; }"
           ],
           "library": true,
-          "refused": [
-            { "code": "ACCESS03", "at": "data[1]", "start": 152, "end": 159, "related": [{ "at": "data[0]", "start": 143, "end": 150 }] }
-          ]
+          "accepted": ["run"],
+          "calls": [{"call":"run","gives":2}]
         }
       ]
     }

@@ -73,7 +73,7 @@
             "    inspect(other:mut<int32>):void{other=this.green;}",
             "}function advance(value:mut<int32>):void{value+=1;}function edit(left:mut<int32>,right:mut<int32>):void{left=right;}function view(left:int32,right:mut<int32>):void{right=left;}function show(left:mut<int32>,right:int32):void{left=right;}function look(first:int32,second:int32):void{}function read(value:int32):int32{return value;}function modify(value:mut<int32>):int32{advance(value);return value;}export function main():void{let sample=new Pixel();let n:int32=3;show(n,read(n));}"
           ],
-          "refused": [{ "code": "ACCESS03", "at": "n", "start": 717, "end": 718, "related": [{ "at": "n", "start": 710, "end": 711 }] }]
+          "accepted": []
         },
         {
           "name": "lifetime-runs-through-all-arguments-6",
@@ -101,7 +101,7 @@
             "    inspect(other:mut<int32>):void{other=this.green;}",
             "}function advance(value:mut<int32>):void{value+=1;}function edit(left:mut<int32>,right:mut<int32>):void{left=right;}function view(left:int32,right:mut<int32>):void{right=left;}function show(left:mut<int32>,right:int32):void{left=right;}function look(first:int32,second:int32):void{}function read(value:int32):int32{return value;}function modify(value:mut<int32>):int32{advance(value);return value;}export function main():void{let sample=new Pixel();let n:int32=3;n+=n;}"
           ],
-          "refused": [{ "code": "ACCESS03", "at": "n", "start": 708, "end": 709, "related": [{ "at": "n", "start": 705, "end": 706 }] }]
+          "accepted": []
         },
         {
           "name": "lifetime-runs-through-all-arguments-8",
@@ -115,9 +115,7 @@
             "    inspect(other:mut<int32>):void{other=this.green;}",
             "}function advance(value:mut<int32>):void{value+=1;}function edit(left:mut<int32>,right:mut<int32>):void{left=right;}function view(left:int32,right:mut<int32>):void{right=left;}function show(left:mut<int32>,right:int32):void{left=right;}function look(first:int32,second:int32):void{}function read(value:int32):int32{return value;}function modify(value:mut<int32>):int32{advance(value);return value;}export function main():void{let sample=new Pixel();let n:int32=3;sample.red+=read(sample.red);}"
           ],
-          "refused": [
-            { "code": "ACCESS03", "at": "sample.red", "start": 722, "end": 732, "related": [{ "at": "sample.red", "start": 705, "end": 715 }] }
-          ]
+          "accepted": []
         },
         {
           "name": "lifetime-runs-through-all-arguments-9",
@@ -371,9 +369,7 @@
             "    inspect(other:mut<int32>):void{other=this.green;}",
             "}function advance(value:mut<int32>):void{value+=1;}function edit(left:mut<int32>,right:mut<int32>):void{left=right;}function view(left:int32,right:mut<int32>):void{right=left;}function show(left:mut<int32>,right:int32):void{left=right;}function look(first:int32,second:int32):void{}function read(value:int32):int32{return value;}function modify(value:mut<int32>):int32{advance(value);return value;}export function main():void{let sample=new Pixel();let n:int32=3;sample.red+=observeWhole(sample);}"
           ],
-          "refused": [
-            { "code": "ACCESS03", "at": "sample", "start": 856, "end": 862, "related": [{ "at": "sample.red", "start": 831, "end": 841 }] }
-          ]
+          "accepted": []
         },
         {
           "name": "destination-stability-protects-only-invalidating-4",

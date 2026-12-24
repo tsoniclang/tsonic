@@ -290,25 +290,11 @@ both(pair, pair.a);
 
 ### Inside one statement
 
-A call takes its access before it works out the inputs. A method that changes its object has the object from the beginning, so an input cannot read it.
-
-```ts fails ACCESS03
-export function example(words: mut<Map<string, int32>>, word: string): void {
-    words.set(word, (words.get(word) ?? 0) + 1);
-}
-```
-
-```errors
-words.set(word, (words.get(word) ?? 0) + 1);
-                 ^ ACCESS03 Two parts of this statement use the same value, and one of them changes it or takes it away. Get this value in a statement before, and put it into a const.
-```
-
-Work out the value in a statement before.
+A method that changes its object can have inputs that read this object. The inputs are worked out first, and then the call changes it.
 
 ```ts run example() = 2
 function count(words: mut<Map<string, int32>>, word: string): void {
-    const before = words.get(word) ?? 0;
-    words.set(word, before + 1);
+    words.set(word, (words.get(word) ?? 0) + 1);
 }
 
 export function example(): int32 {
@@ -320,6 +306,19 @@ export function example(): int32 {
 ```
 
 The same goes for `list.remove(list.count - 1)`, `list.add(list[0])` and `total += total`.
+
+An input cannot change the object, move it, or give the call a borrow of it. An `int32` that is passed by read is a borrow too: `pair.set(pair.a)` is refused, and `pair.set(pair.a + 1)` is not.
+
+```ts fails ACCESS03
+export function example(list: mut<int32[]>): void {
+    list.add(list.pop() ?? 0);
+}
+```
+
+```errors
+list.add(list.pop() ?? 0);
+         ^ ACCESS03 Two parts of this statement use the same value, and one of them changes it or takes it away. Get this value in a statement before, and put it into a const.
+```
 
 ## Methods
 

@@ -354,6 +354,10 @@ export class BodyEvidence implements Evidence {
         return this.demand.span(bindings.inputNode(node, position));
     }
 
+    named(body: InstanceId): Span {
+        return this.demand.span(this.demand.bindings.nameNode(this.demand.at(body.position)));
+    }
+
     returns(target: Target, callee: TypeId | null): boolean {
         if (is<BuiltInTarget | EvaluationTarget | Id<InstanceKey>>(target)) return true;
         if (is<Id<ExternalKey>>(target)) return this.rules(target).effects.ends ?? true;
