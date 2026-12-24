@@ -4,13 +4,20 @@ import { BuiltInTarget, EvaluationTarget, RequirementTarget, type Target, ValueT
 import { AbsentConstant, CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant, TextConstant, PatternConstant } from "../core/constant.js";
 import { type BodyId, type ClosureId, ClosureKey, type DeliveryId, DeliveryKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey, type ModuleConstantId, ModuleConstantKey } from "../core/key.js";
 import type { Operand, Taken } from "../core/place.js";
+import type { NumericBits } from "../platform/bits.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Types } from "../types/formation.js";
 import { OpenNumber } from "../types/open-numbers.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import { Witnesses } from "./witnesses.js";
 
+const ofOperand: uint32 = 0;
+const ofModule: uint32 = 1;
+
 // From the ids of a template to those of an instance. Calls and types may coalesce.
+// `matches` and `safe` have the numbers of slots and operations, which every body counts from zero, so `begin` empties them.
+// The keys of all other fields are ids of the whole template or of the program, and `begin` leaves them.
 export class Relocation {
     types: PairIndex;
     targets: PairIndex;
@@ -20,6 +27,13 @@ export class Relocation {
     matches: PairIndex;
     private answers: PairIndex;
     private safe: PairIndex;
+    // The numbers that the evaluation gave: of operands, and of constants of the modules.
+    private numbers: PairIndex;
+    private bits: List<NumericBits>;
+    // The numbers that the arrows get from the bodies around them, by the arrow and the position of the capture.
+    private captures: PairIndex;
+    // The arrow whose body is written now.
+    private arrow: ClosureId | null;
     constants: PairIndex;
     closures: PairIndex;
 
@@ -34,6 +48,10 @@ export class Relocation {
         this.matches = new PairIndex();
         this.answers = new PairIndex();
         this.safe = new PairIndex();
+        this.numbers = new PairIndex();
+        this.bits = createList<NumericBits>();
+        this.captures = new PairIndex();
+        this.arrow = null;
     }
 
     prove(this: mut<Relocation>, position: uint32): void { this.safe.insert(position, 0, 0); }
@@ -45,8 +63,11 @@ export class Relocation {
         return new Id<TypeRow>(result);
     }
 
-    // Each body numbers its own slots.
-    begin(this: mut<Relocation>): void { this.matches = new PairIndex(); }
+    begin(this: mut<Relocation>, arrow: ClosureId | null): void {
+        this.arrow = arrow;
+        this.matches = new PairIndex();
+        this.safe = new PairIndex();
+    }
 
     instance(id: InstanceId): InstanceId {
         const result = this.targets.lookup(id.position, 0);
@@ -94,6 +115,34 @@ export class Relocation {
         if (pending === null && target.made) return null;
         if (pending === null) throw new Error("Missing result of a required expression");
         return new Id<ModuleConstantKey>(pending);
+    }
+
+    private remember(this: mut<Relocation>, position: uint32, owner: uint32, bits: NumericBits): void {
+        if (this.numbers.insert(position, owner, rowCount(this.bits)) === null) appendRow(this.bits, bits);
+    }
+
+    private remembered(position: uint32, owner: uint32): NumericBits | null {
+        const row = this.numbers.lookup(position, owner);
+        return row === null ? null : rowAt(this.bits, row);
+    }
+
+    answered(this: mut<Relocation>, target: EvaluationTarget, bits: NumericBits): void {
+        this.remember(target.fragment.position, ofOperand, bits);
+    }
+
+    evaluated(this: mut<Relocation>, id: ModuleConstantId, bits: NumericBits): void { this.remember(id.position, ofModule, bits); }
+
+    answerValue(target: EvaluationTarget): NumericBits | null { return this.remembered(target.fragment.position, ofOperand); }
+    constantValue(id: ModuleConstantId): NumericBits | null { return this.remembered(id.position, ofModule); }
+
+    captured(this: mut<Relocation>, arrow: ClosureId, position: uint32, bits: NumericBits): void {
+        if (this.captures.insert(arrow.position, position, rowCount(this.bits)) === null) appendRow(this.bits, bits);
+    }
+
+    captureValue(position: uint32): NumericBits | null {
+        const arrow = this.arrow;
+        const row = arrow === null ? null : this.captures.lookup(arrow.position, position);
+        return row === null ? null : rowAt(this.bits, row);
     }
 
     private constant(id: ConstantId): ConstantId {

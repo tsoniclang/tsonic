@@ -43,6 +43,9 @@ const waits = "0.2.0 asks for Sendable at a suspension. A task stays on its thre
 const keeps = "0.2.0 refuses the input because it is not sendable. The input is kept, and its loan is the reason (low-level design 09, section 9).";
 const releases = "0.2.0 does not see that a release can fail inside of a `try` (low-level design 08, section 3).";
 const copyable = "0.2.0 asks for the end of a value that can be copied. It never has to be finished (high-level design, section 11).";
+const unreached = "0.2.0 also computes the requests of a cleanup method that no value reaches. Only a request that is reached needs its value (low-level design 05, section 8).";
+const uncounted = "0.2.0 counts a function that nothing uses. The program does not pay for it (low-level design 05, section 8).";
+const waited = "`run` gives a task, and the comparison does not wait for a task of 0.2.0.";
 const failing = "0.2.0 does not follow the error of a release (high-level design, section 11).";
 const lost = "0.2.0 loses the result of a return whose release fails, or releases it too late (high-level design, section 11).";
 const decided = "0.2.0 refuses the definition for what only some types do. The instance decides (high-level design, section 11).";
@@ -365,6 +368,11 @@ export const intended = new Map([
     ...["an-argument-calls-a-later-function", "a-later-function-is-the-argument", "an-arrow-chooses-with-a-later-function"]
         .map(name => ["results/calls:" + name, generic]),
     ["functions/parameters:illicit-parameter-root-forms-cannot-7", points],
+    ["constants/cleanup-requests:map", maps],
+    ...["result-of-a-task", "across-a-suspension"].map(name => ["constants/cleanup-requests:" + name, waited]),
+    ["constants/cleanup-requests:type-tests", "0.2.0 asks for the end of a `T | null` that is null. The arms count that the value can have there (high-level design, section 11)."],
+    ...["branch-that-is-left-out", "local-without-a-value"].map(name => ["constants/cleanup-requests:" + name, unreached]),
+    ["limits/instances:functions-that-nothing-uses", uncounted],
     ...[4, 6].map(number => ["modules/names:escaped-punctuation-incomplete-escapes-cannot-" + number, heads]),
     ...["a-class-around-a-class-with-little-work", "a-union-in-each-class"].map(name => ["limits/instances:" + name, nested]),
     ...["other-types-of-the-language", "a-slice-has-no-size", "a-function-with-another-type",
@@ -423,7 +431,7 @@ export const intended = new Map([
         "third-return", "a-handler-around", "no-region-around", "a-finalizer-around", "a-handler-that-throws",
         "an-owner-in-the-finalizer"].map(name => ["failure/several-lost-results:" + name, lost]),
     ...["after-an-await", "beside-a-handler", "in-an-ordinary-function", "after-an-error"]
-        .map(name => ["failure/several-lost-results:" + name, "`run` gives a task, and the comparison does not wait for a task of 0.2.0."]),
+        .map(name => ["failure/several-lost-results:" + name, waited]),
     ...["end-of-a-scope-after-the-hole", "return-after-the-hole", "break-after-the-hole", "old-value-with-the-hole",
         "old-value-in-a-finalizer"].map(name => ["failure/open-releases:" + name, copyable]),
     ["failure/failed-releases:input-that-is-replaced", failing],
@@ -440,6 +448,20 @@ export const intended = new Map([
     ...["a-field-that-was-null", "an-arm-that-is-released-once"].map(name => ["ownership/conditions:" + name, tested]),
     ...["flag-and-the-arm", "flag-and-not-null"].map(name => ["ownership/conditions:" + name, brace]),
     ["ownership/conditions:beside-a-flag", overwritten],
+    ...["over-a-value-that-may-be-there", "null-over-a-value-that-may-be-there"].map(name => ["ownership/early-exits:" + name, overwritten]),
+    ...["after-null-was-written", "each-arm-in-turn", "the-release-of-the-box-fails"].map(name => ["ownership/early-exits:" + name, tested]),
+    ...["finished-on-one-of-two-ways", "not-finished"].map(name => ["ownership/early-exits:" + name, brace]),
+    ...["the-other-arm-is-released", "finished-in-one-branch-and-given-away-in-the-other"]
+        .map(name => ["ownership/early-exits:" + name, "The output of 0.2.0 releases the field of an arm that is not there, and stops."]),
+    ...["a-function-while-the-duty-is-open", "a-function-that-was-called-before", "the-second-function-of-a-local"]
+        .map(name => ["failure/replaced-values:" + name, failing]),
+    ...["replaced-and-quiet", "at-the-end-of-a-block-and-quiet", "a-failing-instance-that-nobody-asks-for", "the-old-value-has-its-error-caught"]
+        .map(name => ["failure/replaced-values:" + name, copyable]),
+    ...["replaced-and-failing", "at-the-end-of-a-block-and-failing"].map(name => ["failure/replaced-values:" + name, brace]),
+    ["failure/replaced-values:the-second-value-of-a-local", overwritten],
+    ...["the-suspension-comes-first", "the-suspension-is-in-the-handler", "the-suspension-is-in-the-finalizer", "a-loop-goes-on-after-it",
+        "a-loop-ends-after-it", "a-task-that-has-failed-before-keeps-its-error", "before-the-first-suspension", "after-a-suspension",
+        "the-handler-throws-again", "the-release-replaces-the-error"].map(name => ["failure/results-and-suspensions:" + name, waited]),
     ["ownership/conditions:with-an-owner-that-is-lost", "0.2.0 does not report the way out at the part that never returns (high-level design, section 11)."],
     ["generics/numeric-members:another-bound-in-front", reached],
     [bounds + "variable-that-gets-one-function", "0.2.0 takes a local with one arrow as a function that nobody knows (high-level design, section 11)."],

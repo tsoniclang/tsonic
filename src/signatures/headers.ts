@@ -84,7 +84,7 @@ export class HeaderTasks {
             }
         }
         // A parameter with numeric types as its bound has no loan inside, so the layouts have to know it.
-        if (!declareNumbers(bindings, this.table, reports) || !declareLayouts(bindings, this.table, reports)) return false;
+        if (!declareNumbers(bindings, order, this.table, reports) || !declareLayouts(bindings, this.table, reports)) return false;
         // The contract of an external operation asks which classes are copied.
         this.claims = declareCapabilities(bindings, this.table, reports);
         if (this.claims === null) return false;

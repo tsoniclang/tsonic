@@ -5,8 +5,10 @@ import { PairIndex } from "../base/pair-index.js";
 import { Table } from "../base/table.js";
 import { type EvaluationTarget, type RequirementTarget, SlotTarget } from "../core/call.js";
 import type { Body } from "../core/body.js";
-import { CallableConstant, type Constant } from "../core/constant.js";
+import { CallableConstant, type Constant, ScalarConstant } from "../core/constant.js";
+import type { BodyRows } from "../core/body.js";
 import { type ClosureKey, DeliveryKey, type ExternalId, ExternalKey, type InstanceId, type InstanceKey, ModuleConstantKey } from "../core/key.js";
+import type { Place } from "../core/place.js";
 import type { Run } from "../core/run.js";
 import { chargeSpecialization } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -239,8 +241,22 @@ class Filling {
                 continue;
             }
             const answer = demand.answers.at(target.fragment, key);
-            if (is<Id<ModuleConstantKey>>(answer)) map.supply(target, answer);
-            else map.supply(target, output.add(answer));
+            if (is<Id<ModuleConstantKey>>(answer)) {
+                map.supply(target, answer);
+                continue;
+            }
+            map.supply(target, output.add(answer));
+            if (is<ScalarConstant>(answer)) map.answered(target, answer.value.bits);
+        }
+    }
+
+    // The constants of the modules that a body reads, as far as they have a value already.
+    private read(headers: Headers, rows: BodyRows, map: mut<Relocation>): void {
+        for (let i: uint32 = 0; i < rows.places.count(); i += 1) {
+            const root = rows.places.at(new Id<Place>(i)).root;
+            if (!is<Id<ModuleConstantKey>>(root)) continue;
+            const bits = headers.scalar(root.position);
+            if (bits !== null) map.evaluated(root, bits);
         }
     }
 
@@ -270,7 +286,8 @@ class Filling {
         for (let i: uint32 = 0; i < this.part.count(); i += 1) {
             const body = this.part.body(i);
             if (!reports.admitWork(chargeSpecialization, body.rows.operations.count(), this.site)) return null;
-            map.begin();
+            map.begin(i === 0 ? null : this.part.closures.at(i - 1));
+            this.read(headers, body.rows, map);
             if (checks(headers.editTypes(), body.rows, map, dimensions, reports)) {
                 const shapes = new ClosedShapes(demand.bindings, headers);
                 appendRow(bodies, substitute(new SharedFields(headers.types(), shapes), body, map));

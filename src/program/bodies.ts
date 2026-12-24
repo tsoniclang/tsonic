@@ -1,11 +1,10 @@
 import type { IdList } from "../base/id-list.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
-import type { Bounds } from "../typing/bounds.js";
 import type { Activations } from "./activations.js";
-import type { Operand } from "./requests.js";
+import { Applied, type Operand } from "./requests.js";
 import type { Body } from "../core/body.js";
-import { type List } from "../platform/list.js";
-import { type Source, symbolic, written } from "./translation.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
+import { generic, type Source, symbolic, written } from "./translation.js";
 import type { Made } from "./made.js";
 import { type Waiting, waitingIn } from "./waiting.js";
 import { Arena } from "../base/arena.js";
@@ -48,12 +47,15 @@ export class Bodies {
     private hidden: Arena<Constant>;
     private templates: Templates;
     private bonds: Bonds;
+    // The applications that only the evaluation needed, if it had them without a value.
+    private evaluated: List<Applied>;
 
     constructor() {
         this.pending = new Pending();
         this.hidden = new Arena<Constant>();
         this.templates = new Templates();
         this.bonds = new Bonds();
+        this.evaluated = createList<Applied>();
     }
 
     private drain(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, constants: mut<Arena<Constant>>,
@@ -132,7 +134,16 @@ export class Bodies {
         return true;
     }
 
-    bounds(check: Bounds, reports: mut<Reports>): boolean { return this.templates.sources.bounds(check, reports); }
+    // The evaluation is over. What it had to check without a value is checked again for the program.
+    settle(this: mut<Bodies>, headers: Headers, group: Demand): void {
+        for (let i: uint32 = 0; i < group.count(); i += 1) {
+            const key = group.key(i);
+            if (!generic(group.bindings, headers, key.declaration) || symbolic(group.bindings, headers, key)) continue;
+            if (!this.has(key.declaration) || !this.source(key.declaration).rows().awaiting) continue;
+            appendRow(this.evaluated, new Applied(key, group.requested(i), 0));
+        }
+        this.templates.forget();
+    }
 
     keep(this: mut<Bodies>, id: DeclarationId, source: owned<Source>): void { this.templates.sources.keep(id, move(source)); }
 
@@ -173,6 +184,10 @@ export class Bodies {
             const id = bindings.declarationAt(i);
             if (!written(bindings, headers, id) || this.templates.has(id)) continue;
             if (demand.reserveDefinition(headers, id, reports) === null) return false;
+        }
+        for (let i: uint32 = 0; i < rowCount(this.evaluated); i += 1) {
+            const row = rowAt(this.evaluated, i);
+            demand.review(row.key, row.site, reports);
         }
         return this.complete(headers, demand, true, reports);
     }

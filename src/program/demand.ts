@@ -148,6 +148,9 @@ export class Demand {
         return this.enter(key, site, true, reports);
     }
 
+    // An application of the evaluation. The program checks it and does not have it.
+    review(this: mut<Demand>, key: InstanceKey, site: Span, reports: mut<Reports>): void { this.enter(key, site, false, reports); }
+
     private enter(this: mut<Demand>, key: InstanceKey, site: Span, charge: boolean, reports: mut<Reports>): InstanceId | null {
         const previous = this.keys.lookup(key);
         if (previous !== null) return previous;

@@ -5,17 +5,16 @@ import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import { type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
-import { shifts } from "../types/open-numbers.js";
 import type { NodeId } from "../syntax/node.js";
 import type { BuiltIn } from "../types/operations.js";
 import { Quotations, type Quotes } from "../types/quotations.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
-import { ArrayValue, ArrowValue, Calculation, type CapturedPlace, DirectCall, Element, type ExpressionId, type Meaning, Required,
-    Joining, type Lesson, type RecordPart, RecordValue, type SharedMember, SharedName, OpenCalculation, ResourceCall, TypedExpression, ValueCall, View } from "./expressions.js";
+import { ArrayValue, ArrowValue, type CapturedPlace, DirectCall, type ExpressionId, type Meaning, Required,
+    Joining, type Lesson, type RecordPart, RecordValue, type SharedMember, SharedName, ResourceCall, TypedExpression, ValueCall, View } from "./expressions.js";
 import { Known } from "./known.js";
 import { Locals } from "./locals.js";
 import { Places } from "./paths.js";
-import { type Action, Combine, Sequence, Store, Update, type StatementId, TypedStatement } from "./statements.js";
+import { type Action, Combine, Sequence, Store, type StatementId, TypedStatement } from "./statements.js";
 import type { Returned, Way } from "./returned.js";
 import type { Requirement, Selected } from "./targets.js";
 
@@ -86,7 +85,8 @@ export class TypedRows {
     arrows: List<TypedBody>;
     requirements: List<Requirement>;
     private captures: List<CapturedPlace>;
-    pendingBounds: boolean;
+    // Whether the body, or an arrow in it, reads a value that was not known yet.
+    awaiting: boolean;
     hasRequests: boolean;
     expressions: Arena<TypedExpression>;
     statements: Arena<TypedStatement>;
@@ -122,7 +122,7 @@ export class TypedRows {
         this.arrows = createList<TypedBody>();
         this.requirements = createList<Requirement>();
         this.captures = createList<CapturedPlace>();
-        this.pendingBounds = false;
+        this.awaiting = false;
         this.hasRequests = false;
         this.expressions = new Arena<TypedExpression>();
         this.statements = new Arena<TypedStatement>();
@@ -166,8 +166,6 @@ export class TypedRows {
     }
 
     expression(this: mut<TypedRows>, node: NodeId, type: TypeId, meaning: Meaning): ExpressionId {
-        if ((is<Calculation>(meaning) && shifts(meaning.operation)) || (is<OpenCalculation>(meaning) && shifts(meaning.operation))) this.pendingBounds = true;
-        if (is<Element>(meaning) && meaning.bound !== null) this.pendingBounds = true;
         if (is<Required>(meaning)) this.hasRequests = true;
         this.known.record(this.expressions, this.locals, meaning);
         const id = this.expressions.add(new TypedExpression(node, type, meaning));
@@ -236,6 +234,7 @@ export class TypedRows {
     arrow(this: mut<TypedRows>, body: owned<TypedBody>, places: List<CapturedPlace>, node: NodeId, moving: boolean): ArrowValue {
         const position = rowCount(this.arrows);
         const first = rowCount(this.captures);
+        if (body.rows.awaiting) this.awaiting = true;
         appendRow(this.arrows, move(body));
         for (let i: uint32 = 0; i < rowCount(places); i += 1) {
             const place = rowAt(places, i);
@@ -255,7 +254,6 @@ export class TypedRows {
     fails(id: ExpressionId): boolean { return this.failing.lookup(id.position, 0) !== null; }
 
     statement(this: mut<TypedRows>, node: NodeId, action: Action): StatementId {
-        if (is<Update>(action) && shifts(action.operation)) this.pendingBounds = true;
         return this.statements.add(new TypedStatement(node, action));
     }
 
