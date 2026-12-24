@@ -4,39 +4,39 @@
 // check anything: the program has to be a right one.
 import ts from "typescript";
 
-const K = ts.SyntaxKind;
+export const K = ts.SyntaxKind;
 
 // A place that can have a value. `owns` is false for what is only lent.
-class Slot {
+export class Slot {
     constructor(value, owns, full = true) { this.value = value; this.owns = owns; this.full = full; }
     take() { this.full = false; return this.value; }
 }
 
 // The place of somebody else. A write goes there.
-class Loan {
+export class Loan {
     constructor(place) { this.place = place instanceof Loan ? place.place : place; this.owns = false; this.full = true; }
     get value() { return this.place.value; }
     take() { return this.value; }
 }
 
-class Instance { constructor(type) { this.type = type; this.fields = new Map(); } }
+export class Instance { constructor(type) { this.type = type; this.fields = new Map(); } }
 class Shared { constructor(cell) { this.cell = cell; } }
 class Atomic { constructor(number) { this.number = number; } }
-class List { constructor(items) { this.items = items; } }
+export class List { constructor(items) { this.items = items; } }
 class Entries { constructor() { this.items = new Map(); } }
 class Parts { constructor(fields) { this.fields = fields; } }
 class Closure { constructor(node, scope, taken) { this.node = node; this.scope = scope; this.taken = taken; } }
 class Failure { constructor(text) { this.text = text; } }
 // A task or a sequence. `state` is "ready", "ended" or "failed".
-class Running { constructor(steps) { this.steps = steps; this.state = "ready"; this.result = null; this.error = null; } }
+export class Running { constructor(steps) { this.steps = steps; this.state = "ready"; this.result = null; this.error = null; } }
 
 // An error on its way. `lost` are the results that nobody gets any more. `closing` says that the body ends, so no handler gets it.
-class Thrown {
+export class Thrown {
     constructor(error, closing = false, lost = []) { this.error = error; this.closing = closing; this.lost = lost; }
 }
 const waits = Symbol("suspension");
 
-class Scope {
+export class Scope {
     constructor(outer) { this.outer = outer; this.names = new Map(); this.slots = []; }
     find(name) { return this.names.get(name) ?? this.outer?.find(name) ?? null; }
     lend(name, slot) { this.names.set(name, slot); }
@@ -48,7 +48,7 @@ const lends = type => type !== undefined && ts.isTypeReferenceNode(type) && ["bo
 const marked = (node, kind) => node.modifiers?.some(row => row.kind === kind) ?? false;
 const decorated = (node, name) => (ts.getDecorators(node) ?? []).some(row => row.expression.getText() === name);
 
-class Machine {
+export class Machine {
     constructor(text) {
         this.file = ts.createSourceFile("program.ts", text, ts.ScriptTarget.Latest, true);
         this.root = new Scope(null);
@@ -96,7 +96,8 @@ class Machine {
             const items = [...value.items.values()];
             value.items.clear();
             yield* this.drop(items);
-        } else if (value instanceof Parts) yield* this.drop(value.fields.values());
+        } else if (value instanceof Fields) yield* this.drop(this.declared(value.object));
+        else if (value instanceof Parts) yield* this.drop(value.fields.values());
         else if (value instanceof Closure) yield* this.drop(value.taken);
         else if (value instanceof Running) yield* this.close(value);
     }
@@ -288,7 +289,8 @@ class Machine {
                 if (ts.isBlock(node.body)) {
                     const way = yield* machine.statements(node.body.statements, scope);
                     if (built === null) return way;
-                    scope.slots.pop();
+                    // The locals of the constructor come after it.
+                    scope.slots.splice(scope.slots.indexOf(built), 1);
                     return { way: "return", slot: built };
                 }
                 return { way: "return", slot: yield* machine.value(node.body, scope) };
