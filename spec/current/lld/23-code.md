@@ -125,7 +125,7 @@ The driver has them between the check of all headers and the program. A project 
 One round:
 
 1. **Search.** It starts from the definitions that are not generic, in the order of the path of their module and their position, and from the made functions of the last round. It follows the instances that these need, as the search for `comptime` does. Blocks that a closed type rules out are left out by the same function as in the program. Each `Made` that it meets, and that has no key yet, is waiting.
-2. **Order.** The waiting applications are sorted by the path of the home, then the position of the place, then the order in which the search met them.
+2. **Order.** The waiting applications are sorted by the path of the home, then the position of the place, then their keys (section 11).
 3. **Compute.** All of them run in one private group ([part 7](07-evaluation.md)), in this order. So a `writer` is translated and verified once for each round, and not once for each type.
 4. **Append.** Each text is parsed and gets its nodes, names and header, in the same order.
 5. **Check.** The bodies of the new functions are checked and verified as definitions.
@@ -239,7 +239,10 @@ There is no new limit and no new option. A project has one account of each kind.
 - A limit that is reached in a text, or in the check of a made function, is reported at `code`, related to the place in the text.
 - The search has an account of instances of its own, as today, and what it counts is not paid again. It has one for all rounds, and a key counts once.
 
-The end of step 2, "in which the search met them", decides only between applications of one place. A union has the order of its members from the numbers of types, so this order can depend on what the compiler has met first. If a limit ends there, the finding is at the same place and can name another type.
+**Applications of one place.** Their keys are compared by the places of their `ast` arguments, by path and position, and then by their closed types from left to right, those of the class first, with the comparison of [part 22](22-ast.md#5-the-order). It can order two types if both have only kinds that it knows, in all their members and arguments; the fields of a class are not opened. Each type is looked at once for that.
+
+- If this holds for all types in the keys of a place, the order follows from the names and forms of the types alone.
+- If one type has another kind, such as `Task<int32>`, the applications of this place keep the order in which the search met them. **Reason:** an order that decides only some pairs is none, and the result would depend on the pairs that the sort compares. The order of the search can depend on what the compiler has met first, because the members of a union have the order of the numbers of their types. If a limit ends there, the finding is at the same place and can name another type.
 
 ## 12. Files that change
 
@@ -269,19 +272,19 @@ The sizes are estimates. The trial has 274 new lines in 22 files, without the pa
 | program/sites, program/declarations | places in a text, the module and the name of a made function | 30 |
 | verify/effects, verify/ways, verify/threads, verify/outcome | the call of a known place | 30 |
 | diagnostics/made | new | 70 |
-| diagnostics/codes, diagnostics/finding, diagnostics/diagnostics, diagnostics/reports, diagnostics/refusal | the codes, two places of a finding, a limit in a text | 80 |
+| diagnostics/codes, diagnostics/finding, diagnostics/diagnostics, diagnostics/reports, diagnostics/refusal | the codes, two places of a finding, a limit in a text, the piece of the text and the chain that are shown | 130 |
 
-About 1,800 lines. `program/prerequisites` has 560 lines and `names/resolve-names` 556, so what is new there is small, and the rest goes into the new files.
+About 1,900 lines. `program/prerequisites` has 560 lines and `names/resolve-names` 556, so what is new there is small, and the rest goes into the new files.
 
 `Describe` and `DescribeReference` of part 22 stand in core/described, and core/quotation has the rows of a quotation and `Quoted`. Both exist without the other.
 
 **Steps.** Each can be built and tested by itself:
 
 1. Late nodes, names and headers, with the test of section 10. A test gives the text; there is no `code` yet.
-2. `code` in a definition, the operand, `Unmade`, one round.
-3. Rounds with kept keys, limits, order.
-4. Findings.
-5. `ast` parameters and `quotes`. This one needs none of the others.
+2. `ast` parameters and `quotes`. This needs none of the others.
+3. `code` in a definition, the operand, `Unmade`, one round.
+4. Rounds with kept keys, limits, order.
+5. Findings.
 
 **Other documents**, together with the code:
 
@@ -310,7 +313,7 @@ Measured with the trial on the front end of the compiler itself (about 7,700 ins
 - Each later round costs 3 to 10 ms in the first compilation and up to 2 ms in the third. A search that begins again cost 2 to 4 s for each round. So the kept keys are a part of the design and not an improvement for later.
 - 50 types in one round cost at most 0.2 s more than one.
 
-**Not measured:** the computation of the texts. For each round it adds the translation and verification of the functions that compute, and the run itself. Step 3 measures it with the writer for JSON: 1, 10 and 50 types beside each other, and a chain of 10 types.
+**Not measured:** the computation of the texts. For each round it adds the translation and verification of the functions that compute, and the run itself. Step 4 measures it with the writer for JSON: 1, 10 and 50 types beside each other, and a chain of 10 types.
 
 **Tried in the trial:** about 40 small programs. Among them are a computed text for `Page` with a `Menu` that contains itself, a private function and a class of the home, generic functions, `Shared`, `Atomic`, a caught error, `drop`, constants in sizes, and the findings FIELD04, MOVE01, BOUND01, BIND04, INDEX01, NUM04 and SYN03 in a text. The complete tests ran with a text appended to every project, before records, constants in a header and computed texts were added. 705 of 718 passed. Five of the others are tests of the architecture that do not know the files of the trial. Eight count modules or nodes, or compare the place of a limit.
 
@@ -337,7 +340,28 @@ Every finding of the language can come in a text too, with its own code.
 3. the chain of applications, from the function that the program calls to this one. Each has the place of the call and the closed types;
 4. for a finding about a quotation, the place of its arrow.
 
-A related place can lie in the same text, for example the first use of a moved value. How this is shown, how much of the text, and how a type without a name is called, is not decided here.
+A related place can lie in the same text, for example the first use of a moved value.
+
+**How it is shown.** Three things, one below the other:
+
+    src/write.ts:12:19 FIELD04: `User` has no field `nam`
+      12 |     const write = code<(x: T) => string>(writer(ast<T>()));
+         |                   ^^^^
+      in the text of this `code`, at 34:
+         | x => "{" + '"name":' + stringify(x.nam) + "}"
+         |                                  ^^^^^
+      stringify<User> · src/list.ts:8:12
+      show<{ name: string, user: User }> · src/main.ts:5:3
+
+1. The place of `code`, as for every finding.
+2. The line of the text with the mark below it, as for a source. Of a longer line there are at most 120 characters around the place, with `…` where something is cut. The number is the first position in the text. A related place in the text is shown in the same way.
+3. The chain of applications with their closed types, the text itself first. There are at most five members. If there are more, the first three and the last two stay, with "… and 4 more" between them.
+
+- A record without a name is written with its fields. A type that is longer than 80 characters is cut there, with `…`.
+- Control characters of the text are escaped as in a source, such as `\n` and `\u{1b}`, and count as one character each. A mark stands below the whole escape.
+- A name that is private in another package is not shown. The type is then called "a type of `package`".
+
+The words and the drawing belong to the command; the diagnostic has the text, its positions and the chain as data.
 
 `Reports` translates each place in a text when a finding or a limit arrives, so no check knows about it. A finding with the same code, the same place of `code` and the same piece of the text is reported once, for the first application, as the findings of instances are today.
 
@@ -355,8 +379,9 @@ A related place can lie in the same text, for example the first use of a moved v
 | `test/cases/corpus/code/refused.json` | each code of section 14; `code` reached by a text, a constant, `comptime`, a size and a static argument, directly and through three calls and a method of a bound; a branch that is not taken; one wrong text through two wrappers and two types; an unused function with an error that does not depend on the text |
 | `test/cases/corpus/code/bounds.json` | in a text: bounds of `Holder<Cat>`, a shape, moves, loans, a class with `@finish`, thread rules, unreachable code. Each program stands beside the same one with a written function, and both have the same finding |
 | `test/cases/corpus/code/effects.json` | a handler around a made function that can fail and one that cannot; a `@drop` method whose text fails for one type and not for another; a text whose types add an instance with a release that fails, seen in every caller |
-| `test/program/rounds.test.mjs` | the files, the imports, the roots and the applications in several orders give the same texts, findings and output; each account of section 11 with the limit that is just enough, one less and one more, with a repeated request and with two applications that do not fit; the growing library ends at `depth`; no body is checked twice |
+| `test/program/rounds.test.mjs` | the files, the imports, the roots and the applications in several orders give the same texts, findings and output; each account of section 11 with the limit that is just enough, one less and one more, with a repeated request and with two applications that do not fit; many types at one place with the files in both orders name the same type at a limit; the growing library ends at `depth`; no body is checked twice |
 | `test/program/made.test.mjs` | the output has no AST, no text, no function that computes, no `Unmade` and no module more, and no made function that nothing runs; a project without `code` has no search |
 | `test/evaluate/instances.test.mjs` | the operations of section 4 |
+| `test/check/computed.test.mjs` | what a finding in a text shows: a long line, characters beyond ASCII and control characters before the place, a place at the first and the last character, a chain of five and of six, a record without a name, a private type of another package, a related place in the text |
 
 The complete tests run once more with a text appended to every project, as in the trial. That is a script of the tests and no option of the compiler. It finds a check for which section 10 has a wrong decision, because then a right program gets a finding, or the compiler throws.
