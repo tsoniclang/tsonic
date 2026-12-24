@@ -214,7 +214,7 @@ unrelated call, one event at the authored initialization call.
 
 ## Integrated witness F03
 
-These source units form the minimal complete application. Resolve the `.js` specifiers to the corresponding source units.
+These source units form the minimal complete application. A specifier names the file of the source unit.
 The only extra input is the example library's two source contracts and the
 selected JS observation provider. The final observation is the **count**
 of close events, not a constant printed by the program.
@@ -222,7 +222,7 @@ of close events, not a constant printed by the program.
 **fixtures.ts**
 
 ```ts
-import { closed } from "./events.js";
+import { closed } from "./events.ts";
 
 export class Pixel {
     red: int32;
@@ -260,7 +260,7 @@ events to a separate test observer. In the failure mode record and then
 raise a declared language error. Neither host nor compiler observes the
 sink while compiling.
 
-**samples.ts** imports `Microphone` from `"./fixtures.js"`. Define and export
+**samples.ts** imports `Microphone` from `"./fixtures.ts"`. Define and export
 precisely the `readSamples` function in [Generics](GENERICS.md), with that
 function's `N extends comptime<uint32>` parameter. The array is a part of the
 language, not of an additional observation provider.
@@ -268,9 +268,9 @@ language, not of an additional observation provider.
 **main.ts**
 
 ```ts
-import { Pixel, Microphone, Recorder } from "./fixtures.js";
-import { observe } from "./events.js";
-import { readSamples } from "./samples.js";
+import { Pixel, Microphone, Recorder } from "./fixtures.ts";
+import { observe } from "./events.ts";
+import { readSamples } from "./samples.ts";
 
 function advance(target: mut<int32>): void { target += 1; }
 

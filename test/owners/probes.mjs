@@ -3,6 +3,7 @@
 import { readFile } from "node:fs/promises";
 import ts from "typescript";
 import { headerProbe } from "./headers.mjs";
+import { nodeKinds } from "./kinds.mjs";
 import { syntaxProbe } from "./syntax.mjs";
 import { modules } from "./modules.mjs";
 import { operation, body, symbol } from "./operations.mjs";
@@ -69,7 +70,8 @@ export async function probes() {
     const methods = [], fields = {};
     const lines = ['import { is, move, type int32, type uint32, type float64, type owned, type mut, type borrow, type origins } from "tsonic/core";'];
     lines.push('import { Error, invalidRange } from "@platform/core";',
-        'import type { Literal as SyntaxLiteral } from "@syntax/leaves";');
+        'import type { Literal as SyntaxLiteral } from "@syntax/leaves";',
+        ...nodeKinds.map(({ name, file }) => `import type { ${name} as Node${name} } from "@${file}";`));
     const values = new Set([
         "nameId", "spelling", "definitionName", "parameters", "headOf", "bodyOf", "issueBODY01", "issueENTRY02",
         "issueBIND01", "SourcePaths", "Id", "IdList", "Span", "Location",

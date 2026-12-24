@@ -1,4 +1,6 @@
 // Observe the actual alternative and its named edges inside the checked client.
+import { nodeKinds } from "./kinds.mjs";
+
 const direct = new Set([
     "Module", "Block", "Call", "Index", "Member", "Arrow", "Conditional", "Return",
     "ModuleConstant", "TypeApplication", "FunctionType", "UnionType", "Branch", "ForLoop",
@@ -32,6 +34,7 @@ const observations = {
         return exported(view, node);`,
     result: `if (is<Routine>(row)) return row.written().of(node);
         if (is<FunctionType>(row)) return row.result.of(node);`,
+    kind: nodeKinds.map(({ name, label }) => `if (is<Node${name}>(row)) return ${label === null ? `"${name}"` : "row." + label};`).join("\n        "),
     arrowBody: "if (is<Arrow>(row)) return row.body.of(node);",
     constantValue: "if (is<ModuleConstant>(row)) return row.value.of(node);",
     readonlyField: "if (is<Field>(row)) return row.frozen;",

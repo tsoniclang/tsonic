@@ -195,7 +195,7 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 | types/relations | Identity, bottom, inclusion, compatible absence and copy requirements | implicit numeric promotion |
 | types/patterns | Possible and certain matches, matched and residual partitions | flow updates |
 | types/literals | Parse magnitude, base, sign and exponent | choosing an expected type |
-| types/numbers | Encode literal bits at the destination width with ties to even | host-number coercion |
+| types/numbers | Encode literal bits at the destination width with ties to even; the width of a number type, and whether one integer type has every number of another. A backend uses these answers too | host-number coercion |
 | types/arithmetic | Calculate, compare or convert in the selected domain, return value or fault | target-specific operations |
 | types/value | Exact scalar values and their domains | closed constants, which are in `core/constant` because one can be a function; mutable evaluation frames |
 

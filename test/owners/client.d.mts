@@ -407,6 +407,7 @@ export class Syntax {
     role(node: NodeId): string;
     operator(node: NodeId): string;
     leaf(node: NodeId): string;
+    kind(node: NodeId): string;
     body(node: NodeId): NodeId;
     result(node: NodeId): NodeId;
     parameterCount(node: NodeId): uint32;
@@ -585,6 +586,8 @@ export class PatternMistake {
     readonly reason: string;
 }
 export function readPattern(text: string): PatternMistake | null;
+export function lowerText(text: string): string;
+export function upperText(text: string): string;
 export function readLiteral(value: mut<Literal>, source: SourceText, begin: uint32, end: uint32): boolean;
 export function shift(operator: NumericOperator): boolean;
 export function tokenName(token: Terminal): TokenKind;
