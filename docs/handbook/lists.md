@@ -56,6 +56,7 @@ export function example(): uint32 {
 | `a.count` | the number of values, a `uint32` |
 | `a[i]` | the value at `i`. An index that is too large throws. |
 | `a.add(value)` | puts a value at the end |
+| `a.insert(i, value)` | puts a value at `i`, which can be the end. The values from there on move down. |
 | `a.pop()` | takes the last value out, or gives `null` if there is none |
 | `a.remove(i)` | takes the value at `i` out. The values after it move up. |
 | `a.exchange(i, j)` | lets the values at `i` and `j` change places. Both positions are checked first. |

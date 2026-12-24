@@ -15,7 +15,7 @@ import { appendScalar, appendText, createText, finishText } from "../platform/un
 import { kindAbsence, numeric, type Kind, kindString, kindUInt8 } from "../types/domains.js";
 import { type BuiltIn, builtAfter, builtAt16, builtByteCount, builtCharacterCount, builtCode, builtCodeAt, builtCompare, builtContains,
     builtEnd, builtEndsWith, builtFind, builtFindLast, builtFromBytes, builtFromCode, builtIsEmpty, builtJoin, builtLower, builtNext,
-    builtOffset16, builtParse, builtPrevious, builtSlice, builtSplit, builtStart, builtStartsWith, builtToBytes, builtTrim, builtUnits,
+    builtOffset16, builtParse, builtPrevious, builtReplaceAll, builtSlice, builtSplit, builtStart, builtStartsWith, builtToBytes, builtTrim, builtUnits,
     builtUpper, builtWidth, familyText } from "../types/operations.js";
 import { type Fault, faultForeign, faultOrder, faultSeparator } from "../types/operators.js";
 import { readPassing, type TypeId } from "../types/type-rows.js";
@@ -252,6 +252,25 @@ class TextCall {
         }
     }
 
+    private replaceAll(machine: mut<Machine>, source: Source, account: mut<Account>, text: string, searched: string): Fault | null {
+        const by = this.text(machine, source, account, 2);
+        if (by === null) return null;
+        const size = unitLength(searched);
+        if (size === 0) return faultSeparator;
+        let output = createText();
+        let start: uint32 = 0;
+        while (true) {
+            const found = findUnits(text, searched, start);
+            const end = found ?? unitLength(text);
+            if (!account.takeText(end - start)) return null;
+            appendText(output, part(text, start, end));
+            if (found === null) return this.give(machine, source, new TextValue(finishText(output)));
+            if (!account.takeText(unitLength(by))) return null;
+            appendText(output, by);
+            start = found + size;
+        }
+    }
+
     private together(machine: mut<Machine>, source: Source, account: mut<Account>): null {
         const list = this.elements(machine, source, account);
         const separator = this.text(machine, source, account, 1);
@@ -313,8 +332,9 @@ class TextCall {
         const length = unitLength(other);
         if (operation.same(builtFind)) return this.find(machine, source, account, text, other);
         if (operation.same(builtContains)) return this.give(machine, source, truth(this.first(account, text, other, 0) !== null));
-        if (operation.same(builtSplit) || operation.same(builtFindLast)) {
+        if (operation.same(builtSplit) || operation.same(builtFindLast) || operation.same(builtReplaceAll)) {
             if (!account.takeRead(size)) return null;
+            if (operation.same(builtReplaceAll)) return this.replaceAll(machine, source, account, text, other);
             if (operation.same(builtSplit)) return this.split(machine, source, account, text, other);
             return this.at(machine, source, text, other === "" ? size : lastUnits(text, other));
         }
@@ -416,7 +436,7 @@ class TextCall {
         }
         const text = this.text(machine, source, account, 0);
         if (text === null) return null;
-        const pair = operation.same(builtSplit) || operation.same(builtFind) || operation.same(builtFindLast) || operation.same(builtContains)
+        const pair = operation.same(builtSplit) || operation.same(builtReplaceAll) || operation.same(builtFind) || operation.same(builtFindLast) || operation.same(builtContains)
             || operation.same(builtStartsWith) || operation.same(builtEndsWith) || operation.same(builtCompare);
         if (pair) return this.both(machine, source, account, text);
         const all = operation.same(builtByteCount) || operation.same(builtCharacterCount) || operation.same(builtTrim) || operation.same(builtUpper)

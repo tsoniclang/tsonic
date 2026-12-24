@@ -47,6 +47,7 @@ A long text is best collected in a `string[]` and joined at the end with `parts.
 | `a.contains(b)`, `a.startsWith(b)`, `a.endsWith(b)` | `true` or `false` |
 | `a.compare(b)` | Less than 0, 0 or more than 0, by the numbers of the characters |
 | `a.split(b)` | A `string[]`. An empty `b` is an error at run time. |
+| `a.replaceAll(b, c)` | `a` with `c` in the place of every `b`. `$` has no meaning. An empty `b` is an error at run time. `b` can also be a [pattern](regular-expressions.md#replacing-and-splitting). |
 | `parts.join(b)` | One string from a `string[]` or a [part](slices.md) of it |
 | `a.trim()` | The string without white space at both ends |
 | `a.upper()`, `a.lower()` | The string in upper or lower case by the rules of Unicode 17.0, without regard to a language |

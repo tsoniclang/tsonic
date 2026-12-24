@@ -68,7 +68,7 @@ If the number is a static parameter, the count is checked for each closed use.
 | `a.count` | the number of elements, a `uint32`. A slice has it too. |
 | `a.add(value)` | `add(this: mut<T[]>, value: owned<T>): void` |
 | `a.pop()` | `pop(this: mut<T[]>): T \| null`. The last element, or `null` if there is none. |
-| `a.insert(i, value)` | `insert(this: mut<T[]>, index: uint32, value: owned<T>): void`. The element gets the position `i`, and the later ones move up. `i` can be the count, and a greater one fails like `a[i]`. Not built. |
+| `a.insert(i, value)` | `insert(this: mut<T[]>, index: uint32, value: owned<T>): void`. The element gets the position `i`, and the later ones move up. `i` can be the count, and a greater one fails like `a[i]`. Then the value is released, and nothing has moved. |
 | `a.remove(i)` | `remove(this: mut<T[]>, index: uint32): T`. Fails like `a[i]`. |
 | `a.clear()` | `clear(this: mut<T[]>): void`. The block stays, so that the list can be filled again without a new one. |
 | `a.reserve(n)` | `reserve(this: mut<T[]>, count: uint32): void`. Room for `n` elements in all, in one allocation. |
@@ -146,7 +146,7 @@ Beside `Split` and `UnpackList`, core has no operation for a list or a slice oth
 | `builtCount` | loan of a list or a slice | `uint32` | the number of elements |
 | `builtAdd` | loan for change, value | | puts the value behind the last element |
 | `builtPop` | loan for change | element or `null` | takes the last element out |
-| `builtInsert` (not built) | loan for change, `uint32`, value | | the later elements move up by one, and the value gets the position. `adds` holds. Fails with Bounds if the position is greater than the count; then the value is released and nothing has moved. |
+| `builtInsert` | loan for change, `uint32`, value | | the later elements move up by one, and the value gets the position. `adds` holds. It cannot fail: in front of it lowering writes `Call count`, an `Arithmetic` that adds one, and a `Bound` for the position. All inputs have their values then, and the operation has taken none, so the exits of the `Bound` release the value like every other temporary. |
 | `builtAppend` (not built) | loan for change, loan for reading of a `Slice<T>`, `uint32` | | copies of all elements behind the last one, for a `T` that is copied implicitly. The number says how many places will be needed after that, so that one block is enough. |
 | `builtAppendOwned` (not built) | loan for change, `T[]` or `T[N]` to take, `uint32` | | the same with the elements themselves. The list that is taken has none afterwards. `adds` holds. |
 | `builtRemove` | loan for change, `uint32` | element | takes one out, the later ones move down. Fails with Bounds. |

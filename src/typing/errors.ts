@@ -3,6 +3,7 @@ import { is, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { kindError, kindString, insideAt } from "../types/domains.js";
+import { builtInsert } from "../types/operations.js";
 import { positions } from "../types/operators.js";
 import { ownedPassing, type TypeId, type TypeRow } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
@@ -25,7 +26,8 @@ export function canFail(context: mut<Context>, meaning: Meaning): boolean {
     if (is<DirectCall>(meaning)) return meaning.target.header.external === null;
     if (is<ResourceCall>(meaning)) {
         const operation = meaning.operation;
-        if (operation.fails(meaning.count)) return true;
+        // Core checks the position before the call.
+        if (operation.fails(meaning.count) || operation.same(builtInsert)) return true;
         if (!operation.effect.elements.releases) return false;
         const types = context.headers.types();
         const at = insideAt(types.kind(meaning.type));

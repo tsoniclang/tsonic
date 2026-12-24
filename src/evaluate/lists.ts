@@ -1,6 +1,6 @@
 import { Id } from "../base/id.js";
 import { BuiltInTarget, type Call } from "../core/call.js";
-import { type BuiltIn, builtAdd, builtClear, builtCount, builtExchange, builtPop, builtRemove, builtReserve, builtResize,
+import { type BuiltIn, builtAdd, builtClear, builtCount, builtExchange, builtInsert, builtPop, builtRemove, builtReserve, builtResize,
     familyList } from "../types/operations.js";
 import { AggregateConstant, FilledConstant } from "../core/constant.js";
 import type { Slot } from "../core/slot.js";
@@ -98,6 +98,15 @@ class ListCall {
     private add(machine: mut<Machine>, source: Source, account: mut<Account>, list: ObjectId): void {
         const value = this.input(machine, source, account, 1);
         if (value !== null && account.takeElements(1)) machine.memory.push(list, value);
+    }
+
+    // The position was checked before.
+    private insert(machine: mut<Machine>, source: Source, account: mut<Account>, list: ObjectId): void {
+        const position = this.number(machine, source, account, 1);
+        const value = this.input(machine, source, account, 2);
+        if (position === null || value === null) return;
+        const count = machine.memory.count(list);
+        if (account.takeSteps(count - position) && account.takeElements(1)) machine.memory.insert(list, position, value);
     }
 
     // The last element, or `null`.
@@ -221,6 +230,7 @@ class ListCall {
         const list = objectAt(machine, place);
         let fault: Fault | null = null;
         if (operation.same(builtAdd)) this.add(machine, source, account, list);
+        else if (operation.same(builtInsert)) this.insert(machine, source, account, list);
         else if (operation.same(builtPop)) this.pop(machine, source, list);
         else if (operation.same(builtRemove)) fault = this.remove(machine, source, account, list);
         else if (operation.same(builtClear)) {

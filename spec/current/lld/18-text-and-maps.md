@@ -18,7 +18,7 @@ State: built for JavaScript.
 | `a.compare(b)` | order by the numbers of the characters, the same on every platform |
 | `a.contains(b)`, `a.startsWith(b)`, `a.endsWith(b)`, `a.isEmpty` | |
 | `a.split(b)`, `parts.join(b)` | a `string[]`, and one text from it. A `Slice<string>` has `join` too. |
-| `a.replaceAll(b, c)` | `a` with `c` in the place of every `b`, from left to right, without looking at what was put in. Both are texts, and `$` has no meaning. An empty `b` fails, as for `split`. Not built. |
+| `a.replaceAll(b, c)` | `a` with `c` in the place of every `b`, from left to right, without looking at what was put in. Both are texts, and `$` has no meaning. An empty `b` fails, as for `split`. |
 | `a.trim()`, `a.upper()`, `a.lower()` | by the rules of Unicode, without a language. `trim` removes characters with the property White_Space, so also U+0085, but not U+FEFF. |
 | `for (const c of text)` | each character as its number, a `uint32` |
 | `"a".code` | the number of the character, a constant. The text is known at compile time and has exactly one character, otherwise it is an error. |
@@ -215,6 +215,7 @@ Every operation is a `Call` with a `BuiltInTarget` of the family `text`, except 
 | `builtContains`, `builtStartsWith`, `builtEndsWith` | T, T | `boolean` |
 | `builtTrim`, `builtUpper`, `builtLower` | T | T |
 | `builtSplit` | T, T | `string[]`. Fails with `faultSeparator` if the second one is empty. |
+| `builtReplaceAll` | T, T, T | T: the first one with the third in the place of every second. Fails with `faultSeparator` if the second one is empty. |
 | `builtJoin` | loan of a `string[]` or a `Slice<string>`, T | T |
 | `builtToBytes`, `builtFromBytes` | T; loan of a `Slice<uint8>` | `uint8[]`; T or `null` |
 | `builtFromCode`, `builtParse` | N; T | T or `null`; the number type or `null`. The type of the target is the number type. |
