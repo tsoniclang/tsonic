@@ -1,0 +1,496 @@
+{
+  "rules": [
+    {
+      "rule": "`new` chooses from the constructors of a class as a call chooses from functions with one name.",
+      "cases": [
+        {
+          "name": "by-the-number-of-inputs",
+          "source": [
+            "class Moment {",
+            "    readonly at: int64;",
+            "    constructor() { this.at = 7; }",
+            "    constructor(at: int64) { this.at = at; }",
+            "    constructor(year: int32, month: int32, day: int32) { this.at = int64(year * 10000 + month * 100 + day); }",
+            "}",
+            "export function run(): int64 { return new Moment().at + new Moment(20).at + new Moment(1, 2, 3).at; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": {"integer":"10230"} }]
+        },
+        {
+          "name": "by-the-type",
+          "source": [
+            "class A { n: int32; constructor(n: int32) { this.n = n; } constructor(s: string) { this.n = 100; } constructor(b: boolean) { this.n = b ? 1000 : 2000; } }",
+            "export function run(): int32 { return new A(1).n + new A(\"x\").n + new A(true).n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1101 }]
+        },
+        {
+          "name": "none-fits",
+          "source": [
+            "class Moment {",
+            "    readonly at: int64;",
+            "    constructor() { this.at = 7; }",
+            "    constructor(at: int64) { this.at = at; }",
+            "    constructor(year: int32, month: int32, day: int32) { this.at = int64(year * 10000 + month * 100 + day); }",
+            "}",
+            "export function f(): int64 { return new Moment(1, 2).at; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL02", "at": "new Moment(1, 2)", "start": 267, "end": 283, "related": [{ "at": "constructor", "start": 43, "end": 54 }] }]
+        },
+        {
+          "name": "wrong-type",
+          "source": [
+            "class Moment {",
+            "    readonly at: int64;",
+            "    constructor() { this.at = 7; }",
+            "    constructor(at: int64) { this.at = at; }",
+            "    constructor(year: int32, month: int32, day: int32) { this.at = int64(year * 10000 + month * 100 + day); }",
+            "}",
+            "export function f(): int64 { return new Moment(\"a\").at; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "\"a\"", "start": 278, "end": 281, "related": [{ "at": "at: int64", "start": 90, "end": 99 }] }]
+        },
+        {
+          "name": "two-fit-equally",
+          "source": [
+            "class A { n: int32; constructor(n: int16) { this.n = 1; } constructor(n: uint16) { this.n = 2; } }",
+            "export function f(): int32 { return new A(10).n; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL04", "at": "new A(10)", "start": 135, "end": 144, "related": [{ "at": "constructor", "start": 58, "end": 69 }] }]
+        },
+        {
+          "name": "no-empty-one-besides-them",
+          "source": [
+            "class A { constructor(n: int32) { } constructor(s: string) { } }",
+            "export function f(): void { const a = new A(); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL02", "at": "new A()", "start": 103, "end": 110, "related": [{ "at": "constructor", "start": 10, "end": 21 }] }]
+        },
+        {
+          "name": "written-type-arguments",
+          "source": [
+            "class Box<T> { items: T[]; constructor() { this.items = []; } constructor(item: owned<T>) { this.items = [move(item)]; } }",
+            "export function run(): uint32 { return new Box<string>().items.count + new Box<string>(\"a\").items.count; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "an-argument-does-not-choose-the-class",
+          "source": [
+            "class Box<T> { n: int32; constructor(item: T) { this.n = 1; } constructor(item: T, n: int32) { this.n = n; } }",
+            "export function f(): int32 { return new Box<int32>(\"a\").n; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "\"a\"", "start": 162, "end": 165, "related": [{ "at": "item: T", "start": 37, "end": 44 }] }]
+        },
+        {
+          "name": "an-arrow",
+          "source": [
+            "class A { n: int32; constructor(f: () => int32) { this.n = f(); } constructor(f: (x: int32) => int32, x: int32) { this.n = f(x); } }",
+            "export function run(): int32 { return new A(() => 3).n * 10 + new A(x => x + 1, 4).n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 35 }]
+        },
+        {
+          "name": "as-an-argument",
+          "source": [
+            "class Moment {",
+            "    readonly at: int64;",
+            "    constructor() { this.at = 7; }",
+            "    constructor(at: int64) { this.at = at; }",
+            "    constructor(year: int32, month: int32, day: int32) { this.at = int64(year * 10000 + month * 100 + day); }",
+            "}",
+            "function late(m: Moment): boolean { return m.at > 100; }",
+            "export function run(): boolean { return late(new Moment(1, 2, 3)) && !late(new Moment()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": true }]
+        },
+        {
+          "name": "in-an-interface-value",
+          "source": [
+            "interface Shape { area(): int32; }",
+            "class Rectangle implements Shape { w: int32; h: int32; constructor(side: int32) { this.w = side; this.h = side; } constructor(w: int32, h: int32) { this.w = w; this.h = h; } area(): int32 { return this.w * this.h; } }",
+            "function size(s: Shape): int32 { return s.area(); }",
+            "export function run(): int32 { return size(new Rectangle(3)) * 10 + size(new Rectangle(2, 3)); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 96 }]
+        },
+        {
+          "name": "reference-class",
+          "source": [
+            "@reference class Node { n: int32; constructor() { this.n = 1; } constructor(n: int32) { this.n = n; } }",
+            "export function run(): int32 { return new Node().n + new Node(5).n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 6 }]
+        },
+        {
+          "name": "in-the-compiler",
+          "source": [
+            "class Moment {",
+            "    readonly at: int64;",
+            "    constructor() { this.at = 7; }",
+            "    constructor(at: int64) { this.at = at; }",
+            "    constructor(year: int32, month: int32, day: int32) { this.at = int64(year * 10000 + month * 100 + day); }",
+            "}",
+            "const start = new Moment(1, 2, 3).at;",
+            "export function run(): int64 { return start; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": {"integer":"10203"} }]
+        }
+      ]
+    },
+    {
+      "rule": "Two constructors with the same inputs are one too many.",
+      "cases": [
+        {
+          "name": "same-inputs",
+          "source": [
+            "class A { constructor(a: int32) { } constructor(b: int32) { } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "BIND01", "at": "constructor", "start": 36, "end": 47, "related": [{ "at": "constructor", "start": 10, "end": 21 }] }]
+        },
+        {
+          "name": "only-another-access",
+          "source": [
+            "class N { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class A { constructor(a: N) { } constructor(b: owned<N>) { } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "BIND01", "at": "constructor", "start": 92, "end": 103, "related": [{ "at": "constructor", "start": 70, "end": 81 }] }]
+        },
+        {
+          "name": "a-private-one-counts",
+          "source": [
+            "class A { constructor(a: int32) { } private constructor(b: int32) { } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "BIND01", "at": "constructor", "start": 44, "end": 55, "related": [{ "at": "constructor", "start": 10, "end": 21 }] }]
+        },
+        {
+          "name": "alias-of-the-type",
+          "source": [
+            "type Count = int32;",
+            "class A { constructor(a: int32) { } constructor(b: Count) { } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "BIND01", "at": "constructor", "start": 56, "end": 67, "related": [{ "at": "constructor", "start": 30, "end": 41 }] }]
+        },
+        {
+          "name": "methods-have-one-body-for-each-name",
+          "source": [
+            "class A { f(a: int32): void { } f(b: string): void { } }"
+          ],
+          "library": true,
+          "accepted": []
+        },
+        {
+          "name": "static-functions-have-one-body-for-each-name",
+          "source": [
+            "class A { static f(a: int32): void { } static f(b: string): void { } }"
+          ],
+          "library": true,
+          "accepted": []
+        }
+      ]
+    },
+    {
+      "rule": "Each constructor is private or public by itself.",
+      "cases": [
+        {
+          "name": "private-one-is-not-chosen-outside",
+          "source": [
+            "class A { n: int32; private constructor(n: int32) { this.n = n; } constructor(s: string) { this.n = 2; } }",
+            "export function f(): int32 { return new A(1).n; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "1", "start": 149, "end": 150, "related": [{ "at": "s: string", "start": 78, "end": 87 }] }]
+        },
+        {
+          "name": "private-one-does-not-make-a-tie",
+          "source": [
+            "class A { n: int32; private constructor(n: int16) { this.n = 1; } constructor(n: uint16) { this.n = 2; } }",
+            "export function run(): int32 { return new A(1).n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        },
+        {
+          "name": "private-one-inside",
+          "source": [
+            "class A { n: int32; private constructor(n: int32) { this.n = n; } constructor(s: string) { this.n = 2; } static make(): A { return new A(7); } }",
+            "export function run(): int32 { return A.make().n * 10 + new A(\"\").n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 72 }]
+        },
+        {
+          "name": "all-private",
+          "source": [
+            "class A { private constructor() { } private constructor(n: int32) { } }",
+            "export function f(): void { const a = new A(1); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "FIELD02", "at": "A", "start": 114, "end": 115, "related": [{ "at": "constructor", "start": 18, "end": 29 }] }]
+        },
+        {
+          "name": "several-public-and-a-private-one",
+          "source": [
+            "class A { n: int32; constructor() { this.n = 1; } private constructor(n: int32) { this.n = n; } constructor(s: string) { this.n = 3; } static of(n: int32): A { return new A(n); } }",
+            "export function run(): int32 { return new A().n * 100 + new A(\"\").n * 10 + A.of(5).n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 135 }]
+        }
+      ]
+    },
+    {
+      "rule": "Each constructor fills all fields, with the rules for the first store.",
+      "cases": [
+        {
+          "name": "one-leaves-a-field-out",
+          "source": [
+            "class A { n: int32; m: int32; constructor() { this.n = 1; this.m = 2; } constructor(n: int32) { this.n = n; } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "FIELD01", "at": "}", "start": 108, "end": 109, "related": [{ "at": "m", "start": 20, "end": 21 }] }]
+        },
+        {
+          "name": "readonly-twice-in-one",
+          "source": [
+            "class A { readonly n: int32; constructor() { this.n = 1; } constructor(n: int32) { this.n = n; this.n = 2; } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "FIELD06", "at": "this.n", "start": 95, "end": 101, "related": [{ "at": "n", "start": 19, "end": 20 }] }]
+        },
+        {
+          "name": "one-that-throws",
+          "source": [
+            "class A { n: int32; constructor(n: int32) { if (n < 0) throw new Error(\"below\"); this.n = n; } constructor(s: string) { this.n = 4; } }",
+            "function tried(n: int32): int32 { try { return new A(n).n; } catch (error) { return -1; } }",
+            "export function run(): int32 { return tried(-3) + new A(\"\").n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        },
+        {
+          "name": "owners-in-both",
+          "source": [
+            "class N { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class A { n: N; m: N | null; constructor(n: owned<N>) { this.n = move(n); this.m = null; } constructor(n: owned<N>, m: owned<N>) { this.n = move(n); this.m = move(m); } }",
+            "export function run(): int32 { const a = new A(new N(1)); const b = new A(new N(2), new N(3)); return a.n.n + b.n.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        }
+      ]
+    },
+    {
+      "rule": "The origin names on the fields are read for each constructor by itself.",
+      "cases": [
+        {
+          "name": "one-has-the-name-and-one-has-one-input",
+          "source": [
+            "class N { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Crop { image: borrow<N, source>; constructor(source: N, mask: N) { this.image = source; } constructor(only: N) { this.image = only; } }",
+            "export function run(): int32 { const a = new N(1); const b = new N(2); const one = new Crop(a, b); const two = new Crop(b); return one.image.n * 10 + two.image.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 12 }]
+        },
+        {
+          "name": "the-input-that-is-not-named-is-free",
+          "source": [
+            "class N { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Crop { image: borrow<N, source>; constructor(source: N, mask: N) { this.image = source; } constructor(only: N) { this.image = only; } }",
+            "export function run(): int32 { const a = new N(1); let b = new N(2); const one = new Crop(a, b); b.n = 5; return one.image.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        },
+        {
+          "name": "the-only-input-stays-lent",
+          "source": [
+            "class N { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Crop { image: borrow<N, source>; constructor(source: N, mask: N) { this.image = source; } constructor(only: N) { this.image = only; } }",
+            "export function f(): int32 { let b = new N(2); const one = new Crop(b); b.n = 5; return one.image.n; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "LOAN02", "at": "one.image.n", "start": 290, "end": 301, "related": [{ "at": "const one = new Crop(b);", "start": 249, "end": 273 }] }]
+        },
+        {
+          "name": "without-the-name-and-with-two-inputs",
+          "source": [
+            "class N { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Crop { image: borrow<N, source>; constructor(source: N) { this.image = source; } constructor(one: N, other: N) { this.image = one; } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "ORIGIN01", "at": "borrow<N, source>", "start": 80, "end": 97, "related": [{ "at": "constructor", "start": 147, "end": 158 }] }]
+        },
+        {
+          "name": "a-name-that-no-constructor-has",
+          "source": [
+            "class N { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Crop { image: borrow<N, sorce>; constructor(source: N) { this.image = source; } constructor(one: N, other: int32) { this.image = one; } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "ORIGIN01", "at": "sorce", "start": 90, "end": 95, "related": [] }]
+        },
+        {
+          "name": "two-names-and-one-is-there",
+          "source": [
+            "class N { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Crop { image: borrow<N, a | b>; constructor(a: N, b: N, first: boolean) { this.image = first ? a : b; } constructor(a: N, c: N) { this.image = a; } }",
+            "export function run(): int32 { const x = new N(1); const y = new N(2); return new Crop(x, y, false).image.n * 10 + new Crop(x, y).image.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 21 }]
+        },
+        {
+          "name": "the-body-stores-another-input",
+          "source": [
+            "class N { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Crop { image: borrow<N, a>; constructor(a: N) { this.image = a; } constructor(a: N, c: N) { this.image = c; } }"
+          ],
+          "library": true,
+          "refused": [{ "code": "ORIGIN02", "at": "c", "start": 171, "end": 172, "related": [{ "at": "c: N", "start": 150, "end": 154 }] }]
+        },
+        {
+          "name": "the-name-comes-only-in-the-second",
+          "source": [
+            "class N { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Crop { image: borrow<N, source>; constructor(only: N) { this.image = only; } constructor(mask: N, source: N) { this.image = source; } }",
+            "export function run(): int32 { const a = new N(1); const b = new N(2); return new Crop(a, b).image.n * 10 + new Crop(a).image.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 21 }]
+        }
+      ]
+    },
+    {
+      "rule": "Code that is made from a class sees the public constructor that gives the most fields.",
+      "cases": [
+        {
+          "name": "constructions",
+          "source": [
+            "class Most { a: int32; b: string; constructor(a: int32) { this.a = a; this.b = \"\"; } constructor(b: string, a: int32) { this.a = a; this.b = b; } constructor() { this.a = 0; this.b = \"\"; } }",
+            "class Turned { a: int32; b: string; constructor() { this.a = 0; this.b = \"\"; } constructor(b: string, a: int32) { this.a = a; this.b = b; } constructor(a: int32) { this.a = a; this.b = \"\"; } }",
+            "class Tie { a: int32; b: string; constructor(a: int32) { this.a = a; this.b = \"\"; } constructor(b: string) { this.a = 0; this.b = b; } }",
+            "class Under { a: int32; b: string; constructor(a: int32) { this.a = a; this.b = \"\"; } constructor(b: string) { this.a = 0; this.b = b; } constructor(a: int32, b: string) { this.a = a; this.b = b; } }",
+            "class Hides { a: int32; b: string; constructor(a: int32) { this.a = a; this.b = \"\"; } private constructor(a: int32, b: string) { this.a = a; this.b = b; } }",
+            "class Other { a: int32; constructor(text: string) { this.a = 1; } constructor(a: int32) { this.a = a; } }",
+            "class Closed { a: int32; private constructor(a: int32) { this.a = a; } private constructor() { this.a = 1; } }",
+            "function show(type: TypeAst): string {",
+            "    if (!is<ClassType>(type)) return \"?\";",
+            "    const construction: borrow<ConstructorAst | null> = type.construction;",
+            "    if (construction === null) return \"no;\";",
+            "    let all = \"\";",
+            "    for (const input of construction.inputs) all += input.name + \",\";",
+            "    for (const field of construction.missing) all += \"-\" + field.name;",
+            "    return all + \";\";",
+            "}",
+            "const one: string = comptime(show(ast<Most>()) + show(ast<Turned>()) + show(ast<Tie>()) + show(ast<Under>()) + show(ast<Hides>()) + show(ast<Other>()) + show(ast<Closed>()));",
+            "export function run(): string { return one; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "b,a,;b,a,;no;a,b,;a,-b;a,;no;" }]
+        }
+      ]
+    },
+    {
+      "rule": "A class with a file for a target has the same public constructors in both files, in any order.",
+      "cases": [
+        {
+          "name": "same-in-any-order",
+          "modules": [
+            {"instance":"app","module":"p.t.ts","logical":"p.ts","path":"src/p.t.ts","text":"export class A { readonly n: int32; constructor() { this.n = 1; } constructor(n: int32) { this.n = n; } }"},
+            {"instance":"app","module":"p.ts","form":true,"logical":"p.ts","path":"src/p.ts","text":"export class A { readonly n: int32; constructor(n: int32) { this.n = n; } constructor() { this.n = 1; } }"}
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "library": true,
+          "accepted": []
+        },
+        {
+          "name": "another-name-of-an-input",
+          "modules": [
+            {"instance":"app","module":"p.t.ts","logical":"p.ts","path":"src/p.t.ts","text":"export class A { readonly n: int32; constructor() { this.n = 1; } constructor(m: int32) { this.n = m; } }"},
+            {"instance":"app","module":"p.ts","form":true,"logical":"p.ts","path":"src/p.ts","text":"export class A { readonly n: int32; constructor() { this.n = 1; } constructor(n: int32) { this.n = n; } }"}
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "library": true,
+          "refused": [{ "code": "LINK08", "at": "m", "start": 78, "end": 79, "related": [{ "module": ["app","p.ts"], "at": "n", "start": 78, "end": 79 }], "spelling": "m" }]
+        },
+        {
+          "name": "one-is-missing",
+          "modules": [
+            {"instance":"app","module":"p.t.ts","logical":"p.ts","path":"src/p.t.ts","text":"export class A { readonly n: int32; constructor() { this.n = 1; } }"},
+            {"instance":"app","module":"p.ts","form":true,"logical":"p.ts","path":"src/p.ts","text":"export class A { readonly n: int32; constructor() { this.n = 1; } constructor(n: int32) { this.n = n; } }"}
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "library": true,
+          "refused": [{ "code": "LINK08", "at": "constructor", "start": 36, "end": 47, "related": [{ "module": ["app","p.ts"], "at": "constructor", "start": 66, "end": 77 }], "spelling": "constructor" }]
+        },
+        {
+          "name": "one-more",
+          "modules": [
+            {"instance":"app","module":"p.t.ts","logical":"p.ts","path":"src/p.t.ts","text":"export class A { readonly n: int32; constructor() { this.n = 1; } constructor(n: int32) { this.n = n; } constructor(s: string) { this.n = 2; } }"},
+            {"instance":"app","module":"p.ts","form":true,"logical":"p.ts","path":"src/p.ts","text":"export class A { readonly n: int32; constructor() { this.n = 1; } constructor(n: int32) { this.n = n; } }"}
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "library": true,
+          "refused": [{ "code": "LINK08", "at": "constructor", "start": 104, "end": 115, "related": [{ "module": ["app","p.ts"], "at": "constructor", "start": 36, "end": 47 }], "spelling": "constructor" }]
+        },
+        {
+          "name": "one-more-that-is-private",
+          "modules": [
+            {"instance":"app","module":"p.t.ts","logical":"p.ts","path":"src/p.t.ts","text":"export class A { readonly n: int32; constructor() { this.n = 1; } constructor(n: int32) { this.n = n; } private constructor(s: string) { this.n = 2; } }"},
+            {"instance":"app","module":"p.ts","form":true,"logical":"p.ts","path":"src/p.ts","text":"export class A { readonly n: int32; constructor() { this.n = 1; } constructor(n: int32) { this.n = n; } }"}
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "library": true,
+          "accepted": []
+        },
+        {
+          "name": "other-inputs",
+          "modules": [
+            {"instance":"app","module":"p.t.ts","logical":"p.ts","path":"src/p.t.ts","text":"export class A { readonly n: int32; constructor() { this.n = 1; } constructor(s: string) { this.n = 2; } }"},
+            {"instance":"app","module":"p.ts","form":true,"logical":"p.ts","path":"src/p.ts","text":"export class A { readonly n: int32; constructor() { this.n = 1; } constructor(n: int32) { this.n = n; } }"}
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "library": true,
+          "refused": [{ "code": "LINK08", "at": "constructor", "start": 66, "end": 77, "related": [{ "module": ["app","p.ts"], "at": "constructor", "start": 66, "end": 77 }], "spelling": "constructor" }]
+        }
+      ]
+    }
+  ]
+}

@@ -5,13 +5,12 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type DeclarationId, spelling } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
-import { ClassValue } from "../names/symbol.js";
+import { ClassValue, Family } from "../names/symbol.js";
 import { domainUInt32 } from "../names/standard.js";
 import { NumericBits } from "../platform/bits.js";
 import { is, move, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { scalarAt, unitLength } from "../platform/strings.js";
 import { FieldHeader } from "../signatures/publication.js";
-import { Constructor, Field, Routine } from "../syntax/declaration.js";
 import type { NodeId } from "../syntax/node.js";
 import { kindInterface, kindNominal, kindRecord, kindString, kindUInt32, kindVariable } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
@@ -41,17 +40,23 @@ function characterOf(context: Context, rows: TypedRows, name: NodeId, base: Expr
     return null;
 }
 
-// `name` is where the declaration is used.
-export function accessible(context: Context, id: DeclarationId, owner: DeclarationId, name: NodeId, reports: mut<Reports>): boolean {
+// Whether the body belongs to the class.
+function within(context: Context, owner: DeclarationId): boolean {
+    const parent = context.bindings.parent(context.declaration);
+    return parent !== null && parent.same(owner);
+}
+
+// The members that share the name of this one and that the body can use. Null with a finding if there are none. `name` is
+// where they are used.
+export function usable(context: Context, id: DeclarationId, name: NodeId, reports: mut<Reports>): Family | null {
     const bindings: borrow<Bindings> = context.bindings;
-    const syntax = bindings.syntax();
-    const declaration = syntax.production(bindings.definition(id));
-    const restricted = is<Field>(declaration) ? declaration.restricted : is<Constructor>(declaration) ? declaration.restricted
-        : is<Routine>(declaration) && declaration.modifiers.restricted;
-    const parent = bindings.parent(context.declaration);
-    if (!restricted || (parent !== null && parent.same(owner))) return true;
-    reports.report(Finding.plain(issueFIELD02, syntax.span(name), syntax.span(bindings.nameNode(id))));
-    return false;
+    const owner = bindings.parent(id);
+    const family = owner !== null && within(context, owner) ? bindings.siblings(id) : bindings.openSiblings(id);
+    if (family === null) {
+        const syntax = bindings.syntax();
+        reports.report(Finding.plain(issueFIELD02, syntax.span(name), syntax.span(bindings.nameNode(id))));
+    }
+    return family;
 }
 
 // Reports a name behind a class that the class does not have. `base` stands before the point.
@@ -65,7 +70,7 @@ export function missingShared(context: Context, base: NodeId, name: NodeId, repo
 
 // `receiver` is the type of the value. Null if the name of the class stands there.
 export function member(context: Context, owner: DeclarationId | null, name: NodeId, receiver: TypeId | null,
-    reports: mut<Reports>): DeclarationId | null {
+    reports: mut<Reports>): Family | null {
     const bindings: borrow<Bindings> = context.bindings;
     const syntax = bindings.syntax();
     const id = owner === null ? null : receiver === null ? bindings.staticMember(owner, name) : bindings.instanceMember(owner, name);
@@ -90,10 +95,10 @@ export function member(context: Context, owner: DeclarationId | null, name: Node
         reports.report(Finding.plain(issueDROP02, syntax.span(name), related));
         return null;
     }
-    return accessible(context, id, owner, name, reports) ? id : null;
+    return usable(context, id, name, reports);
 }
 
-export function instanceMember(context: Context, type: TypeId, name: NodeId, reports: mut<Reports>): DeclarationId | null {
+export function instanceMember(context: Context, type: TypeId, name: NodeId, reports: mut<Reports>): Family | null {
     const types = context.headers.types();
     if (types.kind(type).same(kindVariable)) {
         const count = context.headers.claimCount(type);
@@ -101,7 +106,7 @@ export function instanceMember(context: Context, type: TypeId, name: NodeId, rep
         for (let i: uint32 = 0; i < count; i += 1) {
             const claim = context.headers.claim(type, i);
             const required = context.bindings.instanceMember(claim.environment.owner, name);
-            if (required !== null) return required;
+            if (required !== null) return Family.single(required);
         }
     }
     const kind = types.kind(type);
@@ -181,8 +186,9 @@ export class SelectField implements ImplicitlyCopyable {
         }
         const shared = sharedField(context, rows, new WrittenField(this.node, this.name), base, reports);
         if (shared !== null || reports.stopped()) return shared;
-        const field = instanceMember(context, value.type, this.name, reports);
-        if (field === null) return null;
+        const family = instanceMember(context, value.type, this.name, reports);
+        if (family === null) return null;
+        const field = family.first;
         const bindings: borrow<Bindings> = context.bindings;
         const syntax = bindings.syntax();
         const site = bindings.nameNode(field);
