@@ -22,11 +22,11 @@ import type { Reports } from "../diagnostics/reports.js";
 import type { Merge } from "../flow/paths.js";
 import { type borrow, Error, is, type mut, type origins, type uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
+import type { Conditions, Found } from "./conditions.js";
 import type { Course } from "./course.js";
 import { dutyNothing, dutyRelease } from "./evidence.js";
 import { Fallible } from "./fallible.js";
 import { hole, setState, settle, stateOf, usual } from "./holdings.js";
-import { Idleness } from "./idle.js";
 import { allowed, Known } from "./known.js";
 import { Departure, Drain, Fill, Misuse, Pause, Replacement } from "./journal.js";
 import { Escapes } from "./escapes.js";
@@ -61,7 +61,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     // Whether the last releases can fail.
     private spilling: boolean;
     private standing: Standing;
-    private idleness: Idleness;
+    readonly conditions: borrow<Conditions, conditions>;
     private inputs: Inputs;
     // About the value that the current operation takes over.
     private known: Known;
@@ -75,13 +75,13 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     private stored: OperationId | null;
     private writers: Uint32Vector;
 
-    constructor(course: Course, suppliers: Suppliers) {
+    constructor(course: Course, suppliers: Suppliers, conditions: Conditions) {
         const body: borrow<Body> = course.body;
         this.body = body;
         this.records = new Records(body, course.evidence, course.judges());
         this.fallible = new Fallible(course, suppliers);
         this.standing = new Standing(body, this.records.scopes);
-        this.idleness = new Idleness(body);
+        this.conditions = conditions;
         this.escapes = new Escapes(course);
         this.spilling = false;
         this.inputs = new Inputs();
@@ -148,7 +148,6 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         this.drain(held, operation);
         if (is<Move>(row)) this.moveOut(held, row, operation);
         else if (is<Borrow>(row) && row.access.mutable()) this.rouse(held, row.place);
-        this.idleness.follow(this.body, row, operation);
         if (is<Call>(row)) {
             stored(this.records, this.body, row, operation);
             this.shorten(row, operation);
@@ -292,7 +291,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
             return;
         }
         if (!target.whole) {
-            const releases = replacedPart(this.records, row.place, operation);
+            const releases = replacedPart(this.records, row, operation);
             this.supersede(operation, releases);
             return;
         }
@@ -571,12 +570,17 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     }
 
     enter(this: mut<Ownership>, held: mut<Holdings>, choice: OperationId, taken: boolean): void {
-        const found = this.idleness.without(this.body, this.records.evidence, choice, taken);
-        if (found === null) return;
+        let next = this.conditions.way(choice, taken).first;
+        while (next !== null) {
+            const found = this.conditions.at(next);
+            this.learn(held, found);
+            next = found.rest;
+        }
+    }
+
+    private learn(this: mut<Ownership>, held: mut<Holdings>, found: Found): void {
         const target = this.records.subjects.target(found.place);
         if (target === null || !this.records.subjects.varies(target.subject)) return;
-        // A union can be seen as fewer arms because of an earlier test.
-        if (!target.whole && !this.payload(found.place)) return;
         const state = stateOf(this.records.subjects, held, target.subject);
         if (whole(state)) setState(this.records.subjects, held, target.subject, lesser(state, found.state));
     }

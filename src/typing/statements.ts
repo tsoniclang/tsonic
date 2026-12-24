@@ -120,10 +120,13 @@ export class Declaration implements ImplicitlyCopyable {
 export class Store implements ImplicitlyCopyable {
     readonly target: ExpressionId;
     readonly value: ExpressionId;
+    // What is known of the type of the value that was there. Null if that is only the type of the target.
+    readonly view: TypeId | null;
 
-    constructor(target: ExpressionId, value: ExpressionId) {
+    constructor(target: ExpressionId, value: ExpressionId, view: TypeId | null) {
         this.target = target;
         this.value = value;
+        this.view = view;
     }
 }
 

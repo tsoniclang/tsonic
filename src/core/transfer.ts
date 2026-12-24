@@ -45,10 +45,13 @@ export class Borrow implements ImplicitlyCopyable {
 export class Write implements ImplicitlyCopyable {
     readonly place: PlaceId;
     readonly value: Taken;
+    // What the checker knows of the type of the value that was there. Null if that is only the type of the place.
+    readonly view: TypeId | null;
 
-    constructor(place: PlaceId, value: Taken) {
+    constructor(place: PlaceId, value: Taken, view: TypeId | null) {
         this.place = place;
         this.value = value;
+        this.view = view;
     }
 }
 

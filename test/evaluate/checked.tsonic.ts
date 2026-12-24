@@ -43,7 +43,7 @@ class Answers implements Evidence {
 
     truth(constant: ConstantId): boolean | null {
         const row: Constant = this.rows.constants.at(constant);
-        return is<ScalarConstant>(row) && row.value.bits.low === 1;
+        return is<ScalarConstant>(row) ? row.value.booleanValue() : null;
     }
     index(constant: ConstantId): uint32 | null {
         const row: Constant = this.rows.constants.at(constant);

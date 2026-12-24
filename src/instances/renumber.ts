@@ -130,7 +130,7 @@ export class Renumbering {
         if (is<Borrow>(op)) return new Borrow(this.slot(op.result), this.place(op.place), op.access, op.view);
         if (is<Pin>(op)) return new Pin(this.slot(op.result), this.place(op.place));
         if (is<Unpin>(op)) return new Unpin(this.slot(op.pin));
-        return new Write(this.place(op.place), this.value(op.value));
+        return new Write(this.place(op.place), this.value(op.value), op.view);
     }
 
     private compute(pool: mut<Pool>, op: Compute): Compute {

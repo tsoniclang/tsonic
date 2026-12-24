@@ -286,11 +286,7 @@ export class BodyEvidence implements Evidence {
     truth(constant: ConstantId): boolean | null {
         if (this.singleUseRoot()) return null;
         const row = this.constants.at(constant);
-        if (is<StaticConstant>(row)) return null;
-        if (!is<ScalarConstant>(row)) throw new Error("Non-scalar constant test");
-        const value = row.value.booleanValue();
-        if (value === null) throw new Error("Non-Boolean constant test");
-        return value;
+        return is<ScalarConstant>(row) ? row.value.booleanValue() : null;
     }
 
     index(constant: ConstantId): uint32 | null {

@@ -132,9 +132,10 @@ test("failure goes from callee to caller through recursion, and not from calls t
 });
 
 test("work is refused at the exact limit", () => {
+    // One for each operation, for the conditions and for the owners.
     const body = { slots: [local], operations: [{ kind: "set", to: 0 }, { kind: "set", to: 0 }, { kind: "return" }] };
-    assert.equal(check(body, [], 3).stopped, false);
-    assert.equal(check(body, [], 2).stopped, true);
+    assert.equal(check(body, [], 6).stopped, false);
+    assert.equal(check(body, [], 5).stopped, true);
 });
 
 test("long bodies and deep nesting need no stack", () => {

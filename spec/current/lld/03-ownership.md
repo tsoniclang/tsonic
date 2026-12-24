@@ -35,7 +35,7 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | verify/closing | What the end of a scope, and a return that waits, do to the loans | Operations |
 | verify/loans | The rule: what each operation does to the loans | The state of owners |
 | verify/arms | Which temporaries hold no loan in one arm of a choice, and whether two views have an arm in common | The state of owners |
-| verify/idle | What the arms can need that a test leaves in one arm of a choice | How long that lasts |
+| verify/conditions | For each choice: whether an arm can be reached, and what the tests before it leave there of the value in a place | How long that lasts |
 | verify/known | What is known about a value that an operation puts into another place, also about the fields of an object | The state of the walk |
 | verify/remainder | The arms of a union that nobody has to finish, and what their release does | When a release runs |
 | verify/quiet | Which operations have nothing to do with loans | The state of the walk |
@@ -107,7 +107,7 @@ An `Idle` owner can be read, lent, moved and overwritten, and its end does nothi
 | a value that goes into a union (`Widen`) | what the type of the value needs. For a union with fewer arms or a value of the same type also its own state |
 | a move, and a write of such a value | what was known where the value was. For an object with fields this holds for each field |
 | a constant | nothing is owed |
-| a choice whose operand is the result of a test of this owner, or its negation | the most that one of the arms needs that this test and those before it leave. `Test.view` says which arms the checker still allows. The state before counts as well if it says less |
+| an arm of a choice | the most that one of the arms of the union needs that the condition leaves there, see below. The state before counts as well if it says less |
 | anything else that fills the place: an input, a result of a call, an item, a part of a value that was taken apart | what the type says |
 
 | What ends it | |
@@ -116,12 +116,49 @@ An `Idle` owner can be read, lent, moved and overwritten, and its end does nothi
 | a loan for change of the owner, or of an object around it | what the type says, because the other side can store another value. A loan of a part of the arm, or of the arm itself, ends nothing: it cannot change to another arm |
 | a join with another path | the larger answer |
 
-- The test has to be the whole condition of an `if`, a loop, `? :`, or of one side of `&&`, `||` or `??`. After the two ways of `a && b` have joined, nothing is known about `a`.
-- `verify/idle` takes the place of the test from the operations directly before the choice: `Borrow` to read, `Test`, `Not`, and the `Write` of the answer to a slot without a name. So nothing can change the owner between the test and the choice.
-- This holds for a slot and for each field of an object that has a state, also while the object is under construction. A place without a state, such as an element of a list, a part of an arm or what a loan refers to, counts by its type: `a[0] = null; a[0] = new Tx();` is FINISH02.
+- This holds for a slot and for each field of an object that has a state, also while the object is under construction.
+- A place without a state is an element of a list, a part of an arm, or what a loan refers to. For the write to such a place, `Write.view` says what the checker knows of the old value, and that decides what is owed. So after `if (this.tx === null)` in a method with `this: mut<H>`, `this.tx = new Tx();` replaces nothing.
 - A field that owes nothing does not discharge its object. If the type of the object has something that somebody has to finish, the object is moved to somebody who does that, or ended by its `@finish` method.
 - A finding for the other way does not change, because the value is still owed there.
 - **What a release of a `Loose` value runs** is not what its type can run. `verify/remainder` lists the arms that nobody has to finish. Their hooks, and whether a function or an interface value is in them, decide whether the release can fail ([part 8](08-failure.md)) and what it does on which thread ([part 9](09-concurrency.md)). `Release` names the place and the whole type. The arm that is there decides at run time, as for every other union, and the arm that has to be finished is never there.
+
+**What a condition says.** The rule is in [RESOURCES](../RESOURCES.md#a-union-with-a-mandatory-member): the duty has the same knowledge as the type. Typing keeps the true and the false way of a condition apart until the branch that asks for it (`Fork` in `typing/narrowing`). In core a condition is a tree of choices that write a temporary, and after such a choice the state of the walk is that of both ways together. So `verify/conditions` keeps for the answer of a condition what typing keeps: for each of the two ways, whether control can get there, and a list of places with what the value in them can need at most.
+
+    t1 = Test(w, null)                    // t1: yes { w: nothing }, no { }
+    Choose(t1) { t2 = b } { t2 = false }  // t2: yes { w: nothing }, no { }
+    Choose(t2) { return } { }             // the return owes nothing for w, the other arm does
+
+| Operation | The two ways of its result |
+| --- | --- |
+| `Test` of a place that has a state | what the arms need that `Test.view` still allows and that the answer leaves. No entry if one of them has to be finished |
+| `Not` | those of the operand, exchanged |
+| `Write` of an answer to a slot without a name | the same |
+| `Write` of the constant `true` or `false` to such a slot | one way without an entry. Control cannot get to the other one |
+| `Choose` whose arms write the same slot | for each way of the result the join over both arms: what the condition says on the way into the arm, without the places that the arm changes, and what the arm says about its own answer |
+| a `Choose` with an arm that does not end | the ways of the other arm |
+| anything else | nothing is known, and control can get to both |
+
+- Both entries hold if a way goes through two tests. A join keeps a place only if both sides have it, with the larger need.
+- An arm changes a place if it moves it, writes it, or lends it for change, or an object around it or a part of it.
+- An answer is followed only until the next operation. A slot with a name is no answer. Both are as in typing: `const q = w === null; if (q) …` narrows nothing.
+- `Forward` asks at each `Choose` which arms can be reached, for every rule. A constant is one case of that. `fail` has the result `never`: in `if (a || fail()) { return; }` nothing follows, and typing sees that as well.
+- `Ownership.enter` gives each place of the list its state in the arm.
+- One pass over the body finds this before the walk, at the first choice that is not constant. It charges one unit for each operation, and one for each entry that it compares or copies.
+- `verify/arms` needs none of this. It asks about a temporary, whose value nobody reads after the choice that tests it. A local with a loan needs no knowledge of the arm, because its loans end with its last use.
+
+| Condition | Yes: type, duty | No: type, duty |
+| --- | --- | --- |
+| `w === null`, `!!(w === null)`, `is<K>(w) \|\| w === null` | no `Tx`, none | `Tx`, owed |
+| `w !== null`, `!(w === null)`, `is<Tx>(w)` | `Tx`, owed | no `Tx`, none |
+| `w === null && b`, `b && w === null`, `f() && w === null`, `(b \|\| c) && w === null` | no `Tx`, none | `Tx`, owed |
+| `!(w !== null \|\| b)`, `!is<Tx>(w) && b`, `b && (c && w === null)`, `(w === null \|\| is<K>(w)) && b` | no `Tx`, none | `Tx`, owed |
+| `w !== null \|\| b`, `b \|\| w !== null` | `Tx`, owed | no `Tx`, none |
+| `w === null \|\| b`, `is<Tx>(w) && b`, `!(b && w !== null)` | `Tx`, owed | `Tx`, owed |
+| `w !== null && is<K>(w)`, `(w === null && b) \|\| (is<K>(w) && c)` | no `Tx`, none | `Tx`, owed |
+| `b ? w === null : false`, `w === null ? b : false`, `w === null && (d ?? false)` | no `Tx`, none | `Tx`, owed |
+| `(w === null) === true`, `yes(w)`, a name for a test | `Tx`, owed | `Tx`, owed |
+
+Here `w` is a `Tx | K | null`, `b` and `c` are truth values, and `d` is a `boolean | null`. The programs of `test/escapes/conditions.mjs` ([part 12](12-cases.md#programs-that-are-made)) build conditions of these forms at random and ask both questions about both ways.
 
 **Rules for places**
 

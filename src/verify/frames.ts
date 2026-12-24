@@ -183,6 +183,9 @@ export class GuardFrame<K, V> {
         return this.together() ? this.waiting.closing : this.waiting.at(this.waiting.last(this.group)).departing.closing;
     }
 
+    // Whether that is so only for some of the edges that wait.
+    partly(): boolean { return this.together() && this.waiting.going; }
+
     // Whether an edge ends here instead of going further out. `failing` is true if a handler can get its error.
     holds(failing: boolean): boolean {
         if (this.part.same(guardFinalizer)) return false;

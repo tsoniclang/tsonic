@@ -103,7 +103,7 @@ A `StaticConstant(type, term)` belongs only to a template. The type is the domai
 | `Move` | result, place | takes the value; the place is empty afterwards. If the place ends in an `ArmStep`, the place of the union is empty, also if it is a field of an object that keeps its other fields. | |
 | `Copy` | result, place, written | an independent value, or one more owner of a `Shared`; the closed type decides. `written` tells `copy(x)` from an implicit copy, because the two have different requirements. | |
 | `Borrow` | result, place, access, view | a loan of the place. `view` is the type that the checker has for the place here. It has only some arms of the stored type if a test has excluded the others, and is the stored type otherwise and in every loan for change. Only verify reads it. A target ignores it. | |
-| `Write` | place, value: Taken | stores; verify says what happens to a previous value | |
+| `Write` | place, value: Taken, view | stores; verify says what happens to a previous value. `view` is what the checker knows of the type of that value, or null if it knows no more than the type of the place. Only verify reads it. An instance keeps the one of the template. | |
 | `Pin` | result: Slot, place | reads the place without what is inside, and holds it until the `Unpin`. Nothing may change, move or end the place or something around it. A read and a change inside are allowed. The read ends every older loan for change of the place or of something around it ([part 3](03-ownership.md#accesses)). A target does nothing for it. | |
 | `Unpin` | pin: Slot | takes the pin. A target does nothing for it. | |
 | `Arithmetic` | result, operator, domain, policy, left, right, fails | two operands of one domain. The right operand of a shift has its own domain. | if `fails` |
@@ -251,7 +251,14 @@ A return has stored its result, and then a release on its way out fails. The cal
         }
     }
 
-A return can have both exits, and more than one of the second kind, because another release can fail behind each region. On each path at most one of them runs.
+A return can have both exits, and more than one of the second kind, because another release can fail behind each region. On each path only the first of them releases it.
+
+A `return` in a finalizer can have both for another reason. The finalizer runs after an error of an `await`, and also when the body is closed there. An error of a release goes to the handler around in the first case, and passes it in the second one:
+
+    try {
+        try { await step(); }
+        finally { const t = start(); return new Item(1); }    // closing `t` fails
+    } catch { … }                                             // Item 1 is released before this
 
 What a target does with it, for every target the same:
 

@@ -41,7 +41,7 @@ function store(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Store
     const input = granted(frame, rows, action.value, mode);
     const value = widen(frame, source, source.type, destinationRow.type, input);
     unpin(frame, destinationRow.node, hold);
-    if (value !== null) frame.emit(origin, new Write(place, value));
+    if (value !== null) frame.emit(origin, new Write(place, value, action.view));
 }
 
 function update(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Update): void {
@@ -57,7 +57,7 @@ function update(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Upda
     const right = operand(frame, value);
     const result = frame.temporary(target.type);
     frame.emit(origin, new Arithmetic(result, action.operation, left, right, action.fails));
-    frame.emit(origin, new Write(held, result));
+    frame.emit(origin, new Write(held, result, null));
 }
 
 // The old text and all parts of the new one are joined at once.
@@ -79,7 +79,7 @@ function extend(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Exte
     const result = frame.temporary(target.type);
     const all = frame.builder.rows.pool.run(inputs);
     frame.emit(origin, new Join(result, all));
-    frame.emit(origin, new Write(held, result));
+    frame.emit(origin, new Write(held, result, null));
 }
 
 // The old value is held from its reading until the result is installed.
@@ -96,7 +96,7 @@ function combine(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Com
     const previous = read(frame, target.node, held, mode);
     const input = supplied(frame, rows, action.call, previous);
     const value = widen(frame, result, result.type, target.type, input);
-    if (value !== null) frame.emit(origin, new Write(held, value));
+    if (value !== null) frame.emit(origin, new Write(held, value, null));
 }
 
 export function assign(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Declaration | Store | Update | Extend | Combine): void {
@@ -116,7 +116,7 @@ export function assign(frame: mut<Frame>, rows: TypedRows, node: NodeId, action:
         if (value !== null) {
             const slot = frame.slot(action.local);
             const place = frame.builder.place(slot);
-            frame.emit(origin, new Write(place, value));
+            frame.emit(origin, new Write(place, value, null));
         }
     } else if (is<Store>(action)) store(frame, rows, origin, action);
     else if (is<Update>(action)) update(frame, rows, origin, action);

@@ -103,7 +103,7 @@ export function lend(writer: mut<Writer>, result: uint32, source: uint32, change
 }
 
 export function write(writer: mut<Writer>, destination: uint32, value: uint32, hook: boolean): uint32 {
-    return add(writer, new Write(placeAt(destination), slotAt(value)), hook);
+    return add(writer, new Write(placeAt(destination), slotAt(value), null), hook);
 }
 
 export function compare(writer: mut<Writer>, result: uint32, left: uint32, right: uint32): uint32 {

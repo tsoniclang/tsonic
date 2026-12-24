@@ -17,6 +17,7 @@ import type { Facts } from "../flow/facts.js";
 import type { Merge } from "../flow/paths.js";
 import { type borrow, type ImplicitlyCopyable, is, type mut, type origins, type uint32 } from "../platform/core.js";
 import type { TypeRow } from "../types/type-rows.js";
+import { conditionsOf } from "./conditions.js";
 import type { Course } from "./course.js";
 import type { Escaped, Summaries } from "./effects.js";
 import { Escapes } from "./escapes.js";
@@ -107,15 +108,17 @@ class Calls implements Rule<Slot, NoFact>, Merge<Slot, NoFact> {
 // The errors that leave the body, with the effects of the course. Every edge counts: that of an operation, and that of a release.
 // So a handler that only a release leads to is walked like any other one. Null if the work is refused.
 export function scan(course: Course, reports: mut<Reports>): Escaped | null {
+    const conditions = conditionsOf(course, reports);
+    if (conditions === null) return null;
     const suppliers = new Suppliers(course.body);
     if (uncertain(course, changing(course.body, course.evidence)) || (uncertain(course, owning(course.body)) && new Fallible(course, suppliers).any)) {
-        let rule = new Ownership(course, suppliers);
-        let walk = new Forward<Subject, State>(course.body);
+        let rule = new Ownership(course, suppliers, conditions);
+        let walk = new Forward<Subject, State>(course.body, conditions);
         rule.begin(walk.facts);
         return walk.run(course, rule, reports) ? rule.escapes.found : null;
     }
     let calls = new Calls(course);
-    let walk = new Forward<Slot, NoFact>(course.body);
+    let walk = new Forward<Slot, NoFact>(course.body, conditions);
     return walk.run(course, calls, reports) ? calls.escapes.found : null;
 }
 

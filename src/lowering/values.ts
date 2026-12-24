@@ -32,5 +32,5 @@ export function operand(frame: mut<Frame>, value: Taken): Operand {
 export function install(frame: mut<Frame>, origin: Origin, slot: SlotId | null, value: Taken | null): void {
     if (slot === null || value === null) return;
     const place = frame.builder.place(slot);
-    frame.emit(origin, new Write(place, value));
+    frame.emit(origin, new Write(place, value, null));
 }

@@ -146,7 +146,7 @@
             "export function run(x: owned<Tx | null>, b: boolean): void { if (x === null && b) return; if (x !== null) move(x).end(); }"
           ],
           "library": true,
-          "refused": [{ "code": "FINISH02", "at": "return;", "start": 150, "end": 157, "related": [{ "at": "x: owned<Tx | null>", "start": 88, "end": 107 }] }]
+          "accepted": ["run"]
         },
         {
           "name": "written-anew-after-the-test",

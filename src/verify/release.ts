@@ -5,8 +5,8 @@ import { type Edge, wayCompleted, wayReleased } from "../core/edge.js";
 import type { ScopeId } from "../core/marks.js";
 import { Advance, Yield } from "../core/control.js";
 import type { OperationId, OperationRow } from "../core/operation.js";
-import type { PlaceId } from "../core/place.js";
 import { InputSlot, Slot } from "../core/slot.js";
+import type { Write } from "../core/transfer.js";
 import { issueFINISH02, issueMOVE02 } from "../diagnostics/codes.js";
 import { chargeFlow } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -291,8 +291,9 @@ export function replaced(records: mut<Records>, held: Holdings, subject: Subject
 }
 
 // The same for a part that has no state of its own.
-export function replacedPart(records: mut<Records>, place: PlaceId, operation: OperationId): ListId {
-    const duty = dutyOf(records.evidence, records.judges, records.body.rows.places.at(place).type);
+export function replacedPart(records: mut<Records>, row: Write, operation: OperationId): ListId {
+    const place = row.place;
+    const duty = dutyOf(records.evidence, records.judges, row.view ?? records.body.rows.places.at(place).type);
     if (duty.same(dutyNothing)) return noReleases();
     if (!duty.same(dutyFinish)) return records.lists.part(place, duty.same(dutyPlain));
     const root = records.body.rows.places.at(place).root;

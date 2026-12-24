@@ -201,12 +201,12 @@ export function receives(draft: mut<Draft>, result: uint32, content: string): vo
 
 export function write(draft: mut<Draft>, value: uint32): void {
     const to = current(draft);
-    draft.add(new Write(to, slotAt(value)));
+    draft.add(new Write(to, slotAt(value), null));
 }
 
 export function setConstant(draft: mut<Draft>, constant: uint32): void {
     const to = current(draft);
-    draft.add(new Write(to, new Id<Constant>(constant)));
+    draft.add(new Write(to, new Id<Constant>(constant), null));
 }
 
 export function begin(draft: mut<Draft>, object: uint32): void {

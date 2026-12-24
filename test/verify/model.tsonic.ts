@@ -140,7 +140,7 @@ export function typeAt(position: uint32): TypeId { return new Id<TypeRow>(positi
 export function at(node: uint32): Origin { return new Origin(new Id<Node>(node), roleWritten); }
 export function slotAt(position: uint32): SlotId { return new Id<Slot>(position); }
 
-// Constant 1 is true, every other constant is false.
+// Constant 1 is true, constant 0 is false, and every other constant is a number.
 export class Answers implements Evidence, SourceIndex {
     private readonly unit: UnitSource;
     private readonly types: borrow<Types, types>;
@@ -286,6 +286,6 @@ export class Answers implements Evidence, SourceIndex {
     }
     singleUseRoot(): boolean { return false; }
 
-    truth(constant: ConstantId): boolean | null { return constant.position === yes; }
+    truth(constant: ConstantId): boolean | null { return constant.position > yes ? null : constant.position === yes; }
     location(span: Span): Location { return Location.source(span, this.unit, new Position(1, 1)); }
 }

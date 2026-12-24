@@ -102,7 +102,7 @@ export interface Evidence {
     declaration(name: Origin): Span;
     // Only the private root of an explicit request has no possible second invocation.
     singleUseRoot(): boolean;
-    // Null leaves both edges open for verification, including within a required operand.
+    // Null if the constant is no truth value, or if both edges stay open for verification, as within a required operand.
     truth(constant: ConstantId): boolean | null;
     index(constant: ConstantId): uint32 | null;
     // Whether this is the body of a `@finish` method, or of a `@drop` method.

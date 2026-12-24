@@ -234,9 +234,7 @@
             "export function run(w: owned<Work | null>, b: boolean): void { if (w === null && b) return; if (w !== null) move(w).end(); }"
           ],
           "library": true,
-          "refused": [
-            { "code": "FINISH02", "at": "return;", "start": 156, "end": 163, "related": [{ "at": "w: owned<Work | null>", "start": 92, "end": 113 }] }
-          ]
+          "accepted": ["run"]
         },
         {
           "name": "overwritten-while-empty",

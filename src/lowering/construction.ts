@@ -54,7 +54,7 @@ export function buildRecord(frame: mut<Frame>, rows: TypedRows, row: TypedExpres
         const step = frame.builder.rows.steps.add(new FieldStep(part.place, part.type));
         const path = frame.builder.rows.pool.single(step);
         const place = frame.builder.rows.places.add(new Place(result, path, part.type));
-        frame.emit(new Origin(rows.expressions.at(part.value).node, roleWritten), new Write(place, value));
+        frame.emit(new Origin(rows.expressions.at(part.value).node, roleWritten), new Write(place, value, null));
     }
     while (rowCount(values) > first) popRow(values);
     frame.emit(origin, new Complete(result));

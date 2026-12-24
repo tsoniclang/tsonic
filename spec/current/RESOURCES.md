@@ -22,6 +22,24 @@ It must have no escaping language error, suspension or transfer of the
 receiver. Do not call a possibly failing external close here
 unless its failure is handled **and** there is a valid default outcome.
 
+No error that the source makes leaves the hook: a `throw`, or an operation
+that fails, in the hook or in something that it calls. An error that comes
+only from an implicit release is allowed, for example from closing a task that
+the hook has started. The hook is complete then, and the error goes on.
+
+This is a property of the definition of the hook. It is checked for every
+class, generic or not, also if nobody makes an object of it. What depends on a
+type parameter is checked for each closed type. Nothing else is different for
+a generic class.
+
+```ts
+class Box<T> {
+    value: T;
+    constructor(value: owned<T>) { this.value = move(value); }
+    @drop end(this: mut<Box<T>>): void { throw new Error("x"); }   // DROP03
+}
+```
+
 The hook has exclusive access **inside** this receiver, not permission to
 destroy or replace the receiver again. This restriction follows reborrows,
 aliases, helpers and callbacks on every exit. Replacing the whole via
@@ -234,17 +252,9 @@ A containing owner must transfer it, or provide a complete terminal path.
 Well-formed type application and permission to construct a particular value
 are distinct. `Box<Transaction>` can be named; if its only ways out leave
 the transaction trapped, it cannot be constructed. A callable returning
-that box is not evidence of terminal disposal. For an alternative, narrow
-and discharge the active mandatory arm; a proven empty arm has no payload
-to complete. The checked owner path is consumed when the selected payload
+that box is not evidence of terminal disposal. The checked owner path is
+consumed when the selected payload
 is transferred out, including when another arm has no payload.
-After control paths join, only a still-occupied arm can owe completion.
-For example, consuming a transaction on the present path of an optional
-owner discharges it. The absent path contributes no duty. The binding
-can still be unreadable after this join because one path moved it.
-Overwriting a tracked optional field checks the previously occupied
-alternative before installing the new one. A constructor can replace an
-empty arm. It must account for the new payload if construction fails.
 Inside a terminal method, consuming mandatory fields is terminal teardown,
 not an ordinary partial move followed by whole destruction. A spent field
 is unavailable and cannot be spent again. No automatic shared, heap,
@@ -257,9 +267,47 @@ an unknown T is automatically disposable. Formation of a container whose
 shape is parametrically valid may impose this finite storage obligation
 on its concrete construction; this is not permission to defer a missing
 generic operation or undeclared method requirement.
+The rule for a union is in [the next section](#a-union-with-a-mandatory-member).
 An unrelated open parameter cannot defer rejection of a known trapped
 obligation. A fixed array with a still-symbolic extent may be empty, so
 its element duty depends on the eventual extent.
+
+### A union with a mandatory member
+
+This section is the only definition of the duty of a union. Let `Tx` have a
+`@finish` method, and `K` a `@drop` method.
+
+An owner has to be finished as long as a member that has to be finished can
+be in it. A member that cleans itself up is released as always, and an absent
+value needs nothing. **The duty follows what is known about the value at that
+point, and that is the knowledge that its type has there.** Wherever narrowing
+leaves only members without a duty, there is no duty.
+
+```ts
+function f(w: owned<Tx | K | null>, b: boolean): void {
+    if (w === null && b) return;      // w is null here: nothing is owed
+    if (is<K>(w)) return;             // w is a K here: it is released
+    if (w !== null) move(w).end();    // w is a Tx here: it is finished
+}                                     // nothing is owed on any path
+```
+
+- The knowledge is that of narrowing: tests, also combined with `&&`, `||`,
+  `!`, `? :` and `??`, and what was stored last. After `if (w === null && b)
+  return;` nothing is known about `w`, so it is still owed.
+- A `boolean` with a name says nothing about another value, neither for the
+  type nor for the duty: `const q = w === null; if (q) return;` is refused.
+- Where paths join, a member is owed if it can be there on one of them.
+  Finishing the value on the present path of an optional owner discharges it,
+  and the absent path contributes no duty. The name can still be unreadable
+  after the join, because one path moved it.
+- A write asks the same question about the value that it replaces. After
+  `if (this.tx === null)` the statement `this.tx = new Tx();` replaces
+  nothing. This holds for a local, for a field, for an element and for what a
+  `mut` input refers to, wherever the place can be narrowed.
+- A call or a write that can store another value ends the knowledge, for the
+  type and for the duty.
+- A constructor can replace an empty member. It must account for the new
+  payload if construction fails.
 
 ## Shared ownership and mutation
 

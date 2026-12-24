@@ -88,6 +88,7 @@ const left = [
         "records/inputs:the-order-of-release",
         "records/parts:a-default-that-fails-releases-everything",
         "records/parts:the-order-of-release-of-names",
+        "ownership/conditions",
         "ownership/known-arms",
         "ownership/scope-ends:three-fields-count-in-two-orders",
         "ownership/scope-ends:two-fields-count-in-both-orders",
@@ -101,6 +102,7 @@ const left = [
     ["A task runs only at run time.", [
         "failure/open-releases",
         "failure/failed-releases",
+        "failure/release-after-a-finalizer",
         "failure/released-handlers",
         "failure/several-lost-results",
         "generics/cleanup-methods:an-error-of-a-release",

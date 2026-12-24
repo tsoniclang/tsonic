@@ -264,7 +264,7 @@ A definition without binders of its own or of its owner is already closed. Verif
 
 ### What a definition lets out
 
-The rule that a cleanup method lets no error out holds for a definition too. `class Box<T> { @drop end(this: mut<Box<T>>): void { throw new Error("x"); } }` is DROP03 without an object, like the same class without `T`. Most rules need nothing for this, because the walk of the body has their findings. This one needs the effects of other bodies, so the proof asks for it after `solve`.
+That a cleanup method lets out no error that the source makes is a property of its definition ([RESOURCES](../RESOURCES.md)). An error that comes only from a release does not count, for a definition as for an instance ([part 9](09-concurrency.md#4-closing-and-failing-releases)). So the class `Box<T>` there is DROP03 without an object, like the same class without `T`. Most rules need nothing for this, because the walk of the body has their findings. This one needs the effects of other bodies, so the proof asks for it after `solve`.
 
 The effects of a template are no answer: they count what only some types do. So if they say of a cleanup method that an error of the source leaves it, the proof solves the same bodies once more, for what happens with every type:
 
