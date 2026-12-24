@@ -424,16 +424,20 @@ class Body {
     // `case is<T>:`, `case null:`, `case 1:` or `default:`.
     private caseLabel(this: mut<Body>, depth: uint32): boolean {
         const other = keyword(this.scanner, "default");
-        if (!this.reports.admitNodes(chargeStatement, 1, this.scanner.span())) return false;
-        if (other) this.events.leaf(caseOther, this.scanner.span());
+        if (other) {
+            if (!this.reports.admitNodes(chargeStatement, 1, this.scanner.span())) return false;
+            this.events.leaf(caseOther, this.scanner.span());
+        }
         if (!this.next() || (!other && !this.asked(depth))) return false;
         if (!this.scanner.kind().same(tokenColon)) return failure(this.scanner, this.reports, "Colon", "Switch");
         return this.next();
     }
 
     private asked(this: mut<Body>, depth: uint32): boolean {
-        if (beginsTest(this.scanner)) return readTest(this.scanner, this.events, this.reports, depth);
-        if (!keyword(this.scanner, "null") && !keyword(this.scanner, "undefined")) return this.expression(depth);
+        const absent = keyword(this.scanner, "null") || keyword(this.scanner, "undefined");
+        if (!absent && !beginsTest(this.scanner)) return this.expression(depth);
+        if (!this.reports.admitNodes(chargeStatement, 1, this.scanner.span())) return false;
+        if (!absent) return readTest(this.scanner, this.events, this.reports, depth);
         this.events.leaf(caseAbsent, this.scanner.span());
         return this.next();
     }

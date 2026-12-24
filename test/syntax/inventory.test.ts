@@ -11,6 +11,8 @@ const page = readFileSync(join(import.meta.dirname, "../../spec/current/LANGUAGE
 const section = (name: string) => page.split(/^###? /m).find(part => part.startsWith(name + "\n")) ?? assert.fail(name);
 const blocks = (text: string) => [...text.matchAll(/^```ts.*\n([^]*?)^```/gm)].map(found => found[1] ?? "");
 
+const later = (line: string) => line.endsWith("// not built");
+
 function kindsOf(text: string): string[] | null {
     const unit = unitOf(text), reports = reportsFor(unit), file = parseModule(unit, reports);
     if (file === null || reports.errorCount() !== 0) return null;
@@ -26,7 +28,9 @@ function kindsOf(text: string): string[] | null {
 }
 
 test("the specification shows every kind of node, and the reader accepts all of it", () => {
-    const files = blocks(section("Every form"));
+    const forms = blocks(section("Every form")).map(text => text.split("\n"));
+    assert.deepEqual(forms.flat().filter(line => later(line) && kindsOf(line) !== null), [], "a mark of a form that is built");
+    const files = forms.map(lines => lines.filter(line => !later(line)).join("\n"));
     assert.deepEqual(files.filter(text => kindsOf(text) === null), []);
     const seen = new Set(files.flatMap(text => kindsOf(text) ?? [])), kinds = nodeKinds.flatMap(row => row.kinds);
     // Only a text of `code` has this one, and never a file.
