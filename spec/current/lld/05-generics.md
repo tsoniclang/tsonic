@@ -273,8 +273,8 @@ The effects of a template are no answer: they count what only some types do. So 
 | a `throw`, a call of a known body that fails for every type, an external function, a function value, an interface value, `await`, a step of a sequence | counts |
 | the call of a required method, or of a function that is an argument | does not count. The instance knows which function it is. It leads to the handler around it, because every call of a function does. |
 | the release of a value of an open type | does not count |
-| a number or a position, in a function in which nothing depends on a static argument, on `comptime` or on a test of an open type | counts |
-| in any other function: a number, a position, and everything behind the first branch | does not count. The closed types can take another branch, or prove the operation. |
+| a number or a position, in a function in which nothing depends on a static argument, on `comptime`, on a test of an open type or on a calculation with a number of an open type | counts |
+| in any other function: a number, a position, and everything behind the first branch | does not count. The closed types can take another branch, or prove the operation: `this.x / 2` never fails, and `this.x + this.x` does not fail with `float64`. |
 
 What counts is right for every choice of the types. The rest, also what the last row leaves out although no type can avoid it, is found in the instance, with the request. So a definition can be accepted of which every instance is refused, but no definition is refused that has a right instance. If no cleanup method lets an error out, not even for some type, there is no second solution.
 
@@ -415,6 +415,8 @@ For a count mismatch that depends on specialization, CALL02 points at the constr
 
 ### Calculated operands
 
+An instance has one map from the ids of the template to its own. What the walk below proves is kept under the number of the operation, and what a type test decides under the number of the slot. A function and each of its arrows count both from zero, so these two parts of the map are empty again before every body: a proof about operation 3 of the function says nothing about operation 3 of an arrow. The other parts have ids of the template or of the program, and stay for all bodies.
+
 For each body, walk the original operations in their stored order. A scalar operand, a closed static term or the unprojected result of a numeric calculation can give exact bits. Keep these facts for fresh numeric temporaries and for a `const` of the body, as section 9 says under "What an instance knows about a number". A conversion or arithmetic fault gives no value. Read an unknown place as unknown even if a nearby store wrote a literal. Use the same numeric domain operations as typing. A closed shift outside its width gives NUM04 at the count with the left operand and first requesting call as related sites. A computed index such as `N - 1` retains its source span. Keep the original operations and all operand evaluations. Clear an existing failure flag only when the shared fault rules or the checked bounds prove it safe.
 
 ## 6. Interface calls
@@ -531,7 +533,15 @@ pick(int8(1), [5, 6, 7, 8]);   // 5, because 64 * 4 is 0 in an int8
 pick(int32(1), [5, 6, 7, 8]);  // INDEX01: 256 in an array of 4
 ```
 
-The same holds for `const at: uint32 = N;` with `N extends comptime<uint32>`. A `let`, an input, a capture and the result of a call are not known.
+The same holds for `const at: uint32 = N;` with `N extends comptime<uint32>`. The value of a constant of a module and of a `comptime` operand is known in the same way. A `let`, an input and the result of a call are not known.
+
+An arrow knows what the function around it knows about a `const` that it uses. The bodies of an instance are in the order of the template: the function first, and every arrow behind the body that makes it. Where the walk meets the operation that makes an arrow, it keeps the values of the captures for the body of the arrow.
+
+```ts
+function f<N extends comptime<uint32>>(x: int32): int32 { const a = N * 8; const h: (v: int32) => int32 = v => v << a; return h(x); }
+f<3>(1);
+f<4>(1);   // NUM04 at a, as with 32 in the place of N * 8
+```
 
 **Written numbers.** The literal takes the type `T` where a closed numeric type would be taken: from the place, from the other operand, and from the parameter `T` of a call. It has to fit every member (NUM01 with the first one that it does not fit). It is one `OpenNumber` with the bits for all members, so nothing is rounded twice. `typing/known` says that it is fixed and has no value. A shift count is not affected.
 

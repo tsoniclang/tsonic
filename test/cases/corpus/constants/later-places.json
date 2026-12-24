@@ -1,0 +1,229 @@
+{
+  "rules": [
+    {
+      "rule": "an instance knows the constants of the modules and its operands",
+      "cases": [
+        {
+          "name": "a-static-argument-and-a-constant-31",
+          "source": [
+            "function size(): uint32 { return 30; }",
+            "const k: uint32 = size();",
+            "function f<N extends comptime<uint32>>(x: int32): int32 { return x << (N + k); }",
+            "export function run(): int32 { return f<1>(1); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": -2147483648 }]
+        },
+        {
+          "name": "a-static-argument-and-a-constant-32",
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "const k: uint32 = size();",
+            "function f<N extends comptime<uint32>>(x: int32): int32 { return x << (N + k); }",
+            "export function run(): int32 { return f<1>(1); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "(N + k)", "start": 135, "end": 142, "related": [{ "at": "x", "start": 130, "end": 131 }, { "at": "f<1>(1)", "start": 184, "end": 191 }] }
+          ]
+        },
+        {
+          "name": "a-static-argument-and-an-operand-31",
+          "source": [
+            "function size(): uint32 { return 30; }",
+            "function f<N extends comptime<uint32>>(x: int32): int32 { return x << (N + comptime(size())); }",
+            "export function run(): int32 { return f<1>(1); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": -2147483648 }]
+        },
+        {
+          "name": "a-static-argument-and-an-operand-32",
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "function f<N extends comptime<uint32>>(x: int32): int32 { return x << (N + comptime(size())); }",
+            "export function run(): int32 { return f<1>(1); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "(N + comptime(size()))", "start": 109, "end": 131, "related": [{ "at": "x", "start": 104, "end": 105 }, { "at": "f<1>(1)", "start": 173, "end": 180 }] }
+          ]
+        },
+        {
+          "name": "an-array-of-that-length-31",
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "const k: uint32 = size();",
+            "function f<N extends comptime<uint32>>(x: int32[N]): int32 { return x[k]; }",
+            "export function run(): int32 { return f<32>(new int32[32]()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 0 }]
+        },
+        {
+          "name": "an-array-of-that-length-32",
+          "source": [
+            "function size(): uint32 { return 32; }",
+            "const k: uint32 = size();",
+            "function f<N extends comptime<uint32>>(x: int32[N]): int32 { return x[k]; }",
+            "export function run(): int32 { return f<32>(new int32[32]()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "k", "start": 135, "end": 136, "related": [{ "at": "x", "start": 133, "end": 134 }, { "at": "f<32>(new int32[32]())", "start": 179, "end": 201 }] }
+          ]
+        },
+        {
+          "name": "an-instance-that-only-the-evaluation-needs-31",
+          "source": [
+            "function size(): uint32 { return 30; }",
+            "const k: uint32 = size();",
+            "function f<N extends comptime<uint32>>(x: int32): int32 { try { return x << (N + k); } catch { return 7; } }",
+            "const j = f<1>(1);",
+            "export function run(): int32 { return j; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": -2147483648 }]
+        },
+        {
+          "name": "an-instance-that-only-the-evaluation-needs-32",
+          "source": [
+            "function size(): uint32 { return 31; }",
+            "const k: uint32 = size();",
+            "function f<N extends comptime<uint32>>(x: int32): int32 { try { return x << (N + k); } catch { return 7; } }",
+            "const j = f<1>(1);",
+            "export function run(): int32 { return j; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "(N + k)", "start": 141, "end": 148, "related": [{ "at": "x", "start": 136, "end": 137 }, { "at": "f<1>(1)", "start": 184, "end": 191 }] }
+          ]
+        },
+        {
+          "name": "an-operand-that-only-the-evaluation-needs-31",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32): int32 { try { return x << comptime(N + 1); } catch { return 7; } }",
+            "const j = f<30>(1);",
+            "export function run(): int32 { return j; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": -2147483648 }]
+        },
+        {
+          "name": "an-operand-that-only-the-evaluation-needs-32",
+          "source": [
+            "function f<N extends comptime<uint32>>(x: int32): int32 { try { return x << comptime(N + 1); } catch { return 7; } }",
+            "const j = f<31>(1);",
+            "export function run(): int32 { return j; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "comptime(N + 1)", "start": 76, "end": 91, "related": [{ "at": "x", "start": 71, "end": 72 }, { "at": "f<31>(1)", "start": 127, "end": 135 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the place of a split and the ends of a slice are checked like an index",
+      "cases": [
+        {
+          "name": "the-place-of-a-split-4",
+          "source": [
+            "function size(): uint32 { return 4; }",
+            "function f(x: int32[4]): uint32 { const [l, r] = x.split(comptime(size())); return l.count; }",
+            "export function run(): uint32 { return f([1, 2, 3, 4]); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "the-place-of-a-split-5",
+          "source": [
+            "function size(): uint32 { return 5; }",
+            "function f(x: int32[4]): uint32 { const [l, r] = x.split(comptime(size())); return l.count; }",
+            "export function run(): uint32 { return f([1, 2, 3, 4]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "comptime(size())", "start": 95, "end": 111, "related": [{ "at": "x.split(comptime(size()))", "start": 87, "end": 112 }] }
+          ]
+        },
+        {
+          "name": "the-start-of-a-slice-4",
+          "source": [
+            "function size(): uint32 { return 4; }",
+            "function f(x: int32[4]): uint32 { return x.slice(comptime(size())).count; }",
+            "export function run(): uint32 { return f([1, 2, 3, 4]); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "the-start-of-a-slice-5",
+          "source": [
+            "function size(): uint32 { return 5; }",
+            "function f(x: int32[4]): uint32 { return x.slice(comptime(size())).count; }",
+            "export function run(): uint32 { return f([1, 2, 3, 4]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "comptime(size())", "start": 87, "end": 103, "related": [{ "at": "x.slice(comptime(size()))", "start": 79, "end": 104 }] }
+          ]
+        },
+        {
+          "name": "the-end-of-a-slice-4",
+          "source": [
+            "function size(): uint32 { return 4; }",
+            "function f(x: int32[4]): uint32 { return x.slice(0, comptime(size())).count; }",
+            "export function run(): uint32 { return f([1, 2, 3, 4]); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "the-end-of-a-slice-5",
+          "source": [
+            "function size(): uint32 { return 5; }",
+            "function f(x: int32[4]): uint32 { return x.slice(0, comptime(size())).count; }",
+            "export function run(): uint32 { return f([1, 2, 3, 4]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "comptime(size())", "start": 90, "end": 106, "related": [{ "at": "x.slice(0, comptime(size()))", "start": 79, "end": 107 }] }
+          ]
+        },
+        {
+          "name": "a-slice-that-a-constant-reaches-4",
+          "source": [
+            "const j = f([1, 2, 3, 4]);",
+            "function f(x: int32[4]): uint32 { return x.slice(k).count; }",
+            "function size(): uint32 { return 4; }",
+            "const k: uint32 = size();",
+            "export function run(): uint32 { return j; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-slice-that-a-constant-reaches-5",
+          "source": [
+            "const j = f([1, 2, 3, 4]);",
+            "function f(x: int32[4]): uint32 { return x.slice(k).count; }",
+            "function size(): uint32 { return 5; }",
+            "const k: uint32 = size();",
+            "export function run(): uint32 { return j; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "k", "start": 76, "end": 77, "related": [{ "at": "x.slice(k)", "start": 68, "end": 78 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

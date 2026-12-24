@@ -8,13 +8,20 @@ import { ConstantValue, LocalValue } from "../names/symbol.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import { isStaticLiteral, staticLiteral } from "../signatures/static.js";
 import type { NodeId } from "../syntax/node.js";
-import { kindBoolean } from "../types/domains.js";
+import { kindBoolean, kindUnion } from "../types/domains.js";
+import type { Types } from "../types/formation.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
 import type { TypedRows } from "./body.js";
 import { type ExpressionId, StaticRead } from "./expressions.js";
 import type { LocalId } from "./locals.js";
 import type { Context } from "./context.js";
+
+// Whether a constant of the type can get a value that decides something in the bodies that read it.
+export function decisive(types: Types, type: TypeId): boolean {
+    const kind = types.kind(type);
+    return kind.numeric() || kind.same(kindBoolean) || kind.same(kindUnion);
+}
 
 // The answer that the driver has for this declaration or request.
 export function recall(context: Context, rows: mut<TypedRows>, node: NodeId, id: ExpressionId): void {

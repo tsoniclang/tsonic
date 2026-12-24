@@ -8,7 +8,6 @@ import type { Bindings } from "../names/scopes.js";
 import { type borrow, Error, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/completed.js";
 import type { NodeId } from "../syntax/node.js";
-import type { Bounds } from "../typing/bounds.js";
 import { Activations } from "./activations.js";
 import type { Bodies } from "./bodies.js";
 import type { Demand } from "./demand.js";
@@ -64,7 +63,6 @@ export class PrivateGroup {
     private readonly asked: borrow<Asked | null, asked>;
     private roots: PairIndex;
     private operands: Requests;
-    private sites: PairIndex;
 
     constructor(bindings: Bindings, inputs: Initializers, reached: Reached, asked: Asked | null) {
         this.bindings = bindings;
@@ -73,13 +71,12 @@ export class PrivateGroup {
         this.asked = asked;
         this.roots = new PairIndex();
         this.operands = new Requests(inputs.count());
-        this.sites = new PairIndex();
     }
 
     count(): uint32 { return this.inputs.count(); }
     end(): uint32 { return this.operands.end(); }
-    position(node: NodeId, group: uint32): uint32 | null { return this.sites.lookup(node.position, group); }
     refused(id: DeclarationId): boolean { return this.inputs.refused(id); }
+    has(id: DeclarationId): boolean { return this.inputs.has(id); }
     // The request whose code gives the value of this one.
     whole(position: uint32): uint32 { return position < this.count() ? this.inputs.whole(position) : position; }
     caller(site: NodeId): NodeId | null { return this.operands.caller(site); }
@@ -110,12 +107,6 @@ export class PrivateGroup {
         if (position >= this.count() && position < this.end()) return this.operands.at(position).root;
         const root = this.roots.lookup(position < this.count() ? position : this.count(), 0);
         return root === null ? null : new Id<InstanceKey>(root);
-    }
-
-    checked(position: uint32, bounds: Bounds, reports: mut<Reports>): boolean {
-        if (position >= this.count() || this.inputs.whole(position) !== position) return true;
-        const id = this.at(position);
-        return !this.inputs.has(id) || bounds.check(this.inputs.source(id).rows(), reports);
     }
 
     // All roots come before the first callee.
@@ -187,13 +178,10 @@ export class PrivateGroup {
         const asked: borrow<Asked | null> = this.asked;
         for (let i = this.count(); i < this.end(); i += 1) {
             const input = this.operands.at(i);
-            const applied = input.application;
-            if (applied !== null) {
-                this.sites.insert(input.site.position, applied.first + 1, i);
+            if (input.application !== null) {
                 if (!bodies.appliedOperand(headers, group, input, rows, reports)) return false;
                 continue;
             }
-            this.sites.insert(input.site.position, 0, i);
             const first = group.arrows.count();
             // An owner that is neither a constant nor the question is a function whose source is checked.
             const owner = input.owner;

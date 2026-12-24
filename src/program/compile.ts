@@ -96,8 +96,8 @@ function build(bindings: Bindings, tasks: mut<HeaderTasks>, roots: Roots, rows: 
         main = demand.reserveDefinition(headers, entry, reports);
     } else if (!library(bindings, roots, demand, rows, reports)) return null;
     if (reports.stopped() || reports.hasErrors()) return null;
-    if (!bodies.prove(bindings, headers, reports)) return null;
     if (!constants.finish(demand, headers, bodies, rows, reports)) return null;
+    if (!bodies.prove(bindings, headers, reports)) return null;
     if (!bodies.collect(bindings, headers, demand, rows, reports)) return null;
     if (!demand.contracts(headers, reports)) return null;
     bodies.finish(0, headers, demand, rows, reports);

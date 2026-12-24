@@ -21,6 +21,7 @@ import { ModuleConstant } from "../syntax/declaration.js";
 import type { NodeId } from "../syntax/node.js";
 import type { TypeId } from "../types/type-rows.js";
 import { kindBoolean } from "../types/domains.js";
+import type { Scalar } from "../types/value.js";
 import type { Bodies } from "./bodies.js";
 import { Demand, demandCode } from "./demand.js";
 import { Evaluation } from "./evaluation.js";
@@ -29,9 +30,7 @@ import { Initializers } from "./initializers.js";
 import { type Asked, PrivateGroup, Reached, requestsIn } from "./private.js";
 import { argumentFailure, type Evaluations, failure } from "./outcomes.js";
 import { ProgramRows } from "./program.js";
-import { generic } from "./translation.js";
-import { Bounds } from "../typing/bounds.js";
-import { Results } from "./bounds.js";
+import { check, request } from "./translation.js";
 import { Answers } from "./answers.js";
 import { Values, Writer } from "./values.js";
 
@@ -171,43 +170,19 @@ export class Execution {
         }
     }
 
-    private checked(headers: Headers, position: uint32, reports: mut<Reports>): boolean {
-        const results = new Results(this.requests, this.rows, this.results, 0);
-        const bounds = new Bounds(this.bindings.syntax(), headers.types(), results);
-        return this.requests.checked(position, bounds, reports);
-    }
-
-    // The function that failed can have a bound that is wrong for every call.
-    private helper(headers: Headers, done: Running, result: Escaped, reports: mut<Reports>): boolean {
+    // What failed can be wrong with the values that are there by now. Then this stands instead of the failure.
+    private again(headers: mut<Headers>, done: Running, result: Escaped, reports: mut<Reports>): boolean {
         const trail = done.machine.trail(result.trail);
         if (trail.count() === 0) return true;
         const node = trail.at(0).node;
-        const results = new Results(this.requests, this.rows, this.results, 0);
-        const bounds = new Bounds(this.bindings.syntax(), headers.types(), results);
+        const before = reports.findingCount();
         for (let i: uint32 = 0; i < this.bindings.count(); i += 1) {
             const id = this.bindings.declarationAt(i);
             if (node.position < this.bindings.definition(id).position || node.position >= this.bindings.extent(id)) continue;
-            if (!this.bodies.has(id) || generic(this.bindings, headers, id)) continue;
-            return bounds.check(this.bodies.source(id).rows(), reports);
+            if (this.bodies.has(id)) check(this.bindings, headers, id, reports);
+            else if (this.requests.has(id)) request(this.bindings, headers, id, reports);
         }
-        return true;
-    }
-
-    bounds(headers: Headers, reports: mut<Reports>): boolean {
-        const results = new Results(this.requests, this.rows, this.results, 0);
-        const syntax = this.bindings.syntax();
-        if (!this.bodies.bounds(new Bounds(syntax, headers.types(), results), reports)) return false;
-        for (let i = this.requests.count(); i < this.requests.end(); i += 1) {
-            const owner = this.requests.application(i);
-            if (owner === null || owner.first !== i) continue;
-            const applied = new Results(this.requests, this.rows, this.results, i + 1);
-            const bounds = new Bounds(syntax, headers.types(), applied);
-            const before = reports.findingCount();
-            if (bounds.check(this.bodies.source(owner.key.declaration).rows(), reports)) continue;
-            owner.attach(before, reports);
-            return false;
-        }
-        return true;
+        return !reports.stopped() && reports.findingCount() === before;
     }
 
     // A module that supplies a required generic operand is responsible for its own faults.
@@ -219,11 +194,11 @@ export class Execution {
         return 0;
     }
 
-    private stopped(this: mut<Execution>, headers: Headers, evaluations: Evaluations, done: Running,
+    private stopped(this: mut<Execution>, headers: mut<Headers>, evaluations: Evaluations, done: Running,
         result: Prohibited | Escaped | Refused, reports: mut<Reports>): boolean {
         const position = done.position;
         this.failed.insert(position, 0, 0);
-        if (is<Escaped>(result) && !(this.checked(headers, position, reports) && this.helper(headers, done, result, reports))) return false;
+        if (is<Escaped>(result) && !this.again(headers, done, result, reports)) return false;
         const application = this.requests.application(position);
         const before = reports.findingCount();
         const first = this.boundary(position);
@@ -284,6 +259,7 @@ export class Execution {
         }
         this.results.ready.insert(position, 0, value.position);
         if (position >= this.requests.count()) {
+            this.note(headers, position, value);
             // The parts of an object or an array need rows in the program.
             if (!is<AggregateConstant | FilledConstant>(this.rows.constants.at(value))) {
                 this.results.hide(first, this.rows.constants.count());
@@ -295,13 +271,26 @@ export class Execution {
         return true;
     }
 
+    private scalar(value: ConstantId): Scalar | null {
+        const row = this.rows.constants.at(value);
+        return is<ScalarConstant>(row) && (row.value.kind.numeric() || row.value.kind.same(kindBoolean)) ? row.value : null;
+    }
+
+    // An operand of a generic function has a value for each application. Every other one has this one value.
+    private note(headers: mut<Headers>, position: uint32, value: ConstantId): void {
+        const scalar = position === this.requests.end() || this.requests.application(position) !== null ? null : this.scalar(value);
+        if (scalar === null) return;
+        const term = headers.editTypes().constant(scalar);
+        headers.learn(this.requests.site(this.bindings, position), term);
+    }
+
     // A scalar is an answer for every later request.
     private answer(headers: mut<Headers>, id: DeclarationId, value: ConstantId): void {
-        const row = this.rows.constants.at(value);
-        if (!is<ScalarConstant>(row) || !(row.value.kind.numeric() || row.value.kind.same(kindBoolean))) return;
+        const scalar = this.scalar(value);
+        if (scalar === null) return;
         // A pattern without a scalar for each name is evaluated for each request that comes to it.
         if (headers.term(id) !== null) return;
-        const term = headers.editTypes().constant(row.value);
+        const term = headers.editTypes().constant(scalar);
         headers.answer(id, term);
     }
 
@@ -339,11 +328,9 @@ export class Execution {
     // The scalar of one request. Null if it has none, was refused, or reached a constant that is missing here.
     ask(this: mut<Execution>, headers: mut<Headers>, evaluations: mut<Evaluations>, position: uint32,
         reports: mut<Reports>): TypeId | null {
-        if (!this.request(headers, evaluations, position, reports) || this.refused(position)
-            || !this.checked(headers, position, reports)) return null;
-        const row = this.rows.constants.at(this.results.value(position));
-        if (!is<ScalarConstant>(row) || !(row.value.kind.numeric() || row.value.kind.same(kindBoolean))) return null;
-        return headers.editTypes().constant(row.value);
+        if (!this.request(headers, evaluations, position, reports) || this.refused(position)) return null;
+        const scalar = this.scalar(this.results.value(position));
+        return scalar === null ? null : headers.editTypes().constant(scalar);
     }
 
     private outlined(position: uint32): boolean {
@@ -373,9 +360,6 @@ export class Execution {
         if (!this.requested(headers, evaluations, false, reports)) return false;
         this.results.close(this.rows.constants.count());
         if (!this.requested(headers, evaluations, true, reports)) return false;
-        for (let i: uint32 = 0; i < this.requests.count(); i += 1) {
-            if (!this.refused(i) && !this.checked(headers, i, reports)) return false;
-        }
         return !reports.hasErrors();
     }
 
@@ -447,9 +431,11 @@ export class Constants {
         if (group.end() === 0) return true;
         let execution = new Execution(demand.bindings, group, bodies, move(code));
         if (!execution.evaluate(headers, this.evaluations, reports)) return false;
-        if (!execution.bounds(headers, reports) || !execution.forms(headers, reports)) return false;
+        if (!execution.forms(headers, reports)) return false;
         execution.publish(headers, rows);
         demand.answers = execution.answers(headers, rows);
+        if (!this.requests.review(demand.bindings, headers, reports)) return false;
+        bodies.settle(headers, calls);
         return true;
     }
 }

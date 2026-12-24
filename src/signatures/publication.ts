@@ -247,6 +247,11 @@ export class Declarations {
 
     module(id: DeclarationId): uint32 | null { return this.modules.lookup(id.position, 0); }
 
+    // The numbers were given in order.
+    numbered(position: uint32): DeclarationId | null {
+        return position < this.modules.count() ? new Id<Declaration>(this.modules.leftAt(position)) : null;
+    }
+
     term(id: DeclarationId): TypeId | null {
         const position = this.terms.lookup(id.position, 0);
         return position === null ? null : new Id<TypeRow>(position);

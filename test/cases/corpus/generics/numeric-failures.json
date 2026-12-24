@@ -73,7 +73,7 @@
       ]
     },
     {
-      "rule": "a cleanup method lets no error out for any type",
+      "rule": "an error that only some types let out of a cleanup method is found in the instance",
       "cases": [
         {
           "name": "a-division",
@@ -82,9 +82,8 @@
             "export function run(): int32 { const b = new Box<float64>(1.0); return 1; }"
           ],
           "library": true,
-          "refused": [
-            { "code": "DROP03", "at": "{ const r = this.v / this.v; }", "start": 114, "end": 144, "related": [{ "at": "@drop end(this: mut<Box<T>>): void { con…", "start": 79, "end": 144 }] }
-          ]
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
         },
         {
           "name": "a-division-that-nobody-uses",
@@ -92,9 +91,7 @@
             "class Box<T extends int32 | float64> { v: T; constructor(v: T) { this.v = v; } @drop end(this: mut<Box<T>>): void { const r = this.v / this.v; } }"
           ],
           "library": true,
-          "refused": [
-            { "code": "DROP03", "at": "{ const r = this.v / this.v; }", "start": 114, "end": 144, "related": [{ "at": "@drop end(this: mut<Box<T>>): void { con…", "start": 79, "end": 144 }] }
-          ]
+          "accepted": []
         },
         {
           "name": "with-a-handler",
@@ -163,9 +160,8 @@
             "export function run(): int32 { return 1; }"
           ],
           "library": true,
-          "refused": [
-            { "code": "DROP03", "at": "{ const v = int64(this.v); }", "start": 114, "end": 142, "related": [{ "at": "@drop end(this: mut<Box<T>>): void { con…", "start": 79, "end": 142 }] }
-          ]
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
         },
         {
           "name": "in-a-cleanup-method-of-the-other-type",
@@ -174,9 +170,8 @@
             "export function run(): int32 { const b = new Box<int32>(1); return 1; }"
           ],
           "library": true,
-          "refused": [
-            { "code": "DROP03", "at": "{ const v = int64(this.v); }", "start": 114, "end": 142, "related": [{ "at": "@drop end(this: mut<Box<T>>): void { con…", "start": 79, "end": 142 }] }
-          ]
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
         },
         {
           "name": "caught-in-a-cleanup-method",

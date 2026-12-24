@@ -342,14 +342,31 @@ Reserve each operand's callees only in the private graph. When collecting a runt
 | program/answers | Associate a selected operation with its private read or its completed value |
 | typing/requests | Walk the typed range of a request, excluding nested operands, and check the free locals |
 
-### Bounds after evaluation
+### Bodies that were checked before a value was known
 
 | Owner | Responsibility |
 | --- | --- |
-| program/bounds | Supply only completed answers to pending static scalar checks for a selected body |
-| typing/bounds | Apply one shift and fixed-index rule during selection and after a pending operand becomes known |
+| typing/bounds | The one rule for shift widths and the one for fixed indexes |
 
-Walk selected operations once in their original order when a count or index may depend on an answer. Read the machine's completed scalars by module position or the request's source site. Use the recorded eligibility, lexical initializer identity and scalar operations. Do not select another expression, replay a call or assume a value for a missing answer. Check even a disabled occurrence. A bad count or index is a source finding, including when the machine first encounters it as a fault. A later explicit request can read a previously requested scalar through an immutable alias using its existing private slot.
+A body and its arrows are checked together, an arrow at the place where it stands. So the value of a `const` around it is known there, also one that a `comptime` operand gives, and an arrow never waits alone: its function waits.
+
+A body **waits** if it, or an arrow in it, reads a constant of a module or a `comptime` operand that has no value yet, and whose type is a number, `boolean` or a union. `typing/static` says which types that are, and the rows of the body keep it.
+
+The value of a constant decides whether a width or an index is right, whether a calculation can fail, and so also whether a cleanup method lets an error out or the end of a body is reached. A body can be checked before the value is there, because an earlier request ran it, because it has a request itself, or because it is generic. It is then checked for the evaluation without the value. When all constants have run, every such body is forgotten, with all templates, and the program checks it like every other body: once, with all values. So the program that is published, and what is wrong in it, does not depend on what was checked early:
+
+```ts
+function size(): uint32 { return 32; }
+const k: uint32 = size();
+function f(x: int32): int32 { try { return x << k; } catch { return 7; } }   // NUM04, also with `const j = f(1)`
+```
+
+The same goes for an application of a generic function that only the evaluation needed: the program checks its instance too, and does not have it.
+
+This holds also for a place that is never reached, in an arrow, and behind a handler, as with a written number. The definitions of generic functions are proved after the evaluation for the same reason. Before it only those are proved that the evaluation needs.
+
+An operand of a generic function has a value for each application. The instance knows it, and knows the constants of the modules. So `instances/checks` has the finding for `x << comptime(…)` and for `x << (N + k)`.
+
+If the evaluation itself fails in a function or an initializer, that one is checked once more with the values that are there. If this finds something, the finding stands instead of the one for the request.
 
 ### Independent failures
 
@@ -410,7 +427,7 @@ Keep the expression id with its checked source. Index each private template by t
 
 ### Locations of failed applications
 
-Number the operands of a single application consecutively. Use the first position to distinguish its answers when checking deferred bounds in the original typed rows. Check each application once, with its own results, and attach the call that selected it to any finding. The same written operand can have a valid count in one instance and an invalid count in another.
+Number the operands of a single application consecutively. The same written operand can have a valid count in one instance and an invalid count in another. The instance has the finding, with the call that selected it.
 
 A wait for an explicit answer contributes no source operation to the diagnostic trail. Keep the real call frames and module reads. If the cycle closes on an applied operand, name that operand and the selecting call. A failure in a module read by a generic request belongs to that producer. A failure in the applied operand itself names the written request and relates the selecting call. An explicit operand of a module initializer belongs to that module declaration.
 
@@ -425,10 +442,10 @@ One work list runs the whole order, before the headers are closed and after it. 
 | A static argument that names a module constant | Its value | A finding |
 | A static argument that names an immutable local | The value of the initializer of the local | KIND03 at the argument, or the finding of a cycle or a fault |
 | A module constant without a written type | Its type | A finding |
-| In a test: a module constant | Its value | The body is checked without it |
+| In a test, a divisor, a shift count or an index: a module constant | Its value | The body is checked without it |
 | In a test: an immutable local, or a `comptime` operand | Its value | The body is checked without it |
 
-A **test** is the condition of `if`, a loop or `? :`, and the left operand of `&&` and `||`. Every other read of a module constant takes the value when the code runs, so it needs only the type.
+A **test** is the condition of `if`, a loop or `? :`, and the left operand of `&&` and `||`. A divisor, a shift count and an index decide whether an operation can fail, and so whether a cleanup method lets an error out. Every other read of a module constant takes the value when the code runs, so it needs only the type.
 
 A question about a local or an operand is checked by itself, as an initializer would be: the expression in the context of its function, with the written type as the expectation. Another immutable local in it is a question of its own, and has to be answered first. Anything else from the function (a parameter, `this`, a `let`, a binder) leaves the question without an answer, and says nothing. The body is checked afterwards with the answers at hand, by the node of the declaration or the call. An operand with an answer is not run again, because its own check covered its grants and its limits.
 
@@ -444,11 +461,9 @@ const y: uint32 = false ? 3 : out;     // with width<y>() CONST02
 
 **Answers that are not scalar.** An object, an array, a text or an absent value of a `comptime` operand in a function becomes a constant of the program, like the value of a module constant. The operand then reads this constant. If a path begins at the operand, as in `comptime(new P(3)).n`, a temporary holds a loan of the constant, and the path begins there. The type of the operand has to be implicitly copyable, so each evaluation gives its own value. A scalar answer is written into the code.
 
-**Bounds in functions that run.** Before the machine runs a function that is not generic, the shift widths and indexes in it are checked with the answers at hand. A finding there, for example NUM04, ends the evaluation without a finding for the constant.
-
 **The locations of a cycle.** The path keeps the site of each active step. The first location is the declaration that is reached again. The related locations are the sites after its first entry, then the calls of the machine from the outside in, through the read that closes the cycle. The declaration of an initializer with a static argument is active while the argument is evaluated. A direct call that waits for a header contributes the whole call, a use as a value its own name.
 
-**Order.** Before the headers are closed: header tasks, static arguments, then the types of all initializers in declaration order. After it: what the initializers can reach, the functions with explicit requests, and generic definitions. A failed initializer marks the initializers on its path, and the others continue. The remaining constants run together in one group, as described above. A body that is checked after a refusal, and whose test reads a constant without a value, says nothing.
+**Order.** Before the headers are closed: header tasks, static arguments, then the types of all initializers in declaration order. After it: what the initializers can reach, the functions with explicit requests, and the types of generic definitions. Then the constants run, and then come the proofs of the generic definitions and all other bodies. A failed initializer marks the initializers on its path, and the others continue. The remaining constants run together in one group, as described above. A body that is checked after a refusal, and whose test reads a constant without a value, says nothing.
 
 ### Requests in arrows, and trials
 

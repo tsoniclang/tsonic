@@ -1,4 +1,3 @@
-import type { Bounds } from "../typing/bounds.js";
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
@@ -59,11 +58,17 @@ export class Sources {
         return this.checked.at(new Id<Source>(position));
     }
 
-    bounds(check: Bounds, reports: mut<Reports>): boolean {
-        for (let i: uint32 = 0; i < this.marked.count(); i += 1) {
-            if (!check.check(this.at(this.marked.at(i)).rows(), reports)) return false;
+    // All values are there. A body that was checked without one of them is checked again when somebody asks for it.
+    forget(this: mut<Sources>): void {
+        let kept = new PairIndex();
+        for (let i: uint32 = 0; i < this.positions.count(); i += 1) {
+            const id = this.positions.leftAt(i);
+            const position = this.positions.lookup(id, 0);
+            if (position === null) throw new Error("Missing checked source");
+            const source = this.checked.at(new Id<Source>(position));
+            if (!source.rows().awaiting) kept.insert(id, 0, position);
         }
-        return true;
+        this.positions = move(kept);
     }
 
     selected(): IdList<Declaration> {

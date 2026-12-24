@@ -398,17 +398,6 @@
           "calls": [{ "call": "run", "gives": 99 }]
         },
         {
-          "name": "a-capture",
-          "source": [
-            "function same(i: uint32): uint32 { return i; }",
-            "function f<N extends comptime<uint32>>(xs: int32[4], i: uint32): int32 { const at: uint32 = N; const read = (ys: int32[4]): int32 => ys[at]; try { return read(xs); } catch { return 99; } }",
-            "export function run(): int32 { return f<9>([1, 2, 3, 4], 9); }"
-          ],
-          "library": true,
-          "accepted": ["run"],
-          "calls": [{ "call": "run", "gives": 99 }]
-        },
-        {
           "name": "a-call",
           "source": [
             "function same(i: uint32): uint32 { return i; }",
@@ -440,6 +429,32 @@
           "library": true,
           "refused": [
             { "code": "INDEX01", "at": "at", "start": 158, "end": 160, "related": [{ "at": "xs", "start": 155, "end": 157 }, { "at": "f<9>([1, 2, 3, 4], 9)", "start": 226, "end": 247 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an arrow knows a constant of the function around it",
+      "cases": [
+        {
+          "name": "a-capture-inside",
+          "source": [
+            "function f<N extends comptime<uint32>>(xs: int32[4]): int32 { const at: uint32 = N; const read = (ys: int32[4]): int32 => ys[at]; try { return read(xs); } catch { return 99; } }",
+            "export function run(): int32 { return f<3>([1, 2, 3, 4]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 4 }]
+        },
+        {
+          "name": "a-capture-outside",
+          "source": [
+            "function f<N extends comptime<uint32>>(xs: int32[4]): int32 { const at: uint32 = N; const read = (ys: int32[4]): int32 => ys[at]; try { return read(xs); } catch { return 99; } }",
+            "export function run(): int32 { return f<9>([1, 2, 3, 4]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "at", "start": 125, "end": 127, "related": [{ "at": "ys", "start": 122, "end": 124 }, { "at": "f<9>([1, 2, 3, 4])", "start": 216, "end": 234 }] }
           ]
         }
       ]

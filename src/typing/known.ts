@@ -236,19 +236,6 @@ export class Known {
         return is<ModuleRead | Required>(rows.at(source).meaning) ? source : null;
     }
 
-    update(this: mut<Known>, original: Known, rows: Arena<TypedExpression>, id: ExpressionId, answer: Value): void {
-        this.standings.append(original.standings.at(id));
-        const form = rows.at(id).meaning;
-        if (is<Read>(form)) {
-            const initial = original.locals.get(form.local);
-            const value = initial === null ? original.value(rows, id) : this.value(rows, initial);
-            this.values.append(value);
-        } else {
-            const value = answer ?? this.derive(rows, form) ?? original.values.at(id);
-            this.values.append(value);
-        }
-    }
-
     record(this: mut<Known>, rows: Arena<TypedExpression>, locals: Locals, meaning: Meaning): void {
         const standing = this.measure(locals, meaning);
         this.standings.append(standing);

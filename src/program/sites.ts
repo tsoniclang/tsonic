@@ -101,26 +101,31 @@ export class DimensionSites implements Sites {
         return true;
     }
 
+    // The call in `unsafe(() => call)`, or the call itself.
+    private acknowledged(node: NodeId): NodeId {
+        const whole = this.syntax.production(node);
+        if (!is<Call>(whole)) return node;
+        const called = this.bindings.callTarget(node);
+        if (!is<CoreDeclaration>(called) || !called.isUnsafeOperation()) return node;
+        const arrow = ungroup(this.syntax, this.syntax.child(node, whole.inputs.first));
+        const data = this.syntax.production(arrow);
+        if (!is<Arrow>(data)) throw new Error("Expected the arrow of an acknowledgement");
+        return ungroup(this.syntax, data.body.of(arrow));
+    }
+
     // The acknowledged call is inside of the expression that has the result.
     input(origin: Origin, target: ExternalId, position: uint32): Locations {
-        let node = origin.node;
-        while (true) {
-            const data = this.syntax.production(node);
-            if (is<Arrow>(data)) node = data.body.of(node);
-            else if (!is<Call>(data)) node = ungroup(this.syntax, node);
-            else {
-                const called = this.bindings.callTarget(node);
-                if (!is<CoreDeclaration>(called) || !called.isUnsafeOperation()) {
-                    node = this.syntax.child(node, data.inputs.first + position);
-                    break;
-                }
-                node = this.syntax.child(node, data.inputs.first);
-            }
-        }
+        const node = this.acknowledged(ungroup(this.syntax, origin.node));
+        const data = this.syntax.production(node);
+        const written = is<Call>(data) ? data.inputs : is<Construct>(data) ? data.inputs : null;
+        if (written === null) throw new Error("Expected the call of an external operation");
+        // The source has no place for the receiver among the arguments and the parameters.
+        const slot = this.externals.rules(target).receiver === null ? position : position - 1;
+        const argument = ungroup(this.syntax, this.syntax.child(node, written.first + slot));
         const definition = this.bindings.definition(this.externals.at(target).declaration);
         const list = parameters(this.syntax, definition);
         if (list === null) throw new Error("Missing parameters of an external operation");
-        return new Locations(this.syntax.span(node), this.syntax.span(this.syntax.child(definition, list.first + position)));
+        return new Locations(this.syntax.span(argument), this.syntax.span(this.syntax.child(definition, list.first + slot)));
     }
 
     // A position in a pattern is its own index.

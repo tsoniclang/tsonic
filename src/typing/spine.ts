@@ -41,7 +41,7 @@ import { writtenNumber } from "./literals.js";
 import { waitingArrow } from "./waiting.js";
 import { Operands, Request } from "./operands.js";
 import { binaryOperator } from "./operators.js";
-import { recall } from "./static.js";
+import { decisive, recall } from "./static.js";
 import { gathered, RecordSite } from "./records.js";
 import { Calls } from "./calling.js";
 
@@ -260,6 +260,7 @@ class Spine {
             const type = row.type;
             const id = rows.expression(task.node, type, new Required(task.first, value));
             recall(context, rows, task.node, id);
+            if (rows.known.open(rows.expressions, id) && decisive(context.headers.types(), type)) rows.awaiting = true;
             return id;
         }
         if (is<Subscript>(task)) {

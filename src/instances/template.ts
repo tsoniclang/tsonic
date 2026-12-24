@@ -3,7 +3,7 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import type { Body, BodyRows } from "../core/body.js";
 import { Call, EvaluationTarget } from "../core/call.js";
-import { Test } from "../core/compute.js";
+import { OpenCompute, Test } from "../core/compute.js";
 import { type Constant, StaticConstant } from "../core/constant.js";
 import { ClosureKey, type ExternalId, type InstanceId } from "../core/key.js";
 import type { OperationRow } from "../core/operation.js";
@@ -102,13 +102,14 @@ function asks(types: Types, rows: BodyRows, row: Test): boolean {
     return false;
 }
 
-// Whether closed types can answer a test in these bodies or give a number. The constants from `first` on belong to them.
+// Whether closed types can answer a test in these bodies, give a number or prove a calculation. The constants from `first` on belong to them.
 export function varies(types: Types, bodies: List<Body>, constants: Arena<Constant>, first: uint32): boolean {
     for (let i = first; i < constants.count(); i += 1) if (is<StaticConstant>(constants.at(new Id<Constant>(i)))) return true;
     for (let i: uint32 = 0; i < rowCount(bodies); i += 1) {
         const rows: borrow<BodyRows> = rowAt(bodies, i).rows;
         for (let j: uint32 = 0; j < rows.operations.count(); j += 1) {
             const op = rows.operations.at(new Id<OperationRow>(j)).operation;
+            if (is<OpenCompute>(op) && op.fails) return true;
             if (is<Test>(op) ? asks(types, rows, op) : is<Call>(op) && is<EvaluationTarget>(op.target)) return true;
         }
     }

@@ -2,6 +2,7 @@ import type { Bindings } from "../names/scopes.js";
 import { sendable, type ThreadCapability } from "../names/standard.js";
 import { type List, popRow, rowCount } from "../platform/list.js";
 import { Id } from "../base/id.js";
+import type { NumericBits } from "../platform/bits.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { IdList } from "../base/id-list.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
@@ -66,6 +67,14 @@ export class Headers {
     answer(this: mut<Headers>, id: DeclarationId, term: TypeId): void { this.declarations.answer(id, term); }
 
     term(id: DeclarationId): TypeId | null { return this.declarations.term(id); }
+
+    // The value of the constant with this number, if it is there and a scalar.
+    scalar(position: uint32): NumericBits | null {
+        const id = this.declarations.numbered(position);
+        const term = id === null ? null : this.declarations.term(id);
+        return term === null ? null : this.table.staticValue(term).bits;
+    }
+
     learn(this: mut<Headers>, node: NodeId, term: TypeId): void { this.declarations.learn(node, term); }
     learned(node: NodeId): TypeId | null { return this.declarations.learned(node); }
 

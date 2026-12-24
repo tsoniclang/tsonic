@@ -33,6 +33,7 @@ import { refusedValue } from "./externals.js";
 import { AwaitSite } from "./suspension.js";
 import { Selected } from "./targets.js";
 import { noArguments, type TypeRow } from "../types/type-rows.js";
+import { decisive } from "./static.js";
 import { CallableHeader, ConstantHeader } from "../signatures/publication.js";
 import { typeParameterCount } from "../names/inputs.js";
 import { arithmetic, ArithmeticRequest, binaryOperator, canFail, orderedRelation, shiftInRange, unaryOperator } from "./operators.js";
@@ -136,6 +137,7 @@ export class Request implements ImplicitlyCopyable {
         const header = context.headers.at(value.owner);
         if (!is<ConstantHeader>(header)) return faulty(context, rows, this.node);
         const known = term === null ? null : context.headers.types().staticValue(term);
+        if (term === null && decisive(context.headers.types(), header.type)) rows.awaiting = true;
         const read = new ModuleRead(position, context.bindings.nameNode(value.owner), known);
         return rows.expression(this.node, header.type, read);
     }
