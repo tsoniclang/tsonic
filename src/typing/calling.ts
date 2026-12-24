@@ -14,6 +14,7 @@ import type { NodeId } from "../syntax/node.js";
 import { FieldHeader } from "../signatures/publication.js";
 import { Kind, kindNever, kindVoid } from "../types/domains.js";
 import { builtLock } from "../types/operations.js";
+import type { TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import { Collection, measured, placed, wanted, lentElement } from "./arrays.js";
 import { type Brackets, brackets } from "./brackets.js";
@@ -46,6 +47,7 @@ import { LiteralInput, writtenNumber } from "./literals.js";
 import { ArraySite, waiting } from "./waiting.js";
 import { Request } from "./operands.js";
 import { quoting } from "./quoting.js";
+import { elementNode, sourceElement, spreadAt, spreadIn, SpreadList, spreads } from "./spread.js";
 import { Stack } from "./stack.js";
 
 const emptyList = "Empty brackets do not say the type of the elements. Write the type of the place, as in const names: string[] = [];";
@@ -240,24 +242,26 @@ export class Calls {
         const node = request.node;
         const count = data.elements.count;
         const array = wanted(context.headers.types(), request.expected);
+        const several = spreads(syntax, node, data);
         if (array !== null) {
-            this.elements(context, rows, listed, placed(context, node, array, count, reports), null);
+            const list = several ? spreadIn(context, node, array, reports) : null;
+            if (several) this.elements(context, rows, listed, list, null);
+            else this.elements(context, rows, listed, placed(context, node, array, count, reports), null);
             return;
         }
         const lent = lentElement(context.headers.types(), request.expected);
         if (lent !== null) {
-            const target = measured(context, lent, count);
-            this.elements(context, rows, listed, target, null);
+            this.formed(context, rows, listed, lent, null);
             return;
         }
         let domain: NumericDomain | null = null;
         for (let i: uint32 = 0; i < count; i += 1) {
             const element = syntax.child(node, data.elements.first + i);
-            const number = this.stack.peers.inspect(syntax, element, reports);
+            const number = spreadAt(syntax, element) ? null : this.stack.peers.inspect(syntax, element, reports);
             if (reports.stopped()) return;
             if (number === null) {
                 this.stack.push(new FirstElement(listed, i));
-                this.stack.push(request.child(element, null));
+                this.stack.push(request.child(elementNode(syntax, element), null));
                 return;
             }
             if (domain === null || number.same(domainFloat64)) domain = number;
@@ -277,8 +281,26 @@ export class Calls {
         const value: TypedExpression = rows.expressions.at(id);
         const nothing = context.headers.types().kind(value.type).same(kindVoid);
         if (nothing) reports.report(Finding.plain(issueSIG01, context.bindings.syntax().span(value.node), null));
-        const collection = nothing || is<Faulty>(value.meaning) ? null : measured(context, value.type, first.array.data.elements.count);
-        this.elements(context, rows, first.array, collection, new Known(id, first.position));
+        const node = first.array.request.node;
+        const data = first.array.data;
+        const syntax = context.bindings.syntax();
+        const source = spreadAt(syntax, syntax.child(node, data.elements.first + first.position));
+        const element = nothing || is<Faulty>(value.meaning) ? null : source ? sourceElement(context, value, reports) : value.type;
+        const known = new Known(id, first.position);
+        if (element === null) this.elements(context, rows, first.array, null, known);
+        else this.formed(context, rows, first.array, element, known);
+    }
+
+    // The elements have this type, and the place asks for nothing more.
+    private formed(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, listed: Listed, element: TypeId, known: Known | null): void {
+        const data = listed.data;
+        const several = spreads(context.bindings.syntax(), listed.request.node, data);
+        const list = several ? SpreadList.of(context, element) : null;
+        if (list !== null) this.elements(context, rows, listed, list, known);
+        else {
+            const target = measured(context, element, data.elements.count);
+            this.elements(context, rows, listed, target, known);
+        }
     }
 
     // Types the elements that do not wait. Their values stay on the stack, in the order of the source.
@@ -290,7 +312,8 @@ export class Calls {
             const value: TypedExpression = rows.expressions.at(id);
             const nothing = !is<Faulty>(value.meaning) && context.headers.types().kind(value.type).same(kindVoid);
             if (nothing) reports.report(Finding.plain(issueSIG01, context.bindings.syntax().span(value.node), null));
-            const given = nothing ? faulty(context, rows, value.node) : id;
+            const missing = nothing || (array.source(last) && sourceElement(context, value, reports) === null);
+            const given = missing ? faulty(context, rows, value.node) : id;
             array.give(context, rows, last, given);
             this.stack.results.append(given);
         }
@@ -331,7 +354,7 @@ export class Calls {
     }
 
     private elements(this: mut<Calls>, context: Context, rows: mut<TypedRows>, listed: Listed,
-        target: Collection | null, known: Known | null): void {
+        target: Collection | SpreadList | null, known: Known | null): void {
         const request = listed.request;
         const data = listed.data;
         const node = request.node;
@@ -342,11 +365,15 @@ export class Calls {
         const invocation = new Invocation(node, node, data.elements, request.checked, null);
         const prior = this.stack.checks;
         this.stack.push(new Apply(invocation, target, prior));
+        const lent = is<SpreadList>(target) ? target.lent : null;
+        const inside = is<SpreadList>(target) ? target.input.type : target.input.type;
         for (let i = data.elements.count; i > 0; i -= 1) {
             if (known !== null && known.position === i - 1) this.stack.push(new Ready(known.id));
             else {
-                const element = invocation.argument(context.bindings, i - 1);
-                this.stack.push(request.child(element, target.input.type));
+                const syntax = context.bindings.syntax();
+                const written = syntax.child(node, data.elements.first + i - 1);
+                const type = lent !== null && spreadAt(syntax, written) ? lent : inside;
+                this.stack.push(request.child(elementNode(syntax, written), type));
             }
         }
     }

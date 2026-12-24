@@ -5,6 +5,7 @@ import { wholeSlot } from "../core/fillers.js";
 import { ordinaryForm } from "../core/function.js";
 import { ClosureBuild } from "../core/build.js";
 import { type BuiltInTarget, Call, elementUse } from "../core/call.js";
+import { appends } from "../types/operations.js";
 import { Arithmetic, Bound, Compare, Convert, Find, Not, OpenCompute, Test, Unary } from "../core/compute.js";
 import { Start, Yield } from "../core/control.js";
 import type { Edge } from "../core/edge.js";
@@ -262,7 +263,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         if (use.takes) this.handOut();
         const value = inputOf(this.body, row, row.inputs.count - 1);
         if (use.adds && is<Id<Slot>>(value)) {
-            const source = this.ledger.behind(held, value);
+            const source = appends(target.operation) ? this.ledger.elements(held, value, type) : this.ledger.behind(held, value);
             this.gather(held, source);
             if (this.refused) return;
             this.admit(reach, value, operation);

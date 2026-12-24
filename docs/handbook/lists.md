@@ -70,6 +70,48 @@ A value that is found by a key instead of a number belongs in a [map](maps.md).
 
 `pop` is not there for a list whose values can be `null`, because the result would not say which one was meant.
 
+## A list from other lists
+
+`...` before an array, a list or a [slice](slices.md) puts all its values at this position. The result is a new list, also without a written type.
+
+```ts run example() = "6 ab"
+function sum(...values: Slice<int32>): int32 {
+    let total: int32 = 0;
+    for (const n of values) total += n;
+    return total;
+}
+
+export function example(): string {
+    const numbers = [1, 2];
+    const more = [0, ...numbers, 3];
+    const letters: string[] = ["a"];
+    const all = [...letters, "b"];
+    return `${sum(...more)} ${all.join("")}`;
+}
+```
+
+- The values are copied if they are copied by themselves, such as numbers, texts and records of these. Others are given away with the whole list: `[...move(left), ...move(right)]`.
+- `[...a]` is a copy of the list `a`.
+- All sources have the same type of values. `[...bytes]` is no `int32[]` if `bytes` is a `uint8[]`.
+- The place cannot ask for a fixed size, as `int32[3]` does, because the number of values is not written.
+- A map, a set or a text cannot stand after `...`. Add their values in a loop.
+
+```ts fails BODY04
+class Job {
+    readonly name: string;
+    constructor(name: string) { this.name = copy(name); }
+}
+
+export function all(jobs: Job[]): Job[] {
+    return [...jobs];
+}
+```
+
+```errors
+return [...jobs];
+           ^ BODY04 expected ImplicitlyCopyable found Job This place needs a value of its own, and a value of this type is not copied by itself. Write ...move(…) to give the elements away, or add a copy(…) of each one in a loop.
+```
+
 ## A list has one owner
 
 A list cannot be copied. It is given away with `move`, and lent to a function that only reads it.

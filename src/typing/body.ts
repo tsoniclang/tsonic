@@ -10,8 +10,9 @@ import type { NodeId } from "../syntax/node.js";
 import type { BuiltIn } from "../types/operations.js";
 import { Quotations, type Quotes } from "../types/quotations.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
-import { type Arrival, ArrayValue, ArrowValue, type CapturedPlace, DirectCall, type ExpressionId, type Meaning, Required,
-    Joining, type Lesson, type RecordPart, RecordValue, type SharedMember, SharedName, ResourceCall, TypedExpression, ValueCall, View } from "./expressions.js";
+import { type Arrival, ArrayValue, ArrowValue, type CapturedPlace, DirectCall, type ExpressionId, type Meaning, Required, Joining,
+    type Lesson, ListValue, type RecordPart, RecordValue, ResourceCall, TypedExpression, ValueCall, View } from "./expressions.js";
+import { type SharedMember, SharedName } from "./field-rows.js";
 import { Known } from "./known.js";
 import { Locals } from "./locals.js";
 import { Places } from "./paths.js";
@@ -304,6 +305,12 @@ export class TypedRows {
         const first = this.arguments.count();
         this.append(inputs);
         return new ArrayValue(element, first, inputs.count(), fill);
+    }
+
+    list(this: mut<TypedRows>, element: TypeId, parts: IdList<TypedExpression>): ListValue {
+        const first = this.arguments.count();
+        this.append(parts);
+        return new ListValue(element, first, parts.count());
     }
 
     argument(first: uint32, position: uint32): ExpressionId {

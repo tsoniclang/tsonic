@@ -1,6 +1,6 @@
 import { Id } from "../base/id.js";
 import { BuiltInTarget, type Call } from "../core/call.js";
-import { type BuiltIn, builtAdd, builtClear, builtCount, builtExchange, builtInsert, builtPop, builtRemove, builtReserve, builtResize,
+import { appends, type BuiltIn, builtAdd, builtAppendOwned, builtClear, builtCount, builtExchange, builtInsert, builtPop, builtRemove, builtReserve, builtResize,
     familyList } from "../types/operations.js";
 import { AggregateConstant, FilledConstant } from "../core/constant.js";
 import type { Slot } from "../core/slot.js";
@@ -98,6 +98,29 @@ class ListCall {
     private add(machine: mut<Machine>, source: Source, account: mut<Account>, list: ObjectId): void {
         const value = this.input(machine, source, account, 1);
         if (value !== null && account.takeElements(1)) machine.memory.push(list, value);
+    }
+
+    // The elements of another list, or copies of those in a part.
+    private append(machine: mut<Machine>, source: Source, account: mut<Account>, list: ObjectId): void {
+        const room = this.number(machine, source, account, 1);
+        const given = room === null ? null : this.input(machine, source, account, 2);
+        if (given === null) return;
+        const taken = this.operation.same(builtAppendOwned) ? given.value : null;
+        const place = taken === null ? location(given) : null;
+        let count: uint32 = 0;
+        if (place !== null) count = countAt(machine, source, place);
+        else if (is<Id<ObjectMark>>(taken)) count = machine.memory.count(taken);
+        for (let position: uint32 = 0; position < count; position += 1) {
+            if (!account.takeSteps(1) || !account.takeElements(1)) return;
+            let cell: Cell | null = null;
+            if (is<Id<ObjectMark>>(taken)) cell = machine.memory.read(taken, position);
+            else if (place !== null) {
+                const spot = elementAt(machine, source, place, position, this.element);
+                cell = this.copied(machine, source, account, spot);
+            }
+            if (cell === null) return;
+            machine.memory.push(list, cell);
+        }
     }
 
     // The position was checked before.
@@ -230,6 +253,7 @@ class ListCall {
         const list = objectAt(machine, place);
         let fault: Fault | null = null;
         if (operation.same(builtAdd)) this.add(machine, source, account, list);
+        else if (appends(operation)) this.append(machine, source, account, list);
         else if (operation.same(builtInsert)) this.insert(machine, source, account, list);
         else if (operation.same(builtPop)) this.pop(machine, source, list);
         else if (operation.same(builtRemove)) fault = this.remove(machine, source, account, list);

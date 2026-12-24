@@ -12,6 +12,7 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | --- | --- | --- |
 | flow/facts | Sparse facts, undo marks, changes since a mark, and a log of all changes, also of those that were undone. For each key the operation after which nobody asks for it, if a walk has set one | Meaning of a fact |
 | flow/paths | Fork, the two answers of a condition, join of continuing paths, collection of exits and loop rounds. A path after the first one costs what has changed in the log since the last one, or the changes in force and the known keys if these are fewer. A join after an operation leaves out the keys that end inside it | Core operations |
+| typing/field-rows | What a use can do with a place, and the fields that members of a union share | Finding them |
 | typing/expressions | Typed values, places and selected operations | Syntax productions |
 | typing/statements | Typed actions, branches, jumps and loop phases | Core blocks |
 | typing/body | Body arenas, lists, parameters and locals | Program storage |

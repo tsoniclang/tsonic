@@ -10,6 +10,7 @@ import type { CompareSubject, NumericConversion, NumericOperation, Relation } fr
 import type { Quotes } from "../types/quotations.js";
 import type { Partition, PassingMode, TypeId } from "../types/type-rows.js";
 import type { Scalar } from "../types/value.js";
+import type { FieldAt, Rights, SharedName } from "./field-rows.js";
 import type { LocalId } from "./locals.js";
 import type { Selected } from "./targets.js";
 
@@ -69,63 +70,6 @@ export class Read implements ImplicitlyCopyable {
 // The object being initialized lives in the result slot, outside the list of inputs.
 export class Building implements ImplicitlyCopyable {}
 
-export class Rights implements ImplicitlyCopyable {
-    readonly site: NodeId;
-    readonly content: PassingMode;
-    readonly writable: boolean;
-    readonly movable: boolean;
-
-    constructor(site: NodeId, content: PassingMode, writable: boolean, movable: boolean) {
-        this.site = site;
-        this.content = content;
-        this.writable = writable;
-        this.movable = movable;
-    }
-
-    project(site: NodeId, content: PassingMode, frozen: boolean): Rights {
-        const writable = this.writable && !frozen && !content.read();
-        return new Rights(site, content, writable, writable && this.movable && content.owned());
-    }
-}
-
-// A member of a union that has a shared field. The position is null if only an instance knows it.
-export class SharedMember implements ImplicitlyCopyable {
-    readonly type: TypeId;
-    readonly position: uint32 | null;
-
-    constructor(type: TypeId, position: uint32 | null) {
-        this.type = type;
-        this.position = position;
-    }
-}
-
-// The name of a field that all members have which are left at the place, and its rows among the members.
-export class SharedName implements ImplicitlyCopyable {
-    readonly text: string;
-    readonly first: uint32;
-    readonly count: uint32;
-
-    constructor(text: string, first: uint32, count: uint32) {
-        this.text = text;
-        this.first = first;
-        this.count = count;
-    }
-}
-
-// The field of a class or a record. A record declares nothing, so its field has no declaration.
-export class FieldAt implements ImplicitlyCopyable {
-    readonly declaration: DeclarationId | null;
-    readonly position: uint32;
-    // The number of its name in the places of the body. All fields with this name at one place are one storage.
-    readonly name: uint32;
-
-    constructor(declaration: DeclarationId | null, position: uint32, name: uint32) {
-        this.declaration = declaration;
-        this.position = position;
-        this.name = name;
-    }
-}
-
 // A shared field has no position of its own.
 export class Projection implements ImplicitlyCopyable {
     readonly base: ExpressionId;
@@ -175,6 +119,26 @@ export class ArrayValue implements ImplicitlyCopyable {
         this.count = count;
         this.fill = fill;
     }
+}
+
+// A list with elements and the elements of other lists. Its parts are values or sources, in the order of the source.
+export class ListValue implements ImplicitlyCopyable {
+    readonly element: TypeId;
+    readonly first: uint32;
+    readonly count: uint32;
+
+    constructor(element: TypeId, first: uint32, count: uint32) {
+        this.element = element;
+        this.first = first;
+        this.count = count;
+    }
+}
+
+// `...list`: a slice whose elements are copied, or an owned array or list whose elements go into the new one.
+export class ListSource implements ImplicitlyCopyable {
+    readonly list: ExpressionId;
+
+    constructor(list: ExpressionId) { this.list = list; }
 }
 
 // The value of one field of a record literal, and the position and the type of the field.
@@ -578,7 +542,7 @@ export class Faulty implements ImplicitlyCopyable {
 }
 
 export type Meaning = Scalar | OpenNumber | string | PatternText | StaticRead | Required | ModuleRead | QuotedRead | Read | Building | Projection | DefaultObject | Transfer
-    | Element | ArrayValue | RecordValue | IndexFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Conversion | UnaryCalculation | Calculation | OpenCalculation
+    | Element | ArrayValue | ListValue | ListSource | RecordValue | IndexFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Conversion | UnaryCalculation | Calculation | OpenCalculation
     | Comparison | Joining | Negation | ShortCircuit | Choice | Tested | Present | View | Payload | ResourceCall | Awaiting | ErrorValue | Shown | Undecided | Faulty;
 
 export class TypedExpression implements ImplicitlyCopyable {

@@ -8,17 +8,17 @@ import { Place, type Step, type Taken } from "../core/place.js";
 import { Run } from "../core/run.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
-import { kindAbsence, kindNever, kindString, kindUnion, kindVoid, hasEntries } from "../types/domains.js";
+import { kindAbsence, kindNever, kindString, kindUnion, kindVoid, hasEntries, kindSlice } from "../types/domains.js";
 import { mutablePassing, ownedPassing, readPassing, type PassingMode } from "../types/type-rows.js";
 import { OpenNumber } from "../types/open-numbers.js";
 import { compareIdentity, PlainSubject } from "../types/operators.js";
 import { keyPassing } from "../types/keys.js";
 import { Scalar, truth } from "../types/value.js";
 import type { TypedRows } from "../typing/body.js";
-import { ArrayValue, RecordValue, ArrowValue, Awaiting, Building, Element, IndexFrom, Joining, Payload, Present, Projection, QuotedRead, ResourceCall, Tested, View, Transfer, Calculation,
+import { ArrayValue, ListSource, ListValue, RecordValue, ArrowValue, Awaiting, Building, Element, IndexFrom, Joining, Payload, Present, Projection, QuotedRead, ResourceCall, Tested, View, Transfer, Calculation,
     Choice, Comparison, Conversion, DefaultObject, DirectCall, ErrorValue, type ExpressionId, FunctionReference, ModuleRead, Required, Negation, OpenCalculation, Read, StaticRead,
     ShortCircuit, Shown, type TypedExpression, UnaryCalculation, ValueCall } from "../typing/expressions.js";
-import { buildArray, finite, Snapshot } from "./arrays.js";
+import { beginList, buildArray, fillList, finite, leading, Snapshot } from "./arrays.js";
 import { close } from "./closures.js";
 import { presentArm, retained } from "./coalesce.js";
 import { buildRecord, emptyObject, quotedInput } from "./construction.js";
@@ -35,7 +35,7 @@ import { operate } from "./resources.js";
 import { wait } from "./suspension.js";
 import { test, tested, widen } from "./unions.js";
 import { constant, stored } from "./values.js";
-import { Arm, Computed, ConvertInput, CopiedInput, Finish, IndexInput, Project, scheduleIndices, Selection, type Task, Visit } from "./tasks.js";
+import { Arm, Computed, ConvertInput, CopiedInput, Fill, Finish, IndexInput, Project, scheduleIndices, Selection, type Task, Visit } from "./tasks.js";
 
 // Objects are only looked at.
 function compared(op: Comparison): PassingMode {
@@ -127,6 +127,27 @@ class Expressions {
         }
     }
 
+    private elements(this: mut<Expressions>, rows: TypedRows, array: ArrayValue): void {
+        for (let i = array.count; i > 0; i -= 1) {
+            const id = rows.argument(array.first, i - 1);
+            this.push(new ConvertInput(id, array.element, ownedPassing));
+            this.push(new Visit(id, ownedPassing));
+        }
+    }
+
+    // Each part after the first source goes into the list before the next one is evaluated.
+    private list(this: mut<Expressions>, rows: TypedRows, id: ExpressionId, list: ListValue): void {
+        const start = leading(rows, list);
+        for (let i = list.count; i > 0; i -= 1) {
+            const part = rows.argument(list.first, i - 1);
+            if (i > start) this.push(new Fill(id, i - 1));
+            if (i === start) this.push(new Fill(id, null));
+            if (!is<ListSource>(rows.expressions.at(part).meaning)) this.push(new ConvertInput(part, list.element, ownedPassing));
+            this.push(new Visit(part, ownedPassing));
+        }
+        if (start === 0) this.push(new Fill(id, null));
+    }
+
     private visit(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, visit: Visit): void {
         const row = rows.expressions.at(visit.id);
         if (!frame.admit(row.node)) return;
@@ -156,16 +177,17 @@ class Expressions {
             this.put(frame.constants.add(new CallableConstant(row.type, target)));
             return;
         }
+        if (is<ListSource>(op)) {
+            const lent = frame.targets.kind(rows.expressions.at(op.list).type).same(kindSlice);
+            this.push(new Visit(op.list, lent ? readPassing : ownedPassing));
+            return;
+        }
         this.push(new Finish(visit));
         if (is<ValueCall>(op)) this.schedule(frame, rows, op);
         else if (is<DirectCall>(op)) this.inputs(frame, rows, op, false);
-        else if (is<ArrayValue>(op)) {
-            for (let i = op.count; i > 0; i -= 1) {
-                const id = rows.argument(op.first, i - 1);
-                this.push(new ConvertInput(id, op.element, ownedPassing));
-                this.push(new Visit(id, ownedPassing));
-            }
-        } else if (is<RecordValue>(op)) this.fields(rows, op);
+        else if (is<ArrayValue>(op)) this.elements(rows, op);
+        else if (is<ListValue>(op)) this.list(rows, visit.id, op);
+        else if (is<RecordValue>(op)) this.fields(rows, op);
         else if (is<Joining>(op)) {
             const parts = partsOf(rows, visit.id);
             for (let i = parts.count(); i > 0; i -= 1) this.push(new Visit(parts.at(i - 1), ownedPassing));
@@ -320,6 +342,8 @@ class Expressions {
             value = invokeValue(frame, row, rows.expressions.at(op.callee).type, op, this.values);
         } else if (is<ArrayValue>(op)) {
             value = buildArray(frame, row, op, this.values);
+        } else if (is<ListValue>(op)) {
+            value = popRow(this.values);
         } else if (is<RecordValue>(op)) {
             value = buildRecord(frame, rows, row, op, this.values);
         } else if (is<Joining>(op)) {
@@ -392,10 +416,20 @@ class Expressions {
         return this.drain(frame, rows);
     }
 
+    private fill(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, task: Fill): void {
+        const row = rows.expressions.at(task.id);
+        const list = row.meaning;
+        if (!is<ListValue>(list)) throw new Error("Expected a list with sources");
+        const position = task.position;
+        const made = position === null ? beginList(frame, rows, row, list, this.values) : fillList(frame, rows, row, position, this.values);
+        this.put(made);
+    }
+
     private drain(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows): Taken | null {
         while (rowCount(this.pending) !== 0) {
             const task = popRow(this.pending);
             if (is<Visit>(task)) this.visit(frame, rows, task);
+            else if (is<Fill>(task)) this.fill(frame, rows, task);
             else if (is<IndexInput>(task)) {
                 const snapshot = task.begin(frame, rows, this.segments, this.values);
                 this.push(snapshot);

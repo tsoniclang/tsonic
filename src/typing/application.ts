@@ -7,6 +7,7 @@ import type { NodeId } from "../syntax/node.js";
 import { hides, installed, misfit } from "./alternatives.js";
 import type { TypedRows } from "./body.js";
 import { Collection, gathering } from "./arrays.js";
+import { SpreadList } from "./spread.js";
 import { choose, only } from "./candidates.js";
 import { emptied, FunctionValue, noteFunction, settled } from "./callables.js";
 import { PartialCall } from "./callee.js";
@@ -125,6 +126,10 @@ export class Apply implements ImplicitlyCopyable {
         let given = new IdList<TypedExpression>();
         for (let i: uint32 = 0; i < this.invocation.count(); i += 1) given.append(results.pop());
         if (is<ResourceUse>(target)) {
+            const result = target.apply(context, rows, node, given, reports);
+            return result === null ? faulty(context, rows, node) : result;
+        }
+        if (is<SpreadList>(target)) {
             const result = target.apply(context, rows, node, given, reports);
             return result === null ? faulty(context, rows, node) : result;
         }

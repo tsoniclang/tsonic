@@ -76,7 +76,7 @@ function listEnd(form: Operation): Terminal | null {
 
 // Whether this ends the value of a field or `...list`.
 function endsPart(top: Operation, token: Terminal): boolean {
-    if (matches(top, openSpread)) return token.same(tokenComma) || token.same(tokenRParen);
+    if (matches(top, openSpread)) return token.same(tokenComma) || token.same(tokenRParen) || token.same(tokenRBracket);
     return matches(top, openField) && (token.same(tokenComma) || token.same(tokenRBrace));
 }
 
@@ -199,7 +199,7 @@ class ExpressionParser {
             appendRow<Pending>(this.frames.rows, new Operator(openArray, first, start, false));
             return this.next();
         }
-        if (this.scanner.kind().same(tokenSpread) && open !== null && listEnd(open) !== null && !matches(open, openArray)) {
+        if (this.scanner.kind().same(tokenSpread) && open !== null && listEnd(open) !== null) {
             if (!this.reports.enter(chargeExpression, depth, this.scanner.span())) return false;
             const first = this.events.count();
             const start = this.scanner.start();

@@ -279,7 +279,7 @@ const records = { name, size: 1, inner: { name } };
 const texts = `${name} has ${size}`;
 const pattern = /a+[b-z]/ims;
 const whole = longest(name, ...names);    // not built
-const joined = [first, ...names, ...move(others)];    // not built
+const joined = [first, ...names, ...move(others)];
 const older = { ...person, age: 56 };    // not built
 const arrows = [() => 1, x => x, (x: int32, y): int32 => { return x; }, async () => await f(), move(() => a)];
 ```

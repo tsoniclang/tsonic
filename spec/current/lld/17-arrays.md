@@ -147,8 +147,8 @@ Beside `Split` and `UnpackList`, core has no operation for a list or a slice oth
 | `builtAdd` | loan for change, value | | puts the value behind the last element |
 | `builtPop` | loan for change | element or `null` | takes the last element out |
 | `builtInsert` | loan for change, `uint32`, value | | the later elements move up by one, and the value gets the position. `adds` holds. It cannot fail: in front of it lowering writes `Call count`, an `Arithmetic` that adds one, and a `Bound` for the position. All inputs have their values then, and the operation has taken none, so the exits of the `Bound` release the value like every other temporary. |
-| `builtAppend` (not built) | loan for change, loan for reading of a `Slice<T>`, `uint32` | | copies of all elements behind the last one, for a `T` that is copied implicitly. The number says how many places will be needed after that, so that one block is enough. |
-| `builtAppendOwned` (not built) | loan for change, `T[]` or `T[N]` to take, `uint32` | | the same with the elements themselves. The list that is taken has none afterwards. `adds` holds. |
+| `builtAppend` | loan for change, `uint32`, loan for reading of a `Slice<T>` | | copies of all elements behind the last one, for a `T` that is copied implicitly. The number says how many places will be needed after that, so that one block is enough. |
+| `builtAppendOwned` | loan for change, `uint32`, `T[]` or `T[N]` to take | | the same with the elements themselves. The list that is taken has none afterwards. `adds` holds. |
 | `builtRemove` | loan for change, `uint32` | element | takes one out, the later ones move down. Fails with Bounds. |
 | `builtExchange` | loan for change of an array, a list or a slice; `uint32`; `uint32` | | the two elements change places. Fails with Bounds. |
 | `builtReplaceValue` | loan for change of any place, value | what was there | no operation of a list: it replaces the whole of what its first input refers to. `BuiltIn.replaces()` says so, and it is the only one. A target needs no storage for this loan. It reads the place, writes the whole place and gives back what it has read. |
@@ -242,20 +242,18 @@ sum(...list);        // the array itself, without a copy
 
 ## 11. Elements of another list
 
-State: not built.
-
     const all = [first, ...names, last];
     const both = [...move(left), ...move(right)];
     const copy = [...numbers];
 
 - `...source` stands for the elements of an array `T[N]`, a list or a slice, in their order. It can stand at every position of a literal and more than once. Another source, such as a map, a text or a sequence, is LOOP03, whose text proposes a loop with `add`.
-- **The literal is always a list** `T[]`, whatever the sources are. Where the place asks for a `T[N]` it is BODY02. Where it asks for a `Slice<T>`, it is a part of a list that ends with the statement. **Reason:** the length of a fixed array is written or can be counted in the literal, and here it depends on another declaration.
+- **The literal is always a list** `T[]`, whatever the sources are. Where the place asks for a `T[N]` it is BODY02, and CALL06 if a call has to find this `N`. Where it asks for a `Slice<T>`, it is a part of a list that ends with the statement. **Reason:** the length of a fixed array is written or can be counted in the literal, and here it depends on another declaration.
 - **Type.** The type of the elements comes from the place, and otherwise from the elements and the sources together, by the rules of a literal without `...`. Each source has exactly this type of elements: `[...bytes]` is no `int32[]` for a `uint8[]`.
 - **Ownership** is that of [destructuring](20-records-and-patterns.md#7-destructuring). From a new value, such as `move(a)` or the result of a call, the elements move. From a place that exists they are copied if their type is copied implicitly: numbers, texts, records of these. Otherwise it is BODY04, and the text proposes `...move(a)`.
 - **Order.** The parts are evaluated and put into the list from left to right, each when it is its turn. So `[...a, change(a)]` has the elements of `a` from before the call. If a part fails, the list ends with what it has.
 - `[...a]` is the way to copy a list, so there is no `clone`.
 
-**How it is made.** The parser has `Spread` around the element, the node of section 10. `typing/brackets` checks its operand as one of a slice and gives a `Collection` with marked parts. Lowering makes an `ArrayBuild` of an empty list, or of the elements before the first `...`, then `builtAppend` or `builtAppendOwned` for each source and `builtAdd` for each element between. The third input of an append is the number of single elements that still come. So a literal with one source has one block of exactly the right size. Core has no new operation. On .NET an append is `Span.CopyTo`, on Mojo `extend`, on JavaScript a loop with `push`, because `push(...a)` fails for a large `a`.
+**How it is made.** The parser has `Spread` around the element, the node of section 10. `typing/spread` makes a `ListValue` of the elements and the sources. The operand of a source is a `Slice<T>` whose elements are copied, or an owned array or list. `typing/brackets` has it as an element that says something about `T`. Lowering makes an `ArrayBuild` of an empty list, or of the elements before the first `...`, then `builtAppend` or `builtAppendOwned` for each source and `builtAdd` for each element after it, each when its value is there. The second input of an append is the number of single elements that still come. So a literal that begins with its only source has one block of exactly the right size. Core has no new operation. On .NET an append is `Span.CopyTo`, on Mojo `extend`, on JavaScript a loop with `push`, because `push(...a)` fails for a large `a`.
 
 The two constants are operations of core and no members of a list. `a.addAll(b)` is not in the design.
 

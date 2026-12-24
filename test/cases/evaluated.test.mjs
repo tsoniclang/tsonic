@@ -84,6 +84,8 @@ const left = [
         "generics/literal-arguments:an-element-that-throws",
         "lists/parts:a-default-before-a-missing-position",
         "lists/insert:the-value-is-released-if-it-fails",
+        "lists/spread:a-part-that-fails-releases-the-others",
+        "lists/spread:released-once",
         "lists/parts:a-later-value-fails",
         "lists/parts:a-new-array-that-is-long-enough",
         "lists/parts:the-release-of-what-is-left",

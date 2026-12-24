@@ -4,7 +4,7 @@ import { Id } from "../base/id.js";
 import { Slot } from "../core/slot.js";
 import type { Block } from "../core/block.js";
 import type { Taken } from "../core/place.js";
-import { Error, is, type ImplicitlyCopyable, type mut } from "../platform/core.js";
+import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, type List, rowAt, rowCount } from "../platform/list.js";
 import { kindAbsence, lengthVaries, hasEntries } from "../types/domains.js";
 import { type PassingMode, readPassing, type TypeId } from "../types/type-rows.js";
@@ -27,6 +27,17 @@ export class Visit implements ImplicitlyCopyable {
     constructor(id: ExpressionId, mode: PassingMode | null) {
         this.id = id;
         this.mode = mode;
+    }
+}
+
+// The next part of a list goes into it. Without a position the list begins with the elements that are there.
+export class Fill implements ImplicitlyCopyable {
+    readonly id: ExpressionId;
+    readonly position: uint32 | null;
+
+    constructor(id: ExpressionId, position: uint32 | null) {
+        this.id = id;
+        this.position = position;
     }
 }
 
@@ -192,4 +203,4 @@ export function scheduleIndices(frame: Frame, rows: TypedRows, segments: mut<Are
     }
 }
 
-export type Task = IndexInput | Snapshot | ConvertInput | CopiedInput | Visit | Finish | Arm | Project | Selection | Computed;
+export type Task = IndexInput | Snapshot | ConvertInput | CopiedInput | Visit | Fill | Finish | Arm | Project | Selection | Computed;

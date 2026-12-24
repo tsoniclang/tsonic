@@ -11,7 +11,8 @@ import type { Types } from "../types/formation.js";
 import { ownedPassing, Partition, type TypeId, type TypeRow } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
-import { type ExpressionId, FieldAt, Lesson, Projection, ShapeTest, SharedMember, type TypedExpression } from "./expressions.js";
+import { type ExpressionId, Lesson, Projection, ShapeTest, type TypedExpression } from "./expressions.js";
+import { FieldAt, SharedMember } from "./field-rows.js";
 import { rights } from "./places.js";
 
 // The shape of a test, and where it is written.

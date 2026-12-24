@@ -23,6 +23,7 @@ import { ArrayType } from "../syntax/type-syntax.js";
 import { scalarDomain, hasEntries, libraryKind } from "../types/domains.js";
 import type { TypeId, TypeRange, TypeRow } from "../types/type-rows.js";
 import { type Collection, factory, zeros } from "./arrays.js";
+import type { SpreadList } from "./spread.js";
 import type { TypedRows } from "./body.js";
 import { FunctionValue, isFunction } from "./callables.js";
 import type { Context } from "./context.js";
@@ -122,7 +123,7 @@ function called(value: CoreDeclaration): boolean {
 }
 
 export type Construction = Overloads | DeclaredCall | OpenCall | PartialCall | DefaultObject | Collection | NewError | ResourceUse;
-export type Selection = Overloads | FunctionValue | PartialCall | Collection | NewError | ResourceUse | DeclaredCall | OpenCall | ScalarCall | CheckedCall
+export type Selection = Overloads | FunctionValue | PartialCall | Collection | SpreadList | NewError | ResourceUse | DeclaredCall | OpenCall | ScalarCall | CheckedCall
     | Explicit | Pattern | Wrapping;
 
 const noRest = "An array with ... goes only to an input with ..., as in function sum(...values: Slice<int32>). Give the array itself.";

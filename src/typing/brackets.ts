@@ -9,7 +9,7 @@ import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from 
 import { appendRow, createList, exchangeRow, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import { ArrayLiteral } from "../syntax/expression.js";
 import type { NodeId } from "../syntax/node.js";
-import { Kind, kindArray, kindNever, kindUnion } from "../types/domains.js";
+import { hasElements, Kind, kindArray, kindList, kindNever, kindUnion } from "../types/domains.js";
 import { accepts } from "../types/relations.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
@@ -23,6 +23,7 @@ import type { Inference } from "./inference.js";
 import { silent } from "./interfaces.js";
 import { fitNumber, writtenNumber } from "./literals.js";
 import { Peers } from "./peers.js";
+import { elementNode, listOf, spreadAt, spreads } from "./spread.js";
 
 // The literal itself or something in it. It is a literal with `count` elements, a number with a domain, or a value.
 class Part implements ImplicitlyCopyable {
@@ -30,8 +31,11 @@ class Part implements ImplicitlyCopyable {
     readonly depth: uint32;
     readonly count: uint32 | null;
     readonly domain: NumericDomain | null;
+    // The list in `...list`, or a literal with such a part.
+    readonly several: boolean;
 
-    constructor(node: NodeId, depth: uint32, count: uint32 | null, domain: NumericDomain | null) {
+    constructor(node: NodeId, depth: uint32, count: uint32 | null, domain: NumericDomain | null, several: boolean) {
+        this.several = several;
         this.node = node;
         this.depth = depth;
         this.count = count;
@@ -54,7 +58,7 @@ class Level implements ImplicitlyCopyable {
     }
 }
 
-// A value with its type.
+// A value with its type, or with that of its elements if they stand here.
 class Given implements ImplicitlyCopyable {
     readonly id: ExpressionId;
     readonly type: TypeId;
@@ -116,17 +120,25 @@ export class Brackets {
     }
 
     // What the values beside this one are.
-    expected(position: uint32): TypeId | null { return rowAt(this.levels, rowAt(this.parts, position).depth).type; }
+    expected(position: uint32): TypeId | null {
+        const part = rowAt(this.parts, position);
+        return part.several ? null : rowAt(this.levels, part.depth).type;
+    }
+
+    source(position: uint32): boolean { return rowAt(this.parts, position).several; }
 
     // A value that never arrives says nothing about its type.
     give(this: mut<Brackets>, context: Context, rows: TypedRows, position: uint32, id: ExpressionId): void {
         const value: TypedExpression = rows.expressions.at(id);
-        exchangeRow<Given | null>(this.values, position, new Given(id, value.type));
+        const part = rowAt(this.parts, position);
+        const types = context.headers.types();
+        const type = part.several && hasElements(types.kind(value.type)) ? types.argument(value.type, 0) : value.type;
+        exchangeRow<Given | null>(this.values, position, new Given(id, type));
         if (is<Faulty>(value.meaning)) this.sound = false;
-        const depth = rowAt(this.parts, position).depth;
+        const depth = part.depth;
         const level: Level = rowAt(this.levels, depth);
-        if (level.type !== null || is<Faulty>(value.meaning) || context.headers.types().kind(value.type).same(kindNever)) return;
-        exchangeRow(this.levels, depth, new Level(value.type, level.literal, level.domain));
+        if (level.type !== null || is<Faulty>(value.meaning) || types.kind(type).same(kindNever)) return;
+        exchangeRow(this.levels, depth, new Level(type, level.literal, level.domain));
     }
 
     // Takes the values from the end of the list.
@@ -138,12 +150,13 @@ export class Brackets {
 
     // The type of the literal at this position without a place. Null if it has no elements.
     private alone(context: mut<Context>, position: uint32): Alone | null {
-        let counts = new Uint32Vector(0xffff_ffff);
+        // Null for a list.
+        let counts = createList<uint32 | null>();
         let found: Alone | null = null;
         let literal: uint32 | null = position;
         while (literal !== null) {
             const part: Part = rowAt(this.parts, literal);
-            counts.append(part.count ?? 0);
+            appendRow<uint32 | null>(counts, part.several ? null : part.count ?? 0);
             let domain: NumericDomain | null = null;
             let at: uint32 = literal + 1;
             literal = null;
@@ -167,7 +180,10 @@ export class Brackets {
         }
         if (found === null) return null;
         let type = found.type;
-        while (counts.count() !== 0) type = arrayOf(context, type, counts.pop());
+        while (rowCount(counts) !== 0) {
+            const count = popRow(counts);
+            type = count === null ? listOf(context, type) : arrayOf(context, type, count);
+        }
         return new Alone(type, found.said);
     }
 
@@ -215,7 +231,10 @@ export class Brackets {
             }
             if (literal === null) return true;
             if (!defaults && context.headers.types().kind(array).same(kindArray)) {
-                const count = countOf(context, rowAt(this.parts, literal).count ?? 0);
+                const part: Part = rowAt(this.parts, literal);
+                // Nobody can say here how many elements it has.
+                if (part.several) return false;
+                const count = countOf(context, part.count ?? 0);
                 if (!solution.match(context, context.headers.types().extent(array), count, node, reports)) return false;
             }
             pattern = context.headers.types().argument(array, 0);
@@ -224,7 +243,8 @@ export class Brackets {
     }
 
     // The array that the literal at this position is in this place. Null if the place takes no such array.
-    private placed(context: mut<Context>, position: uint32, count: uint32, place: TypeId, reports: mut<Reports>): TypeId | null {
+    private placed(context: mut<Context>, position: uint32, place: TypeId, reports: mut<Reports>): TypeId | null {
+        const part: Part = rowAt(this.parts, position);
         const types = context.headers.types();
         const array = asked(types, place);
         if (array === null) {
@@ -232,8 +252,10 @@ export class Brackets {
             const site = context.bindings.syntax().span(this.node(position));
             return own !== null && accepts(context.headers.types(), place, own.type, reports, site) ? own.type : null;
         }
-        const size = types.kind(array).same(kindArray) ? types.size(types.extent(array)) : null;
-        return size === null || size === count ? array : null;
+        if (!types.kind(array).same(kindArray)) return array;
+        const size = types.size(types.extent(array));
+        const count = part.count;
+        return !part.several && (size === null || (count !== null && size === count)) ? array : null;
     }
 
     // Whether the elements fit a parameter by their types. Each literal and each element has a grade, and lower is better.
@@ -249,17 +271,18 @@ export class Brackets {
             const count = part.count;
             const domain = part.domain;
             if (value !== null) {
-                if (misfit(context, rows, place, value.id, reports) !== null) return false;
+                const apart = part.several ? !value.type.same(place) : misfit(context, rows, place, value.id, reports) !== null;
+                if (apart) return false;
                 grades.append(value.type.same(place) ? 0 : 1);
             } else if (domain !== null) {
                 const grade = numberGrade(context, part.node, domain, place, reports);
                 if (grade === null) return false;
                 grades.append(grade);
             } else if (count !== null) {
-                const array = this.placed(context, i, count, place, reports);
+                const array = this.placed(context, i, place, reports);
                 if (array === null) return false;
                 const types = context.headers.types();
-                const form: uint32 = types.kind(array).same(kindArray) ? 0 : 2;
+                const form: uint32 = types.kind(array).same(part.several ? kindList : kindArray) ? 0 : 2;
                 grades.append(array.same(place) ? form : form + 1);
                 if (places.count() === part.depth + 1) places.append(types.argument(array, 0));
             } else throw new Error("An element without a value");
@@ -318,15 +341,19 @@ export function brackets(context: Context, root: NodeId, reports: mut<Reports>):
     appendRow(pending, new Step(root, 0));
     while (rowCount(pending) !== 0 && !reports.stopped()) {
         const step = popRow(pending);
+        if (spreadAt(syntax, step.node)) {
+            result.add(new Part(elementNode(syntax, step.node), step.depth, null, null, true));
+            continue;
+        }
         const literal = ungroup(syntax, step.node);
         const data = syntax.production(literal);
         if (!is<ArrayLiteral>(data)) {
-            result.add(new Part(step.node, step.depth, null, peers.inspect(syntax, step.node, reports)));
+            result.add(new Part(step.node, step.depth, null, peers.inspect(syntax, step.node, reports), false));
             continue;
         }
         const count = data.elements.count;
         if (!reports.admitWork(chargeCandidate, count, syntax.span(literal))) break;
-        result.add(new Part(step.node, step.depth, count, null));
+        result.add(new Part(step.node, step.depth, count, null, spreads(syntax, literal, data)));
         for (let i = count; i > 0; i -= 1) {
             appendRow(pending, new Step(syntax.child(literal, data.elements.first + i - 1), step.depth + 1));
         }

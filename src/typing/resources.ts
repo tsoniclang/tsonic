@@ -21,7 +21,8 @@ import { ownedPassing, ParameterList, readPassing, type TypeId, type TypeRow } f
 import type { TypedRows } from "./body.js";
 import { settled } from "./callables.js";
 import type { Context } from "./context.js";
-import { Arrival, type ExpressionId, Faulty, Payload, Rights, type TypedExpression } from "./expressions.js";
+import { Arrival, type ExpressionId, Faulty, Payload, type TypedExpression } from "./expressions.js";
+import { Rights } from "./field-rows.js";
 import { Destination } from "./findings.js";
 import { unknownName } from "./missing.js";
 import { type Form, looking, type Offer, offeredByName, type Result, type Shape, shapeBytes, shapeCount, shapeGuard, shapeInside, shapeNothing,
