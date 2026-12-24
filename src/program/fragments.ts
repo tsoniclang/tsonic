@@ -46,7 +46,7 @@ export class Early {
         reports: mut<Reports>): TypeId | null {
         let demand = new Demand(this.bindings, demandCode);
         let code = new ProgramRows();
-        let group = new PrivateGroup(inputs, this.reached, this.asked);
+        let group = new PrivateGroup(this.bindings, inputs, this.reached, this.asked);
         if (!group.verify(headers, bodies, demand, code, reports)) {
             this.sound = false;
             return null;

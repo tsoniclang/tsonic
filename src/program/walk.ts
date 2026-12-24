@@ -15,7 +15,7 @@ import { Field } from "../syntax/declaration.js";
 import type { NodeId } from "../syntax/node.js";
 import { Application, ClassType, ConstructorType, InterfaceType, LibraryType, RecordType, Signature, type TypeId, type TypeRange,
     UnionType } from "../types/type-rows.js";
-import type { TypedBody } from "../typing/body.js";
+import type { TypedBody, TypedRows } from "../typing/body.js";
 import { DirectCall, FunctionReference, ModuleRead, Shown, type TypedExpression } from "../typing/expressions.js";
 import type { Local } from "../typing/locals.js";
 import type { Selected } from "../typing/targets.js";
@@ -46,8 +46,8 @@ class Names {
 // of an interface.
 export function headersOf(bindings: Bindings, tasks: HeaderTasks, step: Named, work: mut<List<Step>>): void {
     const shape = tasks.types().at(step.type).shape;
-    if (!is<ClassType | InterfaceType>(shape)) return;
-    const owner = shape.declaration;
+    const owner = is<ClassType>(shape) ? shape.declaration : is<InterfaceType>(shape) ? shape.declaration : null;
+    if (owner === null) return;
     for (let next = owner.position + 1; next < bindings.count(); next += 1) {
         if (!bindings.syntax().belongsTo(next, owner.position)) return;
         const id = bindings.declarationAt(next);
@@ -148,7 +148,7 @@ export class Walk {
 
     // Only the declarations that committed calls chose, and the constants that are read.
     private body(this: mut<Walk>, names: mut<Names>, body: TypedBody, work: mut<List<Step>>, reports: mut<Reports>): boolean {
-        const rows = body.rows;
+        const rows: borrow<TypedRows> = body.rows;
         for (let i = rowCount(rows.arrows); i > 0; i -= 1) {
             if (!this.body(names, rowAt(rows.arrows, i - 1), work, reports)) return false;
         }
@@ -173,6 +173,14 @@ export class Walk {
         return true;
     }
 
+    // A class or an interface with its type arguments.
+    private applied(this: mut<Walk>, names: mut<Names>, step: Named, owner: DeclarationId, work: mut<List<Step>>,
+        reports: mut<Reports>): boolean {
+        const actuals = this.headers.types().actuals(step.type);
+        this.argumentsOf(names, step.site, actuals);
+        return this.bounded(step.site, owner, actuals, work, reports);
+    }
+
     private declared(names: mut<Names>, site: NodeId, owner: DeclarationId): void {
         for (let i: uint32 = 0; i < this.bindings.fieldCount(owner); i += 1) {
             const field = this.headers.at(this.bindings.fieldAt(owner, i));
@@ -189,19 +197,18 @@ export class Walk {
         let names = new Names();
         if (is<UnionType>(shape)) this.argumentsOf(names, site, shape.alternatives);
         if (is<RecordType>(shape)) this.argumentsOf(names, site, shape.fields);
-        if (is<LibraryType | Application>(shape)) this.argumentsOf(names, site, shape.actuals);
+        if (is<LibraryType>(shape)) this.argumentsOf(names, site, shape.actuals);
+        if (is<Application>(shape)) this.argumentsOf(names, site, shape.actuals);
         if (is<Signature>(shape)) this.signature(names, site, step.type);
         if (is<ConstructorType>(shape)) names.add(site, shape.template);
-        if (is<ClassType | InterfaceType>(shape)) {
-            this.argumentsOf(names, site, shape.actuals);
-            if (!this.bounded(site, shape.declaration, shape.actuals, work, reports)) return false;
-        }
         if (is<ClassType>(shape)) {
+            if (!this.applied(names, step, shape.declaration, work, reports)) return false;
             this.declared(names, site, shape.declaration);
             const hook = this.headers.dropHook(shape.declaration);
             if (hook !== null) appendRow<Step>(work, new Helper(site, hook));
         }
         if (is<InterfaceType>(shape)) {
+            if (!this.applied(names, step, shape.declaration, work, reports)) return false;
             const members = requirements(this.bindings, shape.declaration);
             for (let i: uint32 = 0; i < members.count(); i += 1) {
                 const member = this.headers.at(members.at(i));

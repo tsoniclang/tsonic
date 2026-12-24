@@ -89,7 +89,12 @@ export class Activations {
         this.claims = reached.claims;
     }
 
-    finish(this: owned<Activations>): Requests { return move(this.inputs); }
+    finish(this: owned<Activations>): Requests {
+        const empty = new Requests(0);
+        const inputs = move(this.inputs);
+        this.inputs = move(empty);
+        return move(inputs);
+    }
 
     private operands(this: mut<Activations>, headers: mut<Headers>, group: mut<Demand>, source: Source, reports: mut<Reports>): boolean {
         const first = this.inputs.end();

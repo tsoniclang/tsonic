@@ -1,0 +1,187 @@
+{
+  "rules": [
+    {
+      "rule": "a value that a type needs can come from everything that its code can run",
+      "cases": [
+        {
+          "name": "method-behind-a-bound",
+          "source": [
+            "const four: int32 = two() + 2; function two(): int32 { return 2; }",
+            "interface I { n(): int32; }",
+            "class A implements I { constructor() {} n(): int32 { return comptime(four + 1); } }",
+            "function g<T extends I>(x: T): int32 { return x.n(); }",
+            "function made(): int32 { return g(new A()); }",
+            "const m: uint32 = uint32(made());",
+            "function z(): int32[m] { return new int32[m](); }",
+            "export function run(): uint32 { return m; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 5 }]
+        },
+        {
+          "name": "method-without-a-written-result",
+          "source": [
+            "interface I { n(): int32; }",
+            "class A implements I { constructor() {} n(): int32 { return h(); } }",
+            "function h() { return int32(6); }",
+            "function g<T extends I>(x: T): int32 { return x.n(); }",
+            "function made(): int32 { return g(new A()); }",
+            "const m: uint32 = uint32(made());",
+            "function z(): int32[m] { return new int32[m](); }",
+            "export function run(): uint32 { return m; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 6 }]
+        },
+        {
+          "name": "cleanup-method",
+          "source": [
+            "class A { x: int32; constructor() { this.x = 0; } @drop end(this: mut<A>): void { this.x = h(); } }",
+            "function h() { return int32(6); }",
+            "function made(): int32 { const a = new A(); return 5; }",
+            "const m: uint32 = uint32(made());",
+            "function z(): int32[m] { return new int32[m](); }",
+            "export function run(): uint32 { return m; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 5 }]
+        },
+        {
+          "name": "cleanup-method-that-reads-a-constant",
+          "source": [
+            "const four: int32 = two() + 2; function two(): int32 { return 2; }",
+            "class A { x: int32; constructor() { this.x = 0; } @drop end(this: mut<A>): void { this.x = four; } }",
+            "function made(): int32 { const a = new A(); return 5; }",
+            "const m: uint32 = uint32(made());",
+            "function z(): int32[m] { return new int32[m](); }",
+            "export function run(): uint32 { return m; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 5 }]
+        },
+        {
+          "name": "field-with-a-type-that-waits",
+          "source": [
+            "const w: uint32 = two(); function two(): uint32 { return 2; }",
+            "class B { x: int32[w]; constructor() { this.x = new int32[w](); } }",
+            "class A { b: B | null; constructor() { this.b = null; } }",
+            "function made(): int32 { const a = new A(); return 5; }",
+            "const m: uint32 = uint32(made());",
+            "function z(): int32[m] { return new int32[m](); }",
+            "export function run(): uint32 { return m; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 5 }]
+        },
+        {
+          "name": "method-with-an-optional-input",
+          "source": [
+            "const four: int32 = two() + 2; function two(): int32 { return 2; }",
+            "class A { x: int32; constructor() { this.x = 0; } @drop end(this: mut<A>): void { this.x = comptime(four + 1); } }",
+            "interface I { n(a: A | null): int32; }",
+            "class K implements I { constructor() {} n(a: A | null): int32 { return 7; } }",
+            "function made(): int32 { const i: I = new K(); return i.n(null); }",
+            "const m: uint32 = uint32(made());",
+            "function z(): int32[m] { return new int32[m](); }",
+            "export function run(): uint32 { return m; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 7 }]
+        },
+        {
+          "name": "local-without-a-value",
+          "source": [
+            "const four: int32 = two() + 2; function two(): int32 { return 2; }",
+            "class A { x: int32; constructor() { this.x = 0; } @drop end(this: mut<A>): void { this.x = comptime(four + 1); } }",
+            "function e(x: A | null): int32 { return 7; }",
+            "function made(): int32 { let a: A | null = null; return e(a); }",
+            "const m: uint32 = uint32(made());",
+            "function z(): int32[m] { return new int32[m](); }",
+            "export function run(): uint32 { return m; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 7 }]
+        },
+        {
+          "name": "type-argument",
+          "source": [
+            "const four: int32 = two() + 2; function two(): int32 { return 2; }",
+            "class A { x: int32; constructor() { this.x = 0; } @drop end(this: mut<A>): void { this.x = comptime(four + 1); } }",
+            "function e<T>(): int32 { return 7; }",
+            "function made(): int32 { return e<A>(); }",
+            "const m: uint32 = uint32(made());",
+            "function z(): int32[m] { return new int32[m](); }",
+            "export function run(): uint32 { return m; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 7 }]
+        },
+        {
+          "name": "request-of-a-function",
+          "source": [
+            "const four: int32 = two() + 2; function two(): int32 { return 2; }",
+            "class A { x: int32; constructor() { this.x = 0; } @drop end(this: mut<A>): void { this.x = comptime(four + 1); } }",
+            "function made(): int32 { const a = new A(); return 5; }",
+            "export function run(): uint32 { const n = comptime(uint32(made())); const b = new int32[n](); return n; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 5 }]
+        },
+        {
+          "name": "request-of-a-generic-function",
+          "source": [
+            "class A<N extends comptime<int32>> { x: int32; constructor() { this.x = 0; } @drop end(this: mut<A<N>>): void { this.x = comptime(N + 1); } }",
+            "function made(): int32 { const a = new A<2>(); return 5; }",
+            "export function run(): uint32 { const n = comptime(uint32(made())); const b = new int32[n](); return n; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "run", "gives": 5 }]
+        }
+      ]
+    },
+    {
+      "rule": "a value that needs itself is refused",
+      "cases": [
+        {
+          "name": "field-of-its-own-size",
+          "source": [
+            "class B { x: int32[m]; constructor() { this.x = new int32[m](); } }",
+            "class A { b: B | null; constructor() { this.b = null; } }",
+            "function made(): int32 { const a = new A(); return 5; }",
+            "const m: uint32 = uint32(made());",
+            "function z(): int32[m] { return new int32[m](); }",
+            "export function run(): uint32 { return m; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST02", "at": "m", "start": 188, "end": 189, "related": [{ "at": "made()", "start": 207, "end": 213 }, { "at": "new A()", "start": 161, "end": 168 }, { "at": "{ this.b = null; }", "start": 105, "end": 123 }, { "at": "m", "start": 19, "end": 20 }] }
+          ]
+        },
+        {
+          "name": "cleanup-method-that-makes-an-array-of-it",
+          "source": [
+            "class A { x: int32; constructor() { this.x = 0; } @drop end(this: mut<A>): void { const a = new int32[m](); } }",
+            "function made(): int32 { const a = new A(); return 5; }",
+            "const m: uint32 = uint32(made());",
+            "function z(): int32[m] { return new int32[m](); }",
+            "export function run(): uint32 { return m; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST02", "at": "m", "start": 174, "end": 175, "related": [{ "at": "made()", "start": 193, "end": 199 }, { "at": "new A()", "start": 147, "end": 154 }, { "at": "{ this.x = 0; }", "start": 34, "end": 49 }, { "at": "m", "start": 102, "end": 103 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

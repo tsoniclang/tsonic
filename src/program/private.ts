@@ -47,8 +47,18 @@ export class Reached {
     }
 }
 
+// Whether a generic function among them has requests of its own.
+export function requestsIn(bindings: Bindings, headers: Headers, helpers: IdList<Declaration>): boolean {
+    for (let i: uint32 = 0; i < helpers.count(); i += 1) {
+        const id = helpers.at(i);
+        if (bindings.hasRequests(id) && generic(bindings, headers, id)) return true;
+    }
+    return false;
+}
+
 // The roots of one private group. The module constants keep their positions, the operands follow, then the question.
 export class PrivateGroup {
+    private readonly bindings: borrow<Bindings, bindings>;
     private readonly inputs: borrow<Initializers, inputs>;
     private readonly reached: borrow<Reached, reached>;
     private readonly asked: borrow<Asked | null, asked>;
@@ -56,7 +66,8 @@ export class PrivateGroup {
     private operands: Requests;
     private sites: PairIndex;
 
-    constructor(inputs: Initializers, reached: Reached, asked: Asked | null) {
+    constructor(bindings: Bindings, inputs: Initializers, reached: Reached, asked: Asked | null) {
+        this.bindings = bindings;
         this.inputs = inputs;
         this.reached = reached;
         this.asked = asked;
@@ -135,7 +146,7 @@ export class PrivateGroup {
         for (let i: uint32 = 0; i < helpers.count(); i += 1) {
             const id = helpers.at(i);
             // The proof of a generic function keeps its requests. An application asks for them.
-            if (generic(group.bindings, headers, id)) continue;
+            if (generic(this.bindings, headers, id)) continue;
             if (!search.definition(headers, group, bodies.source(id), reports)) return false;
         }
         return bodies.expand(headers, group, search, reports);
@@ -146,7 +157,7 @@ export class PrivateGroup {
         reports: mut<Reports>): boolean {
         const paid = reports.instanceCount();
         const quiet = reports.beginTrial();
-        let search = new Activations(group.bindings, this.count(), this.reached);
+        let search = new Activations(this.bindings, this.count(), this.reached);
         const complete = this.search(headers, bodies, group, search, reports);
         reports.discardTrial(quiet);
         if (!complete) return false;

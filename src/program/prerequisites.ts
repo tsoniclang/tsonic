@@ -29,7 +29,7 @@ import type { Initializers } from "./initializers.js";
 import type { Intact } from "./intact.js";
 import { decides, Needs, outlook, running } from "./needs.js";
 import type { Evaluations } from "./outcomes.js";
-import { Asked, Reached } from "./private.js";
+import { Asked, Reached, requestsIn } from "./private.js";
 import { ask, check, generic, request, written } from "./translation.js";
 import { headersOf, Walk } from "./walk.js";
 
@@ -264,7 +264,9 @@ export class Order {
         reports: mut<Reports>): boolean {
         const id = step.id;
         const walk = this.walk();
-        if (tasks.term(id) !== null || this.followed.lookup(id.position, walk) !== null) return this.done();
+        // The requests of the project run again, also those of a constant that has its value.
+        const known = tasks.term(id) !== null && (walk !== 0 || !this.inputs.has(id));
+        if (known || this.followed.lookup(id.position, walk) !== null) return this.done();
         if (step.site !== null && this.inputs.refused(id)) return this.done();
         if (!this.inputs.has(id)) return this.initializer(bindings, tasks, id, entering, reports);
         this.followed.insert(id.position, walk, 0);
@@ -296,13 +298,9 @@ export class Order {
         let constants = new IdList<Declaration>();
         for (let i = marks.found.constants; i < this.constants.count(); i += 1) constants.append(this.constants.at(i));
         let helpers = new IdList<Declaration>();
-        let applied = false;
+        for (let i = marks.found.helpers; i < this.helpers.count(); i += 1) helpers.append(this.helpers.at(i));
         const headers = tasks.view();
-        for (let i = marks.found.helpers; i < this.helpers.count(); i += 1) {
-            const id = this.helpers.at(i);
-            helpers.append(id);
-            if (bindings.hasRequests(id) && generic(bindings, headers, id)) applied = true;
-        }
+        const applied = requestsIn(bindings, headers, helpers);
         return new Reached(move(constants), move(helpers), applied, false);
     }
 
@@ -563,6 +561,13 @@ export class Order {
             if (!this.run(bindings, tasks, new Reach(null, bindings.whole(id)), reports)) return false;
         }
         return true;
+    }
+
+    // The functions that were followed since the last failure.
+    followedHelpers(): IdList<Declaration> {
+        let result = new IdList<Declaration>();
+        for (let i: uint32 = 0; i < this.helpers.count(); i += 1) result.append(this.helpers.at(i));
+        return move(result);
     }
 
     select(this: mut<Order>, bindings: Bindings, headers: Headers): void { this.bodies.select(bindings, headers); }

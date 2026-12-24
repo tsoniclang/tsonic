@@ -2,8 +2,9 @@ import { Id } from "../base/id.js";
 import { Constants } from "./constants.js";
 import { Bodies } from "./bodies.js";
 import { type InstanceId } from "../core/key.js";
+import type { IdList } from "../base/id-list.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { type DeclarationId, spelling } from "../names/declaration.js";
+import { type Declaration, type DeclarationId, spelling } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
 import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { Counterparts } from "../signatures/counterpart.js";
@@ -29,19 +30,22 @@ function declarations(bindings: Bindings, tasks: mut<HeaderTasks>, bodies: mut<B
     let order = new Order(constants.evaluations, bodies, constants.requests);
     const ready = !reports.hasErrors() && order.headers(bindings, tasks, reports);
     if (reports.stopped()) return false;
+    // The headers that are complete can be used, also through an interface.
+    if (!ready && !tasks.membersReady(bindings, reports)) return false;
     const intact = ready ? null : Intact.after(bindings, tasks, reports);
     return !reports.stopped() && order.types(bindings, tasks, intact, reports);
 }
 
-// The code that runs with the constants of the project. It is checked before any of it runs.
+// The functions that the constants of the project can run. They are checked before any of them runs. Null after a finding.
 function reachable(bindings: Bindings, tasks: mut<HeaderTasks>, bodies: mut<Bodies>, constants: mut<Constants>,
-    reports: mut<Reports>): boolean {
+    reports: mut<Reports>): IdList<Declaration> | null {
     let order = new Order(constants.evaluations, bodies, constants.requests);
-    if (!order.initializers(bindings, tasks, reports)) return false;
-    if (reports.hasErrors()) return true;
+    if (!order.initializers(bindings, tasks, reports)) return null;
+    const helpers = order.followedHelpers();
+    if (reports.hasErrors()) return move(helpers);
     const headers = tasks.view();
     order.select(bindings, headers);
-    return order.functions(bindings, tasks, reports);
+    return order.functions(bindings, tasks, reports) ? move(helpers) : null;
 }
 
 function constructors(bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): boolean {
@@ -67,17 +71,20 @@ function build(bindings: Bindings, tasks: mut<HeaderTasks>, roots: Roots, rows: 
     let constants = new Constants(new Evaluations(reports.evaluation()));
     if (!declarations(bindings, tasks, bodies, constants, reports)) return null;
     if (reports.hasErrors()) {
-        if (!reachable(bindings, tasks, bodies, constants, reports)) return null;
+        const helpers = reachable(bindings, tasks, bodies, constants, reports);
+        if (helpers === null) return null;
         let headers = tasks.view();
-        constants.independent(bindings, headers, bodies, false, reports);
+        constants.independent(bindings, headers, bodies, move(helpers), false, reports);
         return null;
     }
     if (!tasks.finishDomains(bindings, reports) || !tasks.finishStorage(bindings, reports)) return null;
     if (reports.hasErrors()) return null;
-    if (!constructors(bindings, tasks, reports) || !reachable(bindings, tasks, bodies, constants, reports)) return null;
+    if (!constructors(bindings, tasks, reports)) return null;
+    const helpers = reachable(bindings, tasks, bodies, constants, reports);
+    if (helpers === null) return null;
     let headers = tasks.view();
     if (reports.hasErrors()) {
-        constants.independent(bindings, headers, bodies, true, reports);
+        constants.independent(bindings, headers, bodies, move(helpers), true, reports);
         return null;
     }
     let demand = new Demand(bindings, demandCode);
