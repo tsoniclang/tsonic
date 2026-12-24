@@ -362,11 +362,24 @@ function f(x: int32): int32 { try { return x << k; } catch { return 7; } }   // 
 
 The same goes for an application of a generic function that only the evaluation needed: the program checks its instance too, and does not have it.
 
+Whether a cleanup method lets an error out (DROP03) depends on such values too, by itself or through what it calls. So a body that is checked for the evaluation never gives this finding. The program gives it, after all constants have run, also for a cleanup method that only the evaluation needed:
+
+```ts
+const j = run();
+function made(): int32 { return 3; }
+class A { v: int32; constructor() { this.v = 9; } @drop end(this: mut<A>): void { this.v = this.v / comptime(made()); } }
+export function run(): int32 { const a = new A(); return a.v; }   // accepted, with and without j. With 0 for 3 it is DROP03.
+```
+
 This holds also for a place that is never reached, in an arrow, and behind a handler, as with a written number. The definitions of generic functions are proved after the evaluation for the same reason. Before it only those are proved that the evaluation needs.
 
 An operand of a generic function has a value for each application. The instance knows it, and knows the constants of the modules. So `instances/checks` has the finding for `x << comptime(…)` and for `x << (N + k)`.
 
-If the evaluation itself fails in a function or an initializer, that one is checked once more with the values that are there. If this finds something, the finding stands instead of the one for the request.
+If the evaluation itself fails, the finding is at the cause, if a check can find it there. These are asked in this order, with the values that are there, and the first finding stands instead of the one for the request:
+
+1. The function or initializer that contains the failing operation is checked once more.
+2. If it is generic, its applications in this evaluation are checked once more: `function f<N extends comptime<uint32>>(x: int32): int32 { return x << comptime(N); }` with `const j = f<32>(1)` is NUM04 at `comptime(N)`.
+3. If the error came out of a cleanup method on its way, that method is DROP03. The code of a `comptime` operand in a cleanup method does not belong to the method: `comptime(1 / 0)` there is CONST04 at the operand.
 
 ### Independent failures
 

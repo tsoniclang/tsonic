@@ -106,7 +106,7 @@ An equation between a union with an open member and a type waits until the other
 
 With two bare parameters without a type, as in `T | U`, the rest says nothing. If two arguments leave different rests for one parameter, neither counts. In both cases the call is CALL06 unless something else gives the types. So the order of the arguments does not matter.
 
-A written number goes to a member that is a number type and can take it. If there is none, the one bare parameter without a type gets the default of the number, at the time of the other defaults. An array literal goes to the array in the union, and if there is none, to the bare parameter.
+A written number goes to a member that is a number type and can take it with its value and its sign: with `x: T | uint8`, `f(255)` goes to `uint8` and leaves `T` open (CALL06), and `f(256)` and `f(-1)` give `T = int32`. If there is none, the one bare parameter without a type gets the default of the number, at the time of the other defaults. An array literal goes to the array in the union, and if there is none, to the bare parameter.
 
 A function value and an arrow that waits have the rule of [arrows that wait](#arrows-that-wait), because a bare parameter can still become a function type there. If the bare parameter is the only member that fits a function value, it gets the type of the value.
 
@@ -534,6 +534,8 @@ pick(int32(1), [5, 6, 7, 8]);  // INDEX01: 256 in an array of 4
 ```
 
 The same holds for `const at: uint32 = N;` with `N extends comptime<uint32>`. The value of a constant of a module and of a `comptime` operand is known in the same way. A `let`, an input and the result of a call are not known.
+
+The place of a split and the ends of a slice of a fixed array are checked in the same way as an index: `x.slice(N)` with `x: int32[4]` and `N = 5` is INDEX01.
 
 An arrow knows what the function around it knows about a `const` that it uses. The bodies of an instance are in the order of the template: the function first, and every arrow behind the body that makes it. Where the walk meets the operation that makes an arrow, it keeps the values of the captures for the body of the arrow.
 
