@@ -73,7 +73,7 @@ So `clear` of an `int32[]` cannot fail and does not make a handler reachable, an
 - The operand of `throw` has the type `Error` and is owned. Another type is BODY02 at the operand, related to the statement. An `Error` in a place needs `move`, as in every other owned position (BODY04). A `throw` has no next statement.
 - `new Error(text)` takes one string. It is a call of the built-in operation `create Error` and cannot fail.
 - `error.message` is a call of the built-in operation `error text` with the error as its receiver. Its result is a new owned `string`, so the error is only read, and no loan remains. It cannot fail. It is no place: an assignment to it is refused like one to the result of another call. Another name after the point is FIELD04.
-- The text of a language fault belongs to its `Fault` in `types/operators`. A backend takes it from there. `reentryText` is the one for a lock, which no evaluation can take.
+- The text of a language fault belongs to its `Fault` in `types/operators`. A backend takes it from there, or a test compares each of its texts with this file. `faultReentry` and `faultGroup` are for a lock and for a match, which no evaluation has.
 
 **Exits.** `flow/routes` has a stack of open destinations: the step and the end of each loop, each handler, each finalizer. A destination collects the state of every path that arrives. A state is whether control gets there, and the facts of the walk. A `Route` is the kind of a path: `next`, `break`, `continue`, `return` or `error`.
 

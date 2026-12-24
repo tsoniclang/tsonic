@@ -4,7 +4,7 @@ import type { uint32 } from "../platform/core.js";
 import { opDivide, opRemainder, opShiftLeft, shift } from "../syntax/operators.js";
 import { Calculation } from "./arithmetic.js";
 import { floating } from "./domains.js";
-import { signedInteger, widthOf } from "./numbers.js";
+import { signedInteger, widthOf, within } from "./numbers.js";
 import { modeChecked, type NumericConversion, type NumericOperation } from "./operators.js";
 
 // Whether an operation on numbers can fail. An operand that is not known is null, and can be any number of its domain.
@@ -58,18 +58,12 @@ export function arithmeticFails(operation: NumericOperation, left: NumericBits |
     return checked;
 }
 
-// Whether every number of the first domain is one of the second.
-function contains(from: NumericDomain, to: NumericDomain): boolean {
-    if (signedInteger(from)) return signedInteger(to) && widthOf(from) <= widthOf(to);
-    return signedInteger(to) ? widthOf(from) < widthOf(to) : widthOf(from) <= widthOf(to);
-}
-
 export function conversionFails(conversion: NumericConversion, operand: NumericBits | null): boolean {
     const from = conversion.from;
     const to = conversion.to;
     const policy = conversion.policy;
     if (from.same(to) || floating(to)) return false;
-    if (!floating(from) && (!policy.same(modeChecked) || contains(from, to))) return false;
+    if (!floating(from) && (!policy.same(modeChecked) || within(from, to))) return false;
     if (operand === null) return true;
     let calculation = new Calculation();
     return calculation.convert(operand, from, to, policy) === null;

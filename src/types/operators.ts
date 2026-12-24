@@ -30,8 +30,9 @@ export const faultOrder = new Fault("Order", "The end is before the start");
 export const faultSeparator = new Fault("Separator", "The separator is empty");
 // The program gives the text.
 export const faultThrow = new Fault("Throw", "");
-// No evaluation takes a lock, so this is no fault of one. A backend uses the text.
-export const reentryText = "The lock is already held";
+// No evaluation takes a lock or asks a match, so only a backend uses these two.
+export const faultReentry = new Fault("LockReentry", "The lock is already held");
+export const faultGroup = new Fault("Group", "The pattern has no such group");
 
 class ArithmeticPolicy implements ImplicitlyCopyable {
     readonly label: ArithmeticName;
