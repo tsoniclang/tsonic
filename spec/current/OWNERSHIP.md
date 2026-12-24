@@ -154,7 +154,8 @@ An input `x: T` gets a copy if `T` is `ImplicitlyCopyable`: a number, a
 `boolean`, a text, a record or a union of such types, a class that declares it.
 Every other input is lent.
 
-1. The copy is made when the argument has its turn. What a later argument or
+1. The copy is made when the argument has its turn, also of a place behind a
+   loan, such as the result of a call. What a later argument or
    the call does to the place does not change it. So `pair(x, x)` is right if
    the second input is `mut<int32>`, and `f(x, move(x))` and
    `f(x, await step())` are too.
