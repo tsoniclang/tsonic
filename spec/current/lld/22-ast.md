@@ -282,12 +282,16 @@ The three libraries are programs of the tests and of the handbook. None is publi
 
 | File | Contents |
 | --- | --- |
-| `test/cases/corpus/ast/types.json` | every row of section 4, `construction`, flags, order, `same` |
+| `test/cases/corpus/ast/types.json` | the rows of section 4 that are shown, `construction`, flags |
+| `test/cases/corpus/ast/nodes.json` | nodes and references, `same`, and what nobody can do with a node |
+| `test/cases/corpus/ast/order.json` | section 5, with modules and with members that have no order |
+| `test/cases/corpus/ast/not-shown.json` | the rows of section 4 that are not shown, under every public way |
+| `test/cases/corpus/ast/type-limits.json` | the limit for types: exactly, one less, one more, AST06 |
+| `test/escapes/described.mjs` | made unions with a model of section 5, each in several texts, and those without an order |
 | `test/cases/corpus/ast/arrows.json` | every row of section 3, each refused form, narrowing |
 | `test/cases/corpus/ast/places.json` | section 7 |
 | `test/cases/corpus/ast/json.json`, `xml.json`, `sql.json` | the three libraries |
 | `test/evaluate/described.test.mjs` | the later forms |
-| `test/evaluate/described-order.test.mjs` | the order of members with the files and the aliases in every order |
 
 - **JSON**, writer and parser: each row of section 4 that is shown, a class with a list of itself, `int64` beyond 2^53, escapes, a quote and a control character in a text, `NaN` as an error, fields in any order, an unknown and a missing one, a union of two records, and the same names with other types. Refused by the library: a class with `missing` or `hidden`, and one with `finish` in the parser.
 - **XML**: elements for fields, a list as repeated elements, escapes in texts, a nested record.
@@ -300,8 +304,8 @@ These cases belong to single rules:
 | --- | --- | --- |
 | an `ast<F>` parameter and the function that runs | `where` with inputs before and after the arrow, whose order is seen in marks, in a function that runs; its parameter read outside of `comptime`; a helper with a `FunctionAst` called there | places.json |
 | an arrow in a place of the compiler | an object that is changed and gets a reference, a local callback that calls `ast<User>()`, a helper that takes a callback, and a callback as the result of `comptime`, alone and in a record | places.json |
-| the order | `(int32 \| null)[] \| (int32 \| string)[]`, `Key<int32> \| Key<string>`, records whose names begin alike, two classes of one name in two modules. Refused: `Key<int32> \| Key<Task<int32>> \| Key<string>` in every order, alone and inside of a list, a record and an argument, and `Key` of two function types that pass their input in two ways. An equal part of a kind that is not shown | types.json, described-order.test.mjs |
-| owners | two trees of one type of which one ends first, and a field in `fields` and in `missing` | types.json |
+| the order | `(int32 \| null)[] \| (int32 \| string)[]`, `Key<int32> \| Key<string>`, records whose names begin alike, two classes of one name in two modules. Refused: `Key<int32> \| Key<Task<int32>> \| Key<string>` in every order, alone and inside of a list, a record and an argument, and `Key` of two function types that pass their input in two ways. An equal part of a kind that is not shown | order.json, `test/escapes/described.mjs` |
+| owners | two trees of one type of which one ends first, and a field in `fields` and in `missing` | nodes.json |
 | later forms | a class and an operation that the libraries do not know. A test of the frontend gives them to all three, and each has to throw | `test/evaluate/described.test.mjs` |
 | names and numbers | an own function `int64`, `-0.0`, a written number in a place of each number type | arrows.json |
-| the account and the first finding | `Stable` with a limit of exactly its types, one less and one more, many fields and deep types, long texts, two fields that are not shown, with the files in both orders | types.json |
+| the account and the first finding | `Stable` with a limit of exactly its types, one less and one more, many fields and deep types, long texts, two fields that are not shown, with the files in both orders | type-limits.json, not-shown.json |

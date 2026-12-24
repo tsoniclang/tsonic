@@ -5,12 +5,12 @@ import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import { type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
-import { shift } from "../syntax/operators.js";
+import { shifts } from "../types/open-numbers.js";
 import type { NodeId } from "../syntax/node.js";
 import type { BuiltIn } from "../types/operations.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
 import { ArrayValue, ArrowValue, Calculation, type CapturedPlace, DirectCall, Element, type ExpressionId, type Meaning, Required,
-    Joining, type Lesson, type RecordPart, RecordValue, type SharedMember, SharedName, ResourceCall, TypedExpression, ValueCall, View } from "./expressions.js";
+    Joining, type Lesson, type RecordPart, RecordValue, type SharedMember, SharedName, OpenCalculation, ResourceCall, TypedExpression, ValueCall, View } from "./expressions.js";
 import { Known } from "./known.js";
 import { Locals } from "./locals.js";
 import { Places } from "./paths.js";
@@ -159,7 +159,7 @@ export class TypedRows {
     }
 
     expression(this: mut<TypedRows>, node: NodeId, type: TypeId, meaning: Meaning): ExpressionId {
-        if (is<Calculation>(meaning) && shift(meaning.operation.operator)) this.pendingBounds = true;
+        if ((is<Calculation>(meaning) && shifts(meaning.operation)) || (is<OpenCalculation>(meaning) && shifts(meaning.operation))) this.pendingBounds = true;
         if (is<Element>(meaning) && meaning.bound !== null) this.pendingBounds = true;
         if (is<Required>(meaning)) this.hasRequests = true;
         this.known.record(this.expressions, this.locals, meaning);
@@ -248,7 +248,7 @@ export class TypedRows {
     fails(id: ExpressionId): boolean { return this.failing.lookup(id.position, 0) !== null; }
 
     statement(this: mut<TypedRows>, node: NodeId, action: Action): StatementId {
-        if (is<Update>(action) && shift(action.operation.operator)) this.pendingBounds = true;
+        if (is<Update>(action) && shifts(action.operation)) this.pendingBounds = true;
         return this.statements.add(new TypedStatement(node, action));
     }
 

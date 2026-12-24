@@ -12,12 +12,13 @@ import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
 import { kindNever, kindUnion, kindVoid, hasEntries } from "../types/domains.js";
 import { mutablePassing, ownedPassing, readPassing, type PassingMode } from "../types/type-rows.js";
+import { OpenNumber } from "../types/open-numbers.js";
 import { compareIdentity, PlainSubject } from "../types/operators.js";
 import { keyPassing } from "../types/keys.js";
 import { Scalar, truth } from "../types/value.js";
 import type { TypedRows } from "../typing/body.js";
 import { ArrayValue, RecordValue, ArrowValue, Awaiting, Building, Element, IndexFrom, Joining, Payload, Present, Projection, ResourceCall, Tested, View, Transfer, Calculation,
-    Choice, Comparison, Conversion, DefaultObject, DirectCall, ErrorValue, type ExpressionId, FunctionReference, ModuleRead, Required, Negation, Read, StaticRead,
+    Choice, Comparison, Conversion, DefaultObject, DirectCall, ErrorValue, type ExpressionId, FunctionReference, ModuleRead, Required, Negation, OpenCalculation, Read, StaticRead,
     ShortCircuit, Shown, type TypedExpression, UnaryCalculation, ValueCall } from "../typing/expressions.js";
 import { buildArray, finite, Snapshot } from "./arrays.js";
 import { close } from "./closures.js";
@@ -69,7 +70,7 @@ class Expressions {
 
     private constant(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, row: TypedExpression, visit: Visit): boolean {
         const op = row.meaning;
-        if (is<Scalar | string | PatternText>(op)) {
+        if (is<Scalar | OpenNumber | string | PatternText>(op)) {
             this.put(constant(frame, row.type, op));
             return true;
         }
@@ -162,7 +163,10 @@ class Expressions {
         else if (is<Choice>(op)) this.choose(rows, op, visit.mode ?? ownedPassing);
         else if (is<ShortCircuit>(op)) this.push(new Visit(op.left, ownedPassing));
         else if (is<Calculation>(op)) this.pair(op.left, op.right, ownedPassing);
-        else if (is<Comparison>(op)) this.pair(op.left, op.right, compared(op));
+        else if (is<OpenCalculation>(op)) {
+            if (op.right === null) this.push(new Visit(op.left, ownedPassing));
+            else this.pair(op.left, op.right, ownedPassing);
+        } else if (is<Comparison>(op)) this.pair(op.left, op.right, compared(op));
         else if (is<Conversion>(op)) this.push(new Visit(op.operand, ownedPassing));
         else if (is<UnaryCalculation>(op)) this.push(new Visit(op.operand, ownedPassing));
         else if (is<Negation>(op)) this.push(new Visit(op.operand, ownedPassing));
@@ -320,7 +324,7 @@ class Expressions {
             const yes = presentArm(frame, rows, row, fork, this.values);
             this.arm(frame, row, new Arm(visit, fork, yes, null));
             return;
-        } else if (is<Comparison | Calculation>(op)) {
+        } else if (is<Comparison | Calculation>(op) || (is<OpenCalculation>(op) && op.right !== null)) {
             const right = popRow(this.values);
             value = binary(frame, row, popRow(this.values), right);
         } else {

@@ -1,14 +1,18 @@
 import { shiftLimit } from "./bounds.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { type ImplicitlyCopyable, type mut } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, is, type mut } from "../platform/core.js";
 import { type BinaryOperator, binaryAdd, binarySubtract, binaryMultiply, binaryDivide, binaryRemainder,
     binaryBitAnd, binaryBitOr, binaryBitXor, binaryShiftLeft, binaryShiftRight, binaryLess, binaryLessEqual,
     binaryGreater, binaryGreaterEqual, type UnaryOperator, unaryPlus, unaryMinus, unaryComplement } from "../syntax/operation-roles.js";
 import { comparison, integerOnly, type NumericOperator, opAdd, opBitAnd, opBitOr, opBitXor, opComplement,
     opDivide, opGreater, opGreaterEqual, opLess, opLessEqual, opMultiply, opNegate, opPositive, opRemainder,
     opShiftLeft, opShiftRight, opSubtract, shift } from "../syntax/operators.js";
-import { floating, Kind, kindNever, kindUInt32, numeric } from "../types/domains.js";
+import type { NumericBits } from "../platform/bits.js";
+import { Kind, kindNever, kindUInt32, numeric } from "../types/domains.js";
+import { arithmeticFails } from "../types/faults.js";
+import type { Types } from "../types/formation.js";
+import { OpenOperation, type SelectedOperation } from "../types/open-numbers.js";
 import { NumericOperation, policy, type Relation, relationGreater, relationGreaterEqual, relationLess,
     relationLessEqual } from "../types/operators.js";
 import type { NodeId } from "../syntax/node.js";
@@ -64,37 +68,49 @@ export class ArithmeticRequest implements ImplicitlyCopyable {
     }
 }
 
-export function shiftInRange(context: Context, operation: NumericOperation, rows: TypedRows, site: NodeId,
+export function shiftInRange(context: Context, operation: SelectedOperation, rows: TypedRows, site: NodeId,
     right: ExpressionId): Finding | null {
     const count = rows.known.constant(rows.expressions, right);
-    return shiftLimit(context.bindings.syntax(), site, operation, count);
+    return shiftLimit(context.bindings.syntax(), context.headers.types(), site, operation, count);
+}
+
+// Whether the operation can fail with what is known about its operands. A value of a type parameter is never known.
+export function canFail(types: Types, operation: SelectedOperation, left: NumericBits | null, right: NumericBits | null): boolean {
+    if (is<NumericOperation>(operation)) return arithmeticFails(operation, left, right);
+    const set = types.numbers(operation.type);
+    if (set === null) throw new Error("Expected numeric types");
+    return operation.fails(set, right);
 }
 
 export function arithmetic(context: Context, request: ArithmeticRequest, left: TypedExpression,
-    right: TypedExpression | null, reports: mut<Reports>): NumericOperation | null {
+    right: TypedExpression | null, reports: mut<Reports>): SelectedOperation | null {
     const types = context.headers.types();
     const syntax = context.bindings.syntax();
     const first = types.kind(left.type);
     const operator = request.operator;
-    let domain = numeric(first);
+    let type = left.type;
     if (first.same(kindNever)) {
-        if (right !== null && !shift(operator)) domain = numeric(types.kind(right.type));
+        if (right !== null && !shift(operator)) type = right.type;
         const expected = request.expected;
-        if (domain === null && expected !== null && !comparison(operator)) domain = numeric(types.kind(expected));
+        if (types.numbers(type) === null && expected !== null && !comparison(operator)) type = expected;
     }
-    if (domain === null || (integerOnly(operator) && floating(domain))) {
+    const set = types.numbers(type);
+    const wrong = set === null || !integerOnly(operator) ? null : set.first(false);
+    if (set === null || wrong !== null) {
         const expected = integerOnly(operator) ? "Integer" : "Numeric";
-        reports.report(operandMismatch(context, syntax.child(request.node, 0), left.type, expected, null));
+        const actual = wrong !== null && types.openNumbers(left.type) !== null ? types.existingPrimitive(new Kind(wrong)) : left.type;
+        reports.report(operandMismatch(context, syntax.child(request.node, 0), actual, expected, null));
         return null;
     }
     if (right !== null && !types.kind(right.type).same(kindNever)) {
-        const required = shift(operator) ? kindUInt32 : new Kind(domain);
-        if (!types.kind(right.type).same(required)) {
+        const required = shift(operator) ? types.existingPrimitive(kindUInt32) : type;
+        if (!right.type.same(required)) {
             const firstSite = syntax.child(request.node, 0);
-            reports.report(operandMismatch(context, syntax.child(request.node, 1), right.type,
-                term(context, types.existingPrimitive(required)), firstSite));
+            reports.report(operandMismatch(context, syntax.child(request.node, 1), right.type, term(context, required), firstSite));
             return null;
         }
     }
+    const domain = numeric(types.kind(type));
+    if (domain === null) return new OpenOperation(operator, type, request.checked);
     return new NumericOperation(operator, domain, policy(operator, domain, request.checked));
 }

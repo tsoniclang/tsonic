@@ -23,6 +23,11 @@ test("a form is the reason only where it stands, and with the code that 0.2.0 gi
         assert.equal(of([other]), null);
     }
     assert.equal(of([finding("BODY02", "b"), finding("SYN06", "switch")]), null);
+    // The bar of a union in a bound, and not one in another type.
+    const union = "function f<T extends int8 | int16>(x: T, y: int8 | null): T { return x; }", bar = at => ({ code: "SYN03", module: key, start: at, end: at + 1 });
+    const from = at => formOf([{ instance: "app", module: "entry", text: union }], { refused: [bar(at)] }, { accepted: [] });
+    assert.match(from(union.indexOf("|")), /section 9/);
+    assert.equal(from(union.lastIndexOf("|")), null);
     assert.equal(formOf(modules, { accepted: ["run"] }, { refused: [] }), null);
 });
 

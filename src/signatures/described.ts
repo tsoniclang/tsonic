@@ -84,7 +84,7 @@ function joined(first: string, second: string): string {
 // More steps than these do not help anybody.
 const steps: uint32 = 8;
 
-class Search {
+export class TypeSearch {
     private readonly bindings: borrow<Bindings, bindings>;
     private readonly asked: Asked;
     private order: origins<DescribedOrder, bindings>;
@@ -101,7 +101,7 @@ class Search {
         this.pending = createList<Turn>();
     }
 
-    private push(this: mut<Search>, visit: Visit): void {
+    private push(this: mut<TypeSearch>, visit: Visit): void {
         appendRow(this.pending, new Turn(rowCount(this.visits), false));
         appendRow(this.visits, visit);
     }
@@ -245,7 +245,7 @@ class Search {
         return new Construction(move(inputs), move(missing));
     }
 
-    private classOf(this: mut<Search>, headers: mut<Headers>, position: uint32, output: mut<Descriptions>, reports: mut<Reports>): boolean {
+    private classOf(this: mut<TypeSearch>, headers: mut<Headers>, position: uint32, output: mut<Descriptions>, reports: mut<Reports>): boolean {
         const type = rowAt(this.visits, position).type;
         const owner: DeclarationId = headers.types().nominalOwner(type);
         const header = headers.at(owner);
@@ -284,7 +284,7 @@ class Search {
     }
 
     // The first one is followed first.
-    private enter(this: mut<Search>, inside: List<Visit>): void {
+    private enter(this: mut<TypeSearch>, inside: List<Visit>): void {
         for (let position = rowCount(inside); position > 0; position -= 1) this.push(rowAt(inside, position - 1));
     }
 
@@ -329,7 +329,7 @@ class Search {
         return this.refuse(headers, visit, finishText(text), reports);
     }
 
-    private unionOf(this: mut<Search>, headers: Headers, position: uint32, output: mut<Descriptions>, reports: mut<Reports>): boolean {
+    private unionOf(this: mut<TypeSearch>, headers: Headers, position: uint32, output: mut<Descriptions>, reports: mut<Reports>): boolean {
         const type = rowAt(this.visits, position).type;
         const foreign = this.foreign(headers, type);
         if (foreign !== null) {
@@ -351,7 +351,7 @@ class Search {
         return true;
     }
 
-    private open(this: mut<Search>, headers: mut<Headers>, position: uint32, output: mut<Descriptions>, reports: mut<Reports>): boolean {
+    private open(this: mut<TypeSearch>, headers: mut<Headers>, position: uint32, output: mut<Descriptions>, reports: mut<Reports>): boolean {
         const type = rowAt(this.visits, position).type;
         const kind = headers.types().kind(type);
         if (basic(kind)) return true;
@@ -372,7 +372,8 @@ class Search {
         return true;
     }
 
-    follow(this: mut<Search>, headers: mut<Headers>, subject: TypeId, output: mut<Descriptions>, reports: mut<Reports>): boolean {
+    // Adds the rows of the type and of everything that it leads to. False after a finding or if the work is refused.
+    follow(this: mut<TypeSearch>, headers: mut<Headers>, subject: TypeId, output: mut<Descriptions>, reports: mut<Reports>): boolean {
         this.push(new Visit(subject, null, "", false));
         while (rowCount(this.pending) !== 0) {
             const turn = popRow(this.pending);
@@ -391,11 +392,4 @@ class Search {
         }
         return true;
     }
-}
-
-// Adds the rows of the type and of everything that it leads to. False after a finding or if the work is refused.
-export function describeType(bindings: Bindings, headers: mut<Headers>, subject: TypeId, asked: Asked, output: mut<Descriptions>,
-    reports: mut<Reports>): boolean {
-    let search = new Search(bindings, asked);
-    return search.follow(headers, subject, output, reports);
 }

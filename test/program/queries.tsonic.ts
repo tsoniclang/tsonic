@@ -10,7 +10,7 @@ import { allOf } from "../../src/instances/kept.js";
 import { tidy } from "../../src/instances/tidy.js";
 import { Uses } from "../../src/instances/uses.js";
 import { kindVoid } from "../../src/types/domains.js";
-import { languageModule } from "../../src/names/language.js";
+import { languageModule, LanguageParts } from "../../src/names/language.js";
 import { type borrow, Error, is, move, type uint32 } from "../../src/platform/core.js";
 import { appendRow, createList, type List } from "../../src/platform/list.js";
 import { BodyList, SlotSpace } from "../../src/program/body-list.js";
@@ -112,7 +112,7 @@ export function column(program: Program, module: uint32, offset: uint32): uint32
 // The text of each place of an operation in the source of the language.
 export function languagePlaces(program: Program): List<string> {
     let result = createList<string>();
-    const source = languageModule(0);
+    const source = languageModule(new LanguageParts(true, false), 0);
     const bodies = new BodyList(program);
     for (let number: uint32 = 0; number < bodies.count; number += 1) {
         const body: borrow<Body> = bodies.code(program, number).body;

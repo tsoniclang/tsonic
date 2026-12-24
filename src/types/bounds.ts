@@ -1,7 +1,8 @@
 import { Id } from "../base/id.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
-import { movable, sendable, shareable, type ThreadCapability, type TransferCapability } from "../names/standard.js";
+import { implicitlyCopyable, movable, sendable, shareable, type ThreadCapability, type TransferCapability } from "../names/standard.js";
 import { type DeclarationId } from "../names/declaration.js";
+import { NumberSet } from "./open-numbers.js";
 import { type TypeId, type TypeRow } from "./type-rows.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
 import { PairIndex } from "../base/pair-index.js";
@@ -15,6 +16,8 @@ export class TypeBounds {
     private claims: List<TransferCapability>;
     // The record type of a bound by shape.
     private shapes: PairIndex;
+    // The numeric types of a bound.
+    private sets: PairIndex;
 
     constructor() {
         this.kinds = new PairIndex();
@@ -24,6 +27,7 @@ export class TypeBounds {
         this.copyRights = new PairIndex();
         this.claims = createList<TransferCapability>();
         this.shapes = new PairIndex();
+        this.sets = new PairIndex();
     }
 
     declareKind(this: mut<TypeBounds>, owner: DeclarationId, position: uint32, arity: uint32): void {
@@ -65,6 +69,15 @@ export class TypeBounds {
         return index === null ? null : new Id<TypeRow>(index);
     }
 
+    declareNumbers(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, set: NumberSet): void {
+        if (this.sets.insert(owner.position, slot, set.bits) !== null) throw new Error("Duplicate numeric bound");
+    }
+
+    numbers(owner: DeclarationId, slot: uint32): NumberSet | null {
+        const bits = this.sets.lookup(owner.position, slot);
+        return bits === null ? null : new NumberSet(bits);
+    }
+
     declareThread(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, requirement: ThreadCapability): void {
         if (requirement.send) {
             if (this.sends === null) this.sends = new PairIndex();
@@ -75,7 +88,9 @@ export class TypeBounds {
         }
     }
 
+    // A number can be sent, shared and copied.
     threadBound(owner: DeclarationId, slot: uint32, requirement: ThreadCapability): boolean {
+        if (this.numbers(owner, slot) !== null) return true;
         if (requirement.send) return this.sends !== null && this.sends.lookup(owner.position, slot) !== null;
         return this.shares !== null && this.shares.lookup(owner.position, slot) !== null;
     }
@@ -85,7 +100,7 @@ export class TypeBounds {
     }
 
     transferBound(owner: DeclarationId, slot: uint32): TransferCapability | null {
-        return this.transfer(owner, slot + 1);
+        return this.numbers(owner, slot) !== null ? implicitlyCopyable : this.transfer(owner, slot + 1);
     }
 
     nominal(owner: DeclarationId): TransferCapability { return this.transfer(owner, 0) ?? movable; }

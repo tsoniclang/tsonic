@@ -1,9 +1,9 @@
-import { Arithmetic, Compare, Convert, Not, Unary } from "../core/compute.js";
+import { Arithmetic, Compare, Convert, Not, OpenCompute, Unary } from "../core/compute.js";
 import { Origin, roleWritten } from "../core/origin.js";
 import type { Taken } from "../core/place.js";
 import type { SlotId } from "../core/slot.js";
 import { Error, is, type mut } from "../platform/core.js";
-import { Calculation, Comparison, Conversion, Negation, type TypedExpression, UnaryCalculation } from "../typing/expressions.js";
+import { Calculation, Comparison, Conversion, Negation, OpenCalculation, type TypedExpression, UnaryCalculation } from "../typing/expressions.js";
 import type { Frame } from "./frame.js";
 import { operand } from "./values.js";
 
@@ -15,6 +15,7 @@ export function unary(frame: mut<Frame>, row: TypedExpression, value: Taken | nu
     const op = row.meaning;
     if (is<UnaryCalculation>(op)) frame.emit(origin, new Unary(result, op.operation, input, op.fails));
     else if (is<Conversion>(op)) frame.emit(origin, new Convert(result, op.operation, input, op.fails));
+    else if (is<OpenCalculation>(op)) frame.emit(origin, new OpenCompute(result, op.operation, input, null, op.fails));
     else if (is<Negation>(op)) frame.emit(origin, new Not(result, input));
     else throw new Error("Expected unary operation");
     return result;
@@ -28,6 +29,7 @@ export function binary(frame: mut<Frame>, row: TypedExpression, left: Taken | nu
     const result = frame.temporary(row.type);
     const op = row.meaning;
     if (is<Calculation>(op)) frame.emit(origin, new Arithmetic(result, op.operation, first, second, op.fails));
+    else if (is<OpenCalculation>(op)) frame.emit(origin, new OpenCompute(result, op.operation, first, second, op.fails));
     else if (is<Comparison>(op)) frame.emit(origin, new Compare(result, op.relation, op.subject, first, second));
     else throw new Error("Expected binary operation");
     return result;

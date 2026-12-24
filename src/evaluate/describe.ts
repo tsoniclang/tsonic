@@ -5,7 +5,7 @@ import { NumericBits } from "../platform/bits.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import { type List, rowAt, rowCount } from "../platform/list.js";
 import { unitLength } from "../platform/strings.js";
-import type { Construction, DescribedClass, DescribedField, DescribedInput, DescribedUnion } from "../types/described.js";
+import { type Construction, type DescribedClass, DescribedField, type DescribedInput, type DescribedUnion } from "../types/described.js";
 import { type Kind, kindArray, kindBoolean, kindList, kindMap, kindNominal, kindRecord, kindString, kindUnion, numeric } from "../types/domains.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
@@ -103,18 +103,18 @@ export function referenced(machine: Machine, value: Value | null): TypeId {
     return new Id<TypeRow>(content.bits.low);
 }
 
-function field(machine: mut<Machine>, source: Source, account: mut<Account>, type: TypeId, name: string, subject: TypeId): Node | null {
+function field(machine: mut<Machine>, source: Source, account: mut<Account>, type: TypeId, row: DescribedField): Node | null {
     const node = create(machine, source, account, type);
-    if (node === null || !node.text(machine, source, account, "name", name)) return null;
-    return node.reference(machine, source, account, "type", subject) ? move(node) : null;
+    if (node === null || !node.text(machine, source, account, "name", row.name)) return null;
+    return node.reference(machine, source, account, "type", row.type) ? move(node) : null;
 }
 
-function fields(machine: mut<Machine>, source: Source, account: mut<Account>, node: Node, name: string, rows: List<DescribedField>): boolean {
-    const list = node.list(machine, source, account, name, rowCount(rows));
+// The list has a place for each of them. It is null if the account was empty before.
+function fields(machine: mut<Machine>, source: Source, account: mut<Account>, list: Node | null, rows: List<DescribedField>): boolean {
     if (list === null) return false;
     for (let position: uint32 = 0; position < rowCount(rows); position += 1) {
         const row: DescribedField = rowAt(rows, position);
-        const item = field(machine, source, account, list.type, row.name, row.type);
+        const item = field(machine, source, account, list.type, row);
         if (item === null) return false;
         machine.memory.write(list.object, position, plainCell(item.object));
     }
@@ -127,7 +127,7 @@ function record(machine: mut<Machine>, source: Source, account: mut<Account>, no
     if (list === null) return false;
     for (let position: uint32 = 0; position < count; position += 1) {
         const name = source.types().fieldName(subject, position);
-        const item = field(machine, source, account, list.type, name, source.types().argument(subject, position));
+        const item = field(machine, source, account, list.type, new DescribedField(name, source.types().argument(subject, position)));
         if (item === null) return false;
         machine.memory.write(list.object, position, plainCell(item.object));
     }
@@ -162,19 +162,21 @@ function construction(machine: mut<Machine>, source: Source, account: mut<Accoun
     if (inputs === null) return false;
     for (let position: uint32 = 0; position < rowCount(written.inputs); position += 1) {
         const input: DescribedInput = rowAt(written.inputs, position);
-        const item = field(machine, source, account, inputs.type, input.name, input.type);
+        const item = field(machine, source, account, inputs.type, new DescribedField(input.name, input.type));
         if (item === null) return false;
         item.put(machine, source, "owned", plainCell(Scalar.logical(input.owned)));
         machine.memory.write(inputs.object, position, plainCell(item.object));
     }
-    if (!fields(machine, source, account, inner, "missing", written.missing)) return false;
+    const missing = inner.list(machine, source, account, "missing", rowCount(written.missing));
+    if (!fields(machine, source, account, missing, written.missing)) return false;
     node.put(machine, source, "construction", new Cell(inner.object, arm));
     return true;
 }
 
 function classNode(machine: mut<Machine>, source: Source, account: mut<Account>, node: Node, subject: TypeId): boolean {
     const row: borrow<DescribedClass> = source.descriptions().classOf(subject);
-    if (!fields(machine, source, account, node, "fields", row.fields)) return false;
+    const list = node.list(machine, source, account, "fields", rowCount(row.fields));
+    if (!fields(machine, source, account, list, row.fields)) return false;
     if (!construction(machine, source, account, node, row)) return false;
     node.put(machine, source, "hidden", plainCell(Scalar.logical(row.flags.hidden)));
     node.put(machine, source, "drop", plainCell(Scalar.logical(row.flags.drop)));

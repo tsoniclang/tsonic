@@ -7,7 +7,7 @@ import { PairIndex } from "../base/pair-index.js";
 import { chargeSubstitution } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
-import { type Kind, kindAbsence, kindBoolean, kindCallable, kindInterface, kindNever, kindNominal, kindRecord,
+import { kindAbsence, kindBoolean, kindCallable, kindInterface, kindNever, kindNominal, kindRecord,
     kindString, kindUnion, kindVoid, insideAt, kindEntry } from "./domains.js";
 import { type borrow, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -112,7 +112,7 @@ export function expandOrigins(types: Types, root: TypeId, open: boolean, reports
         if (!leaf) {
             if (opaque !== 0 && seen.insert(opaque, type.position, 0) !== null) continue;
             const kind = types.kind(type);
-            if (bare(kind, open)) continue;
+            if (bare(types, type, open)) continue;
             const at = insideAt(kind);
             const part = opaque === 0 ? parts : opaque;
             if (at !== null) {
@@ -142,10 +142,11 @@ function copied(fields: StepList): StepList {
     return move(result);
 }
 
-// No loan is in a value of this kind, or none is known yet.
-function bare(kind: Kind, open: boolean): boolean {
+// No loan is in a value of this type, or none is known yet.
+function bare(types: Types, type: TypeId, open: boolean): boolean {
+    const kind = types.kind(type);
     if (kind.library()) return insideAt(kind) === null;
-    if (kind.open()) return !open;
+    if (kind.open()) return !open || !types.arbitrary(type);
     return kind.numeric() || kind.same(kindAbsence) || kind.same(kindBoolean) || kind.same(kindString) || kind.same(kindVoid)
         || kind.same(kindNever) || kind.same(kindEntry);
 }
@@ -160,7 +161,7 @@ function holdsLoan(types: Types, root: TypeId, open: boolean, reports: mut<Repor
         const type = pending.pop();
         if (seen.insert(type.position, 0, 0) !== null) continue;
         const kind = types.kind(type);
-        if (bare(kind, open)) continue;
+        if (bare(types, type, open)) continue;
         const at = insideAt(kind);
         if (at !== null) pending.append(types.argument(type, at));
         else if (kind.same(kindUnion) || kind.same(kindRecord)) {
@@ -234,7 +235,7 @@ export function inputDepth(types: Types, place: InputPlace, fields: StepList, sh
     let names: RecordNames | null = null;
     if (input !== null) {
         const kind = types.kind(input);
-        if (kind.open()) return shape.subtree() ? 0 : null;
+        if (types.arbitrary(input)) return shape.subtree() ? 0 : null;
         if (kind.same(kindRecord)) names = types.recordNames(input);
         else if (kind.same(kindNominal)) owner = types.nominalOwner(input);
         else return null;
@@ -292,7 +293,7 @@ function specialize(types: Types, parameters: ParameterList, output: ResultProje
         fields.clear();
         for (let i: uint32 = 0; i < width; i += 1) fields.append(binding.field(start, i));
         const actual = origin.access.value() && (origin.shape.subtree() || origin.shape.common()) ? project(types, result, fields) : null;
-        const paths = actual === null || types.kind(actual).open() ? null : expandOrigins(types, actual, true, reports, site);
+        const paths = actual === null || types.arbitrary(actual) ? null : expandOrigins(types, actual, true, reports, site);
         if (reports.stopped()) return null;
         if (paths !== null) changed = true;
         const count: uint32 = paths === null ? 1 : rowCount(paths);

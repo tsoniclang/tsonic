@@ -151,6 +151,9 @@ export class Witnesses {
         for (let slot: uint32 = 0; slot < arity; slot += 1) {
             const expected = types.bounds.transferBound(required, slot);
             const added = types.bounds.transferBound(candidate, slot);
+            const taken = types.bounds.numbers(candidate, slot);
+            const promised = types.bounds.numbers(required, slot);
+            if (taken !== null && (promised === null || !taken.contains(promised))) return false;
             if (added !== null && !grantsTransfer(expected, added)) return false;
             if (types.bounds.threadBound(candidate, slot, sendable) && !types.bounds.threadBound(required, slot, sendable)) return false;
             if (types.bounds.threadBound(candidate, slot, shareable) && !types.bounds.threadBound(required, slot, shareable)) return false;

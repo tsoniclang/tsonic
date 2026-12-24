@@ -14,12 +14,12 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/pool | `Pool` stores lists of identities of any row type | meaning of a row |
 | core/marks | `ScopeMark`, `LoopMark`: identities of scopes and loops | |
 | core/key | `InstanceKey`, `ClosureKey`, `DeliveryKey`, `ExternalKey`, `ModuleConstantKey`: what a body refers to outside itself | what they stand for, which is in `Program` |
-| core/constant | the union `Constant`: scalar, text, absence, aggregate, filled array, callable and template-only static terms, plus `ChangedElement` | literals without a type |
+| core/constant | the union `Constant`: scalar, text, absence, aggregate, filled array, callable, template-only static terms and template-only numbers of an open type, plus `ChangedElement` | literals without a type |
 | core/origin | `Origin { node, role }`: the syntax an operation comes from | positions in text |
 | core/slot | `Slot`, `SlotRole`, `SlotName` | releases |
 | core/place | `Place`, the union `Step`, `Operand`, `Taken` | whether an access is allowed |
 | core/transfer | `Move`, `Copy`, `Borrow`, `Write` | |
-| core/compute | `Arithmetic`, `Unary`, `Compare`, `Not`, `Convert`, `Bound`, `Test`, `Find` | the shared descriptors and arithmetic in `types` |
+| core/compute | `Arithmetic`, `Unary`, `Compare`, `Not`, `Convert`, `OpenCompute`, `Bound`, `Test`, `Find` | the shared descriptors and arithmetic in `types` |
 | core/build | `Begin`, `Complete`, `ArrayBuild`, `ArrayFill`, `ClosureBuild`, `InterfaceBuild`, `Widen`, `Join` | layout of a target |
 | core/call | `Call`, the union `Target` | choosing a target |
 | core/control | `Scope`, `Choose`, `Loop`, `Protect`, `Leave`, `Start`, `Await`, `Yield`, `Advance` | |
@@ -94,6 +94,8 @@ A temporary is written once on every path and taken once at most. A `LoopSlot` c
 
 A `StaticConstant(type, term)` belongs only to a template. The type is the domain of the operand, for example `uint32`. The term is the interned static argument, for example the binder `N` in `int32[N]`. A proof of an open body has no bits for it. It supplies no known index or truth value. Before a closed body enters verification, relocation projects the term and replaces the constant with a `ScalarConstant` of that domain. A remaining open term is an internal error.
 
+An `OpenNumber(type, whole, single, double)` belongs only to a template as well. It is a written number whose type is a parameter with [numeric types as its bound](05-generics.md#9-bounds-of-numeric-types). It holds the bits for each kind of member: the two's complement in 64 bits for the integers, and the number rounded once for `float32` and once for `float64`. Relocation takes those of the closed type and puts a `ScalarConstant` there. An open body knows nothing about its value.
+
 ## 3. Operations
 
 `Operation` is a union. Every operation has an `Origin`. "May fail" means that the operation itself can leave through the error edge.
@@ -111,6 +113,7 @@ A `StaticConstant(type, term)` belongs only to a template. The type is the domai
 | `Compare` | result, operator, subject, left, right | subject: a numeric domain, boolean, text, position or identity | for positions: if their texts are different |
 | `Not` | result, operand | | |
 | `Convert` | result, from, to, rule, policy, operand, fails | | if `fails`. Typing decides it for these three from [what it knows about the operands](08-failure.md#2-which-operations-can-fail). |
+| `OpenCompute` | result, operation, left, right, fails | only in a template. The operation is an `OpenOperation`: an operator, a relation or the target of a conversion, the type parameter whose member gives the domain, and the policy. `right` is null for one operand. An instance has the `Arithmetic`, `Unary`, `Compare` or `Convert` of its closed type instead ([part 5](05-generics.md#9-bounds-of-numeric-types)). | if `fails` |
 | `Bound` | index, length, source, fails | continues only if the index is below the length. The source is the expression whose elements are counted, for the message if an instance has too few. | until proved in range |
 | `Find` | result, map, key, fails | searches a map or a set. The result says which entry it is, or that there is none. | if `fails` is set and there is none |
 | `Test` | result, place, arms, shape, view | is one of the arms active. `view` is what the checker knows of the type in the place, after the tests before this one. Only verify reads it, to know which arms are left. An instance has the closed one, and a target ignores it, as for `Borrow`. `shape` is null, or in a template the record of a `has` whose arms depend on a type parameter. In a closed body it is always null, and `arms` names the members that fit, perhaps none. In an instance the arms of a union can have become one type. The place then has this type and no arm, and the answer is whether `arms` names it. The operation cannot fail. If nothing reads its answer, an instance leaves it out ([part 5](05-generics.md)). | |

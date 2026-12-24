@@ -114,8 +114,8 @@ function answer(context: mut<Context>, node: NodeId, reports: mut<Reports>): Typ
     const id = checkExpression(context, rows, new Request(source, expected, false,false), reports);
     if (id === null || is<Faulty>(rows.expressions.at(id).meaning) || !rows.known.settled(id)) return null;
     const type = expected ?? rows.expressions.at(id).type;
-    const kind = context.headers.types().kind(type);
-    if (!kind.numeric() && !kind.same(kindBoolean)) return null;
+    const types = context.headers.types();
+    if (types.numbers(type) === null && !types.kind(type).same(kindBoolean)) return null;
     const output = new BodyResult(type, ownedPassing, false);
     const result = new Result(output, annotation ?? node).take(context, rows, source, id, reports);
     if (reports.stopped()) return null;

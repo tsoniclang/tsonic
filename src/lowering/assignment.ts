@@ -1,13 +1,14 @@
 import { IdList } from "../base/id-list.js";
 import { Id } from "../base/id.js";
 import { Join } from "../core/build.js";
-import { Arithmetic } from "../core/compute.js";
+import { Arithmetic, OpenCompute } from "../core/compute.js";
 import { Origin, roleWritten } from "../core/origin.js";
 import type { PlaceId, Taken } from "../core/place.js";
 import { Slot } from "../core/slot.js";
 import { Write } from "../core/transfer.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
+import { OpenOperation } from "../types/open-numbers.js";
 import { mutablePassing, ownedPassing } from "../types/type-rows.js";
 import type { TypedRows } from "../typing/body.js";
 import { DirectCall, type ExpressionId, Projection } from "../typing/expressions.js";
@@ -56,7 +57,9 @@ function update(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Upda
     const left = operand(frame, previous);
     const right = operand(frame, value);
     const result = frame.temporary(target.type);
-    frame.emit(origin, new Arithmetic(result, action.operation, left, right, action.fails));
+    const operation = action.operation;
+    frame.emit(origin, is<OpenOperation>(operation) ? new OpenCompute(result, operation, left, right, action.fails)
+        : new Arithmetic(result, operation, left, right, action.fails));
     frame.emit(origin, new Write(held, result, null));
 }
 

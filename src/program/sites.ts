@@ -299,7 +299,7 @@ export class BodyEvidence implements Evidence {
     // A guard has one loan, of its mutex. An open type has one position, because nobody knows more about it.
     loanCount(type: TypeId): uint32 {
         const kind = this.headers.types().kind(type);
-        if (kind.open()) return 1;
+        if (this.headers.types().arbitrary(type)) return 1;
         // A number, a text or no value has no part that could be a loan.
         if (!laidOut(kind)) return 0;
         return this.guard(type) ? 1 : this.demand.promises.loans.count(type);
@@ -307,7 +307,7 @@ export class BodyEvidence implements Evidence {
 
     loan(type: TypeId, position: uint32): LoanPosition {
         if (this.guard(type)) return new LoanPosition(readPassing, true, 0, false);
-        if (this.headers.types().kind(type).open()) return new LoanPosition(ownedPassing, false, 0, true);
+        if (this.headers.types().arbitrary(type)) return new LoanPosition(ownedPassing, false, 0, true);
         return this.demand.promises.loans.at(type).at(position, this.demand.layouts);
     }
 
@@ -317,7 +317,7 @@ export class BodyEvidence implements Evidence {
 
     openLoans(type: TypeId): boolean {
         const kind = this.headers.types().kind(type);
-        return kind.open() || (laidOut(kind) && !this.guard(type) && this.demand.promises.loans.open(type));
+        return this.headers.types().arbitrary(type) || (laidOut(kind) && !this.guard(type) && this.demand.promises.loans.open(type));
     }
 
     fits(place: TypeId, seen: TypeId): boolean { return fits(this.headers, place, seen); }

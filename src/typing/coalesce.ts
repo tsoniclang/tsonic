@@ -53,7 +53,7 @@ export function coalesce(context: mut<Context>, rows: mut<TypedRows>, id: Expres
     const payload = known === null && !kind.same(kindUnion);
     const access = rights(context, rows, source);
     const temporary = access.content.owned() && !is<Read | Building | Element | Projection | View | Payload>(form);
-    const expected = kind.numeric() ? matched : request.expected;
+    const expected = types.numbers(matched) !== null ? matched : request.expected;
     const node = source.node;
     const test = rows.expression(node, types.existingPrimitive(kindBoolean), new Tested(id, split, known, new Question(parts.matched, true, null)));
     const present = rows.expression(node, matched, new Present(id, payload, access, temporary));

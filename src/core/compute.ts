@@ -2,6 +2,7 @@ import type { TypeId, TypeRow } from "../types/type-rows.js";
 import type { ImplicitlyCopyable } from "../platform/core.js";
 import { conversionRule, type ConversionRule } from "../types/domains.js";
 import type { ArithmeticPolicy, CompareSubject, NumericConversion, NumericOperation, Relation } from "../types/operators.js";
+import type { OpenOperation } from "../types/open-numbers.js";
 import type { NumericDomain } from "../names/standard.js";
 import type { NumericOperator } from "../syntax/operators.js";
 import type { Operand, PlaceId } from "./place.js";
@@ -95,6 +96,24 @@ export class Convert implements ImplicitlyCopyable {
     }
 }
 
+// An operation whose numeric type is a type parameter. Only a template has it. An instance has the operation of its closed type
+// instead. `right` is null for one operand.
+export class OpenCompute implements ImplicitlyCopyable {
+    readonly result: SlotId;
+    readonly operation: OpenOperation;
+    readonly left: Operand;
+    readonly right: Operand | null;
+    readonly fails: boolean;
+
+    constructor(result: SlotId, operation: OpenOperation, left: Operand, right: Operand | null, fails: boolean) {
+        this.result = result;
+        this.operation = operation;
+        this.left = left;
+        this.right = right;
+        this.fails = fails;
+    }
+}
+
 // Control continues only if the index is below the length.
 export class Bound implements ImplicitlyCopyable {
     readonly index: Operand;
@@ -147,4 +166,4 @@ export class Find implements ImplicitlyCopyable {
     }
 }
 
-export type Compute = Arithmetic | Unary | Compare | Not | Convert | Bound | Test | Find;
+export type Compute = Arithmetic | Unary | Compare | Not | Convert | OpenCompute | Bound | Test | Find;

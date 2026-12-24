@@ -31,9 +31,10 @@ import type { Solution } from "./solutions.js";
 // Null for a type that can still be everything.
 function kindOf(types: Types, type: TypeId): InputForm | null {
     const kind = types.kind(type);
+    if (types.numbers(type) !== null) return inputNumber;
     if (types.open(type) || kind.same(kindVariable) || kind.same(kindApplication) || kind.same(kindNever)) return null;
     if (kind.same(kindString)) return inputText;
-    if (kind.numeric() || kind.same(kindIndex)) return inputNumber;
+    if (kind.same(kindIndex)) return inputNumber;
     if (kind.same(kindBoolean)) return inputTruth;
     if (hasElements(kind)) return inputList;
     if (kind.same(kindCallable)) return inputFunction;

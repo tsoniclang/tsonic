@@ -1,3 +1,4 @@
+import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { issueBODY05, issueLOCAL01 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -14,7 +15,8 @@ import { binaryLogicalAnd, binaryLogicalOr, binaryStrictEqual, binaryStrictNotEq
 import { opAdd } from "../syntax/operators.js";
 import { TextLiteral } from "../syntax/production.js";
 import { Kind, kindAbsence, kindBoolean, kindFloat64, kindInt32, kindPosition, kindRegExp, kindString, kindUnion, kindVoid } from "../types/domains.js";
-import { arithmeticFails, unaryFails } from "../types/faults.js";
+import { unaryFails } from "../types/faults.js";
+import { OpenNumber, OpenOperation } from "../types/open-numbers.js";
 import { comparePosition, relationEqual, relationNotEqual } from "../types/operators.js";
 import { Scalar, truth } from "../types/value.js";
 import type { TypedRows } from "./body.js";
@@ -22,7 +24,7 @@ import { receiver } from "./construction.js";
 import { absenceTest } from "./patterns.js";
 import { ChoiceSite, condition, equality } from "./conditions.js";
 import { type Context, type Expectation } from "./context.js";
-import { Calculation, Choice, Comparison, type ExpressionId, Faulty, FunctionReference, ModuleRead, Negation, Present, Read, ShortCircuit, StaticRead,
+import { Calculation, Choice, Comparison, type ExpressionId, Faulty, FunctionReference, ModuleRead, Negation, OpenCalculation, Present, Read, ShortCircuit, StaticRead,
     type TypedExpression, UnaryCalculation, Undecided } from "./expressions.js";
 import { faulty, invalidOperand, term } from "./findings.js";
 import { join, joins, sound } from "./joining.js";
@@ -33,7 +35,7 @@ import { Selected } from "./targets.js";
 import { noArguments, type TypeRow } from "../types/type-rows.js";
 import { CallableHeader, ConstantHeader } from "../signatures/publication.js";
 import { typeParameterCount } from "../names/inputs.js";
-import { arithmetic, ArithmeticRequest, binaryOperator, orderedRelation, shiftInRange, unaryOperator } from "./operators.js";
+import { arithmetic, ArithmeticRequest, binaryOperator, canFail, orderedRelation, shiftInRange, unaryOperator } from "./operators.js";
 
 export class Request implements ImplicitlyCopyable {
     readonly node: NodeId;
@@ -57,14 +59,16 @@ export class Request implements ImplicitlyCopyable {
     number(context: Context, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId {
         const types = context.headers.types();
         const expected = this.expected;
-        const target = expected !== null && (types.kind(expected).numeric() || types.kind(expected).same(kindUnion))
+        const target = expected !== null && (types.numbers(expected) !== null || types.kind(expected).same(kindUnion))
             ? expected : null;
         const syntax = context.bindings.syntax();
         const scalar = fitNumber(syntax, types, this.node, target, reports);
         if (is<Unfit>(scalar)) {
-            const place = target ?? types.existingPrimitive(scalar.spelling === "Float" ? kindFloat64 : kindInt32);
+            const member = scalar.member;
+            const place = member !== null ? types.existingPrimitive(new Kind(member)) : target ?? types.existingPrimitive(scalar.spelling === "Float" ? kindFloat64 : kindInt32);
             reports.report(Finding.difference(scalar.code, syntax.span(this.node), null, term(context, place), scalar.spelling));
         }
+        if (is<OpenNumber>(scalar)) return rows.expression(this.node, scalar.type, scalar);
         if (!is<Scalar>(scalar)) return faulty(context, rows, this.node);
         return rows.expression(this.node, types.existingPrimitive(scalar.kind), scalar);
     }
@@ -178,6 +182,10 @@ export class Request implements ImplicitlyCopyable {
         const request = new ArithmeticRequest(this.node, operator, this.expected, this.checked);
         const operation = arithmetic(context, request, operand, null, reports);
         if (operation === null) return faulty(context, rows, this.node);
+        if (is<OpenOperation>(operation)) {
+            const open = new OpenCalculation(operation, input, null, canFail(types, operation, null, null));
+            return rows.expression(this.node, operation.type, open);
+        }
         const result = types.existingPrimitive(new Kind(operation.domain));
         const fails = unaryFails(operation, rows.known.bits(rows.expressions, input));
         return rows.expression(this.node, result, new UnaryCalculation(operation, input, fails));
@@ -215,6 +223,10 @@ export class Operands implements ImplicitlyCopyable {
         const subject = equality(context, first, second, reports);
         if (subject === null) return faulty(context, rows, node);
         const relation = equal ? relationEqual : relationNotEqual;
+        if (is<Id<TypeRow>>(subject)) {
+            const operation = new OpenOperation(relation, subject, false);
+            return rows.expression(node, logical, new OpenCalculation(operation, this.left, this.right, false));
+        }
         return rows.expression(node, logical, new Comparison(relation, subject, this.left, this.right));
     }
 
@@ -256,13 +268,19 @@ export class Operands implements ImplicitlyCopyable {
             reports.report(move(outOfRange));
             return faulty(context, rows, node);
         }
+        const left = rows.known.bits(rows.expressions, this.left);
+        const right = rows.known.bits(rows.expressions, this.right);
+        // A comparison cannot fail.
+        const fails = relation === null && canFail(types, operation, left, right);
+        if (is<OpenOperation>(operation)) {
+            const open = relation === null ? operation : new OpenOperation(relation, operation.type, false);
+            const type = relation === null ? operation.type : logical;
+            return rows.expression(node, type, new OpenCalculation(open, this.left, this.right, fails));
+        }
         if (relation !== null) {
             return rows.expression(node, logical, new Comparison(relation, operation.domain, this.left, this.right));
         }
         const result = types.existingPrimitive(new Kind(operation.domain));
-        const left = rows.known.bits(rows.expressions, this.left);
-        const right = rows.known.bits(rows.expressions, this.right);
-        const fails = arithmeticFails(operation, left, right);
         return rows.expression(node, result, new Calculation(operation, this.left, this.right, fails));
     }
 

@@ -8,18 +8,19 @@ import type { NodeId } from "../syntax/node.js";
 import { Evaluation } from "../syntax/statement.js";
 import type { Syntax } from "../syntax/tree.js";
 import { insideAt } from "../types/domains.js";
-import { shiftWidth } from "../types/faults.js";
 import type { Types } from "../types/formation.js";
-import type { NumericOperation } from "../types/operators.js";
+import { exceededWidth, NumberSet, OpenOperation, type SelectedOperation, shifts } from "../types/open-numbers.js";
 import { Scalar } from "../types/value.js";
 import type { TypedRows } from "./body.js";
-import { Calculation, Element, ModuleRead, Required, type TypedExpression } from "./expressions.js";
+import { Calculation, Element, ModuleRead, OpenCalculation, Required, type TypedExpression } from "./expressions.js";
 import { Known, type Value } from "./known.js";
 import { type TypedStatement, Update } from "./statements.js";
 
-export function shiftLimit(syntax: Syntax, site: NodeId, operation: NumericOperation, count: Value): Finding | null {
-    const width = shiftWidth(operation);
-    if (width === null || !is<Scalar>(count) || count.bits.low < width) return null;
+export function shiftLimit(syntax: Syntax, types: Types, site: NodeId, operation: SelectedOperation, count: Value): Finding | null {
+    if (!shifts(operation) || !is<Scalar>(count)) return null;
+    const set = is<OpenOperation>(operation) ? types.numbers(operation.type) : NumberSet.of(operation.domain);
+    const width = set === null ? null : exceededWidth(set, count.bits.low);
+    if (width === null) return null;
     return Finding.difference(issueNUM04, syntax.span(syntax.child(site, 1)), syntax.span(syntax.child(site, 0)),
         width - 1, count.bits.low);
 }
@@ -47,7 +48,12 @@ export class Bounds {
     private expression(rows: TypedRows, known: Known, row: TypedExpression): Finding | null {
         const form = row.meaning;
         if (is<Calculation>(form)) {
-            return shiftLimit(this.syntax, row.node, form.operation, known.constant(rows.expressions, form.right));
+            return shiftLimit(this.syntax, this.types, row.node, form.operation, known.constant(rows.expressions, form.right));
+        }
+        if (is<OpenCalculation>(form)) {
+            const count = form.right;
+            return count === null ? null
+                : shiftLimit(this.syntax, this.types, row.node, form.operation, known.constant(rows.expressions, count));
         }
         if (!is<Element>(form) || form.bound === null || insideAt(this.types.kind(form.bound)) !== null) return null;
         const value = known.constant(rows.expressions, form.index);
@@ -81,7 +87,7 @@ export class Bounds {
             const value = known.constant(rows.expressions, action.value);
             const data = this.syntax.production(row.node);
             const site = is<Evaluation>(data) ? data.expression.of(row.node) : row.node;
-            const finding = shiftLimit(this.syntax, site, action.operation, value);
+            const finding = shiftLimit(this.syntax, this.types, site, action.operation, value);
             if (finding === null) continue;
             reports.report(move(finding));
             return false;

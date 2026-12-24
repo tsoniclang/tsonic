@@ -347,7 +347,7 @@ So the walk also knows where a `Write` replaces a value and what a scope still o
 
 | Fact | Who says it | Does it hold for every type? | If it is not known |
 | --- | --- | --- | --- |
-| An operation fails by itself: numbers, `Bound`, `Find`, `Split`, `Compare` of positions | its field `fails`, which typing gives from closed constants and closed domains, or its kind | yes. A parameter that is a static value is not known, and `fails` stays true. | it can fail. `instances/checks` clears the field in the instance after the closed value has proved it. |
+| An operation fails by itself: numbers, `Bound`, `Find`, `Split`, `Compare` of positions | its field `fails`, which typing gives from closed constants and closed domains, or its kind. For a domain that is open it is true if the operation can fail for one [member of the bound](#9-bounds-of-numeric-types). | yes. A parameter that is a static value is not known, and `fails` stays true. | it can fail. `instances/checks` clears the field in the instance after the closed value has proved it. |
 | An operation of a type of the library fails | the constant of the operation in `types/operations`, for this number of inputs | yes, it does not depend on a type | |
 | An external function fails, or never returns | its contract | yes. A contract that leaves the end to an open result says nothing. | it can fail, and it returns |
 | `Await`, `Advance` and the closing of a task or a sequence fail. `Await`, `Yield`, `Start` and an `Advance` that waits can be closed. | the kind of the operation, and for the closing the type | yes | |
@@ -495,7 +495,7 @@ function use(): void { const box = new Box<3>(); }
 
 A request has no answer yet, so a lowered body has an `EvaluationTarget` there, as in a proof. For each application the search takes the requests that its part of the template contains, then those inside of their operands, and reserves them in the order of the source, an inner request before the one around it. A request in a branch that the instance does not have is not asked. A proof alone cannot start a closed evaluation.
 
-The instances of the search count from zero against the limit, so a family without an end stops it. They are not added to those of the group and the program, which pay for the same instances themselves. The search never has an instance that neither of them has, so no project reaches the limit earlier. The ids of the search are not executable. It publishes nothing, and its bodies are dropped at once.
+The instances of the search count from zero against the limit, so a family without an end stops it. They are not added to those of the group and the program, which pay for the same instances themselves. The ordinary definitions that are roots of the search do not count in it: there is a fixed number of them, and the program does not pay for those that nothing uses. Every other instance of the search is one of the group or of the program, so no project reaches the limit earlier. The ids of the search are not executable. It publishes nothing, and its bodies are dropped at once.
 
 Reserve the projected result types in operand order. Expand each operand from its verified template and its own range, with the owner's applied key. A private reader copies the module value from its reserved position. A public reader installs the completed constant in the original result slot. Neither reader contains a call after substitution. An evaluation result promises no origin from inputs.
 
@@ -506,3 +506,40 @@ The instance walk receives an interface to projection, the argument ranges of th
 A header input may call a constrained function before all declarations can be published. Ask the conformance pass to prove available claims when it can first see their signatures. It retains each answer. A failed claim stops the dependent request. The final pass covers any remaining claims.
 
 At a completed call, project each bound of the callable in the receiver and callable environments. Match it against the supplied type's exact claims. If a claim is missing, report BOUND01 on the written type argument or the expression that inferred it and relate the head of the bound. A partial call still waiting for evidence cannot decide a bound that mentions the missing arguments.
+
+## 9. Bounds of numeric types
+
+[GENERICS.md](../GENERICS.md#bounds-of-numeric-types) has the rules. This section says who keeps which fact.
+
+**The set.** `types/open-numbers` has `NumberSet`, one bit for each of the ten numeric types in the order of the rules. `types/bounds` keeps one for a parameter, beside its claims and its shape. A set contains another one if it has all its bits. The first bit that is set is the first member that a finding names.
+
+**Forming it.** In the bound of a type parameter the parser takes `|` after a type. `signatures/kinds` lets a union and an alias pass. `signatures/numeric-bounds` forms the sets as soon as the bounds have their types: a union of at least two numeric types that is the only bound of its parameter. This comes before the layouts, because `signatures/loan-contents` and `signatures/origins` have to know that such a parameter has no loan inside. `signatures/contracts` collects the claims later. It leaves a parameter with a set alone, takes a record as a shape, and reports every other union as KIND01, also one of numeric types that stands beside another bound.
+
+**Checking an application.** A written application, a call and a construction ask the same question: is the argument a member, or a parameter whose set is contained? Otherwise it is BOUND01 at the argument, related to the bound. `signatures/interfaces` compares the set of a method with the one of its requirement, and `signatures/form` compares two forms of a module.
+
+**What else follows from the set.** A parameter with a set can be copied implicitly, has no cleanup, can be sent and shared, and has no loan inside. These answers come from the same functions that give them for other types, so no caller asks for a set to find them out.
+
+**Operations.** Typing asks each member whether it has the operator, and stores one `OpenOperation { form, type, checked }`. `form` is the operator, the relation, or the numeric type that a conversion goes to. `type` is the parameter. Core has one operation for all of them, `OpenCompute`. Substitution replaces it with the ordinary operation of the closed type, through the one function `OpenOperation.close`. A union of two parameters or of a parameter and a closed type never gets there, because both operands need the same type.
+
+**Failure.** `fails` in a definition is the answer for unknown operands, joined over all members. Only a known count of a shift is used. `instances/checks` asks again with the closed operation and with what the instance knows about its operands, and clears the field if it cannot fail. It never sets it.
+
+**What an instance knows about a number.** `instances/numbers` follows a closed value from a constant through the operations with numbers, and through a `const` of the body, which core marks as `constantSlot`. So a wrong index is INDEX01 in the instance also if a name stands between, as it is in a function that has no type parameter:
+
+```ts
+function pick<T extends int8 | int32>(x: T, xs: int32[4]): int32 { const b: T = 64; return xs[uint32(b * 4)]; }
+pick(int8(1), [5, 6, 7, 8]);   // 5, because 64 * 4 is 0 in an int8
+pick(int32(1), [5, 6, 7, 8]);  // INDEX01: 256 in an array of 4
+```
+
+The same holds for `const at: uint32 = N;` with `N extends comptime<uint32>`. A `let`, an input, a capture and the result of a call are not known.
+
+**Written numbers.** The literal takes the type `T` where a closed numeric type would be taken: from the place, from the other operand, and from the parameter `T` of a call. It has to fit every member (NUM01 with the first one that it does not fit). It is one `OpenNumber` with the bits for all members, so nothing is rounded twice. `typing/known` says that it is fixed and has no value. A shift count is not affected.
+
+```ts
+function half<T extends float32 | float64>(x: T): T { return x / 2; }   // 2 is a T
+half(float32(3));                                                       // Arithmetic(divide, float32), constant 2 as float32
+```
+
+**In a `switch`.** The members of the set are the arms of `T` ([part 20](20-records-and-patterns.md#a-switch)).
+
+**No target sees it.** `OpenCompute` and `OpenNumber` are closed before an instance is verified. One that is left is an error of the compiler.

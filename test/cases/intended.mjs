@@ -43,7 +43,11 @@ const waits = "0.2.0 asks for Sendable at a suspension. A task stays on its thre
 const keeps = "0.2.0 refuses the input because it is not sendable. The input is kept, and its loan is the reason (low-level design 09, section 9).";
 const releases = "0.2.0 does not see that a release can fail inside of a `try` (low-level design 08, section 3).";
 const copyable = "0.2.0 asks for the end of a value that can be copied. It never has to be finished (high-level design, section 11).";
-const left = "0.2.0 accepts it. The test of a union ends the duty only for the choice that it decides (high-level design, section 11).";
+const failing = "0.2.0 does not follow the error of a release (high-level design, section 11).";
+const lost = "0.2.0 loses the result of a return whose release fails, or releases it too late (high-level design, section 11).";
+const decided = "0.2.0 refuses the definition for what only some types do. The instance decides (high-level design, section 11).";
+const tested = "0.2.0 forgets at an assignment what a test says about the old value (high-level design, section 11).";
+const constructed = "0.2.0 does not find that the result fits the type constructor of the interface (high-level design, section 11).";
 const tasks = "0.2.0 has no `main` that gives a task (low-level design 15).";
 const result = "0.2.0 has no `main` that gives a task, and names only the kind of the result in ENTRY02 (low-level design 15).";
 const indexes = "0.2.0 has no `Indexed` (low-level design 15, section 1).";
@@ -288,8 +292,6 @@ export const intended = new Map([
         "an-unknown-class-with-a-type-that-can-be-copied"].map(name => [idle + name, brace]),
     ...["dropped", "overwritten", "a-copy-that-nobody-uses", "inside-of-an-object", "its-release-is-still-a-use-of-a-loan"]
         .map(name => [idle + name, copyable]),
-    [idle + "one-side-of-and", left],
-    [known + "with-a-second-condition", left],
     [known + "an-arm-that-nobody-asked-for", brace],
     [known + "in-a-loop", overwritten],
     [known + "one-value-on-some-paths", arms],
@@ -409,4 +411,38 @@ export const intended = new Map([
     ...["dropped", "class"].map(name => ["generics/advice:" + name, brace]),
     ["generics/advice:overwritten", overwritten],
     ...["optional-field", "function"].map(name => ["syntax/left-out:" + name, heads]),
+    ...["handler-of-a-task", "through-a-further-function", "in-a-circle", "in-a-handler-of-a-handler", "arrow",
+        "written-in-the-method", "in-a-called-function", "value-that-has-to-be-finished", "the-other-one-leaves"]
+        .map(name => ["failure/released-handlers:" + name, failing]),
+    ...["handler-that-returns", "handler-that-throws", "handler-that-goes-on", "finalizer", "finalizer-that-returns",
+        "after-the-other-values", "region-further-out", "both-regions", "in-a-loop", "return-in-a-handler",
+        "return-in-a-finalizer", "object-under-construction"].map(name => ["failure/released-handlers:" + name, lost]),
+    ...["arrow-double", "arrow-inside", "drop-double", "drop-inside", "finalizer-first", "handler-mark", "many-returns",
+        "ordinary-local", "ordinary-local2", "task-double"].map(name => ["failure/release-after-a-finalizer:" + name, lost]),
+    ...["nested-handler", "nested-rethrow", "second-local", "first-local", "second-drop", "first-drop", "outer-finally",
+        "third-return", "a-handler-around", "no-region-around", "a-finalizer-around", "a-handler-that-throws",
+        "an-owner-in-the-finalizer"].map(name => ["failure/several-lost-results:" + name, lost]),
+    ...["after-an-await", "beside-a-handler", "in-an-ordinary-function", "after-an-error"]
+        .map(name => ["failure/several-lost-results:" + name, "`run` gives a task, and the comparison does not wait for a task of 0.2.0."]),
+    ...["end-of-a-scope-after-the-hole", "return-after-the-hole", "break-after-the-hole", "old-value-with-the-hole",
+        "old-value-in-a-finalizer"].map(name => ["failure/open-releases:" + name, copyable]),
+    ["failure/failed-releases:input-that-is-replaced", failing],
+    ["generics/cleanup-methods:in-a-handler-that-a-release-leads-to", failing],
+    ...["a-required-method-that-cannot-fail", "a-test-that-the-type-answers-with-no", "a-divisor-that-is-not-zero",
+        "a-truth-value-that-is-false"].map(name => ["generics/cleanup-methods:" + name, decided]),
+    ...["an-open-arm-that-an-instance-lets-fail", "an-open-arm-that-an-instance-keeps-quiet"]
+        .map(name => ["ownership/known-arms:" + name, decided]),
+    ...["a-value-whose-release-fails-does", "after-a-test-the-arm-that-is-left-can-fail",
+        "a-lost-result-and-an-arm-that-fails"].map(name => ["ownership/known-arms:" + name, failing]),
+    ...["after-an-early-return", "after-the-inverted-test", "two-members", "field-of-a-generic-class", "value-with-a-release"]
+        .map(name => ["generics/instances:" + name, tested]),
+    ["generics/instances:a-member-with-the-type-parameter-is-released", copyable],
+    ...["a-field-that-was-null", "an-arm-that-is-released-once"].map(name => ["ownership/conditions:" + name, tested]),
+    ...["flag-and-the-arm", "flag-and-not-null"].map(name => ["ownership/conditions:" + name, brace]),
+    ["ownership/conditions:beside-a-flag", overwritten],
+    ["ownership/conditions:with-an-owner-that-is-lost", "0.2.0 does not report the way out at the part that never returns (high-level design, section 11)."],
+    ["generics/numeric-members:another-bound-in-front", reached],
+    [bounds + "variable-that-gets-one-function", "0.2.0 takes a local with one arrow as a function that nobody knows (high-level design, section 11)."],
+    ...["a-class", "an-alias-of-a-class", "through-a-bound", "from-an-owned-value"]
+        .map(name => ["interfaces/interfaces:" + name, constructed]),
 ]);

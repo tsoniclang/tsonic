@@ -7,11 +7,13 @@ import { Write } from "../core/transfer.js";
 import { PatternText } from "../patterns/pattern.js";
 import { is, type mut } from "../platform/core.js";
 import { kindAbsence, kindNever, kindVoid } from "../types/domains.js";
+import { OpenNumber } from "../types/open-numbers.js";
 import { type TypeId } from "../types/type-rows.js";
 import type { Scalar } from "../types/value.js";
 import type { Frame } from "./frame.js";
 
-export function constant(frame: mut<Frame>, type: TypeId, value: Scalar | string | PatternText): ConstantId {
+export function constant(frame: mut<Frame>, type: TypeId, value: Scalar | OpenNumber | string | PatternText): ConstantId {
+    if (is<OpenNumber>(value)) return frame.constants.add(value);
     if (is<string>(value)) return frame.constants.add(new TextConstant(value));
     if (is<PatternText>(value)) return frame.constants.add(new PatternConstant(type, value));
     if (value.kind.same(kindAbsence)) return frame.constants.add(new AbsentConstant(type));

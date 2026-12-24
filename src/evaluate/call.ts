@@ -9,6 +9,7 @@ import type { Slot, SlotId } from "../core/slot.js";
 import type { Verified } from "../core/verified.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import { faultThrow } from "../types/operators.js";
+import type { TypeId } from "../types/type-rows.js";
 import type { Account } from "./account.js";
 import { Calling, Hooked, Requested } from "./activity.js";
 import { type CodeId, codeOf, requestCode } from "./frame.js";
@@ -152,37 +153,36 @@ function told(machine: Machine, code: Verified, operation: Call): Cell {
     return plainCell(new TextValue(value.text));
 }
 
-// A call of `ast`. No other operation without a body runs while the program is compiled.
-function described(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified, operation: Call,
-    target: ExternalId): Prohibited | null {
-    const row = source.descriptions().callOf(target.position);
-    if (row === null) return new Prohibited(machine.keepTrail(source));
-    let subject = row.subject;
-    if (subject === null) {
-        const cell = take(machine, source, account, code, inputOf(code, operation, 0));
-        if (cell === null) return null;
-        subject = referenced(machine, behind(machine, cell.value));
-    }
-    const node = describe(machine, source, account, row.result, subject);
-    if (node === null) return null;
-    if (operation.result !== null) give(machine, operation.result, node);
+function complete(machine: mut<Machine>, source: Source, operation: Call, cell: Cell): void {
+    if (operation.result !== null) give(machine, operation.result, cell);
     machine.advance(source);
-    return null;
 }
 
-// Enters the body. The operation is complete when that ends, or here for an error that is created.
+// The type that the reference of a call of `ast` leads to. Null if the account does not have enough.
+function asked(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified, operation: Call): TypeId | null {
+    const cell = take(machine, source, account, code, inputOf(code, operation, 0));
+    return cell === null ? null : referenced(machine, behind(machine, cell.value));
+}
+
+// Enters the body. The operation is complete when that ends, or here for an error that is created and for the node of a type. No other
+// function without a body runs while the program is compiled.
 export function call(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,
     operation: Call): Prohibited | null {
     const target = targetOf(machine, source, code, operation);
-    if (is<Id<ExternalKey>>(target)) return described(machine, source, account, code, operation, target);
+    if (is<Id<ExternalKey>>(target)) {
+        const row = source.descriptions().callOf(target.position);
+        if (row === null) return new Prohibited(machine.keepTrail(source));
+        const subject = row.subject ?? asked(machine, source, account, code, operation);
+        const node = subject === null ? null : describe(machine, source, account, row.result, subject);
+        if (node !== null) complete(machine, source, operation, node);
+        return null;
+    }
     if (!permitted(source, target)) return new Prohibited(machine.keepTrail(source));
     if (is<Id<InstanceKey>>(target)) enter(machine, source, account, operation, target);
     else if (is<Id<ClosureKey>>(target)) enter(machine, source, account, operation, target);
     else {
         const cell = target.same(builtError) ? created(machine, source, account, code, operation) : told(machine, code, operation);
-        if (cell === null) return null;
-        if (operation.result !== null) give(machine, operation.result, cell);
-        machine.advance(source);
+        if (cell !== null) complete(machine, source, operation, cell);
     }
     return null;
 }

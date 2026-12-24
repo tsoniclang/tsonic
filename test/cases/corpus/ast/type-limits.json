@@ -1,0 +1,126 @@
+{
+  "rules": [
+    {
+      "rule": "a type can lead to as many types as the project can have instances",
+      "cases": [
+        {
+          "name": "as-many-as-allowed",
+          "library": true,
+          "source": [
+            "class Wide { a: uint8[1]; b: uint8[2]; c: uint8[3]; d: uint8[4]; e: uint8[5]; f: uint8[6]; g: uint8[7]; h: uint8[8]; i: uint8[9]; j: { k: uint8[10] };",
+            "    constructor() { this.a = new uint8[1](); this.b = new uint8[2](); this.c = new uint8[3](); this.d = new uint8[4](); this.e = new uint8[5](); this.f = new uint8[6](); this.g = new uint8[7](); this.h = new uint8[8](); this.i = new uint8[9](); this.j = { k: new uint8[10]() }; } }",
+            "function count(type: TypeAst): uint32 { return is<ClassType>(type) ? type.fields.count : 0; }",
+            "export function run(): uint32 { return comptime(count(ast<Wide>())); }"
+          ],
+          "limits": { "instances": 13 },
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 10 }]
+        },
+        {
+          "name": "one-less",
+          "library": true,
+          "source": [
+            "class Wide { a: uint8[1]; b: uint8[2]; c: uint8[3]; d: uint8[4]; e: uint8[5]; f: uint8[6]; g: uint8[7]; h: uint8[8]; i: uint8[9]; j: { k: uint8[10] };",
+            "    constructor() { this.a = new uint8[1](); this.b = new uint8[2](); this.c = new uint8[3](); this.d = new uint8[4](); this.e = new uint8[5](); this.f = new uint8[6](); this.g = new uint8[7](); this.h = new uint8[8](); this.i = new uint8[9](); this.j = { k: new uint8[10]() }; } }",
+            "function count(type: TypeAst): uint32 { return is<ClassType>(type) ? type.fields.count : 0; }",
+            "export function run(): uint32 { return comptime(count(ast<Wide>())); }"
+          ],
+          "limits": { "instances": 12 },
+          "refused": [
+            {
+              "code": "AST06",
+              "at": "Wide",
+              "start": 6,
+              "end": 10,
+              "related": [{ "at": "ast<Wide>()", "start": 581, "end": 592 }, { "at": "Wide", "start": 6, "end": 10 }],
+              "spelling": "Wide",
+              "reason": "It leads to more types than the project can have instances. The way to it: field j, field k."
+            }
+          ]
+        },
+        {
+          "name": "one-more",
+          "library": true,
+          "source": [
+            "class Wide { a: uint8[1]; b: uint8[2]; c: uint8[3]; d: uint8[4]; e: uint8[5]; f: uint8[6]; g: uint8[7]; h: uint8[8]; i: uint8[9]; j: { k: uint8[10] };",
+            "    constructor() { this.a = new uint8[1](); this.b = new uint8[2](); this.c = new uint8[3](); this.d = new uint8[4](); this.e = new uint8[5](); this.f = new uint8[6](); this.g = new uint8[7](); this.h = new uint8[8](); this.i = new uint8[9](); this.j = { k: new uint8[10]() }; } }",
+            "function count(type: TypeAst): uint32 { return is<ClassType>(type) ? type.fields.count : 0; }",
+            "export function run(): uint32 { return comptime(count(ast<Wide>())); }"
+          ],
+          "limits": { "instances": 14 },
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 10 }]
+        },
+        {
+          "name": "larger-argument-that-comes-again",
+          "library": true,
+          "source": [
+            "class Stable<T> { children: Stable<int32[]>[]; own: T[]; constructor() { this.children = []; this.own = []; } }",
+            "function text(type: TypeAst): string {",
+            "    if (is<BasicType>(type)) return type.name;",
+            "    if (is<ListType>(type)) return \"[\" + next(type.element) + \"]\";",
+            "    if (is<ArrayType>(type)) return \"[\" + next(type.element) + ` * ${type.length}]`;",
+            "    if (is<MapType>(type)) return \"map \" + next(type.key) + \" to \" + next(type.value);",
+            "    let all = \"\";",
+            "    if (is<UnionType>(type)) { for (const member of type.members) all += next(member) + \" | \"; return \"(\" + all + (type.absent ? \"null)\" : \")\"); }",
+            "    if (is<RecordType>(type)) { for (const field of type.fields) all += field.name + \": \" + next(field.type) + \", \"; return \"{ \" + all + \"}\"; }",
+            "    if (!is<ClassType>(type)) throw new Error(\"later\");",
+            "    for (const field of type.fields) all += field.name + \": \" + next(field.type) + \", \";",
+            "    return \"class { \" + all + \"}\";",
+            "}",
+            "function next(reference: TypeReference): string {",
+            "    const type = ast(reference);",
+            "    return is<ClassType>(type) ? `class with ${type.fields.count}` : text(type);",
+            "}",
+            "const shown: string = comptime(text(ast<Stable<string>>()));",
+            "export function run(): string { return shown; }"
+          ],
+          "limits": { "instances": 10 },
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "class { children: [class with 2], own: [string], }" }]
+        },
+        {
+          "name": "larger-argument-without-an-end",
+          "library": true,
+          "source": [
+            "class Grow<T> { next: Grow<T[]>[]; constructor() { this.next = []; } }",
+            "function count(type: TypeAst): uint32 { return 1; }",
+            "export function run(): uint32 { return comptime(count(ast<Grow<int32>>())); }"
+          ],
+          "refused": [{ "code": "SIG12", "at": "Grow<T[]>[]", "start": 22, "end": 33, "related": [{ "at": "Grow", "start": 6, "end": 10 }] }]
+        },
+        {
+          "name": "no-class-on-the-way",
+          "library": true,
+          "source": [
+            "function count(type: TypeAst): uint32 { return 1; }",
+            "export function run(): uint32 { return comptime(count(ast<{ a: int8, b: int16, c: { d: int32, e: int64 } }>())); }"
+          ],
+          "limits": { "instances": 5 },
+          "refused": [
+            {
+              "code": "AST02",
+              "at": "ast<{ a: int8, b: int16, c: { d: int32, …",
+              "start": 106,
+              "end": 161,
+              "related": [],
+              "spelling": "int64",
+              "reason": "It leads to more types than the project can have instances. The way to it: field c, field e."
+            }
+          ]
+        },
+        {
+          "name": "each-call-counts-for-itself",
+          "library": true,
+          "source": [
+            "function count(type: TypeAst): uint32 { return 1; }",
+            "export function run(): uint32 { return comptime(count(ast<{ a: int8, b: int16, c: int32, d: int64 }>()) + count(ast<{ a: uint8, b: uint16, c: uint32, d: uint64 }>())); }"
+          ],
+          "limits": { "instances": 8 },
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 2 }]
+        }
+      ]
+    }
+  ]
+}

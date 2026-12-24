@@ -18,6 +18,7 @@ import { contractOf, ExternalHead } from "./external.js";
 import { endingTypes } from "./growth.js";
 import type { Application } from "./kinds.js";
 import { checkShapes } from "./shape-bounds.js";
+import { declareNumbers } from "./numeric-bounds.js";
 import { declareLayouts } from "./origin-paths.js";
 import { typeOrder } from "../names/type-order.js";
 import type { Bindings } from "../names/scopes.js";
@@ -78,7 +79,8 @@ export class HeaderTasks {
                 if (!this.signatures.declareAggregate(bindings, definition, id, this.table, reports)) return false;
             }
         }
-        if (!declareLayouts(bindings, this.table, reports)) return false;
+        // A parameter with numeric types as its bound has no loan inside, so the layouts have to know it.
+        if (!declareNumbers(bindings, this.table, reports) || !declareLayouts(bindings, this.table, reports)) return false;
         // The contract of an external operation asks which classes are copied.
         this.claims = declareCapabilities(bindings, this.table, reports);
         if (this.claims === null) return false;

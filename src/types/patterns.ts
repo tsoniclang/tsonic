@@ -2,7 +2,7 @@ import { type TypeId, type TypeRow, Partition, type TypeList } from "./type-rows
 import { IdList } from "../base/id-list.js";
 import { chargeRelation } from "../diagnostics/dimensions.js";
 import { issueSIG10 } from "../diagnostics/codes.js";
-import { kindAbsence, kindApplication, kindInterface, kindNever, kindNominal, kindRecord, kindVariable, kindWildcard } from "./domains.js";
+import { kindAbsence, kindInterface, kindNever, kindNominal, kindRecord, kindWildcard } from "./domains.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
@@ -119,7 +119,7 @@ function absence(types: mut<Types>, source: TypeId, empty: TypeId, reports: mut<
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const type = types.member(source, slot);
         const kind = types.kind(type);
-        if (kind.same(kindAbsence) || kind.same(kindVariable) || kind.same(kindApplication)) possible = true;
+        if (kind.same(kindAbsence) || types.arbitrary(type)) possible = true;
         if (!kind.same(kindAbsence)) kept.append(type);
     }
     return new Partition(possible ? types.primitive(kindAbsence) : empty, kept.count() === count ? source : types.sortedUnion(kept));

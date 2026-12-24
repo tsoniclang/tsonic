@@ -17,6 +17,7 @@ import type { Headers } from "../signatures/completed.js";
 import { ConstantHeader } from "../signatures/publication.js";
 import { Comparison, Counterparts, Sides } from "../signatures/counterpart.js";
 import type { Span } from "../source/span.js";
+import { OpenNumber } from "../types/open-numbers.js";
 import type { ProgramRows } from "./program.js";
 import type { Values } from "./values.js";
 
@@ -63,6 +64,7 @@ class FixedValues {
         if (is<AbsentConstant>(left)) return is<AbsentConstant>(right);
         if (is<CallableConstant>(left)) return is<CallableConstant>(right) && sameTarget(left.target, right.target);
         if (is<StaticConstant>(left)) return is<StaticConstant>(right) && left.term.same(right.term);
+        if (is<OpenNumber>(left)) return is<OpenNumber>(right) && left.same(right);
         if (is<AggregateConstant>(left)) {
             if (!is<AggregateConstant>(right) || left.components.count !== right.components.count
                 || !this.comparison.same(known.sides, left.type, right.type, site, reports)) return false;

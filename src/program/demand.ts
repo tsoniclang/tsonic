@@ -17,7 +17,7 @@ import type { Bindings } from "../names/scopes.js";
 import { Error, type ImplicitlyCopyable, is, type borrow, type origins, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
-import { Asked, describeType } from "../signatures/described.js";
+import { Asked, TypeSearch } from "../signatures/described.js";
 import { CallableHeader } from "../signatures/publication.js";
 import type { Span } from "../source/span.js";
 import { Call } from "../syntax/expression.js";
@@ -123,9 +123,10 @@ export class Demand {
         reports: mut<Reports>): InstanceId | null {
         const owner = declaredOwner(this.bindings, headers, declaration);
         const key = new InstanceKey(declaration, owner, noArguments);
-        // Private ordinary definitions are checked once regardless of reachability.
+        // Private ordinary definitions are checked once regardless of reachability. The search has the unused ones too, and
+        // cannot tell which they are.
         const site = this.span(this.bindings.nameNode(declaration));
-        const charge = this.published === null;
+        const charge = this.published === null && !this.searches;
         return this.enter(key, site, charge, reports);
     }
 
@@ -230,7 +231,10 @@ export class Demand {
         const subject = target.actuals.count === 0 ? null : headers.types().argument(target.actuals, 0);
         if (subject !== null && headers.types().open(subject)) return;
         let output: mut<Descriptions> = editRow(this.descriptions, 0);
-        if (subject !== null && !describeType(this.bindings, headers, subject, asked, output, reports)) return;
+        if (subject !== null) {
+            let search = new TypeSearch(this.bindings, asked);
+            if (!search.follow(headers, subject, output, reports)) return;
+        }
         output.addCall(id.position, new DescribedCall(headers.types().resultType(target.header.signature), subject));
     }
 
