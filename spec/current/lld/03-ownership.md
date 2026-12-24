@@ -62,6 +62,8 @@ A refused local declaration still binds the name. Locals records that declaratio
 
 A local loan has to outlive its initializer. Typing follows owned projections and direct origins of returned loans back to the storage that supports them. If any such path ends at a temporary it gives LOAN01 there, even if the local has no reads. A temporary can still be lent to an immediate reader. The verifier checks the actual loans carried inside values and their validity at use.
 
+**A written `null` can be lent for reading**, as a constant of the program can: it has no parts, and nobody owns it. So `return null;` is right for a result `borrow<V | null>`, also as one side of a choice, and `null` can be the value of a local `borrow<V | null>`. Only `null` itself is lent like this. An owned value, another temporary, or a map that is a temporary does not live longer by this rule, and `null` is never lent for change. The origin of such a result is that of its declaration, whether it is `null` or not. So the caller cannot change `m` while it uses the result of `find(m: Map<string, V>, k: string): borrow<V | null, m>`. A loan is not a part of a union: `borrow<V> | null` and `mut<V> | null` are SIG08, and for the first one the finding says to write `borrow<V | null>`.
+
 **Who decides what.** Typing decides what follows from declarations: MOVE01 (the place is not owned here, `const`, `readonly`), ACCESS01, ACCESS02, FIELD02, FIELD04, FIELD06, LOAN01, DROP02, FINISH03. Verify decides what depends on the path: the codes in the table above, and DROP03 with the effects of part 8. A body with a finding of typing does not reach verify.
 
 ## 2. What a place holds

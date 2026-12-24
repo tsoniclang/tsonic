@@ -88,7 +88,7 @@ The compiler does not use this type for its own source positions. They stay in U
 | `m.set(k, v)` | adds, or replaces and releases the old value |
 | `m.replace(k, v)` | the same, and gives the old value or `null` |
 | `m.has(k)` | |
-| `m.get(k)` | the value or `null`, for a value that is copied by itself |
+| `m.get(k)` | the value or `null`: a copy if the type of the value is copied by itself, otherwise a loan for reading, `borrow<V \| null>`, that comes from `m` |
 | `m[k]` | the place of the value, for reading, changing and lending. It fails if there is none. |
 | `m.remove(k)` | the value or `null` |
 | `m.count`, `m.clear()`, `m.reserve(n)` | |
@@ -100,7 +100,8 @@ The compiler does not use this type for its own source positions. They stay in U
 - **Cost.** Finding, adding and removing do not depend on the number of entries, on average. A removed entry leaves a gap, and the gaps are closed when there are too many.
 - While an entry is lent or a loop runs, nothing else in the map can be changed, also not another entry and not by `reserve`. A value that is lent for change can be changed itself. `m[k]` never changes the key and leaves no hole.
 - `if (m.has(k))` and then `m[k]` are two searches. `m.get(k)` is one.
-- `get`, `replace` and `remove`, and `pop` of a list, use `null` for "there is none". They do not exist for a value type that can be `null` itself, because the two would be mixed up. There, `has` and `m[k]` say it exactly. In generic code this counts for the type that is known in the end: `m.remove(k)` is allowed for `Map<string, T>`, and an instance where `T` can be `null` is refused. `get` gives a copy, so it exists only for a value that is copied by itself. For another one `m[k]` lends it.
+- `get`, `replace` and `remove`, and `pop` of a list, use `null` for "there is none". They do not exist for a value type that can be `null` itself, because the two would be mixed up. There, `has` and `m[k]` say it exactly. In generic code this counts for the type that is known in the end: `m.remove(k)` is allowed for `Map<string, T>`, and an instance where `T` can be `null` is refused.
+- Whether `get` gives a copy or a loan is decided once, where it is written, by the question that decides everywhere whether a value is copied by itself. For a type parameter its bounds answer it: with `T extends ImplicitlyCopyable` it is a copy, without a bound a loan, also in an instance with `int32`. Neither the evaluation nor a backend decides it again.
 - Values that must be finished cannot be stored. An owner that can be dropped can.
 - A map and a set have one owner, like a list. They are moved or lent, never copied, and have no `===`.
 - `m.set(k, v)`, `m.replace(k, v)` and `s.add(k)` take a key that they keep, so a text is given as in every other place that stores it. `has`, `get`, `m[k]` and `remove` only read the key.
@@ -161,7 +162,11 @@ An operation with a second input that can be left out, such as `find(b, from)`, 
 
     m.has(k)          entry = Find(m, k); result = Call found(entry)
     m[k]              entry = Find(m, k, fails); then the place m, EntryStep(entry)
-    m.get(k)          Call get(m, k), and the same for the other members
+    m.get(k)          a copy: Call get(m, k), and the same for the other members
+                      a loan: entry = Find(m, k, misses); valid = Call found(entry)
+                              Choose valid { a loan of m, EntryStep(entry), as V | null } { a loan of null }
+
+In typing the `get` with a loan is the operation `look`. Only typing has it, so a backend has nothing new to do. `Find.misses` says that a missing entry becomes `null`. An instance whose values can be `null` is refused by it, as by the other members.
 
 In typing `m[k]` is the same `Element` as `a[i]`: an element with an unknown index, whose bound is the type of the map. So a loan of a value excludes the whole map, and two values can never be shown to be separate. In verify the key and the value of an entry are two parts of the map that do not overlap.
 
@@ -181,7 +186,7 @@ In typing `m[k]` is the same `Element` as `a[i]`: an element with an unknown ind
 
 **Evaluation.** The compiler does all operations of maps and sets. The result of a constant cannot be a map or a set: no backend has a form for one, so it is CONST03.
 
-**`m.has(k)` and then `m[k]`** are two searches. `m.get(k)` is one, for a value that is copied by itself.
+**`m.has(k)` and then `m[k]`** are two searches. `m.get(k)` is one.
 
 **Open:** one search for `m.has(k)` and `m[k]`, if nothing between them changes the map or the key; it would only make a program faster. And the fact that a position belongs to a text, so that a backend can leave the check out ("Without the check" in section 2). Every operation with a text and a position can fail until then.
 
@@ -193,7 +198,6 @@ In typing `m[k]` is the same `Element` as `a[i]`: an element with an unknown ind
 | `text.length`, `text[0]` | FIELD04, INDEX02 |
 | `Map<float64, V>`, `Set<Point>`, `Map<K, V>` with an open `K` | MAP01 at the key |
 | `entry` without `.key` or `.value` | MAP02 at the name |
-| `m.get(k)` for a value that is not copied by itself | CAP04 at the map |
 | `m.get(k)`, `m.remove(k)`, `m.replace(k, v)` for a value that can be `null` | FIELD04, as for `pop` of a list. In an instance of generic code it stands at the name of the member too, with the place that asks for the instance. |
 | `m[k]` with another type | INDEX02 at the key |
 
