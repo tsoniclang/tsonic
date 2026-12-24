@@ -1,5 +1,5 @@
 import { formOf } from "./forms.mjs";
-import { intended } from "./intended.mjs";
+import { intended, reasonOf } from "./intended.mjs";
 import { judge } from "./judge.mjs";
 import { projectOf, readCases } from "./read.mjs";
 
@@ -41,10 +41,10 @@ function unread(content, { outcome }) {
     return outcome?.refused !== undefined && formOf(project.modules, outcome, { refused }) !== null;
 }
 
-// A case that the list names must differ in 0.2.0, and any other case needs such a form.
+// A case that the list names must differ in 0.2.0 as the list says, and any other case needs such a form.
 function expected({ name, content, result, ...found }) {
     if (mode !== "released" || result === "agrees") return result === (mode === "released" && intended.has(name) ? "differs" : "agrees");
-    return intended.has(name) || unread(content, found);
+    return reasonOf(intended.get(name), found.failed) !== null || unread(content, found);
 }
 
 function report(rows) {

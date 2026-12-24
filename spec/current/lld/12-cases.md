@@ -18,7 +18,7 @@ A case is a program and what the language says about it: accepted, refused with 
 | `test/cases/emitted.mjs` | the folder for the output of a case, and running calls with the functions of an output | who made the output |
 | `test/cases/released.mjs` | the functions of 0.2.0: project, outcome, output of a module | |
 | `test/cases/current.mjs` | the functions of `index.ts` of this repository: project, outcome. A backend is an input. | a backend |
-| `test/cases/intended.mjs` | names of the cases for which 0.2.0 gives another outcome on purpose, with the reason. Where 0.2.0 stops with an internal error, the entry has the text of this error too. | differences that nobody decided |
+| `test/cases/intended.mjs` | names of the cases for which 0.2.0 gives another outcome on purpose, with the reason. Where 0.2.0 stops with an internal error, the entry has the text of this error too. `reasonOf` says for both commands whether an outcome of 0.2.0 is the listed one. | differences that nobody decided |
 | `test/cases/forms.mjs` | the forms that 0.2.0 does not have, each with the sentence that brings it, and whether a finding of 0.2.0 stands at one | whether the outcome of today is right |
 | `test/cases/run.mjs` | the command | |
 | `test/projects` | the comparison of whole projects ([section 6](#6-whole-projects)) | |
@@ -143,7 +143,7 @@ node test/cases/run.mjs current [NAME ...]
 node test/cases/run.mjs released PACKAGE [NAME ...]
 ```
 
-A name selects a case, a file or a group. Both print each difference and a table by group: agree, differ. The command ends with status 1 if a case differs that neither `intended.mjs` nor `forms.mjs` explains, or if a listed case agrees with 0.2.0.
+A name selects a case, a file or a group. Both print each difference and a table by group: agree, differ. The command ends with status 1 if a case differs that neither `intended.mjs` nor `forms.mjs` explains, or if a listed case agrees with 0.2.0. An entry with the text of an error explains only this internal error of 0.2.0, and an entry without one explains no internal error.
 
 `npm test` runs `cases.test.mjs`. A case that does not agree with the compiler yet is committed together with the change that makes it agree.
 

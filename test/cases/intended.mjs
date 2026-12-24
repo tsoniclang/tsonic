@@ -490,3 +490,10 @@ export const intended = new Map([
     ["constants/later-instances:in-an-arrow-that-another-function-calls",
         { error: "Expired activation", reason: "The evaluation of 0.2.0 stops with an error of its own when an arrow of a generic function fails." }],
 ]);
+
+// The reason of an entry if this outcome of 0.2.0 is the listed one, and otherwise null. `failed` is the text of its internal error.
+export function reasonOf(entry, failed) {
+    if (entry === undefined) return null;
+    if (typeof entry === "string") return failed === undefined ? entry : null;
+    return failed?.includes(entry.error) ? entry.reason : null;
+}

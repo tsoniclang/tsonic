@@ -278,7 +278,7 @@ class TextCall {
         return to.offset < from.offset ? faultOrder : this.words(machine, source, account, part(text, from.offset, to.offset));
     }
 
-    // How many units both have in common from this place on. The unit that differs is looked at too.
+    // How many units both have in common from this place on, in whole characters. One more is charged if both texts go on.
     private common(account: mut<Account>, text: string, start: uint32, other: string): uint32 | null {
         const count = commonUnits(text, start, other);
         const ends = count === unitLength(other) || start + count === unitLength(text);

@@ -133,6 +133,34 @@
           "limited": { "dimension": "evaluationSteps", "used": 15, "requested": "1" }
         },
         {
+          "name": "characters-of-two-units-differ-after-62-units",
+          "source": "function f(): boolean { const a = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud800\udc00\"; const b = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud800\udc01\"; return a.startsWith(b); } export const x: boolean = f();",
+          "library": true,
+          "limits": { "evaluationSteps": 14 },
+          "accepted": true
+        },
+        {
+          "name": "characters-of-two-units-differ-after-62-units-and-one-step-less",
+          "source": "function f(): boolean { const a = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud800\udc00\"; const b = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud800\udc01\"; return a.startsWith(b); } export const x: boolean = f();",
+          "library": true,
+          "limits": { "evaluationSteps": 13 },
+          "limited": { "dimension": "evaluationSteps", "used": 13, "requested": "1" }
+        },
+        {
+          "name": "characters-of-two-units-differ-after-63-units",
+          "source": "function f(): boolean { const a = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud800\udc00\"; const b = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud800\udc01\"; return a.startsWith(b); } export const x: boolean = f();",
+          "library": true,
+          "limits": { "evaluationSteps": 15 },
+          "accepted": true
+        },
+        {
+          "name": "characters-of-two-units-differ-after-63-units-and-one-step-less",
+          "source": "function f(): boolean { const a = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud800\udc00\"; const b = \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud800\udc01\"; return a.startsWith(b); } export const x: boolean = f();",
+          "library": true,
+          "limits": { "evaluationSteps": 14 },
+          "limited": { "dimension": "evaluationSteps", "used": 14, "requested": "1" }
+        },
+        {
           "name": "many-comparisons-that-end-at-once",
           "source": [
             "function long(): string { let s = \"x\"; for (let i: int32 = 0; i < 15; i += 1) s = s + s; return s; }",
