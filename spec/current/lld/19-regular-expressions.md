@@ -45,7 +45,6 @@ State: built for JavaScript. Not built: an engine for another platform. This par
   - `\p{…}` for the 4803 characters that are new in 17.0. `/^\p{L}$/` does not match `𖺠` (U+16EA0).
   - `\p{…}` for some characters that both versions know. In 16.0, `Extended_Pictographic` has 672 characters more, for example `★`. `ʕ` (U+0295) is a lower case letter. 39 marks are not `Diacritic`, and some marks have other values of `Script_Extensions`.
   - A letter with `i`, if its other case is new. `/^𖺠$/i` does not match `𖺻`.
-  - A new letter in the name of a group.
 - **The patterns of a platform**, such as those of .NET, are used by importing its class. The syntax `/…/` never means them.
 
 ## 3. The frontend
@@ -72,7 +71,9 @@ State: built for JavaScript. Not built: an engine for another platform. This par
 | File in tsonic/src | Owns | Excludes |
 | --- | --- | --- |
 | patterns/characters | which characters a name and a class of characters can have | the source of a program |
-| patterns/properties | the names for `\p{…}` of the edition | the characters that have them |
+| patterns/properties | whether a name for `\p{…}` belongs to the edition | the characters that have it |
+| patterns/property-names (not written yet) | the names themselves, one text for each kind, without an import | |
+| patterns/name-rows (not written yet) | which characters begin a name and which go on with it, for Unicode 15.1. `scripts/letters.mjs` writes this file. | |
 | patterns/pattern | the text and the flags of a pattern, and a mistake with its place and reason, as data | whether a pattern is right |
 | patterns/flags | the flags and what is wrong with a letter | the pattern |
 | patterns/reader | the grammar of a pattern, and the first mistake with its place | matching |

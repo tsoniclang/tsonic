@@ -181,7 +181,27 @@ A class of the program can stand behind an interface that a target has described
 
 **Whether a position belongs to a text** ([part 18](18-text-and-maps.md#2-places-in-a-text)). The check at each use stays. It compares two references and two lengths, and the contents only if these differ. An answer would need a calculation through copies, joins of ways, loops and calls, for two comparisons that the compiler of a platform can often leave out itself after it has put the function in place.
 
-## 11. Tests
+## 11. Tables of Unicode
+
+A target that has its own engine for patterns or its own `upper` and `lower` needs the data of Unicode 17.0. `scripts/unicode.mjs` gives it, so that every target has the same:
+
+    import { unicode, version } from "…/tsonic/scripts/unicode.mjs";
+    const { whiteSpace, cased, ignorable, upper, lower, folding, sets, categories, properties, scripts, extensions } = unicode();
+
+| Field | What it has |
+| --- | --- |
+| `whiteSpace`, `cased`, `ignorable` | ranges `[first, last]` of the characters with White_Space, Cased and Case_Ignorable: `trim`, and the last `Σ` of a word |
+| `upper`, `lower` | `[character, [one to three characters]]` for each one that changes |
+| `folding` | `[character, representative]` for each character that `i` makes equal to another one. The representative is the smallest of them, and has a row too. |
+| `sets` | lists of ranges. Two names with the same characters have one set. |
+| `categories`, `properties`, `scripts`, `extensions` | from each name that a pattern can have to the number of its set. The names are those of `patterns/property-names`. |
+
+- **There is no file with the data.** The data comes from the Node that runs the script, which has to have Unicode 17.0. Otherwise the script refuses. Each target has a script of its own that calls it, writes the tables of its runtime in their own form, and compares them in a test, as `scripts/letters.mjs` does here.
+- A surrogate is no character of a text, so no range contains one, and `Cs` is empty.
+
+**The letters of names are a different question.** A name in a source has the letters of Unicode 15.1, because the pinned TypeScript 6.0.3 has them and every source has to be valid TypeScript. A newer pinned version can raise this. The Node that runs the compiler never decides it. `scripts/letters.mjs` writes `patterns/name-rows` from the pinned TypeScript. A backend that asks whether a word is a name uses `patterns/characters`.
+
+## 12. Tests
 
 All of this is tested without a native backend, in `test/program/native.test.mjs`:
 
