@@ -113,7 +113,7 @@ class Filling {
             const key = project(headers, context, this.shared.externals.at(id), this.site, reports);
             const header = key === null ? null : signature(demand.bindings, headers, key, this.site, reports);
             if (key === null || header === null) return false;
-            const written = use.origin === null || !demand.ofLanguage(key.declaration) ? null : demand.span(use.origin.node);
+            const written = use.origin === null || !demand.bindings.ofLanguage(key.declaration) ? null : demand.span(use.origin.node);
             const asked = new Asked(this.site, written);
             const target = demand.external(headers, new Selected(key.declaration, key.owner, key.actuals, header, null), asked, reports);
             if (target === null) return false;

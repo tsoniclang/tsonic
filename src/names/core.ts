@@ -37,6 +37,7 @@ const mutableAccess = new Qualifier("mut");
 const originContract = new Qualifier("origins");
 const borrowAccess = new Qualifier("borrow");
 const ownedAccess = new Qualifier("owned");
+const quotedAccess = new Qualifier("ast");
 const constructorBound = new Qualifier("typefn");
 
 class Decoration implements ImplicitlyCopyable {
@@ -115,6 +116,7 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isOriginContract(): boolean { return this.qualifier(originContract); }
     isBorrowAccess(): boolean { return this.qualifier(borrowAccess); }
     isOwnedAccess(): boolean { return this.qualifier(ownedAccess); }
+    isQuotedAccess(): boolean { return this.qualifier(quotedAccess); }
     isConstructorBound(): boolean { return this.qualifier(constructorBound); }
 
     private decoration(expected: Decoration): boolean {
@@ -188,6 +190,7 @@ export class CoreCatalog {
         this.declare(libraryIndex);
         this.declare(librarySlice);
         this.declare(ownedAccess);
+        this.declare(quotedAccess);
         this.declare(borrowAccess);
         this.declare(originContract);
         this.declare(unsafeOperation);

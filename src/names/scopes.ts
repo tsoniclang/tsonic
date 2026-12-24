@@ -17,6 +17,7 @@ import type { CoreDeclaration } from "./core.js";
 import { exported, nameId, type DeclarationId, type Declaration } from "./declaration.js";
 import { hasParts } from "./destructuring.js";
 import { stateLanguage } from "./language.js";
+import { parameters, typeParameterCount } from "./inputs.js";
 import { Links } from "./links.js";
 import { Declarations, type OperatorGroup } from "./members.js";
 import { Resolution } from "./resolution.js";
@@ -165,8 +166,60 @@ export class Bindings {
     inputSource(site: NodeId): InputSource | null { return this.rows.inputs.source(this.tree, site); }
     originTerm(site: NodeId): boolean { return this.rows.inputs.origins.lookup(site.position, 0) !== null; }
 
+    // The position in the signature. Null also for an `ast` parameter, which nothing can borrow from.
     originParameter(signature: NodeId, name: NodeId): uint32 | null {
-        return this.rows.inputs.parameters.lookup(signature.position, nameId(this.tree, name).position);
+        const slot = this.rows.inputs.parameters.lookup(signature.position, nameId(this.tree, name).position);
+        if (slot === null) return null;
+        const list = parameters(this.tree, signature);
+        if (list !== null && this.quoted(this.tree.child(signature, list.first + slot))) return null;
+        return this.rows.quoted.signed(this.tree, signature, slot);
+    }
+
+    // Whether it is an `ast` parameter. The signature does not have it.
+    quoted(parameter: NodeId): boolean { return this.rows.quoted.position(parameter) !== null; }
+    // Whether no function of the program has an `ast` parameter.
+    quotesNothing(): boolean { return this.rows.quoted.none(); }
+    quotedCount(id: DeclarationId): uint32 { return this.rows.quoted.count(this.definition(id)); }
+
+    // The parameter that a position of the signature stands for, among all that are written.
+    writtenSlot(id: DeclarationId, position: uint32): uint32 {
+        return this.rows.quoted.written(this.tree, this.definition(id), position, false);
+    }
+
+    // The position in the signature, or null for an `ast` parameter.
+    signedSlot(id: DeclarationId, slot: uint32): uint32 | null {
+        const definition = this.definition(id);
+        const list = parameters(this.tree, definition);
+        if (list === null || this.quoted(this.tree.child(definition, list.first + slot))) return null;
+        return this.rows.quoted.signed(this.tree, definition, slot);
+    }
+
+    quotedSlot(id: DeclarationId, position: uint32): uint32 {
+        return this.rows.quoted.written(this.tree, this.definition(id), position, true);
+    }
+
+    // The node of the parameter at a position of the signature. `node` is a declared function, an arrow or a function type.
+    inputNode(node: NodeId, position: uint32): NodeId {
+        const list = parameters(this.tree, node);
+        if (list === null) throw new Error("Expected a function");
+        return this.tree.child(node, list.first + this.rows.quoted.written(this.tree, node, position, false));
+    }
+
+    // Whether only a call makes a body of it: it has a type parameter or an `ast` parameter.
+    template(definition: NodeId): boolean {
+        return typeParameterCount(this.tree, definition) !== 0 || this.rows.quoted.count(definition) !== 0;
+    }
+
+    // `FunctionAst` of the language, if a name of the program leads to that source.
+    quotedClass(): DeclarationId | null {
+        const type = this.declared.heads.arrow;
+        return type === null ? null : type.owner;
+    }
+
+    // Whether the source of the language declares it.
+    ofLanguage(id: DeclarationId): boolean {
+        const file = this.tree.language();
+        return file !== null && id.position >= this.tree.firstDefinition(file) && id.position < this.tree.firstDefinition(file + 1);
     }
 
     typeTarget(node: NodeId): TypeTarget | null { return this.rows.inputs.types.at(node); }

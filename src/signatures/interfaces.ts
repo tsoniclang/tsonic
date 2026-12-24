@@ -7,7 +7,7 @@ import { typeParameterCount } from "../names/inputs.js";
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { chargeConformance } from "../diagnostics/dimensions.js";
-import { issueIMPL01, issueIMPL02 } from "../diagnostics/codes.js";
+import { issueAST05, issueIMPL01, issueIMPL02 } from "../diagnostics/codes.js";
 import { kindNominal } from "../types/domains.js";
 import { grantsTransfer } from "../types/relations.js";
 import { sendable, shareable } from "../names/standard.js";
@@ -23,6 +23,8 @@ import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import type { SignatureFormation } from "./annotations.js";
 import { ClaimSearch, type Contract, type Contracts } from "./contracts.js";
+
+const quotedMember = "A method with an ast parameter cannot be the member of an interface. Each call gives it another body.";
 
 class MethodPair {
     readonly required: DeclarationId;
@@ -200,6 +202,10 @@ export class Witnesses {
         const data = syntax.production(member);
         if (is<Routine>(data) && data.modifiers.role.same(routineMethod) && !data.modifiers.restricted
             && formation.annotations.get(member) === null) return true;
+        if (bindings.quotedCount(candidate) !== 0) {
+            const finding = Finding.hinted(issueAST05, syntax.span(bindings.nameNode(candidate)), syntax.span(name), quotedMember);
+            return this.results.refuse(head, required, move(finding), reports);
+        }
         if (bindings.hasDropDecorator(candidate)
             || !this.matches(types, formation, new MemberMatch(required, candidate, signature), contract, reports)) {
             const finding = Finding.plain(issueIMPL02, syntax.span(bindings.nameNode(candidate)), syntax.span(name));

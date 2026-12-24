@@ -1,0 +1,358 @@
+{
+  "rules": [
+    {
+      "rule": "which arrow an ast parameter takes, and where an ast parameter can stand",
+      "cases": [
+        {
+          "name": "other-forms-of-the-argument",
+          "library": true,
+          "source": [
+            "class User { age: int32; constructor(age: int32) { this.age = age; } }",
+            "function where<T>(test: ast<(item: T) => boolean>): void {}",
+            "function adult(u: User): boolean { return u.age > 18; }",
+            "export function run(): void {",
+            "    const f = (u: User): boolean => u.age > 18;",
+            "    where<User>(adult);",
+            "    where<User>(f);",
+            "    where<User>(move((u) => u.age > 18));",
+            "    where<User>((u) => { return u.age > 18; });",
+            "}"
+          ],
+          "refused": [
+            {
+              "code": "AST03",
+              "at": "adult",
+              "start": 281,
+              "end": 286,
+              "related": [{ "at": "test: ast<(item: T) => boolean>", "start": 89, "end": 120 }],
+              "reason": "Write an arrow with one expression here, as in u => u.age >= 18."
+            },
+            {
+              "code": "AST03",
+              "at": "f",
+              "start": 305,
+              "end": 306,
+              "related": [{ "at": "test: ast<(item: T) => boolean>", "start": 89, "end": 120 }],
+              "reason": "Write an arrow with one expression here, as in u => u.age >= 18."
+            },
+            {
+              "code": "AST03",
+              "at": "move((u) => u.age > 18)",
+              "start": 325,
+              "end": 348,
+              "related": [{ "at": "test: ast<(item: T) => boolean>", "start": 89, "end": 120 }],
+              "reason": "Write an arrow with one expression here, as in u => u.age >= 18."
+            },
+            {
+              "code": "AST03",
+              "at": "(u) => { return u.age > 18; }",
+              "start": 367,
+              "end": 396,
+              "related": [{ "at": "test: ast<(item: T) => boolean>", "start": 89, "end": 120 }],
+              "reason": "Write an arrow with one expression here, as in u => u.age >= 18."
+            }
+          ]
+        },
+        {
+          "name": "number-of-arguments",
+          "library": true,
+          "source": [
+            "function where(first: int32, test: ast<(item: int32) => boolean>, last: string): void {}",
+            "function one(a: int32): void {}",
+            "function one(a: int32, test: ast<(x: int32) => boolean>): void {}",
+            "export function run(): void {",
+            "    where(1, x => x > 0);",
+            "    one();",
+            "    one(1, 2);",
+            "}"
+          ],
+          "refused": [
+            {
+              "code": "CALL02",
+              "at": "where(1, x => x > 0)",
+              "start": 221,
+              "end": 241,
+              "related": [{ "at": "where", "start": 9, "end": 14 }]
+            },
+            { "code": "CALL02", "at": "one()", "start": 247, "end": 252, "related": [{ "at": "one", "start": 98, "end": 101 }] },
+            {
+              "code": "AST03",
+              "at": "2",
+              "start": 265,
+              "end": 266,
+              "related": [{ "at": "test: ast<(x: int32) => boolean>", "start": 144, "end": 176 }],
+              "reason": "Write an arrow with one expression here, as in u => u.age >= 18."
+            }
+          ]
+        },
+        {
+          "name": "form-of-the-argument-decides",
+          "library": true,
+          "source": [
+            "function by(name: string): void {}",
+            "function by(key: ast<(x: int32) => int32>): void {}",
+            "export function run(): void {",
+            "    by(1);",
+            "    by(x => { return x; });",
+            "}"
+          ],
+          "refused": [
+            { "code": "CALL03", "at": "1", "start": 124, "end": 125, "related": [{ "at": "name: string", "start": 12, "end": 24 }] },
+            {
+              "code": "AST03",
+              "at": "x => { return x; }",
+              "start": 135,
+              "end": 153,
+              "related": [{ "at": "key: ast<(x: int32) => int32>", "start": 47, "end": 76 }],
+              "reason": "Write an arrow with one expression here, as in u => u.age >= 18."
+            }
+          ]
+        },
+        {
+          "name": "type-arguments",
+          "library": true,
+          "source": [
+            "class User { age: int32; constructor(age: int32) { this.age = age; } }",
+            "function where<T>(test: ast<(item: T) => boolean>): void {}",
+            "function pick<T, V>(value: ast<(item: T) => V>): void {}",
+            "export function run(): void {",
+            "    where<User>((u: string) => true);",
+            "    where<User>((u, v) => true);",
+            "    where(u => true);",
+            "    pick<User>(u => u.age);",
+            "}"
+          ],
+          "refused": [
+            {
+              "code": "CALL03",
+              "at": "(u: string) => true",
+              "start": 234,
+              "end": 253,
+              "related": [{ "at": "test: ast<(item: T) => boolean>", "start": 89, "end": 120 }]
+            },
+            { "code": "ARROW01", "at": "u", "start": 273, "end": 274, "related": [] },
+            {
+              "code": "CALL06",
+              "at": "where(u => true)",
+              "start": 293,
+              "end": 309,
+              "related": [{ "at": "T", "start": 86, "end": 87 }],
+              "reason": "Nothing here says what the type parameter is. Write it in the call, as in make<int32>() or new Box<int32>()."
+            },
+            {
+              "code": "CALL06",
+              "at": "pick<User>(u => u.age)",
+              "start": 315,
+              "end": 337,
+              "related": [{ "at": "V", "start": 148, "end": 149 }],
+              "reason": "Nothing here says what the type parameter is. Write it in the call, as in make<int32>() or new Box<int32>()."
+            }
+          ]
+        },
+        {
+          "name": "two-arrows-that-say-other-types",
+          "library": true,
+          "source": [
+            "function both<T>(a: ast<(x: T) => boolean>, b: ast<(x: T) => boolean>): void {}",
+            "export function run(): void { both((x: int32) => x > 1, (x: string) => x === \"\"); }"
+          ],
+          "refused": [
+            {
+              "code": "CALL06",
+              "at": "(x: string) => x === \"\"",
+              "start": 136,
+              "end": 159,
+              "related": [{ "at": "b: ast<(x: T) => boolean>", "start": 44, "end": 69 }]
+            }
+          ]
+        },
+        {
+          "name": "places-of-the-type",
+          "library": true,
+          "source": [
+            "type F = ast<(x: int32) => int32>;",
+            "class A {",
+            "    f: ast<(x: int32) => int32>;",
+            "    constructor(f: ast<(x: int32) => int32>) {}",
+            "}",
+            "interface I { find(test: ast<(x: int32) => boolean>): void; }",
+            "type G = (a: ast<(x: int32) => int32>) => void;",
+            "function result(): ast<(x: int32) => int32> { throw new Error(\"x\"); }",
+            "function deep(a: ast<(x: int32) => int32>[]): void {}",
+            "function other(a: ast<int32>): void {}",
+            "function two(a: ast<(x: int32) => int32, int32>): void {}",
+            "function parts({ a }: ast<(x: int32) => int32>): void {}",
+            "const arrow = (a: ast<(x: int32) => int32>): void => {};"
+          ],
+          "refused": [
+            {
+              "code": "AST05",
+              "at": "ast<(x: int32) => int32>",
+              "start": 9,
+              "end": 33,
+              "related": [],
+              "reason": "ast<F> stands directly at a parameter of a function or a method with a body."
+            },
+            {
+              "code": "AST05",
+              "at": "ast<(x: int32) => int32>",
+              "start": 52,
+              "end": 76,
+              "related": [],
+              "reason": "ast<F> stands directly at a parameter of a function or a method with a body."
+            },
+            {
+              "code": "AST05",
+              "at": "ast<(x: int32) => int32>",
+              "start": 97,
+              "end": 121,
+              "related": [],
+              "reason": "ast<F> stands directly at a parameter of a function or a method with a body."
+            },
+            {
+              "code": "AST05",
+              "at": "ast<(x: int32) => boolean>",
+              "start": 153,
+              "end": 179,
+              "related": [],
+              "reason": "ast<F> stands directly at a parameter of a function or a method with a body."
+            },
+            {
+              "code": "AST05",
+              "at": "ast<(x: int32) => int32>",
+              "start": 203,
+              "end": 227,
+              "related": [],
+              "reason": "ast<F> stands directly at a parameter of a function or a method with a body."
+            },
+            {
+              "code": "AST05",
+              "at": "ast<(x: int32) => int32>",
+              "start": 257,
+              "end": 281,
+              "related": [],
+              "reason": "ast<F> stands directly at a parameter of a function or a method with a body."
+            },
+            {
+              "code": "AST05",
+              "at": "ast<(x: int32) => int32>",
+              "start": 325,
+              "end": 349,
+              "related": [],
+              "reason": "ast<F> stands directly at a parameter of a function or a method with a body."
+            },
+            {
+              "code": "AST05",
+              "at": "int32",
+              "start": 384,
+              "end": 389,
+              "related": [],
+              "reason": "An ast parameter takes an arrow, so its type is a function type, as in ast<(user: User) => boolean>."
+            },
+            {
+              "code": "AST05",
+              "at": "ast<(x: int32) => int32, int32>",
+              "start": 417,
+              "end": 448,
+              "related": [],
+              "reason": "ast<F> stands directly at a parameter of a function or a method with a body."
+            },
+            {
+              "code": "AST05",
+              "at": "{ a }",
+              "start": 474,
+              "end": 479,
+              "related": [],
+              "reason": "The code of an arrow has no parts. Give the parameter one name."
+            },
+            {
+              "code": "AST05",
+              "at": "ast<(x: int32) => int32>",
+              "start": 534,
+              "end": 558,
+              "related": [],
+              "reason": "ast<F> stands directly at a parameter of a function or a method with a body."
+            }
+          ]
+        },
+        {
+          "name": "as-a-value",
+          "library": true,
+          "source": ["function one(test: ast<(x: int32) => boolean>): void {}", "export function run(): void { const f = one; }"],
+          "refused": [
+            {
+              "code": "AST05",
+              "at": "one",
+              "start": 96,
+              "end": 99,
+              "related": [{ "at": "one", "start": 9, "end": 12 }],
+              "reason": "A function with an ast parameter can only be called. Each call gives it another body."
+            }
+          ]
+        },
+        {
+          "name": "for-a-member-of-an-interface",
+          "library": true,
+          "source": ["interface I { find(): void; }", "class A implements I { find(test: ast<(x: int32) => boolean>): void {} }"],
+          "refused": [
+            {
+              "code": "AST05",
+              "at": "find",
+              "start": 53,
+              "end": 57,
+              "related": [{ "at": "find", "start": 14, "end": 18 }],
+              "reason": "A method with an ast parameter cannot be the member of an interface. Each call gives it another body."
+            }
+          ]
+        },
+        {
+          "name": "equal-without-their-ast-parameters",
+          "library": true,
+          "source": [
+            "function one(test: ast<(x: int32) => boolean>): void {}",
+            "function one(test: ast<(x: string) => boolean>): void {}",
+            "function two(a: int32, test: ast<(x: int32) => boolean>): void {}",
+            "function two(test: ast<(x: int32) => boolean>, a: int32): void {}"
+          ],
+          "refused": [
+            {
+              "code": "AST05",
+              "at": "one",
+              "start": 65,
+              "end": 68,
+              "related": [{ "at": "one", "start": 9, "end": 12 }],
+              "reason": "A call cannot choose between functions that differ only in an ast parameter."
+            },
+            {
+              "code": "AST05",
+              "at": "two",
+              "start": 188,
+              "end": 191,
+              "related": [{ "at": "two", "start": 122, "end": 125 }],
+              "reason": "A call cannot choose between functions that differ only in an ast parameter."
+            }
+          ]
+        },
+        {
+          "name": "assignment-and-loan",
+          "library": true,
+          "source": [
+            "function one(test: ast<(x: int32) => boolean>): void { test = test; }",
+            "function lent(a: string, test: ast<(x: int32) => boolean>): borrow<string, test> { return a; }"
+          ],
+          "refused": [
+            { "code": "FIELD06", "at": "test", "start": 55, "end": 59, "related": [] },
+            {
+              "code": "ORIGIN01",
+              "at": "test",
+              "start": 145,
+              "end": 149,
+              "related": [],
+              "reason": "Name an input that is borrowed or that can hold a borrow, and name it once."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

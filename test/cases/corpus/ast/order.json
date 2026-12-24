@@ -155,9 +155,9 @@
           "refused": [
             {
               "code": "AST02",
-              "at": "ast<Key<int32> | Key<Task<int32>> | Key<…",
-              "start": 171,
-              "end": 221,
+              "at": "Key<int32> | Key<Task<int32>> | Key<stri…",
+              "start": 175,
+              "end": 218,
               "related": [],
               "spelling": "Key<Task<int32>> | Key<int32> | Key<string>",
               "reason": "Its members Key<Task<int32>> and Key<int32> have no order. They differ in the type arguments Task<int32> and int32."
@@ -175,9 +175,9 @@
           "refused": [
             {
               "code": "AST02",
-              "at": "ast<Key<string> | Key<Task<int32>> | Key…",
-              "start": 171,
-              "end": 221,
+              "at": "Key<string> | Key<Task<int32>> | Key<int…",
+              "start": 175,
+              "end": 218,
               "related": [],
               "spelling": "Key<Task<int32>> | Key<int32> | Key<string>",
               "reason": "Its members Key<Task<int32>> and Key<int32> have no order. They differ in the type arguments Task<int32> and int32."
@@ -195,9 +195,9 @@
           "refused": [
             {
               "code": "AST02",
-              "at": "ast<{ a: string, b: (Key<Task<int32>> | …",
-              "start": 171,
-              "end": 229,
+              "at": "{ a: string, b: (Key<Task<int32>> | Key<…",
+              "start": 175,
+              "end": 226,
               "related": [],
               "spelling": "Key<Task<int32>> | Key<int32>",
               "reason": "Its members Key<Task<int32>> and Key<int32> have no order. They differ in the type arguments Task<int32> and int32. The way to it: field b, element."
@@ -229,9 +229,9 @@
           "refused": [
             {
               "code": "AST02",
-              "at": "ast<Key<Read> | Key<Take>>()",
-              "start": 246,
-              "end": 274,
+              "at": "Key<Read> | Key<Take>",
+              "start": 250,
+              "end": 271,
               "related": [],
               "spelling": "Key<(int32[]) => void> | Key<(owned<int32[]>) => void>",
               "reason": "Its members Key<(int32[]) => void> and Key<(owned<int32[]>) => void> have no order. They differ in the type arguments (int32[]) => void and (owned<int32[]>) => void."

@@ -4,6 +4,8 @@ import { appendRow, type List } from "../platform/list.js";
 import { appendText, type TextPieces } from "../platform/unicode.js";
 
 export const astName = "ast";
+// What an `ast` parameter is in the body of its function.
+export const quotedClass = "FunctionAst";
 
 // The names that a program can use. `LaterType` and `LaterExpression` are not exported, so no name leads to them.
 export function appendAstNames(names: mut<List<string>>): void {
@@ -20,7 +22,7 @@ export function appendAstNames(names: mut<List<string>>): void {
     appendRow(names, "FieldAst");
     appendRow(names, "ConstructorAst");
     appendRow(names, "InputAst");
-    appendRow(names, "FunctionAst");
+    appendRow(names, quotedClass);
     appendRow(names, "ExpressionAst");
     appendRow(names, "InputRead");
     appendRow(names, "FieldRead");

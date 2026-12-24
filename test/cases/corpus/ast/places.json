@@ -1,0 +1,245 @@
+{
+  "rules": [
+    {
+      "rule": "where an AST can be",
+      "cases": [
+        {
+          "name": "an-ast-parameter-in-a-function-that-runs",
+          "library": true,
+          "source": [
+            "function names(f: FunctionAst): uint32 { return f.inputs.count; }",
+            "function one(test: ast<(x: int32) => boolean>): uint32 { return names(test); }",
+            "function two(test: ast<(x: int32) => boolean>): uint32 { return comptime(names(test)); }",
+            "function three(test: ast<(x: int32) => boolean>): uint32 {",
+            "    const count = comptime(test.inputs.count);",
+            "    return count + test.inputs.count;",
+            "}",
+            "function four(test: ast<(x: int32) => boolean>): uint32 {",
+            "    const inside = (): uint32 => test.inputs.count;",
+            "    return inside();",
+            "}"
+          ],
+          "refused": [
+            {
+              "code": "AST01",
+              "at": "names(test)",
+              "start": 130,
+              "end": 141,
+              "related": [],
+              "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function."
+            },
+            {
+              "code": "AST01",
+              "at": "test",
+              "start": 136,
+              "end": 140,
+              "related": [],
+              "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function."
+            },
+            {
+              "code": "AST01",
+              "at": "test",
+              "start": 359,
+              "end": 363,
+              "related": [],
+              "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function."
+            },
+            {
+              "code": "AST01",
+              "at": "test",
+              "start": 471,
+              "end": 475,
+              "related": [],
+              "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function."
+            }
+          ]
+        },
+        {
+          "name": "a-function-that-only-needs-a-text",
+          "library": true,
+          "source": [
+            "class User { age: int32; constructor(age: int32) { this.age = age; } }",
+            "function columns(type: TypeAst, before: string): string { return before; }",
+            "function header<T>(): string { return columns(ast<T>(), \"\"); }",
+            "function good<T>(): string { return comptime(columns(ast<T>(), \"\")); }",
+            "function helper(type: TypeAst): string { return columns(type, \"\") + columns(ast<User>(), \"\"); }",
+            "export function run(): string { return columns(ast<User>(), \"a\"); }"
+          ],
+          "refused": [
+            {
+              "code": "AST01",
+              "at": "columns(ast<T>(), \"\")",
+              "start": 184,
+              "end": 205,
+              "related": [],
+              "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function."
+            },
+            {
+              "code": "AST01",
+              "at": "ast<T>()",
+              "start": 192,
+              "end": 200,
+              "related": [],
+              "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function."
+            },
+            {
+              "code": "AST01",
+              "at": "columns(ast<User>(), \"a\")",
+              "start": 415,
+              "end": 440,
+              "related": [],
+              "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function."
+            },
+            {
+              "code": "AST01",
+              "at": "ast<User>()",
+              "start": 423,
+              "end": 434,
+              "related": [],
+              "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function."
+            }
+          ]
+        },
+        {
+          "name": "types-that-lead-to-an-ast",
+          "library": true,
+          "source": [
+            "class Pair {",
+            "    a: TypeAst | null;",
+            "    constructor() { this.a = null; }",
+            "    size(): uint32 { return 1; }",
+            "    static zero(): uint32 { return 0; }",
+            "}",
+            "type Row = { text: string, types: TypeReference[] };",
+            "function make(): Pair { return new Pair(); }",
+            "function rows() { return new Pair(); }",
+            "export function run(): void {",
+            "    let list: Row[] = [];",
+            "    const f = (t: TypeAst): uint32 => 1;",
+            "    const p = new Pair();",
+            "    const n = p.size();",
+            "    const z = Pair.zero();",
+            "    const m = make();",
+            "    rows();",
+            "    const e: Map<string, Row> = new Map<string, Row>();",
+            "    const ok = comptime(((): uint32 => { const q: Pair = new Pair(); return q.size(); })());",
+            "}"
+          ],
+          "refused": [
+            {
+              "code": "AST01",
+              "at": "Row[]",
+              "start": 329,
+              "end": 334,
+              "related": [],
+              "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function."
+            },
+            {
+              "code": "AST01",
+              "at": "TypeAst",
+              "start": 359,
+              "end": 366,
+              "related": [],
+              "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function."
+            },
+            {
+              "code": "AST01",
+              "at": "new Pair()",
+              "start": 396,
+              "end": 406,
+              "related": [],
+              "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function."
+            },
+            {
+              "code": "AST01",
+              "at": "p.size()",
+              "start": 422,
+              "end": 430,
+              "related": [],
+              "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function."
+            },
+            {
+              "code": "AST01",
+              "at": "make()",
+              "start": 473,
+              "end": 479,
+              "related": [],
+              "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function."
+            },
+            {
+              "code": "AST01",
+              "at": "rows()",
+              "start": 485,
+              "end": 491,
+              "related": [],
+              "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function."
+            },
+            {
+              "code": "AST01",
+              "at": "Map<string, Row>",
+              "start": 506,
+              "end": 522,
+              "related": [],
+              "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function."
+            },
+            {
+              "code": "AST01",
+              "at": "Row",
+              "start": 541,
+              "end": 544,
+              "related": [],
+              "reason": "It has no value when the program runs. Work the result out with comptime(...), or write a parameter or a result with a type of an AST, so that only the compiler runs this function."
+            }
+          ]
+        },
+        {
+          "name": "a-class-that-holds-itself-and-no-ast",
+          "library": true,
+          "source": [
+            "class Tree { inside: Tree[]; name: string; constructor() { this.inside = []; this.name = \"x\"; } }",
+            "function size(type: TypeAst): uint32 { return 1; }",
+            "export function run(): string { const t: Tree = new Tree(); return `${t.name}${comptime(size(ast<Tree>()))}`; }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "x1" }]
+        },
+        {
+          "name": "callbacks-in-a-place-of-the-compiler",
+          "library": true,
+          "source": [
+            "class User { age: int32; constructor(age: int32) { this.age = age; } }",
+            "class Seen { last: TypeReference | null; constructor() { this.last = null; } }",
+            "function each(type: TypeAst, take: mut<(reference: TypeReference) => void>): void {",
+            "    if (is<ClassType>(type)) for (const field of type.fields) take(field.type);",
+            "}",
+            "function count(type: TypeAst): uint32 {",
+            "    let total: uint32 = 0;",
+            "    let seen = new Seen();",
+            "    each(type, (reference: TypeReference): void => { seen.last = reference; const own = ast<User>(); total += is<ClassType>(own) ? own.fields.count : 0; });",
+            "    return seen.last === null ? 0 : total + 10;",
+            "}",
+            "export function run(): uint32 { return comptime(count(ast<User>())); }"
+          ],
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 11 }]
+        },
+        {
+          "name": "a-callback-as-the-result-of-comptime",
+          "library": true,
+          "source": [
+            "function make(size: uint32): () => uint32 { return () => 1; }",
+            "function held(size: uint32): { f: () => uint32 } { return { f: () => 1 }; }",
+            "export function run(): void {",
+            "    const f = comptime(make(1));",
+            "    const g = comptime(held(1));",
+            "}"
+          ],
+          "refused": [
+            { "code": "CONST03", "at": "comptime(make(1))", "start": 182, "end": 199, "related": [] },
+            { "code": "CONST03", "at": "comptime(held(1))", "start": 215, "end": 232, "related": [] }
+          ]
+        }
+      ]
+    }
+  ]
+}

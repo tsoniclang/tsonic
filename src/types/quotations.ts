@@ -4,7 +4,9 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
+import type { OpenNumber } from "./open-numbers.js";
 import type { TypeId, TypeList, TypeRow } from "./type-rows.js";
+import type { Scalar } from "./value.js";
 
 export class ReadInput implements ImplicitlyCopyable {
     readonly position: uint32;
@@ -28,12 +30,13 @@ export class ReadField implements ImplicitlyCopyable {
     }
 }
 
+// An open number belongs to a type parameter. Its value is the one that it has in `type`, which is closed in an instance.
 export class Written implements ImplicitlyCopyable {
-    readonly text: string;
+    readonly value: Scalar | OpenNumber | string;
     readonly type: TypeId;
 
-    constructor(text: string, type: TypeId) {
-        this.text = text;
+    constructor(value: Scalar | OpenNumber | string, type: TypeId) {
+        this.value = value;
         this.type = type;
     }
 }
@@ -113,7 +116,7 @@ class Moved {
     term(term: Term, type: TypeId): Term {
         if (is<ReadInput>(term)) return new ReadInput(term.position, type);
         if (is<ReadField>(term)) return new ReadField(this.id(term.object), term.name, type);
-        if (is<Written>(term)) return new Written(term.text, type);
+        if (is<Written>(term)) return new Written(term.value, type);
         return new Named(term.name, this.id(term.first), term.second === null ? null : this.id(term.second), type);
     }
 }

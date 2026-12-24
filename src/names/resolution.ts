@@ -12,6 +12,7 @@ import type { CoreDeclaration } from "./core.js";
 import { spelling, type Declaration, type DeclarationId } from "./declaration.js";
 import { Inputs } from "./inputs.js";
 import { Operators } from "./members.js";
+import { QuotedInputs } from "./quoted.js";
 import type { ValueBinding } from "./symbol.js";
 
 export function ungroup(syntax: Syntax, site: NodeId): NodeId {
@@ -32,6 +33,7 @@ export function variableName(syntax: Syntax, node: NodeId): boolean {
 export class Resolution {
     owners: Table<Node, DeclarationId | null>;
     inputs: Inputs;
+    quoted: QuotedInputs;
     values: Table<Node, ValueBinding | null>;
     // The places of `n.read`, `n.File` and `new n.File`.
     pointed: PairIndex;
@@ -45,6 +47,7 @@ export class Resolution {
     constructor(syntax: Syntax) {
         this.owners = new Table<Node, DeclarationId | null>();
         this.inputs = new Inputs();
+        this.quoted = new QuotedInputs();
         this.values = new Table<Node, ValueBinding | null>();
         this.pointed = new PairIndex();
         this.required = new PairIndex();

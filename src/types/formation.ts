@@ -434,6 +434,11 @@ export class Types {
         throw new Error("Expected an application");
     }
 
+    // Whether it has type arguments or, as a record, the types of its fields.
+    applied(id: TypeId): boolean {
+        return is<ClassType | InterfaceType | LibraryType | Application | RecordType>(this.at(id).shape);
+    }
+
     argumentCount(id: TypeId): uint32 { return this.actuals(id).count; }
 
     argument(id: TypeId | TypeRange, position: uint32): TypeId {

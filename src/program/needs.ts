@@ -4,7 +4,7 @@ import { CoreDeclaration } from "../names/core.js";
 import type { DeclarationId } from "../names/declaration.js";
 import { parameters } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
-import { BinderValue, ConstantValue, Family, LocalValue, ParameterValue, TypeBinder } from "../names/symbol.js";
+import { BinderValue, ConstantValue, Family, LocalValue, ParameterValue, QuotedValue, TypeBinder } from "../names/symbol.js";
 import { is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { HeaderTasks } from "../signatures/headers.js";
@@ -199,7 +199,7 @@ export function outlook(bindings: Bindings, tasks: HeaderTasks, node: NodeId): u
         }
         if (!names(bindings, site)) continue;
         const value = bindings.value(site);
-        if (is<ParameterValue | BinderValue>(value)) return running;
+        if (is<ParameterValue | QuotedValue | BinderValue>(value)) return running;
         if (is<ConstantValue>(value) && tasks.term(value.owner) === null) open = true;
         if (!is<LocalValue>(value)) continue;
         const position = value.site.position;

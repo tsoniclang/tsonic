@@ -17,6 +17,7 @@ import type { ResultMode } from "../types/origins.js";
 import { inputPosition, type SubstitutionMark, type ValuePosition } from "../types/requirements.js";
 import { ClassType, Input, type ParameterList, type PassingMode, type TypeId, type TypeList, type TypeRow, type Variable } from "../types/type-rows.js";
 
+import { AstTypes } from "./ast-types.js";
 import { CallableHeader, ClassHeader, FieldHeader, type Header, type Declarations, type Place } from "./publication.js";
 import { type Contract, Contracts, ClaimSearch } from "./contracts.js";
 import { Conformance } from "./interfaces.js";
@@ -31,9 +32,11 @@ export class Members {
     contracts: Contracts;
     conformance: Conformance;
     storage: Storage;
+    asts: AstTypes;
 
     constructor() {
         this.storage = new Storage();
+        this.asts = new AstTypes();
         this.contracts = new Contracts();
         this.conformance = new Conformance();
     }
@@ -122,6 +125,11 @@ export class Headers {
     }
 
     typeAt(node: NodeId): TypeId | null { return this.formation.annotations.get(node); }
+    // Whether the type is one of an AST, or has one in it.
+    leadsToAst(this: mut<Headers>, bindings: Bindings, type: TypeId): boolean {
+        return this.members.asts.leads(bindings, this.table, this.formation.annotations, type);
+    }
+
     loanAccess(node: NodeId): ResultMode { return this.formation.annotations.loans.access(node); }
     parameterAccess(syntax: Syntax, parameter: NodeId): PassingMode { return this.formation.annotations.access(syntax, parameter); }
 

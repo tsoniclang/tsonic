@@ -30,6 +30,7 @@ import { LexicalNames, Region } from "./locals.js";
 import type { Declarations } from "./members.js";
 import { namespaceNamed } from "./namespaces.js";
 import { ungroup, variableName, type Resolution } from "./resolution.js";
+import { modeName, takesQuotes } from "./quoted.js";
 import { Absence, BinderValue, ClassValue, ConstantValue, DeclaredType, Family, LocalValue, NamespaceValue, ParameterValue,
     firstSource, type Targets, type TypeTarget, type ValueBinding } from "./symbol.js";
 
@@ -223,7 +224,10 @@ export class Resolver {
         const local = this.locals.resolve(name);
         const slot = this.rows.inputs.parameters.lookup(syntax.definition(owner.position).position, name.position);
         if (local !== null) this.rows.inputs.add(site, new LocalValue(local), binder);
-        else if (slot !== null) this.rows.inputs.add(site, new ParameterValue(slot), binder);
+        else if (slot !== null) {
+            const value = this.rows.quoted.value(syntax, syntax.definition(owner.position), slot);
+            if (is<ParameterValue>(value)) this.rows.inputs.add(site, value, binder);
+        }
         else if (!this.rows.inputs.hidesConstant(syntax, owner, name)) {
             const value = this.moduleValue(site);
             if (is<ConstantValue>(value)) this.rows.inputs.add(site, value, binder);
@@ -290,12 +294,9 @@ export class Resolver {
             const found = this.pointedType(site, written);
             if (found === null) return !this.reports.stopped();
             target = found.type;
-        } else target = this.rows.inputs.variable(this.syntax, owner, name) ?? this.links.type(this.declared.heads, name);
+        } else target = this.typeMeaning(owner, site);
         if (target === null && this.links.broken(name, false)) return true;
-        if (target === null) {
-            const own = this.declared.heads.language(this.syntax, label);
-            target = (own === null ? null : own.type) ?? ambientType(this.syntax, this.links, this.declared.heads, site);
-        }
+        if (target === null) target = ambientType(this.syntax, this.links, this.declared.heads, site);
         if (target === null) {
             if (this.rows.inputs.pending(site)) this.missing.append(site);
             else if (this.rows.inputs.source(this.syntax, site) === null) return this.unknown(site);
@@ -305,6 +306,26 @@ export class Resolver {
         this.lead(site, target, null);
         if (!data.role.same(typeHeadName)) return true;
         return this.application(owner, new Id<Node>(site.position - 1), target);
+    }
+
+    // What a name of a type means where it stands. Nothing is reported.
+    private typeMeaning(owner: DeclarationId, site: NodeId): TypeTarget | null {
+        const name = nameId(this.syntax, site);
+        const known = this.rows.inputs.variable(this.syntax, owner, name) ?? this.links.type(this.declared.heads, name);
+        if (known !== null || this.links.broken(name, false)) return known;
+        const own = this.declared.heads.language(this.syntax, spelling(this.syntax, site));
+        return own === null ? null : own.type;
+    }
+
+    // Finds the `ast` parameters before the names of the body are looked up.
+    private quotedParameters(this: mut<Resolver>, owner: DeclarationId, definition: NodeId, list: Siblings): void {
+        if (!takesQuotes(this.syntax, definition)) return;
+        for (let slot: uint32 = 0; slot < list.count; slot += 1) {
+            const parameter = this.syntax.child(definition, list.first + slot);
+            const head = modeName(this.syntax, parameter);
+            const type = head === null ? null : this.typeMeaning(owner, head);
+            if (is<CoreDeclaration>(type) && type.isQuotedAccess()) this.rows.quoted.mark(definition, parameter);
+        }
     }
 
     // Notes the first name that leads to the source of the language.
@@ -318,7 +339,7 @@ export class Resolver {
         if (local !== null) return new LocalValue(local);
         const definition = this.syntax.definition(owner.position);
         const slot = this.rows.inputs.parameters.lookup(definition.position, name.position);
-        if (slot !== null) return new ParameterValue(slot);
+        if (slot !== null) return this.rows.quoted.value(this.syntax, definition, slot);
         const binder = this.rows.inputs.staticParameter(this.syntax, owner, name);
         return binder === null ? this.moduleValue(site) : new BinderValue(binder.site);
     }
@@ -475,8 +496,9 @@ export class Resolver {
             if (!this.reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(first)))) return false;
         }
         const data = syntax.production(site);
+        this.quotedParameters(owner, site, list);
         if (!is<Routine>(data) && !is<Constructor>(data) && !is<ComputedFunction>(data)) return true;
-        return this.locals.enter(syntax, this.rows.inputs, new Region(owner, site), site, this.reports);
+        return this.locals.enter(this.syntax, this.rows.inputs, new Region(owner, site), site, this.reports);
     }
 
     private parameter(this: mut<Resolver>, owner: DeclarationId, name: NodeId): boolean {

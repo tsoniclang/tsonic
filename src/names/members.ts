@@ -15,6 +15,7 @@ import type { Syntax } from "../syntax/tree.js";
 import { Declaration, type DeclarationId, definitionName, nameId, spelling } from "./declaration.js";
 import { hasParts } from "./destructuring.js";
 import { Heads } from "./heads.js";
+import { quotedClass } from "./ast-source.js";
 import { indexedName } from "./language.js";
 import { DeclaredType, Families, Family } from "./symbol.js";
 
@@ -197,7 +198,11 @@ export class Declarations {
         if (is<Contract>(data) || is<TypeAlias>(data)) {
             const type = new DeclaredType(id, definition);
             const prior = this.heads.declareNamedType(key, type);
-            if (syntax.fileOf(definition).parsed.unit().key().language() && spelling(syntax, name) === indexedName) this.heads.indexed = type;
+            if (syntax.fileOf(definition).parsed.unit().key().language()) {
+                const label = spelling(syntax, name);
+                if (label === indexedName) this.heads.indexed = type;
+                if (label === quotedClass) this.heads.arrow = type;
+            }
             if (prior !== null) return prior.owner;
             if (!is<Contract>(data) || data.role.same(contractInterface)) return null;
         }
@@ -219,6 +224,7 @@ export class Declarations {
     withdraw(this: mut<Declarations>, count: uint32): void {
         while (this.rows.count() > count) this.rows.pop();
         this.heads.indexed = null;
+        this.heads.arrow = null;
     }
 
     collect(this: mut<Declarations>, syntax: Syntax, reports: mut<Reports>): boolean {

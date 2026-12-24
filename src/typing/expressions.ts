@@ -28,6 +28,13 @@ export class ModuleRead implements ImplicitlyCopyable {
     }
 }
 
+// The `ast` parameter at this position among those of the function.
+export class QuotedRead implements ImplicitlyCopyable {
+    readonly position: uint32;
+
+    constructor(position: uint32) { this.position = position; }
+}
+
 // The operand is checked in place and runs only as a private request.
 export class Required implements ImplicitlyCopyable {
     readonly first: uint32;
@@ -549,7 +556,7 @@ export class Faulty implements ImplicitlyCopyable {
     constructor() {}
 }
 
-export type Meaning = Scalar | OpenNumber | string | PatternText | StaticRead | Required | ModuleRead | Read | Building | Projection | DefaultObject | Transfer
+export type Meaning = Scalar | OpenNumber | string | PatternText | StaticRead | Required | ModuleRead | QuotedRead | Read | Building | Projection | DefaultObject | Transfer
     | Element | ArrayValue | RecordValue | IndexFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Conversion | UnaryCalculation | Calculation | OpenCalculation
     | Comparison | Joining | Negation | ShortCircuit | Choice | Tested | Present | View | Payload | ResourceCall | Awaiting | ErrorValue | Shown | Undecided | Faulty;
 

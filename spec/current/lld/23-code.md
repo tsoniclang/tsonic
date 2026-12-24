@@ -247,6 +247,7 @@ The tables have each function in `names`, `signatures`, `typing` and `program` t
 | `typeOrder`, `declareContents`, `declareLayouts`, `PathRequest.descend`, `SignatureFormation.declareAggregate`, `Storage.declare`, `Storage.components`, `Frame.take`, `collect`, `HeaderTasks.inferParts`, `checkConstructors`, `Contracts.record` | only classes, interfaces, their members and aliases |
 | `declareCapabilities`, `checkCapabilities`, `Witnesses.check`, `provide`, `requirements`, `headersOf`, `reliedMethods`, `Derivation.project` | only what belongs to a class or an interface, or implements one |
 | `checkOverloads` | a made function has no name, so it is in no family |
+| `declareNumbers` | a made function has no type parameters |
 | `checkValues`, `checkCallbacks` | only external declarations, and a text can name only those that are there |
 | `Components.constructor`, `constructors`, `compareForms`, `Forms.members`, `Counterparts.constructor`, `compareValues`, `exportedConstants`, `lines` | only files and modules, and a text is neither |
 | `Initializers.number`, `Order.types`, `Order.initializers`, `PrivateGroup.constructor`, `PrivateGroup.count` | only constants of a module |

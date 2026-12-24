@@ -32,7 +32,7 @@
               "at": "Wide",
               "start": 6,
               "end": 10,
-              "related": [{ "at": "ast<Wide>()", "start": 581, "end": 592 }, { "at": "Wide", "start": 6, "end": 10 }],
+              "related": [{ "at": "Wide", "start": 585, "end": 589 }, { "at": "Wide", "start": 6, "end": 10 }],
               "spelling": "Wide",
               "reason": "It leads to more types than the project can have instances. The way to it: field j, field k."
             }
@@ -100,9 +100,9 @@
           "refused": [
             {
               "code": "AST06",
-              "at": "ast<{ a: int8, b: int16, c: { d: int32, …",
-              "start": 106,
-              "end": 161,
+              "at": "{ a: int8, b: int16, c: { d: int32, e: i…",
+              "start": 110,
+              "end": 158,
               "related": [],
               "spelling": "int64",
               "reason": "It leads to more types than the project can have instances. The way to it: field c, field e."

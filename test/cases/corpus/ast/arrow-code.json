@@ -1,0 +1,259 @@
+{
+  "rules": [
+    {
+      "rule": "what the code of an arrow for an ast parameter can have",
+      "cases": [
+        {
+          "name": "values-from-outside",
+          "library": true,
+          "source": [
+            "class User { age: int32; constructor(age: int32) { this.age = age; } }",
+            "const limit: int32 = 18;",
+            "function where<T>(test: ast<(item: T) => boolean>): void {}",
+            "class Box {",
+            "    low: int32;",
+            "    constructor() { this.low = 1; }",
+            "    find(least: int32): void {",
+            "        const local: int32 = 3;",
+            "        let count: int32 = 4;",
+            "        where<User>(u => u.age > least);",
+            "        where<User>(u => u.age > this.low);",
+            "        where<User>(u => u.age > local || u.age < count);",
+            "        where<User>(u => u.age > limit);",
+            "    }",
+            "}"
+          ],
+          "refused": [
+            {
+              "code": "AST04",
+              "at": "least",
+              "start": 346,
+              "end": 351,
+              "related": [],
+              "reason": "The code of an arrow for an ast parameter knows only the parameters of the arrow. Pass the value as an input of the function."
+            },
+            {
+              "code": "AST04",
+              "at": "this",
+              "start": 387,
+              "end": 391,
+              "related": [],
+              "reason": "The code of an arrow for an ast parameter knows only the parameters of the arrow. Pass the value as an input of the function."
+            },
+            {
+              "code": "AST04",
+              "at": "local",
+              "start": 431,
+              "end": 436,
+              "related": [],
+              "reason": "The code of an arrow for an ast parameter knows only the parameters of the arrow. Pass the value as an input of the function."
+            },
+            {
+              "code": "AST04",
+              "at": "count",
+              "start": 448,
+              "end": 453,
+              "related": [],
+              "reason": "The code of an arrow for an ast parameter knows only the parameters of the arrow. Pass the value as an input of the function."
+            },
+            {
+              "code": "AST04",
+              "at": "limit",
+              "start": 489,
+              "end": 494,
+              "related": [],
+              "reason": "The code of an arrow for an ast parameter knows only the parameters of the arrow. Pass the value as an input of the function."
+            }
+          ]
+        },
+        {
+          "name": "a-type-parameter-and-an-ast-parameter-from-outside",
+          "library": true,
+          "source": [
+            "function where(test: ast<(item: uint32) => boolean>): void {}",
+            "function size<N extends comptime<uint32>>(): void { where(x => x < N); }",
+            "function again(test: ast<(item: uint32) => boolean>): void { where(x => x < test.inputs.count); }"
+          ],
+          "refused": [
+            {
+              "code": "AST04",
+              "at": "N",
+              "start": 129,
+              "end": 130,
+              "related": [],
+              "reason": "The code of an arrow for an ast parameter knows only the parameters of the arrow. Pass the value as an input of the function."
+            },
+            {
+              "code": "AST04",
+              "at": "test.inputs.count",
+              "start": 211,
+              "end": 228,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            }
+          ]
+        },
+        {
+          "name": "forms-that-no-ast-has",
+          "library": true,
+          "source": [
+            "class User {",
+            "    age: int32; private secret: int32; name: string; tags: string[]; back: int32 | string;",
+            "    constructor() { this.age = 1; this.secret = 2; this.name = \"\"; this.tags = []; this.back = 1; }",
+            "    find(): void { where<User>(u => u.secret > 1); }",
+            "}",
+            "function where<T>(test: ast<(item: T) => boolean>): void {}",
+            "function good(u: User): boolean { return true; }",
+            "export function run(): void {",
+            "    where<User>(u => good(u));",
+            "    where<User>(u => (u.age & 1) === 0);",
+            "    where<User>(u => (u.age << 1) === 0);",
+            "    where<User>(u => u.age > 1 ? true : false);",
+            "    where<User>(u => `${u.age}` === \"1\");",
+            "    where<User>(u => u.tags[0] === \"a\");",
+            "    where<User>(u => u.tags.count > 1);",
+            "    where<User>(u => u.name.isEmpty);",
+            "    where<User>(({ age }) => age > 1);",
+            "    where<User>(u => is<User>(u));",
+            "    where<User>(u => is<string>(u.back));",
+            "    where<User>(u => checked(u.age + 1) > 2);",
+            "    where<User>(u => comptime(1 + 1) > 1);",
+            "    where<User>(u => new User().age > 1);",
+            "    where<User>(u => u.name === \"a\" + \"b\".trim());",
+            "}"
+          ],
+          "refused": [
+            {
+              "code": "AST04",
+              "at": "u.secret",
+              "start": 240,
+              "end": 248,
+              "related": [],
+              "reason": "An AST does not show a private field."
+            },
+            {
+              "code": "AST04",
+              "at": "good(u)",
+              "start": 419,
+              "end": 426,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            },
+            {
+              "code": "AST04",
+              "at": "u.age & 1",
+              "start": 451,
+              "end": 460,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            },
+            {
+              "code": "AST04",
+              "at": "u.age << 1",
+              "start": 492,
+              "end": 502,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            },
+            {
+              "code": "AST04",
+              "at": "u.age > 1 ? true : false",
+              "start": 533,
+              "end": 557,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            },
+            {
+              "code": "AST04",
+              "at": "`${u.age}`",
+              "start": 581,
+              "end": 591,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            },
+            {
+              "code": "AST04",
+              "at": "u.tags[0]",
+              "start": 623,
+              "end": 632,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            },
+            {
+              "code": "AST04",
+              "at": "u.tags.count",
+              "start": 664,
+              "end": 676,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            },
+            {
+              "code": "AST04",
+              "at": "u.name.isEmpty",
+              "start": 704,
+              "end": 718,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            },
+            {
+              "code": "AST04",
+              "at": "{ age }",
+              "start": 738,
+              "end": 745,
+              "related": [],
+              "reason": "An AST has inputs and no patterns. Give the input one name."
+            },
+            {
+              "code": "AST04",
+              "at": "is<User>(u)",
+              "start": 781,
+              "end": 792,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            },
+            {
+              "code": "AST04",
+              "at": "is<string>(u.back)",
+              "start": 816,
+              "end": 834,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            },
+            {
+              "code": "AST04",
+              "at": "u.age + 1",
+              "start": 866,
+              "end": 875,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            },
+            {
+              "code": "AST04",
+              "at": "comptime(1 + 1)",
+              "start": 904,
+              "end": 919,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            },
+            {
+              "code": "AST04",
+              "at": "new User()",
+              "start": 947,
+              "end": 957,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            },
+            {
+              "code": "AST04",
+              "at": "\"b\".trim()",
+              "start": 1006,
+              "end": 1016,
+              "related": [],
+              "reason": "An AST does not have this form. The handbook lists the operations that it has."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

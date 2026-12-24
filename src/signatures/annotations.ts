@@ -423,7 +423,7 @@ export class SignatureFormation {
     openInputs(this: mut<SignatureFormation>, bindings: Bindings, id: DeclarationId,
         types: mut<Types>, reports: mut<Reports>): ParameterList | null {
         return this.written(bindings, id, types, reports)
-            ? parameterList(bindings.syntax(), bindings.definition(id), this.annotations) : null;
+            ? parameterList(bindings, bindings.definition(id), this.annotations) : null;
     }
 
     // The types of the inputs and of the result. An input with a pattern has a range of its own, and its defaults are like a body.

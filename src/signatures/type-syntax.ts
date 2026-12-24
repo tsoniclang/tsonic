@@ -8,10 +8,12 @@ import { parameters as inputRange } from "../names/inputs.js";
 import { sameTypeId, type TypeId, type TypeRow, mutablePassing, ownedPassing, readPassing, type PassingMode,
     ParameterList, type TypeList } from "../types/type-rows.js";
 import { Id } from "../base/id.js";
-import { issueSUSPEND01 } from "../diagnostics/codes.js";
+import { issueAST05, issueSUSPEND01 } from "../diagnostics/codes.js";
 import { kindAbsence, kindArray, kindAsyncSequence, kindBoolean, kindList, kindNever, kindSequence, kindString, kindTask, kindUInt32, kindVoid } from "../types/domains.js";
 import { conventionRoot, LoanPositions, CallableOrigins, resultBinding } from "./origins.js";
 import type { Bindings } from "../names/scopes.js";
+import type { CoreDeclaration } from "../names/core.js";
+import { hasParts } from "../names/destructuring.js";
 import type { StaticInput } from "../names/symbol.js";
 import { type DeclarationId } from "../names/declaration.js";
 import type { FunctionModifier } from "../syntax/modifier.js";
@@ -79,20 +81,22 @@ export class Annotations {
         const head = syntax.child(application, 0);
         const binding = bindings.coreType(head);
         if (binding === null) return;
-        if (binding.isMutableAccess() || binding.isOwnedAccess()) {
-            this.conventions.insert(application.position, binding.isMutableAccess() ? 0 : 1, parameter.position);
-        }
+        const mode = modeOf(binding);
+        if (mode === null || (mode === quotedMode && !bindings.quoted(parameter))) return;
+        this.conventions.insert(application.position, mode, parameter.position);
     }
 
-    permits(application: NodeId, exclusive: boolean): boolean {
-        return this.conventions.lookup(application.position, exclusive ? 0 : 1) !== null;
+    // Whether the mode stands where it can: directly at a parameter.
+    permits(application: NodeId, target: CoreDeclaration): boolean {
+        const mode = modeOf(target);
+        return mode !== null && this.conventions.lookup(application.position, mode) !== null;
     }
 
     access(syntax: Syntax, parameter: NodeId): PassingMode {
         const application = inputRoot(syntax, parameter);
-        const mutable = this.conventions.lookup(application.position, 0);
+        const mutable = this.conventions.lookup(application.position, mutableMode);
         if (mutable !== null && mutable === parameter.position) return mutablePassing;
-        const consumed = this.conventions.lookup(application.position, 1);
+        const consumed = this.conventions.lookup(application.position, ownedMode);
         if (consumed !== null && consumed === parameter.position) return ownedPassing;
         return readPassing;
     }
@@ -112,6 +116,16 @@ export class Annotations {
     }
 }
 
+const mutableMode: uint32 = 0;
+const ownedMode: uint32 = 1;
+const quotedMode: uint32 = 2;
+
+function modeOf(target: CoreDeclaration): uint32 | null {
+    if (target.isMutableAccess()) return mutableMode;
+    if (target.isOwnedAccess()) return ownedMode;
+    return target.isQuotedAccess() ? quotedMode : null;
+}
+
 function inputRoot(syntax: Syntax, parameter: NodeId): NodeId {
     return conventionRoot(syntax, syntax.child(parameter, 1));
 }
@@ -126,8 +140,9 @@ export class CallableSite implements ImplicitlyCopyable {
     }
 }
 
-// The inputs of a function or of a function type. Null after a finding.
-export function parameterList(syntax: Syntax, node: NodeId, annotations: Annotations): ParameterList | null {
+// The inputs of a function or of a function type, without the `ast` parameters. Null after a finding.
+export function parameterList(bindings: Bindings, node: NodeId, annotations: Annotations): ParameterList | null {
+    const syntax = bindings.syntax();
     const inputs = inputRange(syntax, node);
     if (inputs === null) throw new Error("Expected callable");
     let items = new ParameterList();
@@ -135,7 +150,7 @@ export function parameterList(syntax: Syntax, node: NodeId, annotations: Annotat
         const parameter = syntax.child(node, inputs.first + slot);
         const type = annotations.get(parameter);
         if (type === null) return null;
-        items.append(type, annotations.access(syntax, parameter));
+        if (!bindings.quoted(parameter)) items.append(type, annotations.access(syntax, parameter));
     }
     return move(items);
 }
@@ -149,7 +164,7 @@ export function callable(bindings: Bindings, site: CallableSite, types: mut<Type
     const output = is<Routine>(data) ? data.written().of(node) : is<FunctionType>(data) ? data.result.of(node) : null;
     const result = output === null ? types.primitive(kindVoid) : annotations.get(output);
     if (result === null) return null;
-    const items = parameterList(syntax, node, annotations);
+    const items = parameterList(bindings, node, annotations);
     if (items === null) return null;
     const receiver = is<Routine>(data) && (data.modifiers.role.same(routineMethod) || data.modifiers.role.same(routineRequirement))
         ? annotations.receiverAccess(syntax, node) : null;
@@ -162,7 +177,7 @@ export function callable(bindings: Bindings, site: CallableSite, types: mut<Type
     if (modifier === null || output === null) return type;
     if (!gives(types, type, modifier)) return refused(syntax, output, modifier, wantedResult(modifier), reports);
     if (modifier.yields() && is<Routine>(data)) {
-        const wrong = lentInput(syntax, node, data, annotations);
+        const wrong = lentInput(bindings, node, data, annotations);
         if (wrong !== null) return refused(syntax, wrong, modifier, lateInput, reports);
     }
     return type;
@@ -175,6 +190,7 @@ export function gives(types: Types, type: TypeId, modifier: FunctionModifier): b
     return kind.same(expected) && types.resultBindingId(type).same(types.ownedBinding());
 }
 
+const quotedPattern = "The code of an arrow has no parts. Give the parameter one name.";
 const lateInput = "A generator runs after its call, so it cannot borrow an input. Write owned<T> for it.";
 
 // What the marks before a function ask for.
@@ -189,7 +205,8 @@ function refused(syntax: Syntax, site: NodeId, modifier: FunctionModifier, advic
 }
 
 // The body of a generator runs after the call. So nothing that it uses can be lent.
-function lentInput(syntax: Syntax, node: NodeId, data: Routine, annotations: Annotations): NodeId | null {
+function lentInput(bindings: Bindings, node: NodeId, data: Routine, annotations: Annotations): NodeId | null {
+    const syntax = bindings.syntax();
     const receiver = data.parameters.receiver;
     if (data.modifiers.role.same(routineMethod) && !annotations.receiverAccess(syntax, node).owned()) {
         return receiver === null ? data.name.of(node) : receiver.of(node);
@@ -197,7 +214,7 @@ function lentInput(syntax: Syntax, node: NodeId, data: Routine, annotations: Ann
     const inputs = data.parameters.inputs;
     for (let slot: uint32 = 0; slot < inputs.count; slot += 1) {
         const input = syntax.child(node, inputs.first + slot);
-        if (!annotations.access(syntax, input).owned()) return input;
+        if (!bindings.quoted(input) && !annotations.access(syntax, input).owned()) return input;
     }
     return null;
 }
@@ -280,11 +297,16 @@ export class TypeReader {
         if (is<GroupedType>(kind)) return this.annotations.get(kind.inner.of(node));
         if (is<Parameter>(kind) && kind.annotation !== null) {
             const annotation = kind.annotation.of(node);
+            const name = kind.name.of(node);
+            if (this.bindings.quoted(node) && hasParts(syntax, name)) {
+                reports.report(Finding.hinted(issueAST05, syntax.span(name), null, quotedPattern));
+                return null;
+            }
             const type = this.annotations.get(annotation);
             if (type === null) return null;
             const position = this.annotations.access(syntax, node).owned() ? inputPosition : lentPosition;
             if (!this.requirements.value(types, type, position, reports, syntax.span(annotation))) return null;
-            this.annotations.assign(kind.name.of(node), type);
+            this.annotations.assign(name, type);
             return type;
         }
         if (is<FunctionType>(kind)) return callable(this.bindings, new CallableSite(node, null), types, this.annotations, reports);

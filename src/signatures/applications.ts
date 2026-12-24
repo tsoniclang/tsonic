@@ -1,6 +1,6 @@
 import { Variable, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { ClaimSearch, type Contracts } from "./contracts.js";
-import { Error, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { Error, type borrow, type ImplicitlyCopyable, move, type mut, type uint32 } from "../platform/core.js";
 import { typeParameters } from "../names/inputs.js";
 import { explicitCopy, implicitCopy, supportsCopy } from "../types/relations.js";
 import { IdList } from "../base/id-list.js";
@@ -13,6 +13,7 @@ import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import { appendRow, rowAt, rowCount, type List } from "../platform/list.js";
+import type { NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type Environment } from "../types/environments.js";
 import type { Types } from "../types/formation.js";
@@ -59,6 +60,17 @@ export function permitsTransfer(types: Types, transfer: TransferCapability | nul
     return transfer.moveOnly() || supportsCopy(types, actual, transfer.implicit() ? implicitCopy : explicitCopy, reports, site);
 }
 
+// The type arguments that the source writes, up to the first one with a finding.
+function written(syntax: Syntax, formation: SignatureFormation, target: NodeId, count: uint32): IdList<TypeRow> {
+    let actuals = new IdList<TypeRow>();
+    for (let slot: uint32 = 0; slot < count; slot += 1) {
+        const actual = formation.annotations.get(syntax.child(target, slot + 1));
+        if (actual === null) break;
+        actuals.append(actual);
+    }
+    return move(actuals);
+}
+
 export class Applications {
     private readonly syntax: borrow<Syntax, syntax>;
     private readonly claims: borrow<Contracts, claims>;
@@ -84,12 +96,7 @@ export class Applications {
             if (parameters === null) throw new Error("Missing constrained binder");
             const count = syntax.childCount(parameters);
             if (!reports.admitWork(chargeConformance, count, syntax.span(target))) return false;
-            let actuals = new IdList<TypeRow>();
-            for (let slot: uint32 = 0; slot < count; slot += 1) {
-                const actual = formation.annotations.get(syntax.child(target, slot + 1));
-                if (actual === null) break;
-                actuals.append(actual);
-            }
+            const actuals = written(syntax, formation, target, count);
             if (actuals.count() !== count) continue;
             let context: Environment | null = null;
             for (let slot: uint32 = 0; slot < count; slot += 1) {

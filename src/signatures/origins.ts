@@ -5,7 +5,6 @@ import { Identifier } from "../syntax/production.js";
 import { Arrow } from "../syntax/expression.js";
 import { sequenceRecord } from "../syntax/declaration-roles.js";
 import { ComputedFunction, Constructor, Routine, Field } from "../syntax/declaration.js";
-import { parameters as inputRange } from "../names/inputs.js";
 import { type TypeId, type ParameterList, type PassingMode } from "../types/type-rows.js";
 import { Provider, type LoanPath, mutableMode, readMode, valueMode, type ResultMode, ResultBinding,
     type ResultBindingId } from "../types/origins.js";
@@ -214,8 +213,6 @@ export class CallableOrigins {
         const receiver = this.receiver;
         const owner = this.owner;
         const parameters: borrow<ParameterList> = this.parameters;
-        const inputs = inputRange(syntax, signature);
-        if (inputs === null) throw new Error("Expected callable");
         let transferable = new PairIndex();
         const count = parameters.types().count();
         if (!reports.admitWork(chargeHeaders, count, syntax.span(annotation))) return null;
@@ -226,7 +223,7 @@ export class CallableOrigins {
         }
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             if (parameters.access(slot).owned()
-                && possible(bindings, types, parameters.types().at(slot), syntax.child(signature, inputs.first + slot), reports)) {
+                && possible(bindings, types, parameters.types().at(slot), bindings.inputNode(signature, slot), reports)) {
                 transferable.insert(slot + 1, 0, 0);
             }
             if (reports.stopped()) return null;

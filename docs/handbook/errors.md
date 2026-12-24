@@ -152,7 +152,11 @@ See [running code in the compiler](comptime.md).
 | `CONST02` | Evaluating this constant requires its own unfinished value. |
 | `CONST03` | This cannot be worked out while the program is compiled, or the result cannot be a constant. |
 | `CONST04` | A required compile-time evaluation failed. |
+| `AST01` | This can stand only where the compiler runs code: in `comptime`, in `code`, in a constant of a module, or in a function whose parameters or result have a type of an AST. |
 | `AST02` | An AST cannot show this type. The message says why, and how `ast` came to it. |
+| `AST03` | An `ast` parameter takes an arrow that is written at the call and has one expression. |
+| `AST04` | The code for an `ast` parameter cannot have this. It knows only the inputs of the arrow, and only the operations that an AST has. |
+| `AST05` | An `ast` parameter cannot stand here, or the function cannot be used in this way because it has one. |
 | `AST06` | The limit for types was reached while following this class for an AST. The class leads to more types than the project can have instances. |
 
 ## Fields and variables

@@ -1,10 +1,10 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { issueBODY05, issueLOCAL01 } from "../diagnostics/codes.js";
+import { issueAST05, issueBODY05, issueLOCAL01 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { CoreDeclaration } from "../names/core.js";
-import { Absence, BinderValue, ClassValue, ConstantValue, Family, LocalValue, NamespaceValue } from "../names/symbol.js";
+import { Absence, BinderValue, ClassValue, ConstantValue, Family, LocalValue, NamespaceValue, QuotedValue } from "../names/symbol.js";
 import { PatternText } from "../patterns/pattern.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import { type Binary, type Unary } from "../syntax/expression.js";
@@ -24,7 +24,7 @@ import { receiver } from "./construction.js";
 import { absenceTest } from "./patterns.js";
 import { ChoiceSite, condition, equality } from "./conditions.js";
 import { type Context, type Expectation } from "./context.js";
-import { Calculation, Choice, Comparison, type ExpressionId, Faulty, FunctionReference, ModuleRead, Negation, OpenCalculation, Present, Read, ShortCircuit, StaticRead,
+import { Calculation, Choice, Comparison, type ExpressionId, Faulty, FunctionReference, ModuleRead, Negation, OpenCalculation, Present, QuotedRead, Read, ShortCircuit, StaticRead,
     type TypedExpression, UnaryCalculation, Undecided } from "./expressions.js";
 import { faulty, invalidOperand, term } from "./findings.js";
 import { join, joins, sound } from "./joining.js";
@@ -33,9 +33,11 @@ import { refusedValue } from "./externals.js";
 import { AwaitSite } from "./suspension.js";
 import { Selected } from "./targets.js";
 import { noArguments, type TypeRow } from "../types/type-rows.js";
-import { CallableHeader, ConstantHeader } from "../signatures/publication.js";
+import { CallableHeader, ClassHeader, ConstantHeader } from "../signatures/publication.js";
 import { typeParameterCount } from "../names/inputs.js";
 import { arithmetic, ArithmeticRequest, binaryOperator, canFail, orderedRelation, shiftInRange, unaryOperator } from "./operators.js";
+
+const onlyCalled = "A function with an ast parameter can only be called. Each call gives it another body.";
 
 export class Request implements ImplicitlyCopyable {
     readonly node: NodeId;
@@ -114,6 +116,12 @@ export class Request implements ImplicitlyCopyable {
             reports.report(Finding.expected(issueBODY05, syntax.span(this.node), name, "Callable"));
             return faulty(context, rows, this.node);
         }
+        if (is<QuotedValue>(value)) {
+            const quoted = context.bindings.quotedClass();
+            const header = quoted === null ? null : context.headers.at(quoted);
+            if (!is<ClassHeader>(header)) throw new Error("Missing class of a quoted arrow");
+            return rows.expression(this.node, header.type, new QuotedRead(value.position));
+        }
         const local = rows.locals.resolve(value);
         if (local === null) {
             if (rows.locals.refused(value)) return faulty(context, rows, this.node);
@@ -149,6 +157,11 @@ export class Request implements ImplicitlyCopyable {
         const header = context.headers.at(family.first);
         if (!is<CallableHeader>(header)) return faulty(context, rows, this.node);
         const syntax = context.bindings.syntax();
+        if (family.count() === 1 && context.bindings.quotedCount(family.first) !== 0) {
+            const name = syntax.span(context.bindings.nameNode(family.first));
+            reports.report(Finding.hinted(issueAST05, syntax.span(this.node), name, onlyCalled));
+            return faulty(context, rows, this.node);
+        }
         // Only one declaration without type parameters is a value.
         if (family.count() !== 1 || typeParameterCount(syntax, context.bindings.definition(family.first)) !== 0) {
             const name = syntax.span(context.bindings.nameNode(family.first));

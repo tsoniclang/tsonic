@@ -339,9 +339,7 @@ export class BodyEvidence implements Evidence {
         const bindings: borrow<Bindings> = this.demand.bindings;
         const node = is<Id<InstanceKey>>(body) ? bindings.definition(this.demand.at(body.position))
             : is<Id<ExternalKey>>(body) ? bindings.definition(this.demand.externals.at(body).declaration) : this.demand.arrows.node(body);
-        const list = parameters(bindings.syntax(), node);
-        if (list === null) throw new Error("Missing parameters of a function");
-        return this.demand.span(bindings.syntax().child(node, list.first + position));
+        return this.demand.span(bindings.inputNode(node, position));
     }
 
     returns(target: Target, callee: TypeId | null): boolean {
