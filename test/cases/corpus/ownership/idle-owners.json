@@ -307,6 +307,35 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "a test decides only the choice that asks for its answer",
+      "cases": [
+        {
+          "name": "a-constant-choice-in-a-list-after-a-test",
+          "source": [
+            "class R { constructor() {} @finish end(this: owned<R>): void {} }",
+            "function fail(): boolean { throw new Error(\"x\"); }",
+            "export function run(x: owned<R | null>): void { const all = [x === null, true ? fail() : true]; if (x !== null) move(x).end(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "fail()", "start": 197, "end": 203, "related": [{ "at": "x: owned<R | null>", "start": 137, "end": 155 }] }
+          ]
+        },
+        {
+          "name": "a-constant-choice-that-a-test-is-compared-with",
+          "source": [
+            "class R { constructor() {} @finish end(this: owned<R>): void {} }",
+            "function fail(): boolean { throw new Error(\"x\"); }",
+            "export function run(x: owned<R | null>): boolean { const same = (x === null) === (true && fail()); if (x !== null) move(x).end(); return same; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "fail()", "start": 207, "end": 213, "related": [{ "at": "x: owned<R | null>", "start": 137, "end": 155 }] }
+          ]
+        }
+      ]
     }
   ]
 }
