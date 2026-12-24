@@ -4,7 +4,7 @@ import type { Activations } from "./activations.js";
 import { Applied, type AppliedOperand } from "./requests.js";
 import type { Body } from "../core/body.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
-import { generic, type Source, symbolic, written } from "./translation.js";
+import { generic, type Source, symbolic } from "./translation.js";
 import { type Progress, type Waiting, waitingIn } from "./waiting.js";
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
@@ -196,7 +196,7 @@ export class Bodies {
         if (!this.publish(headers, demand, rows, reports)) return false;
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);
-            if (!written(bindings, headers, id) || this.templates.has(id)) continue;
+            if (!headers.hasBody(bindings, id) || this.templates.has(id)) continue;
             if (demand.reserveDefinition(headers, id, reports) === null) return false;
         }
         for (let i: uint32 = 0; i < rowCount(this.evaluated); i += 1) {

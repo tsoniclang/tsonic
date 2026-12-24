@@ -215,6 +215,9 @@ export class Bindings {
         return this.tree.child(node, list.first + this.rows.quoted.written(this.tree, node, position, false));
     }
 
+    // The type parameters of the declaration itself.
+    typeCount(id: DeclarationId): uint32 { return typeParameterCount(this.tree, this.definition(id)); }
+
     // Whether only a call makes a body of it: it has a type parameter or an `ast` parameter.
     template(definition: NodeId): boolean {
         return typeParameterCount(this.tree, definition) !== 0 || this.rows.quoted.count(definition) !== 0;
