@@ -141,6 +141,13 @@ export function own(): int32 { const f = (n: int32): int32 => n; return f(1); }
     assert.deepEqual(["(int32) => void", "(boolean) => void", "(int32) => int32"].map(found.value), [true, true, false]);
 });
 
+test("a target says what it does not have yet, with the place in the source", () => {
+    const text = "function first(): void { }\nexport function main(): void { first(); }";
+    const program = compile(text), row = api.refused(program, at(bodiesOf(program), "first"));
+    assert.deepEqual([row.code, row.message], ["MOJO_UNSUPPORTED", "This target does not have it yet: a weak reference"]);
+    assert.deepEqual([row.site.instance, row.site.source, row.site.start], ["app", "entry.ts", 0]);
+});
+
 test("a constant is read directly, through a constant that contains it and through a call", () => {
     const program = compile(`
 const rows: string[2] = ["marked", "other"];

@@ -20,6 +20,7 @@ import { BodyList } from "../../src/program/body-list.js";
 import { Callers, type Reached } from "../../src/program/callers.js";
 import { Frames, makerOf } from "../../src/program/frames.js";
 import type { Program } from "../../src/program/program.js";
+import { type Refusal, siteOf, unsupported } from "../../src/program/refusal.js";
 import { Releasing } from "../../src/program/releasing.js";
 import { SharedOwners } from "../../src/program/shared-owners.js";
 import { Stays } from "../../src/program/stays.js";
@@ -36,6 +37,10 @@ export function typeCount(program: Program): uint32 { return program.types.count
 export function typeText(program: Program, type: uint32): string | null {
     const id = new Id<TypeRow>(type);
     return program.types.open(id) || program.types.at(id).patterned ? null : textOfType(program, id);
+}
+
+export function refused(program: Program, body: uint32): Refusal {
+    return unsupported("MOJO", "a weak reference", siteOf(program, program.rows.instances.at(new Id<InstanceKey>(body)).origin));
 }
 
 export function callers(program: Program): Callers { return new Callers(program, new BodyList(program)); }

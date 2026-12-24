@@ -21,6 +21,7 @@ Everything here is computed after the check, only if a backend asks for it. So i
 | program/regions | which operations of a scope the `try` of the target contains, and whether it needs a `finally` | writing it |
 | program/cases | the different lists of one `try`, and the number that each exit gives to the variable that chooses between them | that variable |
 | program/supply | which given link belongs to each function without a body | what a link says, and whether it fits |
+| program/refusal | the form of a refusal of a target, its place, and the refusal of what a target does not have yet | the other codes and texts of a target |
 
 All of them are core and no interface: a backend in this repository family imports them like `LoanFlow`, and a caller of the package cannot see them.
 
@@ -266,7 +267,18 @@ A function without a body needs exactly one link of the target. The caller gives
 
 `position` is a position in `used`. A function with type parameters has a row in `used` for each application, and all of them have one id and one link. A link for a function that is not used says nothing. What a link has beside its id, whether it fits the types of the function, and the text of a finding belong to the target.
 
-## 13. Tests
+## 13. A refusal of a target
+
+    export class Refusal { code: string; message: string; site: SourceSite | null }
+    export class SourceSite { instance: string; source: string; start: uint32 }     // package, module, offset in its text
+    export function siteOf(program: Program, origin: Origin): SourceSite;
+    export function unsupported(target: string, feature: string, site: SourceSite | null): Refusal;
+
+A target that cannot emit an accepted program gives one `Refusal`, the first that it finds, and writes no file. The command shows it with path, line and column ([part 21](21-command.md)). `site` is null if the options are the cause. A code begins with the name of the target, as in `JS_PROVIDER`. The codes and their texts belong to the target, except one: `unsupported("MOJO", "a weak reference", site)` has the code `MOJO_UNSUPPORTED` and the text `This target does not have it yet: a weak reference`. Only this code says that something of the target is not finished, and the [runner of the shared cases](12-cases.md#all-cases-with-a-target) knows it.
+
+A target that is finished never uses `unsupported`. What it refuses then is a rule of its platform and has a code of its own.
+
+## 14. Tests
 
 All of this is tested without a native backend, in `test/program/native.test.mjs` and, for the releases of a body and the links, `test/program/ways.test.mjs`:
 

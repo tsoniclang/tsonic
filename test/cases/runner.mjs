@@ -19,10 +19,10 @@ async function eachAlone(rows) {
     return results;
 }
 
-// `runAll` gets { name, calls, output } of all cases and gives the results of the calls of each. `later` says whether the text of
-// `failed` is about something that the target does not have yet.
-export async function runCalls(compiler, cases, { runAll = eachAlone, later = () => false } = {}) {
-    const rows = [], wrong = [], waiting = [];
+// `runAll` gets { name, calls, output } of all cases and gives the results of the calls of each. `pending` has the
+// names of the cases that wait for something that the target does not have yet.
+export async function runCalls(compiler, cases, { runAll = eachAlone, pending = [] } = {}) {
+    const rows = [], wrong = [], waiting = new Set();
     for (const { name, content } of cases) {
         const { project, differences } = found(compiler, content);
         if (differences.length > 0) {
@@ -31,13 +31,17 @@ export async function runCalls(compiler, cases, { runAll = eachAlone, later = ()
         }
         const output = await compiler.emit(project, content.calls);
         if (output.failed === undefined) rows.push({ name, calls: content.calls, output });
-        else if (later(output.failed)) waiting.push(name);
+        else if (/^[A-Z]+_UNSUPPORTED /.test(output.failed)) waiting.add(name);
         else wrong.push(name + " not emitted: " + output.failed);
     }
+    const listed = new Set(pending);
+    if (listed.size !== pending.length) wrong.push("a name is twice in the list of the cases that wait");
+    for (const name of listed) if (!waiting.has(name)) wrong.push(name + " is in the list and does not wait");
+    for (const name of waiting) if (!listed.has(name)) wrong.push(name + " waits and is not in the list");
     const results = await runAll(rows);
     assert.equal(results.length, rows.length);
     rows.forEach(({ name, calls }, i) => wrong.push(...compareCalls(calls, results[i]).map(text => name + " " + text)));
-    return { ran: rows.length, wrong, waiting };
+    return { ran: rows.length, wrong };
 }
 
 // The same source as a library in which every function is exported.

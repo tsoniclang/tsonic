@@ -41,8 +41,10 @@ A case is a program and what the language says about it: accepted, refused with 
 | Function | What it does |
 | --- | --- |
 | `calledCases()` | the cases with calls. Two with one name are an error. |
-| `runCalls(compiler, cases, { runAll, later })` | For each case: the findings, then the output for its calls. Then it runs all calls and compares the results. It returns `{ ran, wrong, waiting }`: how many cases ran, one text for each difference, and the names of the cases whose text of `failed` is accepted by `later`, for a target that is not finished. |
+| `runCalls(compiler, cases, { runAll, pending })` | For each case: the findings, then the output for its calls. Then it runs all calls and compares the results. It returns `{ ran, wrong }`: how many cases ran, and one text for each difference. `pending` has the names of the cases that wait for something that the target does not have yet, and is empty without it. |
 | `everyOutput(api, cases, { emit, single, check })` | Each accepted case as a library in which every function is exported. `emit(program, positions)` writes the output for these entries. If `single(output)` says that one of them cannot be called from outside, each entry is written by itself. `check(output)` returns a text if something is wrong. It returns `{ emitted, wrong }`. |
+
+A case waits if its text of `failed` begins with a code `<TARGET>_UNSUPPORTED` ([part 24](24-native-targets.md#13-a-refusal-of-a-target)). The names have to be exactly those of `pending`: one that waits and is not there, one that is there and does not wait, and a name that is there twice are differences. So the list only gets shorter, and a finished target has none.
 
 `runAll(rows)` gets `{ name, calls, output }` for all cases at once and returns the results of the calls of each. Without it the calls run one case after the other with the functions of `emitted.mjs`, which is right for a target whose output Node can load. A target whose toolchain is slow puts all outputs in one program instead. The literals of that program and the way back to values belong to the target, because it calls exported functions as its own platform does.
 
