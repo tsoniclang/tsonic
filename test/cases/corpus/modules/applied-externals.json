@@ -44,14 +44,14 @@
           "accepted": true
         },
         {
-          "name": "an-unsupported-class",
+          "name": "a-class-that-is-not-taken",
           "modules": [
             {"instance": "app", "module": "entry.ts", "text": ["import { make } from \"./native.ts\";", "import { Owner } from \"files\";", "export function run(): void { const o = make<Owner>(); }"]},
-            {"instance": "app", "module": "native.ts", "text": "export declare function make<T>(): T;", "named": [{"id": "make", "name": "make", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}]}
+            {"instance": "app", "module": "native.ts", "text": "export declare function make<T>(): T;", "named": [{"id": "make", "name": "make", "facts": {"fails": false, "thread": "any", "requires": "nothing", "types": [{"takes": "plain"}], "inputs": []}}]}
           ],
           "maps": [["app", "files", ["sys", "files"]]],
           "libraries": [
-            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Owner", "name": "Owner", "text": "export declare class Owner", "members": [], "facts": {"category": "owner", "contains": [["nothing"]]}}]}
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Owner", "name": "Owner", "text": "export declare class Owner", "members": [], "facts": {"category": "owner", "release": "platform"}}]}
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
@@ -60,14 +60,14 @@
           ]
         },
         {
-          "name": "an-unsupported-class-inside",
+          "name": "a-class-that-is-not-taken-inside",
           "modules": [
             {"instance": "app", "module": "entry.ts", "text": ["import { make } from \"./native.ts\";", "import { Owner } from \"files\";", "export function run(): void { const o = make<Owner[]>(); }"]},
-            {"instance": "app", "module": "native.ts", "text": "export declare function make<T>(): T;", "named": [{"id": "make", "name": "make", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}]}
+            {"instance": "app", "module": "native.ts", "text": "export declare function make<T>(): T;", "named": [{"id": "make", "name": "make", "facts": {"fails": false, "thread": "any", "requires": "nothing", "types": [{"takes": "plain"}], "inputs": []}}]}
           ],
           "maps": [["app", "files", ["sys", "files"]]],
           "libraries": [
-            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Owner", "name": "Owner", "text": "export declare class Owner", "members": [], "facts": {"category": "owner", "contains": [["nothing"]]}}]}
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Owner", "name": "Owner", "text": "export declare class Owner", "members": [], "facts": {"category": "owner", "release": "platform"}}]}
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
@@ -76,14 +76,14 @@
           ]
         },
         {
-          "name": "an-unsupported-class-that-the-signature-does-not-show",
+          "name": "a-class-that-is-not-taken-that-the-signature-does-not-show",
           "modules": [
             {"instance": "app", "module": "entry.ts", "text": ["import { size } from \"./native.ts\";", "import { Owner } from \"files\";", "export function run(): int32 { return size<Owner>(); }"]},
-            {"instance": "app", "module": "native.ts", "text": "export declare function size<T>(): int32;", "named": [{"id": "size", "name": "size", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}]}
+            {"instance": "app", "module": "native.ts", "text": "export declare function size<T>(): int32;", "named": [{"id": "size", "name": "size", "facts": {"fails": false, "thread": "any", "requires": "nothing", "types": [{"takes": "plain"}], "inputs": []}}]}
           ],
           "maps": [["app", "files", ["sys", "files"]]],
           "libraries": [
-            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Owner", "name": "Owner", "text": "export declare class Owner", "members": [], "facts": {"category": "owner", "contains": [["nothing"]]}}]}
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Owner", "name": "Owner", "text": "export declare class Owner", "members": [], "facts": {"category": "owner", "release": "platform"}}]}
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
@@ -95,11 +95,11 @@
           "name": "the-other-application-is-fine",
           "modules": [
             {"instance": "app", "module": "entry.ts", "text": ["import { size } from \"./native.ts\";", "import { Owner } from \"files\";", "export function run(): int32 { return size<int32>() + size<Owner>(); }"]},
-            {"instance": "app", "module": "native.ts", "text": "export declare function size<T>(): int32;", "named": [{"id": "size", "name": "size", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}]}
+            {"instance": "app", "module": "native.ts", "text": "export declare function size<T>(): int32;", "named": [{"id": "size", "name": "size", "facts": {"fails": false, "thread": "any", "requires": "nothing", "types": [{"takes": "plain"}], "inputs": []}}]}
           ],
           "maps": [["app", "files", ["sys", "files"]]],
           "libraries": [
-            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Owner", "name": "Owner", "text": "export declare class Owner", "members": [], "facts": {"category": "owner", "contains": [["nothing"]]}}]}
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Owner", "name": "Owner", "text": "export declare class Owner", "members": [], "facts": {"category": "owner", "release": "platform"}}]}
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,
@@ -199,11 +199,11 @@
           "name": "refused-inside-an-arrow",
           "modules": [
             {"instance": "app", "module": "entry.ts", "text": ["import { make } from \"./native.ts\";", "import { Owner } from \"files\";", "function use(f: () => int32): int32 { return f(); }", "export function run(): int32 { return use(() => { const o = make<Owner>(); return 1; }); }"]},
-            {"instance": "app", "module": "native.ts", "text": "export declare function make<T>(): T;", "named": [{"id": "make", "name": "make", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}]}
+            {"instance": "app", "module": "native.ts", "text": "export declare function make<T>(): T;", "named": [{"id": "make", "name": "make", "facts": {"fails": false, "thread": "any", "requires": "nothing", "types": [{"takes": "plain"}], "inputs": []}}]}
           ],
           "maps": [["app", "files", ["sys", "files"]]],
           "libraries": [
-            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Owner", "name": "Owner", "text": "export declare class Owner", "members": [], "facts": {"category": "owner", "contains": [["nothing"]]}}]}
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Owner", "name": "Owner", "text": "export declare class Owner", "members": [], "facts": {"category": "owner", "release": "platform"}}]}
           ],
           "roots": [["app", "entry.ts"]],
           "library": true,

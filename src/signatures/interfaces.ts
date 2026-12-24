@@ -1,5 +1,5 @@
 import { Error, type borrow, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
-import { MemberEvidence } from "./publication.js";
+import { CallableHeader, type Declarations, MemberEvidence } from "./publication.js";
 import { definitionName, type DeclarationId } from "../names/declaration.js";
 import { routineMethod } from "../syntax/declaration-roles.js";
 import { Routine } from "../syntax/declaration.js";
@@ -7,7 +7,7 @@ import { typeParameterCount } from "../names/inputs.js";
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { chargeConformance } from "../diagnostics/dimensions.js";
-import { issueAST05, issueIMPL01, issueIMPL02 } from "../diagnostics/codes.js";
+import { issueAST05, issueEXTERNAL02, issueIMPL01, issueIMPL02 } from "../diagnostics/codes.js";
 import { kindNominal } from "../types/domains.js";
 import { grantsTransfer } from "../types/relations.js";
 import { sendable, shareable } from "../names/standard.js";
@@ -236,4 +236,19 @@ export class Witnesses {
         }
         return true;
     }
+}
+
+// A call through the interface cannot show a condition or a list of values, so a method of a library that has one supplies nothing.
+export function checkSuppliers(bindings: Bindings, evidence: MemberEvidence, rows: Declarations, reports: mut<Reports>): boolean {
+    for (let pair: uint32 = 0; pair < evidence.count(); pair += 1) {
+        const supplier = evidence.supplier(pair);
+        const header = rows.at(supplier);
+        if (!is<CallableHeader>(header) || header.external === null) continue;
+        const rules = rows.rules(header.external);
+        if (!rules.unsafe && !rules.limited()) continue;
+        const site = bindings.syntax().span(bindings.definition(supplier));
+        const required = bindings.syntax().span(bindings.nameNode(evidence.required(pair)));
+        if (!reports.report(Finding.plain(issueEXTERNAL02, site, required))) return false;
+    }
+    return true;
 }

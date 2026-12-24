@@ -7,22 +7,21 @@ import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type ui
 import { appendRow, createList, type List, rowCount } from "../platform/list.js";
 import { CallRule, ExternalRules, InputRules, OperationRule, ParameterRule, Passing, PlaceRule } from "../source/external.js";
 import { AboveMinimum, Accepts, AllowedNumber, AllowedText, AllowedTruth, type AllowedValue, AnyThread, calledDuring, calledForeign,
-    calledLater, calledOverlapping, CallTime, Ends, Escapes, Fails, InputThread, Keeps, ofClass, ProgramThread, Requires, Residual, type Statement, type Subject, subjectInput, subjectReceiver, subjectResult,
+    calledLater, calledOverlapping, CallTime, Ends, Escapes, Fails, InputThread, Keeps, ofClass, ProgramThread, Requires, Residual, type Statement, type Subject,
+    subjectInput, subjectReceiver, subjectResult, subjectType,
     subjectWhole, Writes, writesNothing, writesWhole } from "../source/facts.js";
-import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { Bindings } from "../names/scopes.js";
 import type { Item } from "../source/items.js";
 import type { Span } from "../source/span.js";
-import { parameters } from "../names/inputs.js";
+import { parameters, typeParameterCount } from "../names/inputs.js";
 import type { NodeId } from "../syntax/node.js";
-import { refusedClass } from "./categories.js";
 import { Supply } from "./supply.js";
 import { type Kind, kindBoolean, kindInt16, kindInt32, kindInt64, kindInt8, kindNever, kindString,
     kindUnion } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { implicitCopy, supportsCopy } from "../types/relations.js";
-import type { PassingMode, TypeId, TypeRow } from "../types/type-rows.js";
+import type { PassingMode, TypeId } from "../types/type-rows.js";
 
 // What is stated about the operation as a whole.
 class Whole {
@@ -251,11 +250,15 @@ function rule(input: Input, stated: owned<Stated>): ParameterRule {
 }
 
 // Statements about the whole or about inputs that this operation does not have.
-function placed(item: Item, count: uint32, method: boolean): boolean {
+function placed(item: Item, count: uint32, generic: uint32, method: boolean): boolean {
     for (let position: uint32 = 0; position < item.count(); position += 1) {
         const row = item.at(position);
         const fact = row.fact;
         if (ofClass(fact) || (row.subject.same(subjectReceiver) && !method)) return false;
+        if (row.subject.same(subjectType)) {
+            if (row.position >= generic) return false;
+            continue;
+        }
         // How many places the result has is known when all headers are.
         if (!row.subject.same(subjectResult) && (row.subject.same(subjectInput) ? row.position >= count : row.position !== 0)) return false;
         if (is<InputThread>(fact) && fact.position >= count) return false;
@@ -306,18 +309,14 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
     const independent = whole.independent;
     const result = types.resultType(signature);
     const ends = types.open(result) ? whole.ends : !types.kind(result).same(kindNever);
-    if (!placed(item, count, head.receiver !== null) || requires === null || is<AboveMinimum>(requires.condition) || independent === null
+    if (!placed(item, count, typeParameterCount(syntax, node), head.receiver !== null) || requires === null || is<AboveMinimum>(requires.condition) || independent === null
         || (whole.ends !== null && ends !== null && whole.ends !== ends)) {
         reports.report(Finding.plain(issueEXTERNAL02, site, null));
         return null;
     }
     let rules = createList<ParameterRule>();
-    let used = new IdList<TypeRow>();
-    used.append(signature);
-    if (head.owner !== null) used.append(head.owner);
     let unsupported: string | null = whole.thread !== null ? "a function that belongs to the thread of an input is not supported yet"
-        : refusedClass(bindings, types, used, reports, site);
-    if (reports.stopped()) return null;
+        : null;
     let valid = true;
     const copied = head.owner !== null && supportsCopy(types, head.owner, implicitCopy, reports, site);
     const receiver = receiverRule(head, types, item, whole.fails, copied);

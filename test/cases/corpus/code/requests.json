@@ -126,7 +126,7 @@
                   "id": "S",
                   "name": "S",
                   "text": "export declare class S implements ImplicitlyCopyable",
-                  "facts": { "category": "handle", "contains": [["nothing"]] },
+                  "facts": { "category": "handle" },
                   "members": [
                     {
                       "id": "S.get",
@@ -170,7 +170,7 @@
                   "id": "S",
                   "name": "S",
                   "text": "export declare class S implements ImplicitlyCopyable",
-                  "facts": { "category": "handle", "contains": [["nothing"]] },
+                  "facts": { "category": "handle" },
                   "members": [
                     {
                       "id": "S.get",
@@ -221,7 +221,7 @@
                   "id": "S",
                   "name": "S",
                   "text": "export declare class S implements ImplicitlyCopyable",
-                  "facts": { "category": "handle", "contains": [["nothing"]] },
+                  "facts": { "category": "handle" },
                   "members": [
                     {
                       "id": "S.get",
@@ -254,7 +254,7 @@
                   "id": "S",
                   "name": "S",
                   "text": "export declare class S implements ImplicitlyCopyable",
-                  "facts": { "category": "handle", "contains": [["nothing"]] },
+                  "facts": { "category": "handle" },
                   "members": [
                     {
                       "id": "S.get",
@@ -287,7 +287,7 @@
                   "id": "S",
                   "name": "S",
                   "text": "export declare class S implements ImplicitlyCopyable",
-                  "facts": { "category": "handle", "contains": [["nothing"]] },
+                  "facts": { "category": "handle" },
                   "members": [
                     {
                       "id": "S.get",

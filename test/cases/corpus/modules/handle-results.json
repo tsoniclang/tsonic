@@ -34,7 +34,7 @@
                       "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": { "escapes": "result" } }
                     }
                   ],
-                  "facts": { "category": "handle", "contains": [["nothing"]] }
+                  "facts": { "category": "handle" }
                 }
               ]
             }
@@ -72,7 +72,7 @@
                       "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": { "escapes": "result" } }
                     }
                   ],
-                  "facts": { "category": "handle", "contains": [["nothing"]] }
+                  "facts": { "category": "handle" }
                 }
               ]
             }
@@ -104,7 +104,7 @@
                   "name": "S",
                   "text": "export declare class S implements ImplicitlyCopyable",
                   "members": [{ "id": "S.get", "text": "get<T>(): T;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }],
-                  "facts": { "category": "handle", "contains": [["nothing"]] }
+                  "facts": { "category": "handle" }
                 }
               ]
             }
@@ -142,7 +142,7 @@
                       "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": { "escapes": "no" } }
                     }
                   ],
-                  "facts": { "category": "handle", "contains": [["nothing"]] }
+                  "facts": { "category": "handle" }
                 }
               ]
             }
@@ -186,7 +186,7 @@
                       }
                     }
                   ],
-                  "facts": { "category": "handle", "contains": [["nothing"]] }
+                  "facts": { "category": "handle" }
                 }
               ]
             }
@@ -224,7 +224,7 @@
                       "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "result" }] }
                     }
                   ],
-                  "facts": { "category": "handle", "contains": [["nothing"]] }
+                  "facts": { "category": "handle" }
                 }
               ]
             }
@@ -262,7 +262,7 @@
                       "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": { "escapes": "result" } }
                     }
                   ],
-                  "facts": { "category": "handle", "contains": [["nothing"]] }
+                  "facts": { "category": "handle" }
                 },
                 {
                   "id": "open",
@@ -306,7 +306,7 @@
                       "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": { "escapes": "result" } }
                     }
                   ],
-                  "facts": { "category": "handle", "contains": [["nothing"]] }
+                  "facts": { "category": "handle" }
                 }
               ]
             }
@@ -344,7 +344,7 @@
                       "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": { "escapes": "result" } }
                     }
                   ],
-                  "facts": { "category": "handle", "contains": [["nothing"]] }
+                  "facts": { "category": "handle" }
                 },
                 {
                   "id": "open",
@@ -388,7 +388,7 @@
                       "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": { "escapes": "result" } }
                     }
                   ],
-                  "facts": { "category": "handle", "contains": [["nothing"]] }
+                  "facts": { "category": "handle" }
                 },
                 {
                   "id": "open",
@@ -432,7 +432,7 @@
                       "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": { "escapes": "result" } }
                     }
                   ],
-                  "facts": { "category": "handle", "contains": [["nothing"]] }
+                  "facts": { "category": "handle" }
                 }
               ]
             }
@@ -465,7 +465,7 @@
               "path": "src/native.ts",
               "text": "export declare class S implements ImplicitlyCopyable { get<T>(): T; }",
               "named": [
-                { "id": "S", "name": "S", "facts": { "category": "handle", "contains": [["nothing"]] } },
+                { "id": "S", "name": "S", "facts": { "category": "handle" } },
                 {
                   "id": "S.get",
                   "name": "S.get",
@@ -497,7 +497,7 @@
               "path": "src/native.ts",
               "text": "export declare class S implements ImplicitlyCopyable { get<T>(): T; }",
               "named": [
-                { "id": "S", "name": "S", "facts": { "category": "handle", "contains": [["nothing"]] } },
+                { "id": "S", "name": "S", "facts": { "category": "handle" } },
                 {
                   "id": "S.get",
                   "name": "S.get",

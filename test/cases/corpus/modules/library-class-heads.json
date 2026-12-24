@@ -11,7 +11,7 @@
           "maps": [["app", "files", ["sys", "files"]]],
           "library": true,
           "libraries": [
-            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats", "members": [{"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}], "facts": {"category": "handle", "contains": [["nothing"]]}}]}
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats", "members": [{"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}], "facts": {"category": "handle"}}]}
           ],
           "invalid": {"code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "Stats"}
         },
@@ -23,19 +23,19 @@
           "maps": [["app", "files", ["sys", "files"]]],
           "library": true,
           "libraries": [
-            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}], "facts": {"category": "owner", "contains": [["nothing"]]}}]}
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}], "facts": {"category": "owner", "release": "platform"}}]}
           ],
           "invalid": {"code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "Stats"}
         },
         {
-          "name": "handle-without-contents-stated",
+          "name": "handle-with-a-release",
           "modules": [
             {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";"]}
           ],
           "maps": [["app", "files", ["sys", "files"]]],
           "library": true,
           "libraries": [
-            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}], "facts": {"category": "handle"}}]}
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}], "facts": {"category": "handle", "release": "platform"}}]}
           ],
           "invalid": {"code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "Stats"}
         },
@@ -47,7 +47,7 @@
           "maps": [["app", "files", ["sys", "files"]]],
           "library": true,
           "libraries": [
-            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}], "facts": {"contains": [["nothing"]]}}]}
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}], "facts": {}}]}
           ],
           "invalid": {"code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "Stats"}
         },
@@ -71,7 +71,7 @@
           "maps": [["app", "files", ["sys", "files"]]],
           "library": true,
           "libraries": [
-            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.x", "text": "x: int32;"}], "facts": {"category": "handle", "contains": [["nothing"]]}}]}
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.x", "text": "x: int32;"}], "facts": {"category": "handle"}}]}
           ],
           "invalid": {"code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "Stats"}
         },
@@ -95,7 +95,7 @@
           "maps": [["app", "files", ["sys", "files"]]],
           "library": true,
           "libraries": [
-            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}], "facts": {"category": "handle", "contains": [["nothing"]], "fails": false}}]}
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}], "facts": {"category": "handle", "fails": false}}]}
           ],
           "invalid": {"code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "Stats"}
         },
@@ -119,7 +119,7 @@
           "maps": [["app", "files", ["sys", "files"]]],
           "library": true,
           "libraries": [
-            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "identity": true}}], "facts": {"category": "handle", "contains": [["nothing"]]}}]}
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "identity": true}}], "facts": {"category": "handle"}}]}
           ],
           "invalid": {"code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "S.size"}
         },
@@ -138,7 +138,7 @@
       ]
     },
     {
-      "rule": "a class that is not supported yet cannot be used",
+      "rule": "an owner of a library is used as every owner",
       "cases": [
         {
           "name": "owner-that-is-not-used",
@@ -148,7 +148,7 @@
           "maps": [["app", "files", ["sys", "files"]]],
           "library": true,
           "libraries": [
-            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats", "members": [{"id": "S.new", "text": "constructor(path: string);", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}, {"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}}}], "facts": {"category": "owner", "contains": [["nothing"]]}}]}
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats", "members": [{"id": "S.new", "text": "constructor(path: string);", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}, {"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}}}], "facts": {"category": "owner", "release": "platform"}}]}
           ],
           "accepted": true
         },
@@ -160,11 +160,9 @@
           "maps": [["app", "files", ["sys", "files"]]],
           "library": true,
           "libraries": [
-            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats", "members": [{"id": "S.new", "text": "constructor(path: string);", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}, {"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}}}], "facts": {"category": "owner", "contains": [["nothing"]]}}]}
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats", "members": [{"id": "S.new", "text": "constructor(path: string);", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}, {"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}}}], "facts": {"category": "owner", "release": "platform"}}]}
           ],
-          "refused": [
-            {"code": "LINK10", "at": "new Stats(\"a\")", "start": 69, "end": 83, "spelling": "S.new", "reason": "a class that the library releases is not supported yet"}
-          ]
+          "accepted": true
         },
         {
           "name": "owner-as-a-result",
@@ -174,11 +172,9 @@
           "maps": [["app", "files", ["sys", "files"]]],
           "library": true,
           "libraries": [
-            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats", "members": [{"id": "S.new", "text": "constructor(path: string);", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}, {"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}}}], "facts": {"category": "owner", "contains": [["nothing"]]}}, {"id": "stat", "name": "stat", "text": "export declare function stat(path: string): Stats;", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats", "members": [{"id": "S.new", "text": "constructor(path: string);", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}, {"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}}}], "facts": {"category": "owner", "release": "platform"}}, {"id": "stat", "name": "stat", "text": "export declare function stat(path: string): Stats;", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
           ],
-          "refused": [
-            {"code": "LINK10", "at": "stat(\"a\")", "start": 75, "end": 84, "spelling": "stat", "reason": "a class that the library releases is not supported yet"}
-          ]
+          "accepted": true
         }
       ]
     }

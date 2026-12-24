@@ -314,6 +314,11 @@ export class MemberEvidence {
         return id === null ? null : new Id<TypeRow>(id);
     }
 
+    // The pairs of a requirement and the method that supplies it.
+    count(): uint32 { return this.implementations.count(); }
+    required(pair: uint32): DeclarationId { return new Id<Declaration>(this.implementations.rightAt(pair)); }
+    supplier(pair: uint32): DeclarationId { return new Id<Declaration>(this.implementations.valueAt(pair)); }
+
     recordRequirement(this: mut<MemberEvidence>, head: NodeId, required: DeclarationId, signature: TypeId): void {
         this.requirements.insert(head.position, required.position, signature.position);
     }

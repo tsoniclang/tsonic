@@ -182,7 +182,12 @@ export class Callee implements ImplicitlyCopyable {
         const id = this.declaration;
         const supplied = this.supplied;
         const count = typeParameterCount(context.bindings.syntax(), context.bindings.definition(id));
-        if (supplied === null && count === 0 && (this.owner === null || !context.headers.types().open(this.header.signature))) {
+        const owner = this.owner;
+        const types = context.headers.types();
+        // The contract of an external operation depends on the arguments of its class, also if its signature does not name them.
+        const applied = owner !== null && (types.open(this.header.signature)
+            || (this.header.external !== null && types.argumentCount(owner) !== 0));
+        if (supplied === null && count === 0 && !applied) {
             return new Selected(id, this.owner, noArguments, this.header, this.bound);
         }
         let actuals = supplied === null ? new IdList<TypeRow>() : new WrittenArguments(id, supplied, 0).read(context, reports);

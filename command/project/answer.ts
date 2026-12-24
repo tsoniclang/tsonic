@@ -1,6 +1,6 @@
 // The answer of a target about its libraries. Every row goes to the frontend at once.
 import { declareItem, declareMember, declareType, describeModule, omitItem, omittedInput, omittedKind, passOn, referTo, stateCalls,
-    stateContains, stateFact, stateNumber, stateRequires, stateText, stateThread, stateTruth, stateWrites } from "@index";
+    stateFact, stateNumber, stateRequires, stateText, stateThread, stateTruth, stateWrites } from "@index";
 import type { SourceProject } from "@project/project";
 
 // The module for a row of the question, or the reason that there is none.
@@ -92,10 +92,6 @@ export class Answer {
     }
 
     thread(this: mut<Answer>, id: string, place: string, position: uint32): void { stateThread(this.project, id, place, position); }
-
-    contains(this: mut<Answer>, id: string, part: string, name: string | null, access: string | null): void {
-        stateContains(this.project, id, part, name, access);
-    }
 
     allows(this: mut<Answer>, id: string, position: uint32, value: Constant): void { allow(this.project, id, position, value); }
 

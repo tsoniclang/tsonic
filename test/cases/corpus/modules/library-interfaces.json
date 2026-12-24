@@ -1,0 +1,215 @@
+{
+  "rules": [
+    {
+      "rule": "the arguments decide about threads and copies",
+      "cases": [
+        {
+          "name": "sent",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": [
+              "import { Deque } from \"lib\";",
+              "class Camera { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+              "function send<T extends Sendable>(x: T): void { }",
+              "export function run(): void { const d = new Deque<Camera>(); send(d); }"
+            ]}
+          ],
+          "maps": [["app", "lib", ["sys", "lib"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "lib", "native": "Lib", "content": "1", "items": [
+              {"id": "Deque", "name": "Deque", "text": "export declare class Deque<T>", "facts": {"category": "owner", "release": "platform", "sendable": "if", "types": [{"takes": "any"}]}, "members": [
+                {"id": "D.items", "text": "private items: T[];", "facts": {}},
+                {"id": "D.new", "text": "constructor();", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}},
+                {"id": "D.count", "text": "count(): uint32;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}}},
+                {"id": "D.push", "text": "push(this: mut<Deque<T>>, item: owned<T>): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"keeps": true}], "receiver": {"escapes": "no", "writes": ["contents", "none"]}}},
+                {"id": "D.pop", "text": "pop(this: mut<Deque<T>>): T | null;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "result", "writes": ["contents", "none"]}}}
+              ]}
+            ]}
+          ],
+          "accepted": true
+        },
+        {
+          "name": "not-sent",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": [
+              "import { Deque } from \"lib\";",
+              "function send<T extends Sendable>(x: T): void { }",
+              "export function run(d: Deque<() => void>): void { send(d); }"
+            ]}
+          ],
+          "maps": [["app", "lib", ["sys", "lib"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "lib", "native": "Lib", "content": "1", "items": [
+              {"id": "Deque", "name": "Deque", "text": "export declare class Deque<T>", "facts": {"category": "owner", "release": "platform", "sendable": "if", "types": [{"takes": "any"}]}, "members": [
+                {"id": "D.items", "text": "private items: T[];", "facts": {}},
+                {"id": "D.new", "text": "constructor();", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}},
+                {"id": "D.count", "text": "count(): uint32;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}}},
+                {"id": "D.push", "text": "push(this: mut<Deque<T>>, item: owned<T>): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"keeps": true}], "receiver": {"escapes": "no", "writes": ["contents", "none"]}}},
+                {"id": "D.pop", "text": "pop(this: mut<Deque<T>>): T | null;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "result", "writes": ["contents", "none"]}}}
+              ]}
+            ]}
+          ],
+          "refused": [
+            {"code": "BOUND01", "at": "d", "start": 134, "end": 135, "related": [{"at": "T extends Sendable", "start": 43, "end": 61}]}
+          ]
+        },
+        {
+          "name": "copied",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": [
+              "import { Bag } from \"lib\";",
+              "export function run(): Bag<int32> { const b = new Bag<int32>(); return copy(b); }"
+            ]}
+          ],
+          "maps": [["app", "lib", ["sys", "lib"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "lib", "native": "Lib", "content": "1", "items": [
+              {"id": "Bag", "name": "Bag", "text": "export declare class Bag<T extends Copyable> implements Copyable", "facts": {"category": "owner", "release": "platform", "sendable": "if", "types": [{"takes": "any"}]}, "members": [
+                {"id": "B.x", "text": "private x: T[];", "facts": {}},
+                {"id": "B.new", "text": "constructor();", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}
+              ]}
+            ]}
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a method of a library supplies an interface",
+      "cases": [
+        {
+          "name": "value",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": [
+              "import { type Src, It } from \"lib\";",
+              "class Camera { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+              "function first(s: mut<Src<Camera>>): int32 { const x = s.next(); return x === null ? 0 : x.n; }",
+              "export function run(): int32 { let s: Src<Camera> = new It<Camera>(); return first(s); }"
+            ]}
+          ],
+          "maps": [["app", "lib", ["sys", "lib"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "lib", "native": "Lib", "content": "1", "items": [
+              {"id": "Src", "name": "Src", "text": "export interface Src<T>", "facts": {}, "members": [
+                {"id": "Src.0", "text": "next(this: mut<this>): T | null;", "facts": {}},
+                {"id": "Src.1", "text": "name(): borrow<string, this>;", "facts": {}}
+              ]},
+              {"id": "It", "name": "It", "text": "export declare class It<T> implements Src<T>", "facts": {"category": "owner", "release": "platform", "sendable": "if", "types": [{"takes": "any"}]}, "members": [
+                {"id": "I.x", "text": "private x: T[];", "facts": {}},
+                {"id": "I.new", "text": "constructor();", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}},
+                {"id": "I.next", "text": "next(this: mut<It<T>>): T | null;", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "result", "writes": ["contents", "contents"]}}},
+                {"id": "I.name", "text": "name(): borrow<string, this>;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "result"}}}
+              ]}
+            ]}
+          ],
+          "accepted": true
+        },
+        {
+          "name": "bound",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": [
+              "import { type Src, It } from \"lib\";",
+              "function named<S extends Src<int32>>(s: S): boolean { return s.name() === \"a\"; }",
+              "export function run(): boolean { const s = new It<int32>(); return named(s); }"
+            ]}
+          ],
+          "maps": [["app", "lib", ["sys", "lib"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "lib", "native": "Lib", "content": "1", "items": [
+              {"id": "Src", "name": "Src", "text": "export interface Src<T>", "facts": {}, "members": [
+                {"id": "Src.0", "text": "next(this: mut<this>): T | null;", "facts": {}},
+                {"id": "Src.1", "text": "name(): borrow<string, this>;", "facts": {}}
+              ]},
+              {"id": "It", "name": "It", "text": "export declare class It<T> implements Src<T>", "facts": {"category": "owner", "release": "platform", "sendable": "if", "types": [{"takes": "any"}]}, "members": [
+                {"id": "I.x", "text": "private x: T[];", "facts": {}},
+                {"id": "I.new", "text": "constructor();", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}},
+                {"id": "I.next", "text": "next(this: mut<It<T>>): T | null;", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "result", "writes": ["contents", "contents"]}}},
+                {"id": "I.name", "text": "name(): borrow<string, this>;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "result"}}}
+              ]}
+            ]}
+          ],
+          "accepted": true
+        },
+        {
+          "name": "with-a-condition",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": [
+              "import { type Src, It } from \"lib\";"
+            ]}
+          ],
+          "maps": [["app", "lib", ["sys", "lib"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "lib", "native": "Lib", "content": "1", "items": [
+              {"id": "Src", "name": "Src", "text": "export interface Src<T>", "facts": {}, "members": [
+                {"id": "Src.0", "text": "next(this: mut<this>): T | null;", "facts": {}},
+                {"id": "Src.1", "text": "name(): borrow<string, this>;", "facts": {}}
+              ]},
+              {"id": "It", "name": "It", "text": "export declare class It<T> implements Src<T>", "facts": {"category": "owner", "release": "platform", "sendable": "if", "types": [{"takes": "any"}]}, "members": [
+                {"id": "I.x", "text": "private x: T[];", "facts": {}},
+                {"id": "I.new", "text": "constructor();", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}},
+                {"id": "I.next", "text": "next(this: mut<It<T>>): T | null;", "facts": {"fails": true, "thread": "any", "requires": {"text": "the file is open"}, "inputs": [], "receiver": {"escapes": "result", "writes": ["contents", "contents"]}}},
+                {"id": "I.name", "text": "name(): borrow<string, this>;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "result"}}}
+              ]}
+            ]}
+          ],
+          "invalid": {"code": "IN10", "instance": "sys", "module": "lib", "field": "EXTERNAL02", "item": "I.next"}
+        },
+        {
+          "name": "with-a-function",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": [
+              "import { type Each, Ec } from \"lib\";",
+              "function all<E extends Each>(e: E): void { e.each(() => { }); }",
+              "export function run(): void { all(new Ec()); }"
+            ]}
+          ],
+          "maps": [["app", "lib", ["sys", "lib"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "lib", "native": "Lib", "content": "1", "items": [
+              {"id": "Each", "name": "Each", "text": "export interface Each", "facts": {}, "members": [
+                {"id": "Each.0", "text": "each(call: () => void): void;", "facts": {}}
+              ]},
+              {"id": "Ec", "name": "Ec", "text": "export declare class Ec implements ImplicitlyCopyable, Each", "facts": {"category": "handle"}, "members": [
+                {"id": "E.new", "text": "constructor();", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}},
+                {"id": "E.each", "text": "each(call: () => void): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no", "calls": ["during"], "accepts": "native"}]}}
+              ]}
+            ]}
+          ],
+          "accepted": true
+        },
+        {
+          "name": "with-a-function-that-must-not-fail",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": [
+              "import { type Each, Ec } from \"lib\";",
+              "function all<E extends Each>(e: E): void { e.each(() => { }); }",
+              "export function run(): void { all(new Ec()); }"
+            ]}
+          ],
+          "maps": [["app", "lib", ["sys", "lib"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "lib", "native": "Lib", "content": "1", "items": [
+              {"id": "Each", "name": "Each", "text": "export interface Each", "facts": {}, "members": [
+                {"id": "Each.0", "text": "each(call: () => void): void;", "facts": {}}
+              ]},
+              {"id": "Ec", "name": "Ec", "text": "export declare class Ec implements ImplicitlyCopyable, Each", "facts": {"category": "handle"}, "members": [
+                {"id": "E.new", "text": "constructor();", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}},
+                {"id": "E.each", "text": "each(call: () => void): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes": "no", "calls": ["during"]}]}}
+              ]}
+            ]}
+          ],
+          "refused": [
+            {"code": "LINK10", "at": "all(new Ec())", "start": 131, "end": 144, "spelling": "E.each", "reason": "a function that must not fail is not supported yet"}
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -40,6 +40,8 @@ export class Subject implements ImplicitlyCopyable {
 export const subjectWhole = new Subject("whole");
 export const subjectReceiver = new Subject("receiver");
 export const subjectInput = new Subject("input");
+// A type parameter.
+export const subjectType = new Subject("type");
 // An input of a function that the operation gives.
 export const subjectResult = new Subject("result");
 
@@ -48,6 +50,7 @@ export function subjectNamed(name: string): Subject | null {
     if (subjectWhole.called(name)) return subjectWhole;
     if (subjectReceiver.called(name)) return subjectReceiver;
     if (subjectInput.called(name)) return subjectInput;
+    if (subjectType.called(name)) return subjectType;
     return subjectResult.called(name) ? subjectResult : null;
 }
 
@@ -160,13 +163,11 @@ export class Category implements ImplicitlyCopyable {
 
 export const categoryValue = new Category("value");
 export const categoryOwner = new Category("owner");
-export const categoryView = new Category("view");
 export const categoryHandle = new Category("handle");
 
 function categoryNamed(name: string): Category | null {
     if (categoryValue.called(name)) return categoryValue;
     if (categoryOwner.called(name)) return categoryOwner;
-    if (categoryView.called(name)) return categoryView;
     return categoryHandle.called(name) ? categoryHandle : null;
 }
 
@@ -187,25 +188,19 @@ export class Crossing implements ImplicitlyCopyable {
     }
 }
 
-// What a value of the class has inside, as far as the rules of loans and threads need it.
-export class ContainsNothing implements ImplicitlyCopyable {}
-
-export class ContainsParameter implements ImplicitlyCopyable {
-    readonly name: string;
-    constructor(name: string) { this.name = name; }
+// Who ends a value of an owner: the platform, or the program with an operation that takes it.
+export class Released implements ImplicitlyCopyable {
+    readonly finish: boolean;
+    constructor(finish: boolean) { this.finish = finish; }
 }
 
-export class ContainsLoan implements ImplicitlyCopyable {
-    readonly origin: string;
-    readonly changes: boolean;
-
-    constructor(origin: string, changes: boolean) {
-        this.origin = origin;
-        this.changes = changes;
-    }
+// Which types a type parameter can be: every one, or only what the platform can copy too.
+export class Takes implements ImplicitlyCopyable {
+    readonly any: boolean;
+    constructor(any: boolean) { this.any = any; }
 }
 
-export type ClassFact = Category | Identity | Crossing | ContainsNothing | ContainsParameter | ContainsLoan;
+export type ClassFact = Category | Identity | Crossing | Released;
 
 // One of the values that an input can have. An input without such a row takes every value.
 export class AllowedText implements ImplicitlyCopyable {
@@ -226,10 +221,10 @@ export class AllowedTruth implements ImplicitlyCopyable {
 export type AllowedValue = AllowedText | AllowedNumber | AllowedTruth;
 
 export type Fact = Fails | Ends | Reenters | Keeps | Escapes | Accepts | Writes | CallTime | Requires | AnyThread | ProgramThread
-    | InputThread | AllowedText | AllowedNumber | AllowedTruth | ClassFact;
+    | InputThread | AllowedText | AllowedNumber | AllowedTruth | Takes | ClassFact;
 
 export function ofClass(fact: Fact): boolean {
-    return is<Category | Identity | Crossing | ContainsNothing | ContainsParameter | ContainsLoan>(fact);
+    return is<ClassFact>(fact);
 }
 
 // `position` counts the inputs, or the places of the result, and is 0 for the whole and the receiver.
@@ -253,6 +248,7 @@ function truthNamed(value: string): boolean | null {
 // Whether this can be stated about the subject.
 export function fits(subject: Subject, fact: Fact): boolean {
     if (is<Accepts | CallTime>(fact)) return subject.same(subjectInput) || subject.same(subjectResult);
+    if (is<Takes>(fact) || subject.same(subjectType)) return is<Takes>(fact) && subject.same(subjectType);
     if (subject.same(subjectResult)) return false;
     if (is<Requires>(fact)) return true;
     if (ofClass(fact)) return subject.same(subjectWhole);
@@ -269,6 +265,8 @@ export function factNamed(name: string, value: string): Fact | null {
     }
     if (name === "escapes") return value === "result" ? new Escapes(true) : value === "no" ? new Escapes(false) : null;
     if (name === "category") return categoryNamed(value);
+    if (name === "release") return value === "finish" ? new Released(true) : value === "platform" ? new Released(false) : null;
+    if (name === "takes") return value === "any" ? new Takes(true) : value === "plain" ? new Takes(false) : null;
     const possible = truthNamed(value);
     if (name === "sendable" || name === "shareable") {
         return possible === null && value !== "if" ? null : new Crossing(name === "sendable", possible);
@@ -294,14 +292,6 @@ export function requiresNamed(condition: string, text: string | null): Requires 
     return condition === "minimum" ? new Requires(new AboveMinimum()) : null;
 }
 
-export function containsNamed(part: string, name: string | null, access: string | null): Fact | null {
-    if (part === "nothing") return name === null && access === null ? new ContainsNothing() : null;
-    if (name === null || !validLabel(name)) return null;
-    if (part === "parameter") return access === null ? new ContainsParameter(name) : null;
-    if (part !== "loan" || access === null || (access !== "read" && access !== "mut")) return null;
-    return new ContainsLoan(name, access === "mut");
-}
-
 export function threadNamed(place: string, position: uint32): ThreadFact | null {
     if (place === "input") return new InputThread(position);
     if (position !== 0) return null;
@@ -324,9 +314,8 @@ export function sameKind(first: Fact, second: Fact): boolean {
     if (is<Category>(first)) return is<Category>(second);
     if (is<Identity>(first)) return is<Identity>(second);
     if (is<Crossing>(first)) return is<Crossing>(second) && first.sends === second.sends;
-    if (is<ContainsNothing>(first)) return is<ContainsNothing | ContainsParameter | ContainsLoan>(second);
-    if (is<ContainsParameter>(first)) return is<ContainsNothing>(second) || (is<ContainsParameter>(second) && first.name === second.name);
-    if (is<ContainsLoan>(first)) return is<ContainsNothing>(second) || (is<ContainsLoan>(second) && first.origin === second.origin);
+    if (is<Released>(first)) return is<Released>(second);
+    if (is<Takes>(first)) return is<Takes>(second);
     if (is<AllowedText>(first)) return is<AllowedText>(second) && first.text === second.text;
     if (is<AllowedNumber>(first)) return is<AllowedNumber>(second) && first.value === second.value;
     return is<AllowedTruth>(second) && first.value === second.value;

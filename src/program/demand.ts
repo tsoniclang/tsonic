@@ -9,10 +9,12 @@ import { type DeliveryId, DeliveryKey, type ExternalId, ExternalKey, type Instan
 import type { Body } from "../core/body.js";
 import { Delivery } from "../core/delivery.js";
 import type { Slot } from "../core/slot.js";
+import { issueLINK10 } from "../diagnostics/codes.js";
+import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Keys } from "../instances/keys.js";
 import { Arrows } from "../lowering/closures.js";
-import type { DeclarationId } from "../names/declaration.js";
+import { type DeclarationId, libraryName } from "../names/declaration.js";
 import { parameters } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
 import { Error, type ImplicitlyCopyable, is, type borrow, type origins, type mut, type uint32 } from "../platform/core.js";
@@ -215,6 +217,17 @@ export class Demand {
         this.promises.fragment();
     }
 
+    // A method of a library that supplies an interface keeps to its contract too. The place is the one that asks for the instance.
+    private supplies(headers: Headers, position: uint32, header: CallableHeader, reports: mut<Reports>): boolean {
+        const rules = header.external;
+        const reason = rules === null || this.symbolic ? null : headers.rules(rules).effects.unsupported;
+        if (reason === null) return true;
+        const declaration = this.at(position);
+        const syntax = this.bindings.syntax();
+        const name = libraryName(syntax, this.bindings.definition(declaration), this.bindings.nameNode(declaration));
+        return reports.report(Finding.unavailable(issueLINK10, this.requested(position), name, reason));
+    }
+
     contracts(this: mut<Demand>, headers: mut<Headers>, reports: mut<Reports>): boolean {
         for (let i = this.signatures.count(); i < this.count(); i += 1) {
             const result = this.results.lookup(i, 0);
@@ -225,7 +238,7 @@ export class Demand {
             const key = this.key(i);
             const site = this.span(this.bindings.nameNode(key.declaration));
             const header = signature(this.bindings, headers, key, site, reports);
-            if (header === null) return false;
+            if (header === null || !this.supplies(headers, i, header, reports)) return false;
             this.signatures.append(header);
             const target = this.selected(i);
             if (!this.promises.declare(this.bindings, headers, target, reports)) return false;

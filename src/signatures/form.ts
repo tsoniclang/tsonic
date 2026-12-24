@@ -14,10 +14,11 @@ import { sendable, shareable } from "../names/standard.js";
 import { ClassValue, DeclaredType, Family, firstSource, type TypeTarget, type ValueBinding } from "../names/symbol.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import { Span } from "../source/span.js";
-import { Constructor, Contract, Field, OperatorKey, Parameter, Routine } from "../syntax/declaration.js";
-import { contractExternalClass, routineStaticMethod } from "../syntax/declaration-roles.js";
+import { Constructor, Field, OperatorKey, Parameter, Routine } from "../syntax/declaration.js";
+import { routineStaticMethod } from "../syntax/declaration-roles.js";
 import type { SyntaxFile } from "../syntax/file.js";
 import type { NameId, NodeId } from "../syntax/node.js";
+import { externalClass } from "../syntax/production.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Environment } from "../types/environments.js";
 import type { TypeBounds } from "../types/bounds.js";
@@ -309,8 +310,7 @@ class Forms {
     }
 
     private external(sides: Sides, id: DeclarationId): boolean {
-        const data = sides.bindings.syntax().production(sides.bindings.definition(id));
-        return is<Contract>(data) && data.role.same(contractExternalClass);
+        return externalClass(sides.bindings.syntax().production(sides.bindings.definition(id)));
     }
 
     // Without a constructor a class of the program is made from nothing, and the platform makes the values of its own.

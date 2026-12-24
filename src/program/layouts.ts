@@ -13,6 +13,7 @@ import { appendRow, createList, editRow, type List, rowAt } from "../platform/li
 import type { Headers } from "../signatures/completed.js";
 import { releaseFails, releaseOpen, Releases } from "../signatures/releases.js";
 import { ClassHeader, FieldHeader } from "../signatures/publication.js";
+import { categoryOwner } from "../source/facts.js";
 import type { Items } from "../source/items.js";
 import type { Span } from "../source/span.js";
 import { explicitCopy, implicitCopy, offersCopy, supportsCopy } from "../types/relations.js";
@@ -178,6 +179,12 @@ export class Layouts {
         return new Field(origin, spelling(this.bindings.syntax(), name), item, new PassingMode(info.access), info.frozen);
     }
 
+    // The platform releases a value of the class.
+    private foreign(headers: Headers, type: TypeId): boolean {
+        const header = headers.at(headers.types().nominalOwner(type));
+        return is<ClassHeader>(header) && header.rule !== null && header.rule.category.same(categoryOwner);
+    }
+
     releasesValue(type: TypeId): boolean { return this.releases.has(type); }
     readsLoans(type: TypeId): boolean { return this.reads.has(type); }
 
@@ -294,6 +301,11 @@ export class Layouts {
         const count = this.fieldCount(headers, type);
         if (!reports.admitWork(chargePublication, count, site) || !this.mention(headers, type, site, reports)) return false;
         if (this.hook(headers, type) !== null) this.releases.mark(type);
+        // Nobody knows which loans the platform reads there.
+        if (this.foreign(headers, type)) {
+            this.releases.mark(type);
+            this.reads.mark(type);
+        }
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const id = this.bindings.fieldAt(headers.types().nominalOwner(type), slot);
             if (headers.resolveComponent(type, id, site, reports) === null) return false;

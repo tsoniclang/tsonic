@@ -11,7 +11,7 @@ export const modules = {
     "diagnostics/dimensions.ts": "Activity Budget budgetBytes budgetDiagnostics budgetModules budgetNodes budgetWork chargeFunction chargeModule",
     "diagnostics/detail.ts": "DiagnosticCode",
     "diagnostics/codes.ts": "issueSYN03 issueBODY01 issueENTRY02 issueBIND01",
-    "index.ts": "createProject limitSource limitAnalysis limitEvaluation addModule nameModule addRoot mapModule describeModule declareItem declareType declareMember referTo passOn omitItem omittedInput omittedKind nameItems nameItem stateFact stateContains stateWrites stateCalls stateRequires stateThread stateText stateNumber stateTruth",
+    "index.ts": "createProject limitSource limitAnalysis limitEvaluation addModule nameModule addRoot mapModule describeModule declareItem declareType declareMember referTo passOn omitItem omittedInput omittedKind nameItems nameItem stateFact stateWrites stateCalls stateRequires stateThread stateText stateNumber stateTruth",
     "public/check.ts": "Check",
     "diagnostics/location.ts": "Location SourceIndex",
     "source/items.ts": "Items",

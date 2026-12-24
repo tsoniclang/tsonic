@@ -14,7 +14,7 @@ import { issueKIND03 } from "../diagnostics/codes.js";
 import { kindVoid } from "../types/domains.js";
 import { type ThreadClaim } from "./threads.js";
 import { checkCallbacks } from "./callbacks.js";
-import { checkClass, checkValues, ruleOf } from "./categories.js";
+import { checkClass, checkContents, ruleOf } from "./categories.js";
 import { contractOf, ExternalHead } from "./external.js";
 import { endingTypes } from "./growth.js";
 import type { Application } from "./kinds.js";
@@ -34,7 +34,7 @@ import type { Syntax } from "../syntax/tree.js";
 import { Types } from "../types/formation.js";
 import { BinderDomain, ConstantAnswer, Failed, Finished, HeaderInputs, NeedConstant, NeedHeader, Refused,
     type HeaderId, type HeaderState, type HeaderTask, type Pending, type PrerequisiteAnswer, ownerOf } from "./inputs.js";
-import { Witnesses } from "./interfaces.js";
+import { checkSuppliers, Witnesses } from "./interfaces.js";
 import { CallableOrigins } from "./origins.js";
 import { provide } from "./provided.js";
 import { inferable, inferred, inferredSignature, outcome, ReturnSource } from "./results.js";
@@ -165,7 +165,9 @@ export class HeaderTasks {
                 this.rows.publish(id, new InterfaceHeader(type));
             } else {
                 const fields = bindings.fieldCount(id);
-                this.rows.publish(id, new ClassHeader(type, fields, bindings.hasReferenceDecorator(id), ruleOf(bindings, id)));
+                const rule = ruleOf(bindings, id);
+                if (rule !== null && rule.finish) this.rows.hooks.insert(id.position, 1, id.position);
+                this.rows.publish(id, new ClassHeader(type, fields, bindings.hasReferenceDecorator(id), rule));
                 return checkClass(bindings, id, this.table, type, reports);
             }
             return true;
@@ -346,7 +348,8 @@ export class HeaderTasks {
         this.inputs.assertComplete();
         const verified = checkOverloads(bindings, this.table, this.signatures, reports)
             && this.membersReady(bindings, reports)
-            && checkValues(bindings, this.table, this.signatures.annotations, reports)
+            && checkContents(bindings, this.table, this.signatures.annotations, reports)
+            && checkSuppliers(bindings, this.members.conformance.evidence, this.rows, reports)
             && this.callbacks(bindings, reports);
         if (this.claims === null || this.members.storage.complete) throw new Error("Invalid header completion");
         const valid = verified && this.members.storage.declare(bindings, this.table, this.signatures.annotations, reports)
