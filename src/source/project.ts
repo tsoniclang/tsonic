@@ -16,19 +16,15 @@ export class ModuleKey implements ImplicitlyCopyable {
     readonly instance: string;
     readonly module: string;
     // The number of a text of `code` that belongs to this module, from one on. Zero for the module itself.
-    private number: uint32;
+    private readonly number: uint32;
 
-    constructor(instance: string, module: string) {
+    constructor(instance: string, module: string, number: uint32) {
         this.instance = instance;
         this.module = module;
-        this.number = 0;
+        this.number = number;
     }
 
-    numbered(number: uint32): ModuleKey {
-        let key = new ModuleKey(this.instance, this.module);
-        key.number = number;
-        return key;
-    }
+    numbered(number: uint32): ModuleKey { return new ModuleKey(this.instance, this.module, number); }
 
     text(): uint32 | null { return this.number === 0 ? null : this.number; }
 

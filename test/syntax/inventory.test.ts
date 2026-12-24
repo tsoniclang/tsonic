@@ -29,6 +29,8 @@ test("the specification shows every kind of node, and the reader accepts all of 
     const files = blocks(section("Every form"));
     assert.deepEqual(files.filter(text => kindsOf(text) === null), []);
     const seen = new Set(files.flatMap(text => kindsOf(text) ?? [])), kinds = nodeKinds.flatMap(row => row.kinds);
+    // Only a text of `code` has this one, and never a file.
+    kinds.splice(kinds.indexOf("ComputedFunction"), 1);
     assert.ok(kinds.length > 100);
     assert.deepEqual(kinds.filter(kind => !seen.has(kind)), []);
 });

@@ -20,12 +20,13 @@ import { evaluateRelay, evaluateYield, unaryAwait } from "./operation-roles.js";
 import { Scanner } from "./scan.js";
 import { Evaluation, ForEach } from "./statement.js";
 import { readValue } from "./statements.js";
-import { tokenComma, tokenEnd, tokenGreater, tokenLess } from "./terminals.js";
+import { tokenComma, tokenEnd, tokenGreater, tokenLess, tokenLParen } from "./terminals.js";
 import { sequence, typeParameter } from "./type-data.js";
 import { builtin } from "./types.js";
 
 const oneArrow = "The text of `code` is one arrow, with an expression or a block. Nothing stands behind it.";
 const plainNames = "Only names stand between < and > in the text of `code`, one for each type.";
+const inBrackets = "Behind the names in < and > the inputs of the arrow stand in parentheses: `<A>(x) => …`.";
 const noOther = "There is no other arrow in the text of `code`. Write a function in the module and call it.";
 const noWaiting = "The arrow of a text of `code` has no `async`, no `await` and no `yield`.";
 const languageName = "This name belongs to the language.";
@@ -127,7 +128,10 @@ function read(scanner: mut<Scanner>, around: List<string>, events: mut<Completio
     const own = writtenNames(scanner, events, reports);
     if (own === null) return false;
     const end = own === 0 ? start : scanner.end();
-    if (own !== 0 && !scanner.scan(reports)) return false;
+    if (own !== 0) {
+        if (!scanner.scan(reports)) return false;
+        if (!scanner.kind().same(tokenLParen)) return refuse(scanner.span(), inBrackets, reports);
+    }
     const nowhere = scanner.range(start, start);
     if (!reports.admitNodes(chargeType, 2 * rowCount(around), nowhere)) return false;
     for (let position: uint32 = 0; position < rowCount(around); position += 1) name(events, nowhere, rowAt(around, position));

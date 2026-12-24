@@ -19,7 +19,7 @@ export interface ModuleText {
     readonly diagnostic?: string;
 }
 
-export function root(): ModuleKey { return new ModuleKey("app", "entry"); }
+export function root(): ModuleKey { return new ModuleKey("app", "entry", 0); }
 
 // What is not given has the largest value. The depth is 128.
 export function limitsOf(given: Limits = {}): ProjectLimits {

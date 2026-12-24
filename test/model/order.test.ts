@@ -25,9 +25,9 @@ test("singleton ordering never compares", () => {
 
 test("seven keys combine package and module with stable equal keys", () => {
     const keys = [
-        new ModuleKey("b", "two"), new ModuleKey("a", "two"), new ModuleKey("a", "one"),
-        new ModuleKey("b", "one"), new ModuleKey("a", "one"), new ModuleKey("b", "two"),
-        new ModuleKey("a", "zero"),
+        new ModuleKey("b", "two", 0), new ModuleKey("a", "two", 0), new ModuleKey("a", "one", 0),
+        new ModuleKey("b", "one", 0), new ModuleKey("a", "one", 0), new ModuleKey("b", "two", 0),
+        new ModuleKey("a", "zero", 0),
     ];
     const snapshot = keys.slice();
     const result = new OrderedPositions(keys.length, (first, second) => {

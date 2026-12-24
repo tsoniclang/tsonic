@@ -53,9 +53,10 @@ Section 12 lists the files that change.
 ## 3. The text
 
     text    := [ "<" name { "," name } ">" ] arrow end
-    arrow   := the arrow of the language, with an expression or a block
+    arrow   := the arrow of the language, with an expression or a block. Behind names its inputs stand in parentheses.
 
 - The names in `<…>` stand for the types of the list, in its order. There are as many as types, and no `<…>` if the list is empty. They are names of closed types, and the made function is not generic. So `new A(…)`, `is<A>(x)` and `new T(…)` can stand in a text, with the rules that they have for the type itself. Type parameters at an arrow exist only in a text.
+- `<A>(x) => x` and `x => x` are texts, and `<A>x => x` is CODE02 at `x`. **Reason:** every form of the language is valid TypeScript, and TypeScript reads `<A>x` as an assertion.
 - A bound, a default, an `async` arrow, an `await`, a `yield`, a second arrow at any depth, and anything behind the end is CODE02. Spaces and comments can stand behind the arrow.
 - The arrow has no captures. `this` of the function around, its parameters and its locals are not visible.
 - `comptime`, `ast` and `code` in a text are CODE04, before the body is checked, by the declaration that the name leads to. The classes of an AST and functions of the compiler are AST01, because the body of a text is not a place of the compiler.

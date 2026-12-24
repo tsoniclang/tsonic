@@ -31,15 +31,16 @@ test("the names in the brackets stand for the types of the list", () => {
     const files = user + "class Holder<T> { place<U>(x: U): void {} } "
         + "type Form = (x: User) => borrow<string, x>; type Own1 = User; type Around1 = int32; type Around2 = string;";
     check(files, [
-        ["<A>x => x.name"], ["<A>(x: A): borrow<string> => x.name"], ["<A>(x: A): borrow<U, x> => x.name"],
-        ["<A>x => { const y: T = 3; const z: U = x.name; return x.name; }"],
-        ["x => x.name", ["CODE05", "x => x.name"]], ["<A, B>x => x.name", ["CODE05", "<A, B>"]], ["<A, A>x => x.name", ["CODE05", "<A, A>"]],
-        ["<T>x => x.name", ["CODE05", "T"]], ["<U>x => x.name", ["CODE05", "U"]], ["<User>x => x.name", ["CODE05", "User"]],
-        ["<int32>x => x.name", ["CODE05", "int32"]], ["<string>x => x.name", ["CODE05", "string"]], ["<Index>x => x.name", ["CODE05", "Index"]],
-        ["<A,>x => x.name", ["CODE02", ">"]], ["<A extends User>x => x.name", ["CODE02", "extends"]],
+        ["<A>(x) => x.name"], ["<A>(x: A): borrow<string> => x.name"], ["<A>(x: A): borrow<U, x> => x.name"],
+        ["<A>(x) => { const y: T = 3; const z: U = x.name; return x.name; }"],
+        ["x => x.name", ["CODE05", "x => x.name"]], ["<A, B>(x) => x.name", ["CODE05", "<A, B>"]], ["<A, A>(x) => x.name", ["CODE05", "<A, A>"]],
+        ["<T>(x) => x.name", ["CODE05", "T"]], ["<U>(x) => x.name", ["CODE05", "U"]], ["<User>(x) => x.name", ["CODE05", "User"]],
+        ["<int32>(x) => x.name", ["CODE05", "int32"]], ["<string>(x) => x.name", ["CODE05", "string"]], ["<Index>(x) => x.name", ["CODE05", "Index"]],
+        ["<A>x => x.name", ["CODE02", "x"]], ["<A>{ age } => 'a'", ["CODE02", "{"]], ["<A> => 'a'", ["CODE02", "=>"]],
+        ["<A,>(x) => x.name", ["CODE02", ">"]], ["<A extends User>(x) => x.name", ["CODE02", "extends"]],
     ]);
     const two = numbers + "type Own1 = int32; type Own2 = string;";
-    check(two, [["<A, B>x => { const y: A = x; const z: B = 'z'; return y; }"], ["<A, A>x => x", ["CODE05", "A"]]]);
+    check(two, [["<A, B>(x) => { const y: A = x; const z: B = 'z'; return y; }"], ["<A, A>(x) => x", ["CODE05", "A"]]]);
 });
 
 test("a text sees what its file sees, and no request to the compiler", () => {
@@ -85,13 +86,13 @@ test("what a text writes in its header has to agree with the function type", () 
 test("types that only a text writes are checked", () => {
     const holder = "interface Cat { purr(): int32; } class Tom implements Cat { purr(): int32 { return 1; } } class Dog { constructor() {} } "
         + "class Holder<T extends Cat> { constructor() {} } ";
-    const right = "<A, B>x => { const h = new Holder<B>(); }";
+    const right = "<A, B>(x) => { const h = new Holder<B>(); }";
     check(user + holder + place + "type Own1 = Dog; type Own2 = Tom; type Form = (x: int32) => void;", [
-        [right], [[right, right]], [[right, right, "<B, A>x => { const h = new Holder<B>(); }"], ["BOUND01", "B"]],
-        ["<A, B>x => { const h = new Holder<A>(); }", ["BOUND01", "A"]], ["<A, B>x => { const h: Holder<A> | null = null; }", ["BOUND01", "A"]],
-        ["<A, B>x => { const h: Holder<Dog>[] = []; }", ["BOUND01", "Dog"]],
-        ["<A, B>x => { const y: { p: int32, p: int32 } | null = null; }", ["BIND01", "p"]],
-        ["<A, B>x => { const y: { p: int32, q: string } = { p: 1, q: 'q' }; }"],
+        [right], [[right, right]], [[right, right, "<B, A>(x) => { const h = new Holder<B>(); }"], ["BOUND01", "B"]],
+        ["<A, B>(x) => { const h = new Holder<A>(); }", ["BOUND01", "A"]], ["<A, B>(x) => { const h: Holder<A> | null = null; }", ["BOUND01", "A"]],
+        ["<A, B>(x) => { const h: Holder<Dog>[] = []; }", ["BOUND01", "Dog"]],
+        ["<A, B>(x) => { const y: { p: int32, p: int32 } | null = null; }", ["BIND01", "p"]],
+        ["<A, B>(x) => { const y: { p: int32, q: string } = { p: 1, q: 'q' }; }"],
     ]);
     const box = "<T> { readonly value: T; constructor(value: owned<T>) { this.value = move(value); } } ";
     check("class Around1" + box + place.replace("()", "<F extends typefn<1>>()") + "type Form = (x: Around1<int32>) => int32;", [

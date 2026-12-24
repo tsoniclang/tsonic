@@ -38,7 +38,7 @@ class Answers implements Evidence {
         this.types = types;
     }
 
-    span(origin: Origin): Span { return new Span(new ModuleKey("app", "a"), origin.node.position, origin.node.position); }
+    span(origin: Origin): Span { return new Span(new ModuleKey("app", "a", 0), origin.node.position, origin.node.position); }
     singleUseRoot(): boolean { return false; }
 
     truth(constant: ConstantId): boolean | null {
