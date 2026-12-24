@@ -136,8 +136,6 @@ Whole programs with their outcome are [cases](12-cases.md).
 
 ## With parts 13 and 14
 
-Not built: `stateCondition`, `stateRelease`, `stateUses`, `stateSupplies` and `stateNote`, and the facts `provided`, `open` and `copies`. `stateFact` with one of these facts is IN10. No library for JavaScript needs them. The first target that does adds them ([part 14, section 11](14-descriptions.md#11-what-is-built-and-what-a-target-needs)).
-
 The functions with which a caller answers the collecting stage and describes a library. There is no second way to give a contract: a function of the platform list, one in a native file and one of a library all state facts about an id.
 
 **Identity**
@@ -221,18 +219,12 @@ A description brings no source, so it opens no row. A name of a described module
 
 | Function | Facts of part 14, section 4 |
 | --- | --- |
-| `stateFact(project, id, subject, position, fact, value)` | those with one closed value: `fails`, `ends`, `keeps`, `accepts`, `reenters`, `category`, `identity`, `escapes`, and `sendable` and `shareable` with `no`, `yes` or `if` |
-| `stateCondition(project, id, fact, parameter)` | one type parameter on which `sendable` or `shareable` with `if` depends |
+| `stateFact(project, id, subject, position, fact, value)` | those with one closed value: `fails`, `ends`, `keeps`, `accepts`, `reenters`, `category`, `identity`, `release`, `escapes`, `takes`, and `sendable` and `shareable` with `no`, `yes` or `if` |
 | `stateWrites(project, id, subject, position, success, error)` | `writes` |
 | `stateCalls(project, id, subject, position, how)` | `calls`, for an input or a place of the result: `"during"`, `"later"`, `"repeated"`, `"foreign"` or `"overlapping"`, one row for each word, or the one row `"never"` for a function that is never called. A place without a row states nothing. A word that is not known, the same word twice, and `"never"` beside another one are IN10. |
 | `stateRequires(project, id, subject, position, condition, text)` | `requires`: nothing, a condition that the compiler knows, or a text. The whole operation and each input can have one. |
 | `stateThread(project, id, place, position)` | `thread`: `"any"`, `"program"` for the thread on which the program runs, or `"input"` with its position |
-| `stateContains(project, id, kind, name, access)` | `contains`: `"nothing"`; `"parameter"` with its name; or `"loan"` with the name of its origin and `"read"` or `"mut"`. One row for each part. |
-| `stateRelease(project, id, fails, reachesLoan, required)` | `release` |
-| `stateUses(project, id, position, releases, keeps, calls)` | `uses` |
 | `stateText`, `stateNumber`, `stateTruth` `(project, id, position, value)` | one more value of `values`, also for an omitted function |
-| `stateSupplies(project, id, requirement, supplier)` | `satisfies`: in the class `id`, the function `supplier` supplies `requirement`. All three are ids. Every requirement of an interface in the head of the class needs one, unless it is `provided`. |
-| `stateNote(project, id, text)` | `note`: documentation for messages. It decides nothing. |
 
 In the compiler each fact that is built is one class of the union `Fact`. A name that is not known, a fact that does not fit its subject, a double row and an impossible combination are IN10, reported by `checkSource`.
 
@@ -254,7 +246,6 @@ Before it writes anything, the backend compares these ids with its own table: ev
     stateThread(p, "fs.statSync(string)", "program", 0)
     declareType(p, "fs.Stats", "Stats", "Stats", "export declare class Stats implements ImplicitlyCopyable")
     stateFact(p, "fs.Stats", "whole", 0, "category", "handle")
-    stateContains(p, "fs.Stats", "nothing", null, null)
     declareMember(p, "fs.Stats.size", "size", "size(): float64;")
     stateRequires(p, "fs.Stats.size", "whole", 0, "nothing", null)
     stateThread(p, "fs.Stats.size", "program", 0)
