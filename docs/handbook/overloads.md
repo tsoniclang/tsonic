@@ -14,7 +14,7 @@ export function three(): int32 { return width(10, 4); }
 
 In TypeScript, overloads are several signatures for one body, which has to find out what it was given. Here they are separate functions, and the compiler picks one at each call.
 
-Methods, static functions and [operators](operators.md) can be overloaded in the same way.
+Methods, static functions, [constructors](classes.md#several-constructors) and [operators](operators.md) can be overloaded in the same way.
 
 ## How one is picked
 

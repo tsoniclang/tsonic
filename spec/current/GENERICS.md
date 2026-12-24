@@ -278,8 +278,8 @@ function and a method have none, because a call finds their types.
 
 ## Overloads
 
-Overloads are named functions or static operator methods in a single
-declaration family. Bodies with distinct applicable signatures are separate
+Overloads are functions of a module, methods, static functions, constructors
+or operators in a single declaration family. Bodies with distinct applicable signatures are separate
 functions, not erased declarations plus a catch-all body. Two definitions
 differing only by result, access mode, origin, effects or a type parameter's
 name are not overloads. Use canonical parameter types and static arities to
@@ -401,8 +401,6 @@ of `S`.
 
 ### Several constructors
 
-State: not built.
-
 ```ts
 class Moment {
     readonly milliseconds: int64;
@@ -432,9 +430,35 @@ from it as a call chooses from the functions with one name.
   and has its own errors and its own [loans](OWNERSHIP.md#views-and-generic-storage).
   None calls another one. Work that they share goes into a function.
 - A class with constructors has no empty constructor besides them.
-- Only constructors, operators and functions of a module can share a name if
-  they have a body. A second method or static function with the same name is
-  still BIND01.
+
+### Several methods with one name
+
+```ts
+class Lines {
+    private items: string[];
+    constructor() { this.items = []; }
+    add(this: mut<Lines>, text: string): void { this.items.add(text); }
+    add(this: mut<Lines>, number: int32): void { this.items.add(`${number}`); }
+}
+```
+
+The methods of a class with one name are one family, and so are its static
+functions with one name. A call chooses as it does from functions of a module,
+also with type parameters, written claims and an input for the remaining
+arguments.
+
+- A method and a static function never stand in one family. The one is called
+  on a value and the other on the class, so they can share a name.
+- `this` has the same type in all of them, so it takes no part in the choice.
+  Two methods that differ only in how they take `this` are BIND01. Whether the
+  value may be changed or moved is checked for the one that is chosen.
+- Each one is `private` or public by itself, as a constructor is.
+- An interface has one method for each name. If a class has several, the one
+  with the inputs of the requirement, after its types are put in, implements
+  it. Two that fit would have the same inputs, which is BIND01. If none fits,
+  that is IMPL02. A value of the interface shows only this one.
+- A field shares its name with no method, and a method with `@drop` or
+  `@finish` shares its name with no other one (BIND01).
 
 ### When a selection is final
 

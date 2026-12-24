@@ -208,7 +208,7 @@ export class Box<T> implements Shape, Table<T> {
     item: T;
     private readonly count: uint32;
     constructor(item: owned<T>) { this.item = move(item); }
-    private constructor(item: owned<T>, count: uint32) { this.item = move(item); this.count = count; }    // not built
+    private constructor(item: owned<T>, count: uint32) { this.item = move(item); this.count = count; }
     private static make(): int32 { return 1; }
     static readonly limit: uint32 = 16;
     public async wait(this: owned<Box<T>>): Task<void> { }
@@ -386,7 +386,9 @@ const a = import("./a.ts");
 Use a constructor with an explicit body for field initialization. A class with
 no fields and no constructor has an empty constructor. A class can have
 [several constructors](GENERICS.md#several-constructors) with different inputs,
-and `new` chooses one. `new Point(...)` is
+and `new` chooses one, and
+[several methods with one name](GENERICS.md#several-methods-with-one-name).
+`new Point(...)` is
 the one construction spelling for both value and identity-bearing classes.
 A literal in brackets makes a fixed array, or a list where the place asks for
 one. It has no holes. With `...` it is always a list. `T[]` has the operations of
