@@ -361,6 +361,88 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "only the value of a constant is known, and every other one is checked in the program",
+      "cases": [
+        {
+          "name": "a-shift-in-an-assignment",
+          "source": [
+            "function f<T extends int8 | int32, N extends comptime<uint32>>(x: T): T { const at: uint32 = N; let y = x; y <<= at; return y; }",
+            "export function run(): int32 { return f<int32, 8>(1); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 256 }]
+        },
+        {
+          "name": "a-shift-in-an-assignment-that-is-too-wide",
+          "source": [
+            "function f<T extends int8 | int32, N extends comptime<uint32>>(x: T): T { const at: uint32 = N; let y = x; y <<= at; return y; }",
+            "export function run(): int32 { return int32(f<int8, 8>(1)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "NUM04", "at": "at", "start": 113, "end": 115, "related": [{ "at": "y", "start": 107, "end": 108 }, { "at": "f<int8, 8>(1)", "start": 173, "end": 186 }] }
+          ]
+        },
+        {
+          "name": "an-input",
+          "source": [
+            "function same(i: uint32): uint32 { return i; }",
+            "function f<N extends comptime<uint32>>(xs: int32[4], i: uint32): int32 { const at = i; try { return xs[at]; } catch { return 99; } }",
+            "export function run(): int32 { return f<9>([1, 2, 3, 4], 9); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 99 }]
+        },
+        {
+          "name": "a-capture",
+          "source": [
+            "function same(i: uint32): uint32 { return i; }",
+            "function f<N extends comptime<uint32>>(xs: int32[4], i: uint32): int32 { const at: uint32 = N; const read = (ys: int32[4]): int32 => ys[at]; try { return read(xs); } catch { return 99; } }",
+            "export function run(): int32 { return f<9>([1, 2, 3, 4], 9); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 99 }]
+        },
+        {
+          "name": "a-call",
+          "source": [
+            "function same(i: uint32): uint32 { return i; }",
+            "function f<N extends comptime<uint32>>(xs: int32[4], i: uint32): int32 { const at = same(N); try { return xs[at]; } catch { return 99; } }",
+            "export function run(): int32 { return f<9>([1, 2, 3, 4], 9); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 99 }]
+        },
+        {
+          "name": "a-variable",
+          "source": [
+            "function same(i: uint32): uint32 { return i; }",
+            "function f<N extends comptime<uint32>>(xs: int32[4], i: uint32): int32 { let at: uint32 = N; try { return xs[at]; } catch { return 99; } }",
+            "export function run(): int32 { return f<9>([1, 2, 3, 4], 9); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 99 }]
+        },
+        {
+          "name": "a-constant-in-a-handled-region",
+          "source": [
+            "function same(i: uint32): uint32 { return i; }",
+            "function f<N extends comptime<uint32>>(xs: int32[4], i: uint32): int32 { const at: uint32 = N; try { return xs[at]; } catch { return 99; } }",
+            "export function run(): int32 { return f<9>([1, 2, 3, 4], 9); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "at", "start": 158, "end": 160, "related": [{ "at": "xs", "start": 155, "end": 157 }, { "at": "f<9>([1, 2, 3, 4], 9)", "start": 226, "end": 247 }] }
+          ]
+        }
+      ]
     }
   ]
 }

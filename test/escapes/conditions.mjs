@@ -13,11 +13,11 @@ function put(w: mut<U>): boolean { return true; }
 function make(log: Shared<Log>, w: int32): U { return w === 0 ? new Tx(log) : w === 1 ? new K(log) : null; }
 `;
 
-const members = ["Tx", "K", "null"];
+export const members = ["Tx", "K", "null"];
 const tests = [["null", w => `${w} === null`], ["null", w => `null === ${w}`], ["Tx", w => `is<Tx>(${w})`], ["K", w => `is<K>(${w})`], ["Tx,K", w => `${w} !== null`]];
 
 // Numbers that look random and are the same each time.
-function random(seed) {
+export function random(seed) {
     let at = seed * 7919 + 13;
     return n => {
         at = (Math.imul(at, 1103515245) + 12345) >>> 0;
@@ -36,7 +36,7 @@ const and = (one, two) => ({ text: w => `(${one.text(w)}) && (${two.text(w)})`, 
 const or = (one, two) => ({ text: w => `(${one.text(w)}) || (${two.text(w)})`, run: then(one, yes => yes ? answer(true) : two.run) });
 const choice = (one, two, three) => ({ text: w => `(${one.text(w)}) ? (${two.text(w)}) : (${three.text(w)})`, run: then(one, yes => yes ? two.run : three.run) });
 
-function parts(pick) {
+export function parts(pick) {
     const from = list => list[pick(list.length)];
     const atom = () => {
         const kind = pick(20);
@@ -75,9 +75,9 @@ export function* every() {
     }
 }
 
-const inputs = "log: Shared<Log>, b: boolean, c: boolean, d: boolean, b0: boolean | null, c0: boolean | null";
-const given = "log, b, c, d, b ? true : null, c ? true : null";
-const branch = (test, taken, asked, rest) => taken ? `if (${test}) { ${asked} } else { ${rest} }` : `if (${test}) { ${rest} } else { ${asked} }`;
+export const inputs = "log: Shared<Log>, b: boolean, c: boolean, d: boolean, b0: boolean | null, c0: boolean | null";
+export const given = "log, b, c, d, b ? true : null, c ? true : null";
+export const branch = (test, taken, asked, rest) => taken ? `if (${test}) { ${asked} } else { ${rest} }` : `if (${test}) { ${rest} } else { ${asked} }`;
 const owned = around => (x, test, taken) => {
     const end = `settle(move(${x})); return;`;
     return { typed: around(branch(test, taken, `view(${x}); ${end}`, end)), duty: around(branch(test, taken, "return;", end)) };
@@ -103,7 +103,7 @@ const places = [
     } },
 ];
 
-const answers = [true, false];
+export const answers = [true, false];
 
 // Both programs for each way of the condition that some value takes. `run` of the second one gives how many objects were made and not
 // ended, or ended twice.

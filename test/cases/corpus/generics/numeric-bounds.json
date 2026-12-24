@@ -247,6 +247,34 @@
           "accepted": []
         }
       ]
+    },
+    {
+      "rule": "an alias with such a bound is no type constructor for every type",
+      "cases": [
+        {
+          "name": "with-the-bound",
+          "source": [
+            "type Box<X extends int32 | float64> = X;",
+            "function use<F extends typefn<1>>(): int32 { return 1; }",
+            "export function run(): int32 { return use<Box>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "KIND02", "at": "Box", "start": 140, "end": 143, "related": [{ "at": "Box", "start": 5, "end": 8 }] }
+          ]
+        },
+        {
+          "name": "without-a-bound",
+          "source": [
+            "type Box<X> = X;",
+            "function use<F extends typefn<1>>(): int32 { return 1; }",
+            "export function run(): int32 { return use<Box>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        }
+      ]
     }
   ]
 }

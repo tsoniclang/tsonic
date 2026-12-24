@@ -43,6 +43,8 @@ const waits = "0.2.0 asks for Sendable at a suspension. A task stays on its thre
 const keeps = "0.2.0 refuses the input because it is not sendable. The input is kept, and its loan is the reason (low-level design 09, section 9).";
 const releases = "0.2.0 does not see that a release can fail inside of a `try` (low-level design 08, section 3).";
 const copyable = "0.2.0 asks for the end of a value that can be copied. It never has to be finished (high-level design, section 11).";
+const unreached = "0.2.0 also computes the requests of a cleanup method that no value reaches. Only a request that is reached needs its value (low-level design 05, section 8).";
+const uncounted = "0.2.0 counts a function that nothing uses. The program does not pay for it (low-level design 05, section 8).";
 const waited = "`run` gives a task, and the comparison does not wait for a task of 0.2.0.";
 const failing = "0.2.0 does not follow the error of a release (high-level design, section 11).";
 const lost = "0.2.0 loses the result of a return whose release fails, or releases it too late (high-level design, section 11).";
@@ -366,6 +368,11 @@ export const intended = new Map([
     ...["an-argument-calls-a-later-function", "a-later-function-is-the-argument", "an-arrow-chooses-with-a-later-function"]
         .map(name => ["results/calls:" + name, generic]),
     ["functions/parameters:illicit-parameter-root-forms-cannot-7", points],
+    ["constants/cleanup-requests:map", maps],
+    ...["result-of-a-task", "across-a-suspension"].map(name => ["constants/cleanup-requests:" + name, waited]),
+    ["constants/cleanup-requests:type-tests", "0.2.0 asks for the end of a `T | null` that is null. The arms count that the value can have there (high-level design, section 11)."],
+    ...["branch-that-is-left-out", "local-without-a-value"].map(name => ["constants/cleanup-requests:" + name, unreached]),
+    ["limits/instances:functions-that-nothing-uses", uncounted],
     ...[4, 6].map(number => ["modules/names:escaped-punctuation-incomplete-escapes-cannot-" + number, heads]),
     ...["a-class-around-a-class-with-little-work", "a-union-in-each-class"].map(name => ["limits/instances:" + name, nested]),
     ...["other-types-of-the-language", "a-slice-has-no-size", "a-function-with-another-type",

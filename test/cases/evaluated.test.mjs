@@ -79,6 +79,8 @@ const left = [
         "failure/waiting:waiting-result-inner-leaves-7",
         "generics/instances:a-member-with-the-type-parameter-is-released",
         "generics/instances:value-with-a-release",
+        "generics/numeric-failures:a-division-by-zero",
+        "generics/numeric-failures:a-conversion-out-of-range",
         "generics/literal-arguments:an-element-that-throws",
         "lists/parts:a-default-before-a-missing-position",
         "lists/parts:a-later-value-fails",
