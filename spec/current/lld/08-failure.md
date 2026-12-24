@@ -39,6 +39,7 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 | `Await` | always |
 | `Bound` | if the field `fails` is true. Typing skips this operation for a known valid index. An open length keeps the failure edge. After substitution both operands can be known. A valid index clears the flag in the closed body, an invalid one gives INDEX01. |
 | `Arithmetic`, `Unary`, `Convert` | what `types/faults` says |
+| `OpenCompute` | if the operation can fail for one member of the bound ([part 5](05-generics.md)) |
 | a release: of a value whose scope ends, of a temporary at the end of its statement, of a value that is replaced, of the elements that a list, a map or a set loses | if the release of its type can fail, see below |
 
 `Arithmetic`, `Unary` and `Convert` in core get a field `fails`. Typing decides it, because only typing knows the constant locals, and lowering copies it. Verify reads it. A target can leave out the test of a divisor if `fails` is false. The interpreter treats a fault of such an operation as a fault of the compiler.
